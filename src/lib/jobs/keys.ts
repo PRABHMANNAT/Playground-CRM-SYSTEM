@@ -20,6 +20,9 @@ export const jobKeys = {
   generateProductBrain(projectId: string, signature: string) {
     return `product-brain:${projectId}:${signature}`;
   },
+  generateLiveDoc(projectId: string, signature: string) {
+    return `live-doc:${projectId}:${signature}`;
+  },
   applyAcceptedChange(proposalId: string) {
     return `apply-change:${proposalId}`;
   },

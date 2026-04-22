@@ -59,6 +59,7 @@ enum ArtifactType {
   clarified_brief
   brain_graph
   product_brain
+  live_doc
   dashboard_snapshot
 }
 
@@ -234,12 +235,14 @@ enum SocratesPageContext {
   brain_overview
   brain_graph
   doc_viewer
+  live_doc
   client_view
 }
 
 enum SocratesSelectedRefType {
   document
   document_section
+  live_doc_section
   brain_node
   change_proposal
   decision_record
@@ -258,6 +261,7 @@ enum SocratesResponseStatus {
 }
 
 enum SocratesCitationType {
+  live_doc_section
   document_section
   document_chunk
   message
@@ -269,6 +273,7 @@ enum SocratesCitationType {
 }
 
 enum SocratesOpenTargetType {
+  live_doc_section
   document_section
   message
   thread
@@ -281,6 +286,29 @@ enum SocratesOpenTargetType {
 enum DashboardSnapshotScope {
   general
   project
+}
+
+enum LiveDocDraftStatus {
+  draft
+  needs_review
+  accepted
+  rejected
+  superseded
+  withdrawn
+}
+
+enum LiveDocCommentType {
+  review
+  system
+}
+
+enum LiveDocRevisionEventType {
+  draft_created
+  draft_updated
+  proposal_created
+  proposal_accepted
+  proposal_rejected
+  published_refresh
 }
 
 model Organization {
@@ -326,6 +354,9 @@ model User {
   createdConnectors    CommunicationConnector[] @relation("created_connectors")
   oauthStates          OAuthState[]          @relation("oauth_actor")
   createdClientShares  ProjectClientShare[]  @relation("client_share_creator")
+  liveDocDrafts        LiveDocSectionDraft[] @relation("live_doc_draft_creator")
+  liveDocComments      LiveDocComment[]      @relation("live_doc_comment_author")
+  liveDocRevisions     LiveDocSectionRevision[] @relation("live_doc_revision_actor")
 
   @@unique([orgId, email])
   @@map("users")
@@ -385,6 +416,9 @@ model Project {
   socrateSessions    SocratesSession[]
   dashboardSnapshots DashboardSnapshot[]
   clientShares       ProjectClientShare[]
+  liveDocDrafts      LiveDocSectionDraft[]
+  liveDocComments    LiveDocComment[]
+  liveDocRevisions   LiveDocSectionRevision[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -530,6 +564,8 @@ model ArtifactVersion {
   brainEdges      BrainEdge[]
   brainSectionLinks BrainSectionLink[]
   acceptedProposals SpecChangeProposal[] @relation("accepted_brain_versions")
+  liveDocDrafts     LiveDocSectionDraft[]
+  liveDocRevisions  LiveDocSectionRevision[]
 
   @@unique([projectId, artifactType, versionNumber])
   @@map("artifact_versions")
@@ -618,6 +654,8 @@ model SpecChangeProposal {
   links                  SpecChangeLink[]
   generatedFromMessageInsights MessageInsight[] @relation("generated_message_insights")
   generatedFromThreadInsights  ThreadInsight[]  @relation("generated_thread_insights")
+  liveDocDrafts          LiveDocSectionDraft[]  @relation("live_doc_linked_proposal")
+  liveDocRevisions       LiveDocSectionRevision[] @relation("live_doc_revision_proposal")
 
   @@map("spec_change_proposals")
 }
@@ -1083,6 +1121,78 @@ model DashboardSnapshot {
   @@index([orgId, scope, computedAt(sort: Desc)])
   @@index([projectId, scope, computedAt(sort: Desc)])
   @@map("dashboard_snapshots")
+}
+
+model LiveDocSectionDraft {
+  id              String              @id @default(uuid()) @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  artifactVersionId String            @map("artifact_version_id") @db.Uuid
+  sectionKey      String              @map("section_key")
+  sectionLabel    String              @map("section_label")
+  baseContent     String              @map("base_content")
+  proposedContent String              @map("proposed_content")
+  status          LiveDocDraftStatus
+  createdBy       String              @map("created_by") @db.Uuid
+  linkedProposalId String?            @map("linked_proposal_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project         Project             @relation(fields: [projectId], references: [id])
+  artifactVersion ArtifactVersion     @relation(fields: [artifactVersionId], references: [id])
+  creator         User                @relation("live_doc_draft_creator", fields: [createdBy], references: [id])
+  linkedProposal  SpecChangeProposal? @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id])
+  comments        LiveDocComment[]
+  revisions       LiveDocSectionRevision[]
+
+  @@unique([projectId, sectionKey])
+  @@index([projectId, status, updatedAt(sort: Desc)])
+  @@index([artifactVersionId, sectionKey])
+  @@map("live_doc_section_drafts")
+}
+
+model LiveDocComment {
+  id           String             @id @default(uuid()) @db.Uuid
+  projectId    String             @map("project_id") @db.Uuid
+  sectionKey   String             @map("section_key")
+  draftId      String?            @map("draft_id") @db.Uuid
+  commentType  LiveDocCommentType @map("comment_type")
+  bodyText     String             @map("body_text")
+  authorUserId String?            @map("author_user_id") @db.Uuid
+  sourceLabel  String?            @map("source_label")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      Project            @relation(fields: [projectId], references: [id])
+  draft        LiveDocSectionDraft? @relation(fields: [draftId], references: [id])
+  author       User?              @relation("live_doc_comment_author", fields: [authorUserId], references: [id])
+
+  @@index([projectId, sectionKey, createdAt(sort: Desc)])
+  @@index([draftId, createdAt(sort: Desc)])
+  @@map("live_doc_comments")
+}
+
+model LiveDocSectionRevision {
+  id              String                    @id @default(uuid()) @db.Uuid
+  projectId       String                    @map("project_id") @db.Uuid
+  sectionKey      String                    @map("section_key")
+  artifactVersionId String?                 @map("artifact_version_id") @db.Uuid
+  draftId         String?                   @map("draft_id") @db.Uuid
+  proposalId      String?                   @map("proposal_id") @db.Uuid
+  actorUserId     String?                   @map("actor_user_id") @db.Uuid
+  eventType       LiveDocRevisionEventType  @map("event_type")
+  previousContent String?                   @map("previous_content")
+  nextContent     String?                   @map("next_content")
+  changeSummary   String?                   @map("change_summary")
+  eventKey        String?                   @unique @map("event_key")
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  project         Project                   @relation(fields: [projectId], references: [id])
+  artifactVersion ArtifactVersion?          @relation(fields: [artifactVersionId], references: [id])
+  draft           LiveDocSectionDraft?      @relation(fields: [draftId], references: [id])
+  proposal        SpecChangeProposal?       @relation("live_doc_revision_proposal", fields: [proposalId], references: [id])
+  actor           User?                     @relation("live_doc_revision_actor", fields: [actorUserId], references: [id])
+
+  @@index([projectId, sectionKey, createdAt(sort: Desc)])
+  @@index([proposalId, createdAt(sort: Desc)])
+  @@index([draftId, createdAt(sort: Desc)])
+  @@map("live_doc_section_revisions")
 }
 
 model JobRun {

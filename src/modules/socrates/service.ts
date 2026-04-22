@@ -23,6 +23,7 @@ import { selectDomains } from "../../lib/retrieval/domains.js";
 import { hybridRetrieve } from "../../lib/retrieval/hybrid.js";
 import { rerank } from "../../lib/retrieval/rerank.js";
 import { AuditService } from "../audit/service.js";
+import { liveDocArtifactSchema } from "../live-doc/schemas.js";
 import { ProjectService } from "../projects/service.js";
 import {
   answerSchema,
@@ -231,6 +232,7 @@ export class SocratesService {
       brain_overview: ["Explain the main flows.", "Which areas are uncertain?", "Show recent accepted changes."],
       brain_graph: ["What does this node depend on?", "Which source docs support this?", "What changed recently here?"],
       doc_viewer: ["When was this feature first mentioned?", "Show changes affecting this section.", "Explain this section for engineering."],
+      live_doc: ["What is the current truth here?", "Who changed this section?", "Show provenance for this section."],
       client_view: ["Summarize shared scope.", "What changed recently?", "What should the client know next?"],
     };
     return defaults[pageContext];
@@ -316,6 +318,7 @@ export class SocratesService {
           queryEmbedding,
           intent,
           domains,
+          selectedRefId: session.selectedRefId ?? undefined,
           selectedSectionId: session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined,
           selectedNodeId: session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined,
           topK: this.env.RETRIEVAL_TOP_K,
@@ -539,6 +542,7 @@ export class SocratesService {
       queryEmbedding,
       intent,
       domains,
+      selectedRefId: input.selectedRefId ?? undefined,
       selectedSectionId: input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined,
       selectedNodeId: input.selectedRefType === "brain_node" ? (input.selectedRefId ?? undefined) : undefined,
       topK: this.env.RETRIEVAL_TOP_K,
@@ -753,6 +757,8 @@ export class SocratesService {
 
   private mapCandidateToCitationType(sourceType: Awaited<ReturnType<typeof hybridRetrieve>>[number]["sourceType"]): CitationSchema["type"] {
     switch (sourceType) {
+      case "live_doc_section":
+        return "live_doc_section";
       case "communication_message":
         return "message";
       case "document_chunk":
@@ -772,6 +778,11 @@ export class SocratesService {
 
   private buildOpenTargetForCandidate(candidate: Awaited<ReturnType<typeof hybridRetrieve>>[number]): OpenTargetRef | null {
     switch (candidate.sourceType) {
+      case "live_doc_section":
+        return {
+          targetType: "live_doc_section",
+          targetRef: { sectionKey: candidate.id }
+        };
       case "communication_message":
         return {
           targetType: "message",
@@ -841,6 +852,20 @@ export class SocratesService {
     isClientContext: boolean
   ): Promise<boolean> {
     switch (target.targetType) {
+      case "live_doc_section": {
+        if (isClientContext) return false;
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { projectId, artifactType: "live_doc", status: "accepted" },
+          orderBy: { versionNumber: "desc" }
+        });
+        if (!artifact) return false;
+        const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+        const section = payload.sections.find((candidate) => candidate.sectionKey === target.targetRef.sectionKey);
+        if (!section) return false;
+        return citations.some(
+          (citation) => citation.type === "live_doc_section" && citation.refId === target.targetRef.sectionKey
+        );
+      }
       case "document_section": {
         const ref = target.targetRef;
         if (!ref.anchorId) return false;
@@ -973,6 +998,16 @@ export class SocratesService {
     isClientContext: boolean
   ): Promise<boolean> {
     switch (citation.type) {
+      case "live_doc_section": {
+        if (isClientContext) return false;
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { projectId, artifactType: "live_doc", status: "accepted" },
+          orderBy: { versionNumber: "desc" }
+        });
+        if (!artifact) return false;
+        const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+        return payload.sections.some((section) => section.sectionKey === citation.refId);
+      }
       case "document_section": {
         const section = await this.prisma.documentSection.findFirst({
           where: { id: citation.refId, projectId },
@@ -1037,6 +1072,15 @@ export class SocratesService {
   private async resolveRefLabel(refType: string, refId: string, projectId: string): Promise<string | undefined> {
     try {
       switch (refType) {
+        case "live_doc_section": {
+          const artifact = await this.prisma.artifactVersion.findFirst({
+            where: { projectId, artifactType: "live_doc", status: "accepted" },
+            orderBy: { versionNumber: "desc" }
+          });
+          if (!artifact) return undefined;
+          const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+          return payload.sections.find((section) => section.sectionKey === refId)?.sectionLabel;
+        }
         case "document_section": {
           const s = await this.prisma.documentSection.findFirst({ where: { id: refId, projectId } });
           return s?.anchorText ?? s?.anchorId ?? undefined;
@@ -1095,6 +1139,24 @@ export class SocratesService {
     }
 
     switch (selectedRefType) {
+      case "live_doc_section": {
+        if (isClientContext) {
+          throw new AppError(403, "Client context cannot select internal live doc sections", "client_context_ref_forbidden");
+        }
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { projectId, artifactType: "live_doc", status: "accepted" },
+          orderBy: { versionNumber: "desc" }
+        });
+        if (!artifact) {
+          throw new AppError(422, "Selected live doc section does not belong to the project", "invalid_selected_ref");
+        }
+        const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+        const section = payload.sections.find((candidate) => candidate.sectionKey === selectedRefId);
+        if (!section) {
+          throw new AppError(422, "Selected live doc section does not belong to the project", "invalid_selected_ref");
+        }
+        return;
+      }
       case "document": {
         const document = await this.prisma.document.findFirst({
           where: { id: selectedRefId, projectId }
@@ -1238,6 +1300,24 @@ export class SocratesService {
       }
       if (isClientContext && section.documentVersion.document.visibility === "internal") {
         throw new AppError(403, "Client context cannot point viewer state at internal anchors", "client_context_ref_forbidden");
+      }
+    }
+
+    if (viewerState.sectionKey) {
+      if (isClientContext) {
+        throw new AppError(403, "Client context cannot point viewer state at internal live doc sections", "client_context_ref_forbidden");
+      }
+      const artifact = await this.prisma.artifactVersion.findFirst({
+        where: { projectId, artifactType: "live_doc", status: "accepted" },
+        orderBy: { versionNumber: "desc" }
+      });
+      if (!artifact) {
+        throw new AppError(422, "Viewer state live doc section does not resolve", "invalid_viewer_state");
+      }
+      const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+      const section = payload.sections.find((candidate) => candidate.sectionKey === viewerState.sectionKey);
+      if (!section) {
+        throw new AppError(422, "Viewer state live doc section does not resolve", "invalid_viewer_state");
       }
     }
   }

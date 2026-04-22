@@ -1,0 +1,117 @@
+import type { FastifyPluginAsync } from "fastify";
+import { authGuard, requireWorkspaceRole } from "../../app/auth.js";
+import {
+  createCommentBodySchema,
+  generateDiagramBodySchema,
+  listCommentsQuerySchema,
+  liveDocCurrentQuerySchema,
+  patchSectionBodySchema,
+  projectParamsSchema,
+  sectionParamsSchema
+} from "./schemas.js";
+
+export const registerLiveDocRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    "/projects/:projectId/live-doc/current",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const query = liveDocCurrentQuerySchema.parse(request.query);
+      const result = await request.appContext.services.liveDocService.getCurrent(
+        params.projectId,
+        request.authUser!.userId,
+        { forceRefresh: query.forceRefresh }
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.patch(
+    "/projects/:projectId/live-doc/sections/:sectionKey",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = sectionParamsSchema.parse(request.params);
+      const body = patchSectionBodySchema.parse(request.body);
+      const result = await request.appContext.services.liveDocService.patchSection(
+        params.projectId,
+        params.sectionKey,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/comments",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const query = listCommentsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.liveDocService.listComments(
+        params.projectId,
+        request.authUser!.userId,
+        query
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/live-doc/comments",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const body = createCommentBodySchema.parse(request.body);
+      const result = await request.appContext.services.liveDocService.createComment(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/sections/:sectionKey/history",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = sectionParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.getSectionHistory(
+        params.projectId,
+        params.sectionKey,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/sections/:sectionKey/provenance",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = sectionParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.getSectionProvenance(
+        params.projectId,
+        params.sectionKey,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/live-doc/diagrams/generate",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const body = generateDiagramBodySchema.parse(request.body);
+      const result = await request.appContext.services.liveDocService.generateDiagram(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+};

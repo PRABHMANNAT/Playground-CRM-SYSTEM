@@ -42,6 +42,7 @@ Recommended nav items:
 - Project Dashboard
 - Product Brain
 - Brain Graph
+- Live Doc
 - Live Doc Viewer / Documents
 - Communication Timeline
 - Communication Review
@@ -67,6 +68,7 @@ The main panel hosts one primary surface at a time:
 - project dashboard
 - Product Brain overview
 - Brain Graph
+- Live Doc
 - Live Doc Viewer
 - communication timeline
 - thread detail
@@ -147,6 +149,7 @@ This table maps implemented backend surfaces to frontend pages.
 | Project Dashboard | dashboard + team-summary | implemented |
 | Product Brain Overview | brain + change proposals | implemented |
 | Brain Graph | brain graph route | implemented |
+| Live Doc | live-doc routes + proposal-backed draft flow | implemented |
 | Live Doc Viewer | documents/viewer/search/provenance | implemented |
 | Socrates panel | session/suggestion/SSE/history | implemented |
 | Communication Timeline | timeline/thread/message routes | implemented |
@@ -166,6 +169,7 @@ Recommended frontend route map:
 | `/projects/:projectId/dashboard` | project dashboard |
 | `/projects/:projectId/brain` | current brain |
 | `/projects/:projectId/brain/graph` | graph |
+| `/projects/:projectId/live-doc` | accepted live doc |
 | `/projects/:projectId/docs` | documents list |
 | `/projects/:projectId/docs/:documentId` | doc viewer |
 | `/projects/:projectId/communications` | timeline |
@@ -187,6 +191,7 @@ These are the only implemented `pageContext` values:
 | `brain_overview` | Product Brain overview |
 | `brain_graph` | brain graph |
 | `doc_viewer` | documents / viewer / provenance-heavy reading |
+| `live_doc` | accepted current-truth live doc |
 | `client_view` | reserved for future filtered client mode |
 
 Selected refs:
@@ -199,6 +204,7 @@ Selected refs:
 | `change_proposal` | selected proposal |
 | `decision_record` | selected decision |
 | `dashboard_scope` | dashboard card/filter/project selection |
+| `live_doc_section` | selected live-doc section key |
 
 `PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context` rules:
 
@@ -215,6 +221,8 @@ Recommended frontend behavior:
 | click dashboard card | keep `pageContext`, update selected ref |
 | open brain overview | `pageContext=brain_overview` |
 | click brain node | `pageContext=brain_graph`, `selectedRefType=brain_node`, `selectedRefId=nodeId` |
+| open live doc | `pageContext=live_doc`, `selectedRefType=null`, `selectedRefId=null` |
+| click live-doc section | `pageContext=live_doc`, `selectedRefType=live_doc_section`, `selectedRefId=sectionKey` |
 | open doc viewer | `pageContext=doc_viewer`, `selectedRefType=document`, `selectedRefId=documentId`, `viewerState` set |
 | click doc section | `selectedRefType=document_section`, `selectedRefId=sectionId`, `viewerState.anchorId=...` |
 | open thread detail | keep current page context unless you want a dedicated doc-viewer/source-reading bias |
@@ -230,6 +238,7 @@ Implemented open-target types:
 | `targetType` | Frontend action |
 |---|---|
 | `document_section` | open doc viewer and jump to anchor/version |
+| `live_doc_section` | open live doc and focus the returned `sectionKey` |
 | `message` | open message detail or thread detail and scroll to message |
 | `thread` | open thread detail |
 | `brain_node` | open brain graph and select node |
@@ -243,6 +252,9 @@ Recommended handler:
 switch (target.targetType) {
   case "document_section":
     navigate(`/projects/${projectId}/docs/${target.targetRef.documentId}?versionId=${target.targetRef.documentVersionId ?? ""}&anchorId=${target.targetRef.anchorId}`);
+    break;
+  case "live_doc_section":
+    navigate(`/projects/${projectId}/live-doc?sectionKey=${target.targetRef.sectionKey}`);
     break;
   case "message":
     navigate(`/projects/${projectId}/messages/${target.targetRef.messageId}`);
@@ -293,6 +305,17 @@ For message citations:
 
 - open thread/message detail via `messageId` or `threadId`
 - use `GET /v1/projects/:projectId/messages/:messageId` for the richest evidence view
+
+For live-doc citations:
+
+1. Read citation / open-target from Socrates answer
+2. Navigate to `/projects/:projectId/live-doc?sectionKey=...`
+3. Call:
+   - `GET /v1/projects/:projectId/live-doc/current`
+4. Focus the matching `sections[].id`
+5. If the user opens history or provenance drawers:
+   - `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`
+   - `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`
 
 ---
 
@@ -417,7 +440,7 @@ Socrates contract:
 - `pageContext=brain_graph`
 - on node click: patch `selectedRefType=brain_node`, `selectedRefId=nodeId`
 
-## 8.6 Live Doc Viewer
+## 8.6 Documents / Evidence Viewer
 
 | Item | Contract |
 |---|---|
@@ -455,6 +478,80 @@ Socrates contract:
 - create session with `pageContext=doc_viewer`
 - initial open: `selectedRefType=document`, `selectedRefId=documentId`
 - section click: patch `selectedRefType=document_section`, `selectedRefId=sectionId`, plus `viewerState`
+
+## 8.6A Live Doc Surface
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/live-doc/current` |
+| Optional calls | `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`, `GET /v1/projects/:projectId/live-doc/comments`, `POST /v1/projects/:projectId/live-doc/comments`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`, `POST /v1/projects/:projectId/live-doc/diagrams/generate`, Socrates session/suggestions |
+| Load order | live-doc current first; comments can load in parallel; history/provenance lazy-load on drawer open |
+| Parallelizable | current + comments + Socrates session |
+| Loading skeleton | document header skeleton, section card skeletons, history drawer skeleton, comments rail skeleton |
+| Empty state | `live_doc_not_ready` should render “Current truth not ready yet” rather than a generic 404 |
+| Error state | 403 for client/non-member, retry state for transient diagram generation or refresh failures |
+| Role restrictions | manager + assigned dev only |
+| Cache invalidation | invalidate after section save, comment create, proposal accept/reject, Product Brain rebuild, accepted live-doc-linked change, and forced live-doc refresh |
+| Mutation flows | inline section save creates/updates a draft and may create/update a linked proposal; comments are internal review comments; diagram generation is ephemeral |
+| Polling/refresh | no constant polling; optional manual refresh using `forceRefresh=true` on `GET /current` |
+
+Live Doc page contract:
+
+- `GET /current` returns the entire page payload:
+  - `projectName`
+  - `docType`
+  - `version`
+  - `status`
+  - `sections[]`
+  - `comments[]`
+  - `recentEdits[]`
+- section ids are stable `sectionKey` strings, not UUIDs
+- `sections[].content` may reflect a pending draft for that section while accepted truth remains unchanged underneath
+- `sections[].lastEditedAt`, `lastEditedBy`, `hasPendingDraft`, and `hasHistory` should drive badges/history buttons in the UI
+
+Inline save contract:
+
+1. User edits one section
+2. Frontend sends `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`
+3. Backend returns:
+   - `draft`
+   - `linkedProposal`
+   - `latestHistory`
+   - optional `comment`
+   - refreshed `status`
+4. Frontend invalidates:
+   - `["live-doc", projectId]`
+   - `["live-doc-comments", projectId]`
+   - `["live-doc-history", projectId, sectionKey]`
+   - proposals/review queue if `linkedProposal` is present
+
+History drawer contract:
+
+- `GET /sections/:sectionKey/history` returns current section identity plus ordered revisions newest-first
+- each revision includes actor attribution, event type, timestamp, previous content, next content, change summary, and linked proposal status
+- this is the backend contract for “who changed what”
+
+Comments rail contract:
+
+- `GET /comments?sectionKey=...` for section-scoped comments
+- `POST /comments` to add a review comment anchored to a section or draft
+- comments are internal review comments, not client comments
+
+Diagram contract:
+
+- `POST /diagrams/generate` returns:
+  - `kind`
+  - `mermaid`
+  - `generatedFromArtifactVersionId`
+  - `citations`
+  - `openTargets`
+- diagrams should be rendered as ephemeral helper output, not as persisted accepted truth
+
+Socrates contract:
+
+- create session with `pageContext=live_doc`
+- on section click: patch `selectedRefType=live_doc_section`, `selectedRefId=sectionKey`
+- citations of type `live_doc_section` should reopen this page and focus the matching section
 
 ## 8.7 Socrates Panel
 
@@ -620,6 +717,7 @@ Frontend rule:
 | Project dashboard | `/projects/:id/dashboard`, `/projects/:id/team-summary` | `/projects/:id` |
 | Brain overview | `/projects/:id/brain/current`, `/projects/:id/change-proposals` | `/brain/versions` |
 | Brain graph | `/projects/:id/brain/graph/current` | `/brain/current` |
+| Live doc | `/projects/:id/live-doc/current` | `/live-doc/comments`, `/live-doc/sections/:sectionKey/history`, `/live-doc/sections/:sectionKey/provenance` |
 | Documents list | `/projects/:id/documents` | none |
 | Doc viewer | `/projects/:id/documents/:documentId`, `/view` | `/search`, `/anchors/:anchorId`, `/provenance` |
 | Thread detail | `/projects/:id/threads/:threadId` | classify |
@@ -781,6 +879,10 @@ If using React Query or TanStack Query:
 ["brain", "current", projectId]
 ["brain", "versions", projectId]
 ["brain", "graph", projectId]
+["live-doc", projectId, { forceRefresh }]
+["live-doc-comments", projectId, { sectionKey }]
+["live-doc-history", projectId, sectionKey]
+["live-doc-provenance", projectId, sectionKey]
 
 ["documents", projectId, { page, pageSize }]
 ["document", projectId, documentId]
@@ -858,16 +960,17 @@ No backend code changes were required for this contract file.
 3. Project dashboard
 4. General dashboard
 5. Documents list + upload
-6. Live Doc Viewer
-7. Product Brain overview
-8. Brain Graph
-9. Socrates panel integration across dashboard/brain/doc-viewer
-10. Communication timeline
-11. Thread detail + message detail
-12. Communication review queue
-13. Connector management
-14. Client Portal share manager (manager surface — see Section 19)
-15. Client Portal public view (token-gated surface — see Section 19)
+6. Live Doc surface
+7. Live Doc Viewer
+8. Product Brain overview
+9. Brain Graph
+10. Socrates panel integration across dashboard/brain/doc-viewer/live-doc
+11. Communication timeline
+12. Thread detail + message detail
+13. Communication review queue
+14. Connector management
+15. Client Portal share manager (manager surface — see Section 19)
+16. Client Portal public view (token-gated surface — see Section 19)
 
 Why this order:
 
@@ -1145,4 +1248,3 @@ Primary docs cross-checked:
 - `docs/API_SPEC.md`
 - `docs/PAGES_AND_CONTEXT.md`
 - `docs/ROLE_CAPABILITIES.md`
-

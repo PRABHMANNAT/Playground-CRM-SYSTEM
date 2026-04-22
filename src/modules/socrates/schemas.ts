@@ -10,6 +10,7 @@ export const pageContextEnum = z.enum([
   "brain_overview",
   "brain_graph",
   "doc_viewer",
+  "live_doc",
   "client_view",
 ]);
 export type PageContext = z.infer<typeof pageContextEnum>;
@@ -17,6 +18,7 @@ export type PageContext = z.infer<typeof pageContextEnum>;
 export const selectedRefTypeEnum = z.enum([
   "document",
   "document_section",
+  "live_doc_section",
   "brain_node",
   "change_proposal",
   "decision_record",
@@ -28,13 +30,14 @@ export const viewerStateSchema = z.object({
   documentVersionId: z.string().uuid().optional(),
   pageNumber: z.number().int().positive().optional(),
   anchorId: z.string().optional(),
+  sectionKey: z.string().optional(),
   scrollHint: z.string().optional(),
 });
 
 export const createSessionBodySchema = z.object({
   pageContext: pageContextEnum,
   selectedRefType: selectedRefTypeEnum.optional(),
-  selectedRefId: z.string().uuid().optional(),
+  selectedRefId: z.string().min(1).max(200).optional(),
   viewerState: viewerStateSchema.optional(),
 }).superRefine((value, context) => {
   const hasSelectedRefType = value.selectedRefType !== undefined;
@@ -51,7 +54,7 @@ export const createSessionBodySchema = z.object({
 export const patchContextBodySchema = z.object({
   pageContext: pageContextEnum.optional(),
   selectedRefType: selectedRefTypeEnum.optional().nullable(),
-  selectedRefId: z.string().uuid().optional().nullable(),
+  selectedRefId: z.string().min(1).max(200).optional().nullable(),
   viewerState: viewerStateSchema.optional().nullable(),
 }).superRefine((value, context) => {
   const hasSelectedRefType = Object.prototype.hasOwnProperty.call(value, "selectedRefType");
@@ -101,6 +104,7 @@ export const streamMessageBodySchema = z.object({
 
 export const citationSchema = z.object({
   type: z.enum([
+    "live_doc_section",
     "document_section",
     "document_chunk",
     "message",
@@ -110,13 +114,19 @@ export const citationSchema = z.object({
     "decision_record",
     "dashboard_snapshot",
   ]),
-  refId: z.string().uuid(),
+  refId: z.string().min(1).max(200),
   label: z.string(),
   pageNumber: z.number().int().positive().optional(),
   confidence: z.number().min(0).max(1).optional(),
 });
 
 export const openTargetRefSchema = z.union([
+  z.object({
+    targetType: z.literal("live_doc_section"),
+    targetRef: z.object({
+      sectionKey: z.string().min(1).max(200),
+    }),
+  }),
   z.object({
     targetType: z.literal("document_section"),
     targetRef: z.object({

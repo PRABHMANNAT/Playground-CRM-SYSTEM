@@ -20,6 +20,7 @@ import { chunkText } from "./chunking.js";
 import type { RetrievalCandidate, RetrievalDomains } from "./types.js";
 import type { QueryIntent } from "./intent.js";
 import { AppError } from "../../app/errors.js";
+import { liveDocArtifactSchema } from "../../modules/live-doc/schemas.js";
 
 export interface HybridRetrievalInput {
   projectId: string;
@@ -33,6 +34,7 @@ export interface HybridRetrievalInput {
    */
   selectedSectionId?: string;
   selectedNodeId?: string;
+  selectedRefId?: string;
   /**
    * IDs of sections nearby in the same document (same heading path).
    */
@@ -306,6 +308,51 @@ async function retrieveProductBrain(
       isInternalOnly: true
     }
   ];
+}
+
+async function retrieveLiveDocSections(
+  prisma: PrismaClient,
+  projectId: string,
+  queryTokens: string[],
+  selectedSectionId: string | undefined,
+  acceptedTruthBoost: number
+): Promise<RetrievalCandidate[]> {
+  const artifact = await prisma.artifactVersion.findFirst({
+    where: { projectId, artifactType: "live_doc", status: "accepted" },
+    orderBy: { versionNumber: "desc" }
+  });
+  if (!artifact) return [];
+
+  const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+  return payload.sections
+    .filter((section) => {
+      if (selectedSectionId && section.sectionKey === selectedSectionId) {
+        return true;
+      }
+      if (queryTokens.length === 0) {
+        return true;
+      }
+      const haystack = `${section.sectionLabel}\n${section.content}`.toLowerCase();
+      return queryTokens.some((token) => haystack.includes(token));
+    })
+    .slice(0, 8)
+    .map((section) => {
+      const lex = lexicalScore(`${section.sectionLabel}\n${section.content}`, queryTokens);
+      const selectedBoost = selectedSectionId && section.sectionKey === selectedSectionId ? 1.2 : 1.0;
+      return {
+        id: section.sectionKey,
+        sourceType: "live_doc_section" as const,
+        content: section.content,
+        contextualContent: `${section.sectionLabel}\n${section.content}`,
+        label: section.sectionLabel,
+        anchorId: section.anchorId,
+        containerId: artifact.id,
+        lexicalScore: lex,
+        finalScore: Math.max(0.2, (0.5 + 0.5 * lex) * acceptedTruthBoost * selectedBoost),
+        isClientSafe: false,
+        isInternalOnly: true
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -693,6 +740,18 @@ export async function hybridRetrieve(
 
   if (input.domains.includeProductBrain && !input.isClientContext) {
     tasks.push(retrieveProductBrain(prisma, input.projectId, input.acceptedTruthBoost));
+  }
+
+  if (input.pageContext === "live_doc" && !input.isClientContext) {
+    tasks.push(
+      retrieveLiveDocSections(
+        prisma,
+        input.projectId,
+        queryTokens,
+        input.selectedRefId,
+        input.acceptedTruthBoost
+      )
+    );
   }
 
   if (input.domains.includeChanges && !input.isClientContext) {

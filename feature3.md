@@ -1,10 +1,15 @@
-# Feature 3: Live Doc Viewer
+# Feature 3: Live Doc Viewer and Live Doc Surface
 
 ## 1. Feature name and purpose
 
-Feature 3 is **Live Doc Viewer**.
+Feature 3 is **Live Doc Viewer and Live Doc Surface**.
 
-Its purpose is to make Orchestra's source evidence explorable and provable. It is the evidence surface on the right side of the product, not a generic file-preview endpoint and not a second truth model. It turns parsed documents, accepted change links, message/thread links, brain links, and Socrates citations into a stable frontend read model.
+Its purpose is to make Orchestra's product truth and source evidence explorable and provable. It is the right-side reading surface of the product, made of two coordinated read models:
+
+- the **evidence viewer** for parsed source documents, overlays, provenance, and message-linked evidence
+- the **live doc surface** for the current accepted truth as a compiled, editable, review-gated document with section history
+
+It is not a generic file-preview endpoint and not a second truth model. It turns parsed documents, accepted change links, message/thread links, brain links, accepted Product Brain state, and Socrates citations into stable frontend read models.
 
 The viewer must let a user:
 
@@ -16,25 +21,29 @@ The viewer must let a user:
 
 ## 2. Product role of Feature 3 in Orchestra
 
-Feature 3 is the **evidence surface** between:
+Feature 3 is the **reading and verification surface** between:
 
 - Feature 1: Product Brain / parsing / accepted-truth versioning
 - Feature 2: Socrates / citations / open-targets
 
-Feature 1 builds the evidence graph. Feature 2 explains it conversationally. Feature 3 is where the user verifies it.
+Feature 1 builds current truth and evidence. Feature 2 explains it conversationally. Feature 3 is where the user reads, edits-for-review, and verifies it.
 
 Without Feature 3:
 
 - Socrates citations are not meaningfully explorable.
 - Accepted changes are visible only as backend records.
 - Product Brain provenance cannot be inspected from the same user surface.
+- There is no backend surface matching the frontend's editable live-doc page model.
 
 With Feature 3:
 
 - original source remains readable
+- current accepted truth is compiled into a first-class live doc
 - accepted overlays remain visible as overlays
 - Socrates citations resolve to real anchors
 - message -> doc and doc -> message navigation works
+- inline live-doc saves create revision events instead of mutating truth directly
+- edit history shows who changed what and when
 - Mannan's click-to-source behavior is implemented
 
 ## 3. Exact scope of Feature 3
@@ -51,6 +60,12 @@ Feature 3 includes:
 - internal decision and communication linkage
 - provenance inspector / click-to-source endpoint
 - message-side evidence route for message -> doc navigation
+- accepted-truth live doc artifact generation from Product Brain
+- inline live-doc draft edits
+- anchored live-doc review comments
+- append-only live-doc section revision history
+- on-demand diagram generation for the live doc
+- live-doc-specific provenance and Socrates/open-target compatibility
 - server-side client-safe filtering
 - compatibility with Feature 2 citations and `document_section` open-targets
 
@@ -63,6 +78,7 @@ Feature 3 is not:
 - a collaborative annotation layer
 - a Figma-like commenting UX
 - a separate source of accepted truth
+- a direct-write mutable PRD that bypasses manager review
 - a replacement for Product Brain
 - a replacement for Socrates
 
@@ -80,6 +96,7 @@ Out of scope:
 |---|---|
 | Manager | Opens parsed PRD/SRS/call notes, sees accepted overlays, linked decisions, linked communication evidence |
 | Dev | Opens exact anchor/page, verifies what Socrates cited, inspects linked graph nodes and changes |
+| Manager / Dev | Opens the compiled live doc, edits a section, sees a draft/proposal created, and inspects full section edit history |
 | Client | Opens only shared documents, sees source text plus safe overlay summaries, never sees internal-only refs |
 | Any internal user | Clicks a section and gets a provenance bundle explaining where it came from and what modified it |
 
@@ -97,6 +114,10 @@ Out of scope:
 | `CommunicationMessage` / `CommunicationThread` | Message-side evidence surface and doc linkage |
 | `BrainSectionLink` / `BrainNode` / `BrainEdge` | Structural context for provenance inspector |
 | `SocratesCitation` | Highlight and open-target bridge from Feature 2 into Feature 3 |
+| `ArtifactVersion` with `artifactType = live_doc` | Accepted live-doc artifact compiled from Product Brain |
+| `LiveDocSectionDraft` | One active review-gated draft per `projectId + sectionKey` |
+| `LiveDocComment` | Anchored internal review comments on live-doc sections/drafts |
+| `LiveDocSectionRevision` | Append-only "who changed what" history ledger |
 
 ## 7. Data model used by Feature 3
 
@@ -117,6 +138,9 @@ Feature 3 reuses existing tables from Feature 1 and 2:
 - `communication_messages`
 - `socrates_citations`
 - `audit_events`
+- `live_doc_section_drafts`
+- `live_doc_comments`
+- `live_doc_section_revisions`
 
 ### Feature 3 migration
 
@@ -149,6 +173,10 @@ Feature 3 also relies on indexes declared in `prisma/schema.prisma`, including:
 - `CommunicationMessage(projectId, sentAt desc)`
 - `CommunicationMessage(threadId, sentAt desc)`
 - `SocratesCitation(projectId, citationType, refId)`
+- `LiveDocSectionDraft(projectId, sectionKey)` unique
+- `LiveDocComment(projectId, sectionKey, createdAt desc)`
+- `LiveDocSectionRevision(projectId, sectionKey, createdAt desc)`
+- `LiveDocSectionRevision(projectId, proposalId, createdAt desc)`
 
 ## 8. API routes used by Feature 3
 
@@ -164,6 +192,13 @@ Feature 3 also relies on indexes declared in `prisma/schema.prisma`, including:
 - `GET /v1/projects/:projectId/documents/:documentId/search`
 - `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance`
 - `GET /v1/projects/:projectId/messages/:messageId`
+- `GET /v1/projects/:projectId/live-doc/current`
+- `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`
+- `GET /v1/projects/:projectId/live-doc/comments`
+- `POST /v1/projects/:projectId/live-doc/comments`
+- `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`
+- `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`
+- `POST /v1/projects/:projectId/live-doc/diagrams/generate`
 
 ### Related route hardening
 
@@ -562,6 +597,8 @@ Feature 3 reuses Feature 1's versioning model exactly:
 - accepted changes appear as overlays and linked records
 - no source bytes are rewritten
 - accepted current truth is presented as overlay summaries, not silent source mutation
+- accepted Product Brain now also drives the `live_doc` artifact generation path
+- accepting a linked live-doc proposal regenerates Product Brain and then regenerates the live doc artifact
 
 ## 18. Interaction with Feature 2
 
@@ -570,6 +607,8 @@ Feature 3 depends on Feature 2 for:
 - `socrates_citations`
 - `document_section` open-target contract
 - session `viewerState` shape
+- `live_doc` page context
+- `live_doc_section` citation and open-target handling
 
 Feature 3 keeps Feature 2 in sync by:
 
@@ -577,6 +616,7 @@ Feature 3 keeps Feature 2 in sync by:
 - resolving chunk citations up to sections
 - returning `viewerState` in the same shape Socrates persists
 - making viewer selections usable for `PATCH /socrates/sessions/:sessionId/context`
+- exposing accepted live-doc sections as a retrieval/open-target domain for `pageContext = live_doc`
 
 If Feature 2 cites something Feature 3 cannot open, the system is broken. The current implementation explicitly rejects invalid/stale citation targets.
 
@@ -686,7 +726,7 @@ Feature 3 is covered by:
 
 ## 24. Performance/read-model strategy
 
-Feature 3 is optimized as an explicit read model, not a denormalized materialized view.
+Feature 3 is optimized as explicit read models, not ad hoc live joins and not a second mutable truth store.
 
 ### Strategy
 
@@ -696,6 +736,8 @@ Feature 3 is optimized as an explicit read model, not a denormalized materialize
 - chunk ids resolve upward, avoiding chunk-level render lists
 - message route de-duplicates proposal/document joins
 - section search stays inside a single document version
+- live-doc reads are served from a compiled `artifact_versions` payload, not recomputed per request
+- live-doc revisions and comments are queried separately and merged into the page payload
 
 ### Common request-time joins
 
@@ -703,6 +745,7 @@ Feature 3 is optimized as an explicit read model, not a denormalized materialize
 - accepted proposal -> message/thread/brain-node links
 - current graph links for provenance
 - message -> proposal -> section joins
+- live-doc draft + revision + comment reads by `projectId + sectionKey`
 
 These joins are acceptable because they are scoped to one project/document/anchor/message and backed by indexes.
 
@@ -726,7 +769,10 @@ Remaining caveat:
 
 ## 26. How the feature was actually implemented in this repo
 
-Feature 3 was implemented by extending the existing `documents` module instead of creating a new module tree.
+Feature 3 was implemented in two slices:
+
+- the existing `documents` module for source evidence viewing
+- a dedicated `live-doc` module for current-truth live-doc reads, edits, comments, history, diagrams, and provenance
 
 ### Main service methods
 
@@ -758,6 +804,9 @@ Feature 3 was implemented by extending the existing `documents` module instead o
 - `src/modules/documents/service.ts`
 - `src/modules/documents/routes.ts`
 - `src/modules/documents/schemas.ts`
+- `src/modules/live-doc/service.ts`
+- `src/modules/live-doc/routes.ts`
+- `src/modules/live-doc/schemas.ts`
 
 ### Integration / guards
 
@@ -765,15 +814,19 @@ Feature 3 was implemented by extending the existing `documents` module instead o
 - `src/app/auth.ts`
 - `src/modules/socrates/service.ts`
 - `src/modules/socrates/schemas.ts`
+- `src/modules/brain/service.ts`
+- `src/modules/changes/service.ts`
 
 ### Schema / migrations
 
 - `prisma/schema.prisma`
 - `prisma/migrations/0006_live_doc_viewer_read_model_indexes/migration.sql`
+- `prisma/migrations/0011_live_doc_surface/migration.sql`
 
 ### Tests
 
 - `tests/document-service.test.ts`
+- `tests/live-doc-service.test.ts`
 - `tests/routes.test.ts`
 - `tests/socrates-hybrid.test.ts`
 
@@ -793,6 +846,8 @@ Feature 4 does not directly depend on Feature 3 for truth creation. But later su
 | Raw file preview parity | Deferred | Parsed viewer payload is the primary contract. |
 | PDF-native rendering parity | Deferred | Not required for the current product. |
 | Visual diff renderer | Deferred | Current truth shows as overlays and summaries, not visual diffs. |
+| Rich collaborative comments | Deferred | Live-doc comments are internal review comments only. |
+| Persisted accepted diagrams | Deferred | Diagram generation is on-demand and ephemeral. |
 | Client-shareable message content | Deferred | Clients cannot open message evidence directly yet. |
 | Thread list/detail viewer | Deferred | Only single-message evidence route exists for now. |
 | Vector-based document search in viewer | Deferred | Viewer search remains lexical and deterministic. |

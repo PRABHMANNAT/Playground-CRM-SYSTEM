@@ -119,12 +119,17 @@ A user may have:
 
 ---
 
-## 5.3 Live Doc Viewer
+## 5.3 Live Doc Viewer and Live Doc
 
 | Capability | Manager | Dev | Client |
 |---|---:|---:|---:|
 | View parsed docs | Yes | Yes | Shared docs only |
 | Open exact anchors | Yes | Yes | Shared docs only |
+| View accepted live doc | Yes | Yes | No |
+| Save live-doc section draft | Yes | Yes | No |
+| View live-doc edit history | Yes | Yes | No |
+| Add live-doc review comment | Yes | Yes | No |
+| Generate live-doc diagram | Yes | Yes | No |
 | See citation highlights | Yes | Yes | Yes (shared-safe only) |
 | See accepted change markers | Yes | Yes | Filtered shared-only |
 | See linked source messages | Yes | Yes | No unless explicitly shared |
@@ -135,6 +140,7 @@ A user may have:
 ### Notes
 - Client document view must be safe by projection, not by hiding buttons.
 - If a doc or section is not explicitly shareable, the client route must reject it.
+- Live-doc saves do not change accepted truth directly. They create drafts/review artifacts only.
 
 ---
 
@@ -221,6 +227,11 @@ A user may have:
 - manager: full project docs
 - dev: assigned-project docs
 - client: only via client-safe document routes or shared projections
+
+## 6.4A /v1/projects/:projectId/live-doc*
+- manager: full read/write draft/comment/history access
+- dev: full read/write draft/comment/history access for assigned projects
+- client: denied in the current implementation
 
 ## 6.5 /v1/projects/:projectId/brain*
 - manager: full

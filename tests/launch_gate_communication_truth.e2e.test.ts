@@ -687,6 +687,16 @@ function buildMockPrisma(store: ReturnType<typeof createStore>): any {
     }
   };
 
+  self.liveDocSectionDraft = {
+    findFirst: async () => null,
+    update: async () => null,
+    updateMany: async () => ({ count: 0 })
+  };
+
+  self.liveDocSectionRevision = {
+    upsert: async () => null
+  };
+
   self.jobRun = {
     upsert: async (args: any) => {
       const key = args.where.idempotencyKey;

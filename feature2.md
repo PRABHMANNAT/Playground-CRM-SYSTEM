@@ -50,6 +50,7 @@ Feature 2 implements:
 - Citation persistence after backend validation against retrieved candidates and project entities
 - Open-target persistence with backend validation per target type
 - Role-safe filtering (client context never receives internal-only refs, including internal-only brain nodes)
+- Live-doc section retrieval and open-target handling for the accepted current-truth live-doc surface
 - Session history retrieval
 - Page-aware contextual suggestion generation with LLM
 - Suggestion TTL caching (15 min)
@@ -112,7 +113,7 @@ project_id       UUID FK → projects
 user_id          UUID FK → users
 page_context     SocratesPageContext enum
 selected_ref_type SocratesSelectedRefType? enum
-selected_ref_id  UUID?
+selected_ref_id  TEXT?
 viewer_state_json JSONB?
 created_at       TIMESTAMPTZ
 updated_at       TIMESTAMPTZ
@@ -199,12 +200,12 @@ Indexes: unique `(message_id, chunk_index)`, btree `(project_id, thread_id)`, bt
 
 | Enum | Values |
 |------|--------|
-| `SocratesPageContext` | `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `client_view` |
-| `SocratesSelectedRefType` | `document`, `document_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope` |
+| `SocratesPageContext` | `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `client_view` |
+| `SocratesSelectedRefType` | `document`, `document_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`, `live_doc_section` |
 | `SocratesMessageRole` | `user`, `assistant` |
 | `SocratesResponseStatus` | `streaming`, `completed`, `failed` |
-| `SocratesCitationType` | `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot` |
-| `SocratesOpenTargetType` | `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter` |
+| `SocratesCitationType` | `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `live_doc_section` |
+| `SocratesOpenTargetType` | `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `live_doc_section` |
 | `DashboardSnapshotScope` | `general`, `project` |
 
 ---
@@ -228,7 +229,7 @@ All routes are under `/v1`. Auth is required (Bearer JWT) on all routes.
 {
   "pageContext": "brain_graph",
   "selectedRefType": "brain_node",       // optional
-  "selectedRefId": "uuid",               // optional, must be UUID
+  "selectedRefId": "uuid-or-section-key",// optional, type depends on selectedRefType
   "viewerState": { "anchorId": "...", "pageNumber": 3 }  // optional
 }
 ```
@@ -238,7 +239,7 @@ All routes are under `/v1`. Auth is required (Bearer JWT) on all routes.
 {
   "pageContext": "doc_viewer",           // optional
   "selectedRefType": "document_section", // optional, nullable
-  "selectedRefId": "uuid",               // optional, nullable
+  "selectedRefId": "uuid-or-section-key",// optional, nullable
   "viewerState": { ... }                 // optional, nullable
 }
 ```
@@ -280,7 +281,7 @@ Standard JSON envelope `{ data, meta, error }` is used for all non-SSE routes.
 
 ## 10. Full page-aware context model
 
-Six canonical page contexts determine both retrieval domain selection and reranking boosts:
+Seven canonical page contexts determine both retrieval domain selection and reranking boosts:
 
 | Page context | Primary evidence | Key bias |
 |---|---|---|
@@ -289,13 +290,15 @@ Six canonical page contexts determine both retrieval domain selection and rerank
 | `brain_overview` | Accepted Product Brain, accepted changes/decisions, brain nodes | Boost `product_brain` 2.0×, `brain_node` 1.8× |
 | `brain_graph` | Selected node + neighbors, linked sections, changes | Boost `brain_node` 2.0×, selected node 3.0× hard |
 | `doc_viewer` | Selected section + ±2 adjacent sections, linked changes/messages | Boost `document_chunk` 2.0×, selected section 3.0× hard, neighbors 1.5× |
+| `live_doc` | Accepted live-doc sections + accepted Product Brain + accepted changes/decisions | Boost `live_doc_section` 2.0×, selected live-doc section 3.0× hard |
 | `client_view` | Client-safe documents + shared-evidence brain nodes + dashboard only | Never expose `isInternalOnly=true` candidates |
 
-Six selected-ref types trigger specific behavior:
+Seven selected-ref types trigger specific behavior:
 - `document_section` → selected section hard boost + neighbor expansion
 - `brain_node` → selected node hard boost + edge-neighbor expansion
 - `change_proposal` → selected proposal gets a hard rerank boost if retrieved
 - `decision_record` → selected decision gets a hard rerank boost if retrieved
+- `live_doc_section` → selected live-doc section gets a hard rerank boost and live-doc-section-first routing
 - `document` / `dashboard_scope` → used for label resolution in suggestions and validated on session create/patch
 
 ---
@@ -843,6 +846,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 |---|---|
 | `document_chunks` | Primary vector retrieval source; requires `embedding` column populated by Feature 1 pipeline |
 | `document_sections` | Anchor lookup for open-target validation; neighbor-section expansion |
+| `artifact_versions` (`live_doc`) | Accepted live-doc sections are retrieved for `pageContext = live_doc` and cited/opened as `live_doc_section` |
 | `document_versions` | JOIN target in vector query; `status = 'ready'` filter |
 | `documents` | `visibility` filter for client-safe retrieval |
 | `artifact_versions` (brain_graph) | `SocratesService` queries latest `accepted` brain_graph artifact to scope brain node retrieval |
@@ -862,7 +866,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 
 ## 30. How Feature 3 (Live Doc Viewer) and later features consume Feature 2 outputs
 
-### Feature 3 — Live Doc Viewer
+### Feature 3 — Live Doc Viewer and Live Doc Surface
 - The `open_targets` returned by Socrates include `document_section` targets with `anchorId`.
 - Feature 3's viewer now resolves those targets through:
   - `GET /v1/projects/:projectId/documents/:documentId/view?versionId=...&anchorId=...`
@@ -871,6 +875,12 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 - Citations of type `document_chunk` or `document_section` highlight the relevant section through the viewer `highlight` block, with chunk citations resolving upward to the parent section.
 - `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance` is the backend click-to-source contract for explaining where a cited section came from.
 - Feature 3 should update the Socrates session's `viewerState` (via `PATCH .../context`) when the user navigates to a new section, so subsequent Socrates answers are biased toward that section.
+- Feature 3 also exposes `GET /v1/projects/:projectId/live-doc/current` and related live-doc routes. Socrates can now cite `live_doc_section` and return `targetType = "live_doc_section"` so the frontend can focus a stable `sectionKey` inside the current accepted live doc.
+- On `pageContext = live_doc`, retrieval is current-truth-first:
+  1. accepted live-doc sections
+  2. accepted Product Brain
+  3. accepted changes/decisions
+  4. original document/message provenance only when the question asks for origin or source
 
 ### Feature 4 — Dashboard
 - `DashboardSnapshot` rows are written by Feature 4's snapshot compute job.
@@ -890,6 +900,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 | Communication message embeddings | Implemented | Missing `communication_message_chunks` are indexed on demand and reused by later retrievals. |
 | `RETRIEVAL_MIN_SCORE` hard filter | Implemented | `hybridRetrieve` now filters candidates below `minScore` before reranking. |
 | `neighborSectionIds` manual override | Deferred | The `HybridRetrievalInput` accepts `neighborSectionIds[]` for manual injection but callers always pass `undefined`, triggering auto-resolution. |
+| Live-doc visual diff rendering | Deferred | Socrates can cite `live_doc_section`, but frontend diff rendering for section history is handled by Feature 3 rather than the Socrates answer surface. |
 | Suggestion invalidation on accepted change | Implemented | Feature 1 accepted artifact creation deletes Socrates suggestions for sessions in the affected project. |
 | Streaming timeout | Implemented | `streamAnswer` wraps the Anthropic stream with a 120-second `AbortController`. On abort, the assistant message is marked `failed` and the SSE connection receives an error event before closing. |
 | Dashboard snapshot writes | Not Feature 2 | `DashboardSnapshot` schema is present; writes are the responsibility of Feature 4. |
@@ -907,7 +918,7 @@ Production audit completed against the implemented codebase.
 
 ### Confirmed implemented
 - 10 `QueryIntent` values: `product_overview`, `requirement_detail`, `change_history`, `decision_record`, `dependency_map`, `blocker_status`, `feature_scope`, `stakeholder_update`, `review_readiness`, `general`
-- 6 `PageContext` values: `product_brain`, `document_viewer`, `socrates`, `changes`, `decisions`, `client_view`
+- 7 `PageContext` values: `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `client_view`
 - CHR-RAG 6-layer pipeline: domain selection → hybrid retrieval → neighbor expansion → intent routing → reranking → prompt construction with injection defense
 - SSE streaming lifecycle: persist user msg → placeholder assistant msg → stream tokens → validate Zod schema → persist citations/open-targets → mark completed
 - Suggestion invalidation now happens at two points: embed completion (Feature 1 fix) and accepted artifact creation (brain pipeline end)

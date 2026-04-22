@@ -132,6 +132,137 @@ export class ChangeProposalService {
     return this.get(projectId, proposal.id, actorUserId);
   }
 
+  async createOrUpdateSystemProposal(
+    projectId: string,
+    actorUserId: string,
+    input: {
+      existingProposalId?: string | null;
+      title: string;
+      summary: string;
+      proposalType: "requirement_change" | "decision_change" | "clarification" | "contradiction_resolution";
+      oldUnderstanding?: Record<string, unknown>;
+      newUnderstanding?: Record<string, unknown>;
+      impactSummary?: Record<string, unknown>;
+      affectedDocumentSectionIds: string[];
+      affectedBrainNodeIds: string[];
+      communicationMessageIds: string[];
+      externalEvidenceRefs: string[];
+    }
+  ) {
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (member.projectRole === "client") {
+      throw new AppError(403, "Clients cannot create internal proposals", "change_proposal_access_denied");
+    }
+
+    await this.validateLinkTargets(projectId, input);
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const existing =
+        input.existingProposalId
+          ? await tx.specChangeProposal.findFirst({
+              where: {
+                id: input.existingProposalId,
+                projectId
+              }
+            })
+          : null;
+
+      const canUpdateExisting =
+        existing && existing.status !== "accepted" && existing.status !== "rejected" && existing.status !== "superseded";
+
+      const proposal = canUpdateExisting
+        ? await tx.specChangeProposal.update({
+            where: { id: existing.id },
+            data: {
+              title: input.title,
+              summary: input.summary,
+              proposalType: input.proposalType,
+              status: "needs_review",
+              sourceMessageCount: input.communicationMessageIds.length,
+              oldUnderstandingJson: input.oldUnderstanding as object | undefined,
+              newUnderstandingJson: input.newUnderstanding as object | undefined,
+              impactSummaryJson: input.impactSummary as object | undefined,
+              externalEvidenceRefsJson: input.externalEvidenceRefs
+            }
+          })
+        : await tx.specChangeProposal.create({
+            data: {
+              projectId,
+              title: input.title,
+              summary: input.summary,
+              proposalType: input.proposalType,
+              status: "needs_review",
+              sourceMessageCount: input.communicationMessageIds.length,
+              oldUnderstandingJson: input.oldUnderstanding as object | undefined,
+              newUnderstandingJson: input.newUnderstanding as object | undefined,
+              impactSummaryJson: input.impactSummary as object | undefined,
+              externalEvidenceRefsJson: input.externalEvidenceRefs
+            }
+          });
+
+      await tx.specChangeLink.deleteMany({
+        where: {
+          specChangeProposalId: proposal.id
+        }
+      });
+
+      const links = [
+        ...input.affectedDocumentSectionIds.map((sectionId) => ({
+          specChangeProposalId: proposal.id,
+          projectId,
+          linkType: "document_section" as const,
+          linkRefId: sectionId,
+          relationship: "affected" as const
+        })),
+        ...input.affectedBrainNodeIds.map((nodeId) => ({
+          specChangeProposalId: proposal.id,
+          projectId,
+          linkType: "brain_node" as const,
+          linkRefId: nodeId,
+          relationship: "affected" as const
+        })),
+        ...input.communicationMessageIds.map((messageId) => ({
+          specChangeProposalId: proposal.id,
+          projectId,
+          linkType: "message" as const,
+          linkRefId: messageId,
+          relationship: "source" as const
+        }))
+      ];
+
+      if (links.length > 0) {
+        await tx.specChangeLink.createMany({
+          data: links
+        });
+      }
+
+      return { proposal, created: !canUpdateExisting };
+    });
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: result.created ? "change_proposal_created" : "change_proposal_updated",
+      entityType: "spec_change_proposal",
+      entityId: result.proposal.id,
+      payload: {
+        source: "live_doc",
+        title: input.title
+      }
+    });
+
+    await enqueueProjectDashboardRefreshByProjectId(
+      this.prisma,
+      this.jobs,
+      projectId,
+      result.created ? "change_proposal_created" : "change_proposal_updated"
+    );
+
+    return this.get(projectId, result.proposal.id, actorUserId);
+  }
+
   async accept(projectId: string, proposalId: string, actorUserId: string) {
     await this.projectService.ensureProjectManager(projectId, actorUserId);
 
@@ -211,6 +342,42 @@ export class ChangeProposalService {
           decisionRecordId
         }
       });
+
+      const liveDocDraft = await tx.liveDocSectionDraft.findFirst({
+        where: {
+          projectId,
+          linkedProposalId: proposalId
+        }
+      });
+
+      if (liveDocDraft) {
+        await tx.liveDocSectionDraft.update({
+          where: { id: liveDocDraft.id },
+          data: {
+            status: "accepted"
+          }
+        });
+
+        await tx.liveDocSectionRevision.upsert({
+          where: {
+            eventKey: `live-doc-proposal-accepted:${proposalId}`
+          },
+          update: {},
+          create: {
+            projectId,
+            sectionKey: liveDocDraft.sectionKey,
+            artifactVersionId: liveDocDraft.artifactVersionId,
+            draftId: liveDocDraft.id,
+            proposalId,
+            actorUserId,
+            eventType: "proposal_accepted",
+            previousContent: liveDocDraft.baseContent,
+            nextContent: liveDocDraft.proposedContent,
+            changeSummary: `Accepted live doc proposal for ${liveDocDraft.sectionLabel}`,
+            eventKey: `live-doc-proposal-accepted:${proposalId}`
+          }
+        });
+      }
     });
 
     const jobKey = jobKeys.applyAcceptedChange(proposalId);
@@ -272,6 +439,42 @@ export class ChangeProposalService {
       }
     });
 
+    const liveDocDraft = await this.prisma.liveDocSectionDraft.findFirst({
+      where: {
+        projectId,
+        linkedProposalId: proposalId
+      }
+    });
+
+    if (liveDocDraft) {
+      await this.prisma.liveDocSectionDraft.update({
+        where: { id: liveDocDraft.id },
+        data: {
+          status: "rejected"
+        }
+      });
+
+      await this.prisma.liveDocSectionRevision.upsert({
+        where: {
+          eventKey: `live-doc-proposal-rejected:${proposalId}`
+        },
+        update: {},
+        create: {
+          projectId,
+          sectionKey: liveDocDraft.sectionKey,
+          artifactVersionId: liveDocDraft.artifactVersionId,
+          draftId: liveDocDraft.id,
+          proposalId,
+          actorUserId,
+          eventType: "proposal_rejected",
+          previousContent: liveDocDraft.baseContent,
+          nextContent: liveDocDraft.proposedContent,
+          changeSummary: `Rejected live doc proposal for ${liveDocDraft.sectionLabel}`,
+          eventKey: `live-doc-proposal-rejected:${proposalId}`
+        }
+      });
+    }
+
     await this.auditService.record({
       orgId: project.orgId,
       projectId,
@@ -330,6 +533,43 @@ export class ChangeProposalService {
         acceptedBrainVersionId: productBrain.id
       }
     });
+
+    const liveDocJobKey = jobKeys.generateLiveDoc(projectId, `${productBrain.id}:${proposalId}:accepted_change_applied`);
+    await this.prisma.jobRun.upsert({
+      where: {
+        idempotencyKey: liveDocJobKey
+      },
+      update: {
+        status: "pending",
+        payloadJson: {
+          projectId,
+          actorUserId: proposal.acceptedBy,
+          proposalId,
+          reason: "accepted_change_applied"
+        }
+      },
+      create: {
+        jobType: JobNames.generateLiveDoc,
+        status: "pending",
+        idempotencyKey: liveDocJobKey,
+        payloadJson: {
+          projectId,
+          actorUserId: proposal.acceptedBy,
+          proposalId,
+          reason: "accepted_change_applied"
+        }
+      }
+    });
+    await this.jobs.enqueue(
+      JobNames.generateLiveDoc,
+      {
+        projectId,
+        actorUserId: proposal.acceptedBy,
+        proposalId,
+        reason: "accepted_change_applied"
+      },
+      liveDocJobKey
+    );
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "accepted_change_applied");
 

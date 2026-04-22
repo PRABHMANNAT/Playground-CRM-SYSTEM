@@ -1,0 +1,214 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { LiveDocService } from "../src/modules/live-doc/service.js";
+
+const productBrainPayload = {
+  whatTheProductIs: "A project brain for client-facing software teams.",
+  whoItIsFor: ["Managers", "Developers"],
+  mainFlows: ["Collect source docs", "Accept reviewed changes"],
+  modules: ["Dashboard", "Product Brain", "Live Doc Viewer"],
+  constraints: ["Only accepted changes become truth"],
+  integrations: ["Slack", "Gmail"],
+  unresolvedAreas: ["None"],
+  acceptedDecisions: [],
+  recentAcceptedChanges: [],
+  evidenceRefs: []
+};
+
+describe("LiveDocService", () => {
+  let prisma: any;
+  let projectService: any;
+  let auditService: any;
+  let changeProposalService: any;
+  let generationProvider: any;
+  let service: LiveDocService;
+
+  beforeEach(() => {
+    prisma = {
+      artifactVersion: {
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+        create: vi.fn()
+      },
+      documentSection: {
+        findMany: vi.fn(async () => [])
+      },
+      specChangeProposal: {
+        findMany: vi.fn(async () => [])
+      },
+      decisionRecord: {
+        findMany: vi.fn(async () => [])
+      },
+      communicationMessage: {
+        findMany: vi.fn(async () => [])
+      },
+      liveDocSectionRevision: {
+        upsert: vi.fn(),
+        create: vi.fn(),
+        findMany: vi.fn(async () => [])
+      },
+      liveDocSectionDraft: {
+        findUnique: vi.fn(),
+        upsert: vi.fn(),
+        findMany: vi.fn(async () => [])
+      },
+      liveDocComment: {
+        create: vi.fn(),
+        findMany: vi.fn(async () => [])
+      },
+      project: {
+        findUniqueOrThrow: vi.fn(async () => ({ id: "project-1", orgId: "org-1", name: "Project Alpha" }))
+      },
+      $transaction: vi.fn(async (callback: (tx: any) => Promise<any>) => callback(prisma))
+    };
+
+    projectService = {
+      ensureProjectAccess: vi.fn(async () => ({ projectRole: "manager" }))
+    };
+    auditService = {
+      record: vi.fn(async () => undefined)
+    };
+    changeProposalService = {
+      createOrUpdateSystemProposal: vi.fn(async () => ({
+        id: "proposal-1",
+        title: "Live doc update: Product Overview",
+        status: "needs_review"
+      }))
+    };
+    generationProvider = {
+      generateObject: vi.fn(async ({ fallback }: { fallback: () => unknown }) => fallback())
+    };
+
+    service = new LiveDocService(prisma, generationProvider, projectService, auditService, changeProposalService);
+  });
+
+  it("materializes a live doc artifact from the accepted product brain", async () => {
+    prisma.artifactVersion.findFirst.mockImplementation(async ({ where }: { where: { artifactType: string } }) => {
+      if (where.artifactType === "product_brain") {
+        return {
+          id: "brain-1",
+          projectId: "project-1",
+          artifactType: "product_brain",
+          versionNumber: 3,
+          payloadJson: productBrainPayload,
+          status: "accepted",
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          acceptedAt: new Date("2026-01-01T00:00:00.000Z"),
+          changeSummary: "brain"
+        };
+      }
+
+      return null;
+    });
+    prisma.artifactVersion.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "live-doc-1",
+      ...data
+    }));
+
+    const artifact = await service.refreshCurrentArtifact("project-1", "user-1", { reason: "test_refresh" });
+
+    expect(artifact.id).toBe("live-doc-1");
+    expect(prisma.artifactVersion.create).toHaveBeenCalled();
+    expect(prisma.liveDocSectionRevision.upsert).toHaveBeenCalled();
+    expect(auditService.record).toHaveBeenCalled();
+  });
+
+  it("creates a draft revision and linked proposal when a section is edited", async () => {
+    vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
+      id: "live-doc-1",
+      versionNumber: 1,
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-1111-1111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "overview",
+            anchorId: "overview",
+            sectionLabel: "Product Overview",
+            type: "highlighted",
+            content: "Manager approval is required.",
+            highlight: "Current accepted product truth",
+            sourceRefs: []
+          }
+        ]
+      }
+    });
+    vi.spyOn(service as any, "resolveImpact").mockResolvedValue({
+      affectedDocumentSectionIds: ["section-1"],
+      affectedBrainNodeIds: ["node-1"],
+      communicationMessageIds: []
+    });
+    vi.spyOn(service as any, "getSectionHistory").mockResolvedValue({
+      section: { sectionKey: "overview", sectionLabel: "Product Overview", anchorId: "overview", currentContent: "Manager approval is required." },
+      revisions: [{ revisionId: "revision-1", eventType: "draft_created" }]
+    });
+    vi.spyOn(service as any, "getCurrent").mockResolvedValue({
+      status: "review"
+    });
+
+    prisma.liveDocSectionDraft.findUnique.mockResolvedValue(null);
+    prisma.liveDocSectionDraft.upsert.mockResolvedValue({
+      id: "draft-1",
+      sectionKey: "overview",
+      sectionLabel: "Product Overview",
+      proposedContent: "Manager approval is required and logged.",
+      status: "needs_review",
+      linkedProposalId: "proposal-1",
+      updatedAt: new Date("2026-01-02T00:00:00.000Z")
+    });
+
+    const result = await service.patchSection("project-1", "overview", "user-1", {
+      content: "Manager approval is required and logged."
+    });
+
+    expect(changeProposalService.createOrUpdateSystemProposal).toHaveBeenCalled();
+    expect(prisma.liveDocSectionDraft.upsert).toHaveBeenCalled();
+    expect(prisma.liveDocSectionRevision.create).toHaveBeenCalled();
+    expect(result.draft.status).toBe("needs_review");
+    expect(result.linkedProposal).toMatchObject({ id: "proposal-1" });
+  });
+
+  it("returns actor-attributed section history", async () => {
+    vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
+      id: "live-doc-1",
+      versionNumber: 1,
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-1111-1111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "overview",
+            anchorId: "overview",
+            sectionLabel: "Product Overview",
+            type: "highlighted",
+            content: "Current truth.",
+            highlight: null,
+            sourceRefs: []
+          }
+        ]
+      }
+    });
+
+    prisma.liveDocSectionRevision.findMany.mockResolvedValue([
+      {
+        id: "revision-1",
+        sectionKey: "overview",
+        eventType: "draft_updated",
+        createdAt: new Date("2026-01-03T00:00:00.000Z"),
+        previousContent: "Old truth.",
+        nextContent: "Current truth.",
+        changeSummary: "Updated wording",
+        actor: {
+          id: "user-1",
+          displayName: "Dana Manager"
+        },
+        proposal: null
+      }
+    ]);
+
+    const history = await service.getSectionHistory("project-1", "overview", "user-1");
+
+    expect(history.section.sectionKey).toBe("overview");
+    expect(history.revisions[0].actor?.displayName).toBe("Dana Manager");
+    expect(history.revisions[0].previousContent).toBe("Old truth.");
+  });
+});

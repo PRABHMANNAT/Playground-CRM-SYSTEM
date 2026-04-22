@@ -1,0 +1,1233 @@
+import { createHash } from "node:crypto";
+import type { PrismaClient } from "@prisma/client";
+import { z } from "zod";
+import { AppError } from "../../app/errors.js";
+import type { GenerationProvider } from "../../lib/ai/provider.js";
+import { AuditService } from "../audit/service.js";
+import { productBrainSchema } from "../brain/schemas.js";
+import { ChangeProposalService } from "../changes/service.js";
+import { ProjectService } from "../projects/service.js";
+import {
+  liveDocArtifactSchema,
+  type LiveDocArtifact,
+  type LiveDocSectionArtifact
+} from "./schemas.js";
+
+type InternalMemberRole = "manager" | "dev";
+
+type SourceRef = {
+  refType: "document_section" | "brain_node" | "change_proposal" | "decision_record" | "message";
+  refId: string;
+  label: string;
+  documentId?: string;
+  documentVersionId?: string;
+  anchorId?: string;
+  pageNumber?: number;
+};
+
+function unique<T>(items: T[], key: (item: T) => string) {
+  const seen = new Set<string>();
+  const output: T[] = [];
+  for (const item of items) {
+    const value = key(item);
+    if (seen.has(value)) continue;
+    seen.add(value);
+    output.push(item);
+  }
+  return output;
+}
+
+function toInitials(name?: string | null) {
+  if (!name) return "SY";
+  const parts = name
+    .split(/\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  return parts.map((part) => part[0]!.toUpperCase()).join("") || "SY";
+}
+
+function tokenize(value: string) {
+  return Array.from(
+    new Set(
+      value
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length >= 4)
+        .slice(0, 16)
+    )
+  );
+}
+
+function buildContainsFilters(tokens: string[], field: string) {
+  return tokens.map((token) => ({
+    [field]: {
+      contains: token,
+      mode: "insensitive" as const
+    }
+  }));
+}
+
+function renderBulletList(values: string[]) {
+  if (values.length === 0) return "None recorded.";
+  return values.map((value) => `- ${value}`).join("\n");
+}
+
+function buildSectionContent(label: string, values: string[] | string) {
+  if (typeof values === "string") {
+    return values.trim();
+  }
+  return values.length > 0 ? renderBulletList(values) : `${label}: none recorded.`;
+}
+
+export class LiveDocService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly generationProvider: GenerationProvider,
+    private readonly projectService: ProjectService,
+    private readonly auditService: AuditService,
+    private readonly changeProposalService: ChangeProposalService
+  ) {}
+
+  async getCurrent(projectId: string, actorUserId: string, options?: { forceRefresh?: boolean }) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+    const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, options?.forceRefresh ?? false);
+    const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
+    const [drafts, comments, revisions] = await Promise.all([
+      this.prisma.liveDocSectionDraft.findMany({
+        where: { projectId },
+        include: {
+          creator: true,
+          linkedProposal: true
+        }
+      }),
+      this.prisma.liveDocComment.findMany({
+        where: { projectId },
+        include: {
+          author: true
+        },
+        orderBy: { createdAt: "desc" },
+        take: 50
+      }),
+      this.prisma.liveDocSectionRevision.findMany({
+        where: { projectId },
+        include: {
+          actor: true,
+          proposal: true
+        },
+        orderBy: { createdAt: "desc" },
+        take: 25
+      })
+    ]);
+
+    const status = this.computeStatus(drafts);
+    const latestRevisionBySection = new Map(
+      unique(revisions, (revision) => revision.sectionKey).map((revision) => [revision.sectionKey, revision])
+    );
+    const draftBySection = new Map(drafts.map((draft) => [draft.sectionKey, draft]));
+
+    return {
+      projectName: project.name,
+      docType: "LIVE_DOC",
+      version: {
+        artifactVersionId: artifact.id,
+        versionNumber: artifact.versionNumber,
+        generatedAt: artifact.acceptedAt ?? artifact.createdAt
+      },
+      status,
+      sections: parsed.sections.map((section) => {
+        const draft = draftBySection.get(section.sectionKey);
+        const latestRevision = latestRevisionBySection.get(section.sectionKey);
+        const actor = draft?.creator ?? latestRevision?.actor ?? null;
+        return {
+          id: section.sectionKey,
+          anchorId: section.anchorId,
+          sectionLabel: section.sectionLabel,
+          type: section.type,
+          content: draft?.status === "draft" || draft?.status === "needs_review" ? draft.proposedContent : section.content,
+          highlight: section.highlight ?? null,
+          sourceIds: unique(section.sourceRefs, (ref) => `${ref.refType}:${ref.refId}`).map((ref) => ref.refId),
+          openTargets: section.sourceRefs.map((ref) => this.mapSourceRefToOpenTarget(ref)),
+          hasPendingDraft: Boolean(draft && (draft.status === "draft" || draft.status === "needs_review")),
+          acceptedChangeSummaries: section.sourceRefs
+            .filter((ref) => ref.refType === "change_proposal")
+            .map((ref) => ref.label),
+          lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
+          lastEditedBy: actor
+            ? {
+                userId: actor.id,
+                displayName: actor.displayName,
+                initials: toInitials(actor.displayName)
+              }
+            : null,
+          hasHistory: revisions.some((revision) => revision.sectionKey === section.sectionKey)
+        };
+      }),
+      comments: comments.map((comment) => ({
+        id: comment.id,
+        authorInitials: toInitials(comment.author?.displayName ?? comment.sourceLabel ?? "System"),
+        authorName: comment.author?.displayName ?? comment.sourceLabel ?? "System",
+        time: comment.createdAt.toISOString(),
+        date: comment.createdAt.toISOString(),
+        content: comment.bodyText,
+        source: comment.commentType,
+        linkedSectionId: comment.sectionKey,
+        commentType: comment.commentType
+      })),
+      recentEdits: revisions.map((revision) => ({
+        revisionId: revision.id,
+        sectionKey: revision.sectionKey,
+        sectionLabel: parsed.sections.find((section) => section.sectionKey === revision.sectionKey)?.sectionLabel ?? revision.sectionKey,
+        actor: revision.actor
+          ? {
+              userId: revision.actor.id,
+              displayName: revision.actor.displayName,
+              initials: toInitials(revision.actor.displayName)
+            }
+          : null,
+        eventType: revision.eventType,
+        timestamp: revision.createdAt,
+        changeSummary: revision.changeSummary
+      }))
+    };
+  }
+
+  async patchSection(
+    projectId: string,
+    sectionKey: string,
+    actorUserId: string,
+    input: { content: string; comment?: string }
+  ) {
+    const member = await this.ensureInternalAccess(projectId, actorUserId);
+    const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, false);
+    const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
+    const section = parsed.sections.find((candidate) => candidate.sectionKey === sectionKey);
+    if (!section) {
+      throw new AppError(404, "Live doc section not found", "live_doc_section_not_found");
+    }
+
+    const normalizedContent = input.content.trim();
+    if (!normalizedContent) {
+      throw new AppError(422, "Section content cannot be empty", "live_doc_empty_section");
+    }
+
+    const existingDraft = await this.prisma.liveDocSectionDraft.findUnique({
+      where: {
+        projectId_sectionKey: {
+          projectId,
+          sectionKey
+        }
+      }
+    });
+
+    const impact = await this.resolveImpact(projectId, section, normalizedContent);
+    const shouldCreateProposal = impact.affectedDocumentSectionIds.length > 0 && impact.affectedBrainNodeIds.length > 0;
+
+    let linkedProposal = null;
+    if (shouldCreateProposal) {
+      linkedProposal = await this.changeProposalService.createOrUpdateSystemProposal(projectId, actorUserId, {
+        existingProposalId: existingDraft?.linkedProposalId ?? null,
+        title: `Live doc update: ${section.sectionLabel}`,
+        summary: `Proposed live doc update for ${section.sectionLabel}`,
+        proposalType: this.proposalTypeForSection(section.sectionKey),
+        oldUnderstanding: {
+          sectionKey,
+          sectionLabel: section.sectionLabel,
+          content: section.content
+        },
+        newUnderstanding: {
+          sectionKey,
+          sectionLabel: section.sectionLabel,
+          content: normalizedContent
+        },
+        impactSummary: {
+          liveDocSectionKey: sectionKey,
+          changeSource: "live_doc_edit",
+          actorRole: member.projectRole,
+          affectedBrainNodeCount: impact.affectedBrainNodeIds.length,
+          affectedDocumentSectionCount: impact.affectedDocumentSectionIds.length
+        },
+        affectedDocumentSectionIds: impact.affectedDocumentSectionIds,
+        affectedBrainNodeIds: impact.affectedBrainNodeIds,
+        communicationMessageIds: impact.communicationMessageIds,
+        externalEvidenceRefs: [`live_doc:${projectId}:${sectionKey}`]
+      });
+    }
+
+    const status = linkedProposal ? "needs_review" : "draft";
+    const draft = await this.prisma.liveDocSectionDraft.upsert({
+      where: {
+        projectId_sectionKey: {
+          projectId,
+          sectionKey
+        }
+      },
+      create: {
+        projectId,
+        artifactVersionId: artifact.id,
+        sectionKey,
+        sectionLabel: section.sectionLabel,
+        baseContent: section.content,
+        proposedContent: normalizedContent,
+        status,
+        createdBy: actorUserId,
+        linkedProposalId: linkedProposal?.id ?? null
+      },
+      update: {
+        artifactVersionId: artifact.id,
+        sectionLabel: section.sectionLabel,
+        baseContent: section.content,
+        proposedContent: normalizedContent,
+        status,
+        createdBy: actorUserId,
+        linkedProposalId: linkedProposal?.id ?? null
+      },
+      include: {
+        creator: true,
+        linkedProposal: true
+      }
+    });
+
+    await this.prisma.liveDocSectionRevision.create({
+      data: {
+        projectId,
+        sectionKey,
+        artifactVersionId: artifact.id,
+        draftId: draft.id,
+        proposalId: linkedProposal?.id ?? null,
+        actorUserId,
+        eventType: existingDraft ? "draft_updated" : "draft_created",
+        previousContent: existingDraft?.proposedContent ?? section.content,
+        nextContent: normalizedContent,
+        changeSummary: existingDraft
+          ? `Updated draft for ${section.sectionLabel}`
+          : `Created draft for ${section.sectionLabel}`
+      }
+    });
+
+    if (linkedProposal && linkedProposal.id !== existingDraft?.linkedProposalId) {
+      await this.prisma.liveDocSectionRevision.create({
+        data: {
+          projectId,
+          sectionKey,
+          artifactVersionId: artifact.id,
+          draftId: draft.id,
+          proposalId: linkedProposal.id,
+          actorUserId,
+          eventType: "proposal_created",
+          previousContent: section.content,
+          nextContent: normalizedContent,
+          changeSummary: `Opened review proposal for ${section.sectionLabel}`,
+          eventKey: `live-doc-proposal-created:${linkedProposal.id}`
+        }
+      });
+    }
+
+    let createdComment = null;
+    if (input.comment?.trim()) {
+      createdComment = await this.prisma.liveDocComment.create({
+        data: {
+          projectId,
+          sectionKey,
+          draftId: draft.id,
+          commentType: "review",
+          bodyText: input.comment.trim(),
+          authorUserId: actorUserId
+        },
+        include: {
+          author: true
+        }
+      });
+    }
+
+    const latestHistory = await this.getSectionHistory(projectId, sectionKey, actorUserId);
+    const current = await this.getCurrent(projectId, actorUserId);
+
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "live_doc_section_saved",
+      entityType: "live_doc_section",
+      entityId: sectionKey,
+      payload: {
+        sectionLabel: section.sectionLabel,
+        linkedProposalId: linkedProposal?.id ?? null
+      }
+    });
+
+    return {
+      draft: {
+        id: draft.id,
+        sectionKey: draft.sectionKey,
+        sectionLabel: draft.sectionLabel,
+        status: draft.status,
+        proposedContent: draft.proposedContent,
+        linkedProposalId: draft.linkedProposalId,
+        updatedAt: draft.updatedAt
+      },
+      linkedProposal,
+      latestHistory: latestHistory.revisions[0] ?? null,
+      comment: createdComment
+        ? {
+            id: createdComment.id,
+            authorName: createdComment.author?.displayName ?? "System",
+            authorInitials: toInitials(createdComment.author?.displayName ?? "System"),
+            content: createdComment.bodyText,
+            createdAt: createdComment.createdAt
+          }
+        : null,
+      status: current.status
+    };
+  }
+
+  async listComments(projectId: string, actorUserId: string, query?: { sectionKey?: string }) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const comments = await this.prisma.liveDocComment.findMany({
+      where: {
+        projectId,
+        ...(query?.sectionKey ? { sectionKey: query.sectionKey } : {})
+      },
+      include: {
+        author: true,
+        draft: {
+          select: {
+            status: true,
+            sectionLabel: true
+          }
+        }
+      },
+      orderBy: { createdAt: "desc" }
+    });
+
+    return comments.map((comment) => ({
+      id: comment.id,
+      sectionKey: comment.sectionKey,
+      draftId: comment.draftId,
+      commentType: comment.commentType,
+      bodyText: comment.bodyText,
+      sourceLabel: comment.sourceLabel,
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+      author: comment.author
+        ? {
+            userId: comment.author.id,
+            displayName: comment.author.displayName,
+            initials: toInitials(comment.author.displayName)
+          }
+        : null,
+      draft: comment.draft
+    }));
+  }
+
+  async createComment(
+    projectId: string,
+    actorUserId: string,
+    input: { sectionKey: string; draftId?: string; bodyText: string }
+  ) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    await this.ensureCurrentArtifact(projectId, actorUserId, false);
+    const comment = await this.prisma.liveDocComment.create({
+      data: {
+        projectId,
+        sectionKey: input.sectionKey,
+        draftId: input.draftId ?? null,
+        commentType: "review",
+        bodyText: input.bodyText.trim(),
+        authorUserId: actorUserId
+      },
+      include: {
+        author: true
+      }
+    });
+
+    return {
+      id: comment.id,
+      sectionKey: comment.sectionKey,
+      draftId: comment.draftId,
+      bodyText: comment.bodyText,
+      commentType: comment.commentType,
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+      author: comment.author
+        ? {
+            userId: comment.author.id,
+            displayName: comment.author.displayName,
+            initials: toInitials(comment.author.displayName)
+          }
+        : null
+    };
+  }
+
+  async getSectionHistory(projectId: string, sectionKey: string, actorUserId: string) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, false);
+    const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
+    const section = parsed.sections.find((candidate) => candidate.sectionKey === sectionKey);
+    if (!section) {
+      throw new AppError(404, "Live doc section not found", "live_doc_section_not_found");
+    }
+
+    const revisions = await this.prisma.liveDocSectionRevision.findMany({
+      where: {
+        projectId,
+        sectionKey
+      },
+      include: {
+        actor: true,
+        proposal: true
+      },
+      orderBy: { createdAt: "desc" }
+    });
+
+    return {
+      section: {
+        sectionKey: section.sectionKey,
+        sectionLabel: section.sectionLabel,
+        anchorId: section.anchorId,
+        currentContent: section.content
+      },
+      revisions: revisions.map((revision) => ({
+        revisionId: revision.id,
+        actor: revision.actor
+          ? {
+              userId: revision.actor.id,
+              displayName: revision.actor.displayName,
+              initials: toInitials(revision.actor.displayName)
+            }
+          : null,
+        eventType: revision.eventType,
+        timestamp: revision.createdAt,
+        previousContent: revision.previousContent,
+        nextContent: revision.nextContent,
+        changeSummary: revision.changeSummary,
+        proposal: revision.proposal
+          ? {
+              proposalId: revision.proposal.id,
+              title: revision.proposal.title,
+              status: revision.proposal.status
+            }
+          : null
+      }))
+    };
+  }
+
+  async getSectionProvenance(projectId: string, sectionKey: string, actorUserId: string) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, false);
+    const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
+    const section = parsed.sections.find((candidate) => candidate.sectionKey === sectionKey);
+    if (!section) {
+      throw new AppError(404, "Live doc section not found", "live_doc_section_not_found");
+    }
+
+    const documentSectionIds = section.sourceRefs
+      .filter((ref) => ref.refType === "document_section")
+      .map((ref) => ref.refId);
+    const changeProposalIds = section.sourceRefs
+      .filter((ref) => ref.refType === "change_proposal")
+      .map((ref) => ref.refId);
+    const decisionIds = section.sourceRefs
+      .filter((ref) => ref.refType === "decision_record")
+      .map((ref) => ref.refId);
+
+    const [supportingSections, linkedChanges, linkedDecisions] = await Promise.all([
+      documentSectionIds.length
+        ? this.prisma.documentSection.findMany({
+            where: {
+              id: { in: documentSectionIds },
+              projectId
+            },
+            include: {
+              documentVersion: {
+                include: {
+                  document: true
+                }
+              }
+            }
+          })
+        : Promise.resolve([]),
+      this.prisma.specChangeProposal.findMany({
+        where: {
+          projectId,
+          OR: [
+            ...(changeProposalIds.length ? [{ id: { in: changeProposalIds } }] : []),
+            ...(documentSectionIds.length
+              ? [
+                  {
+                    links: {
+                      some: {
+                        linkType: "document_section" as const,
+                        linkRefId: { in: documentSectionIds }
+                      }
+                    }
+                  }
+                ]
+              : [])
+          ]
+        },
+        include: {
+          links: true
+        },
+        orderBy: { acceptedAt: "desc" }
+      }),
+      decisionIds.length
+        ? this.prisma.decisionRecord.findMany({
+            where: {
+              projectId,
+              id: { in: decisionIds }
+            }
+          })
+        : Promise.resolve([])
+    ]);
+
+    const linkedMessages = await this.prisma.communicationMessage.findMany({
+      where: {
+        projectId,
+        id: {
+          in: linkedChanges.flatMap((proposal) =>
+            proposal.links.filter((link) => link.linkType === "message").map((link) => link.linkRefId)
+          )
+        }
+      }
+    }).catch(() => []);
+
+    return {
+      section: {
+        sectionKey: section.sectionKey,
+        sectionLabel: section.sectionLabel,
+        content: section.content
+      },
+      supportingSections: supportingSections.map((candidate) => ({
+        sectionId: candidate.id,
+        documentId: candidate.documentVersion.documentId,
+        documentVersionId: candidate.documentVersionId,
+        title: candidate.documentVersion.document.title,
+        anchorId: candidate.anchorId,
+        pageNumber: candidate.pageNumber,
+        excerpt: candidate.normalizedText.slice(0, 320)
+      })),
+      linkedChanges: linkedChanges.map((proposal) => ({
+        proposalId: proposal.id,
+        title: proposal.title,
+        summary: proposal.summary,
+        status: proposal.status
+      })),
+      linkedDecisions: linkedDecisions.map((decision) => ({
+        decisionId: decision.id,
+        title: decision.title,
+        statement: decision.statement,
+        status: decision.status
+      })),
+      linkedMessageRefs: linkedMessages.map((message) => ({
+        messageId: message.id,
+        threadId: message.threadId,
+        senderLabel: message.senderLabel,
+        sentAt: message.sentAt,
+        excerpt: message.bodyText.slice(0, 280)
+      })),
+      openTargets: {
+        section: {
+          targetType: "live_doc_section",
+          targetRef: { sectionKey: section.sectionKey }
+        },
+        supportingSections: supportingSections.map((candidate) => ({
+          targetType: "document_section",
+          targetRef: {
+            documentId: candidate.documentVersion.documentId,
+            documentVersionId: candidate.documentVersionId,
+            anchorId: candidate.anchorId,
+            ...(candidate.pageNumber ? { pageNumber: candidate.pageNumber } : {})
+          }
+        })),
+        messages: linkedMessages.map((message) => ({
+          targetType: "message",
+          targetRef: {
+            messageId: message.id,
+            threadId: message.threadId
+          }
+        })),
+        changes: linkedChanges.map((proposal) => ({
+          targetType: "change_proposal",
+          targetRef: {
+            proposalId: proposal.id
+          }
+        }))
+      }
+    };
+  }
+
+  async generateDiagram(
+    projectId: string,
+    actorUserId: string,
+    input: { kind: "system" | "usecase" | "flowchart" | "sequence" }
+  ) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, false);
+    const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
+    const prompt = [
+      `Generate a ${input.kind} mermaid diagram for this live doc.`,
+      "Use only the supplied current-truth sections.",
+      JSON.stringify(parsed.sections.slice(0, 8), null, 2)
+    ].join("\n\n");
+
+    const fallback = {
+      mermaid: [
+        "flowchart TD",
+        '  overview["Product Overview"]',
+        '  flows["Main Flows"]',
+        '  constraints["Constraints"]',
+        '  integrations["Integrations"]',
+        "  overview --> flows",
+        "  flows --> constraints",
+        "  flows --> integrations"
+      ].join("\n")
+    };
+
+    const result = await this.generationProvider.generateObject({
+      prompt,
+      schema: z.object({
+        mermaid: z.string().min(1)
+      }),
+      fallback: () => fallback
+    });
+
+    const citedSections = parsed.sections.slice(0, Math.min(3, parsed.sections.length));
+    return {
+      kind: input.kind,
+      mermaid: result.mermaid,
+      generatedFromArtifactVersionId: artifact.id,
+      citations: citedSections.map((section) => ({
+        type: "live_doc_section",
+        refId: section.sectionKey,
+        label: section.sectionLabel
+      })),
+      openTargets: citedSections.map((section) => ({
+        targetType: "live_doc_section",
+        targetRef: {
+          sectionKey: section.sectionKey
+        }
+      }))
+    };
+  }
+
+  async refreshCurrentArtifact(
+    projectId: string,
+    actorUserId?: string | null,
+    options?: { proposalId?: string | null; reason?: string | null }
+  ) {
+    const [productBrainArtifact, latestLiveDocArtifact] = await Promise.all([
+      this.prisma.artifactVersion.findFirst({
+        where: {
+          projectId,
+          artifactType: "product_brain",
+          status: "accepted"
+        },
+        orderBy: { versionNumber: "desc" }
+      }),
+      this.prisma.artifactVersion.findFirst({
+        where: {
+          projectId,
+          artifactType: "live_doc",
+          status: "accepted"
+        },
+        orderBy: { versionNumber: "desc" }
+      })
+    ]);
+
+    if (!productBrainArtifact) {
+      throw new AppError(409, "Live doc is not ready until Product Brain is accepted", "live_doc_not_ready");
+    }
+
+    const productBrain = productBrainSchema.parse(productBrainArtifact.payloadJson);
+    const sections = await this.compileSections(projectId, productBrain);
+    const payload = {
+      generatedFromProductBrainId: productBrainArtifact.id,
+      sections,
+      sourceRefs: unique(sections.flatMap((section) => section.sourceRefs), (ref) => `${ref.refType}:${ref.refId}`)
+    } satisfies LiveDocArtifact;
+    const signature = this.computeSignature(productBrainArtifact.id, payload);
+
+    if (latestLiveDocArtifact?.changeSummary === signature) {
+      return latestLiveDocArtifact;
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const latestAny = await tx.artifactVersion.findFirst({
+        where: {
+          projectId,
+          artifactType: "live_doc"
+        },
+        orderBy: { versionNumber: "desc" }
+      });
+
+      await tx.artifactVersion.updateMany({
+        where: {
+          projectId,
+          artifactType: "live_doc",
+          status: "accepted"
+        },
+        data: {
+          status: "superseded"
+        }
+      });
+
+      return tx.artifactVersion.create({
+        data: {
+          projectId,
+          artifactType: "live_doc",
+          versionNumber: (latestAny?.versionNumber ?? 0) + 1,
+          parentVersionId: latestAny?.id ?? null,
+          status: "accepted",
+          payloadJson: payload as object,
+          sourceRefsJson: payload.sourceRefs as object,
+          changeSummary: signature,
+          createdBy: actorUserId ?? null,
+          acceptedAt: new Date()
+        }
+      });
+    });
+
+    await this.recordPublishedRefreshRevisions(
+      projectId,
+      latestLiveDocArtifact ? liveDocArtifactSchema.parse(latestLiveDocArtifact.payloadJson) : null,
+      payload,
+      created.id,
+      actorUserId ?? null
+    );
+
+    if (options?.proposalId) {
+      await this.prisma.liveDocSectionDraft.updateMany({
+        where: {
+          projectId,
+          linkedProposalId: options.proposalId
+        },
+        data: {
+          artifactVersionId: created.id
+        }
+      });
+    }
+
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId: actorUserId ?? null,
+      eventType: "live_doc_generated",
+      entityType: "artifact_version",
+      entityId: created.id,
+      payload: {
+        reason: options?.reason ?? "refresh",
+        generatedFromProductBrainId: productBrainArtifact.id
+      }
+    });
+
+    return created;
+  }
+
+  private async ensureCurrentArtifact(projectId: string, actorUserId: string, forceRefresh: boolean) {
+    if (forceRefresh) {
+      return this.refreshCurrentArtifact(projectId, actorUserId, { reason: "forced_read_refresh" });
+    }
+
+    const [productBrainArtifact, liveDocArtifact] = await Promise.all([
+      this.prisma.artifactVersion.findFirst({
+        where: {
+          projectId,
+          artifactType: "product_brain",
+          status: "accepted"
+        },
+        orderBy: { versionNumber: "desc" }
+      }),
+      this.prisma.artifactVersion.findFirst({
+        where: {
+          projectId,
+          artifactType: "live_doc",
+          status: "accepted"
+        },
+        orderBy: { versionNumber: "desc" }
+      })
+    ]);
+
+    if (!productBrainArtifact) {
+      throw new AppError(409, "Live doc is not ready until Product Brain is accepted", "live_doc_not_ready");
+    }
+
+    if (!liveDocArtifact || !liveDocArtifact.changeSummary?.includes(productBrainArtifact.id)) {
+      return this.refreshCurrentArtifact(projectId, actorUserId, { reason: "stale_or_missing" });
+    }
+
+    return liveDocArtifact;
+  }
+
+  private async ensureInternalAccess(projectId: string, actorUserId: string) {
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (member.projectRole === "client") {
+      throw new AppError(403, "Clients cannot access the live doc surface", "live_doc_access_denied");
+    }
+    return member as typeof member & { projectRole: InternalMemberRole };
+  }
+
+  private computeStatus(drafts: Array<{ status: string }>) {
+    if (drafts.some((draft) => draft.status === "draft")) {
+      return "draft";
+    }
+    if (drafts.some((draft) => draft.status === "needs_review")) {
+      return "review";
+    }
+    return "accepted";
+  }
+
+  private mapSourceRefToOpenTarget(ref: SourceRef) {
+    switch (ref.refType) {
+      case "document_section":
+        return {
+          targetType: "document_section",
+          targetRef: {
+            ...(ref.documentId ? { documentId: ref.documentId } : {}),
+            ...(ref.documentVersionId ? { documentVersionId: ref.documentVersionId } : {}),
+            ...(ref.anchorId ? { anchorId: ref.anchorId } : {}),
+            ...(ref.pageNumber ? { pageNumber: ref.pageNumber } : {})
+          }
+        };
+      case "message":
+        return {
+          targetType: "message",
+          targetRef: {
+            messageId: ref.refId
+          }
+        };
+      case "brain_node":
+        return {
+          targetType: "brain_node",
+          targetRef: {
+            nodeId: ref.refId
+          }
+        };
+      case "change_proposal":
+        return {
+          targetType: "change_proposal",
+          targetRef: {
+            proposalId: ref.refId
+          }
+        };
+      case "decision_record":
+        return {
+          targetType: "decision_record",
+          targetRef: {
+            decisionId: ref.refId
+          }
+        };
+    }
+  }
+
+  private proposalTypeForSection(sectionKey: string) {
+    return sectionKey === "accepted-decisions" ? "decision_change" : "clarification";
+  }
+
+  private computeSignature(productBrainArtifactId: string, payload: LiveDocArtifact) {
+    return createHash("sha256")
+      .update(JSON.stringify({ productBrainArtifactId, payload }))
+      .digest("hex")
+      .slice(0, 24) + `:${productBrainArtifactId}`;
+  }
+
+  private async compileSections(
+    projectId: string,
+    productBrain: ReturnType<typeof productBrainSchema.parse>
+  ): Promise<LiveDocSectionArtifact[]> {
+    const evidenceRefs = productBrain.evidenceRefs ?? [];
+    const sourceSectionIds = unique(
+      evidenceRefs
+        .map((ref) => ref.sectionId)
+        .filter((value): value is string => Boolean(value)),
+      (value) => value
+    );
+
+    const [sourceSections, acceptedChanges, acceptedDecisions] = await Promise.all([
+      sourceSectionIds.length
+        ? this.prisma.documentSection.findMany({
+            where: {
+              projectId,
+              id: { in: sourceSectionIds }
+            },
+            include: {
+              documentVersion: {
+                include: {
+                  document: true
+                }
+              }
+            }
+          })
+        : Promise.resolve([]),
+      productBrain.recentAcceptedChanges.length
+        ? this.prisma.specChangeProposal.findMany({
+            where: {
+              projectId,
+              id: { in: productBrain.recentAcceptedChanges.map((item) => item.proposalId) }
+            },
+            include: {
+              links: true
+            }
+          })
+        : Promise.resolve([]),
+      productBrain.acceptedDecisions.length
+        ? this.prisma.decisionRecord.findMany({
+            where: {
+              projectId,
+              id: { in: productBrain.acceptedDecisions.map((item) => item.decisionId) }
+            }
+          })
+        : Promise.resolve([])
+    ]);
+
+    const sourceMessages = await this.prisma.communicationMessage.findMany({
+      where: {
+        projectId,
+        id: {
+          in: acceptedChanges.flatMap((proposal) =>
+            proposal.links.filter((link) => link.linkType === "message").map((link) => link.linkRefId)
+          )
+        }
+      }
+    }).catch(() => []);
+
+    const sourceRefLookup = new Map<string, SourceRef>();
+    for (const section of sourceSections) {
+      sourceRefLookup.set(section.id, {
+        refType: "document_section",
+        refId: section.id,
+        label: `${section.documentVersion.document.title} / ${section.anchorId}`,
+        documentId: section.documentVersion.documentId,
+        documentVersionId: section.documentVersionId,
+        anchorId: section.anchorId,
+        ...(section.pageNumber ? { pageNumber: section.pageNumber } : {})
+      });
+    }
+
+    for (const proposal of acceptedChanges) {
+      sourceRefLookup.set(`change:${proposal.id}`, {
+        refType: "change_proposal",
+        refId: proposal.id,
+        label: proposal.title
+      });
+      for (const link of proposal.links.filter((link) => link.linkType === "message")) {
+        const message = sourceMessages.find((candidate) => candidate.id === link.linkRefId);
+        if (!message) continue;
+        sourceRefLookup.set(`message:${message.id}`, {
+          refType: "message",
+          refId: message.id,
+          label: `${message.senderLabel}: ${message.bodyText.slice(0, 80)}`
+        });
+      }
+    }
+
+    for (const decision of acceptedDecisions) {
+      sourceRefLookup.set(`decision:${decision.id}`, {
+        refType: "decision_record",
+        refId: decision.id,
+        label: decision.title
+      });
+    }
+
+    const docRefs = unique(
+      evidenceRefs
+        .map((ref) => (ref.sectionId ? sourceRefLookup.get(ref.sectionId) : null))
+        .filter((value): value is SourceRef => Boolean(value)),
+      (ref) => `${ref.refType}:${ref.refId}`
+    );
+
+    const sections: LiveDocSectionArtifact[] = [
+      {
+        sectionKey: "overview",
+        anchorId: "overview",
+        sectionLabel: "Product Overview",
+        type: "highlighted",
+        content: buildSectionContent("Product Overview", productBrain.whatTheProductIs),
+        highlight: "Current accepted product truth",
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "audience",
+        anchorId: "audience",
+        sectionLabel: "Who It Is For",
+        type: "body",
+        content: buildSectionContent("Audience", productBrain.whoItIsFor),
+        highlight: null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "main-flows",
+        anchorId: "main-flows",
+        sectionLabel: "Main Flows",
+        type: "body",
+        content: buildSectionContent("Main Flows", productBrain.mainFlows),
+        highlight: null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "modules",
+        anchorId: "modules",
+        sectionLabel: "Modules",
+        type: "body",
+        content: buildSectionContent("Modules", productBrain.modules),
+        highlight: null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "constraints",
+        anchorId: "constraints",
+        sectionLabel: "Constraints",
+        type: "body",
+        content: buildSectionContent("Constraints", productBrain.constraints),
+        highlight: null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "integrations",
+        anchorId: "integrations",
+        sectionLabel: "Integrations",
+        type: "body",
+        content: buildSectionContent("Integrations", productBrain.integrations),
+        highlight: null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "unresolved",
+        anchorId: "unresolved",
+        sectionLabel: "Unresolved Areas",
+        type: "body",
+        content: buildSectionContent("Unresolved Areas", productBrain.unresolvedAreas),
+        highlight: productBrain.unresolvedAreas.length > 0 ? "Needs review" : null,
+        sourceRefs: docRefs
+      },
+      {
+        sectionKey: "accepted-decisions",
+        anchorId: "accepted-decisions",
+        sectionLabel: "Accepted Decisions",
+        type: "body",
+        content: buildSectionContent(
+          "Accepted Decisions",
+          productBrain.acceptedDecisions.map((decision) => `${decision.title}: ${decision.statement}`)
+        ),
+        highlight: null,
+        sourceRefs: unique(
+          productBrain.acceptedDecisions
+            .map((decision) => sourceRefLookup.get(`decision:${decision.decisionId}`))
+            .filter((value): value is SourceRef => Boolean(value)),
+          (ref) => `${ref.refType}:${ref.refId}`
+        )
+      },
+      {
+        sectionKey: "recent-changes",
+        anchorId: "recent-changes",
+        sectionLabel: "Recent Accepted Changes",
+        type: "body",
+        content: buildSectionContent(
+          "Recent Accepted Changes",
+          productBrain.recentAcceptedChanges.map((proposal) => `${proposal.title}: ${proposal.summary}`)
+        ),
+        highlight: null,
+        sourceRefs: unique(
+          [
+            ...productBrain.recentAcceptedChanges
+              .map((proposal) => sourceRefLookup.get(`change:${proposal.proposalId}`))
+              .filter((value): value is SourceRef => Boolean(value)),
+            ...Array.from(sourceRefLookup.values()).filter((ref) => ref.refType === "message")
+          ],
+          (ref) => `${ref.refType}:${ref.refId}`
+        )
+      }
+    ];
+
+    return sections;
+  }
+
+  private async resolveImpact(projectId: string, section: LiveDocSectionArtifact, proposedContent: string) {
+    const baseText = [section.sectionLabel, section.content, proposedContent].join("\n");
+    const tokens = tokenize(baseText);
+    const directDocumentIds = section.sourceRefs
+      .filter((ref) => ref.refType === "document_section")
+      .map((ref) => ref.refId);
+
+    const [candidateSections, candidateBrainNodes] = await Promise.all([
+      this.prisma.documentSection.findMany({
+        where: {
+          projectId,
+          OR: [
+            ...(directDocumentIds.length ? [{ id: { in: directDocumentIds } }] : []),
+            ...(tokens.length ? buildContainsFilters(tokens, "normalizedText") : [])
+          ]
+        },
+        orderBy: { createdAt: "desc" },
+        take: 6
+      }),
+      this.prisma.brainNode.findMany({
+        where: {
+          projectId,
+          artifactVersion: {
+            artifactType: "brain_graph",
+            status: "accepted"
+          },
+          ...(tokens.length
+            ? {
+                OR: [...buildContainsFilters(tokens, "title"), ...buildContainsFilters(tokens, "summary")]
+              }
+            : {})
+        },
+        orderBy: { createdAt: "desc" },
+        take: 4
+      })
+    ]);
+
+    return {
+      affectedDocumentSectionIds: unique(candidateSections, (candidate) => candidate.id).map((candidate) => candidate.id),
+      affectedBrainNodeIds: unique(candidateBrainNodes, (candidate) => candidate.id).map((candidate) => candidate.id),
+      communicationMessageIds: unique(
+        section.sourceRefs.filter((ref) => ref.refType === "message"),
+        (ref) => ref.refId
+      ).map((ref) => ref.refId)
+    };
+  }
+
+  private async recordPublishedRefreshRevisions(
+    projectId: string,
+    previousArtifact: LiveDocArtifact | null,
+    nextArtifact: LiveDocArtifact,
+    artifactVersionId: string,
+    actorUserId: string | null
+  ) {
+    const previousBySection = new Map(
+      (previousArtifact?.sections ?? []).map((section) => [section.sectionKey, section])
+    );
+
+    for (const section of nextArtifact.sections) {
+      const previous = previousBySection.get(section.sectionKey);
+      if (previous && previous.content === section.content) {
+        continue;
+      }
+
+      await this.prisma.liveDocSectionRevision.upsert({
+        where: {
+          eventKey: `live-doc-published:${artifactVersionId}:${section.sectionKey}`
+        },
+        update: {},
+        create: {
+          projectId,
+          sectionKey: section.sectionKey,
+          artifactVersionId,
+          actorUserId,
+          eventType: "published_refresh",
+          previousContent: previous?.content ?? null,
+          nextContent: section.content,
+          changeSummary: `Published current truth for ${section.sectionLabel}`,
+          eventKey: `live-doc-published:${artifactVersionId}:${section.sectionKey}`
+        }
+      });
+    }
+  }
+}

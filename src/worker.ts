@@ -53,6 +53,13 @@ registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, {
     const { projectId } = payload as { projectId: string };
     await context.services.brainService.generateProductBrain(projectId);
   },
+  [JobNames.generateLiveDoc]: async (payload) => {
+    const typed = payload as { projectId: string; actorUserId?: string | null; proposalId?: string | null; reason?: string | null };
+    await context.services.liveDocService.refreshCurrentArtifact(typed.projectId, typed.actorUserId ?? null, {
+      proposalId: typed.proposalId ?? null,
+      reason: typed.reason ?? null
+    });
+  },
   [JobNames.applyAcceptedChange]: async (payload) => {
     const { projectId, proposalId } = payload as { projectId: string; proposalId: string };
     await context.services.changeProposalService.applyAcceptedProposal(projectId, proposalId);

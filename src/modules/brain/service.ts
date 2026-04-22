@@ -439,6 +439,15 @@ export class BrainService {
         signature
       );
       await this.finishJob(JobNames.generateProductBrain, jobKey);
+      await this.enqueue(
+        JobNames.generateLiveDoc,
+        {
+          projectId,
+          actorUserId: actorUserId ?? null,
+          reason: "product_brain_accepted"
+        },
+        jobKeys.generateLiveDoc(projectId, `${created.artifact.id}:product_brain_accepted`)
+      );
       await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "product_brain_accepted");
       return created.artifact;
     } catch (error) {

@@ -15,7 +15,7 @@ It describes the **current product**, not the old artifact-chain-first UI.
 The user-facing surfaces this API must support are:
 1. Dashboard
 2. Product Brain
-3. Live Doc Viewer
+3. Live Doc Viewer + Live Doc
 4. Socrates
 
 The API may expose more internal workflows than the frontend surfaces show, but those workflows must still serve the current product.
@@ -561,6 +561,151 @@ Return current graph payload.
 
 ## 7.13 GET /v1/projects/:projectId/brain/diff?from=:id&to=:id
 Compare two Product Brain versions.
+
+---
+
+## 7.14 GET /v1/projects/:projectId/live-doc/current
+Return the accepted live doc payload used by the editable live-doc page.
+
+### Query params
+- `forceRefresh` optional boolean
+
+### Response should include
+- `projectName`
+- `docType`
+- `version`
+  - `artifactVersionId`
+  - `versionNumber`
+  - `generatedAt`
+- `status`
+  - `accepted`
+  - `review`
+  - `draft`
+- `sections[]`
+  - `id` (stable `sectionKey`)
+  - `anchorId`
+  - `sectionLabel`
+  - `type`
+  - `content`
+  - `highlight`
+  - `sourceIds`
+  - `openTargets`
+  - `hasPendingDraft`
+  - `acceptedChangeSummaries`
+  - `lastEditedAt`
+  - `lastEditedBy`
+  - `hasHistory`
+- `comments[]`
+- `recentEdits[]`
+
+### Notes
+- this is a read model compiled from accepted Product Brain/current truth
+- clients are blocked
+- `forceRefresh=true` triggers inline live-doc artifact regeneration
+
+---
+
+## 7.15 PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey
+Create or update a review-gated live-doc draft edit.
+
+### Body
+```json
+{
+  "content": "Updated section text",
+  "comment": "Optional review note"
+}
+```
+
+### Behavior
+- manager/dev only
+- validates the section exists in the current accepted live doc
+- never mutates accepted truth directly
+- creates or updates one active draft for `projectId + sectionKey`
+- always appends a revision event
+- may create/update a linked `spec_change_proposal` if impact resolution is strong enough
+
+### Response includes
+- `draft`
+- `linkedProposal`
+- `latestHistory`
+- optional `comment`
+- refreshed page `status`
+
+---
+
+## 7.16 GET /v1/projects/:projectId/live-doc/comments
+List live-doc review comments.
+
+### Filters
+- `sectionKey`
+
+---
+
+## 7.17 POST /v1/projects/:projectId/live-doc/comments
+Create one review comment anchored to a live-doc section or draft.
+
+### Body
+```json
+{
+  "sectionKey": "main-flows",
+  "draftId": "uuid",
+  "bodyText": "We should tighten this wording."
+}
+```
+
+### Notes
+- manager/dev only
+- internal review comment only; not a client comment system
+
+---
+
+## 7.18 GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history
+Return append-only section revision history.
+
+### Response should include
+- section identity
+- current content
+- revisions newest-first
+- actor attribution
+- event type
+- previous and next content
+- linked proposal status where present
+
+This is the backend contract for "who changed what".
+
+---
+
+## 7.19 GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance
+Return provenance bundle for one live-doc section.
+
+### Response should include
+- selected live-doc section identity
+- supporting document sections
+- linked accepted changes
+- linked accepted decisions
+- linked communication messages
+- open targets back into source evidence
+
+---
+
+## 7.20 POST /v1/projects/:projectId/live-doc/diagrams/generate
+Generate an on-demand Mermaid diagram from current accepted truth.
+
+### Body
+```json
+{
+  "kind": "flowchart"
+}
+```
+
+### Notes
+- manager/dev only
+- supported kinds:
+  - `system`
+  - `usecase`
+  - `flowchart`
+  - `sequence`
+- diagrams are ephemeral helper output and are not persisted as accepted truth
 
 ---
 
@@ -1376,6 +1521,14 @@ Recommended internal groups:
 - `/v1/projects/:projectId/documents/:documentId/anchors/:anchorId`
 - `/v1/projects/:projectId/messages/:messageId`
 - `/v1/projects/:projectId/change-proposals/:proposalId`
+
+## 15.3A Live Doc depends on
+- `/v1/projects/:projectId/live-doc/current`
+- `/v1/projects/:projectId/live-doc/sections/:sectionKey`
+- `/v1/projects/:projectId/live-doc/comments`
+- `/v1/projects/:projectId/live-doc/sections/:sectionKey/history`
+- `/v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`
+- `/v1/projects/:projectId/live-doc/diagrams/generate`
 
 ## 15.4 Socrates depends on
 - `/v1/projects/:projectId/socrates/sessions`

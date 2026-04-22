@@ -11,6 +11,7 @@ import { BrainService } from "./modules/brain/service.js";
 import { ChangeProposalService } from "./modules/changes/service.js";
 import { DashboardService } from "./modules/dashboard/service.js";
 import { DocumentService } from "./modules/documents/service.js";
+import { LiveDocService } from "./modules/live-doc/service.js";
 import { CommunicationsService } from "./modules/communications/communications.service.js";
 import { ProjectService } from "./modules/projects/service.js";
 import { SocratesService } from "./modules/socrates/service.js";
@@ -52,6 +53,13 @@ export function buildContext(input: {
     projectService,
     brainService,
     auditService
+  );
+  const liveDocService = new LiveDocService(
+    input.prisma,
+    input.generationProvider,
+    projectService,
+    auditService,
+    changeProposalService
   );
 
   const socratesService = new SocratesService(
@@ -95,6 +103,7 @@ export function buildContext(input: {
     documentService,
     brainService,
     changeProposalService,
+    liveDocService,
     socratesService,
     dashboardService,
     communicationsService,
@@ -130,6 +139,13 @@ export function buildContext(input: {
       },
       generate_product_brain: async (payload) => {
         await services.brainService.generateProductBrain((payload as { projectId: string }).projectId);
+      },
+      generate_live_doc: async (payload) => {
+        const typed = payload as { projectId: string; actorUserId?: string | null; proposalId?: string | null; reason?: string | null };
+        await services.liveDocService.refreshCurrentArtifact(typed.projectId, typed.actorUserId ?? null, {
+          proposalId: typed.proposalId ?? null,
+          reason: typed.reason ?? null
+        });
       },
       apply_accepted_change: async (payload) => {
         await services.changeProposalService.applyAcceptedProposal(

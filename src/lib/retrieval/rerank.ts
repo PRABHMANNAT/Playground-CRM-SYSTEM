@@ -15,6 +15,7 @@ type PageContext =
   | "brain_overview"
   | "brain_graph"
   | "doc_viewer"
+  | "live_doc"
   | "client_view";
 
 /** Source-type boost multipliers per page context. */
@@ -51,6 +52,14 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
     change_proposal: 1.3,
     communication_message: 1.2,
   },
+  live_doc: {
+    live_doc_section: 2.2,
+    product_brain: 1.6,
+    change_proposal: 1.3,
+    decision_record: 1.2,
+    communication_message: 1.1,
+    document_chunk: 1.0,
+  },
   client_view: {
     document_chunk: 1.5,
     brain_node: 1.2,
@@ -61,12 +70,14 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
 /** Intent-based source-type boost multipliers. */
 const INTENT_BOOST: Record<QueryIntent, Partial<Record<RetrievalSourceType, number>>> = {
   current_truth: {
+    live_doc_section: 2.2,
     brain_node: 1.5,
     product_brain: 2.0,
     change_proposal: 1.4,
     decision_record: 1.3,
   },
   original_source: {
+    live_doc_section: 0.8,
     document_chunk: 1.8,
     communication_message: 1.5,
   },
@@ -84,21 +95,23 @@ const INTENT_BOOST: Record<QueryIntent, Partial<Record<RetrievalSourceType, numb
   brain_local: {
     brain_node: 2.0,
   },
-  dashboard_status: {
-    dashboard_snapshot: 2.0,
-    change_proposal: 1.2,
-  },
   communication_lookup: {
     communication_message: 2.0,
   },
   comparison_or_diff: {
+    live_doc_section: 1.4,
     change_proposal: 1.8,
     document_chunk: 1.3,
     brain_node: 1.2,
   },
   explain_for_role: {
+    live_doc_section: 1.5,
     brain_node: 1.4,
     document_chunk: 1.3,
+  },
+  dashboard_status: {
+    dashboard_snapshot: 2.0,
+    change_proposal: 1.2,
   },
 };
 

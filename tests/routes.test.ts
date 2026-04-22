@@ -165,6 +165,76 @@ function createContext() {
     refreshSnapshotJob: vi.fn(async () => undefined)
   };
 
+  const liveDocService = {
+    getCurrent: vi.fn(async () => ({
+      projectName: "Project",
+      docType: "LIVE_DOC",
+      version: { artifactVersionId: "live-doc-artifact-1", versionNumber: 1, generatedAt: "2026-01-01T00:00:00.000Z" },
+      status: "accepted",
+      sections: [
+        {
+          id: "overview",
+          anchorId: "overview",
+          sectionLabel: "Product Overview",
+          type: "highlighted",
+          content: "Manager approval is required.",
+          highlight: "Current accepted product truth",
+          sourceIds: ["sec-1"],
+          openTargets: [{ targetType: "document_section", targetRef: { documentId: "doc-1", documentVersionId: "ver-1", anchorId: "overview-1" } }],
+          hasPendingDraft: false,
+          acceptedChangeSummaries: [],
+          lastEditedAt: null,
+          lastEditedBy: null,
+          hasHistory: true
+        }
+      ],
+      comments: [],
+      recentEdits: []
+    })),
+    patchSection: vi.fn(async () => ({
+      draft: {
+        id: "draft-1",
+        sectionKey: "overview",
+        sectionLabel: "Product Overview",
+        status: "needs_review",
+        proposedContent: "Manager approval is required and logged.",
+        linkedProposalId: "proposal-1",
+        updatedAt: "2026-01-01T00:00:00.000Z"
+      },
+      linkedProposal: { id: "proposal-1", status: "needs_review" },
+      latestHistory: { revisionId: "revision-1", eventType: "draft_created" },
+      comment: null,
+      status: "review"
+    })),
+    listComments: vi.fn(async () => []),
+    createComment: vi.fn(async () => ({
+      id: "comment-1",
+      sectionKey: "overview",
+      bodyText: "Please tighten this wording.",
+      commentType: "review"
+    })),
+    getSectionHistory: vi.fn(async () => ({
+      section: { sectionKey: "overview", sectionLabel: "Product Overview", anchorId: "overview", currentContent: "Manager approval is required." },
+      revisions: [{ revisionId: "revision-1", eventType: "draft_created" }]
+    })),
+    getSectionProvenance: vi.fn(async () => ({
+      section: { sectionKey: "overview", sectionLabel: "Product Overview", content: "Manager approval is required." },
+      supportingSections: [{ sectionId: "sec-1", anchorId: "overview-1" }],
+      linkedChanges: [],
+      linkedDecisions: [],
+      linkedMessageRefs: [],
+      openTargets: { section: { targetType: "live_doc_section", targetRef: { sectionKey: "overview" } }, supportingSections: [], messages: [], changes: [] }
+    })),
+    generateDiagram: vi.fn(async () => ({
+      kind: "flowchart",
+      mermaid: "flowchart TD\n  A-->B",
+      generatedFromArtifactVersionId: "live-doc-artifact-1",
+      citations: [{ type: "live_doc_section", refId: "overview", label: "Product Overview" }],
+      openTargets: [{ targetType: "live_doc_section", targetRef: { sectionKey: "overview" } }]
+    })),
+    refreshCurrentArtifact: vi.fn(async () => ({ id: "live-doc-artifact-1" }))
+  };
+
   const communicationsService = {
     connectors: {
       list: vi.fn(async () => [
@@ -351,6 +421,7 @@ function createContext() {
       changeProposalService,
       auditService: { record: vi.fn() },
       dashboardService,
+      liveDocService,
       communicationsService
     }
   } as unknown as AppContext;
@@ -633,6 +704,88 @@ describe("route contracts", () => {
     });
 
     expect(devResponse.statusCode).toBe(403);
+  });
+
+  it("supports live doc current, history, comments, save, diagram, and provenance routes", async () => {
+    const currentResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/current?forceRefresh=true",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(currentResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.getCurrent).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "user-1",
+      { forceRefresh: true }
+    );
+
+    const patchResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/sections/overview",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        content: "Manager approval is required and logged."
+      }
+    });
+
+    expect(patchResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.patchSection).toHaveBeenCalled();
+
+    const historyResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/sections/overview/history",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(historyResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.getSectionHistory).toHaveBeenCalled();
+
+    const commentsResponse = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/comments",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      },
+      payload: {
+        sectionKey: "overview",
+        bodyText: "Please tighten this wording."
+      }
+    });
+
+    expect(commentsResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.createComment).toHaveBeenCalled();
+
+    const diagramResponse = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/diagrams/generate",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        kind: "flowchart"
+      }
+    });
+
+    expect(diagramResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.generateDiagram).toHaveBeenCalled();
+
+    const provenanceResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/live-doc/sections/overview/provenance",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(provenanceResponse.statusCode).toBe(200);
+    expect(context.services.liveDocService.getSectionProvenance).toHaveBeenCalled();
   });
 
   it("supports communication connector and timeline routes", async () => {

@@ -26,7 +26,7 @@ Output schema (required, no extra keys, no markdown):
   "answer_md": "Markdown answer string",
   "citations": [
     {
-      "type": "document_section | document_chunk | message | brain_node | change_proposal | decision_record | dashboard_snapshot",
+      "type": "live_doc_section | document_section | document_chunk | message | brain_node | change_proposal | decision_record | dashboard_snapshot",
       "refId": "uuid",
       "label": "Human-readable label",
       "pageNumber": 6,         // optional integer
@@ -35,7 +35,7 @@ Output schema (required, no extra keys, no markdown):
   ],
   "open_targets": [
     {
-      "targetType": "document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter",
+      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter",
       "targetRef": { ... }     // shape depends on targetType
     }
   ],
@@ -157,6 +157,11 @@ const PAGE_SUGGESTION_EXAMPLES: Record<PageContext, string[]> = {
     "When was this feature first mentioned?",
     "Show accepted changes affecting this section.",
     "Give an engineering-ready explanation for this section.",
+  ],
+  live_doc: [
+    "What is the current truth for this section?",
+    "Who changed this recently?",
+    "Show provenance behind this live doc section.",
   ],
   client_view: [
     "Summarize current shared scope.",

@@ -6,6 +6,7 @@ export const JobNames = {
   generateClarifiedBrief: "generate_clarified_brief",
   generateBrainGraph: "generate_brain_graph",
   generateProductBrain: "generate_product_brain",
+  generateLiveDoc: "generate_live_doc",
   applyAcceptedChange: "apply_accepted_change",
   precomputeSocratesSuggestions: "precompute_socrates_suggestions",
   refreshDashboardSnapshot: "refresh_dashboard_snapshot",

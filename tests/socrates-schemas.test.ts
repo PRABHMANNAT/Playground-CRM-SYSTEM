@@ -29,14 +29,14 @@ describe("createSessionBodySchema", () => {
     expect(() => createSessionBodySchema.parse({ pageContext: "unknown_page" })).toThrow();
   });
 
-  it("rejects invalid selectedRefId (non-UUID)", () => {
+  it("accepts string selectedRefId values for non-UUID live doc sections", () => {
     expect(() =>
       createSessionBodySchema.parse({
-        pageContext: "doc_viewer",
-        selectedRefType: "document_section",
-        selectedRefId: "not-a-uuid",
+        pageContext: "live_doc",
+        selectedRefType: "live_doc_section",
+        selectedRefId: "overview",
       })
-    ).toThrow();
+    ).not.toThrow();
   });
 
   it("rejects bodies that provide selectedRefType without selectedRefId", () => {

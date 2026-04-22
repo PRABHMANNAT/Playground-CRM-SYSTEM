@@ -48,6 +48,7 @@ Until the frontend repo is scanned, the backend should assume these top-level ro
 - `/dashboard`
 - `/projects/:projectId/dashboard`
 - `/projects/:projectId/brain`
+- `/projects/:projectId/live-doc`
 - `/projects/:projectId/docs/:documentId`
 - `/client/:token`
 
@@ -65,6 +66,7 @@ Use these enum values in the backend:
 - `brain_overview`
 - `brain_graph`
 - `doc_viewer`
+- `live_doc`
 - `client_view`
 
 Optional future contexts:
@@ -116,6 +118,7 @@ Allowed types:
 - `change_proposal`
 - `decision_record`
 - `dashboard_scope`
+- `live_doc_section`
 
 ### `viewerState`
 Optional state used especially on the Doc Viewer.
@@ -330,7 +333,49 @@ This is the core “Mannan feature.”
 
 ---
 
-## 6.6 client_view
+## 6.6 live_doc
+
+### Purpose
+Accepted current-truth reading and review surface.
+
+### Main surface should show
+- compiled accepted live-doc sections
+- pending draft indicators
+- section-level edit history
+- review comments
+- accepted-change summaries
+- provenance entry points back to source docs/messages
+
+### Socrates should know
+- project id
+- current live-doc artifact version id
+- selected live-doc section key if any
+
+### Retrieval priority
+Prefer:
+1. selected live-doc section
+2. accepted live-doc artifact sections
+3. accepted Product Brain
+4. accepted changes/decisions
+5. source document/message evidence for provenance questions
+
+### Suggestion examples
+- What is the current truth in this section?
+- Who changed this section recently?
+- Show the source evidence behind this paragraph.
+
+### Open-target examples
+- focus another live-doc section
+- open linked source doc section
+- open linked change proposal
+- open linked source message
+
+### Special rule
+Inline saves on this page create draft revisions and review proposals. They do not directly mutate accepted truth.
+
+---
+
+## 6.7 client_view
 
 ### Purpose
 Filtered read-only client experience.
@@ -380,6 +425,7 @@ Selected-object context is how the frontend tells the backend what the user is f
 - `change_proposal`
 - `decision_record`
 - `dashboard_scope`
+- `live_doc_section`
 
 ## 7.2 Selected-ref payload examples
 
@@ -503,6 +549,7 @@ Every Socrates answer may include open-targets.
 
 ## 10.1 Allowed target types
 - `document_section`
+- `live_doc_section`
 - `message`
 - `thread`
 - `brain_node`

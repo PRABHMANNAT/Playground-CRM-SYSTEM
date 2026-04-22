@@ -12,6 +12,7 @@ import type { BrainService } from "../modules/brain/service.js";
 import type { ChangeProposalService } from "../modules/changes/service.js";
 import type { DocumentService } from "../modules/documents/service.js";
 import type { DashboardService } from "../modules/dashboard/service.js";
+import type { LiveDocService } from "../modules/live-doc/service.js";
 import type { ProjectService } from "../modules/projects/service.js";
 import type { CommunicationsService } from "../modules/communications/communications.service.js";
 import type { SocratesService } from "../modules/socrates/service.js";
@@ -27,6 +28,7 @@ export interface AppServices {
   auditService: AuditService;
   socratesService: SocratesService;
   dashboardService: DashboardService;
+  liveDocService: LiveDocService;
   communicationsService: CommunicationsService;
   clientSharesService: ClientSharesService;
   clientViewService: ClientViewService;

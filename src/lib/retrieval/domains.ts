@@ -14,6 +14,7 @@ type PageContext =
   | "brain_overview"
   | "brain_graph"
   | "doc_viewer"
+  | "live_doc"
   | "client_view";
 
 export function selectDomains(pageContext: PageContext, intent: QueryIntent): RetrievalDomains {
@@ -105,6 +106,15 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeProductBrain: false,
     includeChanges: true,
     includeDecisions: false,
+    includeDashboard: false,
+    includeCommunications: true,
+  },
+  live_doc: {
+    includeDocuments: true,
+    includeBrainNodes: true,
+    includeProductBrain: true,
+    includeChanges: true,
+    includeDecisions: true,
     includeDashboard: false,
     includeCommunications: true,
   },

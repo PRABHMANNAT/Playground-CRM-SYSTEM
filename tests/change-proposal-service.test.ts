@@ -51,6 +51,12 @@ describe("ChangeProposalService", () => {
       },
       specChangeProposal: {
         update: vi.fn().mockResolvedValue(undefined)
+      },
+      liveDocSectionDraft: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      liveDocSectionRevision: {
+        upsert: vi.fn().mockResolvedValue(undefined)
       }
     };
 
@@ -196,6 +202,12 @@ describe("ChangeProposalService", () => {
       },
       specChangeProposal: {
         update: vi.fn().mockResolvedValue(undefined)
+      },
+      liveDocSectionDraft: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      liveDocSectionRevision: {
+        upsert: vi.fn().mockResolvedValue(undefined)
       }
     };
 

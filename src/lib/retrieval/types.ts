@@ -3,6 +3,7 @@
  */
 
 export type RetrievalSourceType =
+  | "live_doc_section"
   | "document_chunk"
   | "brain_node"
   | "product_brain"
