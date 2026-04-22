@@ -1,0 +1,2608 @@
+# Orchestra — Schema Source of Truth
+
+**Version**: Extracted from code, not docs. All types reflect actual runtime shapes.
+**Repo**: `orchestra-new-audited`
+**Generated from**: `prisma/schema.prisma`, `src/modules/*/schemas.ts`, `src/lib/`, `src/types/`, `src/config/env.ts`, `src/worker.ts`
+
+---
+
+## Table of Contents
+
+1. [Database Models (Prisma)](#1-database-models-prisma)
+2. [Prisma Enums](#2-prisma-enums)
+3. [Database Indexes and Constraints](#3-database-indexes-and-constraints)
+4. [Migration History](#4-migration-history)
+5. [API Request/Response Schemas (Zod)](#5-api-requestresponse-schemas-zod)
+6. [Response Envelope](#6-response-envelope)
+7. [Auth / JWT Schema](#7-auth--jwt-schema)
+8. [AI Output Schemas](#8-ai-output-schemas)
+9. [RAG / Retrieval Schemas](#9-rag--retrieval-schemas)
+10. [Session and Context Schemas](#10-session-and-context-schemas)
+11. [Citation and Open-Target Schemas](#11-citation-and-open-target-schemas)
+12. [Provider-Normalized Communication Types](#12-provider-normalized-communication-types)
+13. [Job / Worker Payload Schemas](#13-job--worker-payload-schemas)
+14. [Dashboard Snapshot Schemas](#14-dashboard-snapshot-schemas)
+15. [Viewer Payload Schemas](#15-viewer-payload-schemas)
+16. [Audit Event Schemas](#16-audit-event-schemas)
+17. [Credential Vault Schema](#17-credential-vault-schema)
+18. [OAuth State Schema](#18-oauth-state-schema)
+19. [Provider Adapter Interface Types](#19-provider-adapter-interface-types)
+20. [State Machines](#20-state-machines)
+21. [Env / Config Schema](#21-env--config-schema)
+22. [Cross-Schema Invariants](#22-cross-schema-invariants)
+
+---
+
+## 1. Database Models (Prisma)
+
+### Organization
+
+```prisma
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users    User[]
+  projects Project[]
+}
+```
+
+---
+
+### User
+
+```prisma
+model User {
+  id                   String    @id @default(cuid())
+  orgId                String
+  email                String
+  passwordHash         String
+  displayName          String
+  workspaceRoleDefault String    @default("dev")   // "manager" | "dev" | "client"
+  globalRole           String    @default("member") // "admin" | "member"
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  lastLoginAt          DateTime?
+
+  org            Organization     @relation(fields: [orgId], references: [id])
+  refreshTokens  RefreshToken[]
+  projectMembers ProjectMember[]
+  oauthStates    OAuthState[]
+
+  @@unique([orgId, email])
+}
+```
+
+**Key constraint**: `[orgId, email]` unique — email is scoped to org, not globally unique.
+
+---
+
+### RefreshToken
+
+```prisma
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+}
+```
+
+**Note**: Refresh tokens are stored hashed. The raw token is never persisted.
+
+---
+
+### Project
+
+```prisma
+model Project {
+  id          String    @id @default(cuid())
+  orgId       String
+  name        String
+  description String?
+  status      String    @default("active") // "active" | "archived"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime?
+
+  org                   Organization           @relation(fields: [orgId], references: [id])
+  members               ProjectMember[]
+  documents             Document[]
+  artifactVersions      ArtifactVersion[]
+  specChangeProposals   SpecChangeProposal[]
+  decisionRecords       DecisionRecord[]
+  communicationThreads  CommunicationThread[]
+  communicationConnectors CommunicationConnector[]
+  socratesSessions      SocratesSession[]
+  dashboardSnapshots    DashboardSnapshot[]
+  messageInsights       MessageInsight[]
+  threadInsights        ThreadInsight[]
+  jobRuns               JobRun[]
+}
+```
+
+---
+
+### ProjectMember
+
+```prisma
+model ProjectMember {
+  id          String   @id @default(cuid())
+  projectId   String
+  userId      String
+  projectRole String   // "manager" | "dev" | "client"
+  joinedAt    DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([projectId, userId])
+}
+```
+
+**Note**: `projectRole` is project-scoped. `requireManager` checks `workspaceRoleDefault` (global workspace role), not `projectRole`.
+
+---
+
+### Document
+
+```prisma
+model Document {
+  id        String   @id @default(cuid())
+  projectId String
+  title     String
+  mimeType  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project  Project           @relation(fields: [projectId], references: [id])
+  versions DocumentVersion[]
+}
+```
+
+---
+
+### DocumentVersion
+
+```prisma
+model DocumentVersion {
+  id           String    @id @default(cuid())
+  documentId   String
+  projectId    String
+  versionLabel String
+  status       String    @default("processing") // DocumentVersionStatus enum values
+  storageKey   String    // S3 object key
+  rawText      String?   @db.Text
+  pageCount    Int?
+  wordCount    Int?
+  uploadedAt   DateTime  @default(now())
+  processedAt  DateTime?
+  failedAt     DateTime?
+
+  document  Document          @relation(fields: [documentId], references: [id])
+  sections  DocumentSection[]
+  chunks    DocumentChunk[]
+}
+```
+
+**Immutability invariant**: `rawText` and `storageKey` are never mutated after upload. Source evidence is immutable.
+
+---
+
+### DocumentSection
+
+```prisma
+model DocumentSection {
+  id                String  @id @default(cuid())
+  documentVersionId String
+  projectId         String
+  parentSectionId   String?
+  title             String?
+  headingLevel      Int?
+  bodyText          String  @db.Text
+  pageStart         Int?
+  pageEnd           Int?
+  sectionIndex      Int
+  anchorId          String?
+  wordCount         Int?
+
+  documentVersion DocumentVersion   @relation(fields: [documentVersionId], references: [id])
+  parentSection   DocumentSection?  @relation("SectionHierarchy", fields: [parentSectionId], references: [id])
+  childSections   DocumentSection[] @relation("SectionHierarchy")
+  chunks          DocumentChunk[]
+  brainSectionLinks BrainSectionLink[]
+  specChangeLinks SpecChangeLink[]
+}
+```
+
+---
+
+### DocumentChunk
+
+```prisma
+model DocumentChunk {
+  id                String   @id @default(cuid())
+  documentVersionId String
+  documentSectionId String?
+  projectId         String
+  chunkIndex        Int
+  rawText           String   @db.Text
+  contextualText    String   @db.Text
+  embedding         Unsupported("vector(1536)")?
+  pageNumber        Int?
+  tokenCount        Int?
+  createdAt         DateTime @default(now())
+
+  documentVersion DocumentVersion  @relation(fields: [documentVersionId], references: [id])
+  documentSection DocumentSection? @relation(fields: [documentSectionId], references: [id])
+}
+```
+
+**Vector column**: `embedding vector(1536)` — pgvector, OpenAI `text-embedding-3-small` / compatible 1536-dim model.
+
+---
+
+### ArtifactVersion
+
+```prisma
+model ArtifactVersion {
+  id             String    @id @default(cuid())
+  projectId      String
+  artifactType   String    // ArtifactType enum values
+  status         String    @default("draft") // ArtifactStatus enum values
+  versionNumber  Int
+  payload        Json
+  supersededById String?
+  acceptedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  project            Project              @relation(fields: [projectId], references: [id])
+  supersededBy       ArtifactVersion?     @relation("ArtifactSupersession", fields: [supersededById], references: [id])
+  supersedes         ArtifactVersion[]    @relation("ArtifactSupersession")
+  brainNodes         BrainNode[]
+  brainEdges         BrainEdge[]
+  specChangeProposals SpecChangeProposal[] @relation("AcceptedBrainVersion")
+}
+```
+
+**Versioning invariant**: When a new accepted brain is created, the previous `ArtifactVersion` is updated to set `supersededById`. Only one `status="accepted"` brain artifact per project at any time.
+
+---
+
+### BrainNode
+
+```prisma
+model BrainNode {
+  id               String  @id @default(cuid())
+  artifactVersionId String
+  projectId        String
+  nodeKey          String
+  nodeType         String  // BrainNodeType enum values
+  label            String
+  summary          String? @db.Text
+  payload          Json?
+  pageStart        Int?
+  pageEnd          Int?
+
+  artifactVersion  ArtifactVersion  @relation(fields: [artifactVersionId], references: [id])
+  outgoingEdges    BrainEdge[]      @relation("EdgeSource")
+  incomingEdges    BrainEdge[]      @relation("EdgeTarget")
+  sectionLinks     BrainSectionLink[]
+  specChangeLinks  SpecChangeLink[]
+
+  @@unique([artifactVersionId, nodeKey])
+}
+```
+
+---
+
+### BrainEdge
+
+```prisma
+model BrainEdge {
+  id               String @id @default(cuid())
+  artifactVersionId String
+  projectId        String
+  sourceNodeId     String
+  targetNodeId     String
+  edgeType         String // BrainEdgeType enum values
+  label            String?
+  weight           Float  @default(1.0)
+
+  artifactVersion ArtifactVersion @relation(fields: [artifactVersionId], references: [id])
+  sourceNode      BrainNode       @relation("EdgeSource", fields: [sourceNodeId], references: [id])
+  targetNode      BrainNode       @relation("EdgeTarget", fields: [targetNodeId], references: [id])
+}
+```
+
+---
+
+### BrainSectionLink
+
+```prisma
+model BrainSectionLink {
+  id          String @id @default(cuid())
+  brainNodeId String
+  sectionId   String
+  projectId   String
+  linkStrength Float @default(1.0)
+
+  brainNode BrainNode       @relation(fields: [brainNodeId], references: [id])
+  section   DocumentSection @relation(fields: [sectionId], references: [id])
+
+  @@unique([brainNodeId, sectionId])
+}
+```
+
+---
+
+### SpecChangeProposal
+
+```prisma
+model SpecChangeProposal {
+  id                   String    @id @default(cuid())
+  projectId            String
+  title                String
+  summary              String    @db.Text
+  status               String    @default("needs_review") // SpecChangeStatus enum values
+  proposedById         String?
+  reviewedById         String?
+  acceptedBy           String?
+  rejectedBy           String?
+  acceptedAt           DateTime?
+  rejectedAt           DateTime?
+  rejectionReason      String?   @db.Text
+  sourceMessageCount   Int       @default(0)
+  acceptedBrainVersionId String?
+  externalEvidenceRefs Json?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  project             Project          @relation(fields: [projectId], references: [id])
+  acceptedBrainVersion ArtifactVersion? @relation("AcceptedBrainVersion", fields: [acceptedBrainVersionId], references: [id])
+  links               SpecChangeLink[]
+}
+```
+
+**Acceptance invariant**: `accept()` validates:
+1. `sourceMessageCount > 0`
+2. At least one link with `linkType="document_section"`
+3. At least one link with `linkType="brain_node"`
+
+---
+
+### SpecChangeLink
+
+```prisma
+model SpecChangeLink {
+  id                 String  @id @default(cuid())
+  proposalId         String
+  projectId          String
+  linkType           String  // SpecChangeLinkType enum values
+  relationship       String  // SpecChangeLinkRelationship enum values
+  documentSectionId  String?
+  brainNodeId        String?
+  messageId          String?
+  externalRef        String?
+
+  proposal        SpecChangeProposal @relation(fields: [proposalId], references: [id])
+  documentSection DocumentSection?   @relation(fields: [documentSectionId], references: [id])
+  brainNode       BrainNode?         @relation(fields: [brainNodeId], references: [id])
+  message         CommunicationMessage? @relation(fields: [messageId], references: [id])
+}
+```
+
+**Link types**: `"message"` | `"thread"` | `"document_section"` | `"brain_node"`
+**Relationship types**: `"source"` | `"affected"` | `"context"`
+
+---
+
+### DecisionRecord
+
+```prisma
+model DecisionRecord {
+  id          String   @id @default(cuid())
+  projectId   String
+  title       String
+  body        String   @db.Text
+  status      String   @default("open") // DecisionStatus enum values
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+```
+
+---
+
+### CommunicationConnector
+
+```prisma
+model CommunicationConnector {
+  id              String    @id @default(cuid())
+  projectId       String
+  orgId           String
+  provider        String    // CommunicationProvider enum values
+  accountLabel    String
+  status          String    @default("pending") // ConnectorStatus enum values
+  syncMode        String    @default("manual")  // ConnectorSyncMode enum values
+  lastSyncAt      DateTime?
+  lastSyncError   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  credentialRef   String?   // CredentialVault key (not the credential itself)
+
+  project Project               @relation(fields: [projectId], references: [id])
+  threads CommunicationThread[]
+  syncRuns CommunicationSyncRun[]
+}
+```
+
+---
+
+### CommunicationThread
+
+```prisma
+model CommunicationThread {
+  id                String    @id @default(cuid())
+  projectId         String
+  connectorId       String
+  providerThreadId  String
+  subject           String?
+  participantEmails Json?     // string[]
+  threadType        String    @default("email") // ThreadType enum values
+  messageCount      Int       @default(0)
+  firstMessageAt    DateTime?
+  lastMessageAt     DateTime?
+  threadStateHash   String?
+  isDeletedByProvider Boolean @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  project   Project                @relation(fields: [projectId], references: [id])
+  connector CommunicationConnector @relation(fields: [connectorId], references: [id])
+  messages  CommunicationMessage[]
+  insights  ThreadInsight[]
+
+  @@unique([connectorId, providerThreadId])
+}
+```
+
+---
+
+### CommunicationMessage
+
+```prisma
+model CommunicationMessage {
+  id                  String    @id @default(cuid())
+  projectId           String
+  threadId            String
+  connectorId         String
+  providerMessageId   String?
+  fromEmail           String?
+  fromName            String?
+  toEmails            Json?     // string[]
+  ccEmails            Json?     // string[]
+  subject             String?
+  bodyText            String?   @db.Text
+  bodyHtml            String?   @db.Text
+  bodyHash            String?
+  sentAt              DateTime?
+  receivedAt          DateTime?
+  importedAt          DateTime  @default(now())
+  isDeletedByProvider Boolean   @default(false)
+  revisionCount       Int       @default(0)
+
+  thread      CommunicationThread         @relation(fields: [threadId], references: [id])
+  revisions   CommunicationMessageRevision[]
+  attachments CommunicationAttachment[]
+  chunks      CommunicationMessageChunk[]
+  insights    MessageInsight[]
+  changeLinks SpecChangeLink[]
+}
+```
+
+---
+
+### CommunicationMessageRevision
+
+```prisma
+model CommunicationMessageRevision {
+  id          String   @id @default(cuid())
+  messageId   String
+  bodyText    String?  @db.Text
+  bodyHtml    String?  @db.Text
+  bodyHash    String
+  revisedAt   DateTime @default(now())
+
+  message CommunicationMessage @relation(fields: [messageId], references: [id])
+}
+```
+
+---
+
+### CommunicationAttachment
+
+```prisma
+model CommunicationAttachment {
+  id          String   @id @default(cuid())
+  messageId   String
+  filename    String
+  mimeType    String
+  sizeBytes   Int?
+  storageKey  String?
+  createdAt   DateTime @default(now())
+
+  message CommunicationMessage @relation(fields: [messageId], references: [id])
+}
+```
+
+---
+
+### CommunicationMessageChunk
+
+```prisma
+model CommunicationMessageChunk {
+  id            String   @id @default(cuid())
+  messageId     String
+  projectId     String
+  connectorId   String
+  chunkIndex    Int
+  rawText       String   @db.Text
+  contextualText String  @db.Text
+  embedding     Unsupported("vector(1536)")?
+  tokenCount    Int?
+  createdAt     DateTime @default(now())
+
+  message CommunicationMessage @relation(fields: [messageId], references: [id])
+}
+```
+
+**Vector column**: `embedding vector(1536)` — same pgvector schema as DocumentChunk.
+
+---
+
+### CommunicationSyncRun
+
+```prisma
+model CommunicationSyncRun {
+  id            String    @id @default(cuid())
+  connectorId   String
+  projectId     String
+  status        String    @default("running") // SyncRunStatus enum values
+  triggeredBy   String    @default("manual")
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+  errorMessage  String?
+  threadsFound  Int?
+  messagesFound Int?
+
+  connector CommunicationConnector @relation(fields: [connectorId], references: [id])
+}
+```
+
+---
+
+### OAuthState
+
+```prisma
+model OAuthState {
+  id          String   @id @default(cuid())
+  userId      String
+  projectId   String
+  provider    String
+  stateToken  String   @unique
+  expiresAt   DateTime
+  used        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+```
+
+---
+
+### ProviderWebhookEvent
+
+```prisma
+model ProviderWebhookEvent {
+  id            String   @id @default(cuid())
+  connectorId   String?
+  provider      String
+  eventType     String
+  payloadJson   Json
+  processedAt   DateTime?
+  errorMessage  String?
+  receivedAt    DateTime @default(now())
+}
+```
+
+---
+
+### MessageInsight
+
+```prisma
+model MessageInsight {
+  id               String   @id @default(cuid())
+  projectId        String
+  messageId        String
+  insightType      String   // InsightType enum values
+  confidence       Float
+  summary          String   @db.Text
+  affectedRefsJson Json?    // { documentSectionIds: string[], brainNodeIds: string[] }
+  shouldCreateProposal Boolean @default(false)
+  bodyHash         String
+  classifiedAt     DateTime @default(now())
+
+  message  CommunicationMessage @relation(fields: [messageId], references: [id])
+  project  Project              @relation(fields: [projectId], references: [id])
+
+  @@unique([messageId, bodyHash])
+}
+```
+
+**Key field**: `affectedRefsJson` — must contain both `documentSectionIds` and `brainNodeIds` for all 4 link types to be created on proposal.
+
+---
+
+### ThreadInsight
+
+```prisma
+model ThreadInsight {
+  id              String   @id @default(cuid())
+  projectId       String
+  threadId        String
+  insightType     String   // InsightType enum values
+  confidence      Float
+  summary         String   @db.Text
+  threadStateHash String
+  classifiedAt    DateTime @default(now())
+
+  thread  CommunicationThread @relation(fields: [threadId], references: [id])
+  project Project             @relation(fields: [projectId], references: [id])
+
+  @@unique([threadId, threadStateHash])
+}
+```
+
+---
+
+### AuditEvent
+
+```prisma
+model AuditEvent {
+  id         String   @id @default(cuid())
+  projectId  String?
+  orgId      String?
+  actorId    String?
+  eventType  String   // AuditEventType enum values
+  entityType String?
+  entityId   String?
+  payload    Json?
+  occurredAt DateTime @default(now())
+}
+```
+
+---
+
+### SocratesSession
+
+```prisma
+model SocratesSession {
+  id               String   @id @default(cuid())
+  projectId        String
+  userId           String
+  pageContext      String?  // PageContext enum values
+  selectedRefType  String?  // SelectedRefType enum values
+  selectedRefId    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  project  Project          @relation(fields: [projectId], references: [id])
+  messages SocratesMessage[]
+  suggestions SocratesSuggestion[]
+}
+```
+
+---
+
+### SocratesMessage
+
+```prisma
+model SocratesMessage {
+  id           String   @id @default(cuid())
+  sessionId    String
+  projectId    String
+  role         String   // "user" | "assistant"
+  contentMd    String   @db.Text
+  answerPayload Json?   // full AnswerSchema (citations, open_targets, suggested_prompts)
+  createdAt    DateTime @default(now())
+
+  session   SocratesSession    @relation(fields: [sessionId], references: [id])
+  citations SocratesCitation[]
+  openTargets SocratesOpenTarget[]
+}
+```
+
+---
+
+### SocratesCitation
+
+```prisma
+model SocratesCitation {
+  id         String  @id @default(cuid())
+  messageId  String
+  sessionId  String
+  projectId  String
+  type       String  // CitationType enum values
+  refId      String
+  label      String
+  pageNumber Int?
+  confidence Float?
+  anchorId   String?
+
+  message SocratesMessage @relation(fields: [messageId], references: [id])
+}
+```
+
+---
+
+### SocratesOpenTarget
+
+```prisma
+model SocratesOpenTarget {
+  id          String @id @default(cuid())
+  messageId   String
+  sessionId   String
+  projectId   String
+  targetType  String // OpenTargetType enum values
+  refId       String
+  label       String
+  description String? @db.Text
+
+  message SocratesMessage @relation(fields: [messageId], references: [id])
+}
+```
+
+---
+
+### SocratesSuggestion
+
+```prisma
+model SocratesSuggestion {
+  id          String   @id @default(cuid())
+  sessionId   String
+  projectId   String
+  pageContext String?
+  promptText  String   @db.Text
+  usedAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  session SocratesSession @relation(fields: [sessionId], references: [id])
+}
+```
+
+---
+
+### DashboardSnapshot
+
+```prisma
+model DashboardSnapshot {
+  id           String   @id @default(cuid())
+  projectId    String?  // null for general dashboard
+  snapshotType String   // "general" | "project"
+  payload      Json
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+
+  project Project? @relation(fields: [projectId], references: [id])
+}
+```
+
+**Cache TTL**: `SNAPSHOT_STALE_MS = 5 * 60 * 1000` (5 minutes). Snapshot is stale when `expiresAt < now()`.
+
+---
+
+### JobRun
+
+```prisma
+model JobRun {
+  id             String    @id @default(cuid())
+  projectId      String?
+  jobName        String
+  idempotencyKey String    @unique
+  status         String    @default("pending") // JobRunStatus enum values
+  payload        Json?
+  result         Json?
+  errorMessage   String?
+  attempt        Int       @default(1)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  failedAt       DateTime?
+  createdAt      DateTime  @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id])
+}
+```
+
+---
+
+## 2. Prisma Enums
+
+```prisma
+// Document processing status
+enum DocumentVersionStatus {
+  processing
+  ready
+  failed
+}
+
+// Artifact types (ProductBrain is the versioned output)
+enum ArtifactType {
+  source_package
+  clarified_brief
+  brain_graph
+  product_brain
+}
+
+// Artifact lifecycle states
+enum ArtifactStatus {
+  draft
+  accepted
+  superseded
+}
+
+// Brain node semantic types
+enum BrainNodeType {
+  feature
+  requirement
+  constraint
+  assumption
+  decision
+  risk
+  actor
+  system
+  integration
+  flow
+  goal
+  module
+}
+
+// Brain edge relationship types
+enum BrainEdgeType {
+  depends_on
+  related_to
+  conflicts_with
+  implements
+  extends
+  triggers
+  blocks
+}
+
+// Change proposal lifecycle
+enum SpecChangeStatus {
+  needs_review
+  accepted
+  rejected
+}
+
+// Spec change link categories
+enum SpecChangeLinkType {
+  message
+  thread
+  document_section
+  brain_node
+}
+
+// How the linked entity relates to the change
+enum SpecChangeLinkRelationship {
+  source
+  affected
+  context
+}
+
+// Decision record states
+enum DecisionStatus {
+  open
+  decided
+  superseded
+}
+
+// Communication providers
+enum CommunicationProvider {
+  gmail
+  outlook
+  slack
+  teams
+  linear
+  manual
+}
+
+// Connector lifecycle states
+enum ConnectorStatus {
+  pending
+  active
+  error
+  disconnected
+}
+
+// How the connector is synced
+enum ConnectorSyncMode {
+  manual
+  webhook
+  polling
+}
+
+// Communication thread categories
+enum ThreadType {
+  email
+  slack_channel
+  slack_dm
+  teams_channel
+  teams_chat
+  linear_issue
+  manual
+}
+
+// Sync run outcomes
+enum SyncRunStatus {
+  running
+  completed
+  failed
+}
+
+// Message and thread insight categories
+enum InsightType {
+  spec_change
+  decision
+  blocker
+  question
+  update
+  noise
+}
+
+// Audit trail event types
+enum AuditEventType {
+  document_uploaded
+  document_processed
+  document_failed
+  brain_generated
+  brain_accepted
+  change_proposed
+  change_accepted
+  change_rejected
+  message_ingested
+  message_classified
+  connector_created
+  connector_synced
+  session_created
+  answer_generated
+}
+
+// Socrates page context for retrieval biasing
+enum PageContext {
+  dashboard
+  brain_viewer
+  document_viewer
+  socrates
+  changes
+  communications
+}
+
+// Object types that can be selected in Socrates
+enum SelectedRefType {
+  document_version
+  document_section
+  brain_node
+  spec_change_proposal
+  communication_thread
+  communication_message
+}
+
+// Citation source type
+enum CitationType {
+  document_chunk
+  brain_node
+  document_section
+  communication_message
+}
+
+// Open target navigation types
+enum OpenTargetType {
+  document_section
+  brain_node
+  spec_change_proposal
+  communication_thread
+  communication_message
+  document_version
+  external_url
+}
+
+// Job execution states
+enum JobRunStatus {
+  pending
+  running
+  completed
+  failed
+}
+```
+
+---
+
+## 3. Database Indexes and Constraints
+
+### Unique Constraints
+
+| Model | Unique Fields | Notes |
+|-------|--------------|-------|
+| User | `[orgId, email]` | Email scoped to org |
+| ProjectMember | `[projectId, userId]` | No duplicate members |
+| BrainNode | `[artifactVersionId, nodeKey]` | Node key unique per brain version |
+| BrainSectionLink | `[brainNodeId, sectionId]` | No duplicate section links |
+| CommunicationThread | `[connectorId, providerThreadId]` | Provider thread deduplication |
+| MessageInsight | `[messageId, bodyHash]` | Re-classify only if body changed |
+| ThreadInsight | `[threadId, threadStateHash]` | Re-classify only if thread changed |
+| OAuthState | `stateToken` | OAuth CSRF protection |
+| RefreshToken | `tokenHash` | Token uniqueness |
+| JobRun | `idempotencyKey` | Job deduplication |
+
+### pgvector Indexes
+
+Both vector columns use cosine similarity index for HNSW queries:
+
+```sql
+-- DocumentChunk
+CREATE INDEX idx_document_chunk_embedding ON "DocumentChunk"
+  USING hnsw (embedding vector_cosine_ops);
+
+-- CommunicationMessageChunk
+CREATE INDEX idx_comm_chunk_embedding ON "CommunicationMessageChunk"
+  USING hnsw (embedding vector_cosine_ops);
+```
+
+### Notable Composite Indexes
+
+```sql
+-- Project-scoped message queries
+CREATE INDEX idx_message_project_received ON "CommunicationMessage" (projectId, receivedAt DESC);
+
+-- Project-scoped chunk retrieval
+CREATE INDEX idx_doc_chunk_project ON "DocumentChunk" (projectId, documentVersionId);
+CREATE INDEX idx_comm_chunk_project ON "CommunicationMessageChunk" (projectId, connectorId);
+
+-- Proposal status filtering
+CREATE INDEX idx_proposal_project_status ON "SpecChangeProposal" (projectId, status);
+```
+
+---
+
+## 4. Migration History
+
+| Migration | Description |
+|-----------|-------------|
+| `0001_init` | Base schema: Organization, User, Project, ProjectMember, RefreshToken, Document, DocumentVersion |
+| `0002_brain` | ArtifactVersion, BrainNode, BrainEdge, BrainSectionLink, DocumentSection, DocumentChunk + pgvector extension |
+| `0003_spec_changes` | SpecChangeProposal, SpecChangeLink, DecisionRecord, AuditEvent |
+| `0004_socrates` | SocratesSession, SocratesMessage, SocratesCitation, SocratesOpenTarget, SocratesSuggestion |
+| `0005_dashboard` | DashboardSnapshot |
+| `0006_jobs` | JobRun |
+| `0007_communication_layer_c1` | CommunicationConnector, CommunicationThread, CommunicationMessage, CommunicationAttachment, CommunicationMessageRevision |
+| `0008_communication_layer_c2a` | CommunicationMessageChunk + pgvector index; OAuthState, ProviderWebhookEvent, CommunicationSyncRun |
+| `0009_communication_layer_c2` | MessageInsight, ThreadInsight; `isDeletedByProvider` on Thread and Message; `credentialRef` on Connector; `sourceMessageCount` + `acceptedBrainVersionId` on SpecChangeProposal |
+
+**Total**: 9 migrations. No pending migrations as of `d3d74bb`.
+
+---
+
+## 5. API Request/Response Schemas (Zod)
+
+### Auth Routes
+
+#### `POST /v1/auth/signup`
+```typescript
+{
+  email: string,         // valid email
+  password: string,      // min length 8
+  displayName: string,   // min length 1
+  orgName: string        // min length 1
+}
+```
+
+#### `POST /v1/auth/login`
+```typescript
+{
+  email: string,         // valid email
+  password: string       // min length 1
+}
+```
+
+**Response**:
+```typescript
+{
+  data: {
+    accessToken: string,
+    refreshToken: string,
+    user: {
+      id: string,
+      email: string,
+      displayName: string,
+      workspaceRoleDefault: string,
+      globalRole: string
+    }
+  }
+}
+```
+
+#### `POST /v1/auth/refresh`
+```typescript
+{
+  refreshToken: string   // min length 1
+}
+```
+
+#### `POST /v1/auth/logout`
+```typescript
+{
+  refreshToken: string   // min length 1
+}
+```
+
+---
+
+### Project Routes
+
+#### `POST /v1/projects`
+```typescript
+{
+  name: string,           // min length 1
+  description?: string
+}
+```
+
+#### `GET /v1/projects` — no body, returns project list
+
+#### `GET /v1/projects/:projectId` — no body
+
+#### `PATCH /v1/projects/:projectId`
+```typescript
+{
+  name?: string,
+  description?: string,
+  status?: "active" | "archived"
+}
+```
+
+---
+
+### Document Routes
+
+#### `POST /v1/projects/:projectId/documents`
+Two accepted content-types:
+
+**Multipart upload**:
+```
+Content-Type: multipart/form-data
+file: binary (≤100MB)
+title: string
+```
+
+**JSON URL ingestion**:
+```typescript
+{
+  title: string,          // min length 1
+  storageKey: string,     // S3 key
+  mimeType: string,
+  versionLabel?: string
+}
+```
+
+#### `GET /v1/projects/:projectId/documents`
+```typescript
+// Query params
+{
+  page?: number,          // default 1
+  pageSize?: number,      // default 20, max 100
+  status?: "processing" | "ready" | "failed"
+}
+```
+
+#### `GET /v1/projects/:projectId/documents/:documentId/viewer`
+```typescript
+// Query params (mutually exclusive — only one allowed)
+{
+  anchorId?: string,
+  sectionId?: string,
+  chunkId?: string
+}
+```
+
+#### `POST /v1/projects/:projectId/documents/:documentId/reprocess`
+No body. Manager-only.
+
+#### `GET /v1/projects/:projectId/documents/search`
+```typescript
+// Query params
+{
+  q: string,              // min length 1
+  limit?: number          // default 20, max 50
+}
+```
+
+---
+
+### Brain Routes
+
+#### `GET /v1/projects/:projectId/brain` — no body
+
+#### `GET /v1/projects/:projectId/brain/graph` — no body
+
+#### `GET /v1/projects/:projectId/brain/nodes/:nodeId` — no body
+
+#### `POST /v1/projects/:projectId/brain/rebuild`
+No body. Manager-only.
+
+---
+
+### Change Proposal Routes
+
+#### `GET /v1/projects/:projectId/changes`
+```typescript
+// Query params
+{
+  status?: "needs_review" | "accepted" | "rejected",
+  page?: number,
+  pageSize?: number
+}
+```
+
+#### `POST /v1/projects/:projectId/changes`
+```typescript
+{
+  title: string,                              // min length 1
+  summary: string,                            // min length 1
+  affectedDocumentSectionIds: string[],       // min 1 item
+  affectedBrainNodeIds: string[],             // min 1 item
+  communicationMessageIds?: string[],
+  externalEvidenceRefs?: string[]
+  // Invariant: communicationMessageIds OR externalEvidenceRefs must be non-empty
+}
+```
+
+#### `GET /v1/projects/:projectId/changes/:proposalId` — no body
+
+#### `POST /v1/projects/:projectId/changes/:proposalId/accept`
+```typescript
+{
+  reviewNotes?: string
+}
+```
+
+#### `POST /v1/projects/:projectId/changes/:proposalId/reject`
+```typescript
+{
+  reason: string   // min length 1
+}
+```
+
+---
+
+### Socrates Routes
+
+#### `POST /v1/projects/:projectId/socrates/sessions`
+```typescript
+{
+  pageContext?: PageContext,     // enum
+  selectedRefType?: SelectedRefType,  // enum; must be paired with selectedRefId
+  selectedRefId?: string        // must be paired with selectedRefType
+  // Invariant: selectedRefType and selectedRefId must both be set or both absent
+}
+```
+
+#### `PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context`
+```typescript
+{
+  pageContext?: PageContext | null,
+  selectedRefType?: SelectedRefType | null,  // must be null if selectedRefId is null
+  selectedRefId?: string | null             // must be null if selectedRefType is null
+}
+```
+
+#### `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages`
+```typescript
+{
+  content: string   // min length 1
+}
+```
+
+#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/stream`
+No body. Query params: none. Returns SSE stream.
+
+#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions`
+No body.
+
+---
+
+### Communications Routes
+
+#### `POST /v1/projects/:projectId/communications/connectors`
+```typescript
+{
+  provider: CommunicationProvider,   // enum
+  accountLabel: string,              // min 1, max 200
+  syncMode?: "manual" | "webhook" | "polling"  // default "manual"
+}
+```
+
+#### `GET /v1/projects/:projectId/communications/connectors` — no body
+
+#### `GET /v1/projects/:projectId/communications/connectors/:connectorId` — no body
+
+#### `DELETE /v1/projects/:projectId/communications/connectors/:connectorId` — no body
+
+#### `POST /v1/projects/:projectId/communications/connectors/:connectorId/sync` — no body
+
+#### `POST /v1/projects/:projectId/communications/connectors/:connectorId/import`
+```typescript
+{
+  accountLabel: string,    // max 200
+  messages: Array<{        // min 1 item
+    providerMessageId?: string,
+    fromEmail?: string,
+    fromName?: string,
+    toEmails?: string[],
+    ccEmails?: string[],
+    subject?: string,
+    bodyText?: string,
+    bodyHtml?: string,
+    sentAt?: string,       // ISO datetime
+    attachments?: Array<{
+      filename: string,
+      mimeType: string,
+      sizeBytes?: number,
+      storageKey?: string
+    }>
+  }>
+}
+```
+
+#### `GET /v1/projects/:projectId/communications/threads`
+```typescript
+// Query params
+{
+  cursor?: string,
+  limit?: number,          // default 20, max 100
+  provider?: CommunicationProvider
+}
+```
+
+#### `GET /v1/projects/:projectId/communications/threads/:threadId` — no body
+
+#### `GET /v1/projects/:projectId/communications/threads/:threadId/messages`
+```typescript
+// Query params
+{
+  cursor?: string,
+  limit?: number           // default 20, max 100
+}
+```
+
+#### `GET /v1/projects/:projectId/communications/timeline`
+```typescript
+// Query params
+{
+  cursor?: string,
+  limit?: number           // default 20, max 100
+}
+```
+
+#### `GET /v1/projects/:projectId/communications/threads/:threadId/insights` — no body
+
+#### `GET /v1/projects/:projectId/communications/messages/:messageId/insights` — no body
+
+#### OAuth / Webhook (public routes)
+
+```
+GET /v1/projects/:projectId/communications/connectors/:connectorId/oauth/authorize
+GET /v1/oauth/callback
+POST /v1/webhooks/:provider
+```
+
+OAuth callback and webhook routes do not require JWT auth.
+Webhooks use provider-specific signature verification.
+Webhook body size limit: 1MB (separate multipart instance).
+
+---
+
+### Dashboard Routes
+
+#### `GET /v1/dashboard/general`
+No body. Manager-only. Returns `GeneralDashboardPayload`.
+
+#### `GET /v1/projects/:projectId/dashboard`
+No body. Returns `ProjectDashboardPayload`.
+
+#### `POST /v1/dashboard/general/refresh`
+```typescript
+{
+  forceRefresh?: boolean   // default false
+}
+```
+Manager-only.
+
+#### `POST /v1/projects/:projectId/dashboard/refresh`
+```typescript
+{
+  forceRefresh?: boolean   // default false
+}
+```
+
+---
+
+## 6. Response Envelope
+
+All API responses use a standard envelope:
+
+```typescript
+// Success
+{
+  data: T,                 // payload type varies by route
+  meta: {
+    page?: number,
+    pageSize?: number,
+    total?: number,
+    cursor?: string,       // cursor-paginated routes
+    nextCursor?: string
+  } | null,
+  error: null
+}
+
+// Error
+{
+  data: null,
+  meta: null,
+  error: {
+    code: string,          // e.g. "validation_error", "not_found", "forbidden", "internal_error"
+    message: string,
+    details: unknown | null
+  }
+}
+```
+
+### Standard Error Codes
+
+| Code | HTTP Status | Source |
+|------|------------|--------|
+| `validation_error` | 400 | ZodError in request body/query |
+| `unauthorized` | 401 | Missing or invalid JWT |
+| `forbidden` | 403 | Insufficient role |
+| `not_found` | 404 | Resource not found |
+| `conflict` | 409 | Duplicate resource |
+| `internal_error` | 500 | Unhandled exception |
+
+---
+
+## 7. Auth / JWT Schema
+
+### Access Token Payload (JwtUser)
+
+```typescript
+interface JwtUser {
+  userId: string;
+  orgId: string;
+  workspaceRoleDefault: "manager" | "dev" | "client";
+  globalRole: "admin" | "member";
+}
+```
+
+**Issuer**: Fastify JWT with `JWT_ACCESS_SECRET`
+**TTL**: `JWT_ACCESS_TTL` env var (default: `"15m"`)
+
+### Refresh Token
+
+- Raw token: UUID or random bytes (generated server-side)
+- Stored: SHA-256 hash in `RefreshToken.tokenHash`
+- TTL: `JWT_REFRESH_TTL` env var (default: `"7d"`)
+- One-time use: revoked after successful refresh
+
+### Auth Guards
+
+```typescript
+// Checks JWT validity, assigns request.authUser
+authGuard(handler)
+
+// Checks workspaceRoleDefault === "manager"
+requireManager(request)
+
+// Checks workspaceRoleDefault in provided list
+requireWorkspaceRole(request, ["manager", "dev"])
+requireWorkspaceRole(request, ["manager", "dev", "client"])
+```
+
+**Important**: Role checks use `workspaceRoleDefault` (global workspace role from JWT), NOT `ProjectMember.projectRole`.
+
+---
+
+## 8. AI Output Schemas
+
+### AnswerSchema (Socrates — Zod validated)
+
+```typescript
+const AnswerSchema = z.object({
+  answer_md: z.string(),              // Markdown-formatted answer
+  citations: z.array(citationSchema),
+  open_targets: z.array(openTargetRefSchema),
+  suggested_prompts: z.array(z.string()),
+  confidence: z.number().min(0).max(1).optional()
+});
+```
+
+### CommunicationInsightOutput (AI classifier output)
+
+```typescript
+interface CommunicationInsightOutput {
+  insightType: InsightType;           // "spec_change" | "decision" | "blocker" | "question" | "update" | "noise"
+  confidence: number;                 // 0.0 – 1.0
+  summary: string;
+  shouldCreateProposal: boolean;
+  affectedRefs: {
+    documentSectionIds: string[];
+    brainNodeIds: string[];
+  };
+}
+```
+
+### SourcePackage (ProductBrain pipeline stage 1)
+
+```typescript
+interface SourcePackage {
+  projectId: string;
+  documentVersionIds: string[];
+  sections: Array<{
+    sectionId: string;
+    title: string;
+    summary: string;
+    pageStart?: number;
+    pageEnd?: number;
+  }>;
+  keyTerms: string[];
+  stakeholders: string[];
+  rawWordCount: number;
+}
+```
+
+### ClarifiedBrief (ProductBrain pipeline stage 2)
+
+```typescript
+interface ClarifiedBrief {
+  projectId: string;
+  goalStatement: string;
+  successCriteria: string[];
+  constraints: string[];
+  assumptions: string[];
+  openQuestions: string[];
+  outOfScope: string[];
+  actors: string[];
+}
+```
+
+### BrainGraph (ProductBrain pipeline stage 3)
+
+```typescript
+interface BrainGraph {
+  projectId: string;
+  nodes: Array<{
+    nodeKey: string;
+    nodeType: BrainNodeType;
+    label: string;
+    summary: string;
+    payload?: Record<string, unknown>;
+    pageStart?: number;
+    pageEnd?: number;
+    linkedSectionIds?: string[];
+  }>;
+  edges: Array<{
+    sourceNodeKey: string;
+    targetNodeKey: string;
+    edgeType: BrainEdgeType;
+    label?: string;
+    weight?: number;
+  }>;
+}
+```
+
+### ProductBrain (ProductBrain pipeline stage 4 / final artifact)
+
+```typescript
+interface ProductBrain {
+  projectId: string;
+  versionNumber: number;
+  executiveSummary: string;
+  productGoal: string;
+  keyFeatures: string[];
+  technicalConstraints: string[];
+  openRisks: string[];
+  decisionLog: Array<{
+    topic: string;
+    decision: string;
+    rationale: string;
+  }>;
+  graphRef: string;               // artifactVersionId of the BrainGraph artifact
+  sourceSectionCount: number;
+  acceptedChangeCount: number;
+}
+```
+
+---
+
+## 9. RAG / Retrieval Schemas
+
+### QueryIntent (enum)
+
+```typescript
+enum QueryIntent {
+  factual_lookup   = "factual_lookup",    // Find specific fact from docs
+  concept_explore  = "concept_explore",   // Understand a concept or area
+  change_trace     = "change_trace",      // Trace change history or decisions
+  dependency_map   = "dependency_map",    // Understand dependencies
+  status_check     = "status_check",      // Check current state
+  cross_reference  = "cross_reference"    // Connect related items
+}
+```
+
+### RetrievalDomains
+
+```typescript
+interface RetrievalDomains {
+  documents: boolean;
+  brain: boolean;
+  communications: boolean;
+  changes: boolean;
+}
+```
+
+### HybridRetrievalInput
+
+```typescript
+interface HybridRetrievalInput {
+  query: string;
+  projectId: string;
+  intent: QueryIntent;
+  domains: RetrievalDomains;
+  pageContext?: PageContext;
+  selectedRefType?: SelectedRefType;
+  selectedRefId?: string;
+  topK?: number;                        // default 20
+  includeCommunications?: boolean;
+}
+```
+
+### RetrievalCandidate
+
+```typescript
+interface RetrievalCandidate {
+  id: string;                           // chunk or node id
+  sourceType: "document_chunk" | "brain_node" | "communication_message";
+  projectId: string;
+  rawText: string;
+  contextualText: string;
+  vectorScore?: number;                 // cosine similarity
+  lexicalScore?: number;                // BM25 or similar
+  finalScore: number;                   // after reranking
+  metadata: {
+    documentVersionId?: string;
+    documentSectionId?: string;
+    pageNumber?: number;
+    anchorId?: string;
+    nodeKey?: string;
+    messageId?: string;
+    threadId?: string;
+    sentAt?: Date;
+  };
+}
+```
+
+### ChunkResult
+
+```typescript
+interface ChunkResult {
+  chunkId: string;
+  text: string;
+  score: number;
+  sectionId?: string;
+  pageNumber?: number;
+  sourceType: "document" | "communication";
+}
+```
+
+---
+
+## 10. Session and Context Schemas
+
+### SocratesSession state
+
+```typescript
+interface SessionContext {
+  sessionId: string;
+  projectId: string;
+  userId: string;
+  pageContext: PageContext | null;
+  selectedRefType: SelectedRefType | null;
+  selectedRefId: string | null;
+  messageHistory: Array<{
+    role: "user" | "assistant";
+    contentMd: string;
+  }>;
+}
+```
+
+### PageContext enum values
+
+```
+"dashboard" | "brain_viewer" | "document_viewer" | "socrates" | "changes" | "communications"
+```
+
+### SelectedRefType enum values
+
+```
+"document_version" | "document_section" | "brain_node" | "spec_change_proposal" | "communication_thread" | "communication_message"
+```
+
+### Context constraints
+
+- `selectedRefType` and `selectedRefId` must both be set or both be null/absent
+- On `PATCH /context`: if either is set to null, both must be null
+- Page context biases retrieval domain selection but does not restrict it completely
+
+---
+
+## 11. Citation and Open-Target Schemas
+
+### citationSchema (Zod)
+
+```typescript
+const citationSchema = z.object({
+  type: z.enum(["document_chunk", "brain_node", "document_section", "communication_message"]),
+  refId: z.string(),          // ID of the referenced entity
+  label: z.string(),          // Human-readable label for display
+  pageNumber: z.number().int().positive().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  anchorId: z.string().optional()  // For document_section type
+});
+```
+
+### openTargetRefSchema (Zod — discriminated union)
+
+```typescript
+const openTargetRefSchema = z.discriminatedUnion("targetType", [
+  z.object({
+    targetType: z.literal("document_section"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("brain_node"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("spec_change_proposal"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("communication_thread"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("communication_message"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("document_version"),
+    refId: z.string(),
+    label: z.string(),
+    description: z.string().optional()
+  }),
+  z.object({
+    targetType: z.literal("external_url"),
+    refId: z.string(),          // The URL itself
+    label: z.string(),
+    description: z.string().optional()
+  })
+]);
+```
+
+### Open-target navigation contract
+
+| targetType | Frontend action |
+|-----------|----------------|
+| `document_section` | Navigate to viewer, scroll to `anchorId` |
+| `brain_node` | Open brain viewer, highlight node |
+| `spec_change_proposal` | Open changes panel, expand proposal |
+| `communication_thread` | Open thread in communications panel |
+| `communication_message` | Open thread, highlight specific message |
+| `document_version` | Open document version in viewer |
+| `external_url` | Open in new browser tab |
+
+### Role visibility of citations
+
+- `manager` and `dev`: see all citation types including `communication_message`
+- `client`: communication message citations stripped from response
+
+---
+
+## 12. Provider-Normalized Communication Types
+
+### NormalizedCommunicationBatch
+
+```typescript
+interface NormalizedCommunicationBatch {
+  connectorId: string;
+  projectId: string;
+  provider: CommunicationProvider;
+  threads: NormalizedThread[];
+  fetchedAt: Date;
+}
+```
+
+### NormalizedThread
+
+```typescript
+interface NormalizedThread {
+  providerThreadId: string;
+  subject?: string;
+  threadType: ThreadType;
+  participantEmails?: string[];
+  firstMessageAt?: Date;
+  lastMessageAt?: Date;
+  messages: NormalizedMessage[];
+}
+```
+
+### NormalizedMessage
+
+```typescript
+interface NormalizedMessage {
+  providerMessageId?: string;
+  fromEmail?: string;
+  fromName?: string;
+  toEmails?: string[];
+  ccEmails?: string[];
+  subject?: string;
+  bodyText?: string;
+  bodyHtml?: string;
+  sentAt?: Date;
+  attachments?: NormalizedAttachment[];
+}
+```
+
+### NormalizedAttachment
+
+```typescript
+interface NormalizedAttachment {
+  filename: string;
+  mimeType: string;
+  sizeBytes?: number;
+  storageKey?: string;
+}
+```
+
+---
+
+## 13. Job / Worker Payload Schemas
+
+### Job Names (16 total)
+
+| Job Name | Trigger | Idempotency Key Pattern |
+|----------|---------|------------------------|
+| `process_document_version` | Document upload | `process_doc_ver:{documentVersionId}` |
+| `generate_embeddings` | After sectioning | `gen_embed:{documentVersionId}` |
+| `generate_source_package` | After embeddings | `gen_source_pkg:{projectId}:{documentVersionIds_hash}` |
+| `generate_clarified_brief` | After source package | `gen_brief:{artifactVersionId}` |
+| `generate_brain_graph` | After clarified brief | `gen_graph:{artifactVersionId}` |
+| `generate_product_brain` | After brain graph | `gen_brain:{artifactVersionId}` |
+| `index_communication_messages` | After message ingestion | `index_comm:{connectorId}:{batchHash}` |
+| `classify_message` | After indexing | `classify_msg:{messageId}:{bodyHash}` |
+| `classify_thread` | After thread update | `classify_thread:{threadId}:{stateHash}` |
+| `apply_accepted_change` | After proposal accepted | `apply_change:{proposalId}` |
+| `sync_connector` | Manual or scheduled | `sync_connector:{connectorId}:{syncRunId}` |
+| `process_webhook_event` | Webhook received | `webhook:{provider}:{eventId}` |
+| `refresh_dashboard_snapshot` | After brain/change events | `dash_snap:{projectId}:{timestamp}` |
+| `reindex_communication_chunks` | After connector reconnect | `reindex_comm:{connectorId}` |
+| `generate_session_suggestions` | After session creation | `session_suggest:{sessionId}` |
+| `cleanup_expired_oauth_states` | Scheduled | `cleanup_oauth:{date}` |
+
+### Job Payload Types
+
+```typescript
+interface ProcessDocumentVersionPayload {
+  documentVersionId: string;
+  projectId: string;
+  storageKey: string;
+  mimeType: string;
+}
+
+interface GenerateEmbeddingsPayload {
+  documentVersionId: string;
+  projectId: string;
+}
+
+interface GenerateSourcePackagePayload {
+  projectId: string;
+  documentVersionIds: string[];
+  triggeredBy?: string;
+}
+
+interface GenerateBrainPayload {
+  projectId: string;
+  artifactVersionId: string;
+}
+
+interface IndexCommunicationMessagesPayload {
+  connectorId: string;
+  projectId: string;
+  messageIds: string[];
+}
+
+interface ClassifyMessagePayload {
+  messageId: string;
+  projectId: string;
+  bodyHash: string;
+}
+
+interface ApplyAcceptedChangePayload {
+  proposalId: string;
+  projectId: string;
+  acceptedBy: string;
+}
+
+interface SyncConnectorPayload {
+  connectorId: string;
+  projectId: string;
+  syncRunId: string;
+}
+
+interface ProcessWebhookEventPayload {
+  webhookEventId: string;
+  provider: string;
+}
+```
+
+### Job Execution Contract
+
+- All jobs are idempotent — re-enqueueing with the same key is a no-op
+- Jobs check `JobRun.status` on start; skip if already `"completed"`
+- Failed jobs set `status="failed"` with `errorMessage`; can be retried with new `JobRun` record
+- BullMQ queue name: `BULLMQ_QUEUE_NAME` env var (default: `"orchestra"`)
+
+---
+
+## 14. Dashboard Snapshot Schemas
+
+### GeneralDashboardPayload
+
+```typescript
+interface GeneralDashboardPayload {
+  org: {
+    id: string;
+    name: string;
+  };
+  projects: ProjectCard[];
+  team: TeamSummary;
+  generatedAt: string;   // ISO datetime
+}
+```
+
+### ProjectCard
+
+```typescript
+interface ProjectCard {
+  projectId: string;
+  name: string;
+  status: string;
+  brain: {
+    hasAcceptedBrain: boolean;
+    freshnessState: "current" | "stale" | "missing";
+    lastAcceptedAt?: string;
+    pendingChangesCount: number;
+  };
+  activity: {
+    messagesLast7Days: number;
+    acceptedChangesLast30Days: number;
+  };
+}
+```
+
+### ProjectDashboardPayload
+
+```typescript
+interface ProjectDashboardPayload {
+  projectId: string;
+  name: string;
+  team: TeamSummary;
+  brain: BrainSummary;
+  changes: ChangeSummary;
+  decisions: DecisionSummary;
+  communications: CommunicationSummary;
+  generatedAt: string;
+}
+```
+
+### TeamSummary
+
+```typescript
+interface TeamSummary {
+  totalMembers: number;
+  byRole: {
+    manager: number;
+    dev: number;
+    client: number;
+  };
+}
+```
+
+### BrainSummary
+
+```typescript
+interface BrainSummary {
+  hasAcceptedBrain: boolean;
+  versionNumber?: number;
+  acceptedAt?: string;
+  freshnessState: "current" | "stale" | "missing";
+  nodeCount?: number;
+  edgeCount?: number;
+  daysSinceAccepted?: number;
+}
+```
+
+**Freshness threshold**: `BRAIN_STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000` (14 days).
+State is `"stale"` if `daysSinceAccepted > 14`. `"missing"` if no accepted brain.
+
+### ChangeSummary
+
+```typescript
+interface ChangeSummary {
+  needsReviewCount: number;
+  acceptedRecentCount: number;   // accepted in last 30 days
+  rejectedRecentCount: number;
+  changePressure: "low" | "medium" | "high";
+}
+```
+
+**Pressure thresholds**: `low` = 0–2 pending, `medium` = 3–7, `high` = 8+.
+
+### DecisionSummary
+
+```typescript
+interface DecisionSummary {
+  openCount: number;
+  decidedCount: number;
+}
+```
+
+### CommunicationSummary
+
+```typescript
+interface CommunicationSummary {
+  connectorCount: number;
+  totalThreads: number;
+  totalMessages: number;
+  messagesLast7Days: number;
+  pendingInsightsCount: number;
+}
+```
+
+### Snapshot cache behavior
+
+- Snapshot is valid if `DashboardSnapshot.expiresAt > now()`
+- TTL: 5 minutes from creation
+- `forceRefresh: true` bypasses cache and generates a fresh snapshot
+- Snapshot is invalidated (new snapshot forced) after:
+  - `change_accepted` audit event
+  - `brain_generated` audit event
+  - Document upload completion
+
+---
+
+## 15. Viewer Payload Schemas
+
+### ViewerPayload (returned by `GET /documents/:id/viewer`)
+
+```typescript
+interface ViewerPayload {
+  document: {
+    id: string;
+    title: string;
+    mimeType: string;
+  };
+  version: {
+    id: string;
+    versionLabel: string;
+    status: DocumentVersionStatus;
+    pageCount?: number;
+    wordCount?: number;
+    processedAt?: Date;
+  };
+  sections: SectionReadModel[];
+  focusedSectionId?: string;   // if sectionId query param used
+  focusedAnchorId?: string;    // if anchorId query param used
+}
+```
+
+### SectionReadModel
+
+```typescript
+interface SectionReadModel {
+  id: string;
+  title?: string;
+  headingLevel?: number;
+  bodyText: string;
+  pageStart?: number;
+  pageEnd?: number;
+  sectionIndex: number;
+  anchorId?: string;
+  wordCount?: number;
+  parentSectionId?: string;
+  childSectionIds: string[];
+  hasCurrentTruthOverlay: boolean;
+  currentTruthSummary: string[] | null;
+  markers: ViewerChangeMarker[];
+  highlights: HighlightReadModel[];
+}
+```
+
+### ViewerChangeMarker
+
+```typescript
+interface ViewerChangeMarker {
+  proposalId: string;
+  proposalTitle: string;
+  proposalStatus: SpecChangeStatus;
+  relationship: SpecChangeLinkRelationship;  // "affected" | "source" | "context"
+  messageRef?: MessageRef;   // only for manager/dev; stripped for client
+}
+```
+
+### HighlightReadModel
+
+```typescript
+interface HighlightReadModel {
+  chunkId: string;
+  chunkIndex: number;
+  startOffset?: number;
+  endOffset?: number;
+}
+```
+
+### MessageRef
+
+```typescript
+interface MessageRef {
+  messageId: string;
+  fromEmail?: string;
+  fromName?: string;
+  subject?: string;
+  sentAt?: Date;
+  threadId: string;
+}
+```
+
+**Client role stripping**: `messageRef` is removed from all `ViewerChangeMarker` objects when the requesting user has `workspaceRoleDefault === "client"`.
+
+---
+
+## 16. Audit Event Schemas
+
+### AuditEvent record
+
+```typescript
+interface AuditEventRecord {
+  id: string;
+  projectId?: string;
+  orgId?: string;
+  actorId?: string;
+  eventType: AuditEventType;
+  entityType?: string;
+  entityId?: string;
+  payload?: Record<string, unknown>;
+  occurredAt: Date;
+}
+```
+
+### Event type payloads
+
+```typescript
+// document_uploaded
+{ documentId: string, documentVersionId: string, title: string, mimeType: string }
+
+// document_processed
+{ documentVersionId: string, sectionCount: number, chunkCount: number }
+
+// document_failed
+{ documentVersionId: string, errorMessage: string }
+
+// brain_generated
+{ artifactVersionId: string, artifactType: ArtifactType, versionNumber: number }
+
+// brain_accepted
+{ artifactVersionId: string, versionNumber: number, supersededVersionId?: string }
+
+// change_proposed
+{ proposalId: string, title: string, sourceMessageCount: number }
+
+// change_accepted
+{ proposalId: string, acceptedBy: string, newBrainVersionId: string }
+
+// change_rejected
+{ proposalId: string, rejectedBy: string, reason: string }
+
+// message_ingested
+{ messageId: string, connectorId: string, threadId: string }
+
+// message_classified
+{ messageId: string, insightType: InsightType, confidence: number, shouldCreateProposal: boolean }
+
+// connector_created
+{ connectorId: string, provider: CommunicationProvider, syncMode: ConnectorSyncMode }
+
+// connector_synced
+{ connectorId: string, syncRunId: string, threadsFound: number, messagesFound: number }
+
+// session_created
+{ sessionId: string, pageContext?: PageContext }
+
+// answer_generated
+{ messageId: string, sessionId: string, citationCount: number, openTargetCount: number }
+```
+
+---
+
+## 17. Credential Vault Schema
+
+OAuth tokens and connector credentials are stored encrypted, never in Prisma rows.
+
+### StoredEnvelope (AES-256-GCM encrypted)
+
+```typescript
+interface StoredEnvelope {
+  version: 1;
+  algorithm: "aes-256-gcm";
+  iv: string;           // base64, 12 bytes nonce
+  authTag: string;      // base64, 16 bytes GCM auth tag
+  ciphertext: string;   // base64 encrypted payload
+}
+```
+
+### Credential payload (decrypted content)
+
+```typescript
+interface StoredCredential {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;    // Unix timestamp ms
+  scope?: string;
+  providerAccountId?: string;
+  providerEmail?: string;
+  raw?: Record<string, unknown>;  // provider-specific extras
+}
+```
+
+### Storage reference
+
+- `CommunicationConnector.credentialRef` — a lookup key (e.g. `"cred:{connectorId}"`) for the vault
+- Vault backed by: file system, Redis, or secrets manager (configured via `CREDENTIAL_VAULT_BACKEND` env)
+- Encryption key: `CREDENTIAL_VAULT_KEY` env var (32-byte hex or base64)
+
+---
+
+## 18. OAuth State Schema
+
+### OAuthState (database record)
+
+```typescript
+interface OAuthStateRecord {
+  id: string;
+  userId: string;
+  projectId: string;
+  provider: string;
+  stateToken: string;   // HMAC-SHA256 signed, URL-safe base64
+  expiresAt: Date;      // typically 10 minutes from creation
+  used: boolean;
+  createdAt: Date;
+}
+```
+
+### State token composition
+
+```
+stateToken = base64url(HMAC-SHA256(
+  key=OAUTH_STATE_SECRET,
+  data="{id}:{userId}:{projectId}:{provider}:{nonce}"
+))
+```
+
+### OAuth flow
+
+```
+1. POST /connectors   → creates connector + OAuthState record
+2. GET  /oauth/authorize → redirects to provider with stateToken
+3. Provider redirects → GET /oauth/callback?code=X&state=Y
+4. Callback verifies HMAC, marks OAuthState.used=true
+5. Exchanges code → stores encrypted credential via CredentialVault
+6. Updates connector status to "active"
+```
+
+---
+
+## 19. Provider Adapter Interface Types
+
+All communication providers implement a common adapter interface.
+
+### ProviderAdapter
+
+```typescript
+interface ProviderAdapter {
+  provider: CommunicationProvider;
+  getAuthorizationUrl(params: {
+    connectorId: string;
+    stateToken: string;
+    redirectUri: string;
+  }): string;
+  handleCallback(params: {
+    code: string;
+    stateToken: string;
+    redirectUri: string;
+  }): Promise<ProviderCallbackResult>;
+  sync(params: {
+    connectorId: string;
+    credential: StoredCredential;
+    lastSyncAt?: Date;
+  }): Promise<ProviderSyncResult>;
+  verifyWebhook(params: {
+    headers: Record<string, string>;
+    body: Buffer;
+    credential?: StoredCredential;
+  }): Promise<ProviderWebhookVerificationResult>;
+}
+```
+
+### ProviderCallbackResult
+
+```typescript
+interface ProviderCallbackResult {
+  credential: StoredCredential;
+  providerAccountId: string;
+  providerEmail?: string;
+}
+```
+
+### ProviderSyncResult
+
+```typescript
+interface ProviderSyncResult {
+  batch: NormalizedCommunicationBatch;
+  syncedAt: Date;
+  hasMore: boolean;
+  nextCursor?: string;
+}
+```
+
+### ProviderWebhookVerificationResult
+
+```typescript
+interface ProviderWebhookVerificationResult {
+  valid: boolean;
+  eventType?: string;
+  providerEventId?: string;
+  affectedThreadIds?: string[];
+  affectedMessageIds?: string[];
+}
+```
+
+### Provider implementations
+
+| Provider | Auth method | Sync method | Webhook support |
+|----------|------------|-------------|-----------------|
+| `gmail` | OAuth2 (Google) | Gmail API | Push notifications |
+| `outlook` | OAuth2 (Microsoft) | Graph API | Graph subscriptions |
+| `slack` | OAuth2 (Slack) | Web API | Event subscriptions |
+| `teams` | OAuth2 (Microsoft) | Graph API | Change notifications |
+| `linear` | OAuth2 (Linear) | Linear API | Webhooks |
+| `manual` | None | N/A — manual import only | N/A |
+
+---
+
+## 20. State Machines
+
+### DocumentVersion Status
+
+```
+processing → ready       (after chunking + embedding complete)
+processing → failed      (on any processing error)
+failed     → processing  (on reprocess trigger, manager-only)
+ready      → (terminal)  (immutable once ready)
+```
+
+### ArtifactVersion Status
+
+```
+draft      → accepted    (createAcceptedArtifact(); sets acceptedAt, supersedes prior)
+accepted   → superseded  (when a newer version is accepted; supersededById set)
+draft      → (discarded) (not tracked as a state; record may be GC'd)
+```
+
+**Invariant**: Only one artifact per `(projectId, artifactType)` can have `status="accepted"` at any time.
+
+### SpecChangeProposal Status
+
+```
+needs_review → accepted  (manager-only accept())
+needs_review → rejected  (manager-only reject())
+accepted     → (terminal)
+rejected     → (terminal)
+```
+
+**On accept**: enqueues `apply_accepted_change` → `applyAcceptedProposal()` → generates new brain version.
+
+### CommunicationConnector Status
+
+```
+pending → active        (after successful OAuth callback)
+active  → error         (after sync failure)
+active  → disconnected  (after manual disconnect)
+error   → active        (after successful re-auth)
+```
+
+### CommunicationSyncRun Status
+
+```
+running → completed     (sync finished successfully)
+running → failed        (sync error; errorMessage set)
+```
+
+---
+
+## 21. Env / Config Schema
+
+All env vars are validated at startup via `src/config/env.ts`. Application will not start if required vars are missing.
+
+### Required
+
+| Variable | Type | Description |
+|----------|------|-------------|
+| `DATABASE_URL` | string | PostgreSQL connection string with pgvector |
+| `JWT_ACCESS_SECRET` | string | JWT signing secret (min 32 chars recommended) |
+| `JWT_REFRESH_SECRET` | string | Refresh token signing secret |
+| `OPENAI_API_KEY` | string | OpenAI API key for embeddings and LLM |
+| `S3_BUCKET` | string | S3 bucket for document storage |
+| `S3_REGION` | string | AWS region |
+| `S3_ACCESS_KEY_ID` | string | AWS access key |
+| `S3_SECRET_ACCESS_KEY` | string | AWS secret key |
+| `CREDENTIAL_VAULT_KEY` | string | 32-byte hex AES key for credential encryption |
+| `OAUTH_STATE_SECRET` | string | HMAC secret for OAuth state tokens |
+
+### Optional with defaults
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PORT` | number | `3000` | HTTP server port |
+| `HOST` | string | `"0.0.0.0"` | Bind address |
+| `NODE_ENV` | string | `"development"` | Environment |
+| `LOG_LEVEL` | string | `"info"` | Pino log level |
+| `CORS_ALLOWED_ORIGINS` | string | `"http://localhost:3001"` | Comma-separated origins |
+| `JWT_ACCESS_TTL` | string | `"15m"` | Access token TTL (ms-style string) |
+| `JWT_REFRESH_TTL` | string | `"7d"` | Refresh token TTL |
+| `REDIS_URL` | string | `"redis://localhost:6379"` | Redis connection for BullMQ |
+| `BULLMQ_QUEUE_NAME` | string | `"orchestra"` | BullMQ queue name |
+| `BULLMQ_CONCURRENCY` | number | `5` | Worker concurrency |
+| `OPENAI_EMBEDDING_MODEL` | string | `"text-embedding-3-small"` | Embedding model |
+| `OPENAI_CHAT_MODEL` | string | `"gpt-4o"` | Chat/completion model |
+| `EMBEDDING_DIMENSIONS` | number | `1536` | Vector dimensions |
+| `S3_ENDPOINT` | string | undefined | S3-compatible endpoint (MinIO etc.) |
+| `S3_FORCE_PATH_STYLE` | boolean | `false` | Force S3 path-style URLs |
+| `METRICS_TOKEN` | string | undefined | If set, secures /metrics endpoint |
+| `CREDENTIAL_VAULT_BACKEND` | string | `"file"` | `"file"` | `"redis"` | `"secrets"` |
+| `CREDENTIAL_VAULT_FILE_PATH` | string | `"./.vault"` | File vault storage path |
+| `BRAIN_STALE_DAYS` | number | `14` | Days before brain is considered stale |
+| `DASHBOARD_SNAPSHOT_TTL_MS` | number | `300000` | Snapshot TTL in milliseconds |
+| `MAX_UPLOAD_SIZE_MB` | number | `100` | Max file upload size |
+| `WEBHOOK_BODY_LIMIT_MB` | number | `1` | Max webhook payload size |
+| `OAUTH_REDIRECT_URI` | string | `"http://localhost:3000/v1/oauth/callback"` | OAuth callback URL |
+| `GOOGLE_CLIENT_ID` | string | undefined | Gmail/GCal OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | string | undefined | Gmail/GCal OAuth client secret |
+| `MICROSOFT_CLIENT_ID` | string | undefined | Outlook/Teams OAuth client ID |
+| `MICROSOFT_CLIENT_SECRET` | string | undefined | Outlook/Teams OAuth client secret |
+| `SLACK_CLIENT_ID` | string | undefined | Slack OAuth client ID |
+| `SLACK_CLIENT_SECRET` | string | undefined | Slack OAuth client secret |
+| `LINEAR_CLIENT_ID` | string | undefined | Linear OAuth client ID |
+| `LINEAR_CLIENT_SECRET` | string | undefined | Linear OAuth client secret |
+| `SLACK_SIGNING_SECRET` | string | undefined | Slack webhook signature verification |
+| `LINEAR_WEBHOOK_SECRET` | string | undefined | Linear webhook signature verification |
+
+---
+
+## 22. Cross-Schema Invariants
+
+These rules span multiple schema layers and must hold at all times.
+
+### Immutability
+
+| What | Never mutate |
+|------|-------------|
+| `DocumentVersion.rawText` | Source document text is immutable after upload |
+| `DocumentVersion.storageKey` | S3 object is never overwritten |
+| `CommunicationMessage.bodyText` + `bodyHtml` | Original message body immutable; revisions tracked in `CommunicationMessageRevision` |
+| `MessageInsight` and `ThreadInsight` | Deduped by body/state hash; a new hash = new record, not mutation |
+
+### Provenance linking
+
+Every `SpecChangeProposal` must have:
+- At least 1 `SpecChangeLink` with `linkType="document_section"` and `relationship="affected"`
+- At least 1 `SpecChangeLink` with `linkType="brain_node"` and `relationship="affected"`
+- `sourceMessageCount > 0` (set from count of `linkType="message"` links)
+
+### Brain versioning
+
+- Only one `ArtifactVersion` with `artifactType="product_brain"` and `status="accepted"` per `projectId`
+- When a new brain is accepted, the old record's `supersededById` is set atomically
+- `SpecChangeProposal.acceptedBrainVersionId` is set after `applyAcceptedProposal()` completes
+
+### Vector dimensions
+
+- Both `DocumentChunk.embedding` and `CommunicationMessageChunk.embedding` are `vector(1536)`
+- Changing `EMBEDDING_DIMENSIONS` env var requires re-indexing all chunks; the schema column dimension is fixed at migration time
+
+### Cursor pagination
+
+Communications routes (threads, messages, timeline) use opaque string cursors:
+- Cursor encodes a `receivedAt` or `lastMessageAt` timestamp
+- `limit` max is 100 on all cursor-paginated routes
+- Response includes `nextCursor: string | null`
+
+### Offset pagination
+
+Document routes use `page` + `pageSize`:
+- `pageSize` max is 100
+- Response `meta` includes `{ page, pageSize, total }`
+
+### Role enforcement matrix
+
+| Resource | Manager | Dev | Client |
+|----------|---------|-----|--------|
+| Read project | ✓ | ✓ | ✓ |
+| Upload document | ✓ | ✓ | ✗ |
+| Reprocess document | ✓ | ✗ | ✗ |
+| View brain | ✓ | ✓ | ✓ |
+| Rebuild brain | ✓ | ✗ | ✗ |
+| View proposals | ✓ | ✓ | ✗ |
+| Create proposal | ✓ | ✗ | ✗ |
+| Accept/reject proposal | ✓ | ✗ | ✗ |
+| View dashboard (general) | ✓ | ✗ | ✗ |
+| View project dashboard | ✓ | ✓ | ✓ |
+| View comms threads/messages | ✓ | ✓ | ✗ |
+| Create connector | ✓ | ✗ | ✗ |
+| Manual import | ✓ | ✓ | ✗ |
+| Viewer message citations | ✓ | ✓ | ✗ |
+| Socrates comm citations | ✓ | ✓ | ✗ |
+
+**Note**: Role checks use `workspaceRoleDefault` from JWT, not `ProjectMember.projectRole`.
+
+---
+
+*End of schema.md — extracted from code, not docs.*
