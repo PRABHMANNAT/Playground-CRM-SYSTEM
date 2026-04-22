@@ -1,0 +1,915 @@
+# Orchestra Frontend Contract
+
+## 1. Purpose
+
+This file is the **page-wise frontend integration contract** for the current Orchestra backend.
+
+It is not just an API list. It documents how the frontend should wire the product **screen by screen** against the **actual implemented backend**:
+
+- route handlers in `src/modules/**/routes.ts`
+- route/input schemas in `src/modules/**/schemas.ts`
+- service behavior in `src/modules/**/service.ts`
+- auth enforcement in `src/app/auth.ts`
+- shell/page assumptions in `README.md` and `docs/PAGES_AND_CONTEXT.md`
+- current product docs (`feature1.md` through `feature5.md`)
+
+Use this file when building the frontend shell, the page data layer, the Socrates panel integration, viewer navigation, communication review surfaces, and cache invalidation behavior.
+
+If this file conflicts with old planning docs, **the backend code wins**.
+
+---
+
+## 2. Shell Assumptions
+
+The current product assumes a shell like:
+
+```text
+[collapsed left nav] [persistent Socrates panel] [main content panel]
+```
+
+### 2.1 Left nav
+
+Purpose:
+
+- global navigation
+- project switcher
+- connector/status entry points
+- route changes without discarding the whole app shell
+
+Recommended nav items:
+
+- Dashboard
+- Project Dashboard
+- Product Brain
+- Brain Graph
+- Live Doc Viewer / Documents
+- Communication Timeline
+- Communication Review
+- Connector Management
+
+### 2.2 Socrates on the left
+
+Socrates is **not** a standalone page.
+
+It is a persistent left-side panel that:
+
+- creates a session per project + page context
+- receives page context updates on navigation
+- receives selected-object updates from dashboard cards, brain nodes, document sections, and communication selections
+- streams answers over SSE
+- returns citations and open-targets that must open the main panel on the right
+
+### 2.3 Main panel on the right
+
+The main panel hosts one primary surface at a time:
+
+- general dashboard
+- project dashboard
+- Product Brain overview
+- Brain Graph
+- Live Doc Viewer
+- communication timeline
+- thread detail
+- message detail
+- communication review queue
+
+### 2.4 Shell consequence
+
+The frontend should not recreate Socrates state on every minor view change.
+
+Recommended behavior:
+
+- keep the shell mounted
+- keep a Socrates session per active project + active page context
+- patch session context when the right-side selection changes
+
+---
+
+## 3. Auth Flow
+
+## 3.1 Backend auth routes
+
+| Route | Purpose |
+|---|---|
+| `POST /v1/auth/signup` | Create org + first user |
+| `POST /v1/auth/login` | Login |
+| `POST /v1/auth/refresh` | Rotate access token |
+| `POST /v1/auth/logout` | Revoke refresh token |
+| `GET /v1/auth/me` | Load current user |
+
+## 3.2 Token model
+
+- Access token: Bearer JWT for all authenticated routes
+- Refresh token: used only via `POST /v1/auth/refresh`
+
+Recommended frontend behavior:
+
+1. On login/signup success:
+   - store `accessToken`
+   - store `refreshToken`
+   - hydrate current user from response or confirm with `/v1/auth/me`
+2. On any `401`:
+   - call `POST /v1/auth/refresh`
+   - retry original request once
+3. On refresh failure:
+   - clear tokens
+   - redirect to login
+
+## 3.3 Auth bootstrap load order
+
+| Step | Call | Blocking |
+|---|---|---|
+| 1 | local token read | yes |
+| 2 | `GET /v1/auth/me` | yes |
+| 3 | `GET /v1/projects` | yes for project-aware shell |
+| 4 | page-specific calls | after `me` + route resolution |
+
+## 3.4 Auth skeleton/error states
+
+| State | UI behavior |
+|---|---|
+| bootstrapping | full-screen shell skeleton |
+| refresh in progress | keep current UI, silent refresh |
+| auth failed | redirect to login |
+| forbidden | route-level 403 page or inline restricted state |
+
+---
+
+## 4. Route / Page Inventory
+
+This table maps implemented backend surfaces to frontend pages.
+
+| Frontend page/surface | Backend support | Implemented status |
+|---|---|---|
+| Login | auth routes | implemented |
+| Signup | auth routes | implemented |
+| General Dashboard | dashboard routes | implemented |
+| Project Dashboard | dashboard + team-summary | implemented |
+| Product Brain Overview | brain + change proposals | implemented |
+| Brain Graph | brain graph route | implemented |
+| Live Doc Viewer | documents/viewer/search/provenance | implemented |
+| Socrates panel | session/suggestion/SSE/history | implemented |
+| Communication Timeline | timeline/thread/message routes | implemented |
+| Thread detail | thread route | implemented |
+| Message detail | message evidence route | implemented |
+| Communication Review Queue | communication-review + insight routes | implemented |
+| Connector Management | connector routes + OAuth callbacks | implemented |
+| Client view | backend page context exists, client routes do not | partial / deferred |
+
+Recommended frontend route map:
+
+| Suggested path | Backing data |
+|---|---|
+| `/login` | auth |
+| `/signup` | auth |
+| `/dashboard` | general dashboard |
+| `/projects/:projectId/dashboard` | project dashboard |
+| `/projects/:projectId/brain` | current brain |
+| `/projects/:projectId/brain/graph` | graph |
+| `/projects/:projectId/docs` | documents list |
+| `/projects/:projectId/docs/:documentId` | doc viewer |
+| `/projects/:projectId/communications` | timeline |
+| `/projects/:projectId/threads/:threadId` | thread detail |
+| `/projects/:projectId/messages/:messageId` | message detail |
+| `/projects/:projectId/communication-review` | review queue |
+| `/projects/:projectId/connectors` | connector management |
+
+---
+
+## 5. Exact Socrates Page-Context Contract
+
+These are the only implemented `pageContext` values:
+
+| Page context | Use for |
+|---|---|
+| `dashboard_general` | org-wide dashboard |
+| `dashboard_project` | project dashboard |
+| `brain_overview` | Product Brain overview |
+| `brain_graph` | brain graph |
+| `doc_viewer` | documents / viewer / provenance-heavy reading |
+| `client_view` | reserved for future filtered client mode |
+
+Selected refs:
+
+| `selectedRefType` | Meaning |
+|---|---|
+| `document` | selected document |
+| `document_section` | selected section/anchor |
+| `brain_node` | selected graph node |
+| `change_proposal` | selected proposal |
+| `decision_record` | selected decision |
+| `dashboard_scope` | dashboard card/filter/project selection |
+
+`PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context` rules:
+
+- `selectedRefType` and `selectedRefId` must be sent together
+- clearing them requires both to be `null`
+- `viewerState` can be updated independently
+- changing `pageContext` or `selectedRef*` invalidates cached suggestions server-side
+
+Recommended frontend behavior:
+
+| Right-side interaction | Socrates patch |
+|---|---|
+| open project dashboard | `pageContext=dashboard_project`, `selectedRefType=dashboard_scope`, `selectedRefId=projectId` |
+| click dashboard card | keep `pageContext`, update selected ref |
+| open brain overview | `pageContext=brain_overview` |
+| click brain node | `pageContext=brain_graph`, `selectedRefType=brain_node`, `selectedRefId=nodeId` |
+| open doc viewer | `pageContext=doc_viewer`, `selectedRefType=document`, `selectedRefId=documentId`, `viewerState` set |
+| click doc section | `selectedRefType=document_section`, `selectedRefId=sectionId`, `viewerState.anchorId=...` |
+| open thread detail | keep current page context unless you want a dedicated doc-viewer/source-reading bias |
+
+---
+
+## 6. Open-Target Handling Contract
+
+Socrates and some communication/viewer routes return normalized open-targets.
+
+Implemented open-target types:
+
+| `targetType` | Frontend action |
+|---|---|
+| `document_section` | open doc viewer and jump to anchor/version |
+| `message` | open message detail or thread detail and scroll to message |
+| `thread` | open thread detail |
+| `brain_node` | open brain graph and select node |
+| `change_proposal` | open proposal detail/review state |
+| `decision_record` | open decision detail surface if implemented |
+| `dashboard_filter` | apply filter locally on active dashboard |
+
+Recommended handler:
+
+```ts
+switch (target.targetType) {
+  case "document_section":
+    navigate(`/projects/${projectId}/docs/${target.targetRef.documentId}?versionId=${target.targetRef.documentVersionId ?? ""}&anchorId=${target.targetRef.anchorId}`);
+    break;
+  case "message":
+    navigate(`/projects/${projectId}/messages/${target.targetRef.messageId}`);
+    break;
+  case "thread":
+    navigate(`/projects/${projectId}/threads/${target.targetRef.threadId}`);
+    break;
+  case "brain_node":
+    navigate(`/projects/${projectId}/brain/graph?nodeId=${target.targetRef.nodeId}`);
+    break;
+  case "change_proposal":
+    navigate(`/projects/${projectId}/communication-review?proposalId=${target.targetRef.proposalId}`);
+    break;
+}
+```
+
+Backend guarantee:
+
+- open-targets are validated before persistence in Socrates
+- document-section targets are viewer-openable
+- client-safe filtering removes internal targets when applicable
+
+---
+
+## 7. Citation-to-Viewer Opening Contract
+
+For document citations:
+
+1. Read citation / open-target from Socrates answer
+2. Navigate to doc viewer with:
+   - `documentId`
+   - `versionId` if present
+   - `anchorId` if section-level
+   - `highlightCitationId` if opening from Socrates citation history
+3. Call:
+   - `GET /v1/projects/:projectId/documents/:documentId/view?...`
+4. Use returned:
+   - `selected`
+   - `highlight`
+   - `viewerState`
+
+For chunk-level evidence:
+
+- backend still resolves visible navigation at section/anchor/page level
+- chunk IDs remain evidence-level, not UI-primary navigation units
+
+For message citations:
+
+- open thread/message detail via `messageId` or `threadId`
+- use `GET /v1/projects/:projectId/messages/:messageId` for the richest evidence view
+
+---
+
+## 8. Page-by-Page Integration Plan
+
+## 8.1 Login / Signup
+
+| Item | Contract |
+|---|---|
+| Required calls | `POST /v1/auth/login` or `POST /v1/auth/signup` |
+| Optional calls | `GET /v1/auth/me` after success |
+| Load order | form submit → auth success → persist tokens → load `/v1/auth/me` if needed → `GET /v1/projects` |
+| Parallelizable | none before auth succeeds |
+| Loading state | submit button spinner, disable duplicate submit |
+| Empty state | n/a |
+| Error state | inline field errors from `validation_error`; banner for `invalid_credentials` |
+| Role restrictions | none |
+| Cache invalidation | clear all app caches on logout |
+| Mutation flow | login/signup mutates auth state only |
+| Polling | none |
+
+Frontend notes:
+
+- Use response `user.workspaceRoleDefault` immediately for nav shaping.
+- Signup returns usable tokens directly; no separate confirmation step in current backend.
+
+## 8.2 General Dashboard
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/dashboard/general` |
+| Optional calls | `GET /v1/projects`, `GET /v1/auth/me`, Socrates session + suggestions |
+| Load order | auth ready → general dashboard → project switcher list in parallel |
+| Parallelizable | dashboard + projects + Socrates session |
+| Loading skeleton | 3-5 card skeletons, project list skeleton, attention list skeleton |
+| Empty state | “No active projects yet” with create-project CTA for manager |
+| Error state | 403 for non-managers; retry panel for transient failure |
+| Role restrictions | manager only |
+| Cache invalidation | invalidate after accepted changes, brain rebuilds, connector sync/import/revoke if the org summary is shown |
+| Mutation flows | none on page except nav; optional refresh button uses `forceRefresh=true` on read route |
+| Polling/refresh | no polling by default; manual refresh only or refetch on focus every ~5 min if desired |
+
+Required data contract:
+
+- use `summary`, `projects`, and `quickLinks`
+- honor `quickLinks.projects[].dashboardPath/brainPath/documentsPath`
+
+Socrates contract:
+
+- create session with `pageContext=dashboard_general`
+- optionally set `selectedRefType=dashboard_scope`, `selectedRefId=projectId` when a card is focused
+
+## 8.3 Project Dashboard
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/dashboard`, `GET /v1/projects/:projectId/team-summary` |
+| Optional calls | `GET /v1/projects/:projectId`, Socrates session/suggestions |
+| Load order | project route resolved → dashboard + team summary in parallel |
+| Parallelizable | dashboard + team summary + project meta + Socrates session |
+| Loading skeleton | header skeleton, summary cards, team table skeleton |
+| Empty state | if project exists but no docs/brain yet, use dashboard counts to explain “start by uploading docs” |
+| Error state | 403 for non-members; stale snapshot fallback is server-handled |
+| Role restrictions | manager + assigned dev only |
+| Cache invalidation | invalidate on document upload/reprocess, accepted/rejected change, brain rebuild, connector sync/import/revoke, message insight proposal creation if communication counts are shown |
+| Mutation flows | `POST /v1/projects/:projectId/dashboard/refresh` manager-only |
+| Polling/refresh | no constant polling; refetch on mutation success and optionally refetch on window focus every 5 min |
+
+Important backend behavior:
+
+- read path serves cached snapshots
+- stale or missing snapshots rebuild inline
+- if inline rebuild fails and an older snapshot exists, backend returns the older snapshot instead of hard failing
+
+Socrates contract:
+
+- create session with `pageContext=dashboard_project`
+- selected dashboard objects should patch `selectedRefType=dashboard_scope`
+
+## 8.4 Product Brain Overview
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/brain/current`, `GET /v1/projects/:projectId/change-proposals` |
+| Optional calls | `GET /v1/projects/:projectId/brain/versions`, Socrates session/suggestions |
+| Load order | project route resolved → brain/current + proposals in parallel |
+| Parallelizable | current brain + versions + proposals + Socrates session |
+| Loading skeleton | summary panel skeleton, recent changes skeleton, unresolved list skeleton |
+| Empty state | “No accepted Product Brain yet” with rebuild CTA if manager and docs exist |
+| Error state | show missing-brain state for 404 from graph/current separately from current brain |
+| Role restrictions | manager/dev; client-safe projection exists in service but no client route is implemented |
+| Cache invalidation | invalidate after proposal accept/reject, rebuild, document processing completion |
+| Mutation flows | manager-only `POST /brain/rebuild`, accept/reject/create proposal |
+| Polling/refresh | after rebuild, poll `GET /brain/current` until artifact version changes or accepted payload appears |
+
+Data usage:
+
+- `currentBrain`
+- `sourcePackage` and `clarifiedBrief` are internal-only and null for client role
+- `recentAcceptedChanges`
+- `acceptedDecisions`
+- `freshness`
+
+## 8.5 Brain Graph
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/brain/graph/current` |
+| Optional calls | `GET /v1/projects/:projectId/brain/current`, Socrates session/suggestions |
+| Load order | graph current first; if a node is preselected from route, render graph then select |
+| Parallelizable | graph + brain/current + Socrates session |
+| Loading skeleton | graph canvas skeleton + side panel skeleton |
+| Empty state | 404 from graph route should render “Brain graph not generated yet” |
+| Error state | forbidden/not-found state |
+| Role restrictions | manager/dev; service has client filtering but no public client route |
+| Cache invalidation | invalidate after brain rebuild or accepted change application |
+| Mutation flows | none on graph page itself |
+| Polling/refresh | no polling; manual refresh or mutation-driven invalidation |
+
+Socrates contract:
+
+- `pageContext=brain_graph`
+- on node click: patch `selectedRefType=brain_node`, `selectedRefId=nodeId`
+
+## 8.6 Live Doc Viewer
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/documents/:documentId`, `GET /v1/projects/:projectId/documents/:documentId/view` |
+| Optional calls | search, anchor resolution, provenance, Socrates session/suggestions |
+| Load order | document meta + viewer payload in parallel |
+| Parallelizable | meta + viewer + Socrates session |
+| Loading skeleton | document header skeleton, section blocks skeleton, right provenance drawer skeleton |
+| Empty state | no parsed sections / parsing in progress / failed parse all need distinct states |
+| Error state | invalid anchor/section/chunk, inaccessible doc, explicit unparsed version |
+| Role restrictions | manager/dev only on implemented routes; client-safe document projection exists in service but no client routes |
+| Cache invalidation | invalidate viewer payload after proposal acceptance, doc reprocess, document upload creating new current version |
+| Mutation flows | manager-only reprocess; section click only changes Socrates/viewer state |
+| Polling/refresh | poll document metadata while parse status is `pending|processing`; stop on `ready|partial|failed` |
+
+Exact viewer calls:
+
+| Need | Call |
+|---|---|
+| normal open | `GET .../view` |
+| open exact anchor | `GET .../anchors/:anchorId` or `GET .../view?anchorId=...` |
+| open cited chunk/section | `GET .../view?highlightCitationId=...` |
+| doc search | `GET .../search?q=...` |
+| click-to-source drawer | `GET .../anchors/:anchorId/provenance` |
+
+Important backend behavior:
+
+- if no `versionId` is given and current version is not viewable, backend may fall back to latest `ready|partial`
+- if explicit `versionId` is unviewable, backend fails cleanly instead of silently degrading
+- `anchorId`, `sectionId`, and `chunkId` are mutually exclusive
+- page selection is clamped to valid page bounds
+
+Socrates contract:
+
+- create session with `pageContext=doc_viewer`
+- initial open: `selectedRefType=document`, `selectedRefId=documentId`
+- section click: patch `selectedRefType=document_section`, `selectedRefId=sectionId`, plus `viewerState`
+
+## 8.7 Socrates Panel
+
+| Item | Contract |
+|---|---|
+| Required calls | `POST /sessions`, `GET /suggestions`, `POST /messages/stream`, `GET /messages` |
+| Optional calls | `PATCH /context` on right-panel interaction |
+| Load order | create session on page mount or project+page switch, then load suggestions and history |
+| Parallelizable | suggestions + history after session exists |
+| Loading skeleton | empty chat shell + suggestion chip skeletons |
+| Empty state | no messages yet, just suggestions |
+| Error state | SSE error event, auth/forbidden, AI provider unavailable |
+| Role restrictions | manager/dev on implemented routes |
+| Cache invalidation | suggestions are server-invalidated on context changes and accepted artifact changes |
+| Mutation flows | send user message via stream route; patch context on selection changes |
+| Polling/refresh | none; streaming is push-based |
+
+Recommended frontend flow:
+
+1. create session once per project/page context
+2. fetch history
+3. fetch suggestions
+4. on user submit, open SSE stream
+5. append tokens into placeholder assistant message
+6. on `done`, replace message metadata/citations/open-targets
+
+### Streaming UX contract
+
+Actual SSE events:
+
+| Event | Meaning |
+|---|---|
+| `message_created` | user and placeholder assistant messages persisted |
+| `delta` | streamed markdown token chunk |
+| `done` | final answer payload with citations/open-targets |
+| `error` | stream failed; assistant message marked failed |
+
+Frontend behavior:
+
+- show optimistic user bubble only after `message_created`
+- stream assistant content from `delta`
+- only finalize citations/open-targets from `done`
+- if `error` arrives, show retry CTA and keep failed assistant bubble distinct
+
+## 8.8 Communication Timeline
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/communications/timeline` |
+| Optional calls | `GET /threads`, `GET /connectors`, Socrates session if embedded |
+| Load order | timeline first; connectors panel optional in parallel |
+| Parallelizable | timeline + connectors |
+| Loading skeleton | thread row list skeleton |
+| Empty state | “No communication evidence yet” with import/connect CTA for manager |
+| Error state | forbidden/not-found |
+| Role restrictions | manager + assigned dev; client blocked |
+| Cache invalidation | invalidate after import, connector sync success, webhook ingestion if surfaced, manual classify actions, ignore/create-proposal actions |
+| Mutation flows | manual import and sync should refetch timeline and connector status |
+| Polling/refresh | no background polling by default; after sync/import, poll sync-runs or just refetch timeline after mutation completion |
+
+Filter contract:
+
+- provider
+- insight type
+- proposal / open decision / blocker booleans
+- date range
+- search
+- cursor pagination
+
+## 8.9 Thread Detail
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/threads/:threadId` |
+| Optional calls | `POST /threads/:threadId/classify`, Socrates session if embedded |
+| Load order | thread detail first |
+| Parallelizable | thread detail + optional Socrates session |
+| Loading skeleton | thread header + message list skeleton |
+| Empty state | only if thread exists but has zero messages, which should be rare |
+| Error state | 403/404 |
+| Role restrictions | manager + assigned dev |
+| Cache invalidation | invalidate after classify, after proposal creation from linked insights, after connector sync that updates same thread |
+| Mutation flows | manager-only thread classify |
+| Polling/refresh | none normally; manual refresh after sync/import |
+
+Use returned:
+
+- `thread`
+- `connector`
+- `messages`
+- `insights`
+- `linkedChanges`
+- `linkedDecisions`
+- `openTargets`
+- `viewerState`
+
+## 8.10 Message Detail
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/messages/:messageId` |
+| Optional calls | `POST /messages/:messageId/classify` |
+| Load order | message detail first |
+| Parallelizable | message detail + optional related thread prefetch |
+| Loading skeleton | message header + evidence panel skeleton |
+| Empty state | none |
+| Error state | 403/404 |
+| Role restrictions | manager + assigned dev |
+| Cache invalidation | invalidate after classify, after proposal creation, after connector sync edits/revisions |
+| Mutation flows | manager-only classify |
+| Polling/refresh | none; manual refresh after classification if needed |
+
+Use returned:
+
+- connector summary
+- thread summary and thread open-target
+- message body
+- revisions
+- attachments
+- chunks
+- insights
+- linked documents / changes / decisions
+
+## 8.11 Communication Review Queue
+
+| Item | Contract |
+|---|---|
+| Required calls | `GET /v1/projects/:projectId/communication-review` |
+| Optional calls | `GET /message-insights`, `GET /message-insights/:insightId` |
+| Load order | review queue summary first; detail call on drawer/panel open |
+| Parallelizable | review queue + insights list |
+| Loading skeleton | queue cards skeleton |
+| Empty state | “No pending important communication insights” |
+| Error state | 403/404 |
+| Role restrictions | manager/dev read, manager-only mutate |
+| Cache invalidation | invalidate after ignore, create-proposal, classify, proposal accept/reject, connector sync that ingests new intelligence |
+| Mutation flows | ignore insight, create proposal, classify message/thread |
+| Polling/refresh | manual refresh only or light refetch on focus |
+
+Review queue is a manager-facing governance surface, not accepted truth.
+
+## 8.12 Client View
+
+Current backend status:
+
+- `client_view` page context exists in Socrates schema and docs
+- client-safe filtering logic exists in several services
+- **tokenized client routes are not implemented**
+
+Frontend rule:
+
+- do not ship a real client view against the current backend
+- if you build a placeholder route, mark it unavailable/not yet connected
+
+---
+
+## 9. Required Backend Calls by Surface
+
+| Surface | Required | Optional |
+|---|---|---|
+| Auth shell | `/v1/auth/me`, `/v1/projects` | `/v1/auth/refresh` on demand |
+| General dashboard | `/v1/dashboard/general` | Socrates session/suggestions |
+| Project dashboard | `/projects/:id/dashboard`, `/projects/:id/team-summary` | `/projects/:id` |
+| Brain overview | `/projects/:id/brain/current`, `/projects/:id/change-proposals` | `/brain/versions` |
+| Brain graph | `/projects/:id/brain/graph/current` | `/brain/current` |
+| Documents list | `/projects/:id/documents` | none |
+| Doc viewer | `/projects/:id/documents/:documentId`, `/view` | `/search`, `/anchors/:anchorId`, `/provenance` |
+| Thread detail | `/projects/:id/threads/:threadId` | classify |
+| Message detail | `/projects/:id/messages/:messageId` | classify |
+| Communication timeline | `/projects/:id/communications/timeline` | `/connectors` |
+| Review queue | `/projects/:id/communication-review` | `/message-insights`, insight detail |
+| Connector mgmt | `/projects/:id/connectors` | detail, sync-runs |
+
+---
+
+## 10. Dashboard Refresh Behavior After Accepted Changes
+
+Backend behavior already implemented:
+
+- proposal acceptance enqueues dashboard refresh
+- proposal rejection enqueues dashboard refresh
+- document upload enqueues dashboard refresh
+- connector import/revoke/sync flows enqueue dashboard refresh
+
+Frontend contract:
+
+After a manager accepts a proposal:
+
+1. optimistically disable accept button
+2. await `POST /change-proposals/:proposalId/accept`
+3. invalidate:
+   - project dashboard
+   - general dashboard
+   - brain/current
+   - brain/versions
+   - doc viewer for affected docs if open
+   - communication review queue
+4. if user is on project dashboard, refetch immediately
+5. if user is on general dashboard, refetch immediately if same org shell is open
+
+Do not poll dashboard continuously. Use mutation-driven invalidation.
+
+---
+
+## 11. Communication Timeline Refresh Behavior
+
+Refresh these queries after:
+
+| Event | Invalidate/refetch |
+|---|---|
+| manual import success | connectors, sync-runs if shown, timeline, threads, review queue |
+| connector connect success | connectors |
+| connector revoke success | connectors, project dashboard |
+| sync triggered | connectors detail, sync-runs |
+| sync completed | timeline, threads, message detail if open, review queue, project dashboard |
+| classify message/thread | review queue, message/thread detail |
+| ignore insight | review queue, insight lists |
+| create proposal from insight | review queue, proposals list, thread/message detail |
+
+Recommended pattern:
+
+- no websocket dependency
+- mutation success → targeted invalidation
+- optional short polling on sync-run list while a sync is `queued|running`
+
+---
+
+## 12. File Upload UX Contract
+
+Actual backend behavior:
+
+- upload is manager-only
+- supports:
+  - multipart file upload
+  - pasted-text JSON upload
+- returns immediately with pending version
+- parsing/indexing happens async
+
+Frontend upload flow:
+
+1. submit upload
+2. receive `{ documentId, documentVersionId, status }`
+3. navigate to documents list or doc detail shell
+4. poll `GET /v1/projects/:projectId/documents/:documentId`
+5. stop polling on `ready`, `partial`, or `failed`
+6. if `ready|partial`, enable open-in-viewer CTA
+7. if `failed`, show reprocess CTA for managers
+
+Recommended polling:
+
+- every 2 seconds for first 20 seconds
+- then every 5 seconds until terminal state
+- stop after terminal state or route unmount
+
+Upload form fields:
+
+| Field | Required |
+|---|---|
+| `file` or `pastedText` | yes |
+| `kind` | yes |
+| `title` | yes |
+| `visibility` | optional, defaults server-side |
+| `sourceLabel` | optional |
+
+---
+
+## 13. Suggested Frontend Data-Layer Organization
+
+Recommended domain folders:
+
+```text
+src/
+  app/
+    shell/
+    router/
+    auth/
+  features/
+    auth/
+    projects/
+    dashboard/
+    brain/
+    documents/
+    socrates/
+    communications/
+    connectors/
+    changes/
+  lib/
+    api/
+    query/
+    sse/
+    open-targets/
+```
+
+Recommended API-client split:
+
+| Module | Responsibility |
+|---|---|
+| `lib/api/auth.ts` | login/signup/refresh/me |
+| `lib/api/projects.ts` | projects + members |
+| `lib/api/dashboard.ts` | dashboard reads/refresh |
+| `lib/api/brain.ts` | brain overview/graph/versions |
+| `lib/api/documents.ts` | docs list, viewer, search, provenance, upload |
+| `lib/api/socrates.ts` | sessions, suggestions, history, SSE stream |
+| `lib/api/communications.ts` | timeline, threads, messages, review, insights |
+| `lib/api/connectors.ts` | connectors, sync, revoke, OAuth start |
+| `lib/api/changeProposals.ts` | list/get/create/accept/reject |
+
+---
+
+## 14. Suggested Query Keys / Cache Keys
+
+If using React Query or TanStack Query:
+
+```ts
+["auth", "me"]
+["projects"]
+["project", projectId]
+["project-members", projectId]
+
+["dashboard", "general", { forceRefresh }]
+["dashboard", "project", projectId, { forceRefresh }]
+["dashboard", "team-summary", projectId]
+
+["brain", "current", projectId]
+["brain", "versions", projectId]
+["brain", "graph", projectId]
+
+["documents", projectId, { page, pageSize }]
+["document", projectId, documentId]
+["document-view", projectId, documentId, { versionId, page, pageSize, anchorId, sectionId, chunkId, highlightCitationId }]
+["document-anchor", projectId, documentId, anchorId, { versionId, highlightCitationId }]
+["document-search", projectId, documentId, { q, versionId, limit }]
+["document-provenance", projectId, documentId, anchorId, { versionId }]
+
+["change-proposals", projectId]
+["change-proposal", projectId, proposalId]
+
+["socrates-session", projectId, pageContext]
+["socrates-suggestions", projectId, sessionId]
+["socrates-history", projectId, sessionId]
+
+["communications", "timeline", projectId, filters]
+["communications", "threads", projectId, filters]
+["communications", "thread", projectId, threadId]
+["communications", "message", projectId, messageId]
+["communications", "review", projectId]
+["communications", "insights", projectId, filters]
+["communications", "insight", projectId, insightId]
+
+["connectors", projectId, filters]
+["connector", projectId, connectorId]
+["connector-sync-runs", projectId, connectorId, { limit }]
+```
+
+Do not collapse viewer/search/provenance into one key. They have different invalidation behavior.
+
+---
+
+## 15. Loading, Empty, and Error-State Principles
+
+Use distinct states, not one generic spinner.
+
+| Surface | Loading | Empty | Error |
+|---|---|---|---|
+| Dashboard | card/list skeletons | no projects / no activity | retry panel |
+| Brain | summary skeleton | no accepted brain | rebuild CTA or missing-state |
+| Viewer | section skeletons | no parsed sections | parse failed / bad anchor |
+| Timeline | thread-row skeletons | no communications | forbidden/not found |
+| Review | queue skeletons | nothing needs review | retry panel |
+| Socrates | left-panel skeleton | no history yet | SSE failure bubble |
+
+---
+
+## 16. Known Caveats and Partials
+
+| Area | Current state |
+|---|---|
+| Client routes | not implemented |
+| Project membership mutation routes | not implemented |
+| Project patch route | not implemented |
+| Decision list/detail routes | documented in some older docs, not exposed in current route layer |
+| Gmail push/watch | deferred |
+| Outbound communication send/reply | deferred |
+| Optional project event SSE | not implemented |
+
+Drift found during this pass:
+
+- older docs mention project/member mutation routes and client token routes, but they are not implemented in current backend
+- actual implemented page contexts are the six values in `src/modules/socrates/schemas.ts`
+
+No backend code changes were required for this contract file.
+
+---
+
+## 17. Recommended Frontend Build Order
+
+1. Auth shell
+2. Project switcher and route guard layer
+3. Project dashboard
+4. General dashboard
+5. Documents list + upload
+6. Live Doc Viewer
+7. Product Brain overview
+8. Brain Graph
+9. Socrates panel integration across dashboard/brain/doc-viewer
+10. Communication timeline
+11. Thread detail + message detail
+12. Communication review queue
+13. Connector management
+14. Optional deferred client view once backend routes exist
+
+Why this order:
+
+- dashboard/documents/brain give the right-side surfaces first
+- Socrates becomes more useful once those surfaces exist
+- communication review and connector management depend on the earlier shell, auth, and project-scoped state
+
+---
+
+## 18. Implementation References Used
+
+Primary code sources:
+
+- `src/app/build-app.ts`
+- `src/app/auth.ts`
+- `src/modules/auth/routes.ts`
+- `src/modules/projects/routes.ts`
+- `src/modules/documents/routes.ts`
+- `src/modules/brain/routes.ts`
+- `src/modules/changes/routes.ts`
+- `src/modules/socrates/routes.ts`
+- `src/modules/dashboard/routes.ts`
+- `src/modules/communications/communications.routes.ts`
+- `src/modules/socrates/schemas.ts`
+- `src/modules/documents/schemas.ts`
+- `src/modules/dashboard/schemas.ts`
+- `src/modules/communications/schemas.ts`
+- `src/modules/socrates/service.ts`
+- `src/modules/documents/service.ts`
+- `src/modules/dashboard/service.ts`
+- `src/modules/changes/service.ts`
+- `src/modules/communications/timeline.service.ts`
+
+Primary docs cross-checked:
+
+- `api_point.md`
+- `schema.md`
+- `README.md`
+- `feature1.md`
+- `feature2.md`
+- `feature3.md`
+- `feature4.md`
+- `feature5.md`
+- `communication_layer.md`
+- `docs/API_SPEC.md`
+- `docs/PAGES_AND_CONTEXT.md`
+- `docs/ROLE_CAPABILITIES.md`
+
