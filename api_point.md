@@ -3228,9 +3228,67 @@ Build the frontend surfaces in this order to ensure you always have working depe
 42. `GET .../connectors/:connectorId/sync-runs` — sync run history
 43. `POST .../connectors/:connectorId/revoke`
 
-### Phase 9 — Client view (deferred)
+### Phase 9 — Client Portal (Feature 6)
 
-Not currently implemented. Do not build against it yet.
+All routes implemented in `src/modules/client-view/client-view.routes.ts`. Registered at prefix `/v1`.
+
+#### Manager share-management routes (authGuard + requireManager)
+
+44. `GET /v1/projects/:projectId/client-shares` — list all shares for the project
+45. `POST /v1/projects/:projectId/client-shares` — create share, returns raw token once
+46. `GET /v1/projects/:projectId/client-shares/:shareId` — get share details (no raw token)
+47. `PATCH /v1/projects/:projectId/client-shares/:shareId` — update name, expiresAt, configJson
+48. `POST /v1/projects/:projectId/client-shares/:shareId/rotate` — rotate token, returns new raw token once
+49. `POST /v1/projects/:projectId/client-shares/:shareId/revoke` — revoke share permanently
+
+#### Public token routes (no auth — token in URL path)
+
+50. `GET /v1/client/:token/bootstrap` — resolve token, return project name + config flags
+51. `GET /v1/client/:token/summary` — lightweight project summary (no team/pressure/connector data)
+52. `GET /v1/client/:token/brain` — client-safe brain (strips internal fields, no decision details)
+53. `GET /v1/client/:token/graph` — filtered graph (excludes `source_cluster` nodes, reports `hiddenInternalNodeCount`)
+54. `GET /v1/client/:token/documents` — documents with `visibility=shared_with_client`, filtered by `allowedDocumentIds`
+55. `GET /v1/client/:token/documents/:documentId` — full viewer payload with client-safe section overlays
+56. `GET /v1/client/:token/documents/:documentId/anchors/:anchorId` — single section with accepted-change summaries
+57. `GET /v1/client/:token/documents/:documentId/search` — full-text search within a single shared document
+58. `GET /v1/client/:token/provenance/:proposalId` — accepted-change provenance (no message IDs, summaries only)
+
+#### Token security model
+
+- Raw token format: `cs_<32 random bytes base64url>` (prefix + 43 chars)
+- Only `tokenHash` (HMAC-SHA256 keyed on `CLIENT_SHARE_TOKEN_SECRET`) stored in DB
+- Raw token returned **only** at create and rotate time
+- Lookup: hash incoming token → find by `tokenHash` → `timingSafeEqual` verify
+- Lazy expiry: token resolved as expired if `expiresAt < now()` and status is still `active`
+- `lastAccessedAt` updated fire-and-forget on every public route hit
+
+#### Client share config flags (`configJson`)
+
+```typescript
+{
+  showBrain: boolean,                    // default true
+  showGraph: boolean,                    // default true
+  showDocuments: boolean,                // default true
+  enableSocrates: boolean,               // default false (infrastructure ready, routes deferred)
+  allowedDocumentIds: string[] | null,   // null = all shared_with_client docs
+  showAcceptedChangeSummaries: boolean,  // default true
+  showCommunicationEvidence: boolean     // default false
+}
+```
+
+#### Client-safe projection rules
+
+| Resource | Stripped fields |
+|----------|----------------|
+| Brain | `acceptedDecisions[].decisionId`, `recentAcceptedChanges[].proposalId`, `evidenceRefs[].messageId` |
+| Graph | All `source_cluster` nodes + incident edges; nodes not anchored to shared docs |
+| Document list | `uploadedBy`, `visibility` field |
+| Section overlay | `proposalId`, `acceptedBy`, `messageRefs`; only returns `acceptedChangeSummaries: string[]` |
+| Provenance | Returns text summaries only, never proposal IDs or message IDs |
+
+#### Error behavior
+
+All public routes return identical `404 NOT_FOUND` for expired/revoked/missing token and for inaccessible documents — no information leakage.
 
 ---
 

@@ -839,11 +839,13 @@ Use distinct states, not one generic spinner.
 | Gmail push/watch | deferred |
 | Outbound communication send/reply | deferred |
 | Optional project event SSE | not implemented |
+| Client Portal (Feature 6) | **implemented** — see Section 19 |
 
 Drift found during this pass:
 
-- older docs mention project/member mutation routes and client token routes, but they are not implemented in current backend
+- older docs mention project/member mutation routes — not implemented in current backend
 - actual implemented page contexts are the six values in `src/modules/socrates/schemas.ts`
+- client token routes now exist (Feature 6)
 
 No backend code changes were required for this contract file.
 
@@ -864,13 +866,237 @@ No backend code changes were required for this contract file.
 11. Thread detail + message detail
 12. Communication review queue
 13. Connector management
-14. Optional deferred client view once backend routes exist
+14. Client Portal share manager (manager surface — see Section 19)
+15. Client Portal public view (token-gated surface — see Section 19)
 
 Why this order:
 
 - dashboard/documents/brain give the right-side surfaces first
 - Socrates becomes more useful once those surfaces exist
 - communication review and connector management depend on the earlier shell, auth, and project-scoped state
+
+---
+
+---
+
+## 19. Client Portal (Feature 6)
+
+### 19.1 Overview
+
+Feature 6 provides two separate surfaces:
+
+1. **Manager share management** — authenticated routes behind `requireManager` to create/update/revoke tokenized share links
+2. **Public client view** — unauthenticated token-gated routes the client loads in a browser
+
+The client never receives a JWT. Access is entirely via an opaque bearer token in the URL path.
+
+---
+
+### 19.2 Manager surface load order
+
+On a "Share Links" management page for the project:
+
+```
+GET /v1/projects/:projectId/client-shares
+→ display list of shares (name, tokenPrefix, status, expiresAt, lastAccessedAt)
+```
+
+**Create share:**
+```
+POST /v1/projects/:projectId/client-shares
+Body: { name, expiresAt?, configJson? }
+Response: { share: ShareObject, rawToken: string }  ← rawToken shown ONCE, copy to clipboard
+```
+
+**Rotate token (if compromised):**
+```
+POST /v1/projects/:projectId/client-shares/:shareId/rotate
+Response: { share: ShareObject, rawToken: string }  ← new rawToken shown ONCE
+```
+
+**Update config (change which docs are visible, toggle flags):**
+```
+PATCH /v1/projects/:projectId/client-shares/:shareId
+Body: { name?, expiresAt?, configJson? }
+```
+
+**Revoke:**
+```
+POST /v1/projects/:projectId/client-shares/:shareId/revoke
+```
+
+**Share object shape** (no `tokenHash` ever returned to frontend):
+```typescript
+{
+  id: string,
+  projectId: string,
+  orgId: string,
+  name: string,
+  tokenPrefix: string,    // e.g. "cs_xKzW4p" — display only
+  status: "active" | "revoked" | "expired",
+  expiresAt: string | null,
+  revokedAt: string | null,
+  createdBy: string,
+  createdAt: string,
+  lastAccessedAt: string | null,
+  configJson: ClientShareConfig | null
+}
+```
+
+---
+
+### 19.3 Public client view load order
+
+The client receives a URL like `https://app.example.com/client/{rawToken}`.
+
+The frontend must embed the raw token in every API call as a path segment — never as a header or cookie.
+
+**Step 1 — Bootstrap** (on first load, before rendering anything):
+```
+GET /v1/client/:token/bootstrap
+Response: {
+  projectId, projectName, orgId,
+  config: ClientShareConfig,
+  share: { id, name, tokenPrefix, expiresAt }
+}
+```
+
+If bootstrap returns `404 NOT_FOUND`, the token is invalid/revoked/expired — show an error page.
+
+**Step 2 — Project summary** (lightweight dashboard replacement):
+```
+GET /v1/client/:token/summary
+Response: {
+  projectId, name, description, status,
+  brainVersion: { id, createdAt } | null,
+  documentCount: number,
+  lastUpdated: string | null
+}
+```
+
+**Step 3 — Conditional surface loads** (based on config flags):
+
+```
+if (config.showBrain):
+  GET /v1/client/:token/brain
+
+if (config.showGraph):
+  GET /v1/client/:token/graph
+
+if (config.showDocuments):
+  GET /v1/client/:token/documents
+```
+
+**Brain response shape** (client-safe projection):
+```typescript
+{
+  summary: {
+    productPurpose: string,
+    targetUsers: string,
+    coreProblem: string,
+    keyOutcomes: string[],
+    coreAssumptions: string[],
+    majorRisks: string[],
+    currentStatus: string
+  },
+  version: { id: string, createdAt: string }
+}
+```
+
+**Graph response shape**:
+```typescript
+{
+  nodes: Array<{ id, label, type, description? }>,
+  edges: Array<{ id, sourceId, targetId, type }>,
+  hiddenInternalNodeCount: number
+}
+```
+Note: `source_cluster` nodes are always excluded. `hiddenInternalNodeCount` can be displayed as "X internal nodes hidden."
+
+**Document list shape**:
+```typescript
+{
+  documents: Array<{
+    id, name, mimeType, createdAt, updatedAt,
+    currentVersion: { id, status, pageCount?, wordCount? }
+  }>,
+  total: number
+}
+```
+
+**Step 4 — Document viewer** (when client opens a document):
+```
+GET /v1/client/:token/documents/:documentId
+Response: full viewer payload with sections; each section has acceptedChangeSummaries: string[]
+```
+Sections with accepted changes will have `markers` array with `{ sectionId, proposalId: null, summary: string }`.
+Note: `proposalId` is stripped — the client sees summaries only, never internal IDs.
+
+**Step 5 — Section anchor** (when client navigates to a section):
+```
+GET /v1/client/:token/documents/:documentId/anchors/:anchorId
+```
+
+**Step 6 — Search within a document**:
+```
+GET /v1/client/:token/documents/:documentId/search?q=:query
+```
+
+**Step 7 — Provenance** (if `showAcceptedChangeSummaries` is true and client wants to understand a change):
+```
+GET /v1/client/:token/provenance/:proposalId
+Response: {
+  summary: string,
+  acceptedAt: string,
+  affectedSections: Array<{ sectionId, heading }>,
+  affectedNodes: Array<{ nodeKey, label }>
+}
+```
+
+---
+
+### 19.4 Error states
+
+| HTTP status | Meaning |
+|-------------|---------|
+| 404 | Token invalid, revoked, expired, or document not shared — all are 404 (no leakage) |
+| 403 | Config flag disabled (e.g. `showBrain: false`) |
+| 500 | Server error — retry |
+
+---
+
+### 19.5 Client share config flags
+
+```typescript
+type ClientShareConfig = {
+  showBrain: boolean           // default true
+  showGraph: boolean           // default true
+  showDocuments: boolean       // default true
+  enableSocrates: boolean      // default false — Socrates routes not yet registered
+  allowedDocumentIds: string[] | null  // null = all shared_with_client docs
+  showAcceptedChangeSummaries: boolean // default true
+  showCommunicationEvidence: boolean   // default false
+}
+```
+
+---
+
+### 19.6 Frontend routing recommendation
+
+```text
+/client/:token               → ClientPortalShell (loads bootstrap, renders nav)
+/client/:token/summary       → ClientSummaryPage
+/client/:token/brain         → ClientBrainPage (guarded by config.showBrain)
+/client/:token/graph         → ClientGraphPage (guarded by config.showGraph)
+/client/:token/documents     → ClientDocumentListPage (guarded by config.showDocuments)
+/client/:token/documents/:id → ClientDocumentViewerPage
+```
+
+The shell must:
+- call bootstrap on mount
+- store `config` in context
+- gate route rendering on config flags
+- handle 404 at any level with a uniform "link expired or invalid" page
 
 ---
 
@@ -897,6 +1123,12 @@ Primary code sources:
 - `src/modules/dashboard/service.ts`
 - `src/modules/changes/service.ts`
 - `src/modules/communications/timeline.service.ts`
+- `src/modules/client-view/client-view.routes.ts`
+- `src/modules/client-view/client-view.service.ts`
+- `src/modules/client-view/client-shares.service.ts`
+- `src/modules/client-view/client-view.projections.ts`
+- `src/modules/client-view/client-view.schemas.ts`
+- `src/modules/client-view/client-share-token.ts`
 
 Primary docs cross-checked:
 
@@ -908,6 +1140,7 @@ Primary docs cross-checked:
 - `feature3.md`
 - `feature4.md`
 - `feature5.md`
+- `feature6.md`
 - `communication_layer.md`
 - `docs/API_SPEC.md`
 - `docs/PAGES_AND_CONTEXT.md`

@@ -14,6 +14,8 @@ import { DocumentService } from "./modules/documents/service.js";
 import { CommunicationsService } from "./modules/communications/communications.service.js";
 import { ProjectService } from "./modules/projects/service.js";
 import { SocratesService } from "./modules/socrates/service.js";
+import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
+import { ClientViewService } from "./modules/client-view/client-view.service.js";
 import type { AppContext } from "./types/index.js";
 
 export function buildContext(input: {
@@ -72,6 +74,20 @@ export function buildContext(input: {
     input.telemetry
   );
 
+  const clientSharesService = new ClientSharesService(
+    input.prisma,
+    projectService,
+    auditService,
+    input.env.CLIENT_SHARE_TOKEN_SECRET,
+    input.env.APP_BASE_URL
+  );
+  const clientViewService = new ClientViewService(
+    input.prisma,
+    brainService,
+    clientSharesService,
+    auditService
+  );
+
   const services = {
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),
@@ -81,7 +97,9 @@ export function buildContext(input: {
     changeProposalService,
     socratesService,
     dashboardService,
-    communicationsService
+    communicationsService,
+    clientSharesService,
+    clientViewService
   };
 
   if (jobs instanceof InlineJobDispatcher) {

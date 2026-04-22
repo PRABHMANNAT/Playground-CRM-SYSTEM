@@ -836,6 +836,54 @@ model JobRun {
 
 ---
 
+### ProjectClientShare
+
+```prisma
+model ProjectClientShare {
+  id             String            @id @default(uuid()) @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  orgId          String            @map("org_id") @db.Uuid
+  name           String
+  tokenHash      String            @unique @map("token_hash")
+  tokenPrefix    String            @map("token_prefix")
+  status         ClientShareStatus @default(active)
+  expiresAt      DateTime?         @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedBy      String?           @map("revoked_by") @db.Uuid
+  createdBy      String            @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastAccessedAt DateTime?         @map("last_accessed_at") @db.Timestamptz(6)
+  configJson     Json?             @map("config_json")
+
+  project      Project      @relation(fields: [projectId], references: [id])
+  organization Organization @relation(fields: [orgId], references: [id])
+  creator      User         @relation("client_share_creator", fields: [createdBy], references: [id])
+
+  @@index([projectId, status])
+  @@index([orgId, status])
+  @@index([expiresAt])
+  @@map("project_client_shares")
+}
+```
+
+**`configJson` shape** (`ClientShareConfig`):
+```typescript
+{
+  showBrain: boolean,                    // default true
+  showGraph: boolean,                    // default true
+  showDocuments: boolean,                // default true
+  enableSocrates: boolean,               // default false
+  allowedDocumentIds: string[] | null,   // null = all shared_with_client docs
+  showAcceptedChangeSummaries: boolean,  // default true
+  showCommunicationEvidence: boolean     // default false
+}
+```
+
+**Security**: `tokenHash` is HMAC-SHA256 keyed on `CLIENT_SHARE_TOKEN_SECRET`. Raw token is returned only at create/rotate time and never stored. `tokenPrefix` stores first 11 chars (e.g. `cs_xKzW4p`) for UI display.
+
+---
+
 ## 2. Prisma Enums
 
 ```prisma
@@ -1034,6 +1082,13 @@ enum JobRunStatus {
   completed
   failed
 }
+
+// Client share lifecycle states
+enum ClientShareStatus {
+  active
+  revoked
+  expired
+}
 ```
 
 ---
@@ -1098,8 +1153,9 @@ CREATE INDEX idx_proposal_project_status ON "SpecChangeProposal" (projectId, sta
 | `0007_communication_layer_c1` | CommunicationConnector, CommunicationThread, CommunicationMessage, CommunicationAttachment, CommunicationMessageRevision |
 | `0008_communication_layer_c2a` | CommunicationMessageChunk + pgvector index; OAuthState, ProviderWebhookEvent, CommunicationSyncRun |
 | `0009_communication_layer_c2` | MessageInsight, ThreadInsight; `isDeletedByProvider` on Thread and Message; `credentialRef` on Connector; `sourceMessageCount` + `acceptedBrainVersionId` on SpecChangeProposal |
+| `0010_client_portal` | `ClientShareStatus` enum, `ProjectClientShare` model; back-relations on Organization, Project, User |
 
-**Total**: 9 migrations. No pending migrations as of `d3d74bb`.
+**Total**: 10 migrations. No pending migrations as of Feature 6 commit.
 
 ---
 
@@ -2534,6 +2590,7 @@ All env vars are validated at startup via `src/config/env.ts`. Application will 
 | `LINEAR_CLIENT_SECRET` | string | undefined | Linear OAuth client secret |
 | `SLACK_SIGNING_SECRET` | string | undefined | Slack webhook signature verification |
 | `LINEAR_WEBHOOK_SECRET` | string | undefined | Linear webhook signature verification |
+| `CLIENT_SHARE_TOKEN_SECRET` | string | `"change_me_client_share_secret"` | HMAC key for client share token hashing (min 16 chars; `change_me` rejected in production) |
 
 ---
 
@@ -2600,8 +2657,10 @@ Document routes use `page` + `pageSize`:
 | Manual import | ✓ | ✓ | ✗ |
 | Viewer message citations | ✓ | ✓ | ✗ |
 | Socrates comm citations | ✓ | ✓ | ✗ |
+| Manage client shares | ✓ | ✗ | ✗ |
+| Access via client token | — | — | token-only |
 
-**Note**: Role checks use `workspaceRoleDefault` from JWT, not `ProjectMember.projectRole`.
+**Note**: Role checks use `workspaceRoleDefault` from JWT, not `ProjectMember.projectRole`. Client token routes use no JWT — access is gated solely on the bearer token in the URL path.
 
 ---
 

@@ -15,6 +15,8 @@ import type { DashboardService } from "../modules/dashboard/service.js";
 import type { ProjectService } from "../modules/projects/service.js";
 import type { CommunicationsService } from "../modules/communications/communications.service.js";
 import type { SocratesService } from "../modules/socrates/service.js";
+import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
+import type { ClientViewService } from "../modules/client-view/client-view.service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -26,6 +28,8 @@ export interface AppServices {
   socratesService: SocratesService;
   dashboardService: DashboardService;
   communicationsService: CommunicationsService;
+  clientSharesService: ClientSharesService;
+  clientViewService: ClientViewService;
 }
 
 export interface AppContext {

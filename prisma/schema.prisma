@@ -295,6 +295,7 @@ model Organization {
   audits            AuditEvent[]
   dashboardSnapshots DashboardSnapshot[]
   oauthStates       OAuthState[]
+  clientShares      ProjectClientShare[]
 
   @@map("organizations")
 }
@@ -324,6 +325,7 @@ model User {
   socrateSessions      SocratesSession[]     @relation("socrates_sessions")
   createdConnectors    CommunicationConnector[] @relation("created_connectors")
   oauthStates          OAuthState[]          @relation("oauth_actor")
+  createdClientShares  ProjectClientShare[]  @relation("client_share_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -382,6 +384,7 @@ model Project {
   threadInsights     ThreadInsight[]
   socrateSessions    SocratesSession[]
   dashboardSnapshots DashboardSnapshot[]
+  clientShares       ProjectClientShare[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -1096,4 +1099,38 @@ model JobRun {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("job_runs")
+}
+
+// ─── Feature 6: Client Portal ───────────────────────────────────────────────
+
+enum ClientShareStatus {
+  active
+  revoked
+  expired
+}
+
+model ProjectClientShare {
+  id             String            @id @default(uuid()) @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  orgId          String            @map("org_id") @db.Uuid
+  name           String
+  tokenHash      String            @unique @map("token_hash")
+  tokenPrefix    String            @map("token_prefix")
+  status         ClientShareStatus @default(active)
+  expiresAt      DateTime?         @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedBy      String?           @map("revoked_by") @db.Uuid
+  createdBy      String            @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastAccessedAt DateTime?         @map("last_accessed_at") @db.Timestamptz(6)
+  configJson     Json?             @map("config_json")
+  project        Project           @relation(fields: [projectId], references: [id])
+  organization   Organization      @relation(fields: [orgId], references: [id])
+  creator        User              @relation("client_share_creator", fields: [createdBy], references: [id])
+
+  @@index([projectId, status])
+  @@index([orgId, status])
+  @@index([expiresAt])
+  @@map("project_client_shares")
 }

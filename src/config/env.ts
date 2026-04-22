@@ -61,7 +61,8 @@ const envSchema = z.object({
   RETRIEVAL_DOC_WEIGHT: z.coerce.number().default(1),
   RETRIEVAL_COMM_WEIGHT: z.coerce.number().default(0.8),
   RETRIEVAL_ACCEPTED_TRUTH_BOOST: z.coerce.number().default(1.2),
-  METRICS_TOKEN: z.string().optional()
+  METRICS_TOKEN: z.string().optional(),
+  CLIENT_SHARE_TOKEN_SECRET: z.string().min(16).default("change_me_client_share_secret")
 }).superRefine((value, context) => {
   if (value.STORAGE_DRIVER === "s3") {
     for (const field of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
@@ -127,6 +128,14 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CONNECTOR_OAUTH_STATE_SECRET"],
         message: "Production requires a non-default CONNECTOR_OAUTH_STATE_SECRET"
+      });
+    }
+
+    if (value.CLIENT_SHARE_TOKEN_SECRET.includes("change_me")) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CLIENT_SHARE_TOKEN_SECRET"],
+        message: "Production requires a non-default CLIENT_SHARE_TOKEN_SECRET"
       });
     }
   }
