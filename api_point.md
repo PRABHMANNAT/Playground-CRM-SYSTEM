@@ -1,0 +1,3237 @@
+# Orchestra — Frontend Integration API Reference
+
+> **Source of truth**: This document was built from the actual route files, Zod schemas, and service types in the codebase. Where docs and code disagreed, code wins. Known doc drift is called out explicitly in [Section 10](#10-known-implementation-caveats).
+
+---
+
+## Table of Contents
+
+1. [Backend Overview](#1-backend-overview)
+2. [Role and Auth Summary](#2-role-and-auth-summary)
+3. [Global Integration Conventions](#3-global-integration-conventions)
+4. [Route Groups](#4-route-groups)
+   - [4.1 Health / Metrics](#41-health--metrics)
+   - [4.2 Auth](#42-auth)
+   - [4.3 Projects and Membership](#43-projects-and-membership)
+   - [4.4 Documents / Live Doc Viewer](#44-documents--live-doc-viewer)
+   - [4.5 Product Brain](#45-product-brain)
+   - [4.6 Change Proposals](#46-change-proposals)
+   - [4.7 Socrates](#47-socrates)
+   - [4.8 Dashboard](#48-dashboard)
+   - [4.9 Communication Connectors](#49-communication-connectors)
+   - [4.10 Communication Evidence and Intelligence](#410-communication-evidence-and-intelligence)
+   - [4.11 OAuth Callbacks (public)](#411-oauth-callbacks-public)
+   - [4.12 Webhooks (public)](#412-webhooks-public)
+5. [SSE / Streaming Contract](#5-sse--streaming-contract)
+6. [Open-Target and Citation Contract](#6-open-target-and-citation-contract)
+7. [Page-to-Endpoint Mapping](#7-page-to-endpoint-mapping)
+8. [Enum Reference](#8-enum-reference)
+9. [Standard Response and Error Envelopes](#9-standard-response-and-error-envelopes)
+10. [Known Implementation Caveats](#10-known-implementation-caveats)
+11. [Suggested Frontend Integration Order](#11-suggested-frontend-integration-order)
+
+---
+
+## 1. Backend Overview
+
+### Product surfaces
+
+| Surface | Description |
+|---|---|
+| **Dashboard** | Org-wide and project-level awareness (brain freshness, change pressure, team workload, communication summary) |
+| **Product Brain** | Versioned current-truth engine — brain graph + product brain artifact |
+| **Live Doc Viewer** | Evidence-first doc reading with change markers, citation highlights, and message-source links |
+| **Socrates** | Page-aware citation-first copilot (SSE streaming, citations, open-targets) |
+| **Communication layer** | Provider-agnostic normalized messages, connector management, insight classification, proposal generation |
+
+### Base URL
+
+All API routes are versioned under `/v1`.
+
+```
+https://your-host/v1/...
+```
+
+Non-versioned utility routes:
+- `GET /health` — liveness probe (public)
+- `GET /metrics` — Prometheus metrics (optional token auth)
+
+### Auth model
+
+JWT Bearer tokens, verified on every authenticated route via `@fastify/jwt`.
+
+### Response convention
+
+Every route (except SSE and webhooks) returns:
+
+```json
+{
+  "data": { ... },
+  "meta": { ... } or null,
+  "error": null
+}
+```
+
+On error:
+
+```json
+{
+  "data": null,
+  "meta": null,
+  "error": {
+    "code": "validation_error",
+    "message": "Validation error",
+    "details": { ... }
+  }
+}
+```
+
+### ID convention
+
+All entity IDs are **UUID v4** strings.
+
+### Timestamp convention
+
+All timestamps are **ISO 8601 UTC** strings (`2026-04-21T12:00:00.000Z`).
+
+### Pagination
+
+Two patterns are used:
+
+| Pattern | Used by |
+|---|---|
+| **Offset-based** (`page` + `pageSize`) | Documents, search results |
+| **Cursor-based** (`cursor` + `limit`) | Communications timeline, threads, message insights |
+
+Details in [Section 3](#3-global-integration-conventions).
+
+---
+
+## 2. Role and Auth Summary
+
+### Role families
+
+| Role | Who | Authority |
+|---|---|---|
+| `manager` | PM, CEO, CTO, managers | Full project control, truth governance, connector management |
+| `dev` | Engineers, technical contributors | Broad read, no truth-write authority |
+| `client` | External stakeholders | Filtered read-only — **not implemented as routes yet** |
+
+The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enforces it on every request.
+
+### JWT payload shape
+
+```json
+{
+  "userId": "uuid",
+  "orgId": "uuid",
+  "workspaceRoleDefault": "manager" | "dev" | "client",
+  "globalRole": "owner" | "admin" | "member"
+}
+```
+
+### Route-level auth requirements summary
+
+| Route group | Manager | Dev | Client |
+|---|---|---|---|
+| `/v1/auth/*` | Public / self | Public / self | Public / self |
+| `GET /v1/projects` | Yes | Yes | No |
+| `POST /v1/projects` | Yes | No | No |
+| `GET /v1/projects/:id/members` | Yes | Yes (project member) | No |
+| `/v1/projects/:id/documents/*` | Yes | Yes (project member) | No (client routes not yet live) |
+| `POST .../reprocess` | Yes | No | No |
+| `/v1/projects/:id/brain/*` | Yes | Yes (read) | No |
+| `POST .../brain/rebuild` | Yes | No | No |
+| `GET /v1/projects/:id/change-proposals` | Yes | Yes | No |
+| `POST/accept/reject change-proposals` | Yes | No | No |
+| `/v1/projects/:id/socrates/*` | Yes | Yes | No |
+| `GET /v1/dashboard/general` | Yes | No | No |
+| `GET /v1/projects/:id/dashboard` | Yes | Yes (project member) | No |
+| `POST .../dashboard/refresh` | Yes | No | No |
+| `/v1/projects/:id/connectors/*` | Yes | Yes (read) | No |
+| `/v1/projects/:id/communications/import` | Yes | Yes | No |
+| `/v1/projects/:id/message-insights/*` | Yes | Yes | No |
+| `/v1/projects/:id/threads/*` | Yes | Yes | No |
+| `/v1/projects/:id/messages/*` | Yes | Yes | No |
+| `/v1/oauth/*` | Public | Public | Public |
+| `/v1/webhooks/*` | Public | Public | Public |
+
+---
+
+## 3. Global Integration Conventions
+
+### Auth header
+
+```
+Authorization: Bearer <accessToken>
+```
+
+Send on every authenticated request. Token is verified with `@fastify/jwt`.
+
+### Content-Type
+
+- JSON requests: `Content-Type: application/json`
+- File uploads: `Content-Type: multipart/form-data` (let the browser set boundary)
+- SSE stream: Accept `text/event-stream` on the client
+
+### Standard JSON request headers
+
+```
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+Accept: application/json
+```
+
+### Offset pagination (Documents)
+
+**Query params:**
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `page` | integer ≥ 1 | 1 | — |
+| `pageSize` | integer ≥ 1 | 25 | 200 |
+
+**Response meta:**
+
+```json
+{
+  "page": 1,
+  "pageSize": 25,
+  "totalCount": 120,
+  "totalPages": 5,
+  "hasMore": true
+}
+```
+
+### Cursor pagination (Communications)
+
+**Query params:**
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `cursor` | opaque string | — | — |
+| `limit` | integer ≥ 1 | 25 | 100 |
+
+**Response meta:**
+
+```json
+{
+  "hasMore": true,
+  "nextCursor": "eyJpZCI6Inh4eCJ9"
+}
+```
+
+Pass `nextCursor` as the `cursor` param on the next request. When `hasMore` is `false`, you are at the end.
+
+### Error envelope
+
+```json
+{
+  "data": null,
+  "meta": null,
+  "error": {
+    "code": "validation_error",
+    "message": "Validation error",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "email": ["Invalid email"]
+      }
+    }
+  }
+}
+```
+
+**Known error codes:**
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `validation_error` | 400 | Zod schema failure — `details` contains flattened Zod errors |
+| `user_exists` | 409 | Signup with existing email |
+| `invalid_credentials` | 401 | Login failed |
+| `forbidden` | 403 | Role/permission denied |
+| `internal_error` | 500 | Unhandled exception |
+| AppError with custom code | varies | Service-level errors |
+
+### File upload
+
+- Route: `POST /v1/projects/:projectId/documents/upload`
+- Max file size: **100 MB** (enforced by `@fastify/multipart`)
+- Accepts both `multipart/form-data` (file) and `application/json` (pasted text)
+- Returns immediately with `status: "pending"` — parsing is async
+
+### SSE streaming
+
+- Route: `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
+- Does NOT follow the standard JSON envelope
+- Response is `text/event-stream`
+- See [Section 5](#5-sse--streaming-contract) for full details
+
+---
+
+## 4. Route Groups
+
+---
+
+### 4.1 Health / Metrics
+
+---
+
+#### `GET /health`
+
+**Purpose:** Liveness probe.
+
+**Auth:** Public
+
+**Response:**
+
+```json
+{
+  "ok": true,
+  "timestamp": "2026-04-21T12:00:00.000Z"
+}
+```
+
+---
+
+#### `GET /metrics`
+
+**Purpose:** Prometheus metrics endpoint.
+
+**Auth:** Public. If `METRICS_TOKEN` env var is set, requires header `x-metrics-token: <token>`.
+
+**Response:** `text/plain; version=0.0.4` (Prometheus format)
+
+**Error cases:**
+- `403 Forbidden` if token is configured and missing/wrong
+
+---
+
+### 4.2 Auth
+
+All auth routes are prefixed `/v1/auth/`.
+
+---
+
+#### `POST /v1/auth/signup`
+
+**Purpose:** Register a new user and organization.
+
+**Auth:** Public
+
+**Request body:**
+
+```json
+{
+  "orgName": "Acme Corp",
+  "email": "pm@acme.com",
+  "password": "minimum8chars",
+  "displayName": "Alice"
+}
+```
+
+| Field | Type | Rules |
+|---|---|---|
+| `orgName` | string | min 2 chars |
+| `email` | string | valid email |
+| `password` | string | min 8 chars |
+| `displayName` | string | min 2 chars |
+
+**Response:**
+
+```json
+{
+  "data": {
+    "accessToken": "eyJ...",
+    "refreshToken": "eyJ...",
+    "user": {
+      "id": "uuid",
+      "orgId": "uuid",
+      "email": "pm@acme.com",
+      "displayName": "Alice",
+      "globalRole": "owner",
+      "workspaceRoleDefault": "manager"
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Error cases:**
+- `400 validation_error` — invalid fields
+- `409 user_exists` — email already registered
+
+**Frontend integration notes:**
+- Store both tokens. Use `accessToken` for API calls, `refreshToken` for token renewal.
+- On signup, redirect to project creation or dashboard.
+
+---
+
+#### `POST /v1/auth/login`
+
+**Purpose:** Authenticate and get tokens.
+
+**Auth:** Public
+
+**Request body:**
+
+```json
+{
+  "email": "pm@acme.com",
+  "password": "minimum8chars"
+}
+```
+
+**Response:** Same shape as signup.
+
+**Error cases:**
+- `400 validation_error`
+- `401 invalid_credentials`
+
+---
+
+#### `POST /v1/auth/refresh`
+
+**Purpose:** Refresh access token using refresh token.
+
+**Auth:** Public
+
+**Request body:**
+
+```json
+{
+  "refreshToken": "eyJ..."
+}
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "accessToken": "eyJ...",
+    "refreshToken": "eyJ..."
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Call this when you receive a `401` on any authenticated route.
+- On success, replace stored tokens and retry the original request.
+
+---
+
+#### `POST /v1/auth/logout`
+
+**Purpose:** Invalidate refresh token.
+
+**Auth:** Bearer token required
+
+**Request body:**
+
+```json
+{
+  "refreshToken": "eyJ..."
+}
+```
+
+**Response:**
+
+```json
+{
+  "data": { "ok": true },
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+#### `GET /v1/auth/me`
+
+**Purpose:** Get the current authenticated user's profile.
+
+**Auth:** Bearer token required
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "orgId": "uuid",
+    "email": "pm@acme.com",
+    "displayName": "Alice",
+    "globalRole": "owner",
+    "workspaceRoleDefault": "manager"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+### 4.3 Projects and Membership
+
+---
+
+#### `POST /v1/projects`
+
+**Purpose:** Create a new project in the authenticated user's org.
+
+**Auth:** Bearer token, **manager only**
+
+**Request body:**
+
+```json
+{
+  "name": "Client Portal v2",
+  "description": "Rebuild of the client portal",
+  "previewUrl": "https://preview.example.com"
+}
+```
+
+| Field | Type | Rules |
+|---|---|---|
+| `name` | string | min 2 chars, required |
+| `description` | string | optional, nullable |
+| `previewUrl` | string (URL) | optional, nullable |
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "orgId": "uuid",
+    "name": "Client Portal v2",
+    "slug": "client-portal-v2",
+    "description": "...",
+    "previewUrl": null,
+    "status": "active",
+    "createdAt": "2026-04-21T12:00:00.000Z"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Error cases:**
+- `403 forbidden` — not a manager
+
+---
+
+#### `GET /v1/projects`
+
+**Purpose:** List all projects the user has access to within their org.
+
+**Auth:** Bearer token
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "name": "Client Portal v2",
+      "slug": "client-portal-v2",
+      "status": "active",
+      ...
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+#### `GET /v1/projects/:projectId`
+
+**Purpose:** Get a single project's details.
+
+**Auth:** Bearer token, project member
+
+**Path params:**
+
+| Param | Type |
+|---|---|
+| `projectId` | UUID |
+
+**Response:** Single project object (same shape as list item).
+
+**Error cases:**
+- `403 forbidden` — not a project member
+- `404` — project not found
+
+---
+
+#### `GET /v1/projects/:projectId/members`
+
+**Purpose:** List all members of a project.
+
+**Auth:** Bearer token, project member
+
+**Path params:**
+
+| Param | Type |
+|---|---|
+| `projectId` | UUID |
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "membershipId": "uuid",
+      "userId": "uuid",
+      "displayName": "Alice",
+      "projectRole": "manager",
+      "roleInProject": "Product Manager",
+      "allocationPercent": 100,
+      "weeklyCapacityHours": 40
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this to build the team panel on the project dashboard.
+- `projectRole` is `"manager"` | `"dev"` | `"client"`.
+
+> **Doc drift note:** `docs/ROLE_CAPABILITIES.md` and `docs/API_SPEC.md` reference `POST /v1/projects/:projectId/members` and `PATCH /v1/projects/:projectId/members/:memberId`. **These routes are not implemented in code.** Only `GET` is live.
+
+---
+
+### 4.4 Documents / Live Doc Viewer
+
+---
+
+#### `POST /v1/projects/:projectId/documents/upload`
+
+**Purpose:** Upload a document file or paste raw text for parsing and ingestion.
+
+**Auth:** Bearer token
+
+**Path params:**
+
+| Param | Type |
+|---|---|
+| `projectId` | UUID |
+
+**Option A — File upload (multipart/form-data):**
+
+| Form field | Type | Default | Notes |
+|---|---|---|---|
+| `file` | binary | — | Required. Max 100 MB |
+| `kind` | string | `"other"` | See enum below |
+| `title` | string | filename | Min 2 chars if provided |
+| `visibility` | string | `"internal"` | `"internal"` or `"shared_with_client"` |
+| `sourceLabel` | string | — | Optional label |
+
+**Option B — Pasted text (application/json):**
+
+```json
+{
+  "kind": "prd",
+  "title": "Client Portal PRD",
+  "visibility": "internal",
+  "sourceLabel": "Google Docs export",
+  "pastedText": "# Feature Overview\n..."
+}
+```
+
+**Document `kind` enum:**
+
+`"prd"` | `"srs"` | `"meeting_note"` | `"call_note"` | `"reference"` | `"internal_note"` | `"other"`
+
+**Response (immediate — parsing is async):**
+
+```json
+{
+  "data": {
+    "documentId": "uuid",
+    "documentVersionId": "uuid",
+    "status": "pending"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Document status lifecycle:** `pending` → `processing` → `ready` | `partial` | `failed`
+
+**Error cases:**
+- `400 validation_error` — missing file or invalid metadata
+- `403 forbidden` — not a project member
+
+**Frontend integration notes:**
+- Upload returns immediately. Poll `GET /v1/projects/:projectId/documents/:documentId` to watch `status` until `"ready"` or `"failed"`.
+- For the pasted text case, send `Content-Type: application/json`.
+- The file upload case requires multipart — let the browser construct the boundary.
+
+---
+
+#### `GET /v1/projects/:projectId/documents`
+
+**Purpose:** List all documents in a project.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Query params:**
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `page` | integer | 1 | — |
+| `pageSize` | integer | 25 | 200 |
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "title": "Client Portal PRD",
+      "kind": "prd",
+      "visibility": "internal",
+      "status": "ready",
+      "currentVersionId": "uuid",
+      "processedAt": "2026-04-21T12:00:00.000Z",
+      "createdAt": "2026-04-21T10:00:00.000Z"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "pageSize": 25,
+    "totalCount": 8,
+    "totalPages": 1,
+    "hasMore": false
+  },
+  "error": null
+}
+```
+
+---
+
+#### `GET /v1/projects/:projectId/documents/:documentId`
+
+**Purpose:** Get a single document's metadata.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `documentId` (UUID)
+
+**Response:** Single document object (same shape as list item with full fields).
+
+---
+
+#### `GET /v1/projects/:projectId/documents/:documentId/view`
+
+**Purpose:** Get the full viewer payload — paginated sections, change markers, citation highlights, message refs, and current-truth overlays for a document version.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `documentId` (UUID)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `versionId` | UUID | Optional. Defaults to current version |
+| `page` | integer | Optional. Page number for section pagination |
+| `pageSize` | integer | Optional. Sections per page, max 200 |
+| `anchorId` | string | Optional. Jump to specific anchor |
+| `sectionId` | UUID | Optional. Jump to specific section |
+| `chunkId` | UUID | Optional. Jump to specific chunk |
+| `highlightCitationId` | UUID | Optional. Highlight a specific citation |
+
+> **Constraint:** `anchorId`, `sectionId`, and `chunkId` are mutually exclusive — provide at most one.
+
+**Response:**
+
+```json
+{
+  "data": {
+    "document": {
+      "id": "uuid",
+      "title": "Client Portal PRD",
+      "kind": "prd",
+      "visibility": "internal",
+      "updatedAt": "2026-04-21T12:00:00.000Z"
+    },
+    "version": {
+      "id": "uuid",
+      "versionNumber": 1,
+      "status": "ready",
+      "processedAt": "2026-04-21T12:00:00.000Z"
+    },
+    "sections": [
+      {
+        "sectionId": "uuid",
+        "anchorId": "auth-requirements",
+        "citationLabel": "§ 2.1",
+        "pageNumber": 3,
+        "headingPath": ["Authentication", "Requirements"],
+        "orderIndex": 5,
+        "text": "The system must support...",
+        "changeMarkers": [
+          {
+            "changeProposalId": "uuid",
+            "proposalType": "requirement_change",
+            "status": "accepted",
+            "acceptedAt": "2026-04-21T12:00:00.000Z",
+            "acceptedBy": "uuid",
+            "title": "Add SSO requirement",
+            "summary": "SSO must be supported via SAML 2.0",
+            "decisionRecordId": null,
+            "linkedBrainNodeIds": ["uuid"],
+            "linkedThreadIds": ["uuid"],
+            "linkedMessageRefs": [
+              {
+                "type": "message",
+                "id": "uuid",
+                "senderLabel": "Alice",
+                "sentAt": "2026-04-20T09:00:00.000Z",
+                "threadId": "uuid"
+              }
+            ]
+          }
+        ],
+        "linkedDecisionIds": ["uuid"],
+        "linkedMessageRefs": [],
+        "hasCurrentTruthOverlay": true,
+        "currentTruthSummary": ["SSO is now required per accepted change"]
+      }
+    ],
+    "targetSection": {
+      "source": "anchor",
+      "section": {
+        "id": "uuid",
+        "anchorId": "auth-requirements",
+        "pageNumber": 3,
+        "headingPath": ["Authentication", "Requirements"],
+        "orderIndex": 5,
+        "normalizedText": "The system must support..."
+      },
+      "chunkId": null,
+      "citationId": null,
+      "citationType": null
+    },
+    "highlight": {
+      "citationId": "uuid",
+      "citationType": "document_section",
+      "refId": "uuid",
+      "sectionId": "uuid",
+      "anchorId": "auth-requirements",
+      "pageNumber": 3,
+      "chunkId": null,
+      "citationLabel": "§ 2.1",
+      "openTarget": {
+        "targetType": "document_section",
+        "targetRef": {
+          "documentId": "uuid",
+          "documentVersionId": "uuid",
+          "anchorId": "auth-requirements",
+          "pageNumber": 3
+        }
+      }
+    },
+    "meta": {
+      "page": 1,
+      "pageSize": 25,
+      "totalCount": 42,
+      "totalPages": 2,
+      "hasMore": true
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Role filtering:**
+- `linkedMessageRefs` inside `changeMarkers` are filtered for clients (not returned when a client-safe projection is used in future)
+- `currentTruthSummary` and `hasCurrentTruthOverlay` are always present for manager/dev
+
+**Frontend integration notes:**
+- On initial load, call without jump params to get the first page of sections.
+- When a user clicks a section in the doc, use `sectionId` or `anchorId` to scroll to it and pass those params to get the target context.
+- When Socrates returns a `document_section` open-target, use `anchorId` from the target ref as the `anchorId` query param.
+- When Socrates returns a citation with `highlightCitationId`, pass it as `highlightCitationId` to illuminate the cited chunk.
+- Poll document status from `GET .../documents/:documentId` before opening the viewer — don't open a `pending` or `failed` doc.
+
+**Related surfaces:** `doc_viewer`
+
+---
+
+#### `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId`
+
+**Purpose:** Get the open-target bundle for a specific anchor — use this when navigating directly to a section from a citation or open-target link.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `documentId` (UUID), `anchorId` (string, min 1)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `versionId` | UUID | Optional |
+| `highlightCitationId` | UUID | Optional |
+
+**Response:**
+
+```json
+{
+  "data": {
+    "section": { ... },
+    "changeMarkers": [...],
+    "linkedMessageRefs": [...],
+    "openTarget": {
+      "targetType": "document_section",
+      "targetRef": {
+        "documentId": "uuid",
+        "documentVersionId": "uuid",
+        "anchorId": "auth-requirements",
+        "pageNumber": 3
+      }
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this to resolve a Socrates `document_section` open-target before navigating — it gives the resolved section data and scroll position.
+
+---
+
+#### `GET /v1/projects/:projectId/documents/:documentId/search`
+
+**Purpose:** Full-text search within a document's sections.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `documentId` (UUID)
+
+**Query params:**
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `q` | string (min 1, trimmed) | — | — |
+| `versionId` | UUID | current version | — |
+| `limit` | integer | 20 | 50 |
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "sectionId": "uuid",
+      "anchorId": "auth-requirements",
+      "citationLabel": "§ 2.1",
+      "headingPath": ["Authentication", "Requirements"],
+      "pageNumber": 3,
+      "excerpt": "...The system must support SSO via...",
+      "score": 0.92
+    }
+  ],
+  "meta": {
+    "query": "SSO",
+    "limit": 20,
+    "count": 3
+  },
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use for in-document search UI. Results include `anchorId` — pass it to the viewer route to navigate to the section.
+
+---
+
+#### `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance`
+
+**Purpose:** Get the full provenance bundle for an anchor — source messages, accepted changes, decisions, and brain-node links for a specific section.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `documentId` (UUID), `anchorId` (string)
+
+**Query params:** `versionId?` (UUID), `highlightCitationId?` (UUID)
+
+**Response:** Provenance bundle with `changeMarkers`, `linkedMessageRefs`, `linkedDecisionIds`, and `brainNodeLinks` for the anchor.
+
+**Frontend integration notes:**
+- Call this when a user clicks a section in the viewer and wants to see "where did this come from?"
+- This is the backend for the "Mannan feature" — text click → source evidence panel.
+
+**Related surfaces:** `doc_viewer`
+
+---
+
+#### `POST /v1/projects/:projectId/documents/:documentId/reprocess`
+
+**Purpose:** Re-trigger parsing and ingestion for a document (e.g., after a parse failure).
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID), `documentId` (UUID)
+
+**Request body:** None
+
+**Response:**
+
+```json
+{
+  "data": {
+    "documentVersionId": "uuid",
+    "status": "processing"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Error cases:**
+- `403 forbidden` — not a manager
+
+---
+
+### 4.5 Product Brain
+
+---
+
+#### `POST /v1/projects/:projectId/brain/rebuild`
+
+**Purpose:** Trigger a full rebuild of the Product Brain (Source Package → Clarified Brief → Brain Graph → Product Brain).
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID)
+
+**Request body:** None
+
+**Response:**
+
+```json
+{
+  "data": {
+    "jobId": "...",
+    "status": "queued"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Error cases:**
+- `403 forbidden` — not a manager
+
+**Frontend integration notes:**
+- Rebuild is async. After triggering, poll `GET .../brain/current` until `status` changes.
+- Trigger a dashboard refresh after rebuild completes.
+
+---
+
+#### `GET /v1/projects/:projectId/brain/current`
+
+**Purpose:** Get the current accepted Product Brain artifact with summary, key flows, constraints, and decisions.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "artifactType": "product_brain",
+    "status": "accepted",
+    "versionNumber": 3,
+    "acceptedAt": "2026-04-21T12:00:00.000Z",
+    "acceptedBy": "uuid",
+    "content": {
+      "summary": "A client portal for...",
+      "keyFlows": [...],
+      "constraints": [...],
+      "integrations": [...],
+      "unresolvedAreas": [...],
+      "acceptedChangesSummary": [...],
+      "decisionsSummary": [...]
+    },
+    "sourceVersionIds": ["uuid"]
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this for the `brain_overview` page.
+- `versionNumber` increments on every accepted change proposal.
+- If `status` is not `"accepted"`, a rebuild may be in progress.
+
+**Related surfaces:** `brain_overview`
+
+---
+
+#### `GET /v1/projects/:projectId/brain/versions`
+
+**Purpose:** Get the version history of Product Brain artifacts.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "versionNumber": 3,
+      "status": "accepted",
+      "acceptedAt": "2026-04-21T12:00:00.000Z",
+      "acceptedBy": "uuid"
+    },
+    {
+      "id": "uuid",
+      "versionNumber": 2,
+      "status": "superseded",
+      "acceptedAt": "2026-04-10T10:00:00.000Z",
+      "acceptedBy": "uuid"
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use for the version history panel in brain overview.
+- Only one version will have `status: "accepted"` at any time.
+
+---
+
+#### `GET /v1/projects/:projectId/brain/graph/current`
+
+**Purpose:** Get the current Brain Graph — nodes, edges, categories, and critical paths.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "versionNumber": 3,
+    "nodes": [
+      {
+        "id": "uuid",
+        "nodeKey": "auth-module",
+        "label": "Authentication",
+        "nodeType": "module",
+        "status": "active",
+        "priority": "high",
+        "description": "Handles user auth and SSO",
+        "linkedDocumentSectionIds": ["uuid"],
+        "linkedMessageIds": []
+      }
+    ],
+    "edges": [
+      {
+        "id": "uuid",
+        "sourceNodeId": "uuid",
+        "targetNodeId": "uuid",
+        "edgeType": "depends_on",
+        "label": null
+      }
+    ],
+    "criticalPaths": [["uuid", "uuid", "uuid"]],
+    "categories": ["module", "flow", "constraint"]
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Node types:** `"module"` | `"flow"` | `"constraint"` | `"integration"` | `"decision"` | `"unknown"` | `"source_cluster"`
+
+**Node status:** `"active"` | `"unresolved"` | `"changed"` | `"deprecated"`
+
+**Node priority:** `"high"` | `"medium"` | `"low"` | `null`
+
+**Edge types:** `"depends_on"` | `"relates_to"` | `"changed_by"` | `"supported_by"` | `"references"`
+
+**Frontend integration notes:**
+- Use `nodes` and `edges` to render the graph canvas.
+- `status: "changed"` or `"unresolved"` nodes should be visually highlighted.
+- `linkedDocumentSectionIds` lets you build "open source doc" actions from a node.
+- When user selects a node, pass `selectedRefType: "brain_node"` + `selectedRefId: nodeId` to Socrates context patch.
+
+**Related surfaces:** `brain_graph`
+
+---
+
+### 4.6 Change Proposals
+
+---
+
+#### `GET /v1/projects/:projectId/change-proposals`
+
+**Purpose:** List all change proposals for a project.
+
+**Auth:** Bearer token, **manager or dev**
+
+**Path params:** `projectId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "projectId": "uuid",
+      "title": "Add SSO requirement",
+      "summary": "SSO must be supported via SAML 2.0",
+      "proposalType": "requirement_change",
+      "status": "needs_review",
+      "sourceMessageCount": 1,
+      "acceptedBy": null,
+      "acceptedAt": null,
+      "rejectedBy": null,
+      "rejectedAt": null,
+      "acceptedBrainVersionId": null,
+      "createdAt": "2026-04-21T12:00:00.000Z",
+      "links": [
+        {
+          "linkType": "document_section",
+          "linkRefId": "uuid",
+          "relationship": "affected"
+        },
+        {
+          "linkType": "brain_node",
+          "linkRefId": "uuid",
+          "relationship": "affected"
+        },
+        {
+          "linkType": "message",
+          "linkRefId": "uuid",
+          "relationship": "source"
+        }
+      ]
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+**Proposal status values:** `"needs_review"` | `"accepted"` | `"rejected"` | `"superseded"`
+
+**Proposal type values:** `"requirement_change"` | `"decision_change"` | `"clarification"` | `"contradiction_resolution"`
+
+**Error cases:**
+- `403 forbidden` — client role
+
+---
+
+#### `POST /v1/projects/:projectId/change-proposals`
+
+**Purpose:** Manually create a change proposal.
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID)
+
+**Request body:**
+
+```json
+{
+  "title": "Add SSO requirement",
+  "summary": "SSO must be supported via SAML 2.0",
+  "proposalType": "requirement_change",
+  "oldUnderstanding": { "auth": "username/password only" },
+  "newUnderstanding": { "auth": "username/password + SAML 2.0 SSO" },
+  "impactSummary": { "effort": "medium" },
+  "affectedDocumentSectionIds": ["uuid"],
+  "affectedBrainNodeIds": ["uuid"],
+  "communicationMessageIds": ["uuid"],
+  "externalEvidenceRefs": []
+}
+```
+
+**Validation constraints:**
+- `affectedDocumentSectionIds` — **must have at least one** UUID
+- `affectedBrainNodeIds` — **must have at least one** UUID
+- At least one of `communicationMessageIds` (non-empty) or `externalEvidenceRefs` (non-empty) is required
+
+**Response:** Created proposal object (same shape as list item).
+
+**Error cases:**
+- `400 validation_error` — missing sections/nodes/evidence
+- `403 forbidden` — not a manager
+
+---
+
+#### `GET /v1/projects/:projectId/change-proposals/:proposalId`
+
+**Purpose:** Get a single change proposal with all its links.
+
+**Auth:** Bearer token, **manager or dev**
+
+**Path params:** `projectId` (UUID), `proposalId` (UUID)
+
+---
+
+#### `POST /v1/projects/:projectId/change-proposals/:proposalId/accept`
+
+**Purpose:** Accept a change proposal — triggers brain version increment and truth update.
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID), `proposalId` (UUID)
+
+**Request body:** None
+
+**Response:** Updated proposal with `status: "accepted"`, `acceptedBy`, `acceptedAt`, and `acceptedBrainVersionId` set.
+
+**What this triggers:**
+- Creates new Product Brain artifact version (v+1)
+- Supersedes old accepted brain version
+- Propagates accepted truth into Product Brain, Doc Viewer markers, and Socrates retrieval
+- Invalidates dashboard snapshot
+
+**Error cases:**
+- `403 forbidden` — not a manager
+- `404` — proposal not found
+- Business logic errors — proposal already accepted/rejected, missing provenance links
+
+**Frontend integration notes:**
+- After accepting, call `GET .../brain/current` and `GET .../projects/:id/dashboard` with `forceRefresh=true` to show updated state.
+- The doc viewer will now show the accepted change as a marker on the affected section.
+
+---
+
+#### `POST /v1/projects/:projectId/change-proposals/:proposalId/reject`
+
+**Purpose:** Reject a change proposal.
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID), `proposalId` (UUID)
+
+**Request body:** None
+
+**Response:** Updated proposal with `status: "rejected"`.
+
+---
+
+### 4.7 Socrates
+
+Socrates routes use session-based context. Create a session per page mount. Update context as the user navigates.
+
+---
+
+#### `POST /v1/projects/:projectId/socrates/sessions`
+
+**Purpose:** Create a new Socrates session for a user in a project, scoped to the current page.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Request body:**
+
+```json
+{
+  "pageContext": "doc_viewer",
+  "selectedRefType": "document_section",
+  "selectedRefId": "uuid",
+  "viewerState": {
+    "documentId": "uuid",
+    "documentVersionId": "uuid",
+    "pageNumber": 3,
+    "anchorId": "auth-requirements",
+    "scrollHint": "visible"
+  }
+}
+```
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `pageContext` | enum | Yes | See page context enum below |
+| `selectedRefType` | enum | Only with `selectedRefId` | Must be paired |
+| `selectedRefId` | UUID | Only with `selectedRefType` | Must be paired |
+| `viewerState` | object | No | Only used in `doc_viewer` context |
+
+**`pageContext` enum:** `"dashboard_general"` | `"dashboard_project"` | `"brain_overview"` | `"brain_graph"` | `"doc_viewer"` | `"client_view"`
+
+**`selectedRefType` enum:** `"document"` | `"document_section"` | `"brain_node"` | `"change_proposal"` | `"decision_record"` | `"dashboard_scope"`
+
+**Validation:** `selectedRefType` and `selectedRefId` must **both be provided or both omitted**.
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "userId": "uuid",
+    "pageContext": "doc_viewer",
+    "selectedRefType": "document_section",
+    "selectedRefId": "uuid",
+    "viewerState": { ... },
+    "createdAt": "2026-04-21T12:00:00.000Z",
+    "updatedAt": "2026-04-21T12:00:00.000Z"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Create a session when the page mounts. Store the `id`.
+- Do NOT create a new session on every navigation — patch the context instead.
+- On page unmount, you can abandon the session (no explicit delete route).
+
+---
+
+#### `PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context`
+
+**Purpose:** Update the session's page context, selected ref, or viewer state when the user navigates.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `sessionId` (UUID)
+
+**Request body (all fields optional):**
+
+```json
+{
+  "pageContext": "brain_graph",
+  "selectedRefType": "brain_node",
+  "selectedRefId": "uuid",
+  "viewerState": null
+}
+```
+
+**Clearing selection:** Pass both `selectedRefType: null` and `selectedRefId: null` together.
+
+**Validation:**
+- If either `selectedRefType` or `selectedRefId` is present, both must be present (or both must be `null`).
+- You cannot set one to `null` while setting the other to a value.
+
+**Response:** Updated session object.
+
+**Frontend integration notes:**
+- Call this every time the user changes page context, clicks a brain node, clicks a document section, or opens a change proposal.
+- This is what makes Socrates context-aware — don't skip it.
+
+---
+
+#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions`
+
+**Purpose:** Get contextual prompt suggestions for the current session context.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `sessionId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "suggestions": [
+      "When was this feature first mentioned?",
+      "Show accepted changes affecting this section.",
+      "Summarize this module for engineering."
+    ],
+    "pageContext": "doc_viewer",
+    "generatedAt": "2026-04-21T12:00:00.000Z"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Fetch suggestions after `patchContext`. Display as clickable chips.
+- Max 5 suggestions are returned.
+- Refresh suggestions after context changes.
+
+---
+
+#### `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
+
+**Purpose:** Send a user message and stream the Socrates answer as SSE.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `sessionId` (UUID)
+
+**Request body:**
+
+```json
+{
+  "content": "What are the authentication requirements?"
+}
+```
+
+| Field | Type | Rules |
+|---|---|---|
+| `content` | string | min 1, max 8000 chars |
+
+**Response:** **SSE stream** — see [Section 5](#5-sse--streaming-contract) for the full contract.
+
+**This endpoint does NOT return the standard JSON envelope.**
+
+---
+
+#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/messages`
+
+**Purpose:** Get the full message history for a session.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `sessionId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "role": "user",
+      "content": "What are the authentication requirements?",
+      "createdAt": "2026-04-21T12:01:00.000Z",
+      "citations": [],
+      "openTargets": []
+    },
+    {
+      "id": "uuid",
+      "role": "assistant",
+      "content": "Based on [§ 2.1], the system must support...",
+      "createdAt": "2026-04-21T12:01:05.000Z",
+      "citations": [
+        {
+          "type": "document_section",
+          "refId": "uuid",
+          "label": "§ 2.1",
+          "pageNumber": 3,
+          "confidence": 0.95
+        }
+      ],
+      "openTargets": [
+        {
+          "targetType": "document_section",
+          "targetRef": {
+            "documentId": "uuid",
+            "documentVersionId": "uuid",
+            "anchorId": "auth-requirements",
+            "pageNumber": 3
+          }
+        }
+      ]
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Load message history when opening a session panel.
+- Render `citations` as inline footnote chips.
+- Render `openTargets` as clickable navigation buttons ("Open in Doc Viewer", "Open in Brain Graph", etc.).
+
+---
+
+### 4.8 Dashboard
+
+---
+
+#### `GET /v1/dashboard/general`
+
+**Purpose:** Get the org-wide general dashboard — all projects, team headcount, change pressure, brain freshness, and communication summary.
+
+**Auth:** Bearer token, **manager only**
+
+**Query params:**
+
+| Param | Type | Default | Notes |
+|---|---|---|---|
+| `forceRefresh` | boolean | `false` | Bypass snapshot cache (max 5 min stale) |
+
+**Response:**
+
+```json
+{
+  "data": {
+    "scope": "general",
+    "organization": {
+      "id": "uuid",
+      "name": "Acme Corp",
+      "slug": "acme-corp"
+    },
+    "computedAt": "2026-04-21T12:00:00.000Z",
+    "summary": {
+      "activeProjectCount": 4,
+      "orgHeadcount": 12,
+      "orgRoleBreakdown": { "manager": 2, "dev": 10 },
+      "projectMemberDistribution": [
+        { "projectId": "uuid", "name": "Client Portal v2", "memberCount": 5 }
+      ],
+      "overloadedMembers": [...],
+      "overloadedCount": 1,
+      "watchCount": 2,
+      "projectsNeedingAttention": [...],
+      "changePressure": {
+        "pendingCount": 3,
+        "recentAcceptedCount": 5,
+        "openDecisionCount": 2
+      },
+      "brainFreshness": {
+        "current": 3,
+        "processing": 0,
+        "stale": 1,
+        "blocked": 0
+      },
+      "communication": {
+        "connectedProviderCount": 2,
+        "needsReviewCount": 4,
+        "blockerCount": 1,
+        "contradictionCount": 0,
+        "lastSyncedAt": "2026-04-21T11:00:00.000Z"
+      }
+    },
+    "projects": [
+      {
+        "projectId": "uuid",
+        "name": "Client Portal v2",
+        "slug": "client-portal-v2",
+        "status": "active",
+        "team": {
+          "headcount": 5,
+          "roleBreakdown": { "manager": 1, "dev": 4 }
+        },
+        "workload": {
+          "label": "healthy",
+          "overloadedCount": 0,
+          "watchCount": 0
+        },
+        "documents": {
+          "readinessState": "ready",
+          "totalCount": 3,
+          "processingCount": 0,
+          "failedCount": 0
+        },
+        "brain": {
+          "freshnessState": "current",
+          "latestVersionId": "uuid",
+          "latestVersionNumber": 3,
+          "acceptedAt": "2026-04-21T12:00:00.000Z",
+          "latestAcceptedChangeAt": "2026-04-21T11:00:00.000Z",
+          "latestAcceptedDecisionAt": null
+        },
+        "changes": {
+          "pendingCount": 1,
+          "acceptedRecentCount": 2,
+          "latestAcceptedAt": "2026-04-21T11:00:00.000Z",
+          "pendingSummaries": [...],
+          "recentAccepted": [...]
+        },
+        "decisions": {
+          "openCount": 0,
+          "latestAcceptedAt": null,
+          "openItems": []
+        },
+        "communication": {
+          "connectedProviders": ["slack", "gmail"],
+          "providerCount": 2,
+          "lastSyncedAt": "2026-04-21T11:00:00.000Z",
+          "insightCount": 8,
+          "needsReviewCount": 3,
+          "blockerCount": 0,
+          "contradictionCount": 0,
+          "connectorStatuses": [...]
+        },
+        "attention": {
+          "score": 12,
+          "label": "watch",
+          "reasons": ["1 pending proposal", "stale brain"]
+        },
+        "movementLabel": "steady",
+        "quickLinks": {
+          "dashboardPath": "/projects/uuid/dashboard",
+          "brainPath": "/projects/uuid/brain",
+          "documentsPath": "/projects/uuid/docs",
+          "docViewerPath": "/projects/uuid/docs/uuid",
+          "docViewerState": { "pageContext": "doc_viewer", "selectedRefType": "document", "selectedRefId": "uuid" },
+          "brainViewerState": { "pageContext": "brain_overview", "selectedRefType": "dashboard_scope", "selectedRefId": "uuid" }
+        }
+      }
+    ],
+    "quickLinks": {
+      "projects": [
+        {
+          "projectId": "uuid",
+          "name": "Client Portal v2",
+          "dashboardPath": "/projects/uuid/dashboard",
+          "brainPath": "/projects/uuid/brain",
+          "documentsPath": "/projects/uuid/docs"
+        }
+      ]
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Brain `freshnessState` values:** `"current"` | `"processing"` | `"stale"` | `"blocked"`
+
+- `"current"` — brain accepted after (or at the same time as) the latest accepted change (within 14-day window)
+- `"stale"` — latest accepted change is newer than brain acceptance, or brain is more than 14 days old
+- `"processing"` — a rebuild is in progress
+- `"blocked"` — no documents processed yet
+
+**Frontend integration notes:**
+- Snapshot is cached for 5 minutes. Use `forceRefresh=true` only after significant actions (accept proposal, upload doc).
+- Use `attention.label` to triage which projects to show first.
+- `quickLinks.docViewerState` can be used directly to initialise a Socrates session when navigating to a project.
+
+**Related surfaces:** `dashboard_general`
+
+---
+
+#### `GET /v1/projects/:projectId/dashboard`
+
+**Purpose:** Get the project-specific dashboard.
+
+**Auth:** Bearer token, project member (manager or dev)
+
+**Path params:** `projectId` (UUID)
+
+**Query params:** `forceRefresh?` (boolean, default `false`)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "scope": "project",
+    "computedAt": "2026-04-21T12:00:00.000Z",
+    "project": {
+      "id": "uuid",
+      "orgId": "uuid",
+      "name": "Client Portal v2",
+      "slug": "client-portal-v2",
+      "status": "active",
+      "description": "...",
+      "previewUrl": null,
+      "memberCount": 5,
+      "documentCount": 3
+    },
+    "teamSummary": {
+      "headcount": 5,
+      "roleBreakdown": { "manager": 1, "dev": 4 },
+      "members": [
+        {
+          "membershipId": "uuid",
+          "userId": "uuid",
+          "displayName": "Alice",
+          "projectRole": "manager",
+          "roleInProject": "Product Manager",
+          "allocationPercent": 100,
+          "weeklyCapacityHours": 40,
+          "workloadLabel": "normal"
+        }
+      ],
+      "workload": {
+        "label": "healthy",
+        "overloadedCount": 0,
+        "watchCount": 0,
+        "unknownCount": 1
+      }
+    },
+    "documents": {
+      "totalCount": 3,
+      "readinessState": "ready",
+      "counts": {
+        "pending": 0,
+        "processing": 0,
+        "ready": 3,
+        "partial": 0,
+        "failed": 0
+      },
+      "latestProcessedAt": "2026-04-21T10:00:00.000Z",
+      "documents": [
+        {
+          "documentId": "uuid",
+          "title": "Client Portal PRD",
+          "currentVersionId": "uuid",
+          "status": "ready",
+          "processedAt": "2026-04-21T10:00:00.000Z"
+        }
+      ]
+    },
+    "brain": {
+      "freshnessState": "current",
+      "latestVersionId": "uuid",
+      "latestVersionNumber": 3,
+      "acceptedAt": "2026-04-21T12:00:00.000Z",
+      "latestAcceptedChangeAt": "2026-04-21T11:00:00.000Z",
+      "latestAcceptedDecisionAt": null
+    },
+    "changes": {
+      "pendingCount": 1,
+      "acceptedRecentCount": 2,
+      "latestAcceptedAt": "2026-04-21T11:00:00.000Z",
+      "pendingSummaries": [
+        { "proposalId": "uuid", "title": "Add SSO requirement", "summary": "..." }
+      ],
+      "recentAccepted": [
+        { "proposalId": "uuid", "title": "Add SSO requirement", "summary": "...", "acceptedAt": "2026-04-21T11:00:00.000Z" }
+      ]
+    },
+    "decisions": {
+      "openCount": 0,
+      "latestAcceptedAt": null,
+      "openItems": []
+    },
+    "communication": {
+      "connectedProviders": ["slack"],
+      "providerCount": 1,
+      "lastSyncedAt": "2026-04-21T11:00:00.000Z",
+      "insightCount": 5,
+      "needsReviewCount": 2,
+      "blockerCount": 0,
+      "contradictionCount": 0,
+      "connectorStatuses": [
+        {
+          "connectorId": "uuid",
+          "provider": "slack",
+          "status": "connected",
+          "lastSyncedAt": "2026-04-21T11:00:00.000Z",
+          "lastError": null
+        }
+      ]
+    },
+    "attention": {
+      "score": 8,
+      "label": "watch",
+      "reasons": ["1 pending proposal"]
+    },
+    "quickLinks": {
+      "dashboardPath": "/projects/uuid/dashboard",
+      "brainPath": "/projects/uuid/brain",
+      "documentsPath": "/projects/uuid/docs",
+      "docViewerPath": "/projects/uuid/docs/uuid",
+      "docViewerState": null,
+      "brainViewerState": { "pageContext": "brain_overview", "selectedRefType": "dashboard_scope", "selectedRefId": "uuid" }
+    },
+    "recentActivity": {
+      "latestAcceptedChangeAt": "2026-04-21T11:00:00.000Z",
+      "latestDecisionAt": null,
+      "latestDocumentProcessedAt": "2026-04-21T10:00:00.000Z"
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Related surfaces:** `dashboard_project`
+
+---
+
+#### `GET /v1/projects/:projectId/team-summary`
+
+**Purpose:** Get just the team composition summary (headcount, role breakdown, workload).
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Response:** `teamSummary` object (same shape as in project dashboard).
+
+---
+
+#### `POST /v1/projects/:projectId/dashboard/refresh`
+
+**Purpose:** Force-invalidate and rebuild the project dashboard snapshot.
+
+**Auth:** Bearer token, **manager only**
+
+**Path params:** `projectId` (UUID)
+
+**Request body:** None
+
+**Response:**
+
+```json
+{
+  "data": { "refreshed": true, "computedAt": "2026-04-21T12:05:00.000Z" },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this sparingly — prefer `forceRefresh=true` on the GET route.
+- Useful after bulk imports, connector sync, or proposal acceptance.
+
+---
+
+### 4.9 Communication Connectors
+
+---
+
+#### `GET /v1/projects/:projectId/connectors`
+
+**Purpose:** List all communication connectors for a project.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `provider` | enum | Optional. Filter by provider |
+| `status` | enum | Optional. Filter by status |
+
+**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"`
+
+**Status enum:** `"pending_auth"` | `"connected"` | `"syncing"` | `"error"` | `"revoked"`
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "projectId": "uuid",
+      "provider": "slack",
+      "status": "connected",
+      "accountLabel": "Acme Slack workspace",
+      "lastSyncedAt": "2026-04-21T11:00:00.000Z",
+      "lastError": null,
+      "config": {}
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+#### `GET /v1/projects/:projectId/connectors/:connectorId`
+
+**Purpose:** Get a single connector's details.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `connectorId` (UUID)
+
+---
+
+#### `PATCH /v1/projects/:projectId/connectors/:connectorId`
+
+**Purpose:** Update connector label or config.
+
+**Auth:** Bearer token, project member
+
+**Request body:**
+
+```json
+{
+  "accountLabel": "Updated label",
+  "config": { "includeBotMessages": false }
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `accountLabel` | string (1–200 chars) | Optional |
+| `config` | Record<string, unknown> | Optional. Provider-specific config |
+
+**Response:** Updated connector object.
+
+---
+
+#### `POST /v1/projects/:projectId/connectors/:provider/connect`
+
+**Purpose:** Initiate OAuth connection for a provider. Returns an OAuth URL to redirect the user to.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `provider` (provider enum value)
+
+**Request body:** None
+
+**Response:**
+
+```json
+{
+  "data": {
+    "oauthUrl": "https://slack.com/oauth/v2/authorize?client_id=...&state=...",
+    "connectorId": "uuid"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Redirect the browser to `oauthUrl` after receiving this response.
+- The OAuth callback (`/v1/oauth/slack/callback` etc.) will be called by the provider after authorization.
+- Store `connectorId` to poll status after the OAuth flow completes.
+- After redirect completes, poll `GET .../connectors/:connectorId` until `status === "connected"`.
+
+**Providers and their OAuth callback routes:**
+
+| Provider | Callback route |
+|---|---|
+| `slack` | `GET /v1/oauth/slack/callback` |
+| `gmail` | `GET /v1/oauth/google/callback` |
+| `outlook` | `GET /v1/oauth/microsoft/callback` |
+| `microsoft_teams` | `GET /v1/oauth/microsoft/callback` |
+
+`whatsapp_business` and `manual_import` do not use OAuth.
+
+---
+
+#### `POST /v1/projects/:projectId/connectors/:connectorId/sync`
+
+**Purpose:** Trigger a manual sync for a connector.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `connectorId` (UUID)
+
+**Request body:**
+
+```json
+{
+  "syncType": "manual"
+}
+```
+
+**`syncType` enum:** `"manual"` | `"webhook"` | `"backfill"` | `"incremental"` — defaults to `"manual"`
+
+**Response:**
+
+```json
+{
+  "data": {
+    "syncRunId": "uuid",
+    "status": "queued"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Sync is async. Poll `GET .../connectors/:connectorId/sync-runs` to watch progress.
+
+---
+
+#### `POST /v1/projects/:projectId/connectors/:connectorId/revoke`
+
+**Purpose:** Revoke a connector — disconnects the OAuth token and marks it revoked.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `connectorId` (UUID)
+
+**Request body:** None
+
+**Response:** Updated connector with `status: "revoked"`.
+
+---
+
+#### `GET /v1/projects/:projectId/connectors/:connectorId/sync-runs`
+
+**Purpose:** Get sync run history for a connector.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `connectorId` (UUID)
+
+**Query params:**
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `limit` | integer | 25 | 100 |
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "connectorId": "uuid",
+      "syncType": "backfill",
+      "status": "completed",
+      "startedAt": "2026-04-21T11:00:00.000Z",
+      "completedAt": "2026-04-21T11:05:00.000Z",
+      "messageCount": 142,
+      "errorMessage": null
+    }
+  ],
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+### 4.10 Communication Evidence and Intelligence
+
+---
+
+#### `POST /v1/projects/:projectId/communications/import`
+
+**Purpose:** Manually import a normalized thread and messages from any external source.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Request body:**
+
+```json
+{
+  "accountLabel": "Client call notes",
+  "thread": {
+    "providerThreadId": "call-2026-04-20",
+    "subject": "Weekly sync — April 20",
+    "participants": [
+      { "label": "Alice", "externalRef": "alice@acme.com", "email": "alice@acme.com" },
+      { "label": "Bob (Client)", "externalRef": null, "email": "bob@client.com" }
+    ],
+    "startedAt": "2026-04-20T09:00:00.000Z",
+    "threadUrl": "https://meet.google.com/xyz",
+    "rawMetadata": {}
+  },
+  "messages": [
+    {
+      "providerMessageId": "msg-001",
+      "senderLabel": "Alice",
+      "senderExternalRef": "alice@acme.com",
+      "senderEmail": "alice@acme.com",
+      "sentAt": "2026-04-20T09:05:00.000Z",
+      "bodyText": "Bob confirmed SSO via SAML 2.0 is required for the portal.",
+      "bodyHtml": null,
+      "messageType": "user",
+      "providerPermalink": null,
+      "replyToProviderMessageId": null,
+      "rawMetadata": {},
+      "attachments": []
+    }
+  ]
+}
+```
+
+**`messageType` enum:** `"user"` | `"system"` | `"bot"` | `"file_share"` | `"note"` | `"other"`
+
+**Attachment shape:**
+
+```json
+{
+  "providerAttachmentId": "att-001",
+  "filename": "spec.pdf",
+  "mimeType": "application/pdf",
+  "fileSize": 204800,
+  "providerUrl": "https://...",
+  "rawMetadata": {}
+}
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "threadId": "uuid",
+    "messageCount": 1,
+    "connectorId": "uuid"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this for paste-in call notes, meeting transcripts, or any communication not from a connected provider.
+- After import, the indexing and classification jobs run automatically.
+- Upserts by `providerThreadId` and `providerMessageId` — safe to call multiple times with the same IDs (idempotent).
+
+---
+
+#### `GET /v1/projects/:projectId/communications/timeline`
+
+**Purpose:** Get a chronological timeline of communication threads/messages with insight filtering.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `provider` | enum | Filter by provider |
+| `insightType` | enum | Filter threads/messages containing this insight type |
+| `hasChangeProposal` | `"true"` / `"false"` | Filter to items with linked proposals |
+| `hasOpenDecision` | `"true"` / `"false"` | Filter to items with open decisions |
+| `hasBlocker` | `"true"` / `"false"` | Filter to items with blocker insights |
+| `dateFrom` | ISO-8601 datetime | Start of date range |
+| `dateTo` | ISO-8601 datetime | End of date range |
+| `search` | string (trimmed, min 1) | Full-text search in message bodies |
+| `cursor` | string | Cursor for pagination |
+| `limit` | integer (1–100) | Default 25 |
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "threadId": "uuid",
+      "subject": "Weekly sync — April 20",
+      "provider": "manual_import",
+      "participantCount": 2,
+      "messageCount": 5,
+      "lastMessageAt": "2026-04-20T10:00:00.000Z",
+      "insightSummary": {
+        "hasBlocker": false,
+        "hasRequirementChange": true,
+        "hasDecision": false,
+        "proposalCount": 1
+      }
+    }
+  ],
+  "meta": {
+    "hasMore": false,
+    "nextCursor": null
+  },
+  "error": null
+}
+```
+
+**Related surfaces:** `communication timeline`
+
+---
+
+#### `GET /v1/projects/:projectId/threads`
+
+**Purpose:** List communication threads with optional filtering.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `provider` | enum | Filter by provider |
+| `updatedSince` | ISO-8601 datetime | Only threads updated after this time |
+| `search` | string (trimmed, min 1) | Search thread subject/participants |
+| `cursor` | string | Cursor for pagination |
+| `limit` | integer (1–100) | Default 25 |
+
+**Response:** Paginated list of thread summaries with `meta.hasMore` and `meta.nextCursor`.
+
+---
+
+#### `GET /v1/projects/:projectId/threads/:threadId`
+
+**Purpose:** Get a single thread with all its messages.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `threadId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "provider": "slack",
+    "subject": "Weekly sync",
+    "participants": [...],
+    "startedAt": "2026-04-20T09:00:00.000Z",
+    "lastMessageAt": "2026-04-20T10:00:00.000Z",
+    "messages": [
+      {
+        "id": "uuid",
+        "senderLabel": "Alice",
+        "sentAt": "2026-04-20T09:05:00.000Z",
+        "bodyText": "Bob confirmed SSO is required.",
+        "messageType": "user",
+        "isDeletedByProvider": false,
+        "attachments": [],
+        "insights": [
+          {
+            "insightId": "uuid",
+            "insightType": "requirement_change",
+            "status": "converted_to_proposal",
+            "confidence": 0.9,
+            "generatedProposalId": "uuid"
+          }
+        ]
+      }
+    ]
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
+#### `GET /v1/projects/:projectId/messages/:messageId`
+
+**Purpose:** Get a single message with its insights and attachment metadata.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `messageId` (UUID)
+
+**Response:** Single message object (same shape as messages inside thread detail).
+
+---
+
+#### `GET /v1/projects/:projectId/message-insights`
+
+**Purpose:** List message insights with filtering — use this to build the review queue.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Query params:**
+
+| Param | Type | Notes |
+|---|---|---|
+| `status` | enum | Filter by insight status |
+| `insightType` | enum | Filter by insight type |
+| `threadId` | UUID | Filter to insights from a specific thread |
+| `messageId` | UUID | Filter to insights on a specific message |
+| `provider` | enum | Filter by message provider |
+| `minConfidence` | float (0–1) | Minimum confidence threshold |
+| `hasProposal` | `"true"` / `"false"` | Filter to insights with/without linked proposals |
+| `cursor` | string | Cursor for pagination |
+| `limit` | integer (1–100) | Default 25 |
+
+**`insightType` enum:** `"info"` | `"clarification"` | `"decision"` | `"requirement_change"` | `"contradiction"` | `"blocker"` | `"action_needed"` | `"risk"` | `"approval"`
+
+**`status` enum:** `"detected"` | `"ignored"` | `"converted_to_proposal"` | `"converted_to_decision"` | `"superseded"`
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "messageId": "uuid",
+      "threadId": "uuid",
+      "projectId": "uuid",
+      "insightType": "requirement_change",
+      "status": "detected",
+      "confidence": 0.88,
+      "summary": "Client confirmed SSO via SAML 2.0 is required.",
+      "affectedRefsJson": {
+        "documentSectionIds": ["uuid"],
+        "brainNodeIds": ["uuid"]
+      },
+      "shouldCreateProposal": true,
+      "generatedProposalId": null,
+      "createdAt": "2026-04-21T12:00:00.000Z"
+    }
+  ],
+  "meta": {
+    "hasMore": false,
+    "nextCursor": null
+  },
+  "error": null
+}
+```
+
+**Related surfaces:** `review queue`
+
+---
+
+#### `GET /v1/projects/:projectId/message-insights/:insightId`
+
+**Purpose:** Get a single insight's full detail.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `insightId` (UUID)
+
+---
+
+#### `POST /v1/projects/:projectId/message-insights/:insightId/ignore`
+
+**Purpose:** Mark an insight as ignored (won't appear in review queue).
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `insightId` (UUID)
+
+**Request body:** None
+
+**Response:** Updated insight with `status: "ignored"`.
+
+---
+
+#### `POST /v1/projects/:projectId/message-insights/:insightId/create-proposal`
+
+**Purpose:** Manually trigger proposal generation from an insight.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `insightId` (UUID)
+
+**Request body:** None
+
+**Response:**
+
+```json
+{
+  "data": {
+    "proposalId": "uuid",
+    "status": "needs_review"
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Frontend integration notes:**
+- Use this in the review queue when a manager wants to escalate an insight to a formal proposal.
+- After calling, navigate to the change proposals list or show the proposal inline.
+
+---
+
+#### `GET /v1/projects/:projectId/communication-review`
+
+**Purpose:** Get the communication review queue — all detected insights needing manager attention.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID)
+
+**Response:**
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "insightId": "uuid",
+        "insightType": "requirement_change",
+        "confidence": 0.88,
+        "summary": "Client confirmed SSO via SAML 2.0 is required.",
+        "messageId": "uuid",
+        "threadId": "uuid",
+        "provider": "slack",
+        "sentAt": "2026-04-20T09:05:00.000Z",
+        "senderLabel": "Alice",
+        "affectedSectionLabels": ["§ 2.1 Authentication Requirements"],
+        "proposalId": null
+      }
+    ],
+    "counts": {
+      "total": 3,
+      "requirementChanges": 1,
+      "blockers": 1,
+      "decisions": 1
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+**Related surfaces:** `review queue`
+
+---
+
+#### `POST /v1/projects/:projectId/messages/:messageId/classify`
+
+**Purpose:** Manually trigger insight classification for a message.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `messageId` (UUID)
+
+**Request body:** None
+
+**Response:** Classification result — insight object or `null` if no insight was generated.
+
+---
+
+#### `POST /v1/projects/:projectId/threads/:threadId/classify`
+
+**Purpose:** Manually trigger thread-level insight classification.
+
+**Auth:** Bearer token, project member
+
+**Path params:** `projectId` (UUID), `threadId` (UUID)
+
+**Request body:** None
+
+**Response:** Thread insight result.
+
+---
+
+### 4.11 OAuth Callbacks (public)
+
+These routes are called by OAuth providers after the user authorizes the connection. They are **public** (no auth header). The frontend should NOT call these directly — they are redirect targets.
+
+---
+
+#### `GET /v1/oauth/slack/callback`
+
+**Purpose:** Handle Slack OAuth callback, exchange code for token, store credentials, bootstrap connector, enqueue initial sync.
+
+**Auth:** Public (called by Slack)
+
+**Query params:** `code?`, `state?`, `error?` (set by Slack)
+
+---
+
+#### `GET /v1/oauth/google/callback`
+
+**Purpose:** Handle Gmail OAuth callback.
+
+**Auth:** Public (called by Google)
+
+**Query params:** Same as above (set by Google)
+
+---
+
+#### `GET /v1/oauth/microsoft/callback`
+
+**Purpose:** Handle both Outlook and Microsoft Teams OAuth callbacks (provider determined from signed state).
+
+**Auth:** Public (called by Microsoft)
+
+**Query params:** `code?`, `state?`, `error?`
+
+---
+
+### 4.12 Webhooks (public)
+
+These routes receive incoming events from communication providers. They are **public** but use provider-specific signature verification internally.
+
+Body size limit: **1 MB** for all webhook endpoints.
+
+---
+
+#### `POST /v1/webhooks/slack`
+
+**Purpose:** Receive Slack event payloads (signature verified via `X-Slack-Signature` header).
+
+---
+
+#### `POST /v1/webhooks/outlook`
+
+**Purpose:** Receive Outlook subscription notifications.
+
+**Query params:** `validationToken?` (used during subscription validation)
+
+---
+
+#### `POST /v1/webhooks/teams`
+
+**Purpose:** Receive Microsoft Teams event notifications.
+
+**Query params:** `validationToken?`
+
+---
+
+#### `GET /v1/webhooks/whatsapp-business`
+
+**Purpose:** Respond to Meta's webhook challenge during WhatsApp Business webhook registration.
+
+**Query params:** `hub.mode?`, `hub.verify_token?`, `hub.challenge?`
+
+---
+
+#### `POST /v1/webhooks/whatsapp-business`
+
+**Purpose:** Receive WhatsApp Business inbound messages (signature verified via `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured).
+
+---
+
+## 5. SSE / Streaming Contract
+
+### Route
+
+```
+POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream
+```
+
+### Request
+
+```json
+{
+  "content": "What are the authentication requirements?"
+}
+```
+
+`Content-Type: application/json`, max 8000 chars.
+
+### Response headers
+
+```
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: keep-alive
+```
+
+### Event stream format
+
+Each event follows the standard SSE format:
+
+```
+event: <event-name>
+data: <JSON payload>
+
+```
+
+(Note the blank line between events.)
+
+### Event types
+
+#### `message_created`
+
+Emitted immediately when the message record is created in the database.
+
+```
+event: message_created
+data: {"messageId":"uuid","sessionId":"uuid","role":"assistant","createdAt":"2026-04-21T12:01:00.000Z"}
+```
+
+#### `delta`
+
+Emitted for each text chunk as the model streams its response. Append these to the displayed text.
+
+```
+event: delta
+data: {"delta":"The system must support "}
+```
+
+```
+event: delta
+data: {"delta":"SSO via SAML 2.0."}
+```
+
+#### `done`
+
+Emitted once when streaming is complete. Contains the full persisted message with citations and open-targets.
+
+```
+event: done
+data: {
+  "messageId": "uuid",
+  "content": "The system must support SSO via SAML 2.0, as confirmed in [§ 2.1].",
+  "citations": [
+    {
+      "type": "document_section",
+      "refId": "uuid",
+      "label": "§ 2.1",
+      "pageNumber": 3,
+      "confidence": 0.95
+    }
+  ],
+  "openTargets": [
+    {
+      "targetType": "document_section",
+      "targetRef": {
+        "documentId": "uuid",
+        "documentVersionId": "uuid",
+        "anchorId": "auth-requirements",
+        "pageNumber": 3
+      }
+    }
+  ],
+  "suggestedPrompts": [
+    "Show accepted changes for this section.",
+    "Which brain nodes are linked to auth?"
+  ]
+}
+```
+
+#### `error`
+
+Emitted if the stream fails mid-generation.
+
+```
+event: error
+data: {"code":"internal_error","message":"Generation failed"}
+```
+
+### Frontend integration guide
+
+1. **Open the stream** with `fetch` using `method: "POST"`, `body: JSON.stringify({ content })`, and read `response.body` as a `ReadableStream`.
+2. **Parse SSE manually** — split on `\n\n`, extract `event:` and `data:` lines, parse `data` as JSON.
+3. **On `message_created`**: Show the assistant message bubble in a loading state.
+4. **On `delta`**: Append delta text to the message bubble. Render markdown incrementally.
+5. **On `done`**: Replace the streamed text with the final persisted content. Render `citations` as clickable footnote chips. Render `openTargets` as action buttons.
+6. **On `error`**: Show an error state in the message bubble.
+7. **Cancellation**: Close the `ReadableStream` reader to abort. The backend will detect the closed connection and stop generation.
+8. **Reconnect**: Do NOT auto-reconnect SSE. Each stream is a single message generation.
+
+### Citation rendering
+
+| `type` | What to show | How to navigate |
+|---|---|---|
+| `document_section` | `[§ 2.1]` chip | Open doc viewer at `anchorId` |
+| `document_chunk` | `[§ 2.1 ¶3]` chip | Open doc viewer with `chunkId` |
+| `message` | `[Alice, Apr 20]` chip | Open communication thread |
+| `brain_node` | `[Auth Module]` chip | Navigate to brain graph node |
+| `product_brain` | `[Product Brain v3]` chip | Open brain overview |
+| `change_proposal` | `[Proposal #42]` chip | Open change proposals list |
+| `decision_record` | `[Decision: SSO]` chip | Show decision detail |
+| `dashboard_snapshot` | `[Dashboard, Apr 21]` chip | Open dashboard |
+
+---
+
+## 6. Open-Target and Citation Contract
+
+Every Socrates answer (`done` SSE event and message history) may include `openTargets`. These tell the frontend where to navigate when a user clicks.
+
+### Open-target types
+
+#### `document_section`
+
+Navigate the Live Doc Viewer to the specified anchor.
+
+```json
+{
+  "targetType": "document_section",
+  "targetRef": {
+    "documentId": "uuid",
+    "documentVersionId": "uuid",
+    "anchorId": "auth-requirements",
+    "pageNumber": 3
+  }
+}
+```
+
+**Frontend action:** Route to `/projects/:projectId/docs/:documentId?anchorId=auth-requirements&versionId=...`
+
+#### `message`
+
+Navigate to a specific communication message.
+
+```json
+{
+  "targetType": "message",
+  "targetRef": {
+    "messageId": "uuid",
+    "threadId": "uuid"
+  }
+}
+```
+
+**Frontend action:** Open thread detail at `/projects/:projectId/threads/:threadId` and scroll to `messageId`.
+
+#### `thread`
+
+Navigate to a communication thread.
+
+```json
+{
+  "targetType": "thread",
+  "targetRef": {
+    "threadId": "uuid"
+  }
+}
+```
+
+#### `brain_node`
+
+Navigate to the Brain Graph and highlight the node.
+
+```json
+{
+  "targetType": "brain_node",
+  "targetRef": {
+    "nodeId": "uuid",
+    "artifactVersionId": "uuid"
+  }
+}
+```
+
+**Frontend action:** Route to brain graph, pan/select node `nodeId`. Pass `nodeId` as `selectedRefId` in Socrates context.
+
+#### `change_proposal`
+
+Navigate to a change proposal.
+
+```json
+{
+  "targetType": "change_proposal",
+  "targetRef": {
+    "proposalId": "uuid"
+  }
+}
+```
+
+#### `decision_record`
+
+Navigate to a decision record.
+
+```json
+{
+  "targetType": "decision_record",
+  "targetRef": {
+    "decisionId": "uuid"
+  }
+}
+```
+
+#### `dashboard_filter`
+
+Apply a filter on the current dashboard.
+
+```json
+{
+  "targetType": "dashboard_filter",
+  "targetRef": {
+    "filter": "status",
+    "value": "stale"
+  }
+}
+```
+
+**Frontend action:** Apply the named filter on the active dashboard surface.
+
+### Role restrictions
+
+- Internal message targets and change proposal targets must not be surfaced to client-role users.
+- In a future `client_view` Socrates mode, the backend will filter `openTargets` to only shared/client-safe targets.
+
+---
+
+## 7. Page-to-Endpoint Mapping
+
+### Dashboard — General (`/dashboard`)
+
+```
+GET  /v1/auth/me                                         (load user)
+GET  /v1/projects                                         (project list for nav)
+GET  /v1/dashboard/general?forceRefresh=false            (main data)
+POST /v1/projects/:projectId/socrates/sessions            (Socrates — pageContext: "dashboard_general")
+GET  /v1/projects/:projectId/socrates/sessions/:id/suggestions
+POST /v1/projects/:projectId/socrates/sessions/:id/messages/stream
+```
+
+### Dashboard — Project (`/projects/:projectId/dashboard`)
+
+```
+GET  /v1/projects/:projectId                              (project header)
+GET  /v1/projects/:projectId/dashboard?forceRefresh=false (main data)
+GET  /v1/projects/:projectId/team-summary                 (team panel)
+POST /v1/projects/:projectId/socrates/sessions            (Socrates — pageContext: "dashboard_project")
+GET  /v1/projects/:projectId/socrates/sessions/:id/suggestions
+POST /v1/projects/:projectId/socrates/sessions/:id/messages/stream
+PATCH /v1/projects/:projectId/socrates/sessions/:id/context  (on card select)
+```
+
+### Product Brain — Overview (`/projects/:projectId/brain`)
+
+```
+GET  /v1/projects/:projectId/brain/current               (main brain artifact)
+GET  /v1/projects/:projectId/brain/versions              (version history panel)
+GET  /v1/projects/:projectId/change-proposals            (pending changes panel)
+POST /v1/projects/:projectId/socrates/sessions            (Socrates — pageContext: "brain_overview")
+GET  /v1/projects/:projectId/socrates/sessions/:id/suggestions
+POST /v1/projects/:projectId/socrates/sessions/:id/messages/stream
+PATCH /v1/projects/:projectId/socrates/sessions/:id/context  (on change/decision select)
+POST /v1/projects/:projectId/brain/rebuild               (manager: trigger rebuild)
+POST /v1/projects/:projectId/change-proposals/:id/accept (manager: accept proposal)
+POST /v1/projects/:projectId/change-proposals/:id/reject (manager: reject proposal)
+```
+
+### Product Brain — Graph (`/projects/:projectId/brain/graph` or sub-panel)
+
+```
+GET  /v1/projects/:projectId/brain/graph/current         (graph nodes + edges)
+POST /v1/projects/:projectId/socrates/sessions            (Socrates — pageContext: "brain_graph")
+PATCH /v1/projects/:projectId/socrates/sessions/:id/context  (on node select: selectedRefType: "brain_node")
+GET  /v1/projects/:projectId/socrates/sessions/:id/suggestions
+POST /v1/projects/:projectId/socrates/sessions/:id/messages/stream
+```
+
+### Live Doc Viewer (`/projects/:projectId/docs/:documentId`)
+
+```
+GET  /v1/projects/:projectId/documents/:documentId        (document metadata)
+GET  /v1/projects/:projectId/documents/:documentId/view   (sections, markers, overlays)
+GET  /v1/projects/:projectId/documents/:documentId/view?anchorId=...  (jump to section)
+GET  /v1/projects/:projectId/documents/:documentId/search?q=...       (in-doc search)
+GET  /v1/projects/:projectId/documents/:documentId/anchors/:anchorId  (open-target resolution)
+GET  /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance  (source panel)
+POST /v1/projects/:projectId/socrates/sessions            (Socrates — pageContext: "doc_viewer")
+PATCH /v1/projects/:projectId/socrates/sessions/:id/context  (on section click)
+GET  /v1/projects/:projectId/socrates/sessions/:id/suggestions
+POST /v1/projects/:projectId/socrates/sessions/:id/messages/stream
+POST /v1/projects/:projectId/documents/:documentId/reprocess  (manager: fix failed parse)
+```
+
+### Communication Timeline
+
+```
+GET  /v1/projects/:projectId/communications/timeline      (timeline with filters)
+GET  /v1/projects/:projectId/threads                      (thread list)
+GET  /v1/projects/:projectId/threads/:threadId            (thread detail with messages)
+GET  /v1/projects/:projectId/messages/:messageId          (single message)
+POST /v1/projects/:projectId/communications/import        (manual import)
+GET  /v1/projects/:projectId/connectors                   (connector status panel)
+```
+
+### Communication Review Queue
+
+```
+GET  /v1/projects/:projectId/communication-review         (review queue)
+GET  /v1/projects/:projectId/message-insights             (insights list with filters)
+GET  /v1/projects/:projectId/message-insights/:insightId  (insight detail)
+POST /v1/projects/:projectId/message-insights/:insightId/ignore
+POST /v1/projects/:projectId/message-insights/:insightId/create-proposal
+POST /v1/projects/:projectId/messages/:messageId/classify (manual reclassify)
+POST /v1/projects/:projectId/threads/:threadId/classify   (manual thread classify)
+```
+
+### Connector Management
+
+```
+GET  /v1/projects/:projectId/connectors                   (list)
+GET  /v1/projects/:projectId/connectors/:connectorId      (detail)
+PATCH /v1/projects/:projectId/connectors/:connectorId     (update label/config)
+POST /v1/projects/:projectId/connectors/:provider/connect (start OAuth)
+POST /v1/projects/:projectId/connectors/:connectorId/sync (trigger sync)
+POST /v1/projects/:projectId/connectors/:connectorId/revoke
+GET  /v1/projects/:projectId/connectors/:connectorId/sync-runs
+```
+
+### Document Upload Panel
+
+```
+GET  /v1/projects/:projectId/documents                    (existing docs list)
+POST /v1/projects/:projectId/documents/upload             (upload file or paste)
+GET  /v1/projects/:projectId/documents/:documentId        (poll status)
+```
+
+### Client View (not yet live — deferred)
+
+> **Not implemented.** See [Section 10](#10-known-implementation-caveats).
+
+---
+
+## 8. Enum Reference
+
+### Document
+
+| Enum | Values |
+|---|---|
+| `kind` | `"prd"` \| `"srs"` \| `"meeting_note"` \| `"call_note"` \| `"reference"` \| `"internal_note"` \| `"other"` |
+| `visibility` | `"internal"` \| `"shared_with_client"` |
+| `status` | `"pending"` \| `"processing"` \| `"ready"` \| `"partial"` \| `"failed"` |
+
+### Brain
+
+| Enum | Values |
+|---|---|
+| `nodeType` | `"module"` \| `"flow"` \| `"constraint"` \| `"integration"` \| `"decision"` \| `"unknown"` \| `"source_cluster"` |
+| `nodeStatus` | `"active"` \| `"unresolved"` \| `"changed"` \| `"deprecated"` |
+| `nodePriority` | `"high"` \| `"medium"` \| `"low"` (nullable) |
+| `edgeType` | `"depends_on"` \| `"relates_to"` \| `"changed_by"` \| `"supported_by"` \| `"references"` |
+| `artifactStatus` | `"accepted"` \| `"superseded"` \| `"processing"` |
+| `freshnessState` | `"current"` \| `"processing"` \| `"stale"` \| `"blocked"` |
+
+### Change Proposals
+
+| Enum | Values |
+|---|---|
+| `proposalType` | `"requirement_change"` \| `"decision_change"` \| `"clarification"` \| `"contradiction_resolution"` |
+| `proposalStatus` | `"needs_review"` \| `"accepted"` \| `"rejected"` \| `"superseded"` |
+
+### Communication
+
+| Enum | Values |
+|---|---|
+| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` |
+| `connectorStatus` | `"pending_auth"` \| `"connected"` \| `"syncing"` \| `"error"` \| `"revoked"` |
+| `syncType` | `"manual"` \| `"webhook"` \| `"backfill"` \| `"incremental"` |
+| `syncStatus` | `"queued"` \| `"running"` \| `"completed"` \| `"partial"` \| `"failed"` |
+| `messageType` | `"user"` \| `"system"` \| `"bot"` \| `"file_share"` \| `"note"` \| `"other"` |
+| `insightType` | `"info"` \| `"clarification"` \| `"decision"` \| `"requirement_change"` \| `"contradiction"` \| `"blocker"` \| `"action_needed"` \| `"risk"` \| `"approval"` |
+| `insightStatus` | `"detected"` \| `"ignored"` \| `"converted_to_proposal"` \| `"converted_to_decision"` \| `"superseded"` |
+
+### Socrates
+
+| Enum | Values |
+|---|---|
+| `pageContext` | `"dashboard_general"` \| `"dashboard_project"` \| `"brain_overview"` \| `"brain_graph"` \| `"doc_viewer"` \| `"client_view"` |
+| `selectedRefType` | `"document"` \| `"document_section"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_scope"` |
+| `citationType` | `"document_section"` \| `"document_chunk"` \| `"message"` \| `"brain_node"` \| `"product_brain"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_snapshot"` |
+| `openTargetType` | `"document_section"` \| `"message"` \| `"thread"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_filter"` |
+
+### Auth / Roles
+
+| Enum | Values |
+|---|---|
+| `workspaceRoleDefault` | `"manager"` \| `"dev"` \| `"client"` |
+| `globalRole` | `"owner"` \| `"admin"` \| `"member"` |
+| `projectRole` | `"manager"` \| `"dev"` \| `"client"` |
+
+### Dashboard
+
+| Enum | Values |
+|---|---|
+| `workloadLabel` | `"normal"` \| `"watch"` \| `"overloaded"` \| `"unknown"` |
+| `attentionLabel` | `"healthy"` \| `"watch"` \| `"attention"` |
+| `documentReadinessState` | `"empty"` \| `"ready"` \| `"processing"` \| `"watch"` \| `"blocked"` |
+| `movementLabel` | `"fast"` \| `"steady"` \| `"slow"` |
+
+---
+
+## 9. Standard Response and Error Envelopes
+
+### Success
+
+```json
+{
+  "data": <payload>,
+  "meta": <pagination or null>,
+  "error": null
+}
+```
+
+### Error
+
+```json
+{
+  "data": null,
+  "meta": null,
+  "error": {
+    "code": "validation_error",
+    "message": "Validation error",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "email": ["Invalid email address"]
+      }
+    }
+  }
+}
+```
+
+### HTTP status codes used
+
+| Code | Meaning |
+|---|---|
+| 200 | Success |
+| 400 | Validation failure |
+| 401 | Auth required or invalid token |
+| 403 | Role/permission denied |
+| 404 | Resource not found |
+| 409 | Conflict (e.g., user already exists) |
+| 500 | Internal server error |
+
+### SSE response (Socrates stream only)
+
+Does NOT follow the envelope. See [Section 5](#5-sse--streaming-contract).
+
+### Webhooks
+
+Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for WhatsApp). Do not apply the standard envelope assumption.
+
+---
+
+## 10. Known Implementation Caveats
+
+### Routes documented in docs but NOT implemented in code
+
+| Route | Doc reference | Status |
+|---|---|---|
+| `PATCH /v1/projects/:projectId` | `ROLE_CAPABILITIES.md` | **Not implemented** |
+| `POST /v1/projects/:projectId/members` | `ROLE_CAPABILITIES.md` | **Not implemented** |
+| `PATCH /v1/projects/:projectId/members/:memberId` | `ROLE_CAPABILITIES.md` | **Not implemented** |
+| `/v1/client/:token/*` | `ROLE_CAPABILITIES.md`, `PAGES_AND_CONTEXT.md` | **Not implemented** — client-safe routes are fully deferred |
+
+### Communication provider readiness
+
+| Provider | Status | Notes |
+|---|---|---|
+| `manual_import` | Full | Fully live |
+| `slack` | Full | OAuth + sync + webhooks |
+| `gmail` | Polling only | Push/watch webhook delivery deferred |
+| `outlook` | Full | OAuth + sync + webhooks |
+| `microsoft_teams` | Full | OAuth + channel/reply sync + webhooks |
+| `whatsapp_business` | Inbound only | Readiness-gated via `WHATSAPP_READINESS_MODE` env var; outbound send/reply not implemented |
+
+### Deferred communication features
+
+- Gmail push/watch webhook ingestion
+- Outbound send/reply for any provider
+- WhatsApp media download (ephemeral URLs are not fetched)
+- Outlook/Teams subscription renewal lifecycle automation
+- Provider-side OAuth revoke (local revoke marks the connector but does not call the provider API)
+- Attachment extraction and OCR
+
+### Client-safe surface
+
+- No client routes (`/v1/client/:token/*`) are implemented.
+- `client_view` page context exists in the Socrates schema but full client-safe filtering is not enforced on all routes yet.
+- Do not ship client-facing features against the current API without understanding this gap.
+
+### Dashboard snapshot caching
+
+- Snapshots are cached for **5 minutes** (`SNAPSHOT_STALE_MS = 5 * 60 * 1000`).
+- Use `forceRefresh=true` only after significant events (proposal accept, document upload, connector sync).
+- The project dashboard snapshot is invalidated automatically after connector import, revoke, and proposal acceptance.
+
+### Brain freshness thresholds
+
+- Brain is considered **stale** if its `acceptedAt` is more than **14 days** ago, OR if the latest accepted change is newer than the brain's `acceptedAt`.
+- `freshnessState: "blocked"` means no documents have been processed successfully yet.
+
+### Change proposal validation
+
+- Creating a proposal requires **at least one** `affectedDocumentSectionIds`, **at least one** `affectedBrainNodeIds`, AND **at least one of** `communicationMessageIds` or `externalEvidenceRefs`.
+- Accepting a proposal requires the same provenance links to exist in the database — auto-generated proposals from the communication layer always satisfy this.
+
+### Async jobs
+
+All of the following are async and return immediately with a `"pending"` or `"queued"` status. Poll to confirm completion:
+
+| Action | What to poll |
+|---|---|
+| Document upload | `GET .../documents/:documentId` → `status: "ready"` |
+| Brain rebuild | `GET .../brain/current` → `status: "accepted"` |
+| Connector sync | `GET .../connectors/:connectorId/sync-runs` → `status: "completed"` |
+
+---
+
+## 11. Suggested Frontend Integration Order
+
+Build the frontend surfaces in this order to ensure you always have working dependencies before building consumers.
+
+### Phase 1 — Auth and navigation shell
+
+1. `POST /v1/auth/signup` — create the first user
+2. `POST /v1/auth/login` — get tokens
+3. `GET /v1/auth/me` — validate token, load user profile
+4. `POST /v1/auth/refresh` — wire up token refresh interceptor
+5. `GET /v1/projects` — populate project switcher
+6. `POST /v1/projects` — new project creation flow
+
+### Phase 2 — Project dashboard and team
+
+7. `GET /v1/projects/:projectId` — project header/meta
+8. `GET /v1/projects/:projectId/members` — team panel
+9. `GET /v1/projects/:projectId/dashboard` — project dashboard surface
+10. `GET /v1/dashboard/general` — org-wide overview (manager-gated)
+
+### Phase 3 — Document upload and viewer
+
+11. `POST /v1/projects/:projectId/documents/upload` — upload PRD/SRS
+12. `GET /v1/projects/:projectId/documents` — documents list
+13. `GET /v1/projects/:projectId/documents/:documentId` — poll parsing status
+14. `GET /v1/projects/:projectId/documents/:documentId/view` — Live Doc Viewer
+15. `GET .../search` — in-document search
+16. `GET .../anchors/:anchorId/provenance` — source evidence panel
+
+### Phase 4 — Product Brain
+
+17. `GET /v1/projects/:projectId/brain/current` — brain overview surface
+18. `GET /v1/projects/:projectId/brain/versions` — version history
+19. `GET /v1/projects/:projectId/brain/graph/current` — graph canvas
+20. `POST /v1/projects/:projectId/brain/rebuild` — manager rebuild action
+
+### Phase 5 — Change proposals
+
+21. `GET /v1/projects/:projectId/change-proposals` — proposal list/review queue
+22. `GET .../change-proposals/:proposalId` — proposal detail
+23. `POST .../change-proposals/:proposalId/accept` — accept (triggers brain version)
+24. `POST .../change-proposals/:proposalId/reject`
+25. `POST /v1/projects/:projectId/change-proposals` — manual proposal creation
+
+### Phase 6 — Socrates
+
+26. `POST /v1/projects/:projectId/socrates/sessions` — create session on page mount
+27. `PATCH .../sessions/:sessionId/context` — update on every navigation/selection
+28. `GET .../sessions/:sessionId/suggestions` — load suggestion chips
+29. `POST .../sessions/:sessionId/messages/stream` — SSE message streaming
+30. `GET .../sessions/:sessionId/messages` — load history on panel open
+
+### Phase 7 — Communication timeline and review
+
+31. `POST /v1/projects/:projectId/communications/import` — manual import
+32. `GET /v1/projects/:projectId/communications/timeline` — timeline view
+33. `GET /v1/projects/:projectId/threads` — thread list
+34. `GET /v1/projects/:projectId/threads/:threadId` — thread detail
+35. `GET /v1/projects/:projectId/message-insights` — insights review queue
+36. `POST .../message-insights/:insightId/ignore` — ignore action
+37. `POST .../message-insights/:insightId/create-proposal` — escalate to proposal
+38. `GET /v1/projects/:projectId/communication-review` — review queue summary
+
+### Phase 8 — Connector management
+
+39. `GET /v1/projects/:projectId/connectors` — connector status list
+40. `POST /v1/projects/:projectId/connectors/:provider/connect` — OAuth flow
+41. `POST .../connectors/:connectorId/sync` — manual sync
+42. `GET .../connectors/:connectorId/sync-runs` — sync run history
+43. `POST .../connectors/:connectorId/revoke`
+
+### Phase 9 — Client view (deferred)
+
+Not currently implemented. Do not build against it yet.
+
+---
+
+*Generated 2026-04-22 from actual source code in `src/modules/**/routes.ts`, `src/modules/**/schemas.ts`, `src/app/build-app.ts`, `src/app/auth.ts`, and supporting service types. Code is the authoritative source — not the docs.*
