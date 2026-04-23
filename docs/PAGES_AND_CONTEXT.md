@@ -103,7 +103,12 @@ Every Socrates session should be able to carry a context object like:
 
 ### `projectId`
 Current active project.
-Nullable only on org-wide/general dashboard if the session is intentionally org-scoped.
+
+Important current implementation note:
+
+- the Socrates route layer is currently mounted under `/v1/projects/:projectId/...`
+- that means the frontend must still provide a real accessible `projectId` even when `pageContext = dashboard_general`
+- org-wide dashboard behavior is therefore page-scoped but still session-backed by the active accessible project
 
 ### `pageContext`
 One of the canonical page enums.

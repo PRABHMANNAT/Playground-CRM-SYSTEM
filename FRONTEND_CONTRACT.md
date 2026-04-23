@@ -159,24 +159,25 @@ This table maps implemented backend surfaces to frontend pages.
 | Connector Management | connector routes + OAuth callbacks | implemented |
 | Client view | backend page context exists, client routes do not | partial / deferred |
 
-Recommended frontend route map:
+Current integrated frontend route map:
 
 | Suggested path | Backing data |
 |---|---|
-| `/login` | auth |
-| `/signup` | auth |
+| `/` | login/signup auth surface |
 | `/dashboard` | general dashboard |
 | `/projects/:projectId/dashboard` | project dashboard |
 | `/projects/:projectId/brain` | current brain |
-| `/projects/:projectId/brain/graph` | graph |
+| `/projects/:projectId/flow` | graph |
 | `/projects/:projectId/live-doc` | accepted live doc |
-| `/projects/:projectId/docs` | documents list |
-| `/projects/:projectId/docs/:documentId` | doc viewer |
-| `/projects/:projectId/communications` | timeline |
-| `/projects/:projectId/threads/:threadId` | thread detail |
-| `/projects/:projectId/messages/:messageId` | message detail |
-| `/projects/:projectId/communication-review` | review queue |
-| `/projects/:projectId/connectors` | connector management |
+| `/projects/:projectId/memory` | documents list |
+| `/projects/:projectId/docs/:documentId/view` | doc viewer |
+| `/projects/:projectId/requests` | current requests/review placeholder |
+| `/settings` | shell-mounted settings |
+
+Note:
+
+- the current frontend route layer does not yet expose dedicated pages for communication timeline, thread detail, message detail, communication review, or connector management
+- those backend surfaces exist and remain the next frontend integration slices
 
 ---
 
@@ -226,6 +227,16 @@ Recommended frontend behavior:
 | open doc viewer | `pageContext=doc_viewer`, `selectedRefType=document`, `selectedRefId=documentId`, `viewerState` set |
 | click doc section | `selectedRefType=document_section`, `selectedRefId=sectionId`, `viewerState.anchorId=...` |
 | open thread detail | keep current page context unless you want a dedicated doc-viewer/source-reading bias |
+
+Current frontend implementation detail:
+
+- session cache key is `${projectId}:${pageContext}`
+- `dashboard_general` still uses the active accessible `projectId` when creating the session because the current backend Socrates route layer is project-scoped
+- selection changes are patched from:
+  - project dashboard
+  - brain graph node selection
+  - live doc section focus
+  - document viewer section/anchor selection
 
 ---
 
@@ -859,6 +870,25 @@ Recommended API-client split:
 | `lib/api/communications.ts` | timeline, threads, messages, review, insights |
 | `lib/api/connectors.ts` | connectors, sync, revoke, OAuth start |
 | `lib/api/changeProposals.ts` | list/get/create/accept/reject |
+
+Current shell integration state:
+
+- auth bootstrap happens in `AuthProvider`
+- project bootstrap and active-project resolution happen in `AppShellProvider`
+- Socrates session reuse and patching happen in `SocratesProvider`
+- the shell mounts only after:
+  1. auth bootstrap resolves
+  2. `/v1/auth/me` succeeds
+  3. `/v1/projects` resolves
+
+Current shell bootstrap states:
+
+- `bootstrapping_auth`
+- `bootstrapping_projects`
+- `ready`
+- `no_projects`
+- `unauthenticated`
+- `fatal_error`
 
 ---
 
