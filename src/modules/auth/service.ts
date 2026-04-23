@@ -146,7 +146,15 @@ export class AuthService {
       throw new AppError(404, "User not found", "user_not_found");
     }
 
-    return user;
+    return {
+      id: user.id,
+      orgId: user.orgId,
+      email: user.email,
+      displayName: user.displayName,
+      globalRole: user.globalRole,
+      workspaceRoleDefault: user.workspaceRoleDefault,
+      createdAt: user.createdAt
+    };
   }
 
   private async issueTokens(user: JwtUser) {
