@@ -81,10 +81,11 @@ A user may have:
 
 ---
 
-## Project Ops capability summary
+## Project Ops capability summary (Features 7 + 8)
+
+### Feature 7 (manual-first ops)
 
 Manager:
-
 - full CRUD for project meetings/events
 - full CRUD for project deadlines
 - read/update project financial summary
@@ -92,14 +93,27 @@ Manager:
 - org-wide grouped calendar access
 
 Dev:
-
 - read-only project-scoped access for assigned projects
 - no mutation rights
 - no org-wide grouped calendar access
 
 Client:
-
 - no access to project meetings, deadlines, financial summary, subscriptions, or internal grouped calendar views
+
+### Feature 8 (automation + integrations)
+
+Manager:
+- full CRUD for recurring event series
+- initiate / sync / revoke calendar connections (Google Calendar, Outlook)
+- full CRUD for cost entries
+- read financial breakdowns, renewals, ops summary
+
+Dev:
+- read-only: recurring series list/detail, calendar connection list/detail, cost entry list/detail, financial breakdown, renewals, ops summary
+- no OAuth initiation, no cost entry mutations
+
+Client:
+- blocked from all Feature 8 routes (403 `project_ops_access_forbidden`)
 
 ---
 

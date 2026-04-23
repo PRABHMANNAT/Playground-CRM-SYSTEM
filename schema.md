@@ -2687,4 +2687,155 @@ Document routes use `page` + `pageSize`:
 
 ---
 
+## Feature 8 schema additions (migration 0013)
+
+### New enums
+
+```prisma
+enum EventRecurrenceFrequency { daily weekly monthly yearly }
+enum EventRecurrenceStatus { active paused ended }
+enum ProjectCalendarProvider { google_calendar outlook_calendar }
+enum CalendarConnectionStatus { pending_auth connected syncing error revoked }
+enum CalendarSyncType { manual backfill incremental }
+enum CalendarSyncStatus { queued running completed partial failed }
+enum CostEntryCategory { infrastructure software contractor tools cloud communication design misc }
+```
+
+### ProjectEvent extensions
+
+```prisma
+model ProjectEvent {
+  // ... existing fields ...
+  seriesId               String?  @map("series_id") @db.Uuid
+  isGeneratedOccurrence  Boolean  @default(false) @map("is_generated_occurrence")
+  externalCalendarRef    String?  @map("external_calendar_ref")
+  providerCalendarId     String?  @map("provider_calendar_id")
+  series                 ProjectEventSeries? @relation(fields: [seriesId], references: [id])
+  @@index([seriesId])
+}
+```
+
+### ProjectEventSeries
+
+```prisma
+model ProjectEventSeries {
+  id             String                   @id @default(uuid()) @db.Uuid
+  orgId          String                   @map("org_id") @db.Uuid
+  projectId      String                   @map("project_id") @db.Uuid
+  title          String
+  description    String?
+  eventType      ProjectEventType         @map("event_type")
+  timezone       String
+  isAllDay       Boolean                  @default(false) @map("is_all_day")
+  frequency      EventRecurrenceFrequency
+  interval       Int                      @default(1)
+  byWeekdayJson  Json?                    @map("by_weekday_json")
+  dayOfMonth     Int?                     @map("day_of_month")
+  startDate      DateTime                 @map("start_date") @db.Timestamptz(6)
+  endDate        DateTime?                @map("end_date") @db.Timestamptz(6)
+  maxOccurrences Int?                     @map("max_occurrences")
+  status         EventRecurrenceStatus    @default(active)
+  source         ProjectEventSource       @default(manual)
+  createdBy      String                   @map("created_by") @db.Uuid
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  org            Organization             @relation(...)
+  project        Project                  @relation(...)
+  occurrences    ProjectEvent[]
+  @@index([projectId, status])
+  @@index([orgId, startDate])
+  @@map("project_event_series")
+}
+```
+
+### ProjectCalendarConnection
+
+```prisma
+model ProjectCalendarConnection {
+  id               String                  @id @default(uuid()) @db.Uuid
+  orgId            String                  @map("org_id") @db.Uuid
+  projectId        String                  @map("project_id") @db.Uuid
+  provider         ProjectCalendarProvider
+  accountLabel     String                  @map("account_label")
+  status           CalendarConnectionStatus @default(pending_auth)
+  configJson       Json?                   @map("config_json")      // encrypted tokens + nonce
+  providerCursorJson Json?                 @map("provider_cursor_json")  // incremental sync cursor
+  lastSyncedAt     DateTime?               @map("last_synced_at") @db.Timestamptz(6)
+  lastError        String?                 @map("last_error")
+  createdBy        String                  @map("created_by") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  syncRuns         ProjectCalendarSyncRun[]
+  @@index([projectId, provider])
+  @@index([projectId, status])
+  @@map("project_calendar_connections")
+}
+```
+
+### ProjectCalendarSyncRun
+
+```prisma
+model ProjectCalendarSyncRun {
+  id              String               @id @default(uuid()) @db.Uuid
+  connectionId    String               @map("connection_id") @db.Uuid
+  orgId           String               @map("org_id") @db.Uuid
+  projectId       String               @map("project_id") @db.Uuid
+  provider        ProjectCalendarProvider
+  syncType        CalendarSyncType     @map("sync_type")
+  status          CalendarSyncStatus   @default(queued)
+  cursorBeforeJson Json?               @map("cursor_before_json")
+  cursorAfterJson Json?                @map("cursor_after_json")
+  summaryJson     Json?                @map("summary_json")
+  errorMessage    String?              @map("error_message")
+  startedAt       DateTime?            @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime?            @map("finished_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  connection      ProjectCalendarConnection @relation(...)
+  @@index([connectionId, createdAt(sort: Desc)])
+  @@index([projectId, status])
+  @@map("project_calendar_sync_runs")
+}
+```
+
+### ProjectCostEntry
+
+```prisma
+model ProjectCostEntry {
+  id          String            @id @default(uuid()) @db.Uuid
+  orgId       String            @map("org_id") @db.Uuid
+  projectId   String            @map("project_id") @db.Uuid
+  category    CostEntryCategory
+  title       String
+  description String?
+  amount      Decimal           @db.Decimal(12, 2)
+  currency    String            @db.Char(3)
+  occurredAt  DateTime          @map("occurred_at") @db.Timestamptz(6)
+  source      String            @default("manual")
+  createdBy   String            @map("created_by") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  org         Organization      @relation(...)
+  project     Project           @relation(...)
+  CHECK constraint: amount >= 0
+  @@index([projectId, occurredAt(sort: Desc)])
+  @@index([projectId, category, occurredAt(sort: Desc)])
+  @@index([orgId, occurredAt(sort: Desc)])
+  @@map("project_cost_entries")
+}
+```
+
+### Feature 8 role matrix additions
+
+| Resource | Manager | Dev | Client |
+|----------|---------|-----|--------|
+| Recurring series CRUD | ✓ | Read | ✗ |
+| Calendar connections (initiate/revoke) | ✓ | Read | ✗ |
+| Calendar sync trigger | ✓ | ✗ | ✗ |
+| Cost entries CRUD | ✓ | Read | ✗ |
+| Financial breakdown | ✓ | ✓ | ✗ |
+| Renewals | ✓ | ✓ | ✗ |
+| Ops summary | ✓ | ✓ | ✗ |
+
+---
+
 *End of schema.md — extracted from code, not docs.*

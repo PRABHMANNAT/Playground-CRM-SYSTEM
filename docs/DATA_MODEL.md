@@ -1248,3 +1248,64 @@ Supporting enums:
 - `SubscriptionStatus`
 
 These models are intentionally operational and secondary. They do not participate in Product Brain truth derivation directly, but they do feed dashboard snapshots and shell read models.
+
+---
+
+## 17. Feature 8 project-ops automation models
+
+Feature 8 adds seven new models and seven new enums on top of Feature 7.
+
+### New enums
+
+| Enum | Values |
+|------|--------|
+| `EventRecurrenceFrequency` | `daily`, `weekly`, `monthly`, `yearly` |
+| `EventRecurrenceStatus` | `active`, `paused`, `ended` |
+| `ProjectCalendarProvider` | `google_calendar`, `outlook_calendar` |
+| `CalendarConnectionStatus` | `pending_auth`, `connected`, `syncing`, `error`, `revoked` |
+| `CalendarSyncType` | `manual`, `backfill`, `incremental` |
+| `CalendarSyncStatus` | `queued`, `running`, `completed`, `partial`, `failed` |
+| `CostEntryCategory` | `infrastructure`, `software`, `contractor`, `tools`, `cloud`, `communication`, `design`, `misc` |
+
+### New models
+
+#### ProjectEventSeries
+Recurrence rule. Occurrence `ProjectEvent` rows are materialized from this.
+
+Key fields: `id`, `orgId`, `projectId`, `title`, `eventType`, `timezone`, `frequency`, `interval`, `byWeekdayJson` (Json), `dayOfMonth`, `startDate`, `endDate`, `maxOccurrences`, `status`, `source`, `createdBy`.
+
+Indexes: `(projectId, status)`, `(orgId, startDate)`.
+
+#### ProjectEvent extensions (added in F8 migration)
+- `seriesId UUID?` — link to `ProjectEventSeries`
+- `isGeneratedOccurrence boolean` — true for auto-materialized occurrences
+- `externalCalendarRef text?` — provider event ID for deduplication
+- `providerCalendarId text?` — provider calendar ID
+
+#### ProjectCalendarConnection
+OAuth connection to an external calendar provider per project.
+
+Key fields: `id`, `orgId`, `projectId`, `provider`, `accountLabel`, `status`, `configJson` (encrypted tokens + nonce), `providerCursorJson` (incremental sync cursor), `lastSyncedAt`, `lastError`, `createdBy`.
+
+Indexes: `(projectId, provider)`, `(projectId, status)`.
+
+#### ProjectCalendarSyncRun
+Immutable log of each sync attempt.
+
+Key fields: `id`, `connectionId`, `orgId`, `projectId`, `provider`, `syncType`, `status`, `cursorBeforeJson`, `cursorAfterJson`, `summaryJson`, `errorMessage`, `startedAt`, `finishedAt`.
+
+Index: `(connectionId, createdAt DESC)`.
+
+#### ProjectCostEntry
+Manual cost ledger entry.
+
+Key fields: `id`, `orgId`, `projectId`, `category`, `title`, `description`, `amount decimal(12,2)`, `currency char(3)`, `occurredAt`, `source`, `createdBy`.
+
+Indexes: `(projectId, occurredAt)`, `(projectId, category, occurredAt)`.
+
+### Design rules
+- `ProjectEventSeries` is the recurrence rule; `ProjectEvent` rows are concrete read-model occurrences
+- occurrence generation is bounded (90-day window, max 200/pass) and re-run on rule change
+- calendar imports normalize into `ProjectEvent` with `source=imported` and `externalCalendarRef` for idempotency
+- cost entries are a simple ledger; `spentAmount` in `ProjectFinancialSummary` tracks the manager-maintained figure; ops summary takes `max(spentAmount, ledgerTotal)` as the authoritative number
+- all F8 models are org/project scoped and feed dashboard snapshots via the same refresh hook used in F7

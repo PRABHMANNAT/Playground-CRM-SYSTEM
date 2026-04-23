@@ -298,9 +298,40 @@ Feature 7 includes:
 - `tests/project-ops.service.test.ts`
 
 ## 23. Known limitations / deferred items
-- no recurring event engine
-- no cost-entry ledger
-- no external calendar sync
-- no notifications/reminders
-- no client-visible project ops projection
-- no pagination-heavy event history surface beyond bounded list filters
+
+These items were intentionally deferred from Feature 7 and are addressed in **Feature 8**:
+
+- recurring event engine → **built in Feature 8** (`ProjectEventSeries`, `RecurringService`)
+- cost-entry ledger → **built in Feature 8** (`ProjectCostEntry`, `CostEntriesService`)
+- external calendar sync (Google Calendar, Outlook) → **built in Feature 8** (`ProjectCalendarConnection`, `CalendarConnectionsService`)
+- financial rollup breakdowns (monthly/category) → **built in Feature 8** (`RollupsService`)
+- renewal / due-soon ops signals → **built in Feature 8** (`getRenewals`, `getOpsSummary`)
+- ops summary endpoint → **built in Feature 8** (`/v1/projects/:projectId/ops-summary`)
+
+Still deferred (not in Feature 7 or Feature 8):
+- notifications/reminders
+- client-visible project ops projection
+- pagination-heavy event history surface beyond bounded list filters
+- write-back to external calendars (Feature 8 is read-only import)
+- attendee/RSVP management
+
+## 24. Feature 7 vs Feature 8 boundary
+
+| Capability | Feature 7 | Feature 8 |
+|-----------|-----------|-----------|
+| Manual meeting CRUD | ✅ | — |
+| Manual deadline CRUD | ✅ | — |
+| Financial summary read/update | ✅ | — |
+| Subscription CRUD | ✅ | — |
+| Grouped calendar read model | ✅ | — |
+| Dashboard integration (minimal) | ✅ | Extends |
+| Recurring event series | ❌ | ✅ |
+| Occurrence materialization | ❌ | ✅ |
+| Google Calendar sync | ❌ | ✅ |
+| Outlook Calendar sync | ❌ | ✅ |
+| Cost-entry ledger | ❌ | ✅ |
+| Monthly/category financial breakdown | ❌ | ✅ |
+| Renewal / due-soon signals | ❌ | ✅ |
+| Ops summary endpoint | ❌ | ✅ |
+
+See `feature8.md` for the full Feature 8 specification.

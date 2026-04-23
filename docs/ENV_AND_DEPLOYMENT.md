@@ -28,6 +28,8 @@ This file defines:
 
 Feature 7 does not add new required third-party infrastructure. Meetings, deadlines, financial summary, and subscriptions are stored in PostgreSQL and surfaced through existing API/worker/dashboard refresh infrastructure.
 
+Feature 8 adds two new optional external integrations (Google Calendar, Outlook Calendar). These require additional environment variables (see section on Feature 8 env vars below). The feature gracefully rejects connection attempts if the corresponding env vars are not configured.
+
 ---
 
 ## 2. Recommended stack
@@ -288,6 +290,17 @@ CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file
 CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
 CONNECTOR_SYNC_BATCH_SIZE=100
 CONNECTOR_SYNC_MAX_BACKFILL_DAYS=30
+
+# Feature 8: Calendar integrations (optional — leave blank to disable)
+GOOGLE_CALENDAR_CLIENT_ID=
+GOOGLE_CALENDAR_CLIENT_SECRET=
+# Redirect: APP_BASE_URL + /v1/oauth/google-calendar/callback
+
+OUTLOOK_CALENDAR_CLIENT_ID=
+OUTLOOK_CALENDAR_CLIENT_SECRET=
+# Redirect: APP_BASE_URL + /v1/oauth/outlook-calendar/callback
+
+OAUTH_STATE_SECRET=replace_with_32_plus_byte_random_secret
 
 RETRIEVAL_TOP_K=8
 RETRIEVAL_MIN_SCORE=0.2

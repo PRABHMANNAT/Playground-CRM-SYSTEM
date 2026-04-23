@@ -1537,7 +1537,7 @@ Recommended internal groups:
 - `/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
 - `/v1/projects/:projectId/socrates/sessions/:sessionId/messages`
 
-## 15.5 Project Ops depends on
+## 15.5 Project Ops (Feature 7) depends on
 - `/v1/calendar`
 - `/v1/projects/:projectId/meetings`
 - `/v1/projects/:projectId/meetings/:meetingId`
@@ -1547,7 +1547,7 @@ Recommended internal groups:
 - `/v1/projects/:projectId/subscriptions`
 - `/v1/projects/:projectId/subscriptions/:subscriptionId`
 
-Project Ops is manual-first. It supports dashboard-level operational awareness and does not expose accounting, calendar sync, or client-safe finance surfaces.
+Project Ops F7 is manual-first. See Feature 8 section below for automation and integrations.
 
 Validation/behavior rules:
 
@@ -1556,6 +1556,68 @@ Validation/behavior rules:
 - `PATCH` / `PUT` update payloads must contain at least one field
 - meeting end times must be after start times even on partial updates
 - project dashboard summaries include overdue open deadlines so missed critical dates remain visible
+
+## 15.6 Project Ops Automation + Integrations (Feature 8)
+
+Feature 8 extends Feature 7 with automation and external integrations.
+
+### Recurring event series
+- `GET    /v1/projects/:projectId/meeting-series` — list all series
+- `POST   /v1/projects/:projectId/meeting-series` — create series (manager)
+- `GET    /v1/projects/:projectId/meeting-series/:seriesId` — get series
+- `PATCH  /v1/projects/:projectId/meeting-series/:seriesId` — update series / pause / end (manager)
+- `DELETE /v1/projects/:projectId/meeting-series/:seriesId` — delete series, detach occurrences (manager)
+
+Series fields: `title`, `eventType`, `timezone`, `frequency` (daily/weekly/monthly/yearly), `interval` (≥1), `byWeekday` (array of day codes), `dayOfMonth`, `startDate`, `endDate`, `maxOccurrences`, `status` (active/paused/ended).
+
+Occurrences are materialized into `ProjectEvent` rows (90-day forward window, max 200 per pass). Updating recurrence rules prunes and re-materializes future generated occurrences.
+
+### Calendar connections (read-only import)
+- `GET    /v1/projects/:projectId/calendar-connections`
+- `GET    /v1/projects/:projectId/calendar-connections/:connectionId`
+- `POST   /v1/projects/:projectId/calendar-connections/:provider/connect` — initiate OAuth (manager)
+- `POST   /v1/projects/:projectId/calendar-connections/:connectionId/sync` — trigger manual sync (manager)
+- `POST   /v1/projects/:projectId/calendar-connections/:connectionId/revoke` — revoke (manager)
+- `GET    /v1/projects/:projectId/calendar-connections/:connectionId/sync-runs`
+- `GET    /v1/oauth/google-calendar/callback` — OAuth callback (no auth required; state is HMAC-signed)
+- `GET    /v1/oauth/outlook-calendar/callback` — OAuth callback
+
+Providers: `google_calendar`, `outlook_calendar`.
+Imported events are normalized into `ProjectEvent` rows with `source=imported` and `externalCalendarRef` for idempotency. No write-back. Sync uses provider cursors for incremental updates.
+
+### Cost entries
+- `GET    /v1/projects/:projectId/cost-entries?from=&to=&category=&limit=&cursor=`
+- `POST   /v1/projects/:projectId/cost-entries` (manager)
+- `GET    /v1/projects/:projectId/cost-entries/:entryId`
+- `PATCH  /v1/projects/:projectId/cost-entries/:entryId` (manager)
+- `DELETE /v1/projects/:projectId/cost-entries/:entryId` (manager)
+
+Categories: `infrastructure`, `software`, `contractor`, `tools`, `cloud`, `communication`, `design`, `misc`.
+Amount: non-negative decimal(12,2). Currency: 3-letter uppercase ISO. Cursor pagination via base64url-encoded `occurredAt`.
+
+### Financial breakdown
+- `GET    /v1/projects/:projectId/financials/breakdown?groupBy=month` — monthly buckets (`YYYY-MM`)
+- `GET    /v1/projects/:projectId/financials/breakdown?groupBy=category` — category buckets
+
+Response: `{ projectId, currency, groupBy, series: [{ bucket, amount }] }`
+
+### Renewals and ops summary
+- `GET    /v1/projects/:projectId/subscriptions/renewals?windowDays=30`
+
+Response: `{ subscriptionId, name, provider, renewsAt, daysUntilRenewal, cost, currency, billingType, status }`
+
+- `GET    /v1/projects/:projectId/ops-summary`
+
+Response: `{ projectId, upcomingRecurringMeetingsCount, upcomingImportedMeetingsCount, upcomingDeadlinesCount, urgentRenewalsCount, financials: { currency, budgetAmount, spentAmount, remainingAmount, ledgerTotal }, spendTrend: [{ bucket, amount }] }`
+
+### Feature 8 validation rules
+- series `interval` ≥ 1; `startDate` required; `endDate` must be after `startDate` if provided
+- occurrence generation bounded: 90-day window, max 200 per pass
+- OAuth state is HMAC-SHA256 signed, TTL 15 minutes, nonce verified with `crypto.timingSafeEqual`
+- calendar sync is idempotent: deduplication by `externalCalendarRef`
+- cost entry amount ≥ 0, ≤ 2 decimal places, currency must match `/^[A-Z]{3}$/`
+- client role blocked from all Feature 8 routes
+- manager required for all mutations; dev is read-only
 
 ---
 

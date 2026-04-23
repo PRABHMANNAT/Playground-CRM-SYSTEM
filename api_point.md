@@ -3330,4 +3330,109 @@ Rules:
 
 ---
 
-*Generated 2026-04-22 from actual source code in `src/modules/**/routes.ts`, `src/modules/**/schemas.ts`, `src/app/build-app.ts`, `src/app/auth.ts`, and supporting service types. Code is the authoritative source — not the docs.*
+## Feature 8: Project Ops Automation + Integrations
+
+Migration `0013`. Services: `RecurringService`, `CalendarConnectionsService`, `CostEntriesService`, `RollupsService`. All return `{ data, meta: null, error: null }`.
+
+### Recurring event series
+
+`GET /v1/projects/:projectId/meeting-series`
+→ `EventSeriesItem[]`
+
+`POST /v1/projects/:projectId/meeting-series`
+Body: `{ title, eventType, timezone, frequency, interval?, byWeekday?, dayOfMonth?, startDate, endDate?, maxOccurrences?, isAllDay?, description? }`
+→ `EventSeriesItem`
+
+`GET /v1/projects/:projectId/meeting-series/:seriesId`
+→ `EventSeriesItem`
+
+`PATCH /v1/projects/:projectId/meeting-series/:seriesId`
+Body: partial `EventSeriesItem` fields, at least one required
+→ `EventSeriesItem`
+
+`DELETE /v1/projects/:projectId/meeting-series/:seriesId`
+→ `{ ok: true }`
+
+`EventSeriesItem`: `{ id, projectId, title, description, eventType, timezone, isAllDay, frequency, interval, byWeekday, dayOfMonth, startDate, endDate, maxOccurrences, status, nextOccurrenceAt, source, createdAt, updatedAt }`
+
+### Calendar connections
+
+`GET /v1/projects/:projectId/calendar-connections`
+→ `CalendarConnectionItem[]`
+
+`GET /v1/projects/:projectId/calendar-connections/:connectionId`
+→ `CalendarConnectionItem`
+
+`POST /v1/projects/:projectId/calendar-connections/:provider/connect`
+provider: `google_calendar` | `outlook_calendar`
+→ `{ connectionId: string, authUrl: string }`
+
+`POST /v1/projects/:projectId/calendar-connections/:connectionId/sync`
+→ `{ syncRunId: string, status: "queued" }`
+
+`POST /v1/projects/:projectId/calendar-connections/:connectionId/revoke`
+→ `{ ok: true }`
+
+`GET /v1/projects/:projectId/calendar-connections/:connectionId/sync-runs`
+Query: `limit` (1–50, default 20)
+→ `CalendarSyncRunItem[]`
+
+`GET /v1/oauth/google-calendar/callback?code=&state=`
+→ redirect to `APP_BASE_URL/projects/:projectId/settings/calendar?connected=1`
+
+`GET /v1/oauth/outlook-calendar/callback?code=&state=`
+→ redirect to `APP_BASE_URL/projects/:projectId/settings/calendar?connected=1`
+
+`CalendarConnectionItem`: `{ id, projectId, provider, accountLabel, status, lastSyncedAt, lastError, createdAt }`
+`CalendarSyncRunItem`: `{ id, connectionId, provider, syncType, status, summaryJson, errorMessage, startedAt, finishedAt, createdAt }`
+
+### Cost entries
+
+`GET /v1/projects/:projectId/cost-entries`
+Query: `from` (ISO), `to` (ISO), `category`, `limit` (1–100), `cursor` (base64url)
+→ `{ items: CostEntryItem[], nextCursor: string | null }`
+
+`POST /v1/projects/:projectId/cost-entries`
+Body: `{ category, title, description?, amount, currency, occurredAt }`
+→ `CostEntryItem`
+
+`GET /v1/projects/:projectId/cost-entries/:entryId`
+→ `CostEntryItem`
+
+`PATCH /v1/projects/:projectId/cost-entries/:entryId`
+Body: partial, at least one field
+→ `CostEntryItem`
+
+`DELETE /v1/projects/:projectId/cost-entries/:entryId`
+→ `{ ok: true }`
+
+`CostEntryItem`: `{ id, projectId, category, title, description, amount, currency, occurredAt, source, createdAt, updatedAt }`
+
+### Financial breakdown
+
+`GET /v1/projects/:projectId/financials/breakdown?groupBy=month`
+`GET /v1/projects/:projectId/financials/breakdown?groupBy=category`
+→ `{ projectId, currency, groupBy, series: [{ bucket, amount }] }`
+Month buckets: `"YYYY-MM"`. Category buckets: category name string.
+
+### Renewals and ops summary
+
+`GET /v1/projects/:projectId/subscriptions/renewals?windowDays=30`
+→ `RenewalItem[]`
+`RenewalItem`: `{ subscriptionId, name, provider, renewsAt, daysUntilRenewal, cost, currency, billingType, status }`
+
+`GET /v1/projects/:projectId/ops-summary`
+→ `{ projectId, upcomingRecurringMeetingsCount, upcomingImportedMeetingsCount, upcomingDeadlinesCount, urgentRenewalsCount, financials: { currency, budgetAmount, spentAmount, remainingAmount, ledgerTotal }, spendTrend: [{ bucket, amount }] }`
+`spendTrend` covers last 6 months (YYYY-MM buckets). `spentAmount = max(financialSummary.spentAmount, ledgerTotal)`.
+
+### Feature 8 auth rules
+- manager: full CRUD, OAuth initiation
+- dev: read-only GET routes only
+- client: blocked (403 `project_ops_access_forbidden`)
+
+### Feature 8 error codes
+`project_ops_access_forbidden` (403), `manager_access_required` (403), `event_series_not_found` (404), `calendar_connection_not_found` (404), `cost_entry_not_found` (404), `cost_entry_invalid_amount` (400), `cost_entry_invalid_currency` (400), `cost_entry_invalid_category` (400), `oauth_state_invalid` (400), `calendar_provider_not_configured` (400)
+
+---
+
+*Generated 2026-04-23 from actual source code in `src/modules/**/routes.ts`, `src/modules/**/schemas.ts`, `src/app/build-app.ts`, `src/app/auth.ts`, and supporting service types. Code is the authoritative source — not the docs.*

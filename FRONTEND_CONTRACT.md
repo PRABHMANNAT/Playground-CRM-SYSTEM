@@ -1314,3 +1314,191 @@ Contract notes:
 - explicit date windows are bounded server-side
 - update routes reject empty payloads
 - project dashboard deadline summaries may include overdue open deadlines, not only future ones
+
+---
+
+## 20. Feature 8 Project Ops Automation frontend contract
+
+Feature 8 adds 21 new API routes. All return `{ data, meta: null, error: null }` envelope.
+
+### Recurring event series
+
+`GET /v1/projects/:projectId/meeting-series` → `EventSeriesItem[]`
+
+```typescript
+type EventSeriesItem = {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  eventType: string;
+  timezone: string;
+  isAllDay: boolean;
+  frequency: "daily" | "weekly" | "monthly" | "yearly";
+  interval: number;
+  byWeekday: string[] | null;        // ["MO","WE","FR"]
+  dayOfMonth: number | null;
+  startDate: string;                  // ISO datetime
+  endDate: string | null;
+  maxOccurrences: number | null;
+  status: "active" | "paused" | "ended";
+  nextOccurrenceAt: string | null;    // ISO datetime
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+};
+```
+
+`POST /v1/projects/:projectId/meeting-series` body:
+```typescript
+{ title, eventType, timezone, frequency, interval?, byWeekday?, dayOfMonth?,
+  startDate, endDate?, maxOccurrences?, isAllDay?, description? }
+```
+
+`PATCH /v1/projects/:projectId/meeting-series/:seriesId` — partial update, at least one field.
+`DELETE /v1/projects/:projectId/meeting-series/:seriesId` → `{ ok: true }`
+
+### Calendar connections
+
+`GET /v1/projects/:projectId/calendar-connections` → `CalendarConnectionItem[]`
+
+```typescript
+type CalendarConnectionItem = {
+  id: string;
+  projectId: string;
+  provider: "google_calendar" | "outlook_calendar";
+  accountLabel: string;
+  status: "pending_auth" | "connected" | "syncing" | "error" | "revoked";
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+};
+```
+
+`POST /v1/projects/:projectId/calendar-connections/:provider/connect`
+→ `{ connectionId, authUrl }` — redirect user to `authUrl` to complete OAuth.
+
+After OAuth callback, connection moves to `connected` and a backfill sync is enqueued automatically.
+
+`POST /v1/projects/:projectId/calendar-connections/:connectionId/sync` → `{ syncRunId, status: "queued" }`
+`POST /v1/projects/:projectId/calendar-connections/:connectionId/revoke` → `{ ok: true }`
+`GET /v1/projects/:projectId/calendar-connections/:connectionId/sync-runs` → `CalendarSyncRunItem[]`
+
+```typescript
+type CalendarSyncRunItem = {
+  id: string;
+  connectionId: string;
+  provider: string;
+  syncType: "manual" | "backfill" | "incremental";
+  status: "queued" | "running" | "completed" | "partial" | "failed";
+  summaryJson: { eventsImported: number; eventsUpdated: number } | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+};
+```
+
+### Cost entries
+
+`GET /v1/projects/:projectId/cost-entries` → `{ items: CostEntryItem[], nextCursor: string | null }`
+
+Query: `from`, `to`, `category`, `limit` (1–100, default 50), `cursor` (base64url).
+
+```typescript
+type CostEntryItem = {
+  id: string;
+  projectId: string;
+  category: "infrastructure" | "software" | "contractor" | "tools" |
+            "cloud" | "communication" | "design" | "misc";
+  title: string;
+  description: string | null;
+  amount: number;
+  currency: string;       // 3-letter ISO e.g. "USD"
+  occurredAt: string;     // ISO datetime
+  source: string;         // "manual"
+  createdAt: string;
+  updatedAt: string;
+};
+```
+
+`POST /v1/projects/:projectId/cost-entries` body:
+```typescript
+{ category, title, description?, amount, currency, occurredAt }
+```
+
+`PATCH /v1/projects/:projectId/cost-entries/:entryId` — partial, at least one field.
+`DELETE /v1/projects/:projectId/cost-entries/:entryId` → `{ ok: true }`
+
+### Financial breakdown
+
+`GET /v1/projects/:projectId/financials/breakdown?groupBy=month`
+`GET /v1/projects/:projectId/financials/breakdown?groupBy=category`
+
+```typescript
+type FinancialBreakdown = {
+  projectId: string;
+  currency: string;
+  groupBy: "month" | "category";
+  series: Array<{ bucket: string; amount: number }>;
+  // month buckets: "2026-01", "2026-02", ...
+  // category buckets: "cloud", "tools", ...
+};
+```
+
+### Renewals
+
+`GET /v1/projects/:projectId/subscriptions/renewals?windowDays=30`
+
+```typescript
+type RenewalItem = {
+  subscriptionId: string;
+  name: string;
+  provider: string | null;
+  renewsAt: string;               // ISO datetime
+  daysUntilRenewal: number;
+  cost: number;
+  currency: string;
+  billingType: string;
+  status: string;
+};
+```
+
+### Ops summary
+
+`GET /v1/projects/:projectId/ops-summary`
+
+```typescript
+type OpsSummary = {
+  projectId: string;
+  upcomingRecurringMeetingsCount: number;
+  upcomingImportedMeetingsCount: number;
+  upcomingDeadlinesCount: number;
+  urgentRenewalsCount: number;
+  financials: {
+    currency: string;
+    budgetAmount: number | null;
+    spentAmount: number;
+    remainingAmount: number | null;
+    ledgerTotal: number;
+  };
+  spendTrend: Array<{ bucket: string; amount: number }>;  // last 6 months YYYY-MM
+};
+```
+
+### Feature 8 auth rules
+- client role: blocked from all Feature 8 routes (403)
+- dev role: read-only (GET routes only)
+- manager role: full CRUD + OAuth initiation
+
+### Feature 8 error codes
+- `project_ops_access_forbidden` (403) — client attempted access
+- `manager_access_required` (403) — dev/client attempted mutation
+- `event_series_not_found` (404)
+- `calendar_connection_not_found` (404)
+- `cost_entry_not_found` (404)
+- `cost_entry_invalid_amount` (400)
+- `cost_entry_invalid_currency` (400)
+- `cost_entry_invalid_category` (400)
+- `oauth_state_invalid` (400) — HMAC signature mismatch or TTL expired
+- `calendar_provider_not_configured` (400) — env credentials missing
