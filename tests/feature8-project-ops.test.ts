@@ -388,6 +388,9 @@ describe("RollupsService", () => {
             status: "active"
           }
         ])
+      },
+      projectFinancialSummary: {
+        findUnique: vi.fn().mockResolvedValue({ currency: "USD" })
       }
     } as any;
 

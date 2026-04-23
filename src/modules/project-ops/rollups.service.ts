@@ -117,14 +117,22 @@ export class RollupsService {
     const now = new Date();
     const windowEnd = new Date(now.getTime() + Math.min(windowDays, 365) * 24 * 60 * 60 * 1000);
 
-    const subs = await this.prisma.projectSubscription.findMany({
-      where: {
-        projectId,
-        status: "active",
-        renewsAt: { gte: now, lte: windowEnd }
-      },
-      orderBy: [{ renewsAt: "asc" }]
-    });
+    const [subs, financialSummary] = await Promise.all([
+      this.prisma.projectSubscription.findMany({
+        where: {
+          projectId,
+          status: "active",
+          renewsAt: { gte: now, lte: windowEnd }
+        },
+        orderBy: [{ renewsAt: "asc" }]
+      }),
+      this.prisma.projectFinancialSummary.findUnique({
+        where: { projectId },
+        select: { currency: true }
+      })
+    ]);
+
+    const defaultCurrency = financialSummary?.currency ?? "USD";
 
     return subs.map((sub) => ({
       subscriptionId: sub.id,
@@ -133,7 +141,7 @@ export class RollupsService {
       renewsAt: sub.renewsAt!.toISOString(),
       daysUntilRenewal: Math.ceil((sub.renewsAt!.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)),
       cost: decimalToNumber(sub.cost) ?? 0,
-      currency: "USD",
+      currency: defaultCurrency,
       billingType: sub.billingType,
       status: sub.status
     }));

@@ -344,9 +344,12 @@ export class CalendarConnectionsService {
     syncType: CalendarSyncType;
     syncRunId?: string;
   }) {
-    const connection = await this.prisma.projectCalendarConnection.findUniqueOrThrow({
+    const connection = await this.prisma.projectCalendarConnection.findUnique({
       where: { id: payload.connectionId }
     });
+    if (!connection || connection.status === "revoked") {
+      throw new AppError(404, "Calendar connection not found or revoked", "calendar_connection_not_found");
+    }
 
     let syncRun = payload.syncRunId
       ? await this.prisma.projectCalendarSyncRun.findUniqueOrThrow({ where: { id: payload.syncRunId } })
@@ -704,7 +707,7 @@ export class CalendarConnectionsService {
     email?: string;
     expiresIn?: number;
   }> {
-    const redirectUri = `${this.env.APP_BASE_URL}/v1/oauth/microsoft-calendar/callback`;
+    const redirectUri = `${this.env.APP_BASE_URL}/v1/oauth/outlook-calendar/callback`;
     const tenantId = this.env.MICROSOFT_TENANT_ID ?? "common";
     const body = new URLSearchParams({
       code,
@@ -769,7 +772,7 @@ export class CalendarConnectionsService {
     }
 
     // Outlook
-    const redirectUri = `${this.env.APP_BASE_URL}/v1/oauth/microsoft-calendar/callback`;
+    const redirectUri = `${this.env.APP_BASE_URL}/v1/oauth/outlook-calendar/callback`;
     const tenantId = this.env.MICROSOFT_TENANT_ID ?? "common";
     const params = new URLSearchParams({
       client_id: this.env.MICROSOFT_CLIENT_ID!,

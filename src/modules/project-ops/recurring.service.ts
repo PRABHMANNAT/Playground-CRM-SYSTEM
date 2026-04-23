@@ -157,6 +157,21 @@ export class RecurringService {
     });
     if (!existing) throw new AppError(404, "Event series not found", "event_series_not_found");
 
+    // Validate rule fields using merged (existing + incoming) values
+    const mergedInterval = input.interval ?? existing.interval;
+    const mergedFrequency = input.frequency ?? existing.frequency;
+    const mergedTimezone = input.timezone ?? existing.timezone;
+    const mergedEndDate = input.endDate !== undefined ? input.endDate : existing.endDate?.toISOString() ?? null;
+    const mergedMaxOccurrences = input.maxOccurrences !== undefined ? input.maxOccurrences : existing.maxOccurrences;
+    this.validateSeriesInput({
+      interval: mergedInterval,
+      frequency: mergedFrequency,
+      timezone: mergedTimezone,
+      startDate: existing.startDate.toISOString(),
+      endDate: mergedEndDate,
+      maxOccurrences: mergedMaxOccurrences
+    });
+
     const project = await this.prisma.project.findUniqueOrThrow({
       where: { id: projectId },
       select: { orgId: true }
@@ -401,7 +416,7 @@ export class RecurringService {
         next.setUTCDate(next.getUTCDate() + interval);
         break;
       case "weekly":
-        next.setUTCDate(next.getUTCDate() + interval);
+        next.setUTCDate(next.getUTCDate() + interval * 7);
         break;
       case "monthly":
         next.setUTCMonth(next.getUTCMonth() + interval);

@@ -238,6 +238,22 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
+  // NOTE: /subscriptions/renewals must be registered BEFORE /subscriptions/:subscriptionId
+  // so Fastify doesn't route "renewals" as a subscriptionId parameter.
+  app.get(
+    "/projects/:projectId/subscriptions/renewals",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const query = renewalsQuerySchema.parse(request.query);
+      const data = await request.appContext.services.rollupsService.getRenewals(
+        params.projectId,
+        request.authUser!.userId,
+        query.windowDays
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
   app.get(
     "/projects/:projectId/subscriptions/:subscriptionId",
     authGuard(async (request) => {
@@ -552,20 +568,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
         params.projectId,
         request.authUser!.userId,
         query.groupBy
-      );
-      return { data, meta: null, error: null };
-    })
-  );
-
-  app.get(
-    "/projects/:projectId/subscriptions/renewals",
-    authGuard(async (request) => {
-      const params = projectParamsSchema.parse(request.params);
-      const query = renewalsQuerySchema.parse(request.query);
-      const data = await request.appContext.services.rollupsService.getRenewals(
-        params.projectId,
-        request.authUser!.userId,
-        query.windowDays
       );
       return { data, meta: null, error: null };
     })
