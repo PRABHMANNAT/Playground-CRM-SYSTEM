@@ -9,6 +9,7 @@ The current Orchestra is the product defined by the latest team design doc and t
 - **Socrates** (the page-aware AI copilot)
 - **Live Doc Viewer** (citation-first, click-to-source document and message navigation)
 - **Dashboard** (general + project-level, with team headcount and breakdown)
+- **Project Ops Extension** (manual-first meetings, deadlines, financial summary, subscriptions)
 
 This repository should be built around **those four user-facing surfaces** and the backend systems that make them trustworthy.
 

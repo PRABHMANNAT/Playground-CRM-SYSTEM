@@ -41,9 +41,11 @@ Not implemented:
 
 - client-facing dashboard surface
 - chart-heavy analytics
-- timesheets or calendar scheduling
+- timesheets or full calendar scheduling
 - finance/accounting reporting
 - workforce planning beyond simple allocation labels
+
+Feature 7 now adds a narrow manual-first project-ops layer. Dashboard may surface meetings, deadlines, financial summary, and subscriptions, but it must remain minimal and must not become a finance or calendar analytics product.
 
 ## 4. What Feature 4 is NOT
 Feature 4 is not:

@@ -1254,6 +1254,9 @@ Primary code sources:
 - `src/modules/socrates/service.ts`
 - `src/modules/documents/service.ts`
 - `src/modules/dashboard/service.ts`
+- `src/modules/project-ops/routes.ts`
+- `src/modules/project-ops/service.ts`
+- `src/modules/project-ops/schemas.ts`
 - `src/modules/changes/service.ts`
 - `src/modules/communications/timeline.service.ts`
 - `src/modules/client-view/client-view.routes.ts`
@@ -1274,7 +1277,33 @@ Primary docs cross-checked:
 - `feature4.md`
 - `feature5.md`
 - `feature6.md`
+- `feature7.md`
 - `communication_layer.md`
 - `docs/API_SPEC.md`
 - `docs/PAGES_AND_CONTEXT.md`
 - `docs/ROLE_CAPABILITIES.md`
+
+---
+
+## 19. Feature 7 dashboard integration notes
+
+Feature 7 extends dashboard-facing payloads with minimal operational slices:
+
+- general dashboard:
+  - `summary.meetings`
+  - `summary.deadlines`
+- project dashboard:
+  - `meetings`
+  - `deadlines`
+  - `financials`
+  - `subscriptions`
+
+Direct CRUD routes also exist for manager-facing internal tooling:
+
+- `/v1/projects/:projectId/meetings`
+- `/v1/projects/:projectId/deadlines`
+- `/v1/projects/:projectId/financials`
+- `/v1/projects/:projectId/subscriptions`
+- `/v1/calendar`
+
+These are internal only. Client routes must not surface meetings, internal deadlines, financial summary, or subscriptions.

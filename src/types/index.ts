@@ -18,6 +18,7 @@ import type { CommunicationsService } from "../modules/communications/communicat
 import type { SocratesService } from "../modules/socrates/service.js";
 import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
 import type { ClientViewService } from "../modules/client-view/client-view.service.js";
+import type { ProjectOpsService } from "../modules/project-ops/service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -30,6 +31,7 @@ export interface AppServices {
   dashboardService: DashboardService;
   liveDocService: LiveDocService;
   communicationsService: CommunicationsService;
+  projectOpsService: ProjectOpsService;
   clientSharesService: ClientSharesService;
   clientViewService: ClientViewService;
 }

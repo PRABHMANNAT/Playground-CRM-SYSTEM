@@ -1537,6 +1537,18 @@ Recommended internal groups:
 - `/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
 - `/v1/projects/:projectId/socrates/sessions/:sessionId/messages`
 
+## 15.5 Project Ops depends on
+- `/v1/calendar`
+- `/v1/projects/:projectId/meetings`
+- `/v1/projects/:projectId/meetings/:meetingId`
+- `/v1/projects/:projectId/deadlines`
+- `/v1/projects/:projectId/deadlines/:deadlineId`
+- `/v1/projects/:projectId/financials`
+- `/v1/projects/:projectId/subscriptions`
+- `/v1/projects/:projectId/subscriptions/:subscriptionId`
+
+Project Ops is manual-first. It supports dashboard-level operational awareness and does not expose accounting, calendar sync, or client-safe finance surfaces.
+
 ---
 
 ## 16. Final API rule

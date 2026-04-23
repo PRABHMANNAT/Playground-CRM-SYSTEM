@@ -10,6 +10,8 @@ The product should be understood in two layers:
 The visible product is intentionally small and minimal.  
 The backend capabilities under it are what make it trustworthy.
 
+Feature 7 extends the product with a small project-ops layer. It remains secondary to the core Product Brain / Viewer / Socrates / Communication system and is intentionally manual-first.
+
 ---
 
 # 1. Customer-visible feature set

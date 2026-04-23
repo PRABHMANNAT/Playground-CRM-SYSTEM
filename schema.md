@@ -79,6 +79,22 @@ model User {
 
 ---
 
+### Feature 7 note
+
+The runtime schema now also includes project-ops models and enums for:
+
+- `ProjectEvent`
+- `ProjectDeadline`
+- `ProjectFinancialSummary`
+- `ProjectSubscription`
+- `ProjectEventType`
+- `ProjectEventSource`
+- `DeadlineStatus`
+- `BillingType`
+- `SubscriptionStatus`
+
+These power dashboard-adjacent operational reads only. They are intentionally not part of the Product Brain truth artifact chain.
+
 ### RefreshToken
 
 ```prisma

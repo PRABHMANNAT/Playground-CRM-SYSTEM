@@ -13,6 +13,7 @@ import { DashboardService } from "./modules/dashboard/service.js";
 import { DocumentService } from "./modules/documents/service.js";
 import { LiveDocService } from "./modules/live-doc/service.js";
 import { CommunicationsService } from "./modules/communications/communications.service.js";
+import { ProjectOpsService } from "./modules/project-ops/service.js";
 import { ProjectService } from "./modules/projects/service.js";
 import { SocratesService } from "./modules/socrates/service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
@@ -61,6 +62,7 @@ export function buildContext(input: {
     auditService,
     changeProposalService
   );
+  const projectOpsService = new ProjectOpsService(input.prisma, projectService, auditService, jobs);
 
   const socratesService = new SocratesService(
     input.prisma,
@@ -70,7 +72,13 @@ export function buildContext(input: {
     projectService,
     auditService
   );
-  const dashboardService = new DashboardService(input.prisma, projectService, auditService, input.telemetry);
+  const dashboardService = new DashboardService(
+    input.prisma,
+    projectService,
+    auditService,
+    input.telemetry,
+    projectOpsService
+  );
   const communicationsService = new CommunicationsService(
     input.prisma,
     input.env,
@@ -107,6 +115,7 @@ export function buildContext(input: {
     socratesService,
     dashboardService,
     communicationsService,
+    projectOpsService,
     clientSharesService,
     clientViewService
   };

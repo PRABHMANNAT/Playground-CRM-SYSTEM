@@ -81,6 +81,28 @@ A user may have:
 
 ---
 
+## Project Ops capability summary
+
+Manager:
+
+- full CRUD for project meetings/events
+- full CRUD for project deadlines
+- read/update project financial summary
+- full CRUD for project subscriptions
+- org-wide grouped calendar access
+
+Dev:
+
+- read-only project-scoped access for assigned projects
+- no mutation rights
+- no org-wide grouped calendar access
+
+Client:
+
+- no access to project meetings, deadlines, financial summary, subscriptions, or internal grouped calendar views
+
+---
+
 ## 5. Access matrix by surface
 
 ## 5.1 Dashboard

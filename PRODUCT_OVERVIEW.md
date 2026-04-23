@@ -452,3 +452,16 @@ That is the bar.
 ## 11. One-line positioning
 
 **Orchestra is the AI-centric product brain for client-facing software teams — turning documents, communication, and accepted changes into one current, navigable, traceable product truth.**
+
+---
+
+## 12. Feature 7 scope note
+
+Feature 7 adds a deliberate, narrow project-ops extension for internal delivery awareness:
+
+- meetings / calendar events
+- deadlines / milestones
+- project budget + spent summary
+- project subscriptions / recurring services
+
+This is manual-first and dashboard-oriented. It is not a pivot into accounting, finance operations, or a full calendar platform.

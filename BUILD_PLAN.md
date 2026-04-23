@@ -45,6 +45,7 @@ The backend must support:
 - team/project dashboard data,
 - role-based access,
 - and a read-only client view.
+- and a narrow manual-first project-ops layer for meetings, deadlines, financial summary, and subscriptions.
 
 ---
 

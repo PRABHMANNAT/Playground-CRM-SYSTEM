@@ -26,6 +26,8 @@ This file defines:
 - security constraints
 - observability expectations
 
+Feature 7 does not add new required third-party infrastructure. Meetings, deadlines, financial summary, and subscriptions are stored in PostgreSQL and surfaced through existing API/worker/dashboard refresh infrastructure.
+
 ---
 
 ## 2. Recommended stack

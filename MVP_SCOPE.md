@@ -34,6 +34,8 @@ The MVP goal is to ship a working, AI-centric, minimal system where a user can:
 
 That is the MVP.
 
+Feature 7 is a deliberate post-MVP scope expansion. It adds a minimal project-ops layer for meetings, deadlines, financial summary, and subscriptions without changing the core MVP center of gravity.
+
 ---
 
 ## 3. Authoritative MVP features

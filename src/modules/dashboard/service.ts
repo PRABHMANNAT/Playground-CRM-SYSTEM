@@ -9,6 +9,7 @@ import type {
 import { AppError } from "../../app/errors.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { AuditService } from "../audit/service.js";
+import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
 
 type WorkloadLabel = "normal" | "watch" | "overloaded" | "unknown";
@@ -179,6 +180,33 @@ type GeneralDashboardPayload = {
       contradictionCount: number;
       lastSyncedAt: string | null;
     };
+    meetings: {
+      upcomingCount: number;
+      todayCount: number;
+      thisWeekCount: number;
+      upcoming: Array<{
+        id: string;
+        title: string;
+        startsAt: string;
+        eventType: string;
+        projectId: string;
+        projectName: string;
+        isAllDay: boolean;
+      }>;
+    };
+    deadlines: {
+      urgentCount: number;
+      criticalCount: number;
+      upcoming: Array<{
+        id: string;
+        title: string;
+        projectId: string;
+        projectName: string;
+        dueAt: string;
+        status: string;
+        daysLeft: number | null;
+      }>;
+    };
   };
   projects: ProjectCard[];
   quickLinks: {
@@ -212,6 +240,65 @@ type ProjectDashboardPayload = {
   changes: ChangeSummary;
   decisions: DecisionSummary;
   communication: CommunicationSummary;
+  meetings: {
+    upcoming: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      endsAt: string | null;
+      eventType: string;
+      projectId: string;
+      projectName: string;
+      isAllDay: boolean;
+      timezone: string | null;
+      source: string;
+      linkedRefType: string | null;
+      linkedRefId: string | null;
+    }>;
+    todayCount: number;
+    thisWeekCount: number;
+  };
+  deadlines: {
+    upcoming: Array<{
+      id: string;
+      title: string;
+      projectId: string;
+      projectName: string;
+      dueAt: string;
+      status: string;
+      linkedRefType: string | null;
+      linkedRefId: string | null;
+      completedAt: string | null;
+      daysLeft: number | null;
+    }>;
+    urgentCount: number;
+    criticalCount: number;
+    completedCount: number;
+  };
+  financials: {
+    projectId: string;
+    currency: string;
+    budgetAmount: number | null;
+    spentAmount: number;
+    remainingAmount: number | null;
+    notes: string | null;
+    updatedAt: string | null;
+  };
+  subscriptions: {
+    activeCount: number;
+    monthlyCost: number;
+    annualCost: number;
+    items: Array<{
+      id: string;
+      name: string;
+      category: string;
+      cost: number;
+      billingType: string;
+      status: string;
+      provider: string | null;
+      renewsAt: string | null;
+    }>;
+  };
   attention: AttentionSummary;
   quickLinks: ProjectQuickLinks;
   recentActivity: {
@@ -226,7 +313,8 @@ export class DashboardService {
     private readonly prisma: PrismaClient,
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
-    private readonly telemetry: TelemetryService
+    private readonly telemetry: TelemetryService,
+    private readonly projectOpsService?: ProjectOpsService
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -452,7 +540,7 @@ export class DashboardService {
   }
 
   private async buildGeneralDashboardPayload(orgId: string): Promise<GeneralDashboardPayload> {
-    const [organization, users, projects] = await Promise.all([
+    const [organization, users, projects, projectOps] = await Promise.all([
       this.prisma.organization.findUniqueOrThrow({
         where: { id: orgId },
         select: { id: true, name: true, slug: true }
@@ -509,6 +597,12 @@ export class DashboardService {
           }
         }
       })
+      ,
+      this.projectOpsService?.buildGeneralSummary(orgId) ??
+        Promise.resolve({
+          meetings: { upcoming: [], upcomingCount: 0, todayCount: 0, thisWeekCount: 0 },
+          deadlines: { upcoming: [], urgentCount: 0, criticalCount: 0 }
+        })
     ]);
 
     const roleBreakdown = users.reduce<Record<string, number>>((accumulator, user) => {
@@ -579,6 +673,34 @@ export class DashboardService {
         },
         brainFreshness: freshnessSummary,
         communication: communicationSummary
+        ,
+        meetings: {
+          upcomingCount: projectOps.meetings.upcomingCount,
+          todayCount: projectOps.meetings.todayCount,
+          thisWeekCount: projectOps.meetings.thisWeekCount,
+          upcoming: projectOps.meetings.upcoming.map((meeting) => ({
+            id: meeting.id,
+            title: meeting.title,
+            startsAt: meeting.startsAt,
+            eventType: meeting.eventType,
+            projectId: meeting.projectId,
+            projectName: meeting.projectName,
+            isAllDay: meeting.isAllDay
+          }))
+        },
+        deadlines: {
+          urgentCount: projectOps.deadlines.urgentCount,
+          criticalCount: projectOps.deadlines.criticalCount,
+          upcoming: projectOps.deadlines.upcoming.map((deadline) => ({
+            id: deadline.id,
+            title: deadline.title,
+            projectId: deadline.projectId,
+            projectName: deadline.projectName,
+            dueAt: deadline.dueAt,
+            status: deadline.status,
+            daysLeft: deadline.daysLeft
+          }))
+        }
       },
       projects: projectCards,
       quickLinks: {
@@ -642,7 +764,24 @@ export class DashboardService {
       }
     });
 
-    const teamSummary = this.buildTeamSummary(project.members);
+    const [teamSummary, projectOps] = await Promise.all([
+      Promise.resolve(this.buildTeamSummary(project.members)),
+      this.projectOpsService?.buildProjectSummary(projectId) ??
+        Promise.resolve({
+          meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
+          deadlines: { upcoming: [], urgentCount: 0, criticalCount: 0, completedCount: 0 },
+          financials: {
+            projectId,
+            currency: "USD",
+            budgetAmount: null,
+            spentAmount: 0,
+            remainingAmount: null,
+            notes: null,
+            updatedAt: null
+          },
+          subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
+        })
+    ]);
     const documents = this.buildDocumentReadiness(project.documents);
     const brain = this.buildBrainFreshness(project.artifacts[0] ?? null, documents, project.changeProposals, project.decisions);
     const changes = this.buildChangeSummary(project.changeProposals);
@@ -683,6 +822,10 @@ export class DashboardService {
       changes,
       decisions,
       communication,
+      meetings: projectOps.meetings,
+      deadlines: projectOps.deadlines,
+      financials: projectOps.financials,
+      subscriptions: projectOps.subscriptions,
       attention,
       quickLinks: this.buildProjectQuickLinks(project.id, project.documents),
       recentActivity: {

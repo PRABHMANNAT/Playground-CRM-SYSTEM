@@ -1227,3 +1227,24 @@ Orchestra only works if it can always answer:
 - where did it come from,
 - what changed,
 - and why.
+
+---
+
+## 16. Feature 7 project-ops models
+
+Feature 7 adds four project-scoped internal models:
+
+- `ProjectEvent`
+- `ProjectDeadline`
+- `ProjectFinancialSummary`
+- `ProjectSubscription`
+
+Supporting enums:
+
+- `ProjectEventType`
+- `ProjectEventSource`
+- `DeadlineStatus`
+- `BillingType`
+- `SubscriptionStatus`
+
+These models are intentionally operational and secondary. They do not participate in Product Brain truth derivation directly, but they do feed dashboard snapshots and shell read models.

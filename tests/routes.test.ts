@@ -235,6 +235,65 @@ function createContext() {
     refreshCurrentArtifact: vi.fn(async () => ({ id: "live-doc-artifact-1" }))
   };
 
+  const projectOpsService = {
+    getCalendar: vi.fn(async () => ({
+      from: "2026-04-01T00:00:00.000Z",
+      to: "2026-04-30T23:59:59.999Z",
+      days: []
+    })),
+    listMeetings: vi.fn(async () => []),
+    getMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning" })),
+    createMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning" })),
+    updateMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning Updated" })),
+    deleteMeeting: vi.fn(async () => ({ ok: true })),
+    listDeadlines: vi.fn(async () => []),
+    getDeadline: vi.fn(async () => ({ id: "deadline-1", title: "Client Demo" })),
+    createDeadline: vi.fn(async () => ({ id: "deadline-1", title: "Client Demo" })),
+    updateDeadline: vi.fn(async () => ({ id: "deadline-1", title: "Client Demo Updated" })),
+    deleteDeadline: vi.fn(async () => ({ ok: true })),
+    getFinancialSummary: vi.fn(async () => ({
+      projectId: "project-1",
+      currency: "USD",
+      budgetAmount: 85000,
+      spentAmount: 28900,
+      remainingAmount: 56100,
+      notes: null,
+      updatedAt: "2026-01-01T00:00:00.000Z"
+    })),
+    updateFinancialSummary: vi.fn(async () => ({
+      projectId: "project-1",
+      currency: "USD",
+      budgetAmount: 85000,
+      spentAmount: 30000,
+      remainingAmount: 55000,
+      notes: "Updated",
+      updatedAt: "2026-01-02T00:00:00.000Z"
+    })),
+    listSubscriptions: vi.fn(async () => []),
+    getSubscription: vi.fn(async () => ({ id: "sub-1", name: "AWS" })),
+    createSubscription: vi.fn(async () => ({ id: "sub-1", name: "AWS" })),
+    updateSubscription: vi.fn(async () => ({ id: "sub-1", name: "AWS Updated" })),
+    deleteSubscription: vi.fn(async () => ({ ok: true })),
+    buildProjectSummary: vi.fn(async () => ({
+      meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
+      deadlines: { upcoming: [], urgentCount: 0, criticalCount: 0, completedCount: 0 },
+      financials: {
+        projectId: "project-1",
+        currency: "USD",
+        budgetAmount: null,
+        spentAmount: 0,
+        remainingAmount: null,
+        notes: null,
+        updatedAt: null
+      },
+      subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
+    })),
+    buildGeneralSummary: vi.fn(async () => ({
+      meetings: { upcoming: [], upcomingCount: 0, todayCount: 0, thisWeekCount: 0 },
+      deadlines: { upcoming: [], urgentCount: 0, criticalCount: 0 }
+    }))
+  };
+
   const communicationsService = {
     connectors: {
       list: vi.fn(async () => [
@@ -422,6 +481,7 @@ function createContext() {
       auditService: { record: vi.fn() },
       dashboardService,
       liveDocService,
+      projectOpsService,
       communicationsService
     }
   } as unknown as AppContext;
@@ -786,6 +846,151 @@ describe("route contracts", () => {
 
     expect(provenanceResponse.statusCode).toBe(200);
     expect(context.services.liveDocService.getSectionProvenance).toHaveBeenCalled();
+  });
+
+  it("supports project ops routes and enforces manager-only org calendar", async () => {
+    const managerCalendarResponse = await app.inject({
+      method: "GET",
+      url: "/v1/calendar?month=2026-04",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(managerCalendarResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.getCalendar).toHaveBeenCalledWith({
+      actorUserId: "user-1",
+      orgId: "org-1",
+      projectId: undefined,
+      from: undefined,
+      to: undefined,
+      month: "2026-04"
+    });
+
+    const devCalendarResponse = await app.inject({
+      method: "GET",
+      url: "/v1/calendar?month=2026-04",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(devCalendarResponse.statusCode).toBe(403);
+
+    const projectId = "11111111-1111-1111-1111-111111111111";
+    const meetingId = "22222222-2222-2222-2222-222222222222";
+    const deadlineId = "33333333-3333-3333-3333-333333333333";
+    const subscriptionId = "44444444-4444-4444-4444-444444444444";
+
+    const meetingsResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/meetings?limit=10`,
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(meetingsResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.listMeetings).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      { from: undefined, to: undefined, limit: 10 }
+    );
+
+    const createMeetingResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/meetings`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        title: "Sprint Planning",
+        eventType: "meeting",
+        startsAt: "2026-04-23T10:00:00.000Z"
+      }
+    });
+
+    expect(createMeetingResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.createMeeting).toHaveBeenCalled();
+
+    const patchDeadlineResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/deadlines/${deadlineId}`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        status: "completed"
+      }
+    });
+
+    expect(patchDeadlineResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.updateDeadline).toHaveBeenCalledWith(
+      projectId,
+      deadlineId,
+      "user-1",
+      { status: "completed" }
+    );
+
+    const financialResponse = await app.inject({
+      method: "PUT",
+      url: `/v1/projects/${projectId}/financials`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        currency: "USD",
+        spentAmount: 30000
+      }
+    });
+
+    expect(financialResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.updateFinancialSummary).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      { currency: "USD", spentAmount: 30000 }
+    );
+
+    const createSubscriptionResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/subscriptions`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        name: "AWS (EC2 + RDS)",
+        category: "Infrastructure",
+        cost: 420,
+        billingType: "monthly",
+        status: "active",
+        provider: "AWS"
+      }
+    });
+
+    expect(createSubscriptionResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.createSubscription).toHaveBeenCalled();
+
+    const getMeetingResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/meetings/${meetingId}`,
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(getMeetingResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.getMeeting).toHaveBeenCalled();
+
+    const getSubscriptionResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/subscriptions/${subscriptionId}`,
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(getSubscriptionResponse.statusCode).toBe(200);
+    expect(context.services.projectOpsService.getSubscription).toHaveBeenCalled();
   });
 
   it("supports communication connector and timeline routes", async () => {

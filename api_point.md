@@ -22,6 +22,7 @@
    - [4.10 Communication Evidence and Intelligence](#410-communication-evidence-and-intelligence)
    - [4.11 OAuth Callbacks (public)](#411-oauth-callbacks-public)
    - [4.12 Webhooks (public)](#412-webhooks-public)
+   - [4.13 Project Ops](#413-project-ops)
 5. [SSE / Streaming Contract](#5-sse--streaming-contract)
 6. [Open-Target and Citation Contract](#6-open-target-and-citation-contract)
 7. [Page-to-Endpoint Mapping](#7-page-to-endpoint-mapping)
@@ -43,6 +44,7 @@
 | **Live Doc Viewer** | Evidence-first doc reading with change markers, citation highlights, and message-source links |
 | **Socrates** | Page-aware citation-first copilot (SSE streaming, citations, open-targets) |
 | **Communication layer** | Provider-agnostic normalized messages, connector management, insight classification, proposal generation |
+| **Project Ops extension** | Manual-first meetings, deadlines, project financial summary, and subscriptions |
 
 ### Base URL
 
@@ -3289,6 +3291,39 @@ All routes implemented in `src/modules/client-view/client-view.routes.ts`. Regis
 #### Error behavior
 
 All public routes return identical `404 NOT_FOUND` for expired/revoked/missing token and for inaccessible documents — no information leakage.
+
+---
+
+## 4.13 Project Ops
+
+Internal-only, manager/dev project-ops routes:
+
+- `GET /v1/calendar`
+- `GET /v1/projects/:projectId/meetings`
+- `POST /v1/projects/:projectId/meetings`
+- `GET /v1/projects/:projectId/meetings/:meetingId`
+- `PATCH /v1/projects/:projectId/meetings/:meetingId`
+- `DELETE /v1/projects/:projectId/meetings/:meetingId`
+- `GET /v1/projects/:projectId/deadlines`
+- `POST /v1/projects/:projectId/deadlines`
+- `GET /v1/projects/:projectId/deadlines/:deadlineId`
+- `PATCH /v1/projects/:projectId/deadlines/:deadlineId`
+- `DELETE /v1/projects/:projectId/deadlines/:deadlineId`
+- `GET /v1/projects/:projectId/financials`
+- `PUT /v1/projects/:projectId/financials`
+- `GET /v1/projects/:projectId/subscriptions`
+- `POST /v1/projects/:projectId/subscriptions`
+- `GET /v1/projects/:projectId/subscriptions/:subscriptionId`
+- `PATCH /v1/projects/:projectId/subscriptions/:subscriptionId`
+- `DELETE /v1/projects/:projectId/subscriptions/:subscriptionId`
+
+Rules:
+
+- manager: full CRUD
+- dev: read-only for assigned projects
+- client: blocked
+- org-wide grouped calendar is manager-only
+- feature is manual-first, with no calendar sync or accounting workflows
 
 ---
 

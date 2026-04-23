@@ -23,6 +23,8 @@ The backend must power:
 3. Live Doc Viewer  
 4. Dashboard  
 
+It now also supports a deliberately narrow internal project-ops extension for meetings, deadlines, financial summary, and subscriptions. This extension must remain manual-first and must not expand into accounting or full calendar sync behavior.
+
 and the mandatory underlying system behavior that makes those four surfaces correct.
 
 ---
