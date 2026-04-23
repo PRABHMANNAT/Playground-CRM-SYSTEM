@@ -2,17 +2,29 @@ import type { FastifyPluginAsync } from "fastify";
 import { authGuard, requireManager } from "../../app/auth.js";
 import {
   calendarQuerySchema,
+  calendarProviderParamsSchema,
+  connectionParamsSchema,
+  costEntryListQuerySchema,
+  costEntryParamsSchema,
+  createCostEntrySchema,
   createDeadlineSchema,
   createMeetingSchema,
+  createSeriesSchema,
   createSubscriptionSchema,
   deadlineParamsSchema,
+  financialBreakdownQuerySchema,
   meetingParamsSchema,
   projectOpsListQuerySchema,
   projectParamsSchema,
+  renewalsQuerySchema,
+  seriesParamsSchema,
   subscriptionParamsSchema,
+  syncRunsQuerySchema,
+  updateCostEntrySchema,
   updateDeadlineSchema,
   updateFinancialSummarySchema,
   updateMeetingSchema,
+  updateSeriesSchema,
   updateSubscriptionSchema
 } from "./schemas.js";
 
@@ -261,6 +273,310 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
       const data = await request.appContext.services.projectOpsService.deleteSubscription(
         params.projectId,
         params.subscriptionId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  // ── Feature 8: Event Series ────────────────────────────────────────────────
+
+  app.get(
+    "/projects/:projectId/meeting-series",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const data = await request.appContext.services.recurringService.listSeries(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/meeting-series",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const body = createSeriesSchema.parse(request.body);
+      const data = await request.appContext.services.recurringService.createSeries(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/meeting-series/:seriesId",
+    authGuard(async (request) => {
+      const params = seriesParamsSchema.parse(request.params);
+      const data = await request.appContext.services.recurringService.getSeries(
+        params.projectId,
+        params.seriesId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.patch(
+    "/projects/:projectId/meeting-series/:seriesId",
+    authGuard(async (request) => {
+      const params = seriesParamsSchema.parse(request.params);
+      const body = updateSeriesSchema.parse(request.body);
+      const data = await request.appContext.services.recurringService.updateSeries(
+        params.projectId,
+        params.seriesId,
+        request.authUser!.userId,
+        body
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.delete(
+    "/projects/:projectId/meeting-series/:seriesId",
+    authGuard(async (request) => {
+      const params = seriesParamsSchema.parse(request.params);
+      const data = await request.appContext.services.recurringService.deleteSeries(
+        params.projectId,
+        params.seriesId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  // ── Feature 8: Calendar Connections ───────────────────────────────────────
+
+  app.get(
+    "/projects/:projectId/calendar-connections",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const data = await request.appContext.services.calendarConnectionsService.listConnections(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/calendar-connections/:connectionId",
+    authGuard(async (request) => {
+      const params = connectionParamsSchema.parse(request.params);
+      const data = await request.appContext.services.calendarConnectionsService.getConnection(
+        params.projectId,
+        params.connectionId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/calendar-connections/:provider/connect",
+    authGuard(async (request) => {
+      const params = calendarProviderParamsSchema.parse(request.params);
+      const data = await request.appContext.services.calendarConnectionsService.initiateConnect(
+        params.projectId,
+        request.authUser!.userId,
+        params.provider
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/calendar-connections/:connectionId/sync",
+    authGuard(async (request) => {
+      const params = connectionParamsSchema.parse(request.params);
+      const data = await request.appContext.services.calendarConnectionsService.triggerSync(
+        params.projectId,
+        params.connectionId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/calendar-connections/:connectionId/revoke",
+    authGuard(async (request) => {
+      const params = connectionParamsSchema.parse(request.params);
+      const data = await request.appContext.services.calendarConnectionsService.revokeConnection(
+        params.projectId,
+        params.connectionId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/calendar-connections/:connectionId/sync-runs",
+    authGuard(async (request) => {
+      const params = connectionParamsSchema.parse(request.params);
+      const query = syncRunsQuerySchema.parse(request.query);
+      const data = await request.appContext.services.calendarConnectionsService.listSyncRuns(
+        params.projectId,
+        params.connectionId,
+        request.authUser!.userId,
+        query.limit
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  // OAuth callbacks — no authGuard; state param carries signed session
+  app.get(
+    "/oauth/google-calendar/callback",
+    async (request, reply) => {
+      const { code, state, error } = request.query as Record<string, string>;
+      if (error) {
+        return reply.redirect(
+          `${request.appContext.env.APP_BASE_URL}/settings/integrations?error=${encodeURIComponent(error)}`
+        );
+      }
+      const result = await request.appContext.services.calendarConnectionsService.handleOAuthCallback(
+        "google_calendar",
+        code,
+        state
+      );
+      return reply.redirect(
+        `${request.appContext.env.APP_BASE_URL}/projects/${result.projectId}/settings/calendar?connected=1`
+      );
+    }
+  );
+
+  app.get(
+    "/oauth/outlook-calendar/callback",
+    async (request, reply) => {
+      const { code, state, error } = request.query as Record<string, string>;
+      if (error) {
+        return reply.redirect(
+          `${request.appContext.env.APP_BASE_URL}/settings/integrations?error=${encodeURIComponent(error)}`
+        );
+      }
+      const result = await request.appContext.services.calendarConnectionsService.handleOAuthCallback(
+        "outlook_calendar",
+        code,
+        state
+      );
+      return reply.redirect(
+        `${request.appContext.env.APP_BASE_URL}/projects/${result.projectId}/settings/calendar?connected=1`
+      );
+    }
+  );
+
+  // ── Feature 8: Cost Entries ────────────────────────────────────────────────
+
+  app.get(
+    "/projects/:projectId/cost-entries",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const query = costEntryListQuerySchema.parse(request.query);
+      const data = await request.appContext.services.costEntriesService.listEntries(
+        params.projectId,
+        request.authUser!.userId,
+        query
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/cost-entries",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const body = createCostEntrySchema.parse(request.body);
+      const data = await request.appContext.services.costEntriesService.createEntry(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/cost-entries/:entryId",
+    authGuard(async (request) => {
+      const params = costEntryParamsSchema.parse(request.params);
+      const data = await request.appContext.services.costEntriesService.getEntry(
+        params.projectId,
+        params.entryId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.patch(
+    "/projects/:projectId/cost-entries/:entryId",
+    authGuard(async (request) => {
+      const params = costEntryParamsSchema.parse(request.params);
+      const body = updateCostEntrySchema.parse(request.body);
+      const data = await request.appContext.services.costEntriesService.updateEntry(
+        params.projectId,
+        params.entryId,
+        request.authUser!.userId,
+        body
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.delete(
+    "/projects/:projectId/cost-entries/:entryId",
+    authGuard(async (request) => {
+      const params = costEntryParamsSchema.parse(request.params);
+      const data = await request.appContext.services.costEntriesService.deleteEntry(
+        params.projectId,
+        params.entryId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  // ── Feature 8: Financial Breakdown, Renewals, Ops Summary ─────────────────
+
+  app.get(
+    "/projects/:projectId/financials/breakdown",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const query = financialBreakdownQuerySchema.parse(request.query);
+      const data = await request.appContext.services.rollupsService.getFinancialBreakdown(
+        params.projectId,
+        request.authUser!.userId,
+        query.groupBy
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/subscriptions/renewals",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const query = renewalsQuerySchema.parse(request.query);
+      const data = await request.appContext.services.rollupsService.getRenewals(
+        params.projectId,
+        request.authUser!.userId,
+        query.windowDays
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/ops-summary",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const data = await request.appContext.services.rollupsService.getOpsSummary(
+        params.projectId,
         request.authUser!.userId
       );
       return { data, meta: null, error: null };

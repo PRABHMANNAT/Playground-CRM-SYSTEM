@@ -1,0 +1,419 @@
+import { Prisma } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import { RecurringService } from "../src/modules/project-ops/recurring.service.js";
+import { CostEntriesService } from "../src/modules/project-ops/cost-entries.service.js";
+import { RollupsService } from "../src/modules/project-ops/rollups.service.js";
+
+// ── Shared mock factories ────────────────────────────────────────────────────
+
+function makeProjectService(role = "manager") {
+  return {
+    ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: role }),
+    ensureProjectManager:
+      role === "manager"
+        ? vi.fn().mockResolvedValue({ projectRole: "manager" })
+        : vi.fn().mockRejectedValue({ statusCode: 403, code: "manager_access_required" })
+  } as any;
+}
+
+function makeAuditService() {
+  return { record: vi.fn() } as any;
+}
+
+function makeJobs() {
+  return { enqueue: vi.fn() } as any;
+}
+
+function makeSeriesRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "series-1",
+    orgId: "org-1",
+    projectId: "proj-1",
+    title: "Weekly standup",
+    description: null,
+    eventType: "standup",
+    timezone: "UTC",
+    isAllDay: false,
+    frequency: "weekly",
+    interval: 1,
+    byWeekdayJson: ["MO", "WE", "FR"],
+    dayOfMonth: null,
+    startDate: new Date("2026-04-28T09:00:00.000Z"),
+    endDate: null,
+    maxOccurrences: null,
+    status: "active",
+    source: "manual",
+    createdBy: "user-manager",
+    createdAt: new Date("2026-04-23T00:00:00.000Z"),
+    updatedAt: new Date("2026-04-23T00:00:00.000Z"),
+    ...overrides
+  };
+}
+
+// ── RecurringService ─────────────────────────────────────────────────────────
+
+describe("RecurringService", () => {
+  it("blocks client role from listing series", async () => {
+    const prisma = {
+      projectEventSeries: { findMany: vi.fn() },
+      projectEvent: { count: vi.fn(), findMany: vi.fn() },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+    const svc = new RecurringService(prisma, makeProjectService("client"), makeAuditService(), makeJobs());
+
+    await expect(svc.listSeries("proj-1", "client-1")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "project_ops_access_forbidden"
+    });
+    expect(prisma.projectEventSeries.findMany).not.toHaveBeenCalled();
+  });
+
+  it("blocks non-manager from creating a series", async () => {
+    const prisma = {
+      projectEventSeries: { create: vi.fn() },
+      project: { findUniqueOrThrow: vi.fn() },
+      projectEvent: { deleteMany: vi.fn(), createMany: vi.fn() },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+    const svc = new RecurringService(prisma, makeProjectService("dev"), makeAuditService(), makeJobs());
+
+    await expect(
+      svc.createSeries("proj-1", "dev-1", {
+        title: "Weekly",
+        eventType: "standup",
+        timezone: "UTC",
+        frequency: "weekly",
+        startDate: "2026-04-28T09:00:00.000Z"
+      })
+    ).rejects.toMatchObject({ statusCode: 403, code: "manager_access_required" });
+    expect(prisma.projectEventSeries.create).not.toHaveBeenCalled();
+  });
+
+  it("creates series and materialises occurrences", async () => {
+    const series = makeSeriesRow();
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "proj-1", orgId: "org-1" })
+      },
+      projectEventSeries: {
+        create: vi.fn().mockResolvedValue(series),
+        findFirst: vi.fn()
+      },
+      projectEvent: {
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        createMany: vi.fn().mockResolvedValue({ count: 3 }),
+        count: vi.fn().mockResolvedValue(0)
+      },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+
+    const svc = new RecurringService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+
+    const result = await svc.createSeries("proj-1", "manager-1", {
+      title: "Weekly standup",
+      eventType: "standup",
+      timezone: "UTC",
+      frequency: "weekly",
+      interval: 1,
+      byWeekday: ["MO", "WE", "FR"],
+      startDate: "2026-04-28T09:00:00.000Z"
+    });
+
+    expect(prisma.projectEventSeries.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ frequency: "weekly", interval: 1 })
+      })
+    );
+    expect(result.id).toBe("series-1");
+    expect(result.title).toBe("Weekly standup");
+  });
+
+  it("deletes series and detaches occurrences rather than deleting events", async () => {
+    const seriesWithProject = { ...makeSeriesRow(), project: { orgId: "org-1" } };
+    const prisma = {
+      projectEventSeries: {
+        findFirst: vi.fn().mockResolvedValue(seriesWithProject),
+        delete: vi.fn().mockResolvedValue(seriesWithProject)
+      },
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ id: "proj-1", orgId: "org-1" })
+      },
+      projectEvent: {
+        updateMany: vi.fn().mockResolvedValue({ count: 3 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 })
+      },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+
+    const svc = new RecurringService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+    const result = await svc.deleteSeries("proj-1", "series-1", "manager-1");
+
+    expect(result.ok).toBe(true);
+    expect(prisma.projectEvent.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ seriesId: "series-1" }) })
+    );
+    expect(prisma.projectEventSeries.delete).toHaveBeenCalledWith({ where: { id: "series-1" } });
+  });
+
+  it("pausing a series prunes future generated occurrences", async () => {
+    const series = makeSeriesRow({ status: "active" });
+    const updated = makeSeriesRow({ status: "paused" });
+    const prisma = {
+      projectEventSeries: {
+        findFirst: vi.fn().mockResolvedValue(series),
+        update: vi.fn().mockResolvedValue(updated)
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "proj-1", orgId: "org-1" })
+      },
+      projectEvent: {
+        deleteMany: vi.fn().mockResolvedValue({ count: 5 }),
+        count: vi.fn().mockResolvedValue(0)
+      },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+
+    const svc = new RecurringService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+    const result = await svc.updateSeries("proj-1", "series-1", "manager-1", { status: "paused" });
+
+    expect(result.status).toBe("paused");
+    expect(prisma.projectEvent.deleteMany).toHaveBeenCalled();
+  });
+});
+
+// ── CostEntriesService ───────────────────────────────────────────────────────
+
+describe("CostEntriesService", () => {
+  it("blocks client role from listing cost entries", async () => {
+    const prisma = { projectCostEntry: { findMany: vi.fn() } } as any;
+    const svc = new CostEntriesService(prisma, makeProjectService("client"), makeAuditService(), makeJobs());
+
+    await expect(svc.listEntries("proj-1", "client-1")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "project_ops_access_forbidden"
+    });
+    expect(prisma.projectCostEntry.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects negative amount on create", async () => {
+    const prisma = {
+      project: { findUniqueOrThrow: vi.fn() },
+      projectCostEntry: { create: vi.fn() }
+    } as any;
+    const svc = new CostEntriesService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+
+    await expect(
+      svc.createEntry("proj-1", "manager-1", {
+        category: "software",
+        title: "Bad",
+        amount: -50,
+        currency: "USD",
+        occurredAt: "2026-04-23T00:00:00.000Z"
+      })
+    ).rejects.toMatchObject({ statusCode: 400, code: "cost_entry_invalid_amount" });
+    expect(prisma.projectCostEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid currency code on create", async () => {
+    const prisma = {
+      project: { findUniqueOrThrow: vi.fn() },
+      projectCostEntry: { create: vi.fn() }
+    } as any;
+    const svc = new CostEntriesService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+
+    await expect(
+      svc.createEntry("proj-1", "manager-1", {
+        category: "cloud",
+        title: "AWS bill",
+        amount: 420,
+        currency: "us",
+        occurredAt: "2026-04-23T00:00:00.000Z"
+      })
+    ).rejects.toMatchObject({ statusCode: 400, code: "cost_entry_invalid_currency" });
+  });
+
+  it("creates a cost entry and stores Decimal amount", async () => {
+    const createdRow = {
+      id: "entry-1",
+      orgId: "org-1",
+      projectId: "proj-1",
+      category: "cloud",
+      title: "AWS April",
+      description: null,
+      amount: new Prisma.Decimal("420.00"),
+      currency: "USD",
+      occurredAt: new Date("2026-04-01T00:00:00.000Z"),
+      source: "manual",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    const prisma = {
+      project: { findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" }) },
+      projectCostEntry: { create: vi.fn().mockResolvedValue(createdRow) },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+    const audit = makeAuditService();
+    const svc = new CostEntriesService(prisma, makeProjectService("manager"), audit, makeJobs());
+
+    const result = await svc.createEntry("proj-1", "manager-1", {
+      category: "cloud",
+      title: "AWS April",
+      amount: 420,
+      currency: "USD",
+      occurredAt: "2026-04-01T00:00:00.000Z"
+    });
+
+    expect(result.amount).toBe(420);
+    expect(result.currency).toBe("USD");
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: "cost_entry_created" })
+    );
+  });
+
+  it("returns 404 when deleting non-existent entry", async () => {
+    const prisma = { projectCostEntry: { findFirst: vi.fn().mockResolvedValue(null) } } as any;
+    const svc = new CostEntriesService(prisma, makeProjectService("manager"), makeAuditService(), makeJobs());
+
+    await expect(svc.deleteEntry("proj-1", "bad-id", "manager-1")).rejects.toMatchObject({
+      statusCode: 404,
+      code: "cost_entry_not_found"
+    });
+  });
+
+  it("enqueues dashboard refresh after entry mutation", async () => {
+    const row = {
+      id: "entry-1",
+      orgId: "org-1",
+      projectId: "proj-1",
+      category: "tools",
+      title: "Figma",
+      description: null,
+      amount: new Prisma.Decimal("99.00"),
+      currency: "USD",
+      occurredAt: new Date("2026-04-01T00:00:00.000Z"),
+      source: "manual",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    const jobs = makeJobs();
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "proj-1", orgId: "org-1" })
+      },
+      projectCostEntry: { create: vi.fn().mockResolvedValue(row) },
+      jobRun: { upsert: vi.fn() }
+    } as any;
+    const svc = new CostEntriesService(prisma, makeProjectService("manager"), makeAuditService(), jobs);
+
+    await svc.createEntry("proj-1", "manager-1", {
+      category: "tools",
+      title: "Figma",
+      amount: 99,
+      currency: "USD",
+      occurredAt: "2026-04-01T00:00:00.000Z"
+    });
+
+    expect(jobs.enqueue).toHaveBeenCalled();
+  });
+});
+
+// ── RollupsService ───────────────────────────────────────────────────────────
+
+describe("RollupsService", () => {
+  it("blocks client role from ops summary", async () => {
+    const prisma = {} as any;
+    const svc = new RollupsService(prisma, makeProjectService("client"));
+
+    await expect(svc.getOpsSummary("proj-1", "client-1")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "project_ops_access_forbidden"
+    });
+  });
+
+  it("returns ops summary with spentAmount = max(summary, ledger)", async () => {
+    const prisma = {
+      projectEvent: { count: vi.fn().mockResolvedValue(2) },
+      projectDeadline: { count: vi.fn().mockResolvedValue(1) },
+      projectSubscription: { count: vi.fn().mockResolvedValue(0) },
+      projectFinancialSummary: {
+        findUnique: vi.fn().mockResolvedValue({
+          currency: "USD",
+          budgetAmount: new Prisma.Decimal("50000"),
+          spentAmount: new Prisma.Decimal("10000")
+        })
+      },
+      projectCostEntry: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { amount: new Prisma.Decimal("12000") } })
+      },
+      $queryRaw: vi.fn().mockResolvedValue([])
+    } as any;
+
+    const svc = new RollupsService(prisma, makeProjectService("manager"));
+    const summary = await svc.getOpsSummary("proj-1", "manager-1");
+
+    // ledger (12000) > summary.spentAmount (10000) → use 12000
+    expect(summary.financials.spentAmount).toBe(12000);
+    expect(summary.financials.remainingAmount).toBe(38000);
+    expect(summary.financials.currency).toBe("USD");
+  });
+
+  it("returns renewals sorted by soonest first", async () => {
+    const now = new Date();
+    const soon = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+    const later = new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000);
+    const prisma = {
+      projectSubscription: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "sub-1",
+            name: "Vercel",
+            provider: "Vercel",
+            renewsAt: soon,
+            cost: new Prisma.Decimal("20.00"),
+            billingType: "monthly",
+            status: "active"
+          },
+          {
+            id: "sub-2",
+            name: "GitHub",
+            provider: "GitHub",
+            renewsAt: later,
+            cost: new Prisma.Decimal("4.00"),
+            billingType: "monthly",
+            status: "active"
+          }
+        ])
+      }
+    } as any;
+
+    const svc = new RollupsService(prisma, makeProjectService("manager"));
+    const renewals = await svc.getRenewals("proj-1", "manager-1", 30);
+
+    expect(renewals[0].subscriptionId).toBe("sub-1");
+    expect(renewals[0].daysUntilRenewal).toBeGreaterThan(0);
+    expect(renewals[0].daysUntilRenewal).toBeLessThan(renewals[1].daysUntilRenewal);
+  });
+
+  it("returns financial breakdown by category via raw query results", async () => {
+    const prisma = {
+      projectFinancialSummary: { findUnique: vi.fn().mockResolvedValue({ currency: "EUR" }) },
+      $queryRaw: vi.fn().mockResolvedValue([
+        { bucket: "cloud", amount: new Prisma.Decimal("1500") },
+        { bucket: "software", amount: new Prisma.Decimal("800") }
+      ])
+    } as any;
+
+    const svc = new RollupsService(prisma, makeProjectService("manager"));
+    const breakdown = await svc.getFinancialBreakdown("proj-1", "manager-1", "category");
+
+    expect(breakdown.currency).toBe("EUR");
+    expect(breakdown.groupBy).toBe("category");
+    expect(breakdown.series).toHaveLength(2);
+    expect(breakdown.series[0]).toMatchObject({ bucket: "cloud", amount: 1500 });
+  });
+});

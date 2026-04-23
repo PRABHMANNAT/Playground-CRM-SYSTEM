@@ -15,7 +15,8 @@ export const JobNames = {
   indexCommunicationMessage: "index_communication_message",
   classifyMessageInsight: "classify_message_insight",
   classifyThreadInsight: "classify_thread_insight",
-  generateChangeProposalFromInsight: "generate_change_proposal_from_insight"
+  generateChangeProposalFromInsight: "generate_change_proposal_from_insight",
+  syncCalendarConnection: "sync_calendar_connection"
 } as const;
 
 export type JobName = (typeof JobNames)[keyof typeof JobNames];

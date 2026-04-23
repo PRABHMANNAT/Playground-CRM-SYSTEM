@@ -116,6 +116,11 @@ registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, {
         typed.threadInsightId
       );
     }
+  },
+  [JobNames.syncCalendarConnection]: async (payload) => {
+    await context.services.calendarConnectionsService.runSyncJob(
+      payload as { connectionId: string; projectId: string; syncType: "backfill" | "incremental" | "manual"; syncRunId: string; idempotencyKey?: string }
+    );
   }
 });
 

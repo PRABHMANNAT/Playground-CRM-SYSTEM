@@ -209,3 +209,117 @@ export const createSubscriptionSchema = z.object({
 });
 
 export const updateSubscriptionSchema = requireAtLeastOneField(createSubscriptionSchema.partial());
+
+// ── Feature 8: Event Series ──────────────────────────────────────────────────
+
+export const seriesParamsSchema = projectParamsSchema.extend({
+  seriesId: uuidSchema
+});
+
+export const createSeriesSchema = z
+  .object({
+    title: z.string().trim().min(1),
+    description: z.string().trim().max(5000).nullable().optional(),
+    eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]),
+    timezone: z.string().trim().min(1).max(100),
+    isAllDay: z.boolean().optional(),
+    frequency: z.enum(["daily", "weekly", "monthly"]),
+    interval: z.number().int().min(1).max(52).optional().default(1),
+    byWeekday: z.array(z.string().trim().min(2).max(2)).optional(),
+    dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
+    startDate: isoDateTimeSchema,
+    endDate: isoDateTimeSchema.nullable().optional(),
+    maxOccurrences: z.number().int().min(1).max(500).nullable().optional()
+  })
+  .superRefine((value, ctx) => {
+    if (value.endDate && new Date(value.endDate).getTime() < new Date(value.startDate).getTime()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "endDate must be after startDate", path: ["endDate"] });
+    }
+  });
+
+export const updateSeriesSchema = requireAtLeastOneField(
+  z.object({
+    title: z.string().trim().min(1).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]).optional(),
+    timezone: z.string().trim().min(1).max(100).optional(),
+    frequency: z.enum(["daily", "weekly", "monthly"]).optional(),
+    interval: z.number().int().min(1).max(52).optional(),
+    byWeekday: z.array(z.string().trim().min(2).max(2)).nullable().optional(),
+    dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
+    endDate: isoDateTimeSchema.nullable().optional(),
+    maxOccurrences: z.number().int().min(1).max(500).nullable().optional(),
+    status: z.enum(["active", "paused", "ended"]).optional()
+  })
+);
+
+// ── Feature 8: Calendar Connections ─────────────────────────────────────────
+
+export const calendarProviderParamsSchema = projectParamsSchema.extend({
+  provider: z.enum(["google_calendar", "outlook_calendar"])
+});
+
+export const connectionParamsSchema = projectParamsSchema.extend({
+  connectionId: uuidSchema
+});
+
+export const syncRunsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().default(20)
+});
+
+// ── Feature 8: Cost Entries ──────────────────────────────────────────────────
+
+export const costEntryParamsSchema = projectParamsSchema.extend({
+  entryId: uuidSchema
+});
+
+const costEntryCategorySchema = z.enum([
+  "infrastructure",
+  "software",
+  "contractor",
+  "tools",
+  "cloud",
+  "communication",
+  "design",
+  "misc"
+]);
+
+export const createCostEntrySchema = z.object({
+  category: costEntryCategorySchema,
+  title: z.string().trim().min(1),
+  description: z.string().trim().max(5000).nullable().optional(),
+  amount: nonNegativeAmountSchema,
+  currency: currencySchema,
+  occurredAt: isoDateTimeSchema
+});
+
+export const updateCostEntrySchema = requireAtLeastOneField(
+  z.object({
+    category: costEntryCategorySchema.optional(),
+    title: z.string().trim().min(1).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    amount: nonNegativeAmountSchema.optional(),
+    currency: currencySchema.optional(),
+    occurredAt: isoDateTimeSchema.optional()
+  })
+);
+
+export const costEntryListQuerySchema = z.object({
+  from: isoDateTimeSchema.optional(),
+  to: isoDateTimeSchema.optional(),
+  category: costEntryCategorySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().optional()
+});
+
+// ── Feature 8: Financial Breakdown ──────────────────────────────────────────
+
+export const financialBreakdownQuerySchema = z.object({
+  groupBy: z.enum(["month", "category"]).optional().default("month")
+});
+
+// ── Feature 8: Renewals ──────────────────────────────────────────────────────
+
+export const renewalsQuerySchema = z.object({
+  windowDays: z.coerce.number().int().min(1).max(365).optional().default(30)
+});

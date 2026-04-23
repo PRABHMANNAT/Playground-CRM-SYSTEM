@@ -14,6 +14,10 @@ import { DocumentService } from "./modules/documents/service.js";
 import { LiveDocService } from "./modules/live-doc/service.js";
 import { CommunicationsService } from "./modules/communications/communications.service.js";
 import { ProjectOpsService } from "./modules/project-ops/service.js";
+import { RecurringService } from "./modules/project-ops/recurring.service.js";
+import { CalendarConnectionsService } from "./modules/project-ops/calendar-connections.service.js";
+import { CostEntriesService } from "./modules/project-ops/cost-entries.service.js";
+import { RollupsService } from "./modules/project-ops/rollups.service.js";
 import { ProjectService } from "./modules/projects/service.js";
 import { SocratesService } from "./modules/socrates/service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
@@ -63,6 +67,16 @@ export function buildContext(input: {
     changeProposalService
   );
   const projectOpsService = new ProjectOpsService(input.prisma, projectService, auditService, jobs);
+  const recurringService = new RecurringService(input.prisma, projectService, auditService, jobs);
+  const calendarConnectionsService = new CalendarConnectionsService(
+    input.prisma,
+    input.env,
+    projectService,
+    auditService,
+    jobs
+  );
+  const costEntriesService = new CostEntriesService(input.prisma, projectService, auditService, jobs);
+  const rollupsService = new RollupsService(input.prisma, projectService);
 
   const socratesService = new SocratesService(
     input.prisma,
@@ -116,6 +130,10 @@ export function buildContext(input: {
     dashboardService,
     communicationsService,
     projectOpsService,
+    recurringService,
+    calendarConnectionsService,
+    costEntriesService,
+    rollupsService,
     clientSharesService,
     clientViewService
   };
@@ -212,6 +230,11 @@ export function buildContext(input: {
             typed.threadInsightId
           );
         }
+      },
+      sync_calendar_connection: async (payload) => {
+        await services.calendarConnectionsService.runSyncJob(
+          payload as { connectionId: string; projectId: string; syncType: "backfill" | "incremental" | "manual"; syncRunId: string; idempotencyKey?: string }
+        );
       }
     };
   }

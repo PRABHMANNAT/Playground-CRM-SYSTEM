@@ -19,6 +19,10 @@ import type { SocratesService } from "../modules/socrates/service.js";
 import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
 import type { ClientViewService } from "../modules/client-view/client-view.service.js";
 import type { ProjectOpsService } from "../modules/project-ops/service.js";
+import type { RecurringService } from "../modules/project-ops/recurring.service.js";
+import type { CalendarConnectionsService } from "../modules/project-ops/calendar-connections.service.js";
+import type { CostEntriesService } from "../modules/project-ops/cost-entries.service.js";
+import type { RollupsService } from "../modules/project-ops/rollups.service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -32,6 +36,10 @@ export interface AppServices {
   liveDocService: LiveDocService;
   communicationsService: CommunicationsService;
   projectOpsService: ProjectOpsService;
+  recurringService: RecurringService;
+  calendarConnectionsService: CalendarConnectionsService;
+  costEntriesService: CostEntriesService;
+  rollupsService: RollupsService;
   clientSharesService: ClientSharesService;
   clientViewService: ClientViewService;
 }

@@ -12,6 +12,8 @@ The backend capabilities under it are what make it trustworthy.
 
 Feature 7 extends the product with a small project-ops layer. It remains secondary to the core Product Brain / Viewer / Socrates / Communication system and is intentionally manual-first.
 
+Feature 8 extends Feature 7 with recurring event series, external calendar sync (Google Calendar + Outlook), a cost-entry ledger, financial rollups, renewal signals, and a single-call ops summary.
+
 ---
 
 # 1. Customer-visible feature set
