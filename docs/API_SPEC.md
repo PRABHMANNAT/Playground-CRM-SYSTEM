@@ -1549,6 +1549,14 @@ Recommended internal groups:
 
 Project Ops is manual-first. It supports dashboard-level operational awareness and does not expose accounting, calendar sync, or client-safe finance surfaces.
 
+Validation/behavior rules:
+
+- `GET /v1/calendar` accepts either `month=YYYY-MM` or `from` + `to`
+- explicit `from/to` windows must be chronological and are capped
+- `PATCH` / `PUT` update payloads must contain at least one field
+- meeting end times must be after start times even on partial updates
+- project dashboard summaries include overdue open deadlines so missed critical dates remain visible
+
 ---
 
 ## 16. Final API rule

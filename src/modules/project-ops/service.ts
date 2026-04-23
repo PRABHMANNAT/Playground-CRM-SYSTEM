@@ -123,11 +123,14 @@ export class ProjectOpsService {
       source?: ProjectEventSource;
     }
   ) {
-    const manager = await this.projectService.ensureProjectManager(projectId, actorUserId);
+    await this.projectService.ensureProjectManager(projectId, actorUserId);
     const project = await this.prisma.project.findUniqueOrThrow({
       where: { id: projectId },
       select: { id: true, orgId: true, name: true }
     });
+    const startsAt = new Date(input.startsAt);
+    const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+    this.assertMeetingBounds(startsAt, endsAt);
 
     const meeting = await this.prisma.projectEvent.create({
       data: {
@@ -137,8 +140,8 @@ export class ProjectOpsService {
         description: input.description ?? null,
         eventType: input.eventType,
         source: input.source ?? "manual",
-        startsAt: new Date(input.startsAt),
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        startsAt,
+        endsAt,
         timezone: input.timezone ?? null,
         createdBy: actorUserId,
         linkedRefType: input.linkedRefType ?? null,
@@ -183,7 +186,7 @@ export class ProjectOpsService {
       isAllDay?: boolean;
     }
   ) {
-    const manager = await this.projectService.ensureProjectManager(projectId, actorUserId);
+    await this.projectService.ensureProjectManager(projectId, actorUserId);
     const existing = await this.prisma.projectEvent.findFirst({
       where: { id: meetingId, projectId },
       include: {
@@ -194,14 +197,19 @@ export class ProjectOpsService {
       throw new AppError(404, "Meeting not found", "project_event_not_found");
     }
 
+    const nextStartsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
+    const nextEndsAt =
+      input.endsAt !== undefined ? (input.endsAt ? new Date(input.endsAt) : null) : existing.endsAt;
+    this.assertMeetingBounds(nextStartsAt, nextEndsAt);
+
     const meeting = await this.prisma.projectEvent.update({
       where: { id: meetingId },
       data: {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description ?? null } : {}),
         ...(input.eventType !== undefined ? { eventType: input.eventType } : {}),
-        ...(input.startsAt !== undefined ? { startsAt: new Date(input.startsAt) } : {}),
-        ...(input.endsAt !== undefined ? { endsAt: input.endsAt ? new Date(input.endsAt) : null } : {}),
+        ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+        ...(input.endsAt !== undefined ? { endsAt: nextEndsAt } : {}),
         ...(input.timezone !== undefined ? { timezone: input.timezone ?? null } : {}),
         ...(input.linkedRefType !== undefined ? { linkedRefType: input.linkedRefType ?? null } : {}),
         ...(input.linkedRefId !== undefined ? { linkedRefId: input.linkedRefId ?? null } : {}),
@@ -759,6 +767,7 @@ export class ProjectOpsService {
     const now = new Date();
     const upcomingTo = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const weekTo = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const deadlineWindowStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     const [meetings, deadlines, financialSummary, subscriptions] = await Promise.all([
       this.prisma.projectEvent.findMany({
@@ -769,19 +778,17 @@ export class ProjectOpsService {
         include: {
           project: { select: { id: true, name: true } }
         },
-        orderBy: [{ startsAt: "asc" }],
-        take: 6
+        orderBy: [{ startsAt: "asc" }]
       }),
       this.prisma.projectDeadline.findMany({
         where: {
           projectId,
-          dueAt: { gte: now, lte: upcomingTo }
+          dueAt: { gte: deadlineWindowStart, lte: upcomingTo }
         },
         include: {
           project: { select: { id: true, name: true } }
         },
-        orderBy: [{ dueAt: "asc" }],
-        take: 6
+        orderBy: [{ dueAt: "asc" }]
       }),
       this.prisma.projectFinancialSummary.findUnique({
         where: { projectId }
@@ -795,17 +802,18 @@ export class ProjectOpsService {
 
     const meetingItems = meetings.map((meeting) => this.toMeetingListItem(meeting));
     const deadlineItems = deadlines.map((deadline) => this.toDeadlineItem(deadline, now));
+    const openDeadlineItems = deadlineItems.filter((deadline) => deadline.status !== "completed");
 
     return {
       meetings: {
-        upcoming: meetingItems,
+        upcoming: meetingItems.slice(0, 6),
         todayCount: meetings.filter((meeting) => this.isSameUtcDay(meeting.startsAt, now)).length,
         thisWeekCount: meetings.filter((meeting) => meeting.startsAt <= weekTo).length
       },
       deadlines: {
-        upcoming: deadlineItems,
-        urgentCount: deadlineItems.filter((deadline) => deadline.status === "at_risk" || deadline.status === "critical").length,
-        criticalCount: deadlineItems.filter((deadline) => deadline.status === "critical").length,
+        upcoming: openDeadlineItems.slice(0, 6),
+        urgentCount: openDeadlineItems.filter((deadline) => deadline.status === "at_risk" || deadline.status === "critical").length,
+        criticalCount: openDeadlineItems.filter((deadline) => deadline.status === "critical").length,
         completedCount: deadlineItems.filter((deadline) => deadline.status === "completed").length
       },
       financials: financialSummary
@@ -836,6 +844,7 @@ export class ProjectOpsService {
     const now = new Date();
     const upcomingTo = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
     const weekTo = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const deadlineWindowStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
     const [meetings, deadlines] = await Promise.all([
       this.prisma.projectEvent.findMany({
         where: {
@@ -846,35 +855,34 @@ export class ProjectOpsService {
         include: {
           project: { select: { id: true, name: true } }
         },
-        orderBy: [{ startsAt: "asc" }],
-        take: 10
+        orderBy: [{ startsAt: "asc" }]
       }),
       this.prisma.projectDeadline.findMany({
         where: {
           orgId,
-          dueAt: { gte: now, lte: upcomingTo },
+          dueAt: { gte: deadlineWindowStart, lte: upcomingTo },
           project: { status: "active" }
         },
         include: {
           project: { select: { id: true, name: true } }
         },
-        orderBy: [{ dueAt: "asc" }],
-        take: 10
+        orderBy: [{ dueAt: "asc" }]
       })
     ]);
 
     const deadlineItems = deadlines.map((deadline) => this.toDeadlineItem(deadline, now));
+    const openDeadlineItems = deadlineItems.filter((deadline) => deadline.status !== "completed");
     return {
       meetings: {
-        upcoming: meetings.map((meeting) => this.toMeetingListItem(meeting)),
+        upcoming: meetings.map((meeting) => this.toMeetingListItem(meeting)).slice(0, 10),
         upcomingCount: meetings.length,
         todayCount: meetings.filter((meeting) => this.isSameUtcDay(meeting.startsAt, now)).length,
         thisWeekCount: meetings.filter((meeting) => meeting.startsAt <= weekTo).length
       },
       deadlines: {
-        upcoming: deadlineItems,
-        urgentCount: deadlineItems.filter((deadline) => deadline.status === "at_risk" || deadline.status === "critical").length,
-        criticalCount: deadlineItems.filter((deadline) => deadline.status === "critical").length
+        upcoming: openDeadlineItems.slice(0, 10),
+        urgentCount: openDeadlineItems.filter((deadline) => deadline.status === "at_risk" || deadline.status === "critical").length,
+        criticalCount: openDeadlineItems.filter((deadline) => deadline.status === "critical").length
       }
     };
   }
@@ -888,6 +896,9 @@ export class ProjectOpsService {
   private resolveRange(query: MeetingRangeQuery | DeadlineRangeQuery) {
     const from = query.from ? new Date(query.from) : new Date();
     const to = query.to ? new Date(query.to) : new Date(from.getTime() + 30 * 24 * 60 * 60 * 1000);
+    if (to.getTime() < from.getTime()) {
+      throw new AppError(400, "to must be after from", "project_ops_invalid_range");
+    }
     return { from, to };
   }
 
@@ -896,6 +907,9 @@ export class ProjectOpsService {
       const [yearString, monthString] = input.month.split("-");
       const year = Number(yearString);
       const month = Number(monthString) - 1;
+      if (!Number.isInteger(year) || !Number.isInteger(month) || month < 0 || month > 11) {
+        throw new AppError(400, "month must be in YYYY-MM format", "project_ops_invalid_month");
+      }
       const from = new Date(Date.UTC(year, month, 1, 0, 0, 0));
       const to = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
       return { from, to };
@@ -1013,6 +1027,12 @@ export class ProjectOpsService {
 
   private isSameUtcDay(left: Date, right: Date) {
     return left.toISOString().slice(0, 10) === right.toISOString().slice(0, 10);
+  }
+
+  private assertMeetingBounds(startsAt: Date, endsAt: Date | null) {
+    if (endsAt && endsAt.getTime() < startsAt.getTime()) {
+      throw new AppError(400, "Meeting end time must be after start time", "project_event_invalid_time_range");
+    }
   }
 
   private async refreshDashboards(projectId: string, reason: string) {

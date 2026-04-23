@@ -141,6 +141,14 @@ Meetings are lightweight metadata-only operational events. They support:
 
 No attendee or invitation workflow exists in Feature 7.
 
+Validation rules:
+
+- `startsAt` is required
+- `endsAt`, if present, must be after `startsAt`
+- list/calendar ranges must be chronological
+- explicit `from/to` ranges are capped to prevent abusive wide reads
+- empty update payloads are rejected
+
 ## 10. Deadlines / milestones model
 Deadlines support:
 
@@ -152,6 +160,8 @@ Deadlines support:
 - completion timestamp
 
 `completedAt` is set automatically when a deadline moves to `completed` and cleared if it is reopened.
+
+Dashboard summaries intentionally include overdue open deadlines so critical missed dates are still visible.
 
 ## 11. Financial summary model
 Feature 7 intentionally keeps finances simple:
@@ -165,6 +175,13 @@ Feature 7 intentionally keeps finances simple:
 
 No cost-entry ledger or accounting workflow is included in this feature.
 
+Validation rules:
+
+- currency is a strict 3-letter uppercase code
+- budget/spent cannot be negative
+- money values are limited to 2 decimal places
+- `remainingAmount` is derived and may be negative if spend exceeds budget
+
 ## 12. Subscription model
 Subscriptions capture recurring project services/tools with:
 
@@ -176,6 +193,12 @@ Subscriptions capture recurring project services/tools with:
 - provider
 - optional external reference
 - renewal date
+
+Validation rules:
+
+- non-negative 2-decimal cost
+- billing type and status are enum-backed
+- empty update payloads are rejected
 
 ## 13. Dashboard integration rules
 Feature 7 extends Feature 4 minimally.
@@ -257,7 +280,7 @@ Read models avoid raw ORM exposure and are shaped for direct frontend consumptio
 Feature 7 includes:
 
 - route tests for meetings, deadlines, financials, subscriptions, and grouped calendar
-- service tests for client blocking, deadline completion behavior, calendar grouping, financial defaults, summary rollups, and dashboard refresh hooks
+- service tests for client blocking, manager-only mutation enforcement, direct-call validation, deadline completion behavior, calendar grouping, financial defaults, overdue deadline visibility, summary rollups, and dashboard refresh hooks
 
 ## 21. Production-readiness notes
 - all core objects are indexed by org/project/time or project/state
@@ -280,3 +303,4 @@ Feature 7 includes:
 - no external calendar sync
 - no notifications/reminders
 - no client-visible project ops projection
+- no pagination-heavy event history surface beyond bounded list filters

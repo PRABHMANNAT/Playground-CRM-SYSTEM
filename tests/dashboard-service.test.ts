@@ -220,6 +220,130 @@ describe("DashboardService", () => {
     expect(payload.quickLinks.brainViewerState.pageContext).toBe("brain_overview");
   });
 
+  it("includes project ops summaries without polluting core dashboard behavior", async () => {
+    const snapshotCreate = vi.fn(async ({ data }) => ({
+      id: "snap-project-ops-1",
+      computedAt: new Date("2026-04-18T00:00:00.000Z"),
+      payloadJson: data.payloadJson
+    }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [],
+          changeProposals: [],
+          decisions: [],
+          artifacts: [],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: snapshotCreate,
+        update: vi.fn()
+      }
+    } as any;
+
+    const projectOpsService = {
+      buildProjectSummary: vi.fn().mockResolvedValue({
+        meetings: {
+          upcoming: [
+            {
+              id: "meeting-1",
+              title: "Sprint planning",
+              startsAt: "2026-04-20T09:00:00.000Z",
+              endsAt: null,
+              eventType: "meeting",
+              projectId: "project-1",
+              projectName: "Apollo",
+              isAllDay: false,
+              timezone: null,
+              source: "manual",
+              linkedRefType: null,
+              linkedRefId: null
+            }
+          ],
+          todayCount: 1,
+          thisWeekCount: 2
+        },
+        deadlines: {
+          upcoming: [
+            {
+              id: "deadline-1",
+              title: "Client demo",
+              description: null,
+              projectId: "project-1",
+              projectName: "Apollo",
+              dueAt: "2026-04-21T00:00:00.000Z",
+              status: "critical",
+              linkedRefType: null,
+              linkedRefId: null,
+              completedAt: null,
+              daysLeft: -1
+            }
+          ],
+          urgentCount: 1,
+          criticalCount: 1,
+          completedCount: 0
+        },
+        financials: {
+          projectId: "project-1",
+          currency: "USD",
+          budgetAmount: 1000,
+          spentAmount: 1250,
+          remainingAmount: -250,
+          notes: null,
+          updatedAt: "2026-04-19T00:00:00.000Z"
+        },
+        subscriptions: {
+          activeCount: 1,
+          monthlyCost: 200,
+          annualCost: 0,
+          items: [
+            {
+              id: "sub-1",
+              name: "AWS",
+              category: "Infrastructure",
+              cost: 200,
+              billingType: "monthly",
+              status: "active",
+              provider: "AWS",
+              renewsAt: null
+            }
+          ]
+        }
+      })
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      projectOpsService
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+
+    expect(payload.meetings.todayCount).toBe(1);
+    expect(payload.deadlines.criticalCount).toBe(1);
+    expect(payload.financials.remainingAmount).toBe(-250);
+    expect(payload.subscriptions.activeCount).toBe(1);
+    expect(payload.attention.label).toBe("watch");
+  });
+
   it("marks refresh dashboard jobs as running then completed", async () => {
     const jobRunUpsert = vi.fn().mockResolvedValue(undefined);
     const prisma = {

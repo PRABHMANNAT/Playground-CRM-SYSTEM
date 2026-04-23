@@ -3324,6 +3324,9 @@ Rules:
 - client: blocked
 - org-wide grouped calendar is manager-only
 - feature is manual-first, with no calendar sync or accounting workflows
+- explicit `from/to` windows are validated and bounded
+- partial updates must include at least one field
+- meeting time bounds are enforced on both create and partial update
 
 ---
 

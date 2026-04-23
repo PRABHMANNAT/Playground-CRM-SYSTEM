@@ -1307,3 +1307,10 @@ Direct CRUD routes also exist for manager-facing internal tooling:
 - `/v1/calendar`
 
 These are internal only. Client routes must not surface meetings, internal deadlines, financial summary, or subscriptions.
+
+Contract notes:
+
+- grouped calendar reads accept either `month` or explicit `from/to`
+- explicit date windows are bounded server-side
+- update routes reject empty payloads
+- project dashboard deadline summaries may include overdue open deadlines, not only future ones

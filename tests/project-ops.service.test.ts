@@ -86,6 +86,45 @@ describe("ProjectOpsService", () => {
     });
   });
 
+  it("rejects non-manager mutation attempts", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    projectService.ensureProjectManager.mockRejectedValue({
+      statusCode: 403,
+      code: "manager_access_required"
+    });
+
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+
+    await expect(
+      service.updateFinancialSummary("project-1", "dev-1", { spentAmount: 100 })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "manager_access_required"
+    });
+    expect(prisma.projectFinancialSummary.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid meeting ranges even when called directly", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    projectService.ensureProjectManager.mockResolvedValue({ projectRole: "manager" });
+    prisma.project.findUniqueOrThrow.mockResolvedValue({ id: "project-1", orgId: "org-1", name: "Apollo" });
+
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+
+    await expect(
+      service.createMeeting("project-1", "manager-1", {
+        title: "Bad meeting",
+        eventType: "meeting",
+        startsAt: "2026-04-23T10:00:00.000Z",
+        endsAt: "2026-04-23T09:00:00.000Z"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "project_event_invalid_time_range"
+    });
+    expect(prisma.projectEvent.create).not.toHaveBeenCalled();
+  });
+
   it("sets completedAt when a deadline moves to completed and clears it when reopened", async () => {
     const { prisma, projectService, auditService, jobs } = createBaseDeps();
     projectService.ensureProjectManager.mockResolvedValue({ projectRole: "manager" });
@@ -202,11 +241,12 @@ describe("ProjectOpsService", () => {
 
   it("builds a project ops summary with remaining amount and recurring costs", async () => {
     const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    const now = new Date();
     prisma.projectEvent.findMany.mockResolvedValue([
       {
         id: "meeting-1",
         title: "Client review",
-        startsAt: new Date("2026-04-24T09:00:00.000Z"),
+        startsAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
         endsAt: null,
         eventType: "review",
         isAllDay: false,
@@ -222,7 +262,7 @@ describe("ProjectOpsService", () => {
       {
         id: "deadline-1",
         title: "Launch prep",
-        dueAt: new Date("2026-04-25T00:00:00.000Z"),
+        dueAt: new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000),
         status: "at_risk",
         completedAt: null,
         linkedRefType: null,
@@ -232,10 +272,21 @@ describe("ProjectOpsService", () => {
       },
       {
         id: "deadline-2",
+        title: "Overdue item",
+        dueAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
+        status: "critical",
+        completedAt: null,
+        linkedRefType: null,
+        linkedRefId: null,
+        projectId: "project-1",
+        project: { id: "project-1", name: "Apollo" }
+      },
+      {
+        id: "deadline-3",
         title: "Completed item",
-        dueAt: new Date("2026-04-20T00:00:00.000Z"),
+        dueAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
         status: "completed",
-        completedAt: new Date("2026-04-20T01:00:00.000Z"),
+        completedAt: new Date(now.getTime() - 12 * 60 * 60 * 1000),
         linkedRefType: null,
         linkedRefId: null,
         projectId: "project-1",
@@ -292,6 +343,7 @@ describe("ProjectOpsService", () => {
     expect(summary.subscriptions.monthlyCost).toBe(420);
     expect(summary.subscriptions.annualCost).toBe(1200);
     expect(summary.deadlines.completedCount).toBe(1);
+    expect(summary.deadlines.upcoming.some((deadline) => deadline.id === "deadline-2")).toBe(true);
   });
 
   it("refreshes both project and general dashboard snapshots after a meeting mutation", async () => {

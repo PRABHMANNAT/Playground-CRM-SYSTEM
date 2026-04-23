@@ -95,6 +95,13 @@ The runtime schema now also includes project-ops models and enums for:
 
 These power dashboard-adjacent operational reads only. They are intentionally not part of the Product Brain truth artifact chain.
 
+Feature 7 request validation also enforces:
+
+- strict 3-letter uppercase currency codes
+- non-negative 2-decimal money values
+- bounded chronological date ranges for list/calendar reads
+- non-empty update payloads for partial updates
+
 ### RefreshToken
 
 ```prisma

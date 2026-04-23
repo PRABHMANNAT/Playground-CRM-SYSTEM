@@ -993,6 +993,56 @@ describe("route contracts", () => {
     expect(context.services.projectOpsService.getSubscription).toHaveBeenCalled();
   });
 
+  it("rejects invalid project ops payloads and manager-only mutations for non-managers", async () => {
+    const projectId = "11111111-1111-1111-1111-111111111111";
+
+    const invalidCalendarResponse = await app.inject({
+      method: "GET",
+      url: `/v1/calendar?from=2026-04-30T00:00:00.000Z&to=2026-04-01T00:00:00.000Z&projectId=${projectId}`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(invalidCalendarResponse.statusCode).toBeGreaterThanOrEqual(400);
+    expect(context.services.projectOpsService.getCalendar).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: "2026-04-30T00:00:00.000Z",
+        to: "2026-04-01T00:00:00.000Z"
+      })
+    );
+
+    const invalidMeetingResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/meetings/22222222-2222-2222-2222-222222222222`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {}
+    });
+
+    expect(invalidMeetingResponse.statusCode).toBeGreaterThanOrEqual(400);
+
+    vi.mocked(context.services.projectOpsService.createMeeting).mockRejectedValueOnce(
+      new AppError(403, "Manager access required", "manager_access_required")
+    );
+
+    const devCreateResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/meetings`,
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      },
+      payload: {
+        title: "Sprint Planning",
+        eventType: "meeting",
+        startsAt: "2026-04-23T10:00:00.000Z"
+      }
+    });
+
+    expect(devCreateResponse.statusCode).toBe(403);
+  });
+
   it("supports communication connector and timeline routes", async () => {
     const listResponse = await app.inject({
       method: "GET",
