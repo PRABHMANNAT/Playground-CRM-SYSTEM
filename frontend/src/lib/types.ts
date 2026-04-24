@@ -79,16 +79,28 @@ export interface ProjectDetail {
   docsReady: number;
 }
 
+export interface DocVersion {
+  id: string;
+  status: string;
+  parseRevision: number;
+  parseConfidence: number | null;
+  sourceLabel: string | null;
+  createdAt: string;
+  processedAt: string | null;
+  isCurrent: boolean;
+}
+
 export interface Doc {
   id: string;
-  name: string;
-  type: "prd" | "srs" | "spec" | "transcript" | "audio" | "image" | "change" | "decision";
-  size: string;
-  pages: number;
-  status: "ready" | "processing" | "failed";
-  uploadedBy: string;
-  uploadedAt: string;
-  excerpt: string;
+  projectId: string;
+  title: string;
+  kind: "prd" | "srs" | "spec" | "transcript" | "audio" | "image" | "change" | "decision";
+  visibility: "internal" | "client";
+  createdAt: string;
+  updatedAt: string;
+  parseStatus: "pending" | "processing" | "ready" | "partial" | "failed" | null;
+  lastProcessedAt: string | null;
+  currentVersion: DocVersion | null;
 }
 
 export type DocFilter = "all" | "prd" | "srs" | "spec" | "transcript" | "audio" | "image" | "change" | "decision";
