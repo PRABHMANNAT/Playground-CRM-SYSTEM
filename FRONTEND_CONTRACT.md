@@ -830,6 +830,85 @@ Upload form fields:
 
 ---
 
+## 12A. Phase 5 — Document List + Upload Integration (IMPLEMENTED)
+
+**Status**: Implemented as of 2026-04-24. The `ProjectMemoryPage` (`/projects/:projectId/memory`) is fully wired to real backend routes. Mock document list and mock upload behavior have been removed.
+
+### Implemented files
+
+| File | Change |
+|---|---|
+| `src/lib/http.ts` | Added `apiUploadFetch()` — multipart upload without Content-Type header override |
+| `src/lib/api/documents.ts` | NEW — real API functions: `apiListDocuments`, `apiGetDocument`, `apiUploadDocument`, `apiReprocessDocument`, `apiRebuildBrain` |
+| `src/lib/types.ts` | Updated `Doc` interface to match backend `DocumentItem` shape; added `DocumentKind`, `DocumentParseStatus`, `DocumentVisibility`, `DocumentVersionSummary` |
+| `src/lib/api.ts` | Replaced `getDocs()` (was mock) and `uploadDoc()` (was mock) with real implementations via `api/documents.ts` |
+| `src/lib/mockData.ts` | Updated `mockDocs` shape to match new `Doc` type; no longer used by real page path |
+| `src/pages/ProjectDocsPage.tsx` | Full rewrite — real list, real multipart upload, polling, CTAs, role states |
+
+### Backend document kind enum mapping
+
+| Backend `kind` | UI Label | Tab |
+|---|---|---|
+| `prd` | PRD | SOURCE DOCS |
+| `srs` | SRS | SOURCE DOCS |
+| `meeting_note` | MEETING NOTE | NOTES |
+| `call_note` | CALL NOTE | NOTES |
+| `reference` | REFERENCE | OTHER |
+| `internal_note` | INTERNAL NOTE | OTHER |
+| `other` | OTHER | OTHER |
+
+### Document parse status rendering
+
+| `parseStatus` | UI dot | CTA behavior |
+|---|---|---|
+| `null` | gray | no CTA |
+| `pending` | pulsing orange | "Queued for processing…" |
+| `processing` | pulsing orange | "Parsing document…" |
+| `ready` | dark | OPEN VIEWER + REBUILD BRAIN (manager) |
+| `partial` | solid orange | OPEN VIEWER + REBUILD BRAIN (manager) |
+| `failed` | red | RETRY PARSE (manager) / error text (dev) |
+
+### Upload flow (real)
+
+1. Manager clicks UPLOAD FAB (hidden from dev/client)
+2. Selects file + document kind
+3. `POST /v1/projects/:projectId/documents/upload` via `FormData` (no Content-Type header — browser sets multipart boundary)
+4. Optimistic row inserted with `pending` status immediately
+5. Real document record fetched once after upload to replace optimistic row
+6. Background polling interval (3s) updates all non-terminal docs
+7. Polling stops automatically when all docs reach `ready|partial|failed` (interval body becomes a no-op)
+8. On `ready|partial`: OPEN VIEWER CTA appears (navigates to `/projects/:projectId/docs/:documentId/view`)
+9. On manager `ready|partial`: REBUILD BRAIN CTA calls `POST /v1/projects/:projectId/brain/rebuild`
+10. On `failed` + manager: RETRY PARSE calls `POST /v1/projects/:projectId/documents/:documentId/reprocess`
+
+### Cache invalidation after upload
+
+After upload succeeds, the following are immediately or eventually refreshed:
+- Document list (refetch after upload + polling)
+- Dashboard: dashboard freshness reflects doc processing state (backend tracks `documents.readinessState`)
+- Brain: rebuild brain CTA allows manager to trigger new brain version from `ready` docs
+- Viewer: not opened during upload; CTA only activates after `ready|partial`
+
+### Upload multipart field names
+
+| Field | Required | Default |
+|---|---|---|
+| `file` | yes (for file upload) | — |
+| `kind` | yes | `"other"` |
+| `title` | recommended | filename (backend fallback) |
+| `visibility` | no | `"internal"` |
+| `sourceLabel` | no | — |
+
+### Role restrictions (enforced backend + frontend)
+
+| Role | Upload | Rebuild Brain | Reprocess | View docs |
+|---|---|---|---|---|
+| manager | ✅ | ✅ | ✅ | ✅ |
+| dev | ❌ (FAB hidden) | ❌ | ❌ | ✅ |
+| client | ❌ (blocked at shell level) | ❌ | ❌ | ❌ |
+
+---
+
 ## 13. Suggested Frontend Data-Layer Organization
 
 Recommended domain folders:
@@ -978,8 +1057,14 @@ Drift found during this pass:
 - older docs mention project/member mutation routes — not implemented in current backend
 - actual implemented page contexts are the six values in `src/modules/socrates/schemas.ts`
 - client token routes now exist (Feature 6)
+- Phase 5 (document list + upload): frontend fully wired 2026-04-24; mock removed; see Section 12A
 
-No backend code changes were required for this contract file.
+Phase 5 implementation drift corrected:
+- Backend document `kind` enum (`prd|srs|meeting_note|call_note|reference|internal_note|other`) is different from the old frontend `Doc.type` (`prd|srs|spec|transcript|audio|image|change|decision`) — frontend types.ts updated to match backend
+- Old `mockDocs` shape (name/type/size/pages/excerpt) replaced with backend-aligned shape
+- Upload modal now uses backend kind enum for the kind selector
+- `getDocs` and `uploadDoc` in `lib/api.ts` now call real backend; mock behavior removed
+- `apiUploadFetch` added to `lib/http.ts` to handle multipart without overriding Content-Type
 
 ---
 

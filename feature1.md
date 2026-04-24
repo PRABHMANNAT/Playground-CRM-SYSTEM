@@ -683,3 +683,36 @@ Feature 1 integration confirmed:
 - New `artifactVersion` (v2) is created with `status: "accepted"`, superseding v1
 - `specChangeProposal.acceptedBrainVersionId` is set to the new brain artifact ID
 - Original document sections remain immutable throughout
+
+
+## Phase 5 Frontend Integration — Document List + Upload — 2026-04-24
+
+The frontend document list and upload surface (`ProjectMemoryPage`) is now fully wired to the real Feature 1 backend routes. Mock document data and mock upload behavior have been removed from the real page path.
+
+### What was integrated
+
+| Route | Frontend caller |
+|---|---|
+| `GET /v1/projects/:projectId/documents` | `apiListDocuments()` in `lib/api/documents.ts` |
+| `POST /v1/projects/:projectId/documents/upload` (multipart) | `apiUploadDocument()` using `apiUploadFetch()` |
+| `GET /v1/projects/:projectId/documents/:documentId` | `apiGetDocument()` — used for post-upload polling |
+| `POST /v1/projects/:projectId/documents/:documentId/reprocess` | `apiReprocessDocument()` — manager-only retry CTA |
+| `POST /v1/projects/:projectId/brain/rebuild` | `apiRebuildBrain()` — post-upload brain rebuild CTA |
+
+### Upload-to-ready lifecycle (frontend)
+
+1. Manager selects file + kind → `FormData` sent as multipart → backend returns `{ documentId, documentVersionId, status: "pending" }`
+2. Optimistic row inserted immediately; real record fetched once to replace it
+3. Background 3-second polling interval updates all non-terminal documents in the list
+4. On `ready|partial`: OPEN VIEWER CTA activates → navigates to `/projects/:projectId/docs/:documentId/view`
+5. On `ready|partial` + manager: REBUILD BRAIN CTA queues new brain pipeline
+6. On `failed` + manager: RETRY PARSE CTA calls reprocess route
+
+### Frontend artifact versions
+
+| File | Purpose |
+|---|---|
+| `src/lib/api/documents.ts` | All document + brain-rebuild API functions |
+| `src/lib/http.ts` | `apiUploadFetch()` — multipart without Content-Type override |
+| `src/lib/types.ts` | `Doc` type updated to match backend `DocumentItem` shape |
+| `src/pages/ProjectDocsPage.tsx` | Full production implementation replacing mock-based page |
