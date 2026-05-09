@@ -12,6 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
+| Audit run timestamp | `2026-05-09T17:40:52.3627845+10:00` |
+| Audited commit | `da3421cc660d84ff7795d88672105da8e1a797b1` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -20,8 +22,8 @@ Baseline command results:
 
 | Command | Result | Notes | Owner |
 | --- | --- | --- | --- |
-| `npm ci` | Passed | Installed 403 packages. Reported 9 vulnerabilities: 4 moderate, 4 high, 1 critical. No dependency rewrites were run on Day 1. | Backend Day 7 security hardening |
-| `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL`. This is environment/DB handoff, not schema syntax failure. | DB owner |
+| `npm ci` | Passed | Installed 403 packages. Reported 9 vulnerabilities: 4 moderate, 4 high, 1 critical. No dependency rewrites were run in this audit. | Backend Day 7 security hardening |
+| `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL` at `prisma/schema.prisma:7`. This is environment/DB handoff, not schema syntax failure. | DB owner |
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
@@ -30,7 +32,7 @@ Baseline command results:
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
-Day 1 code-change decision:
+Audit code-change decision:
 
 No service or route code was changed. The inspected issues are boundary/ownership risks that are safer to handle in the dedicated Day 2-7 hardening passes with focused tests.
 
@@ -59,19 +61,19 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | Docs covering it | `auth.md`, `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Route schemas are inline rather than in a module schema file; acceptable for Day 1, but Day 2 should audit refresh-token rotation and production cookie/header policy. |
 
-### `projects` and `memberships`
+### `projects`
 
 | Field | Contract |
 | --- | --- |
-| Actual paths | `src/modules/projects/routes.ts`, `src/modules/projects/service.ts`, `src/modules/memberships` |
-| Purpose | Owns project create/list/detail/member list and the central project access helpers used by most modules. `memberships` is currently represented primarily by Prisma model and project service helpers rather than a separate service. |
+| Actual paths | `src/modules/projects/routes.ts`, `src/modules/projects/service.ts` |
+| Purpose | Owns project create/list/detail and the central project access helpers used by most modules. |
 | Route files | `src/modules/projects/routes.ts` |
 | Schema files | Inline Zod schemas in `routes.ts` |
 | Service files | `src/modules/projects/service.ts` |
 | Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager` |
-| Public API routes | `POST /v1/projects`, `GET /v1/projects`, `GET /v1/projects/:projectId`, `GET /v1/projects/:projectId/members` |
-| Key service methods | `createProject`, `listProjects`, `getProject`, `getMembers`, `ensureProjectAccess`, `ensureProjectManager` |
-| Read models owned | Project list/detail payload, project members payload |
+| Public API routes | `POST /v1/projects`, `GET /v1/projects`, `GET /v1/projects/:projectId` |
+| Key service methods | `createProject`, `listProjects`, `getProject`, `ensureProjectAccess`, `ensureProjectManager` |
+| Read models owned | Project list/detail payload |
 | Mutations owned | Project creation and initial manager membership creation |
 | Database models touched | `Project`, `ProjectMember`, `User`, `AuditEvent` |
 | Jobs emitted | None directly |
@@ -80,7 +82,30 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | Cross-feature side effects | Project access is the shared gate for documents, brain, dashboard, Socrates, communications, client shares, and project ops |
 | Tests covering it | `tests/routes.test.ts`, downstream service tests |
 | Docs covering it | `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
-| Known risks/gaps | Membership is not isolated as a standalone module despite the directory existing. Day 2 should decide whether to keep `ProjectService` as canonical membership owner or add a real membership service. |
+| Known risks/gaps | Project-level access is service-owned and heavily reused. Day 2 should verify every route calls project access through the canonical service path. |
+
+### `memberships`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | No standalone `src/modules/memberships` implementation exists; membership ownership currently lives in `src/modules/projects/service.ts` and Prisma `ProjectMember`. |
+| Purpose | Defines project-scoped user access and project role behavior for manager/dev/client membership checks. |
+| Route files | `src/modules/projects/routes.ts` exposes membership reads through `GET /v1/projects/:projectId/members`. |
+| Schema files | Inline Zod schemas in `src/modules/projects/routes.ts`. |
+| Service files | `src/modules/projects/service.ts` is the canonical owner for Day 1. |
+| Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager`. |
+| Public API routes | `GET /v1/projects/:projectId/members`. |
+| Key service methods | `getMembers`, `ensureProjectAccess`, `ensureProjectManager`. |
+| Read models owned | Project member list payload. |
+| Mutations owned | Initial manager membership during project creation; no standalone membership CRUD route exists today. |
+| Database models touched | `ProjectMember`, `User`, `Project`, `AuditEvent`. |
+| Jobs emitted | None. |
+| Jobs consumed | None. |
+| Audit events emitted | Project creation currently covers initial manager membership; explicit membership lifecycle audit is not separated. |
+| Cross-feature side effects | Membership checks gate internal access to documents, brain, dashboard, Socrates, communications, client shares, and project ops. |
+| Tests covering it | `tests/routes.test.ts` and downstream authz tests. |
+| Docs covering it | `docs/ROLE_CAPABILITIES.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, this contract. |
+| Known risks/gaps | Membership is conceptual rather than a standalone module. Day 2 must either keep `ProjectService` as the explicit membership owner or extract a `MembershipService` with focused role/access tests. |
 
 ### `documents`
 
@@ -347,9 +372,9 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | `socrates/routes.ts` | Acceptable inline | SSE stream route intentionally returns outside standard JSON envelope and delegates lifecycle to `SocratesService.streamAnswer`. | No code change; document streaming exception. |
 | `dashboard/routes.ts` | Thin | Routes validate query/params and delegate to dashboard service. | No code change. |
 | `live-doc/routes.ts` | Thin | Routes enforce manager/dev and delegate to Live Doc service. | No code change. |
-| `communications.routes.ts` | Acceptable inline / flagged for Day 5 | OAuth callbacks and webhooks perform provider-specific HTTP response handling in routes; protected internal routes delegate to services. | No Day 1 code change. Day 5 should harden webhook response consistency and signature/challenge coverage. |
+| `communications.routes.ts` | Acceptable inline / flagged for Day 5 | OAuth callbacks and webhooks perform provider-specific HTTP response handling in routes; protected internal routes delegate to services. Public webhook routes are unauthenticated by design and must rely on service verification. | No Day 1 code change. Day 5 should harden webhook response consistency and signature/challenge coverage. |
 | `client-view.routes.ts` | Acceptable inline | Public token routes catch token resolution failures and map to 404; manager share routes delegate to service. | No code change. Day 7 should recheck client-safe errors and no-leak behavior. |
-| `project-ops/routes.ts` | Thin but large | Large route file delegates to Feature 7/8 services with schemas. OAuth callback routes are provider transport endpoints. | No code change. Day 5 can split routes by subdomain if route churn becomes high. |
+| `project-ops/routes.ts` | Acceptable inline / flagged for size | Feature 7/8 CRUD routes are thin schema/auth/service delegation. Calendar OAuth callback routes are unauthenticated provider transport endpoints using signed `state` in `CalendarConnectionsService`. | No code change. Day 5 can split routes by subdomain and add provider callback contract tests. |
 
 ## Service Ownership Findings
 
@@ -402,73 +427,77 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `classify_thread_insight` | Communications | `MessageInsightsService` | `ThreadInsightsService.runClassificationJob` | Same | `{ projectId, threadId, idempotencyKey? }` | `classify-thread:{threadId}:{threadStateHash}` | Writes thread insight, may queue proposal | message evals, communications tests |
 | `generate_change_proposal_from_insight` | Communications/Changes | Message/thread insight services | Message/thread `autoCreateProposal` dispatch | Same | `{ projectId, insightId? , threadInsightId? }` | `proposal-from-insight:{insightId}` | Creates system proposal subject to thresholds/dedupe | launch gate, message evals |
 | `sync_calendar_connection` | Project Ops | `CalendarConnectionsService` | `CalendarConnectionsService.runSyncJob` | Same | `{ connectionId, projectId, syncType, syncRunId, idempotencyKey? }` | Service-generated sync key | Imports calendar events and refreshes dashboard | `feature8-project-ops` |
+| `materialize_recurring_events` | Project Ops | Not defined in `JobNames` | Missing by design today | Missing | N/A | N/A | Recurrence materialization currently happens synchronously in `RecurringService.materialiseOccurrences` with bounded `MAX_MATERIALISE=200`. Treat as a Day 5 scaling decision, not a runnable job. | `feature8-project-ops` covers synchronous behavior |
+
+Handler parity note: `src/worker.ts` and `src/setup-context.ts` currently duplicate the same handler map for BullMQ and inline mode. This audit verified that all defined jobs except `ingest_communication_batch` have handlers in both locations. Day 5 should extract a shared handler factory so production worker registration cannot drift from inline/test behavior.
 
 ## DB Owner Handoff Requirements
 
-The backend expects the DB owner to provide:
+The backend expects the DB owner to provide the following before Day 6 launch-loop smoke. Day 1 did not provision DB infrastructure.
 
 | Requirement | Status / Notes |
 | --- | --- |
-| `DATABASE_URL` | Required. Missing in current shell; caused `npx prisma validate` failure. |
-| `DIRECT_URL` | Optional in env schema but required if deployment/migration topology needs direct DB access. |
-| `REDIS_URL` | Required for `QUEUE_MODE=bullmq`; defaults to local Redis but production must provide real Redis. |
-| Object storage envs | Required for `STORAGE_DRIVER=s3`: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional endpoint. |
-| Postgres with `pgvector` | Required for embedding/vector retrieval. |
-| Redis/BullMQ | Required for production async jobs. |
-| S3-compatible storage | Required for production document storage. |
-| Prisma validate/generate/deploy | DB owner must run `npx prisma validate`, `npm run prisma:generate`, `npm run prisma:deploy` with real env. |
-| Migrations from zero | Must apply all migrations through Feature 8 from an empty database. |
-| Seed script | `npm run seed` must work against a staging database if seed is launch-required. |
-| API/worker connectivity | Both `start` and `start:worker` must connect to DB/Redis/storage. |
-| Vector indexes | Confirm vector extension/indexes are available for retrieval paths. |
-| Backup/restore smoke | Must be planned before launch. |
+| Required DB env | Provide `DATABASE_URL` for API/worker runtime. Current shell is missing it and `npx prisma validate` fails with `P1012`. |
+| Direct migration env | Provide `DIRECT_URL` if the hosted Postgres platform separates pooled runtime connections from direct migration connections. |
+| Queue env | Provide production `REDIS_URL`, set `QUEUE_MODE=bullmq`, and confirm API plus worker use the same `QUEUE_PREFIX`. |
+| Storage env | For production document upload/viewer flows set `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and endpoint/path-style values if using non-AWS S3. |
+| Postgres extension | Enable `pgvector` before migrations that depend on vector columns/indexes. |
+| Migration commands | With real env, run `npx prisma validate`, `npm run prisma:generate`, and `npm run prisma:deploy`. Record the deployed migration set and database URL target. |
+| From-zero migration proof | Apply all migrations from an empty database and verify Features 1-8 tables, enums, FKs, unique constraints, and indexes exist. |
+| Vector index proof | Confirm document/message embedding vector indexes or equivalent pgvector search indexes are created and queryable for retrieval paths. |
+| Seed proof | Run `npm run seed` against staging if seed data is launch-required; otherwise explicitly mark seed as non-launch-critical. |
+| API connectivity smoke | Start API with real DB/Redis/storage env and run `/health`, auth signup/login, project create/list, document upload metadata path, dashboard read, and one protected project route. |
+| Worker connectivity smoke | Start worker with the same env and verify it can connect to Redis, consume at least one lightweight job, update `JobRun`, and log failure visibility for a forced bad payload. |
+| Object storage smoke | Upload and retrieve one small document through the backend storage driver; verify no local-disk fallback is active in staging/production. |
+| Backup/restore smoke | Before launch, run a restore drill or documented point-in-time recovery check for the staging database. |
+| Owner | DB teammate owns DB/Redis/storage provisioning and env delivery; backend owns rerunning gates once env is available. |
 
 ## Day 2-7 Backend Hardening Backlog
 
 ### Day 2: Auth, roles, memberships
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | `src/modules/projects/service.ts`, `src/modules/memberships` | Membership ownership is implicit in `ProjectService`; `memberships` module has no clear service contract. | Role/access bugs become harder to audit as frontend expands. | Either document `ProjectService` as permanent membership owner or add focused `MembershipService` with tests. |
-| P0 | `src/app/auth.ts`, route modules | Workspace role helpers are global-role based; project-role checks mostly happen in services. | Route-level manager/dev assumptions may diverge from project membership. | Audit every manager/dev route against project-role semantics. |
-| P1 | `src/modules/client-view/*` | Public token routes are intentionally unauthenticated. | Any projection regression can leak internal data. | Add client-safety regression suite across docs/brain/ops/comms fields. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | `src/modules/projects/service.ts`, conceptual `memberships` module | Membership ownership is implicit in `ProjectService`; no standalone membership service exists. | Role/access bugs become harder to audit as frontend expands. | Either document `ProjectService` as permanent membership owner or add focused `MembershipService` with tests. | Backend |
+| P0 | `src/app/auth.ts`, route modules | Workspace role helpers are global-role based; project-role checks mostly happen in services. | Route-level manager/dev assumptions may diverge from project membership. | Audit every manager/dev route against project-role semantics. | Backend |
+| P1 | `src/modules/client-view/*` | Public token routes are intentionally unauthenticated. | Any projection regression can leak internal data. | Add client-safety regression suite across docs/brain/ops/comms fields. | Backend/QA |
 
 ### Day 3: Socrates, RAG, citations, eval stability
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | `src/modules/socrates/service.ts`, `src/lib/retrieval/*` | SSE, page context, selected refs, and citation/open-target behavior are central launch UX. | Broken citations or wrong truth precedence erode product correctness. | Run adversarial eval expansion for Live Doc, communications, client-safe contexts. |
-| P1 | `src/modules/socrates/routes.ts` | SSE route is a documented envelope exception. | Frontend/API contract drift. | Add explicit API spec section and route test for SSE event sequence. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | `src/modules/socrates/service.ts`, `src/lib/retrieval/*` | SSE, page context, selected refs, and citation/open-target behavior are central launch UX. | Broken citations or wrong truth precedence erode product correctness. | Run adversarial eval expansion for Live Doc, communications, client-safe contexts. | Backend/evals |
+| P1 | `src/modules/socrates/routes.ts` | SSE route is a documented envelope exception. | Frontend/API contract drift. | Add explicit API spec section and route test for SSE event sequence. | Backend/frontend |
 
 ### Day 4: Communication intelligence and truth gating
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | `src/modules/communications/*`, `src/modules/changes/service.ts` | Communication insights can create proposals; accepted proposals mutate truth. | False positives or bypasses can corrupt Product Brain. | Re-audit proposal thresholds, dedupe, and accepted-only truth gates with E2E tests. |
-| P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | `src/modules/communications/*`, `src/modules/changes/service.ts` | Communication insights can create proposals; accepted proposals mutate truth. | False positives or bypasses can corrupt Product Brain. | Re-audit proposal thresholds, dedupe, and accepted-only truth gates with E2E tests. | Backend/evals |
+| P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. | Backend/evals |
 
 ### Day 5: Connectors, workers, jobs
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | `src/lib/jobs/types.ts`, `src/worker.ts`, `src/setup-context.ts` | `ingest_communication_batch` exists but has no visible producer or handler. | Runtime failure if enqueued; confusing launch contract. | Remove as future or implement handler/producers/tests. |
-| P0 | `src/worker.ts`, `src/setup-context.ts` | Worker and inline handler maps are duplicated. | Tests can pass inline while BullMQ production fails. | Extract shared `createJobHandlers(context)` and use it in both files. |
-| P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path or add formal job. |
-| P0 | `src/modules/communications/connectors.service.ts`, `communications.routes.ts` | Webhook/OAuth provider handling needs provider-by-provider launch audit. | Signature/challenge/cursor bugs can cause ingestion corruption or spoofing. | Add provider contract tests and runbook smoke for Slack, Gmail, Outlook, Teams, WhatsApp. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | `src/lib/jobs/types.ts`, `src/worker.ts`, `src/setup-context.ts` | `ingest_communication_batch` exists but has no visible producer or handler. | Runtime failure if enqueued; confusing launch contract. | Remove as future or implement handler/producers/tests. | Backend |
+| P0 | `src/worker.ts`, `src/setup-context.ts` | Worker and inline handler maps are duplicated. | Tests can pass inline while BullMQ production fails. | Extract shared `createJobHandlers(context)` and use it in both files. | Backend |
+| P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path or add formal job. | Backend/QA |
+| P0 | `src/modules/communications/connectors.service.ts`, `communications.routes.ts` | Webhook/OAuth provider handling needs provider-by-provider launch audit. | Signature/challenge/cursor bugs can cause ingestion corruption or spoofing. | Add provider contract tests and runbook smoke for Slack, Gmail, Outlook, Teams, WhatsApp. | Backend/integrations |
 
 ### Day 6: Launch-loop smoke, DB handoff, staging
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | DB/env/deployment | `DATABASE_URL` missing in current shell blocked Prisma validate. | Backend cannot prove staging migration readiness locally. | DB owner provides env; run validate/deploy/seed/API/worker smoke. |
-| P0 | Cross-feature loop | Full launch loop has many async producers. | Stale dashboard or partial truth propagation. | Smoke: upload doc -> brain -> live doc -> Socrates -> comm proposal -> accept -> dashboard/client filters. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | DB/env/deployment | `DATABASE_URL` missing in current shell blocked Prisma validate. | Backend cannot prove staging migration readiness locally. | DB owner provides env; run validate/deploy/seed/API/worker smoke. | DB owner + backend |
+| P0 | Cross-feature loop | Full launch loop has many async producers. | Stale dashboard or partial truth propagation. | Smoke: upload doc -> brain -> live doc -> Socrates -> comm proposal -> accept -> dashboard/client filters. | Backend/QA |
 
 ### Day 7: Final release, security, docs, eval gates
 
-| Priority | File/path | Issue | Risk | Suggested fix |
-| --- | --- | --- | --- | --- |
-| P0 | Dependency tree | `npm ci` reports 9 vulnerabilities. | Release/security blocker depending on CVEs. | Run `npm audit --json`, triage, update dependencies with tests. |
-| P0 | Docs and evals | Launch contract, API spec, feature docs, and eval outputs must stay aligned. | Teams build against stale contracts. | Final docs diff review and CI release gate requiring build/test/evals. |
+| Priority | File/path | Issue | Risk | Suggested fix | Owner |
+| --- | --- | --- | --- | --- | --- |
+| P0 | Dependency tree | `npm ci` reports 9 vulnerabilities. | Release/security blocker depending on CVEs. | Run `npm audit --json`, triage, update dependencies with tests. | Backend/security |
+| P0 | Docs and evals | Launch contract, API spec, feature docs, and eval outputs must stay aligned. | Teams build against stale contracts. | Final docs diff review and CI release gate requiring build/test/evals. | Backend/docs/QA |
 
 ## Launch Gate Commands
 

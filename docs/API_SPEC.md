@@ -1433,35 +1433,53 @@ Manager-only internal/admin route to force refresh snapshot.
 
 ## 12. Client view routes
 
-## 12.1 GET /v1/client/:token/project-summary
+## 12.1 GET /v1/client/:token/bootstrap
+Read-only filtered bootstrap payload for the tokenized client portal.
+
+---
+
+## 12.2 GET /v1/client/:token/project-summary
 Read-only filtered project summary.
 
 ---
 
-## 12.2 GET /v1/client/:token/brain
+## 12.3 GET /v1/client/:token/brain
 Read-only filtered Product Brain / flowchart.
 
 ---
 
-## 12.3 GET /v1/client/:token/preview
-Return preview configuration.
-
-### Behavior
-If preview URL exists and sharing is enabled:
-- return preview metadata / URL
-
-Else:
-- return fallback brain/flowchart payload metadata
+## 12.4 GET /v1/client/:token/brain/graph
+Read-only filtered Brain Graph.
 
 ---
 
-## 12.4 GET /v1/client/:token/docs/:documentId/view
+## 12.5 GET /v1/client/:token/documents
+List documents explicitly shared with the client token.
+
+---
+
+## 12.6 GET /v1/client/:token/documents/:documentId/view
 Client-safe document view.
 
 ### Must enforce
 - only explicitly shared documents/sections
 - no internal-only change metadata
 - no internal-only decision metadata
+
+---
+
+## 12.7 GET /v1/client/:token/documents/:documentId/anchors/:anchorId
+Client-safe document anchor lookup.
+
+---
+
+## 12.8 GET /v1/client/:token/documents/:documentId/search
+Client-safe document search scoped to shared documents/sections.
+
+---
+
+## 12.9 GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
+Client-safe provenance for a shared document anchor.
 
 ---
 

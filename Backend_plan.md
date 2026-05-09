@@ -12,6 +12,8 @@ For production-sprint execution, the canonical Day 1 backend ownership and launc
 
 That contract maps current module ownership, route thinness, service ownership, cross-feature side effects, job ownership/idempotency, DB handoff requirements, and the Day 2-7 hardening backlog for the implemented Features 1-8 backend.
 
+Day 1 audit note: as of 2026-05-09, `docs/BACKEND_LAUNCH_CONTRACT.md` has been rechecked against actual route files, services, worker handlers, eval scripts, and client-view route names. Use it over older narrative sections if this file contains historical planning text.
+
 The product this backend is for is:
 
 - **not** the old prototype/board-sync/control-tower Orchestra,
@@ -884,10 +886,15 @@ cron or event trigger
 - `GET /v1/projects/:projectId/team-summary`
 
 ## 8.8 Client view
+- `GET /v1/client/:token/bootstrap`
 - `GET /v1/client/:token/project-summary`
 - `GET /v1/client/:token/brain`
-- `GET /v1/client/:token/preview`
-- `GET /v1/client/:token/docs/:documentId/view`
+- `GET /v1/client/:token/brain/graph`
+- `GET /v1/client/:token/documents`
+- `GET /v1/client/:token/documents/:documentId/view`
+- `GET /v1/client/:token/documents/:documentId/anchors/:anchorId`
+- `GET /v1/client/:token/documents/:documentId/search`
+- `GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance`
 
 ---
 

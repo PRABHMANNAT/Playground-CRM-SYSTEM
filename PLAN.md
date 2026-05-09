@@ -17,6 +17,8 @@ Day 1 freezes the backend baseline for Features 1-8:
 - Day 2-7 hardening backlog
 - launch gate commands
 
+Audit status: rechecked against actual routes, services, jobs, evals, and stale docs on 2026-05-09. The hardened source of truth remains `docs/BACKEND_LAUNCH_CONTRACT.md`.
+
 Use `docs/BACKEND_LAUNCH_CONTRACT.md` as the source of truth before starting Day 2 backend hardening.
 
 ## Sprint Sequence
