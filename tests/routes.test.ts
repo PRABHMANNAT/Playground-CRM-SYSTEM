@@ -52,7 +52,9 @@ function createContext() {
     createProject: vi.fn(async () => ({ id: "project-1", name: "Project" })),
     listProjects: vi.fn(async () => [{ id: "project-1" }]),
     getProject: vi.fn(async () => ({ id: "project-1" })),
-    getMembers: vi.fn(async () => ({ members: [], summary: { headcount: 0, roleSummary: {} } }))
+    getMembers: vi.fn(async () => ({ members: [], summary: { headcount: 0, roleSummary: {} } })),
+    addMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: true })),
+    updateMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: false }))
   };
 
   const documentService = {
@@ -529,6 +531,55 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(200);
     expect(context.services.projectService.createProject).toHaveBeenCalled();
+  });
+
+  it("supports project membership add and update routes", async () => {
+    const addResponse = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/members",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        email: "dev@example.com",
+        projectRole: "dev",
+        roleInProject: "Backend Engineer",
+        allocationPercent: 80,
+        weeklyCapacityHours: 32
+      }
+    });
+
+    expect(addResponse.statusCode).toBe(200);
+    expect(context.services.projectService.addMember).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "user-1",
+      {
+        email: "dev@example.com",
+        projectRole: "dev",
+        roleInProject: "Backend Engineer",
+        allocationPercent: 80,
+        weeklyCapacityHours: 32
+      }
+    );
+
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/members/3322717f-2c10-4239-b525-6fbc9158f4fb",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        isActive: false
+      }
+    });
+
+    expect(updateResponse.statusCode).toBe(200);
+    expect(context.services.projectService.updateMember).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "3322717f-2c10-4239-b525-6fbc9158f4fb",
+      "user-1",
+      { isActive: false }
+    );
   });
 
   it("returns viewer payload", async () => {

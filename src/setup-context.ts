@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { AppEnv } from "./config/env.js";
 import type { EmbeddingProvider, GenerationProvider, TranscriptionProvider } from "./lib/ai/provider.js";
 import { BullMqDispatcher, InlineJobDispatcher } from "./lib/jobs/queue.js";
+import { createJobHandlers } from "./lib/jobs/handlers.js";
 import type { TelemetryService } from "./lib/observability/telemetry.js";
 import type { StorageDriver } from "./lib/storage/types.js";
 import { AuditService } from "./modules/audit/service.js";
@@ -139,104 +140,7 @@ export function buildContext(input: {
   };
 
   if (jobs instanceof InlineJobDispatcher) {
-    jobs.handlers = {
-      parse_document: async (payload) =>
-        void (await services.documentService.processDocumentVersion(
-          (payload as { documentVersionId: string; parseRevision: number }).documentVersionId,
-          (payload as { documentVersionId: string; parseRevision: number }).parseRevision
-        )),
-      chunk_document: async (payload) =>
-        void (await services.documentService.chunkDocumentVersion(
-          (payload as { documentVersionId: string; parseRevision: number }).documentVersionId,
-          (payload as { documentVersionId: string; parseRevision: number }).parseRevision
-        )),
-      embed_document_chunks: async (payload) =>
-        void (await services.documentService.embedDocumentChunks(
-          (payload as { documentVersionId: string; parseRevision: number }).documentVersionId,
-          (payload as { documentVersionId: string; parseRevision: number }).parseRevision
-        )),
-      generate_source_package: async (payload) => {
-        await services.brainService.generateSourcePackage((payload as { projectId: string }).projectId);
-      },
-      generate_clarified_brief: async (payload) => {
-        await services.brainService.generateClarifiedBrief((payload as { projectId: string }).projectId);
-      },
-      generate_brain_graph: async (payload) => {
-        await services.brainService.generateBrainGraph((payload as { projectId: string }).projectId);
-      },
-      generate_product_brain: async (payload) => {
-        await services.brainService.generateProductBrain((payload as { projectId: string }).projectId);
-      },
-      generate_live_doc: async (payload) => {
-        const typed = payload as { projectId: string; actorUserId?: string | null; proposalId?: string | null; reason?: string | null };
-        await services.liveDocService.refreshCurrentArtifact(typed.projectId, typed.actorUserId ?? null, {
-          proposalId: typed.proposalId ?? null,
-          reason: typed.reason ?? null
-        });
-      },
-      apply_accepted_change: async (payload) => {
-        await services.changeProposalService.applyAcceptedProposal(
-          (payload as { projectId: string; proposalId: string }).projectId,
-          (payload as { projectId: string; proposalId: string }).proposalId
-        );
-      },
-      precompute_socrates_suggestions: async (payload) => {
-        const { projectId, sessionId } = payload as { projectId: string; sessionId: string };
-        await services.socratesService.precomputeSuggestions(projectId, sessionId);
-      },
-      refresh_dashboard_snapshot: async (payload) => {
-        await services.dashboardService.refreshSnapshotJob(
-          payload as { scope: "general" | "project"; orgId: string; projectId?: string | null; reason?: string }
-        );
-      },
-      sync_communication_connector: async (payload) => {
-        await services.communicationsService.sync.runSyncJob(
-          payload as {
-            connectorId: string;
-            projectId: string;
-            syncType: "manual" | "webhook" | "backfill" | "incremental";
-            syncRunId: string;
-            idempotencyKey?: string;
-          }
-        );
-      },
-      index_communication_message: async (payload) => {
-        await services.communicationsService.indexing.runIndexJob(
-          payload as { messageId: string; idempotencyKey?: string }
-        );
-      },
-      classify_message_insight: async (payload) => {
-        await services.communicationsService.messageInsights.runClassificationJob(
-          payload as { projectId: string; messageId: string; idempotencyKey?: string }
-        );
-      },
-      classify_thread_insight: async (payload) => {
-        await services.communicationsService.threadInsights.runClassificationJob(
-          payload as { projectId: string; threadId: string; idempotencyKey?: string }
-        );
-      },
-      generate_change_proposal_from_insight: async (payload) => {
-        const typed = payload as {
-          projectId: string;
-          insightId?: string;
-          threadInsightId?: string;
-          idempotencyKey?: string;
-        };
-        if (typed.insightId) {
-          await services.communicationsService.messageInsights.autoCreateProposal(typed.projectId, typed.insightId);
-        } else if (typed.threadInsightId) {
-          await services.communicationsService.threadInsights.autoCreateProposal(
-            typed.projectId,
-            typed.threadInsightId
-          );
-        }
-      },
-      sync_calendar_connection: async (payload) => {
-        await services.calendarConnectionsService.runSyncJob(
-          payload as { connectionId: string; projectId: string; syncType: "backfill" | "incremental" | "manual"; syncRunId: string; idempotencyKey?: string }
-        );
-      }
-    };
+    jobs.handlers = createJobHandlers({ services });
   }
 
   return {

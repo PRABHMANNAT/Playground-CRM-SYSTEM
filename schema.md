@@ -156,20 +156,26 @@ model Project {
 
 ```prisma
 model ProjectMember {
-  id          String   @id @default(cuid())
-  projectId   String
-  userId      String
-  projectRole String   // "manager" | "dev" | "client"
-  joinedAt    DateTime @default(now())
+  id                  String      @id @default(uuid()) @db.Uuid
+  projectId           String      @map("project_id") @db.Uuid
+  userId              String      @map("user_id") @db.Uuid
+  projectRole         ProjectRole @map("project_role")
+  roleInProject       String?     @map("role_in_project")
+  allocationPercent   Int?        @map("allocation_percent")
+  weeklyCapacityHours Int?        @map("weekly_capacity_hours")
+  isActive            Boolean     @default(true) @map("is_active")
+  joinedAt            DateTime    @default(now()) @map("joined_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   project Project @relation(fields: [projectId], references: [id])
   user    User    @relation(fields: [userId], references: [id])
 
   @@unique([projectId, userId])
+  @@map("project_members")
 }
 ```
 
-**Note**: `projectRole` is project-scoped. `requireManager` checks `workspaceRoleDefault` (global workspace role), not `projectRole`.
+**Note**: `projectRole` is project-scoped. Membership mutations use `ProjectService.ensureProjectManager`, not only the workspace-level `requireManager` helper.
 
 ---
 
@@ -1251,14 +1257,31 @@ CREATE INDEX idx_proposal_project_status ON "SpecChangeProposal" (projectId, sta
 
 #### `GET /v1/projects/:projectId` — no body
 
-#### `PATCH /v1/projects/:projectId`
+#### `GET /v1/projects/:projectId/members` — no body
+
+#### `POST /v1/projects/:projectId/members`
 ```typescript
 {
-  name?: string,
-  description?: string,
-  status?: "active" | "archived"
+  email: string, // valid email; existing same-org active user
+  projectRole: "manager" | "dev" | "client",
+  roleInProject?: string | null, // min 1, max 120 when present
+  allocationPercent?: number | null, // integer 0..100
+  weeklyCapacityHours?: number | null // integer 0..168
 }
 ```
+
+#### `PATCH /v1/projects/:projectId/members/:memberId`
+```typescript
+{
+  projectRole?: "manager" | "dev" | "client",
+  roleInProject?: string | null, // min 1, max 120 when present
+  allocationPercent?: number | null, // integer 0..100
+  weeklyCapacityHours?: number | null, // integer 0..168
+  isActive?: boolean
+}
+```
+
+At least one field is required. The final active project manager cannot be deactivated or demoted.
 
 ---
 
@@ -1606,7 +1629,7 @@ requireWorkspaceRole(request, ["manager", "dev"])
 requireWorkspaceRole(request, ["manager", "dev", "client"])
 ```
 
-**Important**: Role checks use `workspaceRoleDefault` (global workspace role from JWT), NOT `ProjectMember.projectRole`.
+**Important**: Some route helpers check `workspaceRoleDefault` from JWT, but project-scoped access and membership mutation authority are enforced by `ProjectMember.projectRole` through `ProjectService.ensureProjectAccess` and `ProjectService.ensureProjectManager`.
 
 ---
 
@@ -2666,6 +2689,7 @@ Document routes use `page` + `pageSize`:
 | Resource | Manager | Dev | Client |
 |----------|---------|-----|--------|
 | Read project | ✓ | ✓ | ✓ |
+| Manage project members | ✓ | ✗ | ✗ |
 | Upload document | ✓ | ✓ | ✗ |
 | Reprocess document | ✓ | ✗ | ✗ |
 | View brain | ✓ | ✓ | ✓ |
@@ -2683,7 +2707,7 @@ Document routes use `page` + `pageSize`:
 | Manage client shares | ✓ | ✗ | ✗ |
 | Access via client token | — | — | token-only |
 
-**Note**: Role checks use `workspaceRoleDefault` from JWT, not `ProjectMember.projectRole`. Client token routes use no JWT — access is gated solely on the bearer token in the URL path.
+**Note**: Internal route helpers may use `workspaceRoleDefault`, but project-scoped service methods use `ProjectMember.projectRole` for access. Client token routes use no JWT — access is gated solely on the bearer token in the URL path.
 
 ---
 

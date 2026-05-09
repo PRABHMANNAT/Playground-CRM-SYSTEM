@@ -128,6 +128,10 @@ export class MessageIngestionService {
     };
   }
 
+  async runIngestBatchJob(batch: NormalizedCommunicationBatch) {
+    return this.ingestNormalizedBatch(batch);
+  }
+
   private async upsertMessage(
     batch: NormalizedCommunicationBatch,
     threadId: string,

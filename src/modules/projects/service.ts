@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import type { ProjectRole } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
@@ -105,6 +106,193 @@ export class ProjectService {
         roleSummary
       }
     };
+  }
+
+  async addMember(
+    projectId: string,
+    actorUserId: string,
+    input: {
+      email: string;
+      projectRole: ProjectRole;
+      roleInProject?: string | null;
+      allocationPercent?: number | null;
+      weeklyCapacityHours?: number | null;
+    }
+  ) {
+    await this.ensureProjectManager(projectId, actorUserId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, orgId: true }
+    });
+
+    if (!project) {
+      throw new AppError(404, "Project not found", "project_not_found");
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        orgId: project.orgId,
+        email: input.email.trim().toLowerCase(),
+        isActive: true
+      }
+    });
+
+    if (!user) {
+      throw new AppError(404, "User not found in organization", "project_member_user_not_found");
+    }
+
+    const existing = await this.prisma.projectMember.findFirst({
+      where: {
+        projectId,
+        userId: user.id
+      }
+    });
+
+    const member = await this.prisma.projectMember.upsert({
+      where: {
+        projectId_userId: {
+          projectId,
+          userId: user.id
+        }
+      },
+      create: {
+        projectId,
+        userId: user.id,
+        projectRole: input.projectRole,
+        roleInProject: input.roleInProject ?? null,
+        allocationPercent: input.allocationPercent ?? null,
+        weeklyCapacityHours: input.weeklyCapacityHours ?? null,
+        isActive: true
+      },
+      update: {
+        projectRole: input.projectRole,
+        roleInProject: input.roleInProject ?? null,
+        allocationPercent: input.allocationPercent ?? null,
+        weeklyCapacityHours: input.weeklyCapacityHours ?? null,
+        isActive: true
+      },
+      include: { user: true }
+    });
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType:
+        existing?.isActive === false
+          ? "project_member_reactivated"
+          : existing
+            ? "project_member_updated"
+            : "project_member_added",
+      entityType: "project_member",
+      entityId: member.id,
+      payload: {
+        userId: user.id,
+        projectRole: member.projectRole,
+        roleInProject: member.roleInProject,
+        allocationPercent: member.allocationPercent,
+        weeklyCapacityHours: member.weeklyCapacityHours
+      }
+    });
+
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
+
+    return member;
+  }
+
+  async updateMember(
+    projectId: string,
+    memberId: string,
+    actorUserId: string,
+    input: {
+      projectRole?: ProjectRole;
+      roleInProject?: string | null;
+      allocationPercent?: number | null;
+      weeklyCapacityHours?: number | null;
+      isActive?: boolean;
+    }
+  ) {
+    await this.ensureProjectManager(projectId, actorUserId);
+
+    const existing = await this.prisma.projectMember.findFirst({
+      where: {
+        id: memberId,
+        projectId
+      },
+      include: {
+        project: { select: { orgId: true } },
+        user: true
+      }
+    });
+
+    if (!existing) {
+      throw new AppError(404, "Project member not found", "project_member_not_found");
+    }
+
+    const nextRole = input.projectRole ?? existing.projectRole;
+    const nextIsActive = input.isActive ?? existing.isActive;
+    if (existing.projectRole === "manager" && existing.isActive && (nextRole !== "manager" || !nextIsActive)) {
+      const otherManagerCount = await this.prisma.projectMember.count({
+        where: {
+          projectId,
+          id: { not: memberId },
+          projectRole: "manager",
+          isActive: true
+        }
+      });
+
+      if (otherManagerCount === 0) {
+        throw new AppError(409, "Project must keep at least one active manager", "project_final_manager_required");
+      }
+    }
+
+    const data: {
+      projectRole?: ProjectRole;
+      roleInProject?: string | null;
+      allocationPercent?: number | null;
+      weeklyCapacityHours?: number | null;
+      isActive?: boolean;
+    } = {};
+
+    if (input.projectRole !== undefined) data.projectRole = input.projectRole;
+    if (input.roleInProject !== undefined) data.roleInProject = input.roleInProject;
+    if (input.allocationPercent !== undefined) data.allocationPercent = input.allocationPercent;
+    if (input.weeklyCapacityHours !== undefined) data.weeklyCapacityHours = input.weeklyCapacityHours;
+    if (input.isActive !== undefined) data.isActive = input.isActive;
+
+    const member = await this.prisma.projectMember.update({
+      where: { id: memberId },
+      data,
+      include: { user: true }
+    });
+
+    const eventType =
+      existing.isActive === false && member.isActive
+        ? "project_member_reactivated"
+        : member.isActive === false
+          ? "project_member_deactivated"
+          : "project_member_updated";
+
+    await this.auditService.record({
+      orgId: existing.project.orgId,
+      projectId,
+      actorUserId,
+      eventType,
+      entityType: "project_member",
+      entityId: member.id,
+      payload: {
+        userId: member.userId,
+        projectRole: member.projectRole,
+        roleInProject: member.roleInProject,
+        allocationPercent: member.allocationPercent,
+        weeklyCapacityHours: member.weeklyCapacityHours,
+        isActive: member.isActive
+      }
+    });
+
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
+
+    return member;
   }
 
   async ensureProjectAccess(projectId: string, userId: string) {

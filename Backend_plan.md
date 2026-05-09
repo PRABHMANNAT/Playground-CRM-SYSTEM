@@ -839,10 +839,11 @@ cron or event trigger
 - `GET /v1/projects`
 - `POST /v1/projects`
 - `GET /v1/projects/:projectId`
-- `PATCH /v1/projects/:projectId`
 - `GET /v1/projects/:projectId/members`
 - `POST /v1/projects/:projectId/members`
 - `PATCH /v1/projects/:projectId/members/:memberId`
+
+Deferred: `PATCH /v1/projects/:projectId` is not exposed in the current route layer.
 
 ## 8.3 Documents / Brain
 - `POST /v1/projects/:projectId/documents/upload`

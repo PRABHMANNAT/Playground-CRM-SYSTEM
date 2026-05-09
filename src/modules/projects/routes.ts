@@ -12,6 +12,32 @@ const projectParamsSchema = z.object({
   projectId: z.string().uuid()
 });
 
+const memberParamsSchema = projectParamsSchema.extend({
+  memberId: z.string().uuid()
+});
+
+const projectRoleSchema = z.enum(["manager", "dev", "client"]);
+
+const addProjectMemberSchema = z.object({
+  email: z.string().email().transform((value) => value.trim().toLowerCase()),
+  projectRole: projectRoleSchema,
+  roleInProject: z.string().trim().min(1).max(120).optional().nullable(),
+  allocationPercent: z.number().int().min(0).max(100).optional().nullable(),
+  weeklyCapacityHours: z.number().int().min(0).max(168).optional().nullable()
+});
+
+const updateProjectMemberSchema = z
+  .object({
+    projectRole: projectRoleSchema.optional(),
+    roleInProject: z.string().trim().min(1).max(120).optional().nullable(),
+    allocationPercent: z.number().int().min(0).max(100).optional().nullable(),
+    weeklyCapacityHours: z.number().int().min(0).max(168).optional().nullable(),
+    isActive: z.boolean().optional()
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one member field must be provided"
+  });
+
 export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects",
@@ -58,6 +84,35 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
       const result = await request.appContext.services.projectService.getMembers(
         params.projectId,
         request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/members",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const body = addProjectMemberSchema.parse(request.body);
+      const result = await request.appContext.services.projectService.addMember(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.patch(
+    "/projects/:projectId/members/:memberId",
+    authGuard(async (request) => {
+      const params = memberParamsSchema.parse(request.params);
+      const body = updateProjectMemberSchema.parse(request.body);
+      const result = await request.appContext.services.projectService.updateMember(
+        params.projectId,
+        params.memberId,
+        request.authUser!.userId,
+        body
       );
       return { data: result, meta: null, error: null };
     })

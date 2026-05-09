@@ -3,7 +3,7 @@ import Redis from "ioredis";
 import type { AppContext } from "../../types/index.js";
 import type { JobDispatcher, JobName } from "./types.js";
 
-type JobHandler = (payload: unknown) => Promise<void>;
+export type JobHandler = (payload: unknown) => Promise<void>;
 
 export class InlineJobDispatcher implements JobDispatcher {
   constructor(public handlers: Partial<Record<JobName, JobHandler>>) {}

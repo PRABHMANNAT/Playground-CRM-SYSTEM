@@ -710,12 +710,12 @@ Current backend status:
 
 - `client_view` page context exists in Socrates schema and docs
 - client-safe filtering logic exists in several services
-- **tokenized client routes are not implemented**
+- tokenized client routes are implemented for bootstrap, project summary, brain, graph, document list/viewer/anchor/search/provenance
 
 Frontend rule:
 
-- do not ship a real client view against the current backend
-- if you build a placeholder route, mark it unavailable/not yet connected
+- build the client portal against the tokenized `/v1/client/:token/*` routes
+- do not call internal project routes from the client portal
 
 ---
 
@@ -1043,8 +1043,8 @@ Use distinct states, not one generic spinner.
 
 | Area | Current state |
 |---|---|
-| Client routes | not implemented |
-| Project membership mutation routes | not implemented |
+| Client routes | implemented for tokenized client-safe projections |
+| Project membership mutation routes | implemented: `POST /v1/projects/:projectId/members`, `PATCH /v1/projects/:projectId/members/:memberId` |
 | Project patch route | not implemented |
 | Decision list/detail routes | documented in some older docs, not exposed in current route layer |
 | Gmail push/watch | deferred |
@@ -1054,7 +1054,7 @@ Use distinct states, not one generic spinner.
 
 Drift found during this pass:
 
-- older docs mention project/member mutation routes — not implemented in current backend
+- older docs mentioned missing member mutation routes; backend now implements add/update/reactivate/deactivate membership flows
 - actual implemented page contexts are the six values in `src/modules/socrates/schemas.ts`
 - client token routes now exist (Feature 6)
 - Phase 5 (document list + upload): frontend fully wired 2026-04-24; mock removed; see Section 12A

@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-09T17:40:52.3627845+10:00` |
-| Audited commit | `da3421cc660d84ff7795d88672105da8e1a797b1` |
+| Audit run timestamp | `2026-05-09T23:08:39.8704335+10:00` |
+| Audited commit | `031591e8bc9dddb4b2c95aadb6fdb79464616c3e` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -24,17 +24,17 @@ Baseline command results:
 | --- | --- | --- | --- |
 | `npm ci` | Passed | Installed 403 packages. Reported 9 vulnerabilities: 4 moderate, 4 high, 1 critical. No dependency rewrites were run in this audit. | Backend Day 7 security hardening |
 | `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL` at `prisma/schema.prisma:7`. This is environment/DB handoff, not schema syntax failure. | DB owner |
-| `npm run prisma:generate` | Passed | Prisma Client generated successfully. | Backend |
+| `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 24 test files, 230 tests passed. | Backend |
+| `npm test` | Passed | 26 test files, 238 tests passed. Added membership management and job handler parity coverage. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
 Audit code-change decision:
 
-No service or route code was changed. The inspected issues are boundary/ownership risks that are safer to handle in the dedicated Day 2-7 hardening passes with focused tests.
+Safe hardening code was changed for membership mutation routes/service methods and shared job handler ownership. Larger connector/webhook/provider and DB infra risks remain in the Day 2-7 hardening backlog.
 
 ## Module Ownership Contracts
 
@@ -72,11 +72,11 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | Service files | `src/modules/projects/service.ts` |
 | Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager` |
 | Public API routes | `POST /v1/projects`, `GET /v1/projects`, `GET /v1/projects/:projectId` |
-| Key service methods | `createProject`, `listProjects`, `getProject`, `ensureProjectAccess`, `ensureProjectManager` |
+| Key service methods | `createProject`, `listProjects`, `getProject`, `ensureProjectAccess`, `ensureProjectManager`; membership-specific methods are documented under `memberships` |
 | Read models owned | Project list/detail payload |
 | Mutations owned | Project creation and initial manager membership creation |
 | Database models touched | `Project`, `ProjectMember`, `User`, `AuditEvent` |
-| Jobs emitted | None directly |
+| Jobs emitted | Dashboard refresh after project creation |
 | Jobs consumed | None |
 | Audit events emitted | Project creation |
 | Cross-feature side effects | Project access is the shared gate for documents, brain, dashboard, Socrates, communications, client shares, and project ops |
@@ -88,24 +88,24 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 
 | Field | Contract |
 | --- | --- |
-| Actual paths | No standalone `src/modules/memberships` implementation exists; membership ownership currently lives in `src/modules/projects/service.ts` and Prisma `ProjectMember`. |
+| Actual paths | No standalone `src/modules/memberships` implementation exists; membership ownership lives in `src/modules/projects/service.ts`, `src/modules/projects/routes.ts`, and Prisma `ProjectMember`. |
 | Purpose | Defines project-scoped user access and project role behavior for manager/dev/client membership checks. |
-| Route files | `src/modules/projects/routes.ts` exposes membership reads through `GET /v1/projects/:projectId/members`. |
+| Route files | `src/modules/projects/routes.ts` exposes membership reads and manager mutations. |
 | Schema files | Inline Zod schemas in `src/modules/projects/routes.ts`. |
 | Service files | `src/modules/projects/service.ts` is the canonical owner for Day 1. |
 | Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager`. |
-| Public API routes | `GET /v1/projects/:projectId/members`. |
-| Key service methods | `getMembers`, `ensureProjectAccess`, `ensureProjectManager`. |
+| Public API routes | `GET /v1/projects/:projectId/members`, `POST /v1/projects/:projectId/members`, `PATCH /v1/projects/:projectId/members/:memberId`. |
+| Key service methods | `getMembers`, `addMember`, `updateMember`, `ensureProjectAccess`, `ensureProjectManager`. |
 | Read models owned | Project member list payload. |
-| Mutations owned | Initial manager membership during project creation; no standalone membership CRUD route exists today. |
+| Mutations owned | Initial manager membership during project creation, add/reactivate existing same-org user, update role metadata/allocation/capacity/active state. |
 | Database models touched | `ProjectMember`, `User`, `Project`, `AuditEvent`. |
-| Jobs emitted | None. |
+| Jobs emitted | Dashboard refresh after member add/update/deactivate/reactivate. |
 | Jobs consumed | None. |
-| Audit events emitted | Project creation currently covers initial manager membership; explicit membership lifecycle audit is not separated. |
+| Audit events emitted | `project_member_added`, `project_member_updated`, `project_member_deactivated`, `project_member_reactivated`, plus project creation for initial manager membership. |
 | Cross-feature side effects | Membership checks gate internal access to documents, brain, dashboard, Socrates, communications, client shares, and project ops. |
 | Tests covering it | `tests/routes.test.ts` and downstream authz tests. |
 | Docs covering it | `docs/ROLE_CAPABILITIES.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, this contract. |
-| Known risks/gaps | Membership is conceptual rather than a standalone module. Day 2 must either keep `ProjectService` as the explicit membership owner or extract a `MembershipService` with focused role/access tests. |
+| Known risks/gaps | Membership is conceptual rather than a standalone module, by design for this hardening pass. If membership behavior grows beyond add/update/list/access checks, extract a `MembershipService`. |
 
 ### `documents`
 
@@ -260,13 +260,13 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | Read models owned | Connector payloads, sync runs, timeline, thread detail, message detail, insight/review payloads |
 | Mutations owned | Connector records, OAuth state, sync runs, normalized threads/messages/revisions/attachments/chunks, insights, proposal links |
 | Database models touched | `CommunicationConnector`, `CommunicationSyncRun`, `OAuthState`, `ProviderWebhookEvent`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight`, `SpecChangeProposal`, `AuditEvent`, `JobRun` |
-| Jobs emitted | `sync_communication_connector`, `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` |
-| Jobs consumed | Same jobs except `ingest_communication_batch` is defined but not handled |
+| Jobs emitted | `sync_communication_connector`, `ingest_communication_batch` when future producers enqueue normalized batches, `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` |
+| Jobs consumed | Same jobs through the shared job handler factory |
 | Audit events emitted | Connector lifecycle, sync, timeline access, indexing, classification, proposal conversion |
 | Cross-feature side effects | Insight proposals feed `changes`; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
 | Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
-| Known risks/gaps | `ingest_communication_batch` is defined in job names/keys but has no visible producer or handler. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and handler parity. |
+| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
 
 ### `client-view`
 
@@ -358,7 +358,7 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 | Cross-feature side effects | Async backbone for documents, brain, Live Doc, changes, dashboard, communications, and calendar sync |
 | Tests covering it | Indirect through inline mode service tests |
 | Docs covering it | `docs/ENV_AND_DEPLOYMENT.md`, this document |
-| Known risks/gaps | Handler maps are duplicated in `worker.ts` and `setup-context.ts`. `ingest_communication_batch` is defined but not registered. Day 5 should extract a shared handler map and reconcile orphan jobs. |
+| Known risks/gaps | Handler maps now share `createJobHandlers`. `ingest_communication_batch` has a handler but still lacks an active producer. Day 5 should decide whether to add a producer or keep it as future-only. |
 
 ## Route Thinness Findings
 
@@ -380,8 +380,8 @@ No service or route code was changed. The inspected issues are boundary/ownershi
 
 | Area | Finding | Risk | Disposition |
 | --- | --- | --- | --- |
-| Worker registration | `src/worker.ts` and `src/setup-context.ts` maintain separate handler maps. | Handler drift between BullMQ and inline/test mode can break production while tests pass. | Day 5 priority: extract shared handler factory. |
-| Orphan job name | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist, but no visible producer or handler uses/registers it. | Future worker job may be assumed available but fail at runtime if enqueued. | Day 5 priority: remove, document as future, or implement handler with tests. |
+| Worker registration | `src/worker.ts` and `src/setup-context.ts` use shared `createJobHandlers`. | Handler drift risk is reduced; future jobs must be added to the shared factory and handler parity test. | Keep `tests/job-handlers.test.ts` in the release gate. |
+| Batch ingestion job | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist and now have a shared handler through `MessageIngestionService.runIngestBatchJob`, but no visible producer currently enqueues it. | Future producers can enqueue safely, but unused job surface can still confuse ownership. | Day 5 should either add a real batch producer or mark producer-less status as intentional. |
 | Recurrence materialization | `RecurringService.materialiseOccurrences` runs synchronously on create/update/reactivation; no `materialize_recurring_events` job exists. | Large recurrence windows could make manager mutations slow. | Day 5 review; keep synchronous for current bounded `MAX_MATERIALISE=200` unless load tests require worker. |
 | Connector webhooks | Provider webhooks are intentionally unauthenticated route endpoints and rely on service verification. | Signature/challenge gaps can become security issues per provider. | Day 5 connector hardening with provider-specific tests. |
 | `npm ci` audit | 9 vulnerabilities reported by npm audit. | Dependency CVEs may block release. | Day 7 dependency/security review; do not auto-fix during Day 1. |
@@ -421,7 +421,7 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `precompute_socrates_suggestions` | Socrates | No visible current producer | `SocratesService.precomputeSuggestions` | Same | `{ projectId, sessionId }` | No key helper currently visible | Suggestion cache generation | Socrates tests indirectly |
 | `refresh_dashboard_snapshot` | Dashboard | Dashboard helper from many modules | `DashboardService.refreshSnapshotJob` | Same | `{ scope, orgId, projectId?, reason? }` | `dashboard:{scope}:{targetId}:{signature}` | Upserts dashboard snapshot; worker telemetry | `dashboard-service` |
 | `sync_communication_connector` | Communications | `SyncService.queueSync`, connector OAuth/webhook flows | `SyncService.runSyncJob` | Same | `{ connectorId, projectId, syncType, syncRunId, idempotencyKey? }` | `sync-connector:{connectorId}:{syncType}:{cursorHash}` | Provider sync, ingestion, sync run status, telemetry | communications tests |
-| `ingest_communication_batch` | Communications | No visible producer | Missing | Missing | Intended batch ingestion payload not implemented | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Orphaned/future job; runtime failure if enqueued | Missing |
+| `ingest_communication_batch` | Communications | No visible producer | `MessageIngestionService.runIngestBatchJob` via shared handler | Same shared handler | `NormalizedCommunicationBatch` | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Ingests normalized messages, queues indexing, refreshes dashboard; no producer today | `job-handlers` |
 | `index_communication_message` | Communications | `MessageIngestionService` | `MessageIndexingService.runIndexJob` | Same | `{ messageId, idempotencyKey? }` | `index-message:{messageId}:{bodyHash}` | Chunks/embeds message, queues message classification | communications tests |
 | `classify_message_insight` | Communications | `MessageIndexingService` | `MessageInsightsService.runClassificationJob` | Same | `{ projectId, messageId, idempotencyKey? }` | `classify-message:{messageId}:{bodyHash}` | Writes message insight, may queue thread classification/proposal | message evals, communications tests |
 | `classify_thread_insight` | Communications | `MessageInsightsService` | `ThreadInsightsService.runClassificationJob` | Same | `{ projectId, threadId, idempotencyKey? }` | `classify-thread:{threadId}:{threadStateHash}` | Writes thread insight, may queue proposal | message evals, communications tests |
@@ -429,7 +429,7 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `sync_calendar_connection` | Project Ops | `CalendarConnectionsService` | `CalendarConnectionsService.runSyncJob` | Same | `{ connectionId, projectId, syncType, syncRunId, idempotencyKey? }` | Service-generated sync key | Imports calendar events and refreshes dashboard | `feature8-project-ops` |
 | `materialize_recurring_events` | Project Ops | Not defined in `JobNames` | Missing by design today | Missing | N/A | N/A | Recurrence materialization currently happens synchronously in `RecurringService.materialiseOccurrences` with bounded `MAX_MATERIALISE=200`. Treat as a Day 5 scaling decision, not a runnable job. | `feature8-project-ops` covers synchronous behavior |
 
-Handler parity note: `src/worker.ts` and `src/setup-context.ts` currently duplicate the same handler map for BullMQ and inline mode. This audit verified that all defined jobs except `ingest_communication_batch` have handlers in both locations. Day 5 should extract a shared handler factory so production worker registration cannot drift from inline/test behavior.
+Handler parity note: `src/worker.ts` and `src/setup-context.ts` now both use `src/lib/jobs/handlers.ts#createJobHandlers`. `tests/job-handlers.test.ts` verifies every `JobNames` value has a handler.
 
 ## DB Owner Handoff Requirements
 
@@ -458,7 +458,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P0 | `src/modules/projects/service.ts`, conceptual `memberships` module | Membership ownership is implicit in `ProjectService`; no standalone membership service exists. | Role/access bugs become harder to audit as frontend expands. | Either document `ProjectService` as permanent membership owner or add focused `MembershipService` with tests. | Backend |
+| P1 | `src/modules/projects/service.ts`, conceptual `memberships` module | Membership ownership remains in `ProjectService` by design. | If membership features grow, service can become broad. | Extract `MembershipService` only if membership behavior expands beyond list/add/update/access checks. | Backend |
 | P0 | `src/app/auth.ts`, route modules | Workspace role helpers are global-role based; project-role checks mostly happen in services. | Route-level manager/dev assumptions may diverge from project membership. | Audit every manager/dev route against project-role semantics. | Backend |
 | P1 | `src/modules/client-view/*` | Public token routes are intentionally unauthenticated. | Any projection regression can leak internal data. | Add client-safety regression suite across docs/brain/ops/comms fields. | Backend/QA |
 
@@ -480,8 +480,8 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P0 | `src/lib/jobs/types.ts`, `src/worker.ts`, `src/setup-context.ts` | `ingest_communication_batch` exists but has no visible producer or handler. | Runtime failure if enqueued; confusing launch contract. | Remove as future or implement handler/producers/tests. | Backend |
-| P0 | `src/worker.ts`, `src/setup-context.ts` | Worker and inline handler maps are duplicated. | Tests can pass inline while BullMQ production fails. | Extract shared `createJobHandlers(context)` and use it in both files. | Backend |
+| P1 | `src/lib/jobs/types.ts`, `src/modules/communications/message-ingestion.service.ts` | `ingest_communication_batch` has a handler but no visible producer. | Producer-less job surface can confuse integration ownership. | Add a real producer for provider batch ingestion or explicitly keep it future-only. | Backend |
+| P1 | `src/lib/jobs/handlers.ts` | Shared handler factory is new and must remain the single source of worker truth. | Future job additions may bypass parity test if not reviewed. | Keep handler coverage test required in CI/release gate. | Backend |
 | P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path or add formal job. | Backend/QA |
 | P0 | `src/modules/communications/connectors.service.ts`, `communications.routes.ts` | Webhook/OAuth provider handling needs provider-by-provider launch audit. | Signature/challenge/cursor bugs can cause ingestion corruption or spoofing. | Add provider contract tests and runbook smoke for Slack, Gmail, Outlook, Teams, WhatsApp. | Backend/integrations |
 

@@ -257,7 +257,7 @@ Project detail.
 ---
 
 ## 6.4 PATCH /v1/projects/:projectId
-Update name, description, status, previewUrl.
+Not implemented in the current route layer. Project metadata updates remain deferred.
 
 ---
 
@@ -275,12 +275,56 @@ Project member list + headcount breakdown.
 ---
 
 ## 6.6 POST /v1/projects/:projectId/members
-Add manager/dev/client to project.
+Add or reactivate an existing same-org user as a project member.
+
+### Auth
+- authenticated user
+- active project manager for `projectId`
+
+### Body
+```json
+{
+  "email": "dev@example.com",
+  "projectRole": "dev",
+  "roleInProject": "Backend Engineer",
+  "allocationPercent": 80,
+  "weeklyCapacityHours": 32
+}
+```
+
+### Behavior
+- target user must already exist in the same organization
+- unique membership is enforced by `(projectId, userId)`
+- existing inactive membership is reactivated
+- emits audit event and queues dashboard refresh
 
 ---
 
 ## 6.7 PATCH /v1/projects/:projectId/members/:memberId
-Update role, allocation, active state.
+Update project role, role metadata, allocation/capacity, or active state.
+
+### Auth
+- authenticated user
+- active project manager for `projectId`
+
+### Body
+```json
+{
+  "projectRole": "dev",
+  "roleInProject": "API Lead",
+  "allocationPercent": 50,
+  "weeklyCapacityHours": 20,
+  "isActive": true
+}
+```
+
+All fields are optional, but at least one field must be supplied.
+
+### Behavior
+- `memberId` must belong to `projectId`
+- deactivation/reactivation uses `isActive`
+- the final active project manager cannot be deactivated or demoted
+- emits audit event and queues dashboard refresh
 
 ---
 

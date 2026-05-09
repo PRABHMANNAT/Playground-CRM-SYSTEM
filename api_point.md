@@ -117,7 +117,7 @@ Details in [Section 3](#3-global-integration-conventions).
 |---|---|---|
 | `manager` | PM, CEO, CTO, managers | Full project control, truth governance, connector management |
 | `dev` | Engineers, technical contributors | Broad read, no truth-write authority |
-| `client` | External stakeholders | Filtered read-only — **not implemented as routes yet** |
+| `client` | External stakeholders | Filtered read-only through tokenized client portal routes |
 
 The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enforces it on every request.
 
@@ -140,7 +140,8 @@ The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enf
 | `GET /v1/projects` | Yes | Yes | No |
 | `POST /v1/projects` | Yes | No | No |
 | `GET /v1/projects/:id/members` | Yes | Yes (project member) | No |
-| `/v1/projects/:id/documents/*` | Yes | Yes (project member) | No (client routes not yet live) |
+| `POST/PATCH /v1/projects/:id/members*` | Yes (project manager) | No | No |
+| `/v1/projects/:id/documents/*` | Yes | Yes (project member) | No internal access; use tokenized client routes |
 | `POST .../reprocess` | Yes | No | No |
 | `/v1/projects/:id/brain/*` | Yes | Yes (read) | No |
 | `POST .../brain/rebuild` | Yes | No | No |
@@ -609,7 +610,55 @@ All auth routes are prefixed `/v1/auth/`.
 - Use this to build the team panel on the project dashboard.
 - `projectRole` is `"manager"` | `"dev"` | `"client"`.
 
-> **Doc drift note:** `docs/ROLE_CAPABILITIES.md` and `docs/API_SPEC.md` reference `POST /v1/projects/:projectId/members` and `PATCH /v1/projects/:projectId/members/:memberId`. **These routes are not implemented in code.** Only `GET` is live.
+#### `POST /v1/projects/:projectId/members`
+
+**Purpose:** Add or reactivate an existing same-org user as a project member.
+
+**Auth:** Bearer token, active project manager for `projectId`
+
+**Request:**
+
+```json
+{
+  "email": "dev@example.com",
+  "projectRole": "dev",
+  "roleInProject": "Backend Engineer",
+  "allocationPercent": 80,
+  "weeklyCapacityHours": 32
+}
+```
+
+**Behavior:**
+- user must already exist in the same org
+- membership is upserted by `(projectId, userId)`
+- inactive membership is reactivated
+- dashboard refresh is queued
+
+---
+
+#### `PATCH /v1/projects/:projectId/members/:memberId`
+
+**Purpose:** Update project role, active state, role label, allocation, or weekly capacity.
+
+**Auth:** Bearer token, active project manager for `projectId`
+
+**Request:**
+
+```json
+{
+  "projectRole": "dev",
+  "roleInProject": "API Lead",
+  "allocationPercent": 50,
+  "weeklyCapacityHours": 20,
+  "isActive": true
+}
+```
+
+**Behavior:**
+- at least one field is required
+- `memberId` must belong to `projectId`
+- final active project manager cannot be deactivated or demoted
+- dashboard refresh is queued
 
 ---
 
@@ -2967,9 +3016,19 @@ POST /v1/projects/:projectId/documents/upload             (upload file or paste)
 GET  /v1/projects/:projectId/documents/:documentId        (poll status)
 ```
 
-### Client View (not yet live — deferred)
+### Client View
 
-> **Not implemented.** See [Section 10](#10-known-implementation-caveats).
+```
+GET /v1/client/:token/bootstrap
+GET /v1/client/:token/project-summary
+GET /v1/client/:token/brain
+GET /v1/client/:token/brain/graph
+GET /v1/client/:token/documents
+GET /v1/client/:token/documents/:documentId/view
+GET /v1/client/:token/documents/:documentId/anchors/:anchorId
+GET /v1/client/:token/documents/:documentId/search
+GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
+```
 
 ---
 
@@ -3101,9 +3160,6 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 | Route | Doc reference | Status |
 |---|---|---|
 | `PATCH /v1/projects/:projectId` | `ROLE_CAPABILITIES.md` | **Not implemented** |
-| `POST /v1/projects/:projectId/members` | `ROLE_CAPABILITIES.md` | **Not implemented** |
-| `PATCH /v1/projects/:projectId/members/:memberId` | `ROLE_CAPABILITIES.md` | **Not implemented** |
-| `/v1/client/:token/*` | `ROLE_CAPABILITIES.md`, `PAGES_AND_CONTEXT.md` | **Not implemented** — client-safe routes are fully deferred |
 
 ### Communication provider readiness
 
