@@ -314,10 +314,7 @@ export class ConnectorsService {
       }
     });
 
-    return {
-      ...updated,
-      credentialsRef: undefined
-    };
+    return this.toConnectorDetail(updated);
   }
 
   async revoke(projectId: string, connectorId: string, actorUserId: string) {
@@ -352,7 +349,7 @@ export class ConnectorsService {
       payload: { provider: revoked.provider }
     });
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "communication_connector_revoked");
-    return revoked;
+    return this.toConnectorDetail(revoked);
   }
 
   async listSyncRuns(projectId: string, connectorId: string, actorUserId: string, query: { limit: number }) {
@@ -549,5 +546,31 @@ export class ConnectorsService {
               input.providerCursor == null ? Prisma.JsonNull : (input.providerCursor as Prisma.InputJsonValue)
           }
         });
+  }
+
+  private toConnectorDetail(connector: {
+    id: string;
+    projectId: string;
+    provider: CommunicationProvider;
+    accountLabel: string;
+    status: string;
+    configJson?: unknown;
+    lastSyncedAt?: Date | null;
+    lastError?: string | null;
+    createdAt?: Date;
+    updatedAt?: Date;
+  }) {
+    return {
+      id: connector.id,
+      projectId: connector.projectId,
+      provider: connector.provider,
+      accountLabel: connector.accountLabel,
+      status: connector.status,
+      config: connector.configJson ?? null,
+      lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
+      lastError: connector.lastError ?? null,
+      createdAt: connector.createdAt?.toISOString() ?? null,
+      updatedAt: connector.updatedAt?.toISOString() ?? null
+    };
   }
 }

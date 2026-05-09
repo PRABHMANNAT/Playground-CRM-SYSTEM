@@ -71,6 +71,8 @@ describe("createJobHandlers", () => {
       connectorId: "connector-1",
       projectId: "project-1",
       syncRunId: "sync-run-1",
+      provider: "manual_import",
+      threads: [],
       messages: []
     });
 
@@ -78,7 +80,21 @@ describe("createJobHandlers", () => {
       connectorId: "connector-1",
       projectId: "project-1",
       syncRunId: "sync-run-1",
+      provider: "manual_import",
+      threads: [],
       messages: []
     });
+  });
+
+  it("rejects invalid job payloads before dispatching to services", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+
+    await expect(handlers[JobNames.parseDocument]?.({ parseRevision: 1 })).rejects.toMatchObject({
+      statusCode: 400,
+      code: "job_payload_invalid"
+    });
+
+    expect(context.services.documentService.processDocumentVersion).not.toHaveBeenCalled();
   });
 });

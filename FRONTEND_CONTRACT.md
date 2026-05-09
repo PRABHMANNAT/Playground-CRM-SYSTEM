@@ -737,6 +737,8 @@ Frontend rule:
 | Review queue | `/projects/:id/communication-review` | `/message-insights`, insight detail |
 | Connector mgmt | `/projects/:id/connectors` | detail, sync-runs |
 
+Connector payloads are intentionally credential-safe. The frontend must never expect `credentialsRef`, OAuth access tokens, refresh tokens, or vault metadata in connector list/detail/update/revoke responses.
+
 ---
 
 ## 10. Dashboard Refresh Behavior After Accepted Changes

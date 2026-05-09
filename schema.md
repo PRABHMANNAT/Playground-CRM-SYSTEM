@@ -1259,6 +1259,32 @@ CREATE INDEX idx_proposal_project_status ON "SpecChangeProposal" (projectId, sta
 
 #### `GET /v1/projects/:projectId/members` — no body
 
+Response member user objects are DTOs selected by the backend:
+
+```typescript
+{
+  id: string;
+  projectId: string;
+  userId: string;
+  projectRole: "manager" | "dev" | "client";
+  roleInProject: string | null;
+  allocationPercent: number | null;
+  weeklyCapacityHours: number | null;
+  isActive: boolean;
+  joinedAt: Date;
+  updatedAt: Date;
+  user: {
+    id: string;
+    email: string;
+    displayName: string;
+    jobTitle: string | null;
+    isActive: boolean;
+  } | null;
+}
+```
+
+The response never includes `passwordHash`, `globalRole`, `workspaceRoleDefault`, refresh-token rows, or other internal auth fields.
+
 #### `POST /v1/projects/:projectId/members`
 ```typescript
 {

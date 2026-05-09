@@ -590,17 +590,33 @@ All auth routes are prefixed `/v1/auth/`.
 
 ```json
 {
-  "data": [
-    {
-      "membershipId": "uuid",
-      "userId": "uuid",
-      "displayName": "Alice",
-      "projectRole": "manager",
-      "roleInProject": "Product Manager",
-      "allocationPercent": 100,
-      "weeklyCapacityHours": 40
+  "data": {
+    "members": [
+      {
+        "id": "uuid",
+        "projectId": "uuid",
+        "userId": "uuid",
+        "projectRole": "manager",
+        "roleInProject": "Product Manager",
+        "allocationPercent": 100,
+        "weeklyCapacityHours": 40,
+        "isActive": true,
+        "joinedAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "user": {
+          "id": "uuid",
+          "email": "alice@example.com",
+          "displayName": "Alice",
+          "jobTitle": "Product Manager",
+          "isActive": true
+        }
+      }
+    ],
+    "summary": {
+      "headcount": 1,
+      "roleSummary": { "manager": 1 }
     }
-  ],
+  },
   "meta": null,
   "error": null
 }
@@ -609,6 +625,7 @@ All auth routes are prefixed `/v1/auth/`.
 **Frontend integration notes:**
 - Use this to build the team panel on the project dashboard.
 - `projectRole` is `"manager"` | `"dev"` | `"client"`.
+- User sub-objects are backend-sanitized; `passwordHash`, `globalRole`, `workspaceRoleDefault`, refresh-token data, and other internal auth fields are never returned.
 
 #### `POST /v1/projects/:projectId/members`
 
@@ -632,6 +649,7 @@ All auth routes are prefixed `/v1/auth/`.
 - user must already exist in the same org
 - membership is upserted by `(projectId, userId)`
 - inactive membership is reactivated
+- response returns the sanitized member payload shown in `GET /members`
 - dashboard refresh is queued
 
 ---
@@ -658,6 +676,7 @@ All auth routes are prefixed `/v1/auth/`.
 - at least one field is required
 - `memberId` must belong to `projectId`
 - final active project manager cannot be deactivated or demoted
+- response returns the sanitized member payload shown in `GET /members`
 - dashboard refresh is queued
 
 ---

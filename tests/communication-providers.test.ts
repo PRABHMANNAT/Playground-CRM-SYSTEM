@@ -719,6 +719,89 @@ describe("communication layer C3 providers", () => {
     expect(storedCredential).toEqual(expect.objectContaining({ accessToken: "xoxb-test" }));
   });
 
+  it("does not expose connector credential references after update or revoke", async () => {
+    const env = createEnv();
+    const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      communicationConnector: {
+        findFirstOrThrow: vi
+          .fn()
+          .mockResolvedValueOnce({
+            id: "connector-1",
+            projectId: "project-1",
+            provider: "slack",
+            accountLabel: "Slack",
+            status: "connected",
+            configJson: {},
+            credentialsRef: "vault:slack:connector-1"
+          })
+          .mockResolvedValueOnce({
+            id: "connector-1",
+            projectId: "project-1",
+            provider: "slack",
+            accountLabel: "Slack",
+            status: "connected",
+            configJson: {},
+            credentialsRef: "vault:slack:connector-1"
+          }),
+        update: vi
+          .fn()
+          .mockResolvedValueOnce({
+            id: "connector-1",
+            projectId: "project-1",
+            provider: "slack",
+            accountLabel: "Renamed Slack",
+            status: "connected",
+            configJson: {},
+            credentialsRef: "vault:slack:connector-1",
+            lastSyncedAt: null,
+            lastError: null,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-02T00:00:00.000Z")
+          })
+          .mockResolvedValueOnce({
+            id: "connector-1",
+            projectId: "project-1",
+            provider: "slack",
+            accountLabel: "Renamed Slack",
+            status: "revoked",
+            configJson: {},
+            credentialsRef: "vault:slack:connector-1",
+            lastSyncedAt: null,
+            lastError: null,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-02T00:00:00.000Z")
+          })
+      }
+    } as any;
+    const vault = {
+      getCredential: vi.fn(async () => ({ accessToken: "xoxb-test" })),
+      revokeCredential: vi.fn(async () => undefined)
+    };
+    const adapter = { provider: "slack", revoke: vi.fn(async () => undefined) };
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      projectService as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      vault as any,
+      new Map([["slack", adapter as any]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    const updated = await service.update("project-1", "connector-1", "manager-1", { accountLabel: "Renamed Slack" });
+    const revoked = await service.revoke("project-1", "connector-1", "manager-1");
+
+    expect(JSON.stringify(updated)).not.toContain("credentialsRef");
+    expect(JSON.stringify(revoked)).not.toContain("credentialsRef");
+    expect(updated).not.toHaveProperty("credentialsRef");
+    expect(revoked).not.toHaveProperty("credentialsRef");
+  });
+
   it("returns existing active sync runs and blocks revoked connector syncs", async () => {
     const sync = new SyncService(
       {

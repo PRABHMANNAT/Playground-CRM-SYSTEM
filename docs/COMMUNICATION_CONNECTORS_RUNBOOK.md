@@ -63,6 +63,7 @@ Webhooks:
 
 - Never store raw provider tokens in Prisma rows.
 - `communication_connectors.credentials_ref` is a vault pointer only.
+- Connector API responses must never expose `credentialsRef`; list/detail/update/revoke routes return DTO-sanitized connector payloads.
 - Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`.
 - `memory` mode is dev/test only.
 

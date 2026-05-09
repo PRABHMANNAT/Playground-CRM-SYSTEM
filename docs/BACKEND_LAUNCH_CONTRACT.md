@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-09T23:08:39.8704335+10:00` |
-| Audited commit | `031591e8bc9dddb4b2c95aadb6fdb79464616c3e` |
+| Audit run timestamp | `2026-05-10 00:07:59 +10:00 post-hardening audit` |
+| Audited commit | `378a27c Harden backend for production readiness` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -27,14 +27,14 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 26 test files, 238 tests passed. Added membership management and job handler parity coverage. | Backend |
+| `npm test` | Passed | 26 test files / 241 tests passed, including sanitized membership DTOs, connector credential-reference filtering, and job payload validation. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
 Audit code-change decision:
 
-Safe hardening code was changed for membership mutation routes/service methods and shared job handler ownership. Larger connector/webhook/provider and DB infra risks remain in the Day 2-7 hardening backlog.
+Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
 
 ## Module Ownership Contracts
 
@@ -96,14 +96,14 @@ Safe hardening code was changed for membership mutation routes/service methods a
 | Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager`. |
 | Public API routes | `GET /v1/projects/:projectId/members`, `POST /v1/projects/:projectId/members`, `PATCH /v1/projects/:projectId/members/:memberId`. |
 | Key service methods | `getMembers`, `addMember`, `updateMember`, `ensureProjectAccess`, `ensureProjectManager`. |
-| Read models owned | Project member list payload. |
+| Read models owned | Sanitized project member list/add/update payloads; user sub-objects include only `id`, `email`, `displayName`, `jobTitle`, and `isActive`. |
 | Mutations owned | Initial manager membership during project creation, add/reactivate existing same-org user, update role metadata/allocation/capacity/active state. |
 | Database models touched | `ProjectMember`, `User`, `Project`, `AuditEvent`. |
 | Jobs emitted | Dashboard refresh after member add/update/deactivate/reactivate. |
 | Jobs consumed | None. |
 | Audit events emitted | `project_member_added`, `project_member_updated`, `project_member_deactivated`, `project_member_reactivated`, plus project creation for initial manager membership. |
 | Cross-feature side effects | Membership checks gate internal access to documents, brain, dashboard, Socrates, communications, client shares, and project ops. |
-| Tests covering it | `tests/routes.test.ts` and downstream authz tests. |
+| Tests covering it | `tests/project-service.test.ts`, `tests/routes.test.ts`, and downstream authz tests. |
 | Docs covering it | `docs/ROLE_CAPABILITIES.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, this contract. |
 | Known risks/gaps | Membership is conceptual rather than a standalone module, by design for this hardening pass. If membership behavior grows beyond add/update/list/access checks, extract a `MembershipService`. |
 
@@ -266,7 +266,7 @@ Safe hardening code was changed for membership mutation routes/service methods a
 | Cross-feature side effects | Insight proposals feed `changes`; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
 | Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
-| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
+| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
 
 ### `client-view`
 
@@ -421,7 +421,7 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `precompute_socrates_suggestions` | Socrates | No visible current producer | `SocratesService.precomputeSuggestions` | Same | `{ projectId, sessionId }` | No key helper currently visible | Suggestion cache generation | Socrates tests indirectly |
 | `refresh_dashboard_snapshot` | Dashboard | Dashboard helper from many modules | `DashboardService.refreshSnapshotJob` | Same | `{ scope, orgId, projectId?, reason? }` | `dashboard:{scope}:{targetId}:{signature}` | Upserts dashboard snapshot; worker telemetry | `dashboard-service` |
 | `sync_communication_connector` | Communications | `SyncService.queueSync`, connector OAuth/webhook flows | `SyncService.runSyncJob` | Same | `{ connectorId, projectId, syncType, syncRunId, idempotencyKey? }` | `sync-connector:{connectorId}:{syncType}:{cursorHash}` | Provider sync, ingestion, sync run status, telemetry | communications tests |
-| `ingest_communication_batch` | Communications | No visible producer | `MessageIngestionService.runIngestBatchJob` via shared handler | Same shared handler | `NormalizedCommunicationBatch` | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Ingests normalized messages, queues indexing, refreshes dashboard; no producer today | `job-handlers` |
+| `ingest_communication_batch` | Communications | No visible producer | `MessageIngestionService.runIngestBatchJob` via shared handler | Same shared handler | `NormalizedCommunicationBatch`, Zod-validated before dispatch | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Ingests normalized messages, queues indexing, refreshes dashboard; no producer today | `job-handlers` |
 | `index_communication_message` | Communications | `MessageIngestionService` | `MessageIndexingService.runIndexJob` | Same | `{ messageId, idempotencyKey? }` | `index-message:{messageId}:{bodyHash}` | Chunks/embeds message, queues message classification | communications tests |
 | `classify_message_insight` | Communications | `MessageIndexingService` | `MessageInsightsService.runClassificationJob` | Same | `{ projectId, messageId, idempotencyKey? }` | `classify-message:{messageId}:{bodyHash}` | Writes message insight, may queue thread classification/proposal | message evals, communications tests |
 | `classify_thread_insight` | Communications | `MessageInsightsService` | `ThreadInsightsService.runClassificationJob` | Same | `{ projectId, threadId, idempotencyKey? }` | `classify-thread:{threadId}:{threadStateHash}` | Writes thread insight, may queue proposal | message evals, communications tests |
@@ -429,7 +429,7 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `sync_calendar_connection` | Project Ops | `CalendarConnectionsService` | `CalendarConnectionsService.runSyncJob` | Same | `{ connectionId, projectId, syncType, syncRunId, idempotencyKey? }` | Service-generated sync key | Imports calendar events and refreshes dashboard | `feature8-project-ops` |
 | `materialize_recurring_events` | Project Ops | Not defined in `JobNames` | Missing by design today | Missing | N/A | N/A | Recurrence materialization currently happens synchronously in `RecurringService.materialiseOccurrences` with bounded `MAX_MATERIALISE=200`. Treat as a Day 5 scaling decision, not a runnable job. | `feature8-project-ops` covers synchronous behavior |
 
-Handler parity note: `src/worker.ts` and `src/setup-context.ts` now both use `src/lib/jobs/handlers.ts#createJobHandlers`. `tests/job-handlers.test.ts` verifies every `JobNames` value has a handler.
+Handler parity note: `src/worker.ts` and `src/setup-context.ts` now both use `src/lib/jobs/handlers.ts#createJobHandlers`. `tests/job-handlers.test.ts` verifies every `JobNames` value has a handler and invalid payloads fail with `job_payload_invalid` before service dispatch.
 
 ## DB Owner Handoff Requirements
 

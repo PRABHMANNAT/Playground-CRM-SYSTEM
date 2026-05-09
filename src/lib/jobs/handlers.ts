@@ -1,95 +1,205 @@
 import type { AppContext } from "../../types/index.js";
+import { AppError } from "../../app/errors.js";
+import type { NormalizedCommunicationBatch } from "../communications/provider-normalized-types.js";
 import type { JobHandler } from "./queue.js";
 import { JobNames, type JobName } from "./types.js";
+import { z, type ZodTypeAny } from "zod";
 
 type HandlerContext = Pick<AppContext, "services">;
+
+const idSchema = z.string().min(1);
+const optionalIdempotencySchema = z.object({
+  idempotencyKey: z.string().min(1).optional()
+});
+
+const documentVersionPayloadSchema = z.object({
+  documentVersionId: idSchema,
+  parseRevision: z.number().int().nonnegative()
+});
+
+const projectPayloadSchema = z.object({
+  projectId: idSchema
+});
+
+const liveDocPayloadSchema = projectPayloadSchema.extend({
+  actorUserId: idSchema.optional().nullable(),
+  proposalId: idSchema.optional().nullable(),
+  reason: z.string().min(1).optional().nullable()
+});
+
+const acceptedChangePayloadSchema = z.object({
+  projectId: idSchema,
+  proposalId: idSchema
+});
+
+const socratesSuggestionPayloadSchema = z.object({
+  projectId: idSchema,
+  sessionId: idSchema
+});
+
+const dashboardPayloadSchema = z.object({
+  scope: z.enum(["general", "project"]),
+  orgId: idSchema,
+  projectId: idSchema.optional().nullable(),
+  reason: z.string().min(1).optional()
+});
+
+const connectorSyncPayloadSchema = optionalIdempotencySchema.extend({
+  connectorId: idSchema,
+  projectId: idSchema,
+  syncType: z.enum(["manual", "webhook", "backfill", "incremental"]),
+  syncRunId: idSchema
+});
+
+const ingestBatchPayloadSchema = z.object({
+  projectId: idSchema,
+  connectorId: idSchema,
+  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"]),
+  syncRunId: idSchema.optional().nullable(),
+  threads: z.array(z.unknown()),
+  messages: z.array(z.unknown())
+});
+
+const messagePayloadSchema = optionalIdempotencySchema.extend({
+  messageId: idSchema
+});
+
+const messageClassificationPayloadSchema = messagePayloadSchema.extend({
+  projectId: idSchema
+});
+
+const threadClassificationPayloadSchema = optionalIdempotencySchema.extend({
+  projectId: idSchema,
+  threadId: idSchema
+});
+
+const proposalFromInsightPayloadSchema = z
+  .object({
+    projectId: idSchema,
+    insightId: idSchema.optional(),
+    threadInsightId: idSchema.optional()
+  })
+  .refine((value) => value.insightId != null || value.threadInsightId != null, {
+    message: "Either insightId or threadInsightId is required"
+  });
+
+const calendarSyncPayloadSchema = optionalIdempotencySchema.extend({
+  connectionId: idSchema,
+  projectId: idSchema,
+  syncType: z.enum(["backfill", "incremental", "manual"]),
+  syncRunId: idSchema
+});
+
+function parseJobPayload<TSchema extends ZodTypeAny>(jobName: JobName, schema: TSchema, payload: unknown): z.infer<TSchema> {
+  const result = schema.safeParse(payload);
+  if (!result.success) {
+    throw new AppError(400, `Invalid payload for job ${jobName}`, "job_payload_invalid", result.error.flatten());
+  }
+
+  return result.data;
+}
 
 export function createJobHandlers(context: HandlerContext): Record<JobName, JobHandler> {
   return {
     [JobNames.parseDocument]: async (payload) => {
-      const { documentVersionId, parseRevision } = payload as { documentVersionId: string; parseRevision: number };
+      const { documentVersionId, parseRevision } = parseJobPayload(
+        JobNames.parseDocument,
+        documentVersionPayloadSchema,
+        payload
+      );
       await context.services.documentService.processDocumentVersion(documentVersionId, parseRevision);
     },
     [JobNames.chunkDocument]: async (payload) => {
-      const { documentVersionId, parseRevision } = payload as { documentVersionId: string; parseRevision: number };
+      const { documentVersionId, parseRevision } = parseJobPayload(
+        JobNames.chunkDocument,
+        documentVersionPayloadSchema,
+        payload
+      );
       await context.services.documentService.chunkDocumentVersion(documentVersionId, parseRevision);
     },
     [JobNames.embedDocumentChunks]: async (payload) => {
-      const { documentVersionId, parseRevision } = payload as { documentVersionId: string; parseRevision: number };
+      const { documentVersionId, parseRevision } = parseJobPayload(
+        JobNames.embedDocumentChunks,
+        documentVersionPayloadSchema,
+        payload
+      );
       await context.services.documentService.embedDocumentChunks(documentVersionId, parseRevision);
     },
     [JobNames.generateSourcePackage]: async (payload) => {
-      const { projectId } = payload as { projectId: string };
+      const { projectId } = parseJobPayload(JobNames.generateSourcePackage, projectPayloadSchema, payload);
       await context.services.brainService.generateSourcePackage(projectId);
     },
     [JobNames.generateClarifiedBrief]: async (payload) => {
-      const { projectId } = payload as { projectId: string };
+      const { projectId } = parseJobPayload(JobNames.generateClarifiedBrief, projectPayloadSchema, payload);
       await context.services.brainService.generateClarifiedBrief(projectId);
     },
     [JobNames.generateBrainGraph]: async (payload) => {
-      const { projectId } = payload as { projectId: string };
+      const { projectId } = parseJobPayload(JobNames.generateBrainGraph, projectPayloadSchema, payload);
       await context.services.brainService.generateBrainGraph(projectId);
     },
     [JobNames.generateProductBrain]: async (payload) => {
-      const { projectId } = payload as { projectId: string };
+      const { projectId } = parseJobPayload(JobNames.generateProductBrain, projectPayloadSchema, payload);
       await context.services.brainService.generateProductBrain(projectId);
     },
     [JobNames.generateLiveDoc]: async (payload) => {
-      const typed = payload as {
-        projectId: string;
-        actorUserId?: string | null;
-        proposalId?: string | null;
-        reason?: string | null;
-      };
+      const typed = parseJobPayload(JobNames.generateLiveDoc, liveDocPayloadSchema, payload);
       await context.services.liveDocService.refreshCurrentArtifact(typed.projectId, typed.actorUserId ?? null, {
         proposalId: typed.proposalId ?? null,
         reason: typed.reason ?? null
       });
     },
     [JobNames.applyAcceptedChange]: async (payload) => {
-      const { projectId, proposalId } = payload as { projectId: string; proposalId: string };
+      const { projectId, proposalId } = parseJobPayload(
+        JobNames.applyAcceptedChange,
+        acceptedChangePayloadSchema,
+        payload
+      );
       await context.services.changeProposalService.applyAcceptedProposal(projectId, proposalId);
     },
     [JobNames.precomputeSocratesSuggestions]: async (payload) => {
-      const { projectId, sessionId } = payload as { projectId: string; sessionId: string };
+      const { projectId, sessionId } = parseJobPayload(
+        JobNames.precomputeSocratesSuggestions,
+        socratesSuggestionPayloadSchema,
+        payload
+      );
       await context.services.socratesService.precomputeSuggestions(projectId, sessionId);
     },
     [JobNames.refreshDashboardSnapshot]: async (payload) => {
       await context.services.dashboardService.refreshSnapshotJob(
-        payload as { scope: "general" | "project"; orgId: string; projectId?: string | null; reason?: string }
+        parseJobPayload(JobNames.refreshDashboardSnapshot, dashboardPayloadSchema, payload)
       );
     },
     [JobNames.syncCommunicationConnector]: async (payload) => {
       await context.services.communicationsService.sync.runSyncJob(
-        payload as {
-          connectorId: string;
-          projectId: string;
-          syncType: "manual" | "webhook" | "backfill" | "incremental";
-          syncRunId: string;
-          idempotencyKey?: string;
-        }
+        parseJobPayload(JobNames.syncCommunicationConnector, connectorSyncPayloadSchema, payload)
       );
     },
     [JobNames.ingestCommunicationBatch]: async (payload) => {
-      await context.services.communicationsService.ingestion.runIngestBatchJob(payload as Parameters<typeof context.services.communicationsService.ingestion.runIngestBatchJob>[0]);
+      await context.services.communicationsService.ingestion.runIngestBatchJob(
+        parseJobPayload(JobNames.ingestCommunicationBatch, ingestBatchPayloadSchema, payload) as NormalizedCommunicationBatch
+      );
     },
     [JobNames.indexCommunicationMessage]: async (payload) => {
       await context.services.communicationsService.indexing.runIndexJob(
-        payload as { messageId: string; idempotencyKey?: string }
+        parseJobPayload(JobNames.indexCommunicationMessage, messagePayloadSchema, payload)
       );
     },
     [JobNames.classifyMessageInsight]: async (payload) => {
       await context.services.communicationsService.messageInsights.runClassificationJob(
-        payload as { projectId: string; messageId: string; idempotencyKey?: string }
+        parseJobPayload(JobNames.classifyMessageInsight, messageClassificationPayloadSchema, payload)
       );
     },
     [JobNames.classifyThreadInsight]: async (payload) => {
       await context.services.communicationsService.threadInsights.runClassificationJob(
-        payload as { projectId: string; threadId: string; idempotencyKey?: string }
+        parseJobPayload(JobNames.classifyThreadInsight, threadClassificationPayloadSchema, payload)
       );
     },
     [JobNames.generateChangeProposalFromInsight]: async (payload) => {
-      const typed = payload as { projectId: string; insightId?: string; threadInsightId?: string };
+      const typed = parseJobPayload(
+        JobNames.generateChangeProposalFromInsight,
+        proposalFromInsightPayloadSchema,
+        payload
+      );
       if (typed.insightId) {
         await context.services.communicationsService.messageInsights.autoCreateProposal(typed.projectId, typed.insightId);
       } else if (typed.threadInsightId) {
@@ -101,13 +211,7 @@ export function createJobHandlers(context: HandlerContext): Record<JobName, JobH
     },
     [JobNames.syncCalendarConnection]: async (payload) => {
       await context.services.calendarConnectionsService.runSyncJob(
-        payload as {
-          connectionId: string;
-          projectId: string;
-          syncType: "backfill" | "incremental" | "manual";
-          syncRunId: string;
-          idempotencyKey?: string;
-        }
+        parseJobPayload(JobNames.syncCalendarConnection, calendarSyncPayloadSchema, payload)
       );
     }
   };

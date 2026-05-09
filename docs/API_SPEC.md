@@ -272,6 +272,42 @@ Project member list + headcount breakdown.
 - headcount summary
 - role summary
 
+Member payloads are sanitized by the backend and never include `passwordHash`, `globalRole`, refresh-token data, or workspace-default role internals.
+
+```json
+{
+  "data": {
+    "members": [
+      {
+        "id": "uuid",
+        "projectId": "uuid",
+        "userId": "uuid",
+        "projectRole": "dev",
+        "roleInProject": "Backend Engineer",
+        "allocationPercent": 80,
+        "weeklyCapacityHours": 32,
+        "isActive": true,
+        "joinedAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "user": {
+          "id": "uuid",
+          "email": "dev@example.com",
+          "displayName": "Dev User",
+          "jobTitle": "Engineer",
+          "isActive": true
+        }
+      }
+    ],
+    "summary": {
+      "headcount": 1,
+      "roleSummary": { "dev": 1 }
+    }
+  },
+  "meta": null,
+  "error": null
+}
+```
+
 ---
 
 ## 6.6 POST /v1/projects/:projectId/members
@@ -296,6 +332,7 @@ Add or reactivate an existing same-org user as a project member.
 - target user must already exist in the same organization
 - unique membership is enforced by `(projectId, userId)`
 - existing inactive membership is reactivated
+- response uses the same sanitized member payload as `GET /members`
 - emits audit event and queues dashboard refresh
 
 ---
@@ -324,6 +361,7 @@ All fields are optional, but at least one field must be supplied.
 - `memberId` must belong to `projectId`
 - deactivation/reactivation uses `isActive`
 - the final active project manager cannot be deactivated or demoted
+- response uses the same sanitized member payload as `GET /members`
 - emits audit event and queues dashboard refresh
 
 ---

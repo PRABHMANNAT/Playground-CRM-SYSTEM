@@ -6,6 +6,14 @@ import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
 
+const safeProjectMemberUserSelect = {
+  id: true,
+  email: true,
+  displayName: true,
+  jobTitle: true,
+  isActive: true
+} as const;
+
 export class ProjectService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -89,7 +97,9 @@ export class ProjectService {
         isActive: true
       },
       include: {
-        user: true
+        user: {
+          select: safeProjectMemberUserSelect
+        }
       }
     });
 
@@ -100,7 +110,7 @@ export class ProjectService {
     }, {});
 
     return {
-      members,
+      members: members.map((member) => this.toProjectMemberDto(member)),
       summary: {
         headcount,
         roleSummary
@@ -171,7 +181,11 @@ export class ProjectService {
         weeklyCapacityHours: input.weeklyCapacityHours ?? null,
         isActive: true
       },
-      include: { user: true }
+      include: {
+        user: {
+          select: safeProjectMemberUserSelect
+        }
+      }
     });
 
     await this.auditService.record({
@@ -197,7 +211,7 @@ export class ProjectService {
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
 
-    return member;
+    return this.toProjectMemberDto(member);
   }
 
   async updateMember(
@@ -263,7 +277,11 @@ export class ProjectService {
     const member = await this.prisma.projectMember.update({
       where: { id: memberId },
       data,
-      include: { user: true }
+      include: {
+        user: {
+          select: safeProjectMemberUserSelect
+        }
+      }
     });
 
     const eventType =
@@ -292,7 +310,7 @@ export class ProjectService {
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
 
-    return member;
+    return this.toProjectMemberDto(member);
   }
 
   async ensureProjectAccess(projectId: string, userId: string) {
@@ -343,5 +361,47 @@ export class ProjectService {
       suffix += 1;
       candidate = `${baseSlug}-${suffix}`;
     }
+  }
+
+  private toProjectMemberDto(member: {
+    id: string;
+    projectId: string;
+    userId: string;
+    projectRole: ProjectRole;
+    roleInProject?: string | null;
+    allocationPercent?: number | null;
+    weeklyCapacityHours?: number | null;
+    isActive: boolean;
+    joinedAt?: Date;
+    updatedAt?: Date;
+    user?: {
+      id: string;
+      email: string;
+      displayName: string;
+      jobTitle?: string | null;
+      isActive: boolean;
+    } | null;
+  }) {
+    return {
+      id: member.id,
+      projectId: member.projectId,
+      userId: member.userId,
+      projectRole: member.projectRole,
+      roleInProject: member.roleInProject ?? null,
+      allocationPercent: member.allocationPercent ?? null,
+      weeklyCapacityHours: member.weeklyCapacityHours ?? null,
+      isActive: member.isActive,
+      joinedAt: member.joinedAt,
+      updatedAt: member.updatedAt,
+      user: member.user
+        ? {
+            id: member.user.id,
+            email: member.user.email,
+            displayName: member.user.displayName,
+            jobTitle: member.user.jobTitle ?? null,
+            isActive: member.user.isActive
+          }
+        : null
+    };
   }
 }

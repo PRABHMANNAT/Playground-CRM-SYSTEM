@@ -45,7 +45,17 @@ describe("ProjectService membership management", () => {
       projectId: "project-1",
       userId: "dev-1",
       projectRole: "dev",
-      isActive: true
+      isActive: true,
+      joinedAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      user: {
+        id: "dev-1",
+        email: "dev@example.com",
+        displayName: "Dev User",
+        jobTitle: "Engineer",
+        isActive: true,
+        passwordHash: "must-not-leak"
+      }
     });
     prisma.jobRun.upsert.mockResolvedValue({});
 
@@ -59,6 +69,14 @@ describe("ProjectService membership management", () => {
     });
 
     expect(member).toMatchObject({ id: "member-1", projectRole: "dev", isActive: true });
+    expect(member.user).toEqual({
+      id: "dev-1",
+      email: "dev@example.com",
+      displayName: "Dev User",
+      jobTitle: "Engineer",
+      isActive: true
+    });
+    expect(JSON.stringify(member)).not.toContain("must-not-leak");
     expect(prisma.user.findFirst).toHaveBeenCalledWith({
       where: { orgId: "org-1", email: "dev@example.com", isActive: true }
     });
@@ -157,7 +175,17 @@ describe("ProjectService membership management", () => {
       isActive: true,
       roleInProject: "API",
       allocationPercent: 50,
-      weeklyCapacityHours: 20
+      weeklyCapacityHours: 20,
+      joinedAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+      user: {
+        id: "dev-1",
+        email: "dev@example.com",
+        displayName: "Dev User",
+        jobTitle: "Engineer",
+        isActive: true,
+        passwordHash: "must-not-leak"
+      }
     });
     prisma.jobRun.upsert.mockResolvedValue({});
 
@@ -170,6 +198,14 @@ describe("ProjectService membership management", () => {
     });
 
     expect(member).toMatchObject({ id: "member-1", isActive: true, roleInProject: "API" });
+    expect(member.user).toEqual({
+      id: "dev-1",
+      email: "dev@example.com",
+      displayName: "Dev User",
+      jobTitle: "Engineer",
+      isActive: true
+    });
+    expect(JSON.stringify(member)).not.toContain("must-not-leak");
     expect(prisma.projectMember.update).toHaveBeenCalledWith({
       where: { id: "member-1" },
       data: {
@@ -178,9 +214,62 @@ describe("ProjectService membership management", () => {
         weeklyCapacityHours: 20,
         isActive: true
       },
-      include: { user: true }
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            displayName: true,
+            jobTitle: true,
+            isActive: true
+          }
+        }
+      }
     });
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_member_reactivated" }));
     expect(jobs.enqueue).toHaveBeenCalled();
+  });
+
+  it("returns member lists without password hashes or internal user fields", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst.mockResolvedValue({ id: "manager-member", projectRole: "manager" });
+    prisma.projectMember.findMany.mockResolvedValue([
+      {
+        id: "member-1",
+        projectId: "project-1",
+        userId: "dev-1",
+        projectRole: "dev",
+        roleInProject: "API",
+        allocationPercent: 50,
+        weeklyCapacityHours: 20,
+        isActive: true,
+        joinedAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+        user: {
+          id: "dev-1",
+          email: "dev@example.com",
+          displayName: "Dev User",
+          jobTitle: "Engineer",
+          isActive: true,
+          passwordHash: "must-not-leak",
+          globalRole: "member",
+          workspaceRoleDefault: "dev"
+        }
+      }
+    ]);
+
+    const service = new ProjectService(prisma, auditService, jobs);
+    const result = await service.getMembers("project-1", "manager-1");
+
+    expect(result.members).toHaveLength(1);
+    expect(result.members[0].user).toEqual({
+      id: "dev-1",
+      email: "dev@example.com",
+      displayName: "Dev User",
+      jobTitle: "Engineer",
+      isActive: true
+    });
+    expect(JSON.stringify(result)).not.toContain("must-not-leak");
+    expect(JSON.stringify(result)).not.toContain("workspaceRoleDefault");
   });
 });
