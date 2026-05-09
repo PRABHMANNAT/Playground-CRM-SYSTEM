@@ -1,0 +1,495 @@
+# Backend Launch Contract
+
+Day 1 baseline, module ownership, side-effect, job, and handoff contract for the Orchestra backend production sprint.
+
+This document treats actual code as implementation truth and product docs as contract truth. It is the working handoff for Days 2-7 of backend hardening.
+
+## Day 1 Baseline Results
+
+Repo safety snapshot:
+
+| Check | Result |
+| --- | --- |
+| Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
+| Branch | `main` |
+| Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
+| Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
+| Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
+
+Baseline command results:
+
+| Command | Result | Notes | Owner |
+| --- | --- | --- | --- |
+| `npm ci` | Passed | Installed 403 packages. Reported 9 vulnerabilities: 4 moderate, 4 high, 1 critical. No dependency rewrites were run on Day 1. | Backend Day 7 security hardening |
+| `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL`. This is environment/DB handoff, not schema syntax failure. | DB owner |
+| `npm run prisma:generate` | Passed | Prisma Client generated successfully. | Backend |
+| `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
+| `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
+| `npm test` | Passed | 24 test files, 230 tests passed. | Backend |
+| `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
+| `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
+| `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
+
+Day 1 code-change decision:
+
+No service or route code was changed. The inspected issues are boundary/ownership risks that are safer to handle in the dedicated Day 2-7 hardening passes with focused tests.
+
+## Module Ownership Contracts
+
+### `auth`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/auth/routes.ts`, `src/modules/auth/service.ts`, `src/app/auth.ts` |
+| Purpose | Owns signup, login, token refresh, logout, `/me`, JWT authentication, refresh token persistence, and workspace-role helpers. |
+| Route files | `src/modules/auth/routes.ts` mounted at `/v1/auth` |
+| Schema files | Inline Zod schemas in `routes.ts` |
+| Service files | `src/modules/auth/service.ts` |
+| Authz helpers | `src/app/auth.ts` exports `authGuard`, `requireAuth`, `requireWorkspaceRole`, `requireManager` |
+| Public API routes | `POST /v1/auth/signup`, `POST /v1/auth/login`, `POST /v1/auth/refresh`, `POST /v1/auth/logout`, `GET /v1/auth/me` |
+| Key service methods | `signup`, `login`, `refresh`, `logout`, `getMe` |
+| Read models owned | Safe authenticated user payload returned by `/me` and auth responses |
+| Mutations owned | Organization/user creation, refresh token create/rotate/revoke |
+| Database models touched | `Organization`, `User`, `RefreshToken`, `AuditEvent` |
+| Jobs emitted | None |
+| Jobs consumed | None |
+| Audit events emitted | Signup/login/logout-style auth events through `AuditService` where implemented |
+| Cross-feature side effects | Establishes org/user identity and default role for every internal module |
+| Tests covering it | `tests/routes.test.ts` and auth-dependent route tests |
+| Docs covering it | `auth.md`, `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Route schemas are inline rather than in a module schema file; acceptable for Day 1, but Day 2 should audit refresh-token rotation and production cookie/header policy. |
+
+### `projects` and `memberships`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/projects/routes.ts`, `src/modules/projects/service.ts`, `src/modules/memberships` |
+| Purpose | Owns project create/list/detail/member list and the central project access helpers used by most modules. `memberships` is currently represented primarily by Prisma model and project service helpers rather than a separate service. |
+| Route files | `src/modules/projects/routes.ts` |
+| Schema files | Inline Zod schemas in `routes.ts` |
+| Service files | `src/modules/projects/service.ts` |
+| Authz helpers | `ProjectService.ensureProjectAccess`, `ProjectService.ensureProjectManager` |
+| Public API routes | `POST /v1/projects`, `GET /v1/projects`, `GET /v1/projects/:projectId`, `GET /v1/projects/:projectId/members` |
+| Key service methods | `createProject`, `listProjects`, `getProject`, `getMembers`, `ensureProjectAccess`, `ensureProjectManager` |
+| Read models owned | Project list/detail payload, project members payload |
+| Mutations owned | Project creation and initial manager membership creation |
+| Database models touched | `Project`, `ProjectMember`, `User`, `AuditEvent` |
+| Jobs emitted | None directly |
+| Jobs consumed | None |
+| Audit events emitted | Project creation |
+| Cross-feature side effects | Project access is the shared gate for documents, brain, dashboard, Socrates, communications, client shares, and project ops |
+| Tests covering it | `tests/routes.test.ts`, downstream service tests |
+| Docs covering it | `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Membership is not isolated as a standalone module despite the directory existing. Day 2 should decide whether to keep `ProjectService` as canonical membership owner or add a real membership service. |
+
+### `documents`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/documents/routes.ts`, `src/modules/documents/schemas.ts`, `src/modules/documents/service.ts`, parser/storage/embedding libs |
+| Purpose | Owns immutable source document upload, parsing, chunking, embedding, document viewer, anchors, search, provenance, message evidence, and document reprocess. |
+| Route files | `src/modules/documents/routes.ts` |
+| Schema files | `src/modules/documents/schemas.ts` |
+| Service files | `src/modules/documents/service.ts` |
+| Authz helpers | Uses `ProjectService.ensureProjectAccess`; manager-only upload/reprocess is route/service enforced |
+| Public API routes | `POST /v1/projects/:projectId/documents/upload`, `GET /v1/projects/:projectId/documents`, `GET /v1/projects/:projectId/documents/:documentId`, `GET /v1/projects/:projectId/documents/:documentId/view`, `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId`, `GET /v1/projects/:projectId/documents/:documentId/search`, `GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance`, `POST /v1/projects/:projectId/documents/:documentId/reprocess` |
+| Key service methods | `uploadFile`, `listDocuments`, `getDocument`, `getViewerPayload`, `getAnchor`, `searchDocument`, `getAnchorProvenance`, `getMessageEvidence`, `reprocess`, `processDocumentVersion`, `chunkDocumentVersion`, `embedDocumentChunks` |
+| Read models owned | Document list/detail, viewer payload, anchor payload, search result, provenance bundle, message evidence payload |
+| Mutations owned | Document/version creation, parse status, sections, chunks, embeddings, job-run records |
+| Database models touched | `Document`, `DocumentVersion`, `DocumentSection`, `DocumentChunk`, `CommunicationMessage`, `CommunicationThread`, `JobRun`, `AuditEvent` |
+| Jobs emitted | `parse_document`, `chunk_document`, `embed_document_chunks`, `generate_source_package` |
+| Jobs consumed | `parse_document`, `chunk_document`, `embed_document_chunks` |
+| Audit events emitted | Upload, reprocess, parse/index lifecycle events where implemented |
+| Cross-feature side effects | Successful embedding queues Product Brain source package generation; viewer/provenance feeds Socrates, Live Doc, Client Portal, and communication-origin answers |
+| Tests covering it | `tests/document-service.test.ts`, `tests/chunking.test.ts`, `tests/routes.test.ts` |
+| Docs covering it | `feature1.md`, `feature3.md`, `docs/API_SPEC.md`, `docs/DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Multipart route necessarily contains upload parsing and buffer materialization inline. This is acceptable but should receive file-size/storage failure smoke tests in Day 6. |
+
+### `brain`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/brain/routes.ts`, `src/modules/brain/schemas.ts`, `src/modules/brain/service.ts` |
+| Purpose | Owns source package, clarified brief, brain graph, Product Brain artifact generation, current Product Brain reads, versions, and graph reads. |
+| Route files | `src/modules/brain/routes.ts` |
+| Schema files | `src/modules/brain/schemas.ts` |
+| Service files | `src/modules/brain/service.ts` |
+| Authz helpers | Uses project access; rebuild route requires manager |
+| Public API routes | `POST /v1/projects/:projectId/brain/rebuild`, `GET /v1/projects/:projectId/brain/current`, `GET /v1/projects/:projectId/brain/versions`, `GET /v1/projects/:projectId/brain/graph/current` |
+| Key service methods | `rebuild`, `getCurrentBrain`, `getBrainVersions`, `getCurrentGraph`, `generateSourcePackage`, `generateClarifiedBrief`, `generateBrainGraph`, `generateProductBrain` |
+| Read models owned | Current Product Brain, versions list, graph payload |
+| Mutations owned | `ArtifactVersion` creation for source package/brief/graph/product brain, graph materialization |
+| Database models touched | `ArtifactVersion`, `BrainNode`, `BrainEdge`, `BrainSectionLink`, `Document*`, `JobRun`, `AuditEvent` |
+| Jobs emitted | `generate_source_package`, `generate_clarified_brief`, `generate_brain_graph`, `generate_product_brain`, `generate_live_doc` |
+| Jobs consumed | Same generation jobs except `generate_live_doc` is consumed by `live-doc` |
+| Audit events emitted | Brain rebuild/generation lifecycle |
+| Cross-feature side effects | Product Brain generation queues Live Doc generation; current truth feeds Socrates, Dashboard, Client Portal, and change application |
+| Tests covering it | `tests/brain-service.test.ts`, Socrates evals |
+| Docs covering it | `feature1.md`, `docs/API_SPEC.md`, `docs/DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | The generation chain is service-owned and idempotency-keyed, but Day 5 should verify worker/inline handler parity for every generation job. |
+
+### `changes`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/changes/routes.ts`, `src/modules/changes/schemas.ts`, `src/modules/changes/service.ts` |
+| Purpose | Owns change proposals, manager acceptance/rejection, system proposal creation, and accepted-change application as the truth mutation gate. |
+| Route files | `src/modules/changes/routes.ts` |
+| Schema files | `src/modules/changes/schemas.ts` |
+| Service files | `src/modules/changes/service.ts` |
+| Authz helpers | Routes require manager for create/accept/reject and manager/dev for read; service uses project access/manager checks |
+| Public API routes | `GET /v1/projects/:projectId/change-proposals`, `POST /v1/projects/:projectId/change-proposals`, `GET /v1/projects/:projectId/change-proposals/:proposalId`, `POST /v1/projects/:projectId/change-proposals/:proposalId/accept`, `POST /v1/projects/:projectId/change-proposals/:proposalId/reject` |
+| Key service methods | `list`, `get`, `create`, `createOrUpdateSystemProposal`, `accept`, `reject`, `applyAcceptedProposal` |
+| Read models owned | Proposal list/detail |
+| Mutations owned | Proposal create/update/status transitions, accepted truth application links |
+| Database models touched | `SpecChangeProposal`, `SpecChangeLink`, `DecisionRecord`, `ArtifactVersion`, `BrainNode`, `BrainSectionLink`, `LiveDocSectionRevision`, `JobRun`, `AuditEvent` |
+| Jobs emitted | `apply_accepted_change`, `generate_live_doc`, dashboard refresh |
+| Jobs consumed | `apply_accepted_change` |
+| Audit events emitted | Proposal create/accept/reject/apply |
+| Cross-feature side effects | Accepted proposals update Product Brain/current truth, regenerate Live Doc, affect viewer overlays, Socrates retrieval, and dashboard snapshots |
+| Tests covering it | `tests/change-proposal-service.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts` |
+| Docs covering it | `feature1.md`, `feature2.md`, `feature3.md`, `feature5.md`, `docs/API_SPEC.md` |
+| Known risks/gaps | This is the highest-integrity truth gate. Day 4 should re-audit every communication-derived proposal path against this service. |
+
+### `live-doc`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/live-doc/routes.ts`, `src/modules/live-doc/schemas.ts`, `src/modules/live-doc/service.ts` |
+| Purpose | Owns current-truth Live Doc artifact, section draft edits, review comments, edit history, section provenance, diagrams, and artifact refresh. |
+| Route files | `src/modules/live-doc/routes.ts` |
+| Schema files | `src/modules/live-doc/schemas.ts` |
+| Service files | `src/modules/live-doc/service.ts` |
+| Authz helpers | Internal manager/dev only via route role checks plus project access in service |
+| Public API routes | `GET /v1/projects/:projectId/live-doc/current`, `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`, `GET /v1/projects/:projectId/live-doc/comments`, `POST /v1/projects/:projectId/live-doc/comments`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`, `POST /v1/projects/:projectId/live-doc/diagrams/generate` |
+| Key service methods | `getCurrent`, `patchSection`, `listComments`, `createComment`, `getSectionHistory`, `getSectionProvenance`, `generateDiagram`, `refreshCurrentArtifact` |
+| Read models owned | Live Doc current payload, comments, history, provenance, diagram response |
+| Mutations owned | Live Doc artifact refresh, drafts, comments, revisions, proposal-linked draft state |
+| Database models touched | `ArtifactVersion`, `LiveDocSectionDraft`, `LiveDocComment`, `LiveDocSectionRevision`, `SpecChangeProposal`, `AuditEvent` |
+| Jobs emitted | Dashboard refresh and proposal-related jobs indirectly; direct Live Doc refresh is consumed as `generate_live_doc` |
+| Jobs consumed | `generate_live_doc` |
+| Audit events emitted | Live Doc draft/comment/refresh events |
+| Cross-feature side effects | Draft edits can create proposals; accepted proposals refresh Live Doc; Socrates `live_doc` context cites Live Doc sections |
+| Tests covering it | `tests/live-doc-service.test.ts`, Socrates evals |
+| Docs covering it | `feature3.md`, `feature2.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Diagram generation is intentionally ephemeral. Day 3 should verify citation/open-target behavior for Live Doc sections after frontend integration. |
+
+### `socrates`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/socrates/routes.ts`, `src/modules/socrates/schemas.ts`, `src/modules/socrates/service.ts`, `src/lib/retrieval/*` |
+| Purpose | Owns Socrates sessions, page context, selected refs, suggestions, streaming answers, history, citations, open targets, and eval answer path. |
+| Route files | `src/modules/socrates/routes.ts` |
+| Schema files | `src/modules/socrates/schemas.ts` |
+| Service files | `src/modules/socrates/service.ts` |
+| Authz helpers | Uses project access in service; routes are authenticated |
+| Public API routes | `POST /v1/projects/:projectId/socrates/sessions`, `PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context`, `GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions`, `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`, `GET /v1/projects/:projectId/socrates/sessions/:sessionId/messages` |
+| Key service methods | `createSession`, `patchContext`, `getSuggestions`, `precomputeSuggestions`, `streamAnswer`, `getHistory`, `answerForEval` |
+| Read models owned | Session/context payload, suggestions, answer stream events, history |
+| Mutations owned | Session create/update, message/citation/open-target persistence, suggestion cache |
+| Database models touched | `SocratesSession`, `SocratesMessage`, `SocratesCitation`, `SocratesOpenTarget`, `SocratesSuggestion`, retrieval source tables |
+| Jobs emitted | None currently visible for suggestions; job name exists and handler consumes direct calls |
+| Jobs consumed | `precompute_socrates_suggestions` |
+| Audit events emitted | Session/message events where implemented |
+| Cross-feature side effects | Reads from accepted truth, original docs/messages, Live Doc, dashboard context; must not mutate truth |
+| Tests covering it | `tests/socrates-*.test.ts`, `tests/socrates-routes.test.ts`, `evals/socrates/*` |
+| Docs covering it | `feature2.md`, `docs/SOCRATES_RAG_SPEC.md`, `docs/PAGES_AND_CONTEXT.md`, `docs/EVALS.md` |
+| Known risks/gaps | SSE route intentionally bypasses JSON envelope. Day 3 should stress disconnect/retry behavior and ensure no internal-only citations leak to client contexts. |
+
+### `dashboard`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/dashboard/routes.ts`, `src/modules/dashboard/schemas.ts`, `src/modules/dashboard/service.ts`, `src/lib/dashboard/refresh.ts` |
+| Purpose | Owns general/project dashboard snapshots, project team summary, refresh orchestration, and minimal summary integration from communications and project ops. |
+| Route files | `src/modules/dashboard/routes.ts` |
+| Schema files | `src/modules/dashboard/schemas.ts` |
+| Service files | `src/modules/dashboard/service.ts` |
+| Authz helpers | General dashboard manager-only; project dashboard/team summary via project access |
+| Public API routes | `GET /v1/dashboard/general`, `GET /v1/projects/:projectId/dashboard`, `GET /v1/projects/:projectId/team-summary`, `POST /v1/projects/:projectId/dashboard/refresh` |
+| Key service methods | `getGeneralDashboard`, `getProjectDashboard`, `getProjectTeamSummary`, `refreshProjectDashboard`, `refreshSnapshotJob` |
+| Read models owned | General dashboard, project dashboard, team summary |
+| Mutations owned | `DashboardSnapshot` upsert/refresh |
+| Database models touched | `DashboardSnapshot`, `Project`, `ProjectMember`, docs/brain/comms/project-ops source tables |
+| Jobs emitted | `refresh_dashboard_snapshot` through helper producers |
+| Jobs consumed | `refresh_dashboard_snapshot` |
+| Audit events emitted | Dashboard refresh events where implemented |
+| Cross-feature side effects | Receives refresh requests from documents, brain, changes, communications, Live Doc, Feature 7, and Feature 8 |
+| Tests covering it | `tests/dashboard-service.test.ts`, project-ops tests |
+| Docs covering it | `feature4.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Day 6 should run launch-loop smoke with multiple producers refreshing dashboard to confirm no refresh storm or stale snapshot behavior. |
+
+### `communications`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/communications/*` |
+| Purpose | Owns connector lifecycle, OAuth/webhooks, sync, manual import, normalization, message ingestion, indexing, timeline, insights, review queue, and communication-derived proposals. |
+| Route files | `src/modules/communications/communications.routes.ts` |
+| Schema files | `src/modules/communications/schemas.ts` |
+| Service files | `communications.service.ts`, `connectors.service.ts`, `sync.service.ts`, `message-ingestion.service.ts`, `message-indexing.service.ts`, `message-insights.service.ts`, `thread-insights.service.ts`, `timeline.service.ts`, `communication-proposals.service.ts`, `impact-resolver.service.ts`, `message-normalizer.service.ts` |
+| Authz helpers | `src/modules/communications/authz.ts` |
+| Public API routes | OAuth callbacks, provider webhooks, connector list/detail/update/connect/sync/revoke/sync-runs, manual import, timeline, thread/message detail, insight list/detail/classify/ignore/proposal, review queue |
+| Key service methods | `importManualBatch`, connector `connect/update/revoke/handleOAuthCallback/handleWebhook`, sync `queueSync/runSyncJob`, ingestion `ingestNormalizedBatch`, indexing `runIndexJob`, insights `classifyMessage/classifyThread/autoCreateProposal`, timeline reads |
+| Read models owned | Connector payloads, sync runs, timeline, thread detail, message detail, insight/review payloads |
+| Mutations owned | Connector records, OAuth state, sync runs, normalized threads/messages/revisions/attachments/chunks, insights, proposal links |
+| Database models touched | `CommunicationConnector`, `CommunicationSyncRun`, `OAuthState`, `ProviderWebhookEvent`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight`, `SpecChangeProposal`, `AuditEvent`, `JobRun` |
+| Jobs emitted | `sync_communication_connector`, `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` |
+| Jobs consumed | Same jobs except `ingest_communication_batch` is defined but not handled |
+| Audit events emitted | Connector lifecycle, sync, timeline access, indexing, classification, proposal conversion |
+| Cross-feature side effects | Insight proposals feed `changes`; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
+| Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
+| Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
+| Known risks/gaps | `ingest_communication_batch` is defined in job names/keys but has no visible producer or handler. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and handler parity. |
+
+### `client-view`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/client-view/*` |
+| Purpose | Owns manager-created client shares, token hashing/rotation/revocation, and public token-scoped client-safe projections. |
+| Route files | `src/modules/client-view/client-view.routes.ts` |
+| Schema files | `src/modules/client-view/client-view.schemas.ts` |
+| Service files | `client-shares.service.ts`, `client-view.service.ts`, `client-view.projections.ts`, `client-share-token.ts` |
+| Authz helpers | Manager routes use `authGuard` + `requireManager`; public client routes use token resolution |
+| Public API routes | `GET/POST /v1/projects/:projectId/client-shares`, `GET/PATCH /v1/projects/:projectId/client-shares/:shareId`, `POST /rotate-token`, `POST /revoke`, `GET /v1/client/:token/bootstrap`, `project-summary`, `brain`, `brain/graph`, `documents`, document viewer/anchor/search/provenance |
+| Key service methods | Shares: `listShares`, `createShare`, `getShare`, `updateShare`, `rotateToken`, `revokeShare`, `resolveShareByToken`; client view: `getBootstrap`, `getProjectSummary`, `getBrain`, `getGraph`, `listDocuments`, `getDocumentView`, `getAnchor`, `searchDocument`, `getProvenance` |
+| Read models owned | Client-safe bootstrap, project summary, brain, graph, documents, viewer, provenance |
+| Mutations owned | Share create/update/rotate/revoke |
+| Database models touched | `ProjectClientShare`, `Project`, `Document*`, `ArtifactVersion`, `BrainNode`, `AuditEvent` |
+| Jobs emitted | None |
+| Jobs consumed | None |
+| Audit events emitted | Share create/update/rotate/revoke/resolve events where implemented |
+| Cross-feature side effects | Reads accepted Product Brain/docs through client-safe filters; must not expose communications/project ops/internal dashboard |
+| Tests covering it | `tests/client-view.test.ts` |
+| Docs covering it | `feature6.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Known risks/gaps | Public token routes intentionally do not use `authGuard`. Day 2/7 should rerun client-leakage review after frontend client portal integration. |
+
+### `project-ops`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/project-ops/*` |
+| Purpose | Owns Feature 7 project ops and Feature 8 automation: meetings, deadlines, financial summaries, subscriptions, recurring series, calendar connections/sync, cost entries, rollups, renewals, and ops summaries. |
+| Route files | `src/modules/project-ops/routes.ts` |
+| Schema files | `src/modules/project-ops/schemas.ts` |
+| Service files | `service.ts`, `recurring.service.ts`, `calendar-connections.service.ts`, `cost-entries.service.ts`, `rollups.service.ts` |
+| Authz helpers | `src/modules/project-ops/authz.ts`; manager mutates, manager/dev read, client blocked |
+| Public API routes | `/v1/calendar`, meetings CRUD, deadlines CRUD, financials get/put, subscriptions CRUD, event-series CRUD/materialize, calendar connection connect/callback/sync/revoke/sync-runs, cost entries CRUD, financial breakdown, renewals, ops summary |
+| Key service methods | `ProjectOpsService` CRUD/calendar/summary methods, `RecurringService` series/materialise methods, `CalendarConnectionsService` connect/sync methods, `CostEntriesService` CRUD, `RollupsService` breakdown/renewals/summary |
+| Read models owned | Calendar grouped payload, meeting/deadline/subscription/financial payloads, recurrence, sync runs, cost ledger, rollups, renewals, ops summary |
+| Mutations owned | Project events/deadlines/financials/subscriptions/series/connections/sync runs/cost entries |
+| Database models touched | `ProjectEvent`, `ProjectDeadline`, `ProjectFinancialSummary`, `ProjectSubscription`, `ProjectEventSeries`, `ProjectCalendarConnection`, `ProjectCalendarSyncRun`, `ProjectCostEntry`, `AuditEvent`, `JobRun` |
+| Jobs emitted | `refresh_dashboard_snapshot`, `sync_calendar_connection` |
+| Jobs consumed | `sync_calendar_connection`; recurrence materialization is synchronous service work today |
+| Audit events emitted | Project ops CRUD, recurrence, calendar connection/sync, cost-entry events |
+| Cross-feature side effects | Dashboard refresh and operational context; no Product Brain truth mutation and no client exposure by default |
+| Tests covering it | `tests/project-ops.service.test.ts`, `tests/feature8-project-ops.test.ts`, `tests/dashboard-service.test.ts` |
+| Docs covering it | `feature7.md`, `feature8.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, `docs/ROLE_CAPABILITIES.md` |
+| Known risks/gaps | `materialiseOccurrences` is synchronous and not represented by a formal worker job. This is acceptable at current scale but should be reviewed on Day 5 if recurrence volume grows. |
+
+### `audit`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/modules/audit/service.ts` |
+| Purpose | Owns append-only audit event persistence used by all modules. |
+| Route files | None |
+| Schema files | None |
+| Service files | `src/modules/audit/service.ts` |
+| Authz helpers | None |
+| Public API routes | None |
+| Key service methods | `record` |
+| Read models owned | None |
+| Mutations owned | `AuditEvent` create |
+| Database models touched | `AuditEvent` |
+| Jobs emitted | None |
+| Jobs consumed | None |
+| Audit events emitted | N/A; it writes events for other modules |
+| Cross-feature side effects | Shared observability and accountability surface |
+| Tests covering it | Indirect through service tests |
+| Docs covering it | `docs/DATA_MODEL.md`, feature docs |
+| Known risks/gaps | No audit-read/admin API is launch-required. Day 7 should verify sensitive payloads do not store secrets. |
+
+### `jobs/workers`
+
+| Field | Contract |
+| --- | --- |
+| Actual paths | `src/lib/jobs/types.ts`, `src/lib/jobs/keys.ts`, `src/lib/jobs/queue.ts`, `src/worker.ts`, `src/setup-context.ts`, `src/lib/dashboard/refresh.ts` |
+| Purpose | Owns job names, idempotency keys, BullMQ/inline dispatch, worker registration, and local inline execution. |
+| Route files | None |
+| Schema files | None |
+| Service files | Dispatcher classes in `queue.ts`; job handlers are registered in `worker.ts` and `setup-context.ts` |
+| Authz helpers | N/A |
+| Public API routes | N/A |
+| Key service methods | `InlineJobDispatcher.enqueue`, `BullMqDispatcher.enqueue`, `registerWorker` |
+| Read models owned | `JobRun` status records are written by producers/services |
+| Mutations owned | Queue enqueue and telemetry; services own `JobRun` records |
+| Database models touched | `JobRun` indirectly |
+| Jobs emitted | All jobs via module services |
+| Jobs consumed | Worker consumes registered handlers |
+| Audit events emitted | Worker telemetry logs/metrics; service-specific audit events |
+| Cross-feature side effects | Async backbone for documents, brain, Live Doc, changes, dashboard, communications, and calendar sync |
+| Tests covering it | Indirect through inline mode service tests |
+| Docs covering it | `docs/ENV_AND_DEPLOYMENT.md`, this document |
+| Known risks/gaps | Handler maps are duplicated in `worker.ts` and `setup-context.ts`. `ingest_communication_batch` is defined but not registered. Day 5 should extract a shared handler map and reconcile orphan jobs. |
+
+## Route Thinness Findings
+
+| Route group | Classification | Finding | Day 1 action |
+| --- | --- | --- | --- |
+| `auth/routes.ts` | Thin | Inline Zod schemas and response mapping; delegates to `AuthService`. | No code change. Consider moving schemas only if auth grows. |
+| `projects/routes.ts` | Thin | Inline schemas and service delegation. | No code change. |
+| `documents/routes.ts` | Acceptable inline | Multipart upload route handles content-type split, file extraction, field parsing, and buffer materialization before delegating to `DocumentService`. | No code change; document as intentionally route-owned transport parsing. |
+| `brain/routes.ts` | Thin | Routes validate params, enforce manager on rebuild, delegate to service. | No code change. |
+| `changes/routes.ts` | Thin | Routes enforce role and delegate proposal operations to service. | No code change. |
+| `socrates/routes.ts` | Acceptable inline | SSE stream route intentionally returns outside standard JSON envelope and delegates lifecycle to `SocratesService.streamAnswer`. | No code change; document streaming exception. |
+| `dashboard/routes.ts` | Thin | Routes validate query/params and delegate to dashboard service. | No code change. |
+| `live-doc/routes.ts` | Thin | Routes enforce manager/dev and delegate to Live Doc service. | No code change. |
+| `communications.routes.ts` | Acceptable inline / flagged for Day 5 | OAuth callbacks and webhooks perform provider-specific HTTP response handling in routes; protected internal routes delegate to services. | No Day 1 code change. Day 5 should harden webhook response consistency and signature/challenge coverage. |
+| `client-view.routes.ts` | Acceptable inline | Public token routes catch token resolution failures and map to 404; manager share routes delegate to service. | No code change. Day 7 should recheck client-safe errors and no-leak behavior. |
+| `project-ops/routes.ts` | Thin but large | Large route file delegates to Feature 7/8 services with schemas. OAuth callback routes are provider transport endpoints. | No code change. Day 5 can split routes by subdomain if route churn becomes high. |
+
+## Service Ownership Findings
+
+| Area | Finding | Risk | Disposition |
+| --- | --- | --- | --- |
+| Worker registration | `src/worker.ts` and `src/setup-context.ts` maintain separate handler maps. | Handler drift between BullMQ and inline/test mode can break production while tests pass. | Day 5 priority: extract shared handler factory. |
+| Orphan job name | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist, but no visible producer or handler uses/registers it. | Future worker job may be assumed available but fail at runtime if enqueued. | Day 5 priority: remove, document as future, or implement handler with tests. |
+| Recurrence materialization | `RecurringService.materialiseOccurrences` runs synchronously on create/update/reactivation; no `materialize_recurring_events` job exists. | Large recurrence windows could make manager mutations slow. | Day 5 review; keep synchronous for current bounded `MAX_MATERIALISE=200` unless load tests require worker. |
+| Connector webhooks | Provider webhooks are intentionally unauthenticated route endpoints and rely on service verification. | Signature/challenge gaps can become security issues per provider. | Day 5 connector hardening with provider-specific tests. |
+| `npm ci` audit | 9 vulnerabilities reported by npm audit. | Dependency CVEs may block release. | Day 7 dependency/security review; do not auto-fix during Day 1. |
+| DB env | `npx prisma validate` fails without `DATABASE_URL`. | Local baseline cannot prove Prisma config without DB env. | DB owner handoff. |
+
+No obvious small route/service boundary issue was safe enough to patch without expanding Day 1 beyond documentation and ownership.
+
+## Cross-Feature Side Effect Map
+
+| Flow | Producer | Consumer/job | Idempotency key | Audit event | Dashboard impact | Truth/provenance impact | Client-safety impact |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Document upload | `DocumentService.uploadFile` | `parse_document` | `parse:{documentVersionId}:{parseRevision}` | Upload/job events | Readiness and project dashboard affected after processing | New immutable source evidence; no accepted truth until brain/review flow | Client can see only shared documents |
+| Document reprocess | `DocumentService.reprocess` | `parse_document` then chunk/embed/source package | `parse:{documentVersionId}:{parseRevision}` | Reprocess/job events | Viewer and dashboard readiness affected | New parse revision affects source evidence and future brain generation | Client-safe projections must continue filtering by share config |
+| Parse/chunk/embed chain | `DocumentService.processDocumentVersion` | `chunk_document`, `embed_document_chunks`, `generate_source_package` | `chunk:*`, `embed:*`, `source-package:*` | Job lifecycle events | Project readiness/freshness affected | Chunks and embeddings become Socrates/retrieval inputs | Internal-only docs remain filtered |
+| Brain rebuild | `BrainService.rebuild/generate*` | `generate_source_package`, `generate_clarified_brief`, `generate_brain_graph`, `generate_product_brain`, `generate_live_doc` | `source-package:*`, `clarified-brief:*`, `brain-graph:*`, `product-brain:*`, `live-doc:*` | Brain generation events | Dashboard freshness and Product Brain status affected | Accepted current truth artifacts update | Client portal reads accepted and filtered projections only |
+| Proposal accepted | `ChangeProposalService.accept` | `apply_accepted_change`, `generate_live_doc`, dashboard refresh | `apply-change:{proposalId}`, `live-doc:{projectId}:*` | Proposal accepted/applied | Project dashboard and general summaries affected | Product Brain/current truth changes; viewer overlays and provenance links update | No unaccepted proposal leaks as truth |
+| Communication import/sync | `CommunicationsService.importManualBatch`, `SyncService.runSyncJob` | `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` | `sync-connector:*`, `index-message:*`, `classify-message:*`, `classify-thread:*`, `proposal-from-insight:*` | Sync/import/index/classify/proposal events | Communication summary affected | Insights remain non-truth until manager acceptance | Client portal must not expose internal messages/threads |
+| Client share create/rotate/revoke | `ClientSharesService` | None | N/A | Share lifecycle events | None | No truth mutation | Public token access is filtered projection only |
+| Feature 7 mutation | `ProjectOpsService` | `refresh_dashboard_snapshot` | `dashboard:{scope}:{target}:{signature}` | Meeting/deadline/financial/subscription events | Project/general ops summaries refresh | No Product Brain truth mutation | No client exposure by default |
+| Feature 8 mutation/sync | `RecurringService`, `CalendarConnectionsService`, `CostEntriesService` | `sync_calendar_connection`, dashboard refresh | Calendar sync key in service, dashboard key | Series/calendar/cost events | Ops rollups and dashboard summaries refresh | No Product Brain truth mutation | No client exposure by default |
+| Live Doc edit/proposal/accept | `LiveDocService.patchSection`, `ChangeProposalService.accept` | Proposal creation/update, `generate_live_doc` after acceptance | Proposal/live-doc keys | Draft/revision/proposal events | Dashboard affected after accepted truth changes | Drafts are not truth; accepted proposal regenerates Live Doc | Internal-only surface |
+| Socrates session/context/suggestion | `SocratesService` | `precompute_socrates_suggestions` if enqueued by caller/future flow | No visible producer today | Session/message events where implemented | None directly | Reads truth/provenance; does not mutate truth | Role-safe filtering required, especially client contexts |
+
+## Job Ownership and Idempotency Map
+
+| Job | Owner | Producers | Worker handler | Inline handler | Payload | Idempotency key | Side effects/failure visibility | Tests |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `parse_document` | Documents | `DocumentService.uploadFile`, `reprocess` | `DocumentService.processDocumentVersion` | Same in `setup-context.ts` | `{ documentVersionId, parseRevision }` | `parse:{documentVersionId}:{parseRevision}` | Updates document version parse state, records `JobRun`, logs worker telemetry | `document-service`, routes |
+| `chunk_document` | Documents | `processDocumentVersion` | `chunkDocumentVersion` | Same | `{ documentVersionId, parseRevision }` | `chunk:{documentVersionId}:{parseRevision}` | Creates sections/chunks and job records | `document-service`, `chunking` |
+| `embed_document_chunks` | Documents | `chunkDocumentVersion` | `embedDocumentChunks` | Same | `{ documentVersionId, parseRevision }` | `embed:{documentVersionId}:{parseRevision}` | Writes embeddings, then queues source package | `document-service` |
+| `generate_source_package` | Brain | Documents and brain rebuild chain | `BrainService.generateSourcePackage` | Same | `{ projectId }` | `source-package:{projectId}:{signature}` | Creates artifact, queues clarified brief | `brain-service` |
+| `generate_clarified_brief` | Brain | `generateSourcePackage` | `generateClarifiedBrief` | Same | `{ projectId }` | `clarified-brief:{projectId}:{sourceArtifactId}` | Creates artifact, queues graph | `brain-service` |
+| `generate_brain_graph` | Brain | `generateClarifiedBrief` | `generateBrainGraph` | Same | `{ projectId }` | `brain-graph:{projectId}:{clarifiedBriefArtifactId}` | Creates graph artifact and materialized graph | `brain-service` |
+| `generate_product_brain` | Brain | `generateBrainGraph` / rebuild | `generateProductBrain` | Same | `{ projectId }` | `product-brain:{projectId}:{signature}` | Creates current Product Brain, queues Live Doc | `brain-service`, evals |
+| `generate_live_doc` | Live Doc | Brain product brain generation, accepted changes | `LiveDocService.refreshCurrentArtifact` | Same | `{ projectId, actorUserId?, proposalId?, reason? }` | `live-doc:{projectId}:{signature}` | Refreshes Live Doc artifact/history | `live-doc-service` |
+| `apply_accepted_change` | Changes | `ChangeProposalService.accept` | `applyAcceptedProposal` | Same | `{ projectId, proposalId }` | `apply-change:{proposalId}` | Mutates accepted truth, queues Live Doc/dashboard | `change-proposal`, launch gate |
+| `precompute_socrates_suggestions` | Socrates | No visible current producer | `SocratesService.precomputeSuggestions` | Same | `{ projectId, sessionId }` | No key helper currently visible | Suggestion cache generation | Socrates tests indirectly |
+| `refresh_dashboard_snapshot` | Dashboard | Dashboard helper from many modules | `DashboardService.refreshSnapshotJob` | Same | `{ scope, orgId, projectId?, reason? }` | `dashboard:{scope}:{targetId}:{signature}` | Upserts dashboard snapshot; worker telemetry | `dashboard-service` |
+| `sync_communication_connector` | Communications | `SyncService.queueSync`, connector OAuth/webhook flows | `SyncService.runSyncJob` | Same | `{ connectorId, projectId, syncType, syncRunId, idempotencyKey? }` | `sync-connector:{connectorId}:{syncType}:{cursorHash}` | Provider sync, ingestion, sync run status, telemetry | communications tests |
+| `ingest_communication_batch` | Communications | No visible producer | Missing | Missing | Intended batch ingestion payload not implemented | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Orphaned/future job; runtime failure if enqueued | Missing |
+| `index_communication_message` | Communications | `MessageIngestionService` | `MessageIndexingService.runIndexJob` | Same | `{ messageId, idempotencyKey? }` | `index-message:{messageId}:{bodyHash}` | Chunks/embeds message, queues message classification | communications tests |
+| `classify_message_insight` | Communications | `MessageIndexingService` | `MessageInsightsService.runClassificationJob` | Same | `{ projectId, messageId, idempotencyKey? }` | `classify-message:{messageId}:{bodyHash}` | Writes message insight, may queue thread classification/proposal | message evals, communications tests |
+| `classify_thread_insight` | Communications | `MessageInsightsService` | `ThreadInsightsService.runClassificationJob` | Same | `{ projectId, threadId, idempotencyKey? }` | `classify-thread:{threadId}:{threadStateHash}` | Writes thread insight, may queue proposal | message evals, communications tests |
+| `generate_change_proposal_from_insight` | Communications/Changes | Message/thread insight services | Message/thread `autoCreateProposal` dispatch | Same | `{ projectId, insightId? , threadInsightId? }` | `proposal-from-insight:{insightId}` | Creates system proposal subject to thresholds/dedupe | launch gate, message evals |
+| `sync_calendar_connection` | Project Ops | `CalendarConnectionsService` | `CalendarConnectionsService.runSyncJob` | Same | `{ connectionId, projectId, syncType, syncRunId, idempotencyKey? }` | Service-generated sync key | Imports calendar events and refreshes dashboard | `feature8-project-ops` |
+
+## DB Owner Handoff Requirements
+
+The backend expects the DB owner to provide:
+
+| Requirement | Status / Notes |
+| --- | --- |
+| `DATABASE_URL` | Required. Missing in current shell; caused `npx prisma validate` failure. |
+| `DIRECT_URL` | Optional in env schema but required if deployment/migration topology needs direct DB access. |
+| `REDIS_URL` | Required for `QUEUE_MODE=bullmq`; defaults to local Redis but production must provide real Redis. |
+| Object storage envs | Required for `STORAGE_DRIVER=s3`: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional endpoint. |
+| Postgres with `pgvector` | Required for embedding/vector retrieval. |
+| Redis/BullMQ | Required for production async jobs. |
+| S3-compatible storage | Required for production document storage. |
+| Prisma validate/generate/deploy | DB owner must run `npx prisma validate`, `npm run prisma:generate`, `npm run prisma:deploy` with real env. |
+| Migrations from zero | Must apply all migrations through Feature 8 from an empty database. |
+| Seed script | `npm run seed` must work against a staging database if seed is launch-required. |
+| API/worker connectivity | Both `start` and `start:worker` must connect to DB/Redis/storage. |
+| Vector indexes | Confirm vector extension/indexes are available for retrieval paths. |
+| Backup/restore smoke | Must be planned before launch. |
+
+## Day 2-7 Backend Hardening Backlog
+
+### Day 2: Auth, roles, memberships
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | `src/modules/projects/service.ts`, `src/modules/memberships` | Membership ownership is implicit in `ProjectService`; `memberships` module has no clear service contract. | Role/access bugs become harder to audit as frontend expands. | Either document `ProjectService` as permanent membership owner or add focused `MembershipService` with tests. |
+| P0 | `src/app/auth.ts`, route modules | Workspace role helpers are global-role based; project-role checks mostly happen in services. | Route-level manager/dev assumptions may diverge from project membership. | Audit every manager/dev route against project-role semantics. |
+| P1 | `src/modules/client-view/*` | Public token routes are intentionally unauthenticated. | Any projection regression can leak internal data. | Add client-safety regression suite across docs/brain/ops/comms fields. |
+
+### Day 3: Socrates, RAG, citations, eval stability
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | `src/modules/socrates/service.ts`, `src/lib/retrieval/*` | SSE, page context, selected refs, and citation/open-target behavior are central launch UX. | Broken citations or wrong truth precedence erode product correctness. | Run adversarial eval expansion for Live Doc, communications, client-safe contexts. |
+| P1 | `src/modules/socrates/routes.ts` | SSE route is a documented envelope exception. | Frontend/API contract drift. | Add explicit API spec section and route test for SSE event sequence. |
+
+### Day 4: Communication intelligence and truth gating
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | `src/modules/communications/*`, `src/modules/changes/service.ts` | Communication insights can create proposals; accepted proposals mutate truth. | False positives or bypasses can corrupt Product Brain. | Re-audit proposal thresholds, dedupe, and accepted-only truth gates with E2E tests. |
+| P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. |
+
+### Day 5: Connectors, workers, jobs
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | `src/lib/jobs/types.ts`, `src/worker.ts`, `src/setup-context.ts` | `ingest_communication_batch` exists but has no visible producer or handler. | Runtime failure if enqueued; confusing launch contract. | Remove as future or implement handler/producers/tests. |
+| P0 | `src/worker.ts`, `src/setup-context.ts` | Worker and inline handler maps are duplicated. | Tests can pass inline while BullMQ production fails. | Extract shared `createJobHandlers(context)` and use it in both files. |
+| P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path or add formal job. |
+| P0 | `src/modules/communications/connectors.service.ts`, `communications.routes.ts` | Webhook/OAuth provider handling needs provider-by-provider launch audit. | Signature/challenge/cursor bugs can cause ingestion corruption or spoofing. | Add provider contract tests and runbook smoke for Slack, Gmail, Outlook, Teams, WhatsApp. |
+
+### Day 6: Launch-loop smoke, DB handoff, staging
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | DB/env/deployment | `DATABASE_URL` missing in current shell blocked Prisma validate. | Backend cannot prove staging migration readiness locally. | DB owner provides env; run validate/deploy/seed/API/worker smoke. |
+| P0 | Cross-feature loop | Full launch loop has many async producers. | Stale dashboard or partial truth propagation. | Smoke: upload doc -> brain -> live doc -> Socrates -> comm proposal -> accept -> dashboard/client filters. |
+
+### Day 7: Final release, security, docs, eval gates
+
+| Priority | File/path | Issue | Risk | Suggested fix |
+| --- | --- | --- | --- | --- |
+| P0 | Dependency tree | `npm ci` reports 9 vulnerabilities. | Release/security blocker depending on CVEs. | Run `npm audit --json`, triage, update dependencies with tests. |
+| P0 | Docs and evals | Launch contract, API spec, feature docs, and eval outputs must stay aligned. | Teams build against stale contracts. | Final docs diff review and CI release gate requiring build/test/evals. |
+
+## Launch Gate Commands
+
+Required backend release gate:
+
+```powershell
+npm ci
+npx prisma validate
+npm run prisma:generate
+npm run typecheck
+npm run build
+npm test
+npm run eval:all
+```
+
+Optional expanded gate:
+
+```powershell
+npm run eval:socrates
+npm run eval:messages
+npm run seed
+```
+
+`npx prisma validate`, `npm run prisma:deploy`, and `npm run seed` require DB-owner-provided environment.

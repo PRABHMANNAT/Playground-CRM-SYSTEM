@@ -6,6 +6,12 @@ This document is the **backend implementation blueprint** for the current Orches
 
 It is written so that a strong backend engineer — human or coding agent — can use it as an implementation contract.
 
+For production-sprint execution, the canonical Day 1 backend ownership and launch contract is now:
+
+- `docs/BACKEND_LAUNCH_CONTRACT.md`
+
+That contract maps current module ownership, route thinness, service ownership, cross-feature side effects, job ownership/idempotency, DB handoff requirements, and the Day 2-7 hardening backlog for the implemented Features 1-8 backend.
+
 The product this backend is for is:
 
 - **not** the old prototype/board-sync/control-tower Orchestra,
@@ -21,11 +27,15 @@ The backend must power:
 1. Product Brain  
 2. Socrates  
 3. Live Doc Viewer  
-4. Dashboard  
+4. Dashboard
+5. Communication Layer
+6. Client Portal backend
+7. Project Ops Extension
+8. Project Ops Automation + Integrations
 
-It now also supports a deliberately narrow internal project-ops extension for meetings, deadlines, financial summary, and subscriptions. This extension must remain manual-first and must not expand into accounting or full calendar sync behavior.
+Project Ops and automation remain supporting surfaces. They must not pull the backend away from current truth, evidence, provenance, Socrates, Live Doc, and dashboard correctness.
 
-and the mandatory underlying system behavior that makes those four surfaces correct.
+and the mandatory underlying system behavior that makes those surfaces correct.
 
 ---
 
