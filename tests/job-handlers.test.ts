@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createJobHandlers } from "../src/lib/jobs/handlers.js";
+import { jobKeys } from "../src/lib/jobs/keys.js";
 import { JobNames } from "../src/lib/jobs/types.js";
 
 function createContext() {
@@ -96,5 +97,11 @@ describe("createJobHandlers", () => {
     });
 
     expect(context.services.documentService.processDocumentVersion).not.toHaveBeenCalled();
+  });
+
+  it("provides a stable idempotency key for Socrates suggestion precompute jobs", () => {
+    expect(jobKeys.precomputeSocratesSuggestions("project-1", "session-1")).toBe(
+      "socrates-suggestions:project-1:session-1"
+    );
   });
 });

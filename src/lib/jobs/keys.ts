@@ -26,6 +26,9 @@ export const jobKeys = {
   applyAcceptedChange(proposalId: string) {
     return `apply-change:${proposalId}`;
   },
+  precomputeSocratesSuggestions(projectId: string, sessionId: string) {
+    return `socrates-suggestions:${projectId}:${sessionId}`;
+  },
   syncCommunicationConnector(connectorId: string, syncType: string, cursorHash: string) {
     return `sync-connector:${connectorId}:${syncType}:${cursorHash}`;
   },

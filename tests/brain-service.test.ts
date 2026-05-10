@@ -73,7 +73,7 @@ describe("BrainService", () => {
           .mockResolvedValueOnce({
             id: "source-1",
             payloadJson: {
-              projectSummary: "Product source",
+              projectSummary: "Product source " + "x".repeat(20_000),
               actors: ["Manager"],
               features: ["Upload"],
               constraints: [],
@@ -162,12 +162,11 @@ describe("BrainService", () => {
         })
       )
     } as any;
+    const generateObject = vi.fn(async ({ fallback }: { fallback: () => unknown }) => fallback());
 
     const service = new BrainService(
       prisma,
-      {
-        generateObject: vi.fn(async ({ fallback }: { fallback: () => unknown }) => fallback())
-      } as any,
+      { generateObject } as any,
       { enqueue: vi.fn() } as any,
       { ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }), ensureProjectManager: vi.fn() } as any,
       { record: vi.fn() } as any
@@ -175,6 +174,9 @@ describe("BrainService", () => {
 
     await service.generateProductBrain("project-1", "user-1");
 
+    const prompt = (generateObject.mock.calls[0]?.[0] as unknown as { prompt: string }).prompt;
+    expect(prompt).toContain("truncated");
+    expect(prompt.length).toBeLessThan(32_000);
     expect(deleteMany).toHaveBeenCalledWith({
       where: {
         session: {

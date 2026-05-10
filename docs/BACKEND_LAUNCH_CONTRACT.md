@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-10 17:33:54 +10:00 Socrates/RAG hardening audit` |
-| Audited commit | `93bdaa8 Harden auth route boundaries` |
+| Audit run timestamp | `2026-05-10 17:57:55 +10:00 backend AI production-readiness audit` |
+| Audited base commit | `dfde1ce Harden backend and Socrates RAG for production readiness` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -23,18 +23,19 @@ Baseline command results:
 | Command | Result | Notes | Owner |
 | --- | --- | --- | --- |
 | `npm ci` | Passed | Dependency install is reproducible after audit fixes. `npm audit` reports 0 vulnerabilities. | Backend |
+| `npm audit` | Passed | 0 vulnerabilities. | Backend/security |
 | `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL` at `prisma/schema.prisma:7`. This is environment/DB handoff, not schema syntax failure. | DB owner |
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 27 test files / 248 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, and Socrates evidence budget/source-diversity packing. | Backend |
+| `npm test` | Passed | 27 test files / 249 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
 Audit code-change decision:
 
-Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. The auth hardening pass also pinned `@prisma/client` and `prisma` to `6.6.0` because clean `npm ci` had resolved the previous caret range to a newer Prisma 6.x client layout that broke deterministic generation/typechecking in this repo. The Socrates/RAG hardening pass added configurable prompt/evidence budgets, compact evidence packing, budget telemetry, and eval report budget fields without changing public Socrates route or SSE event names. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
+Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, shared job handler payload validation, Socrates suggestion job idempotency-key coverage, and bounded Product Brain generation prompts. The auth hardening pass also pinned `@prisma/client` and `prisma` to `6.6.0` because clean `npm ci` had resolved the previous caret range to a newer Prisma 6.x client layout that broke deterministic generation/typechecking in this repo. The Socrates/RAG hardening pass added configurable prompt/evidence budgets, compact evidence packing, budget telemetry, and eval report budget fields without changing public Socrates route or SSE event names. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
 
 ## Day 2 Auth Hardening Results
 
@@ -176,7 +177,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Cross-feature side effects | Product Brain generation queues Live Doc generation; current truth feeds Socrates, Dashboard, Client Portal, and change application |
 | Tests covering it | `tests/brain-service.test.ts`, Socrates evals |
 | Docs covering it | `feature1.md`, `docs/API_SPEC.md`, `docs/DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
-| Known risks/gaps | The generation chain is service-owned and idempotency-keyed, but Day 5 should verify worker/inline handler parity for every generation job. |
+| Known risks/gaps | The generation chain is service-owned and idempotency-keyed. Product Brain generation now sends compact, truncated artifact context to the model instead of unbounded source/graph/change dumps while preserving full stored artifacts for signatures and fallback generation. Day 5 should verify worker/inline handler parity for every generation job. |
 
 ### `changes`
 
@@ -443,7 +444,7 @@ No obvious small route/service boundary issue was safe enough to patch without e
 | `generate_product_brain` | Brain | `generateBrainGraph` / rebuild | `generateProductBrain` | Same | `{ projectId }` | `product-brain:{projectId}:{signature}` | Creates current Product Brain, queues Live Doc | `brain-service`, evals |
 | `generate_live_doc` | Live Doc | Brain product brain generation, accepted changes | `LiveDocService.refreshCurrentArtifact` | Same | `{ projectId, actorUserId?, proposalId?, reason? }` | `live-doc:{projectId}:{signature}` | Refreshes Live Doc artifact/history | `live-doc-service` |
 | `apply_accepted_change` | Changes | `ChangeProposalService.accept` | `applyAcceptedProposal` | Same | `{ projectId, proposalId }` | `apply-change:{proposalId}` | Mutates accepted truth, queues Live Doc/dashboard | `change-proposal`, launch gate |
-| `precompute_socrates_suggestions` | Socrates | No visible current producer | `SocratesService.precomputeSuggestions` | Same | `{ projectId, sessionId }` | No key helper currently visible | Suggestion cache generation | Socrates tests indirectly |
+| `precompute_socrates_suggestions` | Socrates | No visible current producer | `SocratesService.precomputeSuggestions` | Same | `{ projectId, sessionId }` | `socrates-suggestions:{projectId}:{sessionId}` | Suggestion cache generation | `job-handlers` key coverage plus Socrates tests indirectly |
 | `refresh_dashboard_snapshot` | Dashboard | Dashboard helper from many modules | `DashboardService.refreshSnapshotJob` | Same | `{ scope, orgId, projectId?, reason? }` | `dashboard:{scope}:{targetId}:{signature}` | Upserts dashboard snapshot; worker telemetry | `dashboard-service` |
 | `sync_communication_connector` | Communications | `SyncService.queueSync`, connector OAuth/webhook flows | `SyncService.runSyncJob` | Same | `{ connectorId, projectId, syncType, syncRunId, idempotencyKey? }` | `sync-connector:{connectorId}:{syncType}:{cursorHash}` | Provider sync, ingestion, sync run status, telemetry | communications tests |
 | `ingest_communication_batch` | Communications | No visible producer | `MessageIngestionService.runIngestBatchJob` via shared handler | Same shared handler | `NormalizedCommunicationBatch`, Zod-validated before dispatch | `ingest-batch:{connectorId}:{syncRunId}:{batchHash}` | Ingests normalized messages, queues indexing, refreshes dashboard; no producer today | `job-handlers` |
@@ -492,6 +493,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
 | P0 | `src/modules/socrates/service.ts`, `src/lib/retrieval/*` | SSE, page context, selected refs, and citation/open-target behavior are central launch UX. | Broken citations or wrong truth precedence erode product correctness. | Run adversarial eval expansion for Live Doc, communications, client-safe contexts. | Backend/evals |
+| P1 | `src/lib/retrieval/hybrid.ts` | Socrates communication retrieval can call `ensureCommunicationChunksIndexed` and embed/write missing message chunks on the answer path. | Read-path indexing can add latency/cost spikes and hides a side effect inside retrieval. | Move message chunk/index guarantees fully to ingestion/index jobs; make Socrates retrieval read-only and fall back to bounded lexical message evidence when chunks are missing. | Backend/jobs |
 | P1 | `src/modules/socrates/routes.ts` | SSE route is a documented envelope exception. | Frontend/API contract drift. | Add explicit API spec section and route test for SSE event sequence. | Backend/frontend |
 
 ### Day 4: Communication intelligence and truth gating

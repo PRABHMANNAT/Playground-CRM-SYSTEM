@@ -46,6 +46,15 @@ function unique(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
 }
 
+const PRODUCT_BRAIN_PROMPT_LIMITS = {
+  sourcePackageChars: 8_000,
+  clarifiedBriefChars: 6_000,
+  graphChars: 8_000,
+  acceptedChangeChars: 6_000,
+  acceptedDecisionChars: 4_000,
+  acceptedRecordCount: 25
+} as const;
+
 export class BrainService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -425,7 +434,13 @@ export class BrainService {
       });
 
       const result = await this.generationProvider.generateObject({
-        prompt: `Build the current Product Brain JSON from:\nSource Package: ${JSON.stringify(sourcePackage.payloadJson, null, 2)}\nClarified Brief: ${JSON.stringify(clarifiedBrief.payloadJson, null, 2)}\nBrain Graph: ${JSON.stringify(graph.payloadJson, null, 2)}\nAccepted Changes: ${JSON.stringify(acceptedChanges, null, 2)}\nAccepted Decisions: ${JSON.stringify(acceptedDecisions, null, 2)}`,
+        prompt: this.buildProductBrainPrompt({
+          sourcePackage: sourcePackage.payloadJson,
+          clarifiedBrief: clarifiedBrief.payloadJson,
+          graph: graph.payloadJson,
+          acceptedChanges,
+          acceptedDecisions
+        }),
         schema: productBrainSchema,
         fallback: () => fallback
       });
@@ -864,6 +879,69 @@ export class BrainService {
       where: { projectId, artifactType, status: "accepted" },
       orderBy: { versionNumber: "desc" }
     });
+  }
+
+  private buildProductBrainPrompt(input: {
+    sourcePackage: Prisma.JsonValue;
+    clarifiedBrief: Prisma.JsonValue;
+    graph: Prisma.JsonValue;
+    acceptedChanges: unknown[];
+    acceptedDecisions: unknown[];
+  }) {
+    const acceptedChanges = input.acceptedChanges
+      .slice(0, PRODUCT_BRAIN_PROMPT_LIMITS.acceptedRecordCount)
+      .map((change) => this.compactAcceptedChange(change));
+    const acceptedDecisions = input.acceptedDecisions
+      .slice(0, PRODUCT_BRAIN_PROMPT_LIMITS.acceptedRecordCount)
+      .map((decision) => this.compactAcceptedDecision(decision));
+
+    return [
+      "Build the current Product Brain JSON from compact, provenance-preserving inputs.",
+      "Do not infer beyond accepted truth and cited source evidence.",
+      `Source Package: ${this.compactJsonForPrompt(input.sourcePackage, PRODUCT_BRAIN_PROMPT_LIMITS.sourcePackageChars)}`,
+      `Clarified Brief: ${this.compactJsonForPrompt(input.clarifiedBrief, PRODUCT_BRAIN_PROMPT_LIMITS.clarifiedBriefChars)}`,
+      `Brain Graph: ${this.compactJsonForPrompt(input.graph, PRODUCT_BRAIN_PROMPT_LIMITS.graphChars)}`,
+      `Accepted Changes: ${this.compactJsonForPrompt(acceptedChanges, PRODUCT_BRAIN_PROMPT_LIMITS.acceptedChangeChars)}`,
+      `Accepted Decisions: ${this.compactJsonForPrompt(acceptedDecisions, PRODUCT_BRAIN_PROMPT_LIMITS.acceptedDecisionChars)}`
+    ].join("\n");
+  }
+
+  private compactJsonForPrompt(value: unknown, maxChars: number) {
+    const json = JSON.stringify(value, null, 2) ?? "null";
+    if (json.length <= maxChars) {
+      return json;
+    }
+    return `${json.slice(0, maxChars)}\n...truncated ${json.length - maxChars} chars for prompt budget...`;
+  }
+
+  private compactAcceptedChange(change: unknown) {
+    const record = change as Record<string, unknown>;
+    return {
+      id: record.id,
+      title: record.title,
+      summary: record.summary,
+      oldUnderstanding: record.oldUnderstanding,
+      newUnderstanding: record.newUnderstanding,
+      sourcePlatform: record.sourcePlatform,
+      sourceThreadId: record.sourceThreadId,
+      sourceMessageCount: record.sourceMessageCount,
+      affectedDocSectionIds: record.affectedDocSectionIds,
+      affectedBrainNodeIds: record.affectedBrainNodeIds,
+      acceptedAt: record.acceptedAt
+    };
+  }
+
+  private compactAcceptedDecision(decision: unknown) {
+    const record = decision as Record<string, unknown>;
+    return {
+      id: record.id,
+      title: record.title,
+      statement: record.statement,
+      rationale: record.rationale,
+      acceptedAt: record.acceptedAt,
+      sourceRefType: record.sourceRefType,
+      sourceRefId: record.sourceRefId
+    };
   }
 
   private computeHash(value: unknown) {
