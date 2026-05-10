@@ -79,18 +79,6 @@ export async function buildApp(context: AppContext) {
     return context.telemetry.renderPrometheus();
   });
 
-  await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
-  await app.register(registerProjectRoutes, { prefix: "/v1" });
-  await app.register(registerDocumentRoutes, { prefix: "/v1" });
-  await app.register(registerCommunicationRoutes, { prefix: "/v1" });
-  await app.register(registerBrainRoutes, { prefix: "/v1" });
-  await app.register(registerChangeProposalRoutes, { prefix: "/v1" });
-  await app.register(registerSocratesRoutes, { prefix: "/v1" });
-  await app.register(registerDashboardRoutes, { prefix: "/v1" });
-  await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
-  await app.register(registerLiveDocRoutes, { prefix: "/v1" });
-  await app.register(registerClientViewRoutes, { prefix: "/v1" });
-
   app.setErrorHandler((error, request, reply) => {
     const appError = toAppError(error);
     context.logger.error(
@@ -113,6 +101,18 @@ export async function buildApp(context: AppContext) {
       }
     });
   });
+
+  await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
+  await app.register(registerProjectRoutes, { prefix: "/v1" });
+  await app.register(registerDocumentRoutes, { prefix: "/v1" });
+  await app.register(registerCommunicationRoutes, { prefix: "/v1" });
+  await app.register(registerBrainRoutes, { prefix: "/v1" });
+  await app.register(registerChangeProposalRoutes, { prefix: "/v1" });
+  await app.register(registerSocratesRoutes, { prefix: "/v1" });
+  await app.register(registerDashboardRoutes, { prefix: "/v1" });
+  await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
+  await app.register(registerLiveDocRoutes, { prefix: "/v1" });
+  await app.register(registerClientViewRoutes, { prefix: "/v1" });
 
   return app;
 }

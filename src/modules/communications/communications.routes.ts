@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import {
   connectorListQuerySchema,
   connectorParamsSchema,
@@ -140,6 +140,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/connectors/:connectorId",
     authGuard(async (request) => {
+      requireManager(request);
       const params = connectorParamsSchema.parse(request.params);
       const body = connectorPatchBodySchema.parse(request.body);
       const data = await request.appContext.services.communicationsService.connectors.update(
@@ -155,6 +156,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:provider/connect",
     authGuard(async (request) => {
+      requireManager(request);
       const params = providerConnectParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.connectors.connect(
         params.projectId,
@@ -168,6 +170,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:connectorId/sync",
     authGuard(async (request) => {
+      requireManager(request);
       const params = connectorParamsSchema.parse(request.params);
       const body = connectorSyncBodySchema.parse(request.body ?? {});
       const data = await request.appContext.services.communicationsService.sync.queueSync(
@@ -183,6 +186,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:connectorId/revoke",
     authGuard(async (request) => {
+      requireManager(request);
       const params = connectorParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.connectors.revoke(
         params.projectId,
@@ -211,6 +215,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/communications/import",
     authGuard(async (request) => {
+      requireManager(request);
       const params = projectParamsSchema.parse(request.params);
       const body = manualImportBodySchema.parse(request.body);
       const data = await request.appContext.services.communicationsService.importManualBatch({
@@ -280,6 +285,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/message-insights/:insightId/ignore",
     authGuard(async (request) => {
+      requireManager(request);
       const params = messageInsightParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.ignore(
         params.projectId,
@@ -293,6 +299,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/message-insights/:insightId/create-proposal",
     authGuard(async (request) => {
+      requireManager(request);
       const params = messageInsightParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.createProposal(
         params.projectId,
@@ -306,6 +313,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/messages/:messageId/classify",
     authGuard(async (request) => {
+      requireManager(request);
       const params = messageParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.classifyMessage(
         params.projectId,
@@ -319,6 +327,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/threads/:threadId/classify",
     authGuard(async (request) => {
+      requireManager(request);
       const params = threadParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.threadInsights.classifyThread(
         params.projectId,

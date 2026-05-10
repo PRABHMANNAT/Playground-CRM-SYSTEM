@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard, requireManager, requireWorkspaceRole } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireManager, requireWorkspaceRole } from "../../app/auth.js";
 import { createProposalSchema, proposalParamsSchema } from "./schemas.js";
 
 export const registerChangeProposalRoutes: FastifyPluginAsync = async (app) => {

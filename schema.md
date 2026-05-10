@@ -1647,6 +1647,9 @@ interface JwtUser {
 // Checks JWT validity, assigns request.authUser
 authGuard(handler)
 
+// Checks JWT validity and blocks workspaceRoleDefault === "client" for internal product routes
+internalAuthGuard(handler)
+
 // Checks workspaceRoleDefault === "manager"
 requireManager(request)
 
@@ -1655,7 +1658,7 @@ requireWorkspaceRole(request, ["manager", "dev"])
 requireWorkspaceRole(request, ["manager", "dev", "client"])
 ```
 
-**Important**: Some route helpers check `workspaceRoleDefault` from JWT, but project-scoped access and membership mutation authority are enforced by `ProjectMember.projectRole` through `ProjectService.ensureProjectAccess` and `ProjectService.ensureProjectManager`.
+**Important**: Internal product routes use `internalAuthGuard`; tokenized `/v1/client/:token/*` routes are the only client-facing projection surface. Some route helpers check `workspaceRoleDefault` from JWT, but project-scoped access and membership mutation authority are enforced by `ProjectMember.projectRole` through `ProjectService.ensureProjectAccess` and `ProjectService.ensureProjectManager`.
 
 ---
 

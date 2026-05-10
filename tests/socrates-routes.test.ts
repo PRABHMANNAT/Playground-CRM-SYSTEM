@@ -231,14 +231,20 @@ describe("Socrates route contracts", () => {
     expect(response.statusCode).toBeGreaterThanOrEqual(400);
   });
 
-  it("client token can access suggestions (role filtering is service-level)", async () => {
+  it("client token is blocked from internal Socrates routes before service dispatch", async () => {
+    vi.mocked(context.services.socratesService.getSuggestions).mockClear();
+
     const response = await app.inject({
       method: "GET",
       url: `/v1/projects/${PROJECT_ID}/socrates/sessions/${SESSION_ID}/suggestions`,
       headers: { authorization: `Bearer ${clientToken()}` },
     });
 
-    // Route allows all authenticated users; service enforces client-safe filtering.
-    expect(response.statusCode).toBe(200);
+    expect(response.statusCode).toBe(403);
+    const body = response.json();
+    if (body.error?.code !== "client_internal_access_forbidden") {
+      throw new Error(`Expected client_internal_access_forbidden, got: ${response.body}`);
+    }
+    expect(context.services.socratesService.getSuggestions).not.toHaveBeenCalled();
   });
 });

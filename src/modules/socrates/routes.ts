@@ -9,7 +9,7 @@
  */
 
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard } from "../../app/auth.js";
+import { internalAuthGuard as authGuard } from "../../app/auth.js";
 import {
   createSessionBodySchema,
   patchContextBodySchema,

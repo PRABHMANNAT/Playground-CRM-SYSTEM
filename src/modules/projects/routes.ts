@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { authGuard, requireManager } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(2),

@@ -151,10 +151,16 @@ The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enf
 | `GET /v1/dashboard/general` | Yes | No | No |
 | `GET /v1/projects/:id/dashboard` | Yes | Yes (project member) | No |
 | `POST .../dashboard/refresh` | Yes | No | No |
-| `/v1/projects/:id/connectors/*` | Yes | Yes (read) | No |
-| `/v1/projects/:id/communications/import` | Yes | Yes | No |
-| `/v1/projects/:id/message-insights/*` | Yes | Yes | No |
+| `GET /v1/projects/:id/connectors*` | Yes | Yes (read) | No |
+| connector update/connect/sync/revoke | Yes | No | No |
+| `/v1/projects/:id/communications/import` | Yes | No | No |
+| `GET /v1/projects/:id/message-insights*` | Yes | Yes | No |
+| message insight ignore/create-proposal/classify | Yes | No | No |
 | `/v1/projects/:id/threads/*` | Yes | Yes | No |
+| `/v1/projects/:id/client-shares*` | Yes | No | No |
+| `/v1/client/:token/*` | Tokenized projection only | Tokenized projection only | Tokenized projection only |
+
+Internal product route groups use `internalAuthGuard`: authenticated users with `workspaceRoleDefault="client"` are rejected before service dispatch with `403 client_internal_access_forbidden`. Client-facing access is only through tokenized `/v1/client/:token/*` projections.
 | `/v1/projects/:id/messages/*` | Yes | Yes | No |
 | `/v1/oauth/*` | Public | Public | Public |
 | `/v1/webhooks/*` | Public | Public | Public |
@@ -558,7 +564,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** Get a single project's details.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:**
 
@@ -578,7 +584,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** List all members of a project.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:**
 
@@ -754,7 +760,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** List all documents in a project.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID)
 
@@ -2039,7 +2045,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Update connector label or config.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Request body:**
 
@@ -2063,7 +2069,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Initiate OAuth connection for a provider. Returns an OAuth URL to redirect the user to.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `provider` (provider enum value)
 
@@ -2105,7 +2111,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Trigger a manual sync for a connector.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `connectorId` (UUID)
 
@@ -2141,7 +2147,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Revoke a connector — disconnects the OAuth token and marks it revoked.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `connectorId` (UUID)
 
@@ -2196,7 +2202,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Manually import a normalized thread and messages from any external source.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID)
 
@@ -2483,7 +2489,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Mark an insight as ignored (won't appear in review queue).
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `insightId` (UUID)
 
@@ -2497,7 +2503,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Manually trigger proposal generation from an insight.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `insightId` (UUID)
 
@@ -2570,7 +2576,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Manually trigger insight classification for a message.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `messageId` (UUID)
 
@@ -2584,7 +2590,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Manually trigger thread-level insight classification.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, project manager
 
 **Path params:** `projectId` (UUID), `threadId` (UUID)
 
@@ -3202,9 +3208,10 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 
 ### Client-safe surface
 
-- No client routes (`/v1/client/:token/*`) are implemented.
-- `client_view` page context exists in the Socrates schema but full client-safe filtering is not enforced on all routes yet.
-- Do not ship client-facing features against the current API without understanding this gap.
+- Tokenized client routes (`/v1/client/:token/*`) are implemented in `src/modules/client-view/client-view.routes.ts`.
+- Internal JWT routes block `workspaceRoleDefault="client"` at the shared route guard before service dispatch.
+- `client_view` page context remains reserved for a future client-safe Socrates mode; current Socrates routes are internal manager/dev routes only.
+- Client-facing frontend work must use the tokenized routes, not the internal app shell routes.
 
 ### Dashboard snapshot caching
 
@@ -3309,26 +3316,26 @@ Build the frontend surfaces in this order to ensure you always have working depe
 
 All routes implemented in `src/modules/client-view/client-view.routes.ts`. Registered at prefix `/v1`.
 
-#### Manager share-management routes (authGuard + requireManager)
+#### Manager share-management routes (`internalAuthGuard` + `requireManager`)
 
 44. `GET /v1/projects/:projectId/client-shares` — list all shares for the project
 45. `POST /v1/projects/:projectId/client-shares` — create share, returns raw token once
 46. `GET /v1/projects/:projectId/client-shares/:shareId` — get share details (no raw token)
 47. `PATCH /v1/projects/:projectId/client-shares/:shareId` — update name, expiresAt, configJson
-48. `POST /v1/projects/:projectId/client-shares/:shareId/rotate` — rotate token, returns new raw token once
+48. `POST /v1/projects/:projectId/client-shares/:shareId/rotate-token` — rotate token, returns new raw token once
 49. `POST /v1/projects/:projectId/client-shares/:shareId/revoke` — revoke share permanently
 
 #### Public token routes (no auth — token in URL path)
 
 50. `GET /v1/client/:token/bootstrap` — resolve token, return project name + config flags
-51. `GET /v1/client/:token/summary` — lightweight project summary (no team/pressure/connector data)
+51. `GET /v1/client/:token/project-summary` — lightweight project summary (no team/pressure/connector data)
 52. `GET /v1/client/:token/brain` — client-safe brain (strips internal fields, no decision details)
-53. `GET /v1/client/:token/graph` — filtered graph (excludes `source_cluster` nodes, reports `hiddenInternalNodeCount`)
+53. `GET /v1/client/:token/brain/graph` — filtered graph (excludes `source_cluster` nodes, reports `hiddenInternalNodeCount`)
 54. `GET /v1/client/:token/documents` — documents with `visibility=shared_with_client`, filtered by `allowedDocumentIds`
-55. `GET /v1/client/:token/documents/:documentId` — full viewer payload with client-safe section overlays
+55. `GET /v1/client/:token/documents/:documentId/view` — full viewer payload with client-safe section overlays
 56. `GET /v1/client/:token/documents/:documentId/anchors/:anchorId` — single section with accepted-change summaries
 57. `GET /v1/client/:token/documents/:documentId/search` — full-text search within a single shared document
-58. `GET /v1/client/:token/provenance/:proposalId` — accepted-change provenance (no message IDs, summaries only)
+58. `GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance` — accepted-change provenance (no message IDs, summaries only)
 
 #### Token security model
 

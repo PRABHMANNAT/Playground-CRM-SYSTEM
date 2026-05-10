@@ -157,7 +157,7 @@ This table maps implemented backend surfaces to frontend pages.
 | Message detail | message evidence route | implemented |
 | Communication Review Queue | communication-review + insight routes | implemented |
 | Connector Management | connector routes + OAuth callbacks | implemented |
-| Client view | backend page context exists, client routes do not | partial / deferred |
+| Client view | tokenized `/v1/client/:token/*` backend routes exist; frontend integration is separate from the internal shell | backend implemented / frontend partial |
 
 Current integrated frontend route map:
 
@@ -417,7 +417,7 @@ Socrates contract:
 | Loading skeleton | summary panel skeleton, recent changes skeleton, unresolved list skeleton |
 | Empty state | “No accepted Product Brain yet” with rebuild CTA if manager and docs exist |
 | Error state | show missing-brain state for 404 from graph/current separately from current brain |
-| Role restrictions | manager/dev; client-safe projection exists in service but no client route is implemented |
+| Role restrictions | manager/dev on internal route; client uses `GET /v1/client/:token/brain` only |
 | Cache invalidation | invalidate after proposal accept/reject, rebuild, document processing completion |
 | Mutation flows | manager-only `POST /brain/rebuild`, accept/reject/create proposal |
 | Polling/refresh | after rebuild, poll `GET /brain/current` until artifact version changes or accepted payload appears |
@@ -441,7 +441,7 @@ Data usage:
 | Loading skeleton | graph canvas skeleton + side panel skeleton |
 | Empty state | 404 from graph route should render “Brain graph not generated yet” |
 | Error state | forbidden/not-found state |
-| Role restrictions | manager/dev; service has client filtering but no public client route |
+| Role restrictions | manager/dev on internal route; client uses `GET /v1/client/:token/brain/graph` only |
 | Cache invalidation | invalidate after brain rebuild or accepted change application |
 | Mutation flows | none on graph page itself |
 | Polling/refresh | no polling; manual refresh or mutation-driven invalidation |
@@ -462,7 +462,7 @@ Socrates contract:
 | Loading skeleton | document header skeleton, section blocks skeleton, right provenance drawer skeleton |
 | Empty state | no parsed sections / parsing in progress / failed parse all need distinct states |
 | Error state | invalid anchor/section/chunk, inaccessible doc, explicit unparsed version |
-| Role restrictions | manager/dev only on implemented routes; client-safe document projection exists in service but no client routes |
+| Role restrictions | manager/dev only on internal routes; client uses tokenized document routes under `/v1/client/:token/documents` |
 | Cache invalidation | invalidate viewer payload after proposal acceptance, doc reprocess, document upload creating new current version |
 | Mutation flows | manager-only reprocess; section click only changes Socrates/viewer state |
 | Polling/refresh | poll document metadata while parse status is `pending|processing`; stop on `ready|partial|failed` |
@@ -1185,7 +1185,7 @@ If bootstrap returns `404 NOT_FOUND`, the token is invalid/revoked/expired — s
 
 **Step 2 — Project summary** (lightweight dashboard replacement):
 ```
-GET /v1/client/:token/summary
+GET /v1/client/:token/project-summary
 Response: {
   projectId, name, description, status,
   brainVersion: { id, createdAt } | null,
@@ -1201,7 +1201,7 @@ if (config.showBrain):
   GET /v1/client/:token/brain
 
 if (config.showGraph):
-  GET /v1/client/:token/graph
+  GET /v1/client/:token/brain/graph
 
 if (config.showDocuments):
   GET /v1/client/:token/documents
@@ -1246,7 +1246,7 @@ Note: `source_cluster` nodes are always excluded. `hiddenInternalNodeCount` can 
 
 **Step 4 — Document viewer** (when client opens a document):
 ```
-GET /v1/client/:token/documents/:documentId
+GET /v1/client/:token/documents/:documentId/view
 Response: full viewer payload with sections; each section has acceptedChangeSummaries: string[]
 ```
 Sections with accepted changes will have `markers` array with `{ sectionId, proposalId: null, summary: string }`.
@@ -1264,7 +1264,7 @@ GET /v1/client/:token/documents/:documentId/search?q=:query
 
 **Step 7 — Provenance** (if `showAcceptedChangeSummaries` is true and client wants to understand a change):
 ```
-GET /v1/client/:token/provenance/:proposalId
+GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
 Response: {
   summary: string,
   acceptedAt: string,
@@ -1305,11 +1305,11 @@ type ClientShareConfig = {
 
 ```text
 /client/:token               → ClientPortalShell (loads bootstrap, renders nav)
-/client/:token/summary       → ClientSummaryPage
+/client/:token/summary       → ClientSummaryPage (`GET /v1/client/:token/project-summary`)
 /client/:token/brain         → ClientBrainPage (guarded by config.showBrain)
-/client/:token/graph         → ClientGraphPage (guarded by config.showGraph)
+/client/:token/graph         → ClientGraphPage (guarded by config.showGraph; `GET /v1/client/:token/brain/graph`)
 /client/:token/documents     → ClientDocumentListPage (guarded by config.showDocuments)
-/client/:token/documents/:id → ClientDocumentViewerPage
+/client/:token/documents/:id → ClientDocumentViewerPage (`GET /v1/client/:token/documents/:id/view`)
 ```
 
 The shell must:

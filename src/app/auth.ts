@@ -17,9 +17,23 @@ export function requireManager(request: FastifyRequest) {
   requireWorkspaceRole(request, ["manager"]);
 }
 
+export function blockClientInternalAccess(request: FastifyRequest) {
+  if (request.authUser?.workspaceRoleDefault === "client") {
+    throw new AppError(403, "Client users must use the client portal", "client_internal_access_forbidden");
+  }
+}
+
 export function authGuard(handler: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     await requireAuth(request);
+    return handler(request, reply);
+  };
+}
+
+export function internalAuthGuard(handler: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    await requireAuth(request);
+    blockClientInternalAccess(request);
     return handler(request, reply);
   };
 }

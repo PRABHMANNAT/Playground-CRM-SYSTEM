@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard, requireWorkspaceRole } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireWorkspaceRole } from "../../app/auth.js";
 import {
   createCommentBodySchema,
   generateDiagramBodySchema,

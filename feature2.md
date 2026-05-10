@@ -669,7 +669,7 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 - `sanitizeUserText` strips null bytes and converts Markdown heading markers (`##`) to full-width `＃` characters to prevent prompt section hijacking
 
 ### Authorization
-- All routes require `authGuard` (Bearer JWT)
+- Internal Socrates routes require `internalAuthGuard` (Bearer JWT and client-workspace-role blocking)
 - `ensureSessionAccess`: session must belong to project; caller must be project member (or own the session)
 - `ensureProjectAccess`: caller must be active project member
 - Client-safe filtering is fully server-side — not gated by client-provided flags

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard, requireManager } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import {
   anchorParamsSchema,
   anchorQuerySchema,

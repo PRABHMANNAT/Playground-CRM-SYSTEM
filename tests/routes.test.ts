@@ -123,6 +123,23 @@ function createContext() {
     applyAcceptedProposal: vi.fn(async () => undefined)
   };
 
+  const socratesService = {
+    createSession: vi.fn(async () => ({
+      id: "session-1",
+      projectId: "project-1",
+      userId: "user-1",
+      pageContext: "brain_overview"
+    })),
+    patchContext: vi.fn(async () => ({
+      id: "session-1",
+      pageContext: "brain_overview"
+    })),
+    getSuggestions: vi.fn(async () => ({ suggestions: [], cached: false })),
+    streamAnswer: vi.fn(async () => undefined),
+    getMessages: vi.fn(async () => []),
+    precomputeSuggestions: vi.fn(async () => undefined)
+  };
+
   const dashboardService = {
     getGeneralDashboard: vi.fn(async () => ({
       scope: "general",
@@ -410,6 +427,27 @@ function createContext() {
     }))
   };
 
+  const clientSharesService = {
+    listShares: vi.fn(async () => []),
+    createShare: vi.fn(async () => ({ share: { id: "share-1" }, rawToken: "client_token" })),
+    getShare: vi.fn(async () => ({ id: "share-1" })),
+    updateShare: vi.fn(async () => ({ id: "share-1" })),
+    rotateToken: vi.fn(async () => ({ share: { id: "share-1" }, rawToken: "client_token_2" })),
+    revokeShare: vi.fn(async () => ({ id: "share-1", status: "revoked" }))
+  };
+
+  const clientViewService = {
+    getBootstrap: vi.fn(async () => ({})),
+    getProjectSummary: vi.fn(async () => ({})),
+    getBrain: vi.fn(async () => ({})),
+    getGraph: vi.fn(async () => ({})),
+    listDocuments: vi.fn(async () => []),
+    getDocumentView: vi.fn(async () => ({})),
+    getAnchor: vi.fn(async () => ({})),
+    searchDocument: vi.fn(async () => ({})),
+    getAnchorProvenance: vi.fn(async () => ({}))
+  };
+
   return {
     env: {
       NODE_ENV: "test",
@@ -481,10 +519,13 @@ function createContext() {
       brainService,
       changeProposalService,
       auditService: { record: vi.fn() },
+      socratesService,
       dashboardService,
       liveDocService,
       projectOpsService,
-      communicationsService
+      communicationsService,
+      clientSharesService,
+      clientViewService
     }
   } as unknown as AppContext;
 }
@@ -515,6 +556,56 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(200);
     expect(context.services.authService.signup).toHaveBeenCalled();
+  });
+
+  it("blocks client workspace tokens from internal product routes before service dispatch", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const token = createToken("client");
+    const requests: Array<{ method: "GET" | "POST"; url: string; payload?: Record<string, unknown> }> = [
+      { method: "GET", url: "/v1/projects" },
+      { method: "GET", url: `/v1/projects/${projectId}/brain/current` },
+      { method: "GET", url: `/v1/projects/${projectId}/documents` },
+      { method: "POST", url: `/v1/projects/${projectId}/socrates/sessions`, payload: { pageContext: "brain_overview" } },
+      { method: "GET", url: `/v1/projects/${projectId}/communications/timeline` },
+      { method: "GET", url: `/v1/projects/${projectId}/live-doc/current` },
+      { method: "GET", url: `/v1/projects/${projectId}/financials` },
+      { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
+    ];
+
+    vi.mocked(context.services.projectService.listProjects).mockClear();
+    vi.mocked(context.services.brainService.getCurrentBrain).mockClear();
+    vi.mocked(context.services.documentService.listDocuments).mockClear();
+    vi.mocked(context.services.socratesService.createSession).mockClear();
+    vi.mocked(context.services.communicationsService.timeline.getTimeline).mockClear();
+    vi.mocked(context.services.liveDocService.getCurrent).mockClear();
+    vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
+    vi.mocked(context.services.clientSharesService.listShares).mockClear();
+
+    for (const request of requests) {
+      const response = await app.inject({
+        method: request.method,
+        url: request.url,
+        headers: { authorization: `Bearer ${token}` },
+        payload: request.payload
+      });
+
+      if (response.statusCode !== 403) {
+        throw new Error(`${request.method} ${request.url} expected 403, got ${response.statusCode}: ${response.body}`);
+      }
+      const body = response.json();
+      if (body.error?.code !== "client_internal_access_forbidden") {
+        throw new Error(`${request.method} ${request.url} expected client_internal_access_forbidden, got: ${response.body}`);
+      }
+    }
+
+    expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
+    expect(context.services.brainService.getCurrentBrain).not.toHaveBeenCalled();
+    expect(context.services.documentService.listDocuments).not.toHaveBeenCalled();
+    expect(context.services.socratesService.createSession).not.toHaveBeenCalled();
+    expect(context.services.communicationsService.timeline.getTimeline).not.toHaveBeenCalled();
+    expect(context.services.liveDocService.getCurrent).not.toHaveBeenCalled();
+    expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
+    expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
 
   it("enforces manager-only project creation", async () => {
@@ -1204,6 +1295,89 @@ describe("route contracts", () => {
     });
 
     expect(clientTimelineResponse.statusCode).toBe(403);
+  });
+
+  it("blocks dev users from manager-only communication mutation routes before service dispatch", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const connectorId = "3322717f-2c10-4239-b525-6fbc9158f4fb";
+    const insightId = "3322717f-2c10-4239-b525-6fbc9158f4fb";
+    const messageId = "3322717f-2c10-4239-b525-6fbc9158f4fb";
+    const threadId = "3322717f-2c10-4239-b525-6fbc9158f4fb";
+    const devToken = createToken("dev");
+
+    const requests: Array<{ method: "POST" | "PATCH"; url: string; payload?: Record<string, unknown>; service: () => unknown }> = [
+      {
+        method: "PATCH",
+        url: `/v1/projects/${projectId}/connectors/${connectorId}`,
+        payload: { accountLabel: "Renamed" },
+        service: () => context.services.communicationsService.connectors.update
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/connectors/manual_import/connect`,
+        service: () => context.services.communicationsService.connectors.connect
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/connectors/${connectorId}/sync`,
+        payload: { syncType: "manual" },
+        service: () => context.services.communicationsService.sync.queueSync
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/connectors/${connectorId}/revoke`,
+        service: () => context.services.communicationsService.connectors.revoke
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/communications/import`,
+        payload: {
+          provider: "manual_import",
+          accountLabel: "Demo import",
+          thread: { providerThreadId: "thread-1", participants: [{ label: "Client" }] },
+          messages: [{ providerMessageId: "msg-1", senderLabel: "Client", sentAt: "2026-04-19T10:01:00.000Z", bodyText: "Need SSO", messageType: "user" }]
+        },
+        service: () => context.services.communicationsService.importManualBatch
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/message-insights/${insightId}/ignore`,
+        service: () => context.services.communicationsService.messageInsights.ignore
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/message-insights/${insightId}/create-proposal`,
+        service: () => context.services.communicationsService.messageInsights.createProposal
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/messages/${messageId}/classify`,
+        service: () => context.services.communicationsService.messageInsights.classifyMessage
+      },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/threads/${threadId}/classify`,
+        service: () => context.services.communicationsService.threadInsights.classifyThread
+      }
+    ];
+
+    for (const request of requests) {
+      const service = vi.mocked(request.service() as ReturnType<typeof vi.fn>);
+      service.mockClear();
+
+      const response = await app.inject({
+        method: request.method,
+        url: request.url,
+        headers: { authorization: `Bearer ${devToken}` },
+        payload: request.payload
+      });
+
+      if (response.statusCode !== 403) {
+        throw new Error(`${request.method} ${request.url} expected 403, got ${response.statusCode}: ${response.body}`);
+      }
+      expect(response.json().error.code).toBe("forbidden");
+      expect(service).not.toHaveBeenCalled();
+    }
   });
 
   it("supports Slack and Google OAuth callbacks plus Slack webhooks", async () => {

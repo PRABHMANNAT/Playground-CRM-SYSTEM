@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-10 00:25:53 +10:00 dependency security audit` |
-| Audited commit | `549fe15 Audit and harden backend production readiness` |
+| Audit run timestamp | `2026-05-10 11:47:17 +10:00 auth hardening audit` |
+| Audited commit | `a072edd Fix npm audit vulnerabilities` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -27,14 +27,26 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 26 test files / 241 tests passed, including sanitized membership DTOs, connector credential-reference filtering, and job payload validation. | Backend |
+| `npm test` | Passed | 26 test files / 243 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, and route-level manager-only communication mutation blocking. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
 Audit code-change decision:
 
-Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
+Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. The auth hardening pass also pinned `@prisma/client` and `prisma` to `6.6.0` because clean `npm ci` had resolved the previous caret range to a newer Prisma 6.x client layout that broke deterministic generation/typechecking in this repo. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
+
+## Day 2 Auth Hardening Results
+
+Day 2 hardened the route boundary for client users and standardized route error envelopes:
+
+| Check | Result |
+| --- | --- |
+| Internal route client access | All internal module route files now use `internalAuthGuard`, which authenticates the JWT and rejects `workspaceRoleDefault=client` before service dispatch with `403 client_internal_access_forbidden`. |
+| Client portal separation | Tokenized `/v1/client/:token/*` routes remain public-token routes and do not use JWT auth. Manager share-management routes use `internalAuthGuard` + `requireManager`. |
+| Manager-only route actions | Existing route/service tests cover project creation, membership management, dashboard refresh, change proposal accept/reject, client share management, connector/review actions, project ops mutations, and Feature 8 mutations. Communication connector/import/classification/review mutations now have route-level `requireManager` before service dispatch. Dev/client negative paths are enforced by `requireManager`, `ProjectService.ensureProjectManager`, or module authz helpers. |
+| Error shape | `src/app/build-app.ts` now installs the global error handler before module route registration, and `src/app/errors.ts` preserves Fastify HTTP auth errors instead of converting missing/invalid JWTs into `500 internal_error`. |
+| Proof tests | `tests/routes.test.ts` blocks client JWTs from representative internal routes across projects, brain, documents, Socrates, communications, Live Doc, project ops, and client-share management before service dispatch. `tests/socrates-routes.test.ts` verifies client JWTs cannot access internal Socrates routes. |
 
 ## Module Ownership Contracts
 
@@ -47,7 +59,7 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Route files | `src/modules/auth/routes.ts` mounted at `/v1/auth` |
 | Schema files | Inline Zod schemas in `routes.ts` |
 | Service files | `src/modules/auth/service.ts` |
-| Authz helpers | `src/app/auth.ts` exports `authGuard`, `requireAuth`, `requireWorkspaceRole`, `requireManager` |
+| Authz helpers | `src/app/auth.ts` exports `authGuard`, `internalAuthGuard`, `blockClientInternalAccess`, `requireAuth`, `requireWorkspaceRole`, `requireManager` |
 | Public API routes | `POST /v1/auth/signup`, `POST /v1/auth/login`, `POST /v1/auth/refresh`, `POST /v1/auth/logout`, `GET /v1/auth/me` |
 | Key service methods | `signup`, `login`, `refresh`, `logout`, `getMe` |
 | Read models owned | Safe authenticated user payload returned by `/me` and auth responses |
@@ -254,7 +266,7 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Route files | `src/modules/communications/communications.routes.ts` |
 | Schema files | `src/modules/communications/schemas.ts` |
 | Service files | `communications.service.ts`, `connectors.service.ts`, `sync.service.ts`, `message-ingestion.service.ts`, `message-indexing.service.ts`, `message-insights.service.ts`, `thread-insights.service.ts`, `timeline.service.ts`, `communication-proposals.service.ts`, `impact-resolver.service.ts`, `message-normalizer.service.ts` |
-| Authz helpers | `src/modules/communications/authz.ts` |
+| Authz helpers | `src/modules/communications/authz.ts`; manager-only communication mutations also use route-level `requireManager` |
 | Public API routes | OAuth callbacks, provider webhooks, connector list/detail/update/connect/sync/revoke/sync-runs, manual import, timeline, thread/message detail, insight list/detail/classify/ignore/proposal, review queue |
 | Key service methods | `importManualBatch`, connector `connect/update/revoke/handleOAuthCallback/handleWebhook`, sync `queueSync/runSyncJob`, ingestion `ingestNormalizedBatch`, indexing `runIndexJob`, insights `classifyMessage/classifyThread/autoCreateProposal`, timeline reads |
 | Read models owned | Connector payloads, sync runs, timeline, thread detail, message detail, insight/review payloads |
@@ -266,7 +278,7 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Cross-feature side effects | Insight proposals feed `changes`; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
 | Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
-| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
+| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Connector/import/classification/review mutations are route-gated manager-only. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
 
 ### `client-view`
 
@@ -277,7 +289,7 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Route files | `src/modules/client-view/client-view.routes.ts` |
 | Schema files | `src/modules/client-view/client-view.schemas.ts` |
 | Service files | `client-shares.service.ts`, `client-view.service.ts`, `client-view.projections.ts`, `client-share-token.ts` |
-| Authz helpers | Manager routes use `authGuard` + `requireManager`; public client routes use token resolution |
+| Authz helpers | Manager share routes use `internalAuthGuard` + `requireManager`; public client routes use token resolution |
 | Public API routes | `GET/POST /v1/projects/:projectId/client-shares`, `GET/PATCH /v1/projects/:projectId/client-shares/:shareId`, `POST /rotate-token`, `POST /revoke`, `GET /v1/client/:token/bootstrap`, `project-summary`, `brain`, `brain/graph`, `documents`, document viewer/anchor/search/provenance |
 | Key service methods | Shares: `listShares`, `createShare`, `getShare`, `updateShare`, `rotateToken`, `revokeShare`, `resolveShareByToken`; client view: `getBootstrap`, `getProjectSummary`, `getBrain`, `getGraph`, `listDocuments`, `getDocumentView`, `getAnchor`, `searchDocument`, `getProvenance` |
 | Read models owned | Client-safe bootstrap, project summary, brain, graph, documents, viewer, provenance |
@@ -287,9 +299,9 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Jobs consumed | None |
 | Audit events emitted | Share create/update/rotate/revoke/resolve events where implemented |
 | Cross-feature side effects | Reads accepted Product Brain/docs through client-safe filters; must not expose communications/project ops/internal dashboard |
-| Tests covering it | `tests/client-view.test.ts` |
+| Tests covering it | `tests/client-view.test.ts`, `tests/routes.test.ts` |
 | Docs covering it | `feature6.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
-| Known risks/gaps | Public token routes intentionally do not use `authGuard`. Day 2/7 should rerun client-leakage review after frontend client portal integration. |
+| Known risks/gaps | Public token routes intentionally do not use JWT auth. They resolve only by hashed share token and must stay projection-filtered. |
 
 ### `project-ops`
 
@@ -459,7 +471,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
 | P1 | `src/modules/projects/service.ts`, conceptual `memberships` module | Membership ownership remains in `ProjectService` by design. | If membership features grow, service can become broad. | Extract `MembershipService` only if membership behavior expands beyond list/add/update/access checks. | Backend |
-| P0 | `src/app/auth.ts`, route modules | Workspace role helpers are global-role based; project-role checks mostly happen in services. | Route-level manager/dev assumptions may diverge from project membership. | Audit every manager/dev route against project-role semantics. | Backend |
+| P0 resolved / monitor | `src/app/auth.ts`, route modules | Internal route client access is now blocked centrally by `internalAuthGuard`; project-role checks still happen in services. | Future routes could accidentally use plain `authGuard` and bypass client blocking. | Keep route import sweep and representative client-denial test in release gates; use `internalAuthGuard` for every internal product route. | Backend |
 | P1 | `src/modules/client-view/*` | Public token routes are intentionally unauthenticated. | Any projection regression can leak internal data. | Add client-safety regression suite across docs/brain/ops/comms fields. | Backend/QA |
 
 ### Day 3: Socrates, RAG, citations, eval stability

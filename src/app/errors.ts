@@ -22,5 +22,12 @@ export function toAppError(error: unknown) {
     return new AppError(400, "Validation error", "validation_error", typeof zodErr.flatten === "function" ? zodErr.flatten() : undefined);
   }
 
+  if (error instanceof Error) {
+    const maybeHttpError = error as Error & { statusCode?: number; code?: string };
+    if (typeof maybeHttpError.statusCode === "number" && maybeHttpError.statusCode >= 400 && maybeHttpError.statusCode < 600) {
+      return new AppError(maybeHttpError.statusCode, maybeHttpError.message, maybeHttpError.code ?? "http_error");
+    }
+  }
+
   return new AppError(500, "Internal server error", "internal_error");
 }

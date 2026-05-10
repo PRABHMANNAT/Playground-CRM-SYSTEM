@@ -18,6 +18,8 @@ It covers the three current role families:
 This document is intentionally server-first.
 The frontend may hide actions for usability, but the backend must enforce these rules.
 
+Internal product routes use the backend `internalAuthGuard`. A normal JWT user with `workspaceRoleDefault="client"` is rejected from internal app routes before service dispatch with `403 client_internal_access_forbidden`. Client access must use the tokenized `/v1/client/:token/*` projection routes.
+
 ---
 
 ## 2. Role philosophy

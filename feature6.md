@@ -177,7 +177,7 @@ model ProjectClientShare {
 
 ## 8. API Routes
 
-### Manager share-management (requires `authGuard` + `requireManager`)
+### Manager share-management (requires `internalAuthGuard` + `requireManager`)
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -453,7 +453,7 @@ Public client routes have no auth header — `resolveShareByToken` is the sole g
 | DB access | `@prisma/client` (existing, new model added) |
 | Audit | `AuditService` (existing) |
 | Manager gate | `ProjectService.ensureProjectManager` (existing) |
-| Auth guard | `authGuard`, `requireManager` from `src/app/auth.ts` (existing) |
+| Auth guard | `internalAuthGuard`, `requireManager` from `src/app/auth.ts` |
 
 No new npm packages added.
 

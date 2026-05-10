@@ -1,7 +1,7 @@
 /**
  * Feature 6 — Client Portal routes.
  *
- * Manager share-management (requires authGuard + requireManager):
+ * Manager share-management (requires internalAuthGuard + requireManager):
  *   GET    /v1/projects/:projectId/client-shares
  *   POST   /v1/projects/:projectId/client-shares
  *   GET    /v1/projects/:projectId/client-shares/:shareId
@@ -22,7 +22,7 @@
  */
 
 import type { FastifyPluginAsync } from "fastify";
-import { authGuard, requireManager } from "../../app/auth.js";
+import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { toAppError } from "../../app/errors.js";
 import {
   clientAnchorParamsSchema,
