@@ -391,7 +391,7 @@ Socrates contract:
 | Empty state | if project exists but no docs/brain yet, use dashboard counts to explain “start by uploading docs” |
 | Error state | 403 for non-members; stale snapshot fallback is server-handled |
 | Role restrictions | manager + assigned dev only |
-| Cache invalidation | invalidate on document upload/reprocess, accepted/rejected change, brain rebuild, connector sync/import/revoke, message insight proposal creation if communication counts are shown |
+| Cache invalidation | invalidate on document upload/reprocess, accepted/rejected change, brain rebuild, connector sync/import/revoke, message insight proposal creation or ignored insight if communication counts/review pressure are shown |
 | Mutation flows | `POST /v1/projects/:projectId/dashboard/refresh` manager-only |
 | Polling/refresh | no constant polling; refetch on mutation success and optionally refetch on window focus every 5 min |
 
@@ -702,7 +702,7 @@ Use returned:
 | Mutation flows | ignore insight, create proposal, classify message/thread |
 | Polling/refresh | manual refresh only or light refetch on focus |
 
-Review queue is a manager-facing governance surface, not accepted truth.
+Review queue is a manager-facing governance surface, not accepted truth. The backend controls proposal eligibility through a conservative truth policy: the frontend must not infer truth status from `shouldCreateProposal`, and must treat insights/proposals as review-state until a manager accepts the proposal.
 
 ## 8.12 Client View
 

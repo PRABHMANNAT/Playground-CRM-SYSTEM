@@ -252,6 +252,8 @@ When the user asks about **current truth**:
 5. original documents
 6. communication messages
 
+Unaccepted `message_insights`, `thread_insights`, and `needs_review` proposals are not current truth and must not be ranked as accepted truth. They may appear only in internal review/status contexts, never as authoritative product facts.
+
 When the user asks about **original mention / provenance**:
 1. original document sections / document chunks
 2. original communication messages

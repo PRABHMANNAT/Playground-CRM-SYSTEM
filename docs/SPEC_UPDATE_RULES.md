@@ -187,6 +187,7 @@ For communication-layer C2, impact resolution should be targeted and conservativ
 - use likely relevant document sections and graph nodes only
 - use accepted changes, accepted decisions, and unresolved proposals when they help dedupe or disambiguate
 - lower confidence when affected refs are weak or invalid
+- never auto-attach affected refs just because a candidate exists; refs must be explicitly nominated and validated against the resolver candidate set
 
 ---
 
@@ -207,11 +208,12 @@ At this stage, it is still only a candidate.
 For communication-derived proposals in the current repo implementation:
 - create them as `needs_review`
 - add `spec_change_links` for:
-  - source `message`
+  - source `message` for each source message preserved by the insight
   - evidence `thread`
   - affected `document_section`
   - affected `brain_node`
 - dedupe against existing open/accepted proposals in the same area before creating a new proposal
+- block proposal creation if backend truth policy says the insight is review-only or under-evidenced
 
 ---
 
@@ -327,13 +329,14 @@ A message may stay informational if it only:
 The system must not over-upgrade informational chatter into current-truth changes.
 
 Conservative thresholds in the current communication-layer implementation:
-- requirement_change: `>= 0.78`
-- decision: `>= 0.75`
-- approval: `>= 0.75`
-- contradiction: `>= 0.72`
-- clarification (truth-affecting): `>= 0.82`
+- requirement_change: `>= 0.86` and validated affected document-section plus brain-node refs
+- contradiction: `>= 0.84` and validated affected document-section plus brain-node refs
+- clarification (truth-affecting): `>= 0.90` and validated affected document-section plus brain-node refs
+- decision/approval: `>= 0.88` with validated refs, or `>= 0.90` as an explicit global decision with source message/thread provenance and no uncertainty
 - blocker/risk/action_needed: insight only by default
 - info: no proposal
+
+The backend recomputes `shouldCreateProposal`, `shouldCreateDecision`, and `proposalType`; model-supplied booleans are treated as hints only.
 
 ---
 
@@ -387,7 +390,7 @@ At most one accepted current Product Brain version should be current for a given
 
 A change proposal is valid only if it has:
 - at least one source message link
-- at least one affected document section or brain node, unless it is a global clarification/decision
+- at least one affected document section and one affected brain node, unless it is an explicit global decision candidate
 - old understanding or enough context to infer what is changing
 - proposed new understanding or decision statement
 

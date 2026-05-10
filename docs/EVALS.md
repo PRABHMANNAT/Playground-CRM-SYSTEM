@@ -86,6 +86,12 @@ Deterministic scoring dimensions:
 - `affected_refs_pass`
 - `uncertainty_pass`
 
+Day 4 backend tests also lock the implementation-level truth policy that the eval suite depends on:
+- fallback classifier output cannot auto-hydrate affected refs from candidates
+- same `(messageId, bodyHash)` and `(threadId, threadStateHash)` classifications preserve prior insight history instead of overwriting it
+- ignored insights refresh dashboard review pressure but never mutate truth
+- thread-derived proposals preserve every source message link
+
 ## Fixture model
 
 The harness does not call live providers or require external credentials.
@@ -141,6 +147,7 @@ The harness implementation surfaced and fixed real product bugs:
 - communication false-positive logic was too permissive for exploratory/off-topic language
 - contradiction detection in heuristic fallback could be shadowed by requirement-change phrasing
 - thread-derived proposal conversion was updating the wrong table (`messageInsight` instead of `threadInsight`)
+- Day 4 hardening removed fallback ref auto-hydration and made backend policy, not model booleans, the authority for communication-derived proposal eligibility
 
 ## CI policy
 

@@ -49,6 +49,9 @@ export function buildInsightClassifierSystemPrompt() {
     "Insights are machine-derived, never accepted truth.",
     "Prefer clarification over requirement_change when ambiguous.",
     "Only mark approval when the wording clearly indicates approval.",
+    "Info, brainstorming, blockers, risks, and action_needed are review signals only.",
+    "Requirement changes and contradictions need strong evidence and explicit affected refs.",
+    "Do not invent affected refs; only use candidate section and brain-node ids supplied in the prompt.",
     "Do not create proposal spam from brainstorming or casual chatter.",
     "Lower confidence if affected refs are weak or uncertain.",
     "Preserve uncertainty explicitly."
@@ -92,6 +95,10 @@ ${JSON.stringify(input.unresolvedProposals, null, 2)}
 Rules:
 - distinguish info vs clarification vs requirement_change vs decision vs contradiction vs blocker/risk/action_needed/approval
 - never mark truth as accepted
+- do not invent affected refs; only return affectedDocumentSections / affectedBrainNodes from the candidate lists above
+- info, casual chatter, brainstorming, blocker, risk, and action_needed must return shouldCreateProposal=false
+- requirement_change and contradiction require strong evidence plus explicit affected document section and brain node refs
+- approval and decision require explicit approval/decision wording, not ambiguous positive feedback
 - if affected refs are uncertain, lower confidence and mention uncertainty
 - if content is informative chatter only, return shouldCreateProposal=false and shouldCreateDecision=false
 - proposalType must be null unless a proposal is justified

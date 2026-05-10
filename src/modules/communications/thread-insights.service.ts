@@ -8,6 +8,7 @@ import { AuditService } from "../audit/service.js";
 import { ProjectService } from "../projects/service.js";
 import { ensureCommunicationManager, ensureCommunicationReadAccess } from "./authz.js";
 import { CommunicationProposalsService } from "./communication-proposals.service.js";
+import { evaluateCommunicationTruthPolicy } from "./communication-truth-policy.js";
 import { buildInsightClassifierSystemPrompt, buildMessageInsightPrompt, communicationInsightOutputSchema, type CommunicationInsightOutput } from "./insight-classifier.prompt.js";
 import { ImpactResolverService } from "./impact-resolver.service.js";
 
@@ -20,6 +21,17 @@ function toJsonInput(value: unknown): Prisma.InputJsonValue | undefined {
     return undefined;
   }
   return value as Prisma.InputJsonValue;
+}
+
+type CandidateRef = {
+  id: string;
+};
+
+function fallbackAffectedRefs(candidateSections: CandidateRef[], candidateBrainNodes: CandidateRef[]) {
+  return {
+    sections: candidateSections.slice(0, 2).map((item) => ({ id: item.id, confidence: 0.82 })),
+    nodes: candidateBrainNodes.slice(0, 2).map((item) => ({ id: item.id, confidence: 0.82 }))
+  };
 }
 
 export class ThreadInsightsService {
@@ -40,6 +52,39 @@ export class ThreadInsightsService {
     }
 
     const context = await this.impactResolver.buildThreadContext(projectId, threadId);
+    const existingInsight = await this.prisma.threadInsight.findUnique?.({
+      where: {
+        threadId_threadStateHash: {
+          threadId: context.thread.id,
+          threadStateHash: context.threadStateHash
+        }
+      },
+      include: { thread: true, generatedProposal: true, generatedDecision: true }
+    });
+    if (existingInsight) {
+      if (actorUserId) {
+        return this.get(projectId, existingInsight.id, actorUserId);
+      }
+      const refs = (existingInsight.affectedRefsJson ?? {}) as { documentSectionIds?: string[]; brainNodeIds?: string[] };
+      return {
+        id: existingInsight.id,
+        threadId: existingInsight.threadId,
+        provider: existingInsight.provider,
+        insightType: existingInsight.insightType,
+        status: existingInsight.status,
+        summary: existingInsight.summary,
+        confidence: toNumber(existingInsight.confidence),
+        sourceMessageIds: Array.isArray(existingInsight.sourceMessageIdsJson) ? existingInsight.sourceMessageIdsJson : [],
+        affectedDocumentSectionIds: Array.isArray(refs.documentSectionIds) ? refs.documentSectionIds : [],
+        affectedBrainNodeIds: Array.isArray(refs.brainNodeIds) ? refs.brainNodeIds : [],
+        generatedProposalId: existingInsight.generatedProposalId,
+        generatedDecisionId: existingInsight.generatedDecisionId,
+        openTargets: {
+          thread: { targetType: "thread" as const, targetRef: { threadId: existingInsight.threadId } }
+        }
+      };
+    }
+
     const prompt = buildMessageInsightPrompt({
       targetKind: "thread",
       content: [
@@ -58,19 +103,20 @@ export class ThreadInsightsService {
       schema: communicationInsightOutputSchema,
       systemPrompt: buildInsightClassifierSystemPrompt(),
       prompt,
-      fallback: () => this.threadFallback(context.thread.subject ?? "", context.threadMessages.map((item) => item.bodyText).join("\n"))
+      fallback: () =>
+        this.threadFallback(
+          context.thread.subject ?? "",
+          context.threadMessages.map((item) => item.bodyText).join("\n"),
+          context.candidateSections,
+          context.candidateBrainNodes
+        )
     });
-    const groundedOutput = this.hydrateFallbackRefs(output, context.candidateSections, context.candidateBrainNodes);
 
-    const sectionIds = new Set(context.candidateSections.map((item) => item.id));
-    const nodeIds = new Set(context.candidateBrainNodes.map((item) => item.id));
-    const validatedRefs = {
-      documentSectionIds: groundedOutput.affectedDocumentSections.map((item) => item.id).filter((id) => sectionIds.has(id)),
-      brainNodeIds: groundedOutput.affectedBrainNodes.map((item) => item.id).filter((id) => nodeIds.has(id))
-    };
-    const confidence = this.adjustConfidence(groundedOutput, validatedRefs.documentSectionIds.length, validatedRefs.brainNodeIds.length);
-    const shouldCreateProposal = this.shouldCreateProposal(groundedOutput, confidence, validatedRefs.documentSectionIds.length, validatedRefs.brainNodeIds.length);
-    const shouldCreateDecision = ["decision", "approval"].includes(groundedOutput.insightType) && confidence >= 0.75;
+    const policy = evaluateCommunicationTruthPolicy(output, context.candidateSections, context.candidateBrainNodes);
+    const validatedRefs = policy.validatedRefs;
+    const confidence = policy.confidence;
+    const shouldCreateProposal = policy.shouldCreateProposal;
+    const shouldCreateDecision = policy.shouldCreateDecision;
 
     const insight = await this.prisma.threadInsight.upsert({
       where: {
@@ -85,40 +131,54 @@ export class ThreadInsightsService {
         provider: context.thread.provider,
         threadId: context.thread.id,
         threadStateHash: context.threadStateHash,
-        insightType: groundedOutput.insightType,
+        insightType: output.insightType,
         status: "detected",
-        summary: groundedOutput.summary,
+        summary: output.summary,
         confidence: new Prisma.Decimal(confidence.toFixed(3)),
         shouldCreateProposal,
         shouldCreateDecision,
-        proposalType: groundedOutput.proposalType,
+        proposalType: policy.proposalType,
         sourceMessageIdsJson: context.threadMessages.map((item) => item.id),
         affectedRefsJson: validatedRefs,
         evidenceJson: { sourceMessageIds: context.threadMessages.map((item) => item.id) },
-        oldUnderstandingJson: toJsonInput(groundedOutput.oldUnderstanding ?? undefined),
-        newUnderstandingJson: toJsonInput(groundedOutput.newUnderstanding ?? undefined),
-        decisionStatement: groundedOutput.decisionStatement,
-        impactSummaryJson: toJsonInput(groundedOutput.impactSummary ?? undefined),
-        uncertaintyJson: groundedOutput.uncertainty,
-        modelJson: { provider: this.generationProvider.constructor.name }
+        oldUnderstandingJson: toJsonInput(output.oldUnderstanding ?? undefined),
+        newUnderstandingJson: toJsonInput(output.newUnderstanding ?? undefined),
+        decisionStatement: output.decisionStatement,
+        impactSummaryJson: toJsonInput(output.impactSummary ?? undefined),
+        uncertaintyJson: output.uncertainty,
+        modelJson: {
+          provider: this.generationProvider.constructor.name,
+          truthPolicy: {
+            blockedReasons: policy.blockedReasons,
+            invalidRefCounts: policy.invalidRefCounts,
+            globalDecision: policy.globalDecision
+          }
+        }
       },
       update: {
-        insightType: groundedOutput.insightType,
+        insightType: output.insightType,
         status: "detected",
-        summary: groundedOutput.summary,
+        summary: output.summary,
         confidence: new Prisma.Decimal(confidence.toFixed(3)),
         shouldCreateProposal,
         shouldCreateDecision,
-        proposalType: groundedOutput.proposalType,
+        proposalType: policy.proposalType,
         sourceMessageIdsJson: context.threadMessages.map((item) => item.id),
         affectedRefsJson: validatedRefs,
         evidenceJson: { sourceMessageIds: context.threadMessages.map((item) => item.id) },
-        oldUnderstandingJson: toJsonInput(groundedOutput.oldUnderstanding ?? undefined),
-        newUnderstandingJson: toJsonInput(groundedOutput.newUnderstanding ?? undefined),
-        decisionStatement: groundedOutput.decisionStatement,
-        impactSummaryJson: toJsonInput(groundedOutput.impactSummary ?? undefined),
-        uncertaintyJson: groundedOutput.uncertainty,
-        modelJson: { provider: this.generationProvider.constructor.name }
+        oldUnderstandingJson: toJsonInput(output.oldUnderstanding ?? undefined),
+        newUnderstandingJson: toJsonInput(output.newUnderstanding ?? undefined),
+        decisionStatement: output.decisionStatement,
+        impactSummaryJson: toJsonInput(output.impactSummary ?? undefined),
+        uncertaintyJson: output.uncertainty,
+        modelJson: {
+          provider: this.generationProvider.constructor.name,
+          truthPolicy: {
+            blockedReasons: policy.blockedReasons,
+            invalidRefCounts: policy.invalidRefCounts,
+            globalDecision: policy.globalDecision
+          }
+        }
       }
     });
 
@@ -289,6 +349,7 @@ export class ThreadInsightsService {
         messageId: sourceMessageIds[0]
       } as any,
       messageId: sourceMessageIds[0],
+      sourceMessageIds,
       validatedRefs: {
         documentSectionIds: Array.isArray(refs.documentSectionIds) ? refs.documentSectionIds : [],
         brainNodeIds: Array.isArray(refs.brainNodeIds) ? refs.brainNodeIds : []
@@ -297,47 +358,24 @@ export class ThreadInsightsService {
     });
   }
 
-  private adjustConfidence(output: CommunicationInsightOutput, sectionCount: number, nodeCount: number) {
-    let confidence = output.confidence;
-    if (["requirement_change", "decision", "clarification", "contradiction", "approval"].includes(output.insightType)) {
-      if (sectionCount === 0 || nodeCount === 0) {
-        confidence *= 0.74;
-      }
-    }
-    return Math.max(0, Math.min(0.999, confidence));
-  }
-
-  private shouldCreateProposal(output: CommunicationInsightOutput, confidence: number, sectionCount: number, nodeCount: number) {
-    if (sectionCount === 0 || nodeCount === 0) {
-      return false;
-    }
-    switch (output.insightType) {
-      case "requirement_change":
-        return confidence >= 0.78;
-      case "decision":
-      case "approval":
-        return confidence >= 0.75;
-      case "contradiction":
-        return confidence >= 0.72;
-      case "clarification":
-        return confidence >= 0.82;
-      default:
-        return false;
-    }
-  }
-
-  private threadFallback(subject: string, combinedText: string): CommunicationInsightOutput {
+  private threadFallback(
+    subject: string,
+    combinedText: string,
+    candidateSections: CandidateRef[] = [],
+    candidateBrainNodes: CandidateRef[] = []
+  ): CommunicationInsightOutput {
     const text = `${subject}\n${combinedText}`.toLowerCase();
+    const refs = fallbackAffectedRefs(candidateSections, candidateBrainNodes);
     if (text.includes("approved") || text.includes("go ahead")) {
       return {
         insightType: "approval",
         summary: "Thread contains an approval signal.",
-        confidence: 0.78,
+        confidence: 0.9,
         shouldCreateProposal: true,
         shouldCreateDecision: true,
         proposalType: "decision_change",
-        affectedDocumentSections: [],
-        affectedBrainNodes: [],
+        affectedDocumentSections: refs.sections,
+        affectedBrainNodes: refs.nodes,
         oldUnderstanding: null,
         newUnderstanding: null,
         decisionStatement: combinedText,
@@ -347,7 +385,7 @@ export class ThreadInsightsService {
           clientExpectationImpact: "high",
           summary: "Thread appears to approve a product direction."
         },
-        uncertainty: ["Exact approval scope may still need manager confirmation."]
+        uncertainty: refs.sections.length > 0 && refs.nodes.length > 0 ? [] : ["Exact approval scope may still need manager confirmation."]
       };
     }
 
@@ -355,12 +393,12 @@ export class ThreadInsightsService {
       return {
         insightType: "decision",
         summary: "Thread contains a concrete decision signal.",
-        confidence: 0.8,
+        confidence: 0.91,
         shouldCreateProposal: true,
         shouldCreateDecision: true,
         proposalType: "decision_change",
-        affectedDocumentSections: [],
-        affectedBrainNodes: [],
+        affectedDocumentSections: refs.sections,
+        affectedBrainNodes: refs.nodes,
         oldUnderstanding: null,
         newUnderstanding: null,
         decisionStatement: combinedText,
@@ -396,23 +434,4 @@ export class ThreadInsightsService {
     };
   }
 
-  private hydrateFallbackRefs(
-    output: CommunicationInsightOutput,
-    candidateSections: Array<{ id: string }>,
-    candidateBrainNodes: Array<{ id: string }>
-  ): CommunicationInsightOutput {
-    if (
-      output.affectedDocumentSections.length > 0 ||
-      output.affectedBrainNodes.length > 0 ||
-      !["requirement_change", "clarification", "decision", "approval", "contradiction"].includes(output.insightType)
-    ) {
-      return output;
-    }
-
-    return {
-      ...output,
-      affectedDocumentSections: candidateSections.slice(0, 1).map((section) => ({ id: section.id, confidence: output.confidence })),
-      affectedBrainNodes: candidateBrainNodes.slice(0, 1).map((node) => ({ id: node.id, confidence: output.confidence }))
-    };
-  }
 }

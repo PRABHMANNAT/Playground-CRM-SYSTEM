@@ -196,6 +196,7 @@ No destructive communication data rewrite happens in C2.
 New files:
 
 - `src/modules/communications/insight-classifier.prompt.ts`
+- `src/modules/communications/communication-truth-policy.ts`
 - `src/modules/communications/impact-resolver.service.ts`
 - `src/modules/communications/message-insights.service.ts`
 - `src/modules/communications/thread-insights.service.ts`
@@ -328,6 +329,15 @@ It defaults to `info` if nothing truth-affecting is clear.
 
 ## 7. Confidence and validation rules
 
+Day 4 hardened this area so the model is no longer the authority for proposal eligibility. `communication-truth-policy.ts` is the backend authority for:
+
+- affected-ref validation
+- invalid-ref confidence degradation
+- insight-only categories
+- conservative proposal thresholds
+- global decision eligibility
+- stored `shouldCreateProposal`, `shouldCreateDecision`, and `proposalType`
+
 ## 7.1 Affected ref validation
 
 The model can only nominate refs from the candidate sets built by `ImpactResolverService`.
@@ -336,6 +346,7 @@ Validation happens after model output:
 
 - document section refs not in the candidate section set are dropped
 - brain node refs not in the candidate node set are dropped
+- missing refs are never auto-hydrated from the candidate set
 
 ## 7.2 Confidence degradation
 
@@ -349,15 +360,16 @@ This is deliberate. The system is designed to avoid high-confidence garbage prop
 
 ## 7.3 Conservative thresholds used in the implementation
 
-- `requirement_change >= 0.78`
-- `decision >= 0.75`
-- `approval >= 0.75`
-- `contradiction >= 0.72`
-- `clarification >= 0.82`
+- `requirement_change >= 0.86` with validated section and brain-node refs
+- `contradiction >= 0.84` with validated section and brain-node refs
+- `clarification >= 0.90` with validated section and brain-node refs
+- `decision` / `approval >= 0.88` with validated refs, or `>= 0.90` as a global decision with explicit decision wording and source message/thread provenance
 - `blocker`, `risk`, `action_needed` are insight-only by default
 - `info` never creates proposals
 
 These thresholds are implemented in service logic, not only in documentation.
+
+The backend ignores model-supplied `shouldCreateProposal` and `shouldCreateDecision` when they conflict with this policy.
 
 ---
 
@@ -383,6 +395,8 @@ Before creating a new proposal, the service searches existing `spec_change_propo
 - title/summary overlap
 - overlapping affected section ids
 - overlapping affected brain node ids
+- overlapping source message ids
+- overlapping decision statement when a decision candidate is involved
 
 If it finds a duplicate:
 
@@ -400,7 +414,7 @@ When a new proposal is created, the service writes:
 - `summary`
 - `proposalType`
 - `status = needs_review`
-- `sourceMessageCount = 1`
+- `sourceMessageCount` equal to the unique source message link count
 - `oldUnderstandingJson`
 - `newUnderstandingJson`
 - `impactSummaryJson`
@@ -408,10 +422,12 @@ When a new proposal is created, the service writes:
 
 Then it writes `spec_change_links`:
 
-- `message` / `source`
+- one `message` / `source` link for each source message in the message or thread insight
 - `thread` / `evidence`
 - `document_section` / `affected`
 - `brain_node` / `affected`
+
+Thread-derived proposals preserve all source message links from `sourceMessageIdsJson`.
 
 ## 8.4 Decision candidate generation
 
@@ -438,6 +454,8 @@ The implementation uses:
 Important note:
 
 - converting to decision in the current repo still usually creates a proposal too, because accepted truth still flows through the proposal acceptance path
+- repeated classification for the same `(messageId, bodyHash)` or `(threadId, threadStateHash)` returns the existing insight and does not overwrite its history
+- edited messages or changed thread state create a new hash-backed insight row
 
 ---
 
@@ -573,6 +591,7 @@ Dashboard compatibility survives because:
 
 - proposal creation from communication refreshes dashboard snapshots
 - accepted proposals still refresh dashboard via the existing change flow
+- rejected proposals and ignored insights refresh dashboard snapshots so review pressure drops
 - `needs_review` proposals contribute to pending pressure
 
 ---
@@ -614,8 +633,12 @@ Updated:
 The new coverage verifies:
 
 - invalid ref handling lowers confidence and blocks proposal creation
+- fallback classifier output cannot auto-hydrate candidate refs into proposals
 - blockers stay insight-only
+- repeated same-body/same-thread-state classifications preserve prior insight history
 - proposal dedupe marks an insight superseded instead of spamming a duplicate proposal
+- thread-derived proposals preserve all source message links
+- ignored insights refresh dashboard review pressure
 - accepting a proposal tied to an existing open decision upgrades that decision instead of creating a duplicate
 - route-level manager/dev/client behavior for the new C2 routes
 

@@ -1,8 +1,214 @@
 import { describe, expect, it, vi } from "vitest";
 import { MessageInsightsService } from "../src/modules/communications/message-insights.service.js";
+import { ThreadInsightsService } from "../src/modules/communications/thread-insights.service.js";
 import { CommunicationProposalsService } from "../src/modules/communications/communication-proposals.service.js";
 
 describe("Communication layer C2 message insights", () => {
+  it("does not auto-hydrate invalid classifier refs onto truth-affecting message insights", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      messageInsight: {
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({ id: "insight-no-hydrate", ...create })),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "insight-no-hydrate",
+          messageId: "message-no-hydrate",
+          threadId: "thread-no-hydrate",
+          provider: "manual_import",
+          insightType: "requirement_change",
+          status: "detected",
+          summary: "Maybe add weekly reporting",
+          confidence: 0.42,
+          generatedProposalId: null,
+          generatedDecisionId: null,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          message: { senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Maybe add weekly reporting" },
+          thread: { subject: "Reporting discussion" }
+        })
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new MessageInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async () => ({
+          insightType: "requirement_change",
+          summary: "Message suggests a reporting requirement change.",
+          confidence: 0.95,
+          shouldCreateProposal: true,
+          shouldCreateDecision: false,
+          proposalType: "requirement_change",
+          affectedDocumentSections: [{ id: "33333333-3333-3333-3333-333333333333", confidence: 0.99 }],
+          affectedBrainNodes: [{ id: "44444444-4444-4444-4444-444444444444", confidence: 0.99 }],
+          oldUnderstanding: null,
+          newUnderstanding: null,
+          decisionStatement: null,
+          impactSummary: {
+            scopeImpact: "medium",
+            engineeringImpact: "medium",
+            clientExpectationImpact: "high",
+            summary: "Potential product requirement change."
+          },
+          uncertainty: []
+        }))
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildMessageContext: vi.fn().mockResolvedValue({
+          target: { id: "message-no-hydrate", connectorId: "connector-1", provider: "manual_import", bodyHash: "hash-no-hydrate", bodyText: "Please add weekly reporting." },
+          thread: { id: "thread-no-hydrate", subject: "Reporting discussion" },
+          threadMessages: [{ id: "message-no-hydrate", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Please add weekly reporting." }],
+          threadStateHash: "thread-state-no-hydrate",
+          acceptedProductBrainSummary: "Reporting is monthly.",
+          candidateSections: [{ id: "11111111-1111-1111-1111-111111111111", label: "Reporting", excerpt: "Monthly reporting" }],
+          candidateBrainNodes: [{ id: "22222222-2222-2222-2222-222222222222", title: "Reporting", summary: "Monthly reporting" }],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.classifyMessage("project-1", "message-no-hydrate", null);
+
+    expect(prisma.messageInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          shouldCreateProposal: false,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] }
+        })
+      })
+    );
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue).not.toHaveBeenCalledWith(
+      "generate_change_proposal_from_insight",
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it("preserves existing same-body insight history instead of overwriting it", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const existingInsight = {
+      id: "insight-existing",
+      messageId: "message-existing",
+      threadId: "thread-existing",
+      provider: "manual_import",
+      insightType: "info",
+      status: "detected",
+      summary: "Original conservative classification",
+      confidence: 0.51,
+      generatedProposalId: null,
+      generatedDecisionId: null,
+      affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+      message: { senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Original message" },
+      thread: { subject: "Existing thread" }
+    };
+    const prisma = {
+      messageInsight: {
+        findUnique: vi.fn().mockResolvedValue(existingInsight),
+        upsert: vi.fn(),
+        findFirstOrThrow: vi.fn().mockResolvedValue(existingInsight)
+      }
+    } as any;
+
+    const service = new MessageInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async () => {
+          throw new Error("generation should not run for existing body hash");
+        })
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildMessageContext: vi.fn().mockResolvedValue({
+          target: { id: "message-existing", connectorId: "connector-1", provider: "manual_import", bodyHash: "hash-existing", bodyText: "Original message" },
+          thread: { id: "thread-existing", subject: "Existing thread" },
+          threadMessages: [{ id: "message-existing", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Original message" }],
+          threadStateHash: "thread-state-existing",
+          acceptedProductBrainSummary: "Current truth.",
+          candidateSections: [],
+          candidateBrainNodes: [],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    const result = await service.classifyMessage("project-1", "message-existing", null);
+
+    expect(result.summary).toBe("Original conservative classification");
+    expect(prisma.messageInsight.upsert).not.toHaveBeenCalled();
+    expect(enqueue).toHaveBeenCalledTimes(0);
+  });
+
+  it("refreshes dashboard pressure when a message insight is ignored", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      projectMember: {
+        findFirst: vi.fn().mockResolvedValue({ projectRole: "manager", isActive: true })
+      },
+      messageInsight: {
+        update: vi.fn().mockResolvedValue({ id: "insight-ignore" }),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "insight-ignore",
+          messageId: "message-ignore",
+          threadId: "thread-ignore",
+          provider: "manual_import",
+          insightType: "requirement_change",
+          status: "ignored",
+          summary: "Ignored",
+          confidence: 0.9,
+          generatedProposalId: null,
+          generatedDecisionId: null,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          message: { senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Need reporting" },
+          thread: { subject: "Reporting" }
+        })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new MessageInsightsService(
+      prisma,
+      {} as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {} as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.ignore("project-1", "insight-ignore", "manager-1");
+
+    expect(enqueue).toHaveBeenCalledWith(
+      "refresh_dashboard_snapshot",
+      expect.objectContaining({ scope: "project", projectId: "project-1" }),
+      expect.stringContaining("dashboard:project:project-1:")
+    );
+  });
+
   it("lowers confidence and blocks proposal creation when affected refs are invalid", async () => {
     const enqueue = vi.fn().mockResolvedValue(undefined);
     const prisma = {
@@ -173,6 +379,65 @@ describe("Communication layer C2 message insights", () => {
   });
 });
 
+describe("Communication layer C2 thread insights", () => {
+  it("preserves existing same-state thread insight history instead of overwriting it", async () => {
+    const existingInsight = {
+      id: "thread-insight-existing",
+      threadId: "thread-existing",
+      provider: "manual_import",
+      insightType: "info",
+      status: "detected",
+      summary: "Original thread classification",
+      confidence: 0.5,
+      sourceMessageIdsJson: ["message-a", "message-b"],
+      generatedProposalId: null,
+      generatedDecisionId: null,
+      affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] }
+    };
+    const prisma = {
+      threadInsight: {
+        findUnique: vi.fn().mockResolvedValue(existingInsight),
+        upsert: vi.fn()
+      }
+    } as any;
+
+    const service = new ThreadInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async () => {
+          throw new Error("generation should not run for existing thread state");
+        })
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue: vi.fn().mockResolvedValue(undefined) } as any,
+      {
+        buildThreadContext: vi.fn().mockResolvedValue({
+          thread: { id: "thread-existing", connectorId: "connector-1", provider: "manual_import", subject: "Existing thread" },
+          threadMessages: [
+            { id: "message-a", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "First" },
+            { id: "message-b", senderLabel: "Client", sentAt: new Date("2026-04-20T00:01:00.000Z"), bodyText: "Second" }
+          ],
+          threadStateHash: "thread-state-existing",
+          acceptedProductBrainSummary: "Current truth.",
+          candidateSections: [],
+          candidateBrainNodes: [],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    const result = await service.classifyThread("project-1", "thread-existing", null);
+
+    expect(result.summary).toBe("Original thread classification");
+    expect(prisma.threadInsight.upsert).not.toHaveBeenCalled();
+  });
+});
+
 describe("Communication layer C2 proposal dedupe", () => {
   it("links an insight to an existing proposal instead of creating a duplicate", async () => {
     const prisma = {
@@ -239,5 +504,76 @@ describe("Communication layer C2 proposal dedupe", () => {
         })
       })
     );
+  });
+
+  it("preserves all thread source messages when creating a thread-derived proposal", async () => {
+    const createdLinks: any[] = [];
+    const prisma = {
+      specChangeProposal: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockResolvedValue({
+          id: "proposal-thread",
+          decisionRecordId: null
+        })
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      decisionRecord: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      specChangeLink: {
+        createMany: vi.fn().mockImplementation(async ({ data }) => {
+          createdLinks.push(...data);
+          return { count: data.length };
+        })
+      },
+      threadInsight: {
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      $transaction: async (callback: any) => callback(prisma)
+    } as any;
+
+    const service = new CommunicationProposalsService(
+      prisma,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    await service.createProposalFromMessageInsight("project-1", "thread-insight-1", null, {
+      insight: {
+        id: "thread-insight-1",
+        projectId: "project-1",
+        threadId: "thread-1",
+        summary: "Client requested weekly reporting",
+        confidence: 0.92,
+        insightType: "requirement_change",
+        proposalType: "requirement_change",
+        shouldCreateProposal: true,
+        shouldCreateDecision: false,
+        oldUnderstandingJson: null,
+        newUnderstandingJson: { reporting: "weekly" },
+        impactSummaryJson: { summary: "weekly reporting" },
+        uncertaintyJson: [],
+        decisionStatement: null,
+        generatedProposalId: null,
+        generatedDecisionId: null
+      } as any,
+      messageId: "message-a",
+      sourceMessageIds: ["message-a", "message-b"],
+      validatedRefs: {
+        documentSectionIds: ["sec-1"],
+        brainNodeIds: ["node-1"]
+      },
+      sourceKind: "thread"
+    });
+
+    const messageLinks = createdLinks.filter((link) => link.linkType === "message").map((link) => link.linkRefId);
+    expect(messageLinks).toEqual(["message-a", "message-b"]);
   });
 });

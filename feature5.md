@@ -10,6 +10,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - `C2`: insight classification, impact resolution, review queue, and communication-driven proposal generation
 - `C3`: production-safe credential vault, Slack OAuth/sync/webhooks, and Gmail OAuth/polling sync
 - `C4`: Outlook + Microsoft Teams connectors, WhatsApp Business inbound/webhook support, sync locking, retry/backoff, observability, and dashboard communication summary integration
+- `Day 4 hardening`: conservative communication truth policy, no fallback ref hydration, same-body insight history preservation, all thread source-message links, and dashboard refresh on review-pressure changes
 
 ## What the current implementation covers
 
@@ -34,7 +35,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - message insight classification
 - optional thread insight classification
 - product-aware impact resolution against current Product Brain, graph nodes, doc sections, accepted changes, and accepted decisions
-- auto-generation of reviewable `spec_change_proposals`
+- conservative generation of reviewable `spec_change_proposals` only when backend truth policy confirms strong evidence
 - open decision candidate generation
 - dedupe / supersession handling
 - manager review routes
@@ -143,10 +144,11 @@ Intelligence/review:
 1. Message indexing completion enqueues `classify_message_insight`.
 2. The impact resolver builds a targeted context pack from nearby messages, accepted Product Brain, likely sections/nodes, accepted changes, accepted decisions, and unresolved proposals.
 3. The generation provider returns a strict-schema insight.
-4. Affected refs are validated and confidence is degraded when refs are weak or invalid.
-5. Threshold-satisfying truth-affecting insights enqueue `generate_change_proposal_from_insight`.
-6. Dedupe/supersession prevents proposal spam.
-7. Managers still accept/reject through the existing change workflow.
+4. Affected refs are validated against the resolver candidate set; invalid refs are dropped and confidence is degraded.
+5. The backend truth policy recomputes `shouldCreateProposal`, `shouldCreateDecision`, and `proposalType`; model booleans are hints only.
+6. Threshold-satisfying truth-affecting insights enqueue `generate_change_proposal_from_insight`.
+7. Dedupe/supersession prevents proposal spam by source message, affected refs, and decision statement overlap.
+8. Managers still accept/reject through the existing change workflow.
 
 ### C3 Slack/Gmail provider flow
 
@@ -241,6 +243,7 @@ Intelligence/review:
 - `src/modules/communications/message-indexing.service.ts`
 - `src/modules/communications/message-insights.service.ts`
 - `src/modules/communications/thread-insights.service.ts`
+- `src/modules/communications/communication-truth-policy.ts`
 - `src/modules/communications/impact-resolver.service.ts`
 - `src/modules/communications/communication-proposals.service.ts`
 - `src/modules/communications/insight-classifier.prompt.ts`
@@ -263,8 +266,12 @@ The repo now includes coverage for:
 - attachment metadata
 - message indexing and classification enqueue
 - message insight classification thresholds
+- no auto-hydration of affected refs
+- same-body/same-thread-state insight history preservation
 - blocker insight no-proposal behavior
 - dedupe/supersession against existing proposals
+- thread-derived proposal source-message preservation
+- dashboard refresh after ignored insight
 - Slack OAuth callback normalization
 - Slack history/replies sync fixtures
 - Slack webhook signature verification

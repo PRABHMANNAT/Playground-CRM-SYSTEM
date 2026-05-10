@@ -800,6 +800,7 @@ The current communication layer is Build C1 + C2 + C3 + C4:
 - sync-run tracking
 - message indexing
 - machine-derived insight classification
+- backend-controlled conservative truth policy for communication proposal eligibility
 - review queues
 - communication-driven proposal generation
 - production-safe credential vaulting
@@ -1216,6 +1217,7 @@ Manager-only.
 
 ### Behavior
 - marks the insight as `ignored`
+- refreshes dashboard snapshots so review pressure drops
 - does not change accepted truth
 
 ---
@@ -1224,8 +1226,9 @@ Manager-only.
 Manager-only.
 
 ### Behavior
-- validates the insight is truth-affecting and has affected refs
-- dedupes against existing open/accepted proposals in the same area
+- validates the insight is truth-affecting under backend policy
+- requires validated affected document-section and brain-node refs unless the insight is an explicit global decision candidate
+- dedupes against existing open/accepted proposals by source message, affected refs, and decision statement
 - creates or links a `spec_change_proposal`
 - may also create/open a `decision_record`
 - does not accept truth automatically

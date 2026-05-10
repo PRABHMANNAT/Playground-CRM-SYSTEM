@@ -1041,6 +1041,9 @@ detected
 Rules:
 - ignored means “do not promote this insight”
 - superseded means replaced by later/better thread/message understanding
+- re-running classification for the same message body hash or thread state hash returns the existing insight and does not overwrite history
+- backend proposal eligibility is recomputed by policy; classifier `shouldCreateProposal` is advisory, not authoritative
+- invalid affected section/node refs are dropped and lower confidence
 
 ## 8.5 Proposal lifecycle (existing Orchestra)
 Use existing proposal states but communication layer must respect:
@@ -2392,6 +2395,8 @@ Current repo-specific clarifications:
   - `thread` as `evidence`
   - `document_section` as `affected`
   - `brain_node` as `affected`
+- thread-derived proposals link every source message represented by the thread insight
+- `info`, `blocker`, `risk`, and `action_needed` remain insight-only by default; requirement/clarification/contradiction proposals require strong evidence and validated affected refs
 - if a decision candidate already exists when a linked proposal is accepted, the existing `decision_record` is upgraded to `accepted` instead of creating a duplicate decision row
 - clients remain blocked from internal communication intelligence by default
 

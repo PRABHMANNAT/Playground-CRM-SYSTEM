@@ -28,7 +28,7 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 27 test files / 249 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
+| `npm test` | Passed | 27 test files / 254 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Day 4 communication truth-policy hardening, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
@@ -279,20 +279,20 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Purpose | Owns connector lifecycle, OAuth/webhooks, sync, manual import, normalization, message ingestion, indexing, timeline, insights, review queue, and communication-derived proposals. |
 | Route files | `src/modules/communications/communications.routes.ts` |
 | Schema files | `src/modules/communications/schemas.ts` |
-| Service files | `communications.service.ts`, `connectors.service.ts`, `sync.service.ts`, `message-ingestion.service.ts`, `message-indexing.service.ts`, `message-insights.service.ts`, `thread-insights.service.ts`, `timeline.service.ts`, `communication-proposals.service.ts`, `impact-resolver.service.ts`, `message-normalizer.service.ts` |
+| Service files | `communications.service.ts`, `connectors.service.ts`, `sync.service.ts`, `message-ingestion.service.ts`, `message-indexing.service.ts`, `message-insights.service.ts`, `thread-insights.service.ts`, `timeline.service.ts`, `communication-proposals.service.ts`, `impact-resolver.service.ts`, `message-normalizer.service.ts`, `communication-truth-policy.ts` |
 | Authz helpers | `src/modules/communications/authz.ts`; manager-only communication mutations also use route-level `requireManager` |
 | Public API routes | OAuth callbacks, provider webhooks, connector list/detail/update/connect/sync/revoke/sync-runs, manual import, timeline, thread/message detail, insight list/detail/classify/ignore/proposal, review queue |
-| Key service methods | `importManualBatch`, connector `connect/update/revoke/handleOAuthCallback/handleWebhook`, sync `queueSync/runSyncJob`, ingestion `ingestNormalizedBatch`, indexing `runIndexJob`, insights `classifyMessage/classifyThread/autoCreateProposal`, timeline reads |
+| Key service methods | `importManualBatch`, connector `connect/update/revoke/handleOAuthCallback/handleWebhook`, sync `queueSync/runSyncJob`, ingestion `ingestNormalizedBatch`, indexing `runIndexJob`, insights `classifyMessage/classifyThread/autoCreateProposal`, `evaluateCommunicationTruthPolicy`, timeline reads |
 | Read models owned | Connector payloads, sync runs, timeline, thread detail, message detail, insight/review payloads |
 | Mutations owned | Connector records, OAuth state, sync runs, normalized threads/messages/revisions/attachments/chunks, insights, proposal links |
 | Database models touched | `CommunicationConnector`, `CommunicationSyncRun`, `OAuthState`, `ProviderWebhookEvent`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight`, `SpecChangeProposal`, `AuditEvent`, `JobRun` |
 | Jobs emitted | `sync_communication_connector`, `ingest_communication_batch` when future producers enqueue normalized batches, `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` |
 | Jobs consumed | Same jobs through the shared job handler factory |
 | Audit events emitted | Connector lifecycle, sync, timeline access, indexing, classification, proposal conversion |
-| Cross-feature side effects | Insight proposals feed `changes`; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
+| Cross-feature side effects | Insight proposals feed `changes` only after backend truth-policy eligibility; ignored insights and proposal lifecycle changes refresh dashboard review pressure; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
 | Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
-| Known risks/gaps | `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Connector/import/classification/review mutations are route-gated manager-only. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
+| Known risks/gaps | Day 4 policy hardening is implemented: classifier refs are candidate-bound, same-body/state classifications do not overwrite history, review-only insight types do not auto-promote, and thread-derived proposals preserve all source messages. `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Connector/import/classification/review mutations are route-gated manager-only. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
 
 ### `client-view`
 
@@ -500,7 +500,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P0 | `src/modules/communications/*`, `src/modules/changes/service.ts` | Communication insights can create proposals; accepted proposals mutate truth. | False positives or bypasses can corrupt Product Brain. | Re-audit proposal thresholds, dedupe, and accepted-only truth gates with E2E tests. | Backend/evals |
+| P0 resolved / monitor | `src/modules/communications/*`, `src/modules/changes/service.ts` | Day 4 added `communication-truth-policy.ts`, candidate-bound affected refs, no fallback ref hydration, no same-hash insight overwrites, dashboard refresh on ignore, stronger proposal dedupe, and all-source-message thread proposal links. | Future classifier or proposal changes could reintroduce false positives or bypass the policy. | Keep communication truth-policy tests and message evals as release gates; any new insight type must define explicit proposal eligibility in policy before it can generate proposals. | Backend/evals |
 | P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. | Backend/evals |
 
 ### Day 5: Connectors, workers, jobs

@@ -44,6 +44,7 @@ export class CommunicationProposalsService {
     input: {
       insight: InsightRecord;
       messageId: string;
+      sourceMessageIds?: string[];
       validatedRefs: ValidatedRefs;
       sourceKind?: "message" | "thread";
     }
@@ -56,18 +57,40 @@ export class CommunicationProposalsService {
       throw new AppError(422, "Insight is not eligible for proposal generation", "insight_not_proposal_eligible");
     }
 
-    if (
+    if (input.insight.generatedProposalId) {
+      const existing = await this.prisma.specChangeProposal.findFirst({
+        where: { id: input.insight.generatedProposalId, projectId }
+      });
+      if (existing) {
+        return {
+          proposalId: existing.id,
+          decisionId: existing.decisionRecordId ?? null,
+          deduped: true
+        };
+      }
+    }
+
+    const proposalType = input.insight.proposalType ?? this.mapProposalType(input.insight.insightType);
+    const sourceMessageIds = Array.from(new Set([...(input.sourceMessageIds ?? []), input.messageId].filter(Boolean)));
+    const allowGlobalDecision =
+      proposalType === "decision_change" &&
+      input.insight.shouldCreateDecision &&
+      sourceMessageIds.length > 0 &&
+      Boolean(input.insight.decisionStatement?.trim());
+    const missingAffectedRefs =
       input.validatedRefs.documentSectionIds.length === 0 ||
-      input.validatedRefs.brainNodeIds.length === 0
-    ) {
+      input.validatedRefs.brainNodeIds.length === 0;
+    if (missingAffectedRefs && !allowGlobalDecision) {
       throw new AppError(422, "Insight is missing validated affected refs", "insight_missing_validated_refs");
     }
 
     const deduped = await this.findDuplicate(projectId, {
-      proposalType: input.insight.proposalType ?? this.mapProposalType(input.insight.insightType),
+      proposalType,
       summary: input.insight.summary,
       documentSectionIds: input.validatedRefs.documentSectionIds,
-      brainNodeIds: input.validatedRefs.brainNodeIds
+      brainNodeIds: input.validatedRefs.brainNodeIds,
+      sourceMessageIds,
+      decisionStatement: input.insight.decisionStatement
     });
     if (deduped) {
       await this.updateInsightConversion(input.sourceKind ?? "message", insightId, {
@@ -123,9 +146,9 @@ export class CommunicationProposalsService {
           projectId,
           title: input.insight.summary.slice(0, 180),
           summary: input.insight.summary,
-          proposalType: input.insight.proposalType ?? this.mapProposalType(input.insight.insightType),
+          proposalType,
           status: "needs_review",
-          sourceMessageCount: 1,
+          sourceMessageCount: sourceMessageIds.length,
           oldUnderstandingJson: this.toJsonObject(input.insight.oldUnderstandingJson),
           newUnderstandingJson: this.toJsonObject(input.insight.newUnderstandingJson),
           impactSummaryJson: this.toJsonObject(input.insight.impactSummaryJson),
@@ -135,13 +158,13 @@ export class CommunicationProposalsService {
       });
 
       const links = [
-        {
+        ...sourceMessageIds.map((messageId) => ({
           specChangeProposalId: proposal.id,
           projectId,
           linkType: "message" as const,
-          linkRefId: input.messageId,
+          linkRefId: messageId,
           relationship: "source" as const
-        },
+        })),
         {
           specChangeProposalId: proposal.id,
           projectId,
@@ -227,6 +250,8 @@ export class CommunicationProposalsService {
       summary: string;
       documentSectionIds: string[];
       brainNodeIds: string[];
+      sourceMessageIds: string[];
+      decisionStatement: string | null;
     }
   ) {
     const candidates = await this.prisma.specChangeProposal.findMany({
@@ -245,6 +270,18 @@ export class CommunicationProposalsService {
     return candidates.find((candidate) => {
       const sectionIds = candidate.links.filter((link) => link.linkType === "document_section").map((link) => link.linkRefId);
       const nodeIds = candidate.links.filter((link) => link.linkType === "brain_node").map((link) => link.linkRefId);
+      const messageIds = candidate.links.filter((link) => link.linkType === "message").map((link) => link.linkRefId);
+      if (messageIds.some((id) => input.sourceMessageIds.includes(id))) {
+        return true;
+      }
+      if (
+        input.proposalType === "decision_change" &&
+        input.decisionStatement &&
+        candidate.decisionRecordId &&
+        candidate.summary.toLowerCase().includes(input.decisionStatement.slice(0, 80).toLowerCase())
+      ) {
+        return true;
+      }
       return (
         sectionIds.some((id) => input.documentSectionIds.includes(id)) &&
         nodeIds.some((id) => input.brainNodeIds.includes(id))

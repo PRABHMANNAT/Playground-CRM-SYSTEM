@@ -209,10 +209,13 @@ Client:
 | View normalized threads/messages | Yes | Yes (project-scoped) | No by default |
 | View internal communication metadata | Yes | Yes | No |
 | View provider debug info | Yes | No | No |
+| View communication review queue / message insights | Yes | Yes (project-scoped) | No |
+| Ignore insights / create proposals from insights | Yes | No | No |
 
 ### Notes
 - Connectors are sensitive and manager-only.
 - Devs may view normalized communication for projects they belong to if product chooses to expose it.
+- Message and thread insights are review signals only; manager acceptance of a proposal is still required before truth changes.
 
 ---
 

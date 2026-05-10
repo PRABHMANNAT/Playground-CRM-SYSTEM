@@ -679,7 +679,9 @@ model MessageInsight {
 }
 ```
 
-**Key field**: `affectedRefsJson` — must contain both `documentSectionIds` and `brainNodeIds` for all 4 link types to be created on proposal.
+**Key field**: `affectedRefsJson` contains backend-validated refs nominated from `ImpactResolverService` candidates. Invalid classifier refs are dropped and reduce confidence. Communication-generated requirement/clarification/contradiction proposals require at least one validated `documentSectionId` and one validated `brainNodeId`; explicit global decision candidates may omit affected refs only when source message/thread provenance and explicit decision text are present.
+
+**Idempotency invariant**: `(messageId, bodyHash)` is append-preserving. Re-running classification for the same hash returns the existing insight instead of overwriting it; an edited message receives a new body hash and a new insight row.
 
 ---
 
@@ -702,6 +704,8 @@ model ThreadInsight {
   @@unique([threadId, threadStateHash])
 }
 ```
+
+**Idempotency invariant**: `(threadId, threadStateHash)` is append-preserving. Re-running classification for the same thread snapshot returns the existing insight. Thread-derived proposals link all source messages captured in the thread insight, not only the first message.
 
 ---
 
@@ -1039,12 +1043,15 @@ enum SyncRunStatus {
 
 // Message and thread insight categories
 enum InsightType {
-  spec_change
+  info
+  clarification
   decision
+  requirement_change
+  contradiction
   blocker
-  question
-  update
-  noise
+  action_needed
+  risk
+  approval
 }
 
 // Audit trail event types
@@ -1680,16 +1687,18 @@ const AnswerSchema = z.object({
 
 ```typescript
 interface CommunicationInsightOutput {
-  insightType: InsightType;           // "spec_change" | "decision" | "blocker" | "question" | "update" | "noise"
+  insightType: InsightType;           // "info" | "clarification" | "decision" | "requirement_change" | "contradiction" | "blocker" | "action_needed" | "risk" | "approval"
   confidence: number;                 // 0.0 – 1.0
   summary: string;
-  shouldCreateProposal: boolean;
+  shouldCreateProposal: boolean;      // advisory only; backend communication truth policy is authoritative
   affectedRefs: {
     documentSectionIds: string[];
     brainNodeIds: string[];
   };
 }
 ```
+
+Classifier output may only nominate affected refs from the resolver candidate set. The backend drops invalid refs, degrades confidence, and blocks proposal creation when required refs are missing unless the output qualifies as an explicit global decision candidate.
 
 ### SourcePackage (ProductBrain pipeline stage 1)
 
