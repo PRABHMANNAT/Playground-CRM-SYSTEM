@@ -2891,4 +2891,21 @@ model ProjectCostEntry {
 
 ---
 
+## Runtime env schema additions: Socrates budgets
+
+`src/config/env.ts` defines Socrates-specific budget controls in addition to generic retrieval config:
+
+| Env var | Default | Validation | Purpose |
+| --- | ---: | --- | --- |
+| `SOCRATES_MAX_CONTEXT_TOKENS` | `12000` | integer `1000..100000` | Estimated total prompt budget for Socrates answer generation. |
+| `SOCRATES_MAX_HISTORY_TURNS` | `8` | integer `0..50` | Recent conversation turns included in prompts. |
+| `SOCRATES_RETRIEVAL_TOP_K` | `32` | integer `1..100` | Broad retrieval candidate count before reranking. |
+| `SOCRATES_RERANK_TOP_K` | `8` | integer `1..25` | Final reranked candidates considered by evidence packing. |
+| `SOCRATES_MAX_CITATIONS` | `6` | integer `1..20` | Persisted citation cap after backend validation. |
+| `SOCRATES_MAX_OUTPUT_TOKENS` | `1800` | integer `256..8000` | Anthropic streaming answer output cap. |
+
+These variables do not change Prisma schema or route DTOs.
+
+---
+
 *End of schema.md — extracted from code, not docs.*

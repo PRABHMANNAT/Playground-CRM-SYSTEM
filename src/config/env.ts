@@ -61,6 +61,12 @@ const envSchema = z.object({
   RETRIEVAL_DOC_WEIGHT: z.coerce.number().default(1),
   RETRIEVAL_COMM_WEIGHT: z.coerce.number().default(0.8),
   RETRIEVAL_ACCEPTED_TRUTH_BOOST: z.coerce.number().default(1.2),
+  SOCRATES_MAX_CONTEXT_TOKENS: z.coerce.number().int().min(1000).max(100000).default(12000),
+  SOCRATES_MAX_HISTORY_TURNS: z.coerce.number().int().min(0).max(50).default(8),
+  SOCRATES_RETRIEVAL_TOP_K: z.coerce.number().int().min(1).max(100).default(32),
+  SOCRATES_RERANK_TOP_K: z.coerce.number().int().min(1).max(25).default(8),
+  SOCRATES_MAX_CITATIONS: z.coerce.number().int().min(1).max(20).default(6),
+  SOCRATES_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).max(8000).default(1800),
   METRICS_TOKEN: z.string().optional(),
   CLIENT_SHARE_TOKEN_SECRET: z.string().min(16).default("change_me_client_share_secret")
 }).superRefine((value, context) => {

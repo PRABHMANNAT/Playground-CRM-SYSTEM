@@ -120,6 +120,18 @@ Each run emits machine-readable and human-readable reports to `evals/outputs/`:
 
 These generated files are ignored by Git so local and CI runs can overwrite them freely.
 
+Socrates eval reports include token/budget telemetry from the same service path used by production answers:
+
+- `estimated_input_tokens`
+- `estimated_output_tokens`
+- `evidence_items_before_budget`
+- `evidence_items_after_budget`
+- `budget_truncated`
+- `dropped_citation_count`
+- `dropped_open_target_count`
+
+The Markdown report summarizes how many cases were budget-truncated and how many citations/open-targets were dropped by backend validation. This is a release-signal for token sustainability and citation/open-target safety, not a frontend API change.
+
 ## Bugs this harness already caught
 
 The harness implementation surfaced and fixed real product bugs:

@@ -642,6 +642,35 @@ Reports are emitted as JSON and Markdown under `evals/outputs/`.
 
 ---
 
+## 17.4 Production budget and telemetry gate
+
+Current implementation hardens Socrates with a compact evidence-pack stage before prompt construction:
+
+- broad retrieval uses `SOCRATES_RETRIEVAL_TOP_K`
+- deterministic reranking uses `SOCRATES_RERANK_TOP_K`
+- recent history is capped by `SOCRATES_MAX_HISTORY_TURNS`
+- final evidence is packed under `SOCRATES_MAX_CONTEXT_TOKENS`
+- generated output is capped by `SOCRATES_MAX_OUTPUT_TOKENS`
+- persisted citations are capped by `SOCRATES_MAX_CITATIONS`
+
+The evidence pack preserves selected-object evidence first, then ranked candidates, while trimming excerpts, enforcing a small per-source diversity cap, and dropping lower-ranked evidence when the context budget would be exceeded. It never sends whole-project, whole-thread, or whole Product Brain dumps to the model.
+
+Every final citation must be produced from the final retrieved evidence set and then revalidated against project scope and role safety. Every open-target must be backed by a valid citation and must resolve to a UI-openable target. Client context drops message, thread, change, decision, and internal Live Doc targets.
+
+Socrates eval JSON now records budget telemetry fields:
+
+- `estimated_input_tokens`
+- `estimated_output_tokens`
+- `evidence_items_before_budget`
+- `evidence_items_after_budget`
+- `budget_truncated`
+- `dropped_citation_count`
+- `dropped_open_target_count`
+
+The Markdown eval report also summarizes budget-truncated cases and dropped citation/open-target counts.
+
+---
+
 ## 18. Final Socrates rule
 
 A Socrates answer is only “good” if the user can verify it and navigate from it.

@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-10 11:47:17 +10:00 auth hardening audit` |
-| Audited commit | `a072edd Fix npm audit vulnerabilities` |
+| Audit run timestamp | `2026-05-10 17:33:54 +10:00 Socrates/RAG hardening audit` |
+| Audited commit | `93bdaa8 Harden auth route boundaries` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -27,14 +27,14 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 26 test files / 243 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, and route-level manager-only communication mutation blocking. | Backend |
+| `npm test` | Passed | 27 test files / 248 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, and Socrates evidence budget/source-diversity packing. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
 
 Audit code-change decision:
 
-Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. The auth hardening pass also pinned `@prisma/client` and `prisma` to `6.6.0` because clean `npm ci` had resolved the previous caret range to a newer Prisma 6.x client layout that broke deterministic generation/typechecking in this repo. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
+Safe hardening code was changed for membership mutation route/service DTOs, connector update/revoke DTOs, and shared job handler payload validation. The auth hardening pass also pinned `@prisma/client` and `prisma` to `6.6.0` because clean `npm ci` had resolved the previous caret range to a newer Prisma 6.x client layout that broke deterministic generation/typechecking in this repo. The Socrates/RAG hardening pass added configurable prompt/evidence budgets, compact evidence packing, budget telemetry, and eval report budget fields without changing public Socrates route or SSE event names. Larger provider smoke and DB infra risks remain in the Day 2-7 hardening backlog.
 
 ## Day 2 Auth Hardening Results
 
@@ -47,6 +47,19 @@ Day 2 hardened the route boundary for client users and standardized route error 
 | Manager-only route actions | Existing route/service tests cover project creation, membership management, dashboard refresh, change proposal accept/reject, client share management, connector/review actions, project ops mutations, and Feature 8 mutations. Communication connector/import/classification/review mutations now have route-level `requireManager` before service dispatch. Dev/client negative paths are enforced by `requireManager`, `ProjectService.ensureProjectManager`, or module authz helpers. |
 | Error shape | `src/app/build-app.ts` now installs the global error handler before module route registration, and `src/app/errors.ts` preserves Fastify HTTP auth errors instead of converting missing/invalid JWTs into `500 internal_error`. |
 | Proof tests | `tests/routes.test.ts` blocks client JWTs from representative internal routes across projects, brain, documents, Socrates, communications, Live Doc, project ops, and client-share management before service dispatch. `tests/socrates-routes.test.ts` verifies client JWTs cannot access internal Socrates routes. |
+
+## Socrates/RAG Production Hardening Results
+
+This pass keeps public Socrates routes and SSE event names stable while hardening answer quality, token sustainability, citation safety, and eval observability.
+
+| Area | Result |
+| --- | --- |
+| Config | `src/config/env.ts` now defines `SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_HISTORY_TURNS`, `SOCRATES_RETRIEVAL_TOP_K`, `SOCRATES_RERANK_TOP_K`, `SOCRATES_MAX_CITATIONS`, and `SOCRATES_MAX_OUTPUT_TOKENS` with production-safe defaults and validation. |
+| Evidence packing | `src/modules/socrates/evidence.ts` builds a compact final evidence pack, preserves selected-object evidence first, caps history, trims excerpts, enforces source diversity, and drops lower-ranked evidence when the context budget is exceeded. |
+| Prompt path | `SocratesService.streamAnswer` and `answerForEval` use Socrates-specific retrieval/rerank/history/output/citation budgets instead of hardcoded constants or generic retrieval limits. |
+| Citation/open-target safety | Persisted citations are capped after backend validation against the final evidence set. Open-targets are validated against accepted citations and project/client safety before persistence or eval response. |
+| Telemetry | Streaming answers emit audit payload fields for intent, page context, raw/reranked/final evidence counts, citation/open-target counts, dropped citation/open-target counts, estimated tokens, latencies, truncation reason, and model. No migration was added. |
+| Evals | Socrates eval JSON and Markdown reports now expose token/budget telemetry. Unit tests cover context-budget truncation, selected-object preservation, and defensive token estimation. |
 
 ## Module Ownership Contracts
 

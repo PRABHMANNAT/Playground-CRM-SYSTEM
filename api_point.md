@@ -3517,4 +3517,17 @@ Month buckets: `"YYYY-MM"`. Category buckets: category name string.
 
 ---
 
+## Socrates production hardening note
+
+No Socrates route paths or SSE event names changed. The stable stream events remain:
+
+- `message_created`
+- `delta`
+- `done`
+- `error`
+
+The backend now enforces Socrates-specific prompt/evidence budgets through `SOCRATES_*` env vars, validates citations against the final retrieved evidence set, validates open-targets against accepted citations, and records answer telemetry in audit payloads. Frontend clients should continue consuming the same Socrates route responses; invalid or unsafe citations/open-targets are omitted server-side rather than left for the frontend to filter.
+
+---
+
 *Generated 2026-04-23 from actual source code in `src/modules/**/routes.ts`, `src/modules/**/schemas.ts`, `src/app/build-app.ts`, `src/app/auth.ts`, and supporting service types. Code is the authoritative source — not the docs.*

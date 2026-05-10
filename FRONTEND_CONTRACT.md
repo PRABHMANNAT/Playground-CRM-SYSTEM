@@ -1589,3 +1589,16 @@ type OpsSummary = {
 - `cost_entry_invalid_category` (400)
 - `oauth_state_invalid` (400) — HMAC signature mismatch or TTL expired
 - `calendar_provider_not_configured` (400) — env credentials missing
+
+## Socrates production-hardening contract
+
+No frontend route migration is required for the Socrates/RAG hardening pass. Existing project-scoped Socrates routes and SSE event names remain stable:
+
+- `message_created`
+- `delta`
+- `done`
+- `error`
+
+The frontend should treat citations and open-targets returned by Socrates as backend-validated only. Unsafe or unresolvable citations/open-targets are dropped server-side. `document_chunk` evidence can still open parent `document_section` targets when that section is project-scoped and client-safe for the current context.
+
+The backend now has configurable Socrates budgets (`SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_HISTORY_TURNS`, `SOCRATES_RETRIEVAL_TOP_K`, `SOCRATES_RERANK_TOP_K`, `SOCRATES_MAX_CITATIONS`, `SOCRATES_MAX_OUTPUT_TOKENS`). These are backend runtime controls only and do not change frontend DTOs.

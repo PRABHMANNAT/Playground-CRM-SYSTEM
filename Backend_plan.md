@@ -14,6 +14,8 @@ That contract maps current module ownership, route thinness, service ownership, 
 
 Day 1 audit note: as of 2026-05-09, `docs/BACKEND_LAUNCH_CONTRACT.md` has been rechecked against actual route files, services, worker handlers, eval scripts, and client-view route names. Use it over older narrative sections if this file contains historical planning text.
 
+Socrates/RAG hardening note: as of 2026-05-10, Socrates has backend-owned prompt/evidence budgets, compact evidence packing, validated citation/open-target persistence, audit telemetry, and eval report budget fields. Public Socrates routes and SSE event names are unchanged.
+
 The product this backend is for is:
 
 - **not** the old prototype/board-sync/control-tower Orchestra,

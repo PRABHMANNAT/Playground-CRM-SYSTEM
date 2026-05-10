@@ -40,6 +40,7 @@ import {
   buildSuggestionPrompt,
   buildUserPrompt,
 } from "./prompts.js";
+import { buildSocratesEvidencePack, estimateTokens } from "./evidence.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
@@ -47,9 +48,6 @@ const suggestionsOutputSchema = z.object({
 
 // Suggestion TTL: 15 min
 const SUGGESTION_TTL_MS = 15 * 60 * 1000;
-// Max history turns to include in prompt
-const MAX_HISTORY_TURNS = 8;
-
 export class SocratesService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -297,6 +295,7 @@ export class SocratesService {
     let streamTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
+      const requestStartedAt = Date.now();
       // 3. Build context for retrieval.
       const intent = classifyIntent(userContent);
       const domains = selectDomains(session.pageContext as PageContext, intent);
@@ -307,6 +306,7 @@ export class SocratesService {
       const queryEmbedding = await this.embeddingProvider.embedText(userContent);
 
       // Retrieve candidates via CHR-RAG.
+      const retrievalStartedAt = Date.now();
       const rawCandidates = await hybridRetrieve(
         this.prisma,
         this.embeddingProvider,
@@ -321,7 +321,7 @@ export class SocratesService {
           selectedRefId: session.selectedRefId ?? undefined,
           selectedSectionId: session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined,
           selectedNodeId: session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined,
-          topK: this.env.RETRIEVAL_TOP_K,
+          topK: this.env.SOCRATES_RETRIEVAL_TOP_K,
           minScore: this.env.RETRIEVAL_MIN_SCORE,
           isClientContext,
           acceptedTruthBoost: this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST,
@@ -329,8 +329,10 @@ export class SocratesService {
           commWeight: this.env.RETRIEVAL_COMM_WEIGHT,
         }
       );
+      const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
       // Rerank candidates.
+      const rerankStartedAt = Date.now();
       const candidates = rerank({
         candidates: rawCandidates,
         pageContext: session.pageContext as Parameters<typeof rerank>[0]["pageContext"],
@@ -338,14 +340,29 @@ export class SocratesService {
         selectedRefId: session.selectedRefId ?? undefined,
         selectedSectionId: session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined,
         selectedNodeId: session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined,
-        topK: Math.min(this.env.RETRIEVAL_TOP_K, 10),
+        topK: this.env.SOCRATES_RERANK_TOP_K,
         isClientContext,
       });
-
-      const candidateIds = new Set(candidates.map((candidate) => candidate.id));
+      const rerankLatencyMs = Date.now() - rerankStartedAt;
 
       // 4. Load recent conversation history.
-      const history = await this.loadHistory(sessionId, MAX_HISTORY_TURNS);
+      const history = await this.loadHistory(sessionId, this.env.SOCRATES_MAX_HISTORY_TURNS);
+      const selectedSectionId = session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined;
+      const selectedNodeId = session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined;
+      const evidencePack = buildSocratesEvidencePack({
+        candidates,
+        userQuery: userContent,
+        recentHistory: history,
+        selectedRefId: session.selectedRefId ?? undefined,
+        selectedSectionId,
+        selectedNodeId,
+        budget: {
+          maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
+          maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
+          rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+        },
+      });
+      const candidateIds = new Set(evidencePack.candidates.map((candidate) => candidate.id));
 
       // 5. Build prompt.
       const userPrompt = buildUserPrompt(userContent, {
@@ -356,7 +373,7 @@ export class SocratesService {
         selectedRefId: session.selectedRefId ?? undefined,
         viewerState: session.viewerStateJson as { documentId?: string; anchorId?: string; pageNumber?: number } | undefined,
         recentHistory: history,
-        candidates,
+        candidates: evidencePack.candidates,
         isClientContext,
       });
 
@@ -368,7 +385,7 @@ export class SocratesService {
       const stream = anthropicClient.messages.stream(
         {
           model: this.env.ANTHROPIC_MODEL_REASONING,
-          max_tokens: 3000,
+          max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
           system: SOCRATES_SYSTEM_PROMPT,
           messages: [{ role: "user", content: userPrompt }],
         },
@@ -376,6 +393,7 @@ export class SocratesService {
       );
 
       let fullText = "";
+      const generationStartedAt = Date.now();
 
       stream.on("text", (text) => {
         fullText += text;
@@ -383,6 +401,7 @@ export class SocratesService {
       });
 
       await stream.finalMessage();
+      const generationLatencyMs = Date.now() - generationStartedAt;
 
       // 7. Parse and validate the answer schema.
       let parsedAnswer: AnswerSchema;
@@ -399,11 +418,12 @@ export class SocratesService {
         projectId,
         isClientContext
       );
+      const cappedCitations = validatedCitations.slice(0, this.env.SOCRATES_MAX_CITATIONS);
 
       // 8. Validate open-targets (ensure they exist and belong to this project).
       const validatedTargets = await this.validateOpenTargets(
         parsedAnswer.open_targets,
-        validatedCitations,
+        cappedCitations,
         projectId,
         isClientContext
       );
@@ -417,7 +437,7 @@ export class SocratesService {
         });
 
         // Persist citations.
-        for (const [index, citation] of validatedCitations.entries()) {
+        for (const [index, citation] of cappedCitations.entries()) {
           await tx.socratesCitation.create({
             data: {
               assistantMessageId: assistantMessage.id,
@@ -444,6 +464,8 @@ export class SocratesService {
           });
         }
       });
+      const estimatedOutputTokens = estimateTokens(parsedAnswer.answer_md);
+      const totalLatencyMs = Date.now() - requestStartedAt;
 
       // 10. Update suggestions after answer.
       void this.generateAndCacheSuggestions(session, projectId, actorUserId).catch(() => {
@@ -462,15 +484,29 @@ export class SocratesService {
           sessionId,
           intent,
           pageContext: session.pageContext,
-          citationCount: validatedCitations.length,
+          citationCount: cappedCitations.length,
           openTargetCount: validatedTargets.length,
+          rawCandidateCount: rawCandidates.length,
+          rerankedCandidateCount: candidates.length,
+          finalEvidenceCount: evidencePack.candidates.length,
+          droppedCitationCount: Math.max(0, parsedAnswer.citations.length - cappedCitations.length),
+          droppedOpenTargetCount: Math.max(0, parsedAnswer.open_targets.length - validatedTargets.length),
+          model: this.env.ANTHROPIC_MODEL_REASONING,
+          estimatedInputTokens: evidencePack.telemetry.estimatedInputTokens,
+          estimatedOutputTokens,
+          retrievalLatencyMs,
+          rerankLatencyMs,
+          generationLatencyMs,
+          totalLatencyMs,
+          budgetTruncated: evidencePack.telemetry.budgetTruncated,
+          truncationReason: evidencePack.telemetry.truncationReason,
         },
       });
 
       sendEvent("done", {
         assistantMessageId: assistantMessage.id,
         answer_md: parsedAnswer.answer_md,
-        citations: validatedCitations,
+        citations: cappedCitations,
         open_targets: validatedTargets,
         suggested_prompts: parsedAnswer.suggested_prompts,
         confidence: parsedAnswer.confidence,
@@ -545,7 +581,7 @@ export class SocratesService {
       selectedRefId: input.selectedRefId ?? undefined,
       selectedSectionId: input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined,
       selectedNodeId: input.selectedRefType === "brain_node" ? (input.selectedRefId ?? undefined) : undefined,
-      topK: this.env.RETRIEVAL_TOP_K,
+      topK: this.env.SOCRATES_RETRIEVAL_TOP_K,
       minScore: this.env.RETRIEVAL_MIN_SCORE,
       isClientContext,
       acceptedTruthBoost: this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST,
@@ -560,11 +596,27 @@ export class SocratesService {
       selectedRefId: input.selectedRefId ?? undefined,
       selectedSectionId: input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined,
       selectedNodeId: input.selectedRefType === "brain_node" ? (input.selectedRefId ?? undefined) : undefined,
-      topK: Math.min(this.env.RETRIEVAL_TOP_K, 10),
+      topK: this.env.SOCRATES_RERANK_TOP_K,
       isClientContext
     });
 
-    const candidateIds = new Set(candidates.map((candidate) => candidate.id));
+    const recentHistory = (input.recentHistory ?? []).slice(-this.env.SOCRATES_MAX_HISTORY_TURNS);
+    const selectedSectionId = input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined;
+    const selectedNodeId = input.selectedRefType === "brain_node" ? (input.selectedRefId ?? undefined) : undefined;
+    const evidencePack = buildSocratesEvidencePack({
+      candidates,
+      userQuery: input.content,
+      recentHistory,
+      selectedRefId: input.selectedRefId ?? undefined,
+      selectedSectionId,
+      selectedNodeId,
+      budget: {
+        maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
+        maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
+        rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+      },
+    });
+    const candidateIds = new Set(evidencePack.candidates.map((candidate) => candidate.id));
     const userPrompt = buildUserPrompt(input.content, {
       projectId,
       pageContext: input.pageContext,
@@ -572,8 +624,8 @@ export class SocratesService {
       selectedRefType: input.selectedRefType ?? undefined,
       selectedRefId: input.selectedRefId ?? undefined,
       viewerState: input.viewerState ?? undefined,
-      recentHistory: input.recentHistory ?? [],
-      candidates,
+      recentHistory,
+      candidates: evidencePack.candidates,
       isClientContext
     });
 
@@ -581,10 +633,11 @@ export class SocratesService {
       prompt: userPrompt,
       systemPrompt: SOCRATES_SYSTEM_PROMPT,
       schema: answerSchema,
-      fallback: () => this.buildDeterministicEvalAnswer(input.content, intent, candidates)
+      fallback: () => this.buildDeterministicEvalAnswer(input.content, intent, evidencePack.candidates)
     });
 
-    const citations = await this.validateCitations(parsedAnswer.citations, candidateIds, projectId, isClientContext);
+    const citations = (await this.validateCitations(parsedAnswer.citations, candidateIds, projectId, isClientContext))
+      .slice(0, this.env.SOCRATES_MAX_CITATIONS);
     const openTargets = await this.validateOpenTargets(parsedAnswer.open_targets, citations, projectId, isClientContext);
 
     return {
@@ -596,8 +649,15 @@ export class SocratesService {
       debug: {
         intent,
         domains,
-        candidateIds: candidates.map((candidate) => candidate.id),
-        candidates
+        candidateIds: evidencePack.candidates.map((candidate) => candidate.id),
+        candidates: evidencePack.candidates,
+        estimated_input_tokens: evidencePack.telemetry.estimatedInputTokens,
+        estimated_output_tokens: estimateTokens(parsedAnswer.answer_md),
+        evidence_items_before_budget: evidencePack.telemetry.evidenceItemsBeforeBudget,
+        evidence_items_after_budget: evidencePack.telemetry.evidenceItemsAfterBudget,
+        budget_truncated: evidencePack.telemetry.budgetTruncated,
+        dropped_citation_count: Math.max(0, parsedAnswer.citations.length - citations.length),
+        dropped_open_target_count: Math.max(0, parsedAnswer.open_targets.length - openTargets.length)
       }
     };
   }

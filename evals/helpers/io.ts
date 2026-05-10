@@ -26,6 +26,20 @@ export function renderMarkdownReport(report: EvalSuiteReport) {
     .map(([category, counts]) => `| ${category} | ${counts.total} | ${counts.passed} | ${counts.failed} |`)
     .join("\n");
 
+  const budgetedResults = report.results.filter((result) => "budget_truncated" in result.observed);
+  const budgetSummary =
+    budgetedResults.length > 0
+      ? [
+          "## Socrates Budget Telemetry",
+          "",
+          `- Cases with budget telemetry: ${budgetedResults.length}`,
+          `- Budget-truncated cases: ${budgetedResults.filter((result) => result.observed.budget_truncated === true).length}`,
+          `- Dropped citations: ${budgetedResults.reduce((sum, result) => sum + Number(result.observed.dropped_citation_count ?? 0), 0)}`,
+          `- Dropped open targets: ${budgetedResults.reduce((sum, result) => sum + Number(result.observed.dropped_open_target_count ?? 0), 0)}`,
+          ""
+        ]
+      : [];
+
   const failedLines = report.results
     .filter((result) => !result.passed)
     .map((result) => {
@@ -49,6 +63,7 @@ export function renderMarkdownReport(report: EvalSuiteReport) {
     "| --- | ---: | ---: | ---: |",
     summaryLines,
     "",
+    ...budgetSummary,
     "## Failures",
     "",
     failedLines || "- None"

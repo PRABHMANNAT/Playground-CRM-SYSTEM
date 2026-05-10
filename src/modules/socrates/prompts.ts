@@ -95,7 +95,7 @@ export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
 
   if (ctx.recentHistory.length > 0) {
     parts.push(`\n## Recent conversation history (most recent last)`);
-    for (const turn of ctx.recentHistory.slice(-8)) {
+    for (const turn of ctx.recentHistory) {
       parts.push(`[${turn.role.toUpperCase()}]: ${sanitizeUserText(turn.content).slice(0, 400)}`);
     }
   }
@@ -114,7 +114,7 @@ export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
           `- label: ${candidate.label}\n` +
           (candidate.pageNumber ? `- page: ${candidate.pageNumber}\n` : "") +
           (candidate.anchorId ? `- anchorId: ${candidate.anchorId}\n` : "") +
-          `- content: ${contextText.slice(0, 600)}`
+          `- content: ${contextText}`
       );
     }
   } else {

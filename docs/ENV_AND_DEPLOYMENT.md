@@ -209,6 +209,18 @@ Intended for:
 - `RETRIEVAL_COMM_WEIGHT`
 - `RETRIEVAL_ACCEPTED_TRUTH_BOOST`
 
+## 5.7.1 Socrates budget and answer controls
+Socrates has a separate production budget contract from generic retrieval so answer quality does not depend on whole-project prompt dumps.
+
+- `SOCRATES_MAX_CONTEXT_TOKENS` default `12000`: total estimated prompt budget for system instructions, recent history, user question, and compact evidence.
+- `SOCRATES_MAX_HISTORY_TURNS` default `8`: maximum recent completed turns included in answer prompts and eval prompts.
+- `SOCRATES_RETRIEVAL_TOP_K` default `32`: broad retrieval candidate count before deterministic reranking.
+- `SOCRATES_RERANK_TOP_K` default `8`: maximum evidence candidates considered for final prompt packing.
+- `SOCRATES_MAX_CITATIONS` default `6`: maximum persisted citations after backend citation validation; minimum is `1`.
+- `SOCRATES_MAX_OUTPUT_TOKENS` default `1800`: Anthropic answer generation output cap for streaming answers.
+
+The backend records Socrates answer telemetry in audit payloads, including intent, page context, candidate counts, final evidence count, citation/open-target counts, estimated input/output tokens, retrieval/rerank/generation latency, truncation reason, and model name. No schema migration is required for this telemetry.
+
 ## 5.8 Connector credentials / OAuth
 - Slack client id/secret + signing secret
 - Google OAuth client id/secret
