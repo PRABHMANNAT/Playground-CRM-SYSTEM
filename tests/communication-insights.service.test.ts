@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MessageInsightsService } from "../src/modules/communications/message-insights.service.js";
 import { ThreadInsightsService } from "../src/modules/communications/thread-insights.service.js";
 import { CommunicationProposalsService } from "../src/modules/communications/communication-proposals.service.js";
+import { evaluateCommunicationTruthPolicy } from "../src/modules/communications/communication-truth-policy.js";
 
 describe("Communication layer C2 message insights", () => {
   it("does not auto-hydrate invalid classifier refs onto truth-affecting message insights", async () => {
@@ -439,6 +440,38 @@ describe("Communication layer C2 thread insights", () => {
 });
 
 describe("Communication layer C2 proposal dedupe", () => {
+  it("requires affected section and brain-node refs even for explicit decisions", () => {
+    const result = evaluateCommunicationTruthPolicy(
+      {
+        insightType: "decision",
+        summary: "Client decided to use weekly reporting.",
+        confidence: 0.97,
+        shouldCreateProposal: true,
+        shouldCreateDecision: true,
+        proposalType: "decision_change",
+        affectedDocumentSections: [],
+        affectedBrainNodes: [],
+        oldUnderstanding: null,
+        newUnderstanding: null,
+        decisionStatement: "Use weekly reporting.",
+        impactSummary: {
+          scopeImpact: "medium",
+          engineeringImpact: "medium",
+          clientExpectationImpact: "high",
+          summary: "Weekly reporting decision"
+        },
+        uncertainty: []
+      },
+      [{ id: "sec-1" }],
+      [{ id: "node-1" }]
+    );
+
+    expect(result.shouldCreateProposal).toBe(false);
+    expect(result.shouldCreateDecision).toBe(false);
+    expect(result.globalDecision).toBe(false);
+    expect(result.blockedReasons).toContain("missing_required_affected_refs");
+  });
+
   it("links an insight to an existing proposal instead of creating a duplicate", async () => {
     const prisma = {
       specChangeProposal: {
@@ -454,7 +487,19 @@ describe("Communication layer C2 proposal dedupe", () => {
         ])
       },
       messageInsight: {
-        update: vi.fn().mockResolvedValue(undefined)
+        updateMany: vi.fn().mockResolvedValue({ count: 1 })
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
       }
     } as any;
 
@@ -496,8 +541,9 @@ describe("Communication layer C2 proposal dedupe", () => {
       decisionId: null,
       deduped: true
     });
-    expect(prisma.messageInsight.update).toHaveBeenCalledWith(
+    expect(prisma.messageInsight.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: "insight-1", projectId: "project-1" },
         data: expect.objectContaining({
           status: "superseded",
           generatedProposalId: "proposal-existing"
@@ -530,10 +576,23 @@ describe("Communication layer C2 proposal dedupe", () => {
         })
       },
       threadInsight: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         update: vi.fn().mockResolvedValue(undefined)
       },
       jobRun: {
         upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(2)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
       },
       $transaction: async (callback: any) => callback(prisma)
     } as any;
@@ -575,5 +634,63 @@ describe("Communication layer C2 proposal dedupe", () => {
 
     const messageLinks = createdLinks.filter((link) => link.linkType === "message").map((link) => link.linkRefId);
     expect(messageLinks).toEqual(["message-a", "message-b"]);
+  });
+
+  it("blocks proposal creation when source messages are outside the project", async () => {
+    const prisma = {
+      specChangeProposal: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(0)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
+      }
+    } as any;
+
+    const service = new CommunicationProposalsService(
+      prisma,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    await expect(
+      service.createProposalFromMessageInsight("project-1", "insight-1", "manager-1", {
+        insight: {
+          id: "insight-1",
+          projectId: "project-1",
+          threadId: "thread-1",
+          summary: "Client requested weekly reporting",
+          confidence: 0.92,
+          insightType: "requirement_change",
+          proposalType: "requirement_change",
+          shouldCreateProposal: true,
+          shouldCreateDecision: false,
+          oldUnderstandingJson: null,
+          newUnderstandingJson: { reporting: "weekly" },
+          impactSummaryJson: { summary: "weekly reporting" },
+          uncertaintyJson: [],
+          decisionStatement: null,
+          generatedProposalId: null,
+          generatedDecisionId: null
+        } as any,
+        messageId: "message-1",
+        validatedRefs: {
+          documentSectionIds: ["sec-1"],
+          brainNodeIds: ["node-1"]
+        }
+      })
+    ).rejects.toMatchObject({
+      code: "invalid_message_links",
+      statusCode: 422
+    });
   });
 });

@@ -35,22 +35,6 @@ function unique(values: string[]) {
   return Array.from(new Set(values));
 }
 
-function hasExplicitDecisionCue(output: CommunicationInsightOutput) {
-  const text = `${output.summary} ${output.decisionStatement ?? ""}`.toLowerCase();
-  return [
-    "decided",
-    "decision",
-    "approved",
-    "approval",
-    "go with",
-    "go ahead",
-    "we will",
-    "we'll",
-    "final",
-    "locked"
-  ].some((needle) => text.includes(needle));
-}
-
 function mapProposalType(insightType: string): ProposalType | null {
   switch (insightType) {
     case "decision":
@@ -89,14 +73,7 @@ export function evaluateCommunicationTruthPolicy(
   const truthAffecting = TRUTH_AFFECTING_TYPES.has(output.insightType);
   const missingAffectedRefs = validatedRefs.documentSectionIds.length === 0 || validatedRefs.brainNodeIds.length === 0;
   const invalidRefsPresent = invalidRefCounts.documentSections > 0 || invalidRefCounts.brainNodes > 0;
-  const globalDecision =
-    ["decision", "approval"].includes(output.insightType) &&
-    !invalidRefsPresent &&
-    nominatedSectionIds.length === 0 &&
-    nominatedNodeIds.length === 0 &&
-    Boolean(output.decisionStatement?.trim()) &&
-    hasExplicitDecisionCue(output) &&
-    output.uncertainty.length === 0;
+  const globalDecision = false;
 
   if (truthAffecting && invalidRefCounts.documentSections > 0) {
     confidence *= 0.78;
@@ -106,7 +83,7 @@ export function evaluateCommunicationTruthPolicy(
     confidence *= 0.78;
     blockedReasons.push("invalid_brain_node_refs_dropped");
   }
-  if (truthAffecting && missingAffectedRefs && !globalDecision) {
+  if (truthAffecting && missingAffectedRefs) {
     confidence *= 0.72;
     blockedReasons.push("missing_required_affected_refs");
   }
@@ -140,7 +117,7 @@ export function evaluateCommunicationTruthPolicy(
       break;
     case "decision":
     case "approval":
-      eligible = (!missingAffectedRefs && confidence >= 0.88) || (globalDecision && confidence >= 0.9);
+      eligible = !missingAffectedRefs && confidence >= 0.88;
       shouldCreateDecision = eligible;
       break;
     default:

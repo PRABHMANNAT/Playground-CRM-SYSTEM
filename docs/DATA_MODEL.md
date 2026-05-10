@@ -812,7 +812,7 @@ Stores machine-derived, reviewable insight rows per message body revision.
 - Each row is tied to a specific normalized message body hash. Re-running classification for the same `(message_id, body_hash)` returns the existing row without overwriting history; edited messages classify under the new body hash.
 - `affected_refs_json` contains only document-section and brain-node refs validated from resolver candidates. Classifier output cannot invent arbitrary refs, and invalid refs reduce confidence.
 - They feed review queues and reviewable proposals, but never mark truth as accepted by themselves.
-- Proposal eligibility is recomputed by the backend communication truth policy. `info`, `blocker`, `risk`, and `action_needed` stay insight-only by default; truth-affecting proposal creation requires high confidence plus validated refs unless it is an explicit global decision candidate with source-message provenance.
+- Proposal eligibility is recomputed by the backend communication truth policy. `info`, `blocker`, `risk`, and `action_needed` stay insight-only by default; truth-affecting proposal creation requires high confidence plus validated affected document-section and brain-node refs. No-ref global decision candidates are deferred until the schema can represent a safe global truth target.
 
 ---
 

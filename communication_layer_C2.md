@@ -335,7 +335,7 @@ Day 4 hardened this area so the model is no longer the authority for proposal el
 - invalid-ref confidence degradation
 - insight-only categories
 - conservative proposal thresholds
-- global decision eligibility
+- explicit decision eligibility with validated affected refs
 - stored `shouldCreateProposal`, `shouldCreateDecision`, and `proposalType`
 
 ## 7.1 Affected ref validation
@@ -363,7 +363,7 @@ This is deliberate. The system is designed to avoid high-confidence garbage prop
 - `requirement_change >= 0.86` with validated section and brain-node refs
 - `contradiction >= 0.84` with validated section and brain-node refs
 - `clarification >= 0.90` with validated section and brain-node refs
-- `decision` / `approval >= 0.88` with validated refs, or `>= 0.90` as a global decision with explicit decision wording and source message/thread provenance
+- `decision` / `approval >= 0.88` with validated document-section and brain-node refs; global no-ref decision proposals are deferred until the product has a safe global truth target model
 - `blocker`, `risk`, `action_needed` are insight-only by default
 - `info` never creates proposals
 

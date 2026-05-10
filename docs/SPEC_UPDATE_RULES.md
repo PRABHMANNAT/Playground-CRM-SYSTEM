@@ -332,7 +332,7 @@ Conservative thresholds in the current communication-layer implementation:
 - requirement_change: `>= 0.86` and validated affected document-section plus brain-node refs
 - contradiction: `>= 0.84` and validated affected document-section plus brain-node refs
 - clarification (truth-affecting): `>= 0.90` and validated affected document-section plus brain-node refs
-- decision/approval: `>= 0.88` with validated refs, or `>= 0.90` as an explicit global decision with source message/thread provenance and no uncertainty
+- decision/approval: `>= 0.88` with validated affected document-section and brain-node refs; no-ref global decision proposals are deferred until Orchestra has a safe global truth target model
 - blocker/risk/action_needed: insight only by default
 - info: no proposal
 
@@ -390,7 +390,7 @@ At most one accepted current Product Brain version should be current for a given
 
 A change proposal is valid only if it has:
 - at least one source message link
-- at least one affected document section and one affected brain node, unless it is an explicit global decision candidate
+- at least one affected document section and one affected brain node
 - old understanding or enough context to infer what is changing
 - proposed new understanding or decision statement
 

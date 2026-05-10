@@ -1188,7 +1188,14 @@ function buildPrisma(store: Store) {
       const row = await prisma.communicationThread.findFirst(args);
       if (!row) throw new Error("Thread not found");
       return row;
-    }
+    },
+    count: async ({ where }: any) =>
+      Array.from(store.communicationThreads.values()).filter((thread: any) => {
+        if (where.projectId && thread.projectId !== where.projectId) return false;
+        if (where.id?.in && !where.id.in.includes(thread.id)) return false;
+        if (where.id && !where.id.in && thread.id !== where.id) return false;
+        return true;
+      }).length
   };
 
   prisma.communicationMessage = {
@@ -1301,6 +1308,16 @@ function buildPrisma(store: Store) {
       Object.assign(row, data);
       return row;
     },
+    updateMany: async ({ where, data }: any) => {
+      let count = 0;
+      for (const row of store.messageInsights.values()) {
+        if (where.id && row.id !== where.id) continue;
+        if (where.projectId && row.projectId !== where.projectId) continue;
+        Object.assign(row, data);
+        count += 1;
+      }
+      return { count };
+    },
     findMany: async ({ where }: any) =>
       Array.from(store.messageInsights.values()).filter((insight: any) => {
         if (where.projectId && insight.projectId !== where.projectId) return false;
@@ -1334,6 +1351,16 @@ function buildPrisma(store: Store) {
       const row = store.threadInsights.get(where.id);
       Object.assign(row, data);
       return row;
+    },
+    updateMany: async ({ where, data }: any) => {
+      let count = 0;
+      for (const row of store.threadInsights.values()) {
+        if (where.id && row.id !== where.id) continue;
+        if (where.projectId && row.projectId !== where.projectId) continue;
+        Object.assign(row, data);
+        count += 1;
+      }
+      return { count };
     }
   };
 

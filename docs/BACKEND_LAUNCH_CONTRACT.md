@@ -28,7 +28,7 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 27 test files / 254 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Day 4 communication truth-policy hardening, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
+| `npm test` | Passed | 27 test files / 257 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Day 4 communication truth-policy hardening, project-scoped communication review mutations, acceptance-time provenance-link validation, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
@@ -500,7 +500,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P0 resolved / monitor | `src/modules/communications/*`, `src/modules/changes/service.ts` | Day 4 added `communication-truth-policy.ts`, candidate-bound affected refs, no fallback ref hydration, no same-hash insight overwrites, dashboard refresh on ignore, stronger proposal dedupe, and all-source-message thread proposal links. | Future classifier or proposal changes could reintroduce false positives or bypass the policy. | Keep communication truth-policy tests and message evals as release gates; any new insight type must define explicit proposal eligibility in policy before it can generate proposals. | Backend/evals |
+| P0 resolved / monitor | `src/modules/communications/*`, `src/modules/changes/service.ts` | Day 4 added `communication-truth-policy.ts`, candidate-bound affected refs, no fallback ref hydration, no same-hash insight overwrites, dashboard refresh on ignore, stronger proposal dedupe, and all-source-message thread proposal links. The follow-up audit hardened project-scoped insight mutation, disabled no-ref global decision proposal creation, and validates persisted source/affected links again before proposal acceptance. | Future classifier or proposal changes could reintroduce false positives, project-scope bypasses, or invalid provenance links. | Keep communication truth-policy tests, project-scoping tests, acceptance-link validation tests, and message evals as release gates; any new insight type must define explicit proposal eligibility in policy before it can generate proposals. | Backend/evals |
 | P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. | Backend/evals |
 
 ### Day 5: Connectors, workers, jobs

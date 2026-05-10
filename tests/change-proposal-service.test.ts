@@ -74,10 +74,24 @@ describe("ChangeProposalService", () => {
           externalEvidenceRefsJson: [],
           decisionRecordId: null,
           links: [
-            { linkType: "document_section" },
-            { linkType: "brain_node" }
+            { linkType: "document_section", linkRefId: "sec-1" },
+            { linkType: "brain_node", linkRefId: "node-1" },
+            { linkType: "message", linkRefId: "msg-1" },
+            { linkType: "thread", linkRefId: "thread-1" }
           ]
         })
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
       },
       $transaction: vi.fn(async (callback) => callback(tx)),
       jobRun: {
@@ -102,8 +116,10 @@ describe("ChangeProposalService", () => {
       externalEvidenceRefsJson: [],
       decisionRecordId: null,
       links: [
-        { linkType: "document_section" },
-        { linkType: "brain_node" }
+        { linkType: "document_section", linkRefId: "sec-1" },
+        { linkType: "brain_node", linkRefId: "node-1" },
+        { linkType: "message", linkRefId: "msg-1" },
+        { linkType: "thread", linkRefId: "thread-1" }
       ]
     });
 
@@ -116,8 +132,10 @@ describe("ChangeProposalService", () => {
       externalEvidenceRefsJson: [],
       decisionRecordId: null,
       links: [
-        { linkType: "document_section" },
-        { linkType: "brain_node" }
+        { linkType: "document_section", linkRefId: "sec-1" },
+        { linkType: "brain_node", linkRefId: "node-1" },
+        { linkType: "message", linkRefId: "msg-1" },
+        { linkType: "thread", linkRefId: "thread-1" }
       ]
     });
     prisma.specChangeProposal.findFirstOrThrow.mockResolvedValueOnce({
@@ -136,8 +154,10 @@ describe("ChangeProposalService", () => {
       externalEvidenceRefsJson: [],
       decisionRecordId: "decision-1",
       links: [
-        { linkType: "document_section" },
-        { linkType: "brain_node" }
+        { linkType: "document_section", linkRefId: "sec-1" },
+        { linkType: "brain_node", linkRefId: "node-1" },
+        { linkType: "message", linkRefId: "msg-1" },
+        { linkType: "thread", linkRefId: "thread-1" }
       ]
     }));
 
@@ -224,8 +244,25 @@ describe("ChangeProposalService", () => {
           sourceMessageCount: 1,
           externalEvidenceRefsJson: [],
           decisionRecordId: "decision-open-1",
-          links: [{ linkType: "document_section" }, { linkType: "brain_node" }]
+          links: [
+            { linkType: "document_section", linkRefId: "sec-1" },
+            { linkType: "brain_node", linkRefId: "node-1" },
+            { linkType: "message", linkRefId: "msg-1" },
+            { linkType: "thread", linkRefId: "thread-1" }
+          ]
         })
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
       },
       $transaction: vi.fn(async (callback) => callback(tx)),
       jobRun: {
@@ -253,5 +290,57 @@ describe("ChangeProposalService", () => {
       })
     );
     expect(tx.decisionRecord.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects acceptance when persisted proposal links do not resolve inside the project", async () => {
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      specChangeProposal: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "proposal-invalid-links",
+          projectId: "project-1",
+          proposalType: "requirement_change",
+          status: "needs_review",
+          sourceMessageCount: 1,
+          externalEvidenceRefsJson: [],
+          decisionRecordId: null,
+          links: [
+            { linkType: "document_section", linkRefId: "sec-1" },
+            { linkType: "brain_node", linkRefId: "node-1" },
+            { linkType: "message", linkRefId: "msg-cross-project" },
+            { linkType: "thread", linkRefId: "thread-1" }
+          ]
+        })
+      },
+      documentSection: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      brainNode: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      communicationMessage: {
+        count: vi.fn().mockResolvedValue(0)
+      },
+      communicationThread: {
+        count: vi.fn().mockResolvedValue(1)
+      },
+      $transaction: vi.fn()
+    } as any;
+
+    const service = new ChangeProposalService(
+      prisma,
+      { enqueue: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      {} as any,
+      { record: vi.fn() } as any
+    );
+
+    await expect(service.accept("project-1", "proposal-invalid-links", "manager-1")).rejects.toMatchObject({
+      code: "invalid_message_links",
+      statusCode: 422
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

@@ -297,6 +297,7 @@ export class ChangeProposalService {
         "proposal_missing_provenance"
       );
     }
+    await this.validatePersistedProposalLinks(projectId, proposal);
 
     await this.prisma.$transaction(async (tx) => {
       let decisionRecordId = proposal.decisionRecordId;
@@ -627,6 +628,74 @@ export class ChangeProposalService {
 
     if (messages !== input.communicationMessageIds.length) {
       throw new AppError(422, "One or more communication message links are invalid", "invalid_message_links");
+    }
+  }
+
+  private async validatePersistedProposalLinks(
+    projectId: string,
+    proposal: {
+      sourceMessageCount: number;
+      links: Array<{
+        linkType: string;
+        linkRefId: string;
+      }>;
+    }
+  ) {
+    const sectionIds = this.uniqueProposalLinkIds(proposal.links, "document_section");
+    const nodeIds = this.uniqueProposalLinkIds(proposal.links, "brain_node");
+    const messageIds = this.uniqueProposalLinkIds(proposal.links, "message");
+    const threadIds = this.uniqueProposalLinkIds(proposal.links, "thread");
+
+    if (proposal.sourceMessageCount > 0 && messageIds.length !== proposal.sourceMessageCount) {
+      throw new AppError(422, "Proposal source message links do not match source message count", "proposal_source_links_invalid");
+    }
+
+    const [sections, nodes, messages, threads] = await Promise.all([
+      this.countProjectRows("documentSection", projectId, sectionIds),
+      this.countProjectRows("brainNode", projectId, nodeIds),
+      this.countProjectRows("communicationMessage", projectId, messageIds),
+      this.countProjectRows("communicationThread", projectId, threadIds)
+    ]);
+
+    if (sections !== sectionIds.length) {
+      throw new AppError(422, "One or more accepted proposal document section links are invalid", "invalid_document_section_links");
+    }
+    if (nodes !== nodeIds.length) {
+      throw new AppError(422, "One or more accepted proposal brain node links are invalid", "invalid_brain_node_links");
+    }
+    if (messages !== messageIds.length) {
+      throw new AppError(422, "One or more accepted proposal source message links are invalid", "invalid_message_links");
+    }
+    if (threads !== threadIds.length) {
+      throw new AppError(422, "One or more accepted proposal source thread links are invalid", "invalid_thread_links");
+    }
+  }
+
+  private uniqueProposalLinkIds(links: Array<{ linkType: string; linkRefId: string }>, linkType: string) {
+    return Array.from(new Set(links.filter((link) => link.linkType === linkType).map((link) => link.linkRefId)));
+  }
+
+  private async countProjectRows(
+    modelName: "documentSection" | "brainNode" | "communicationMessage" | "communicationThread",
+    projectId: string,
+    ids: string[]
+  ) {
+    if (ids.length === 0) {
+      return 0;
+    }
+    const where = {
+      projectId,
+      id: { in: ids }
+    };
+    switch (modelName) {
+      case "documentSection":
+        return this.prisma.documentSection.count({ where });
+      case "brainNode":
+        return this.prisma.brainNode.count({ where });
+      case "communicationMessage":
+        return this.prisma.communicationMessage.count({ where });
+      case "communicationThread":
+        return this.prisma.communicationThread.count({ where });
     }
   }
 }

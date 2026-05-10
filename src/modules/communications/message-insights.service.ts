@@ -156,8 +156,12 @@ export class MessageInsightsService {
       select: { orgId: true }
     });
 
-    const insight = await this.prisma.messageInsight.update({
-      where: { id: insightId },
+    const insight = await this.prisma.messageInsight.findFirstOrThrow({
+      where: { id: insightId, projectId },
+      select: { id: true }
+    });
+    await this.prisma.messageInsight.update({
+      where: { id: insight.id },
       data: { status: "ignored" }
     });
 

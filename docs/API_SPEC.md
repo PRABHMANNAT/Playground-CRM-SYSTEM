@@ -1227,7 +1227,7 @@ Manager-only.
 
 ### Behavior
 - validates the insight is truth-affecting under backend policy
-- requires validated affected document-section and brain-node refs unless the insight is an explicit global decision candidate
+- requires validated affected document-section and brain-node refs; no-ref global decision candidates are not proposal-eligible in the current implementation
 - dedupes against existing open/accepted proposals by source message, affected refs, and decision statement
 - creates or links a `spec_change_proposal`
 - may also create/open a `decision_record`

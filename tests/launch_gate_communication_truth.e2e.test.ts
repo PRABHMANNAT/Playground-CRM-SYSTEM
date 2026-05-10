@@ -309,6 +309,14 @@ function buildMockPrisma(store: ReturnType<typeof createStore>): any {
       if (where.projectId) threads = threads.filter((t: any) => t.projectId === where.projectId);
       if (where.id?.in) threads = threads.filter((t: any) => where.id.in.includes(t.id));
       return threads;
+    },
+    count: async (args: any) => {
+      const where = args?.where ?? {};
+      let threads = Array.from(store.communicationThreads.values());
+      if (where.projectId) threads = threads.filter((t: any) => t.projectId === where.projectId);
+      if (where.id?.in) threads = threads.filter((t: any) => where.id.in.includes(t.id));
+      else if (where.id) threads = threads.filter((t: any) => t.id === where.id);
+      return threads.length;
     }
   };
 
@@ -441,6 +449,17 @@ function buildMockPrisma(store: ReturnType<typeof createStore>): any {
       const insight = store.messageInsights.get(args.where.id);
       if (insight) Object.assign(insight, args.data);
       return insight;
+    },
+    updateMany: async (args: any) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const insight of store.messageInsights.values()) {
+        if (where.id && insight.id !== where.id) continue;
+        if (where.projectId && insight.projectId !== where.projectId) continue;
+        Object.assign(insight, args.data);
+        count += 1;
+      }
+      return { count };
     }
   };
 
@@ -641,6 +660,8 @@ function buildMockPrisma(store: ReturnType<typeof createStore>): any {
     count: async (args: any) => {
       const where = args?.where ?? {};
       let sections = Array.from(store.documentSections.values());
+      if (where.projectId) sections = sections.filter((s: any) => s.projectId === where.projectId);
+      if (where.id?.in) sections = sections.filter((s: any) => where.id.in.includes(s.id));
       if (where.documentVersionId) sections = sections.filter((s: any) => s.documentVersionId === where.documentVersionId);
       if (where.parseRevision !== undefined) sections = sections.filter((s: any) => s.parseRevision === where.parseRevision);
       return sections.length;

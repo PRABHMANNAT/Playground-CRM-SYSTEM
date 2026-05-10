@@ -679,7 +679,7 @@ model MessageInsight {
 }
 ```
 
-**Key field**: `affectedRefsJson` contains backend-validated refs nominated from `ImpactResolverService` candidates. Invalid classifier refs are dropped and reduce confidence. Communication-generated requirement/clarification/contradiction proposals require at least one validated `documentSectionId` and one validated `brainNodeId`; explicit global decision candidates may omit affected refs only when source message/thread provenance and explicit decision text are present.
+**Key field**: `affectedRefsJson` contains backend-validated refs nominated from `ImpactResolverService` candidates. Invalid classifier refs are dropped and reduce confidence. Communication-generated requirement/clarification/contradiction/decision/approval proposals require at least one validated `documentSectionId` and one validated `brainNodeId`; no-ref global decision candidates are deferred until the schema can represent a safe global truth target.
 
 **Idempotency invariant**: `(messageId, bodyHash)` is append-preserving. Re-running classification for the same hash returns the existing insight instead of overwriting it; an edited message receives a new body hash and a new insight row.
 
@@ -1698,7 +1698,7 @@ interface CommunicationInsightOutput {
 }
 ```
 
-Classifier output may only nominate affected refs from the resolver candidate set. The backend drops invalid refs, degrades confidence, and blocks proposal creation when required refs are missing unless the output qualifies as an explicit global decision candidate.
+Classifier output may only nominate affected refs from the resolver candidate set. The backend drops invalid refs, degrades confidence, and blocks proposal creation when required document-section and brain-node refs are missing.
 
 ### SourcePackage (ProductBrain pipeline stage 1)
 

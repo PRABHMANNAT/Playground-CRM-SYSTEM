@@ -53,6 +53,10 @@ export class CommunicationProposalsService {
       await this.projectService.ensureProjectManager(projectId, actorUserId);
     }
 
+    if (input.insight.projectId !== projectId) {
+      throw new AppError(404, "Insight not found for project", "insight_not_found");
+    }
+
     if (!input.insight.shouldCreateProposal && !input.insight.shouldCreateDecision) {
       throw new AppError(422, "Insight is not eligible for proposal generation", "insight_not_proposal_eligible");
     }
@@ -72,17 +76,18 @@ export class CommunicationProposalsService {
 
     const proposalType = input.insight.proposalType ?? this.mapProposalType(input.insight.insightType);
     const sourceMessageIds = Array.from(new Set([...(input.sourceMessageIds ?? []), input.messageId].filter(Boolean)));
-    const allowGlobalDecision =
-      proposalType === "decision_change" &&
-      input.insight.shouldCreateDecision &&
-      sourceMessageIds.length > 0 &&
-      Boolean(input.insight.decisionStatement?.trim());
     const missingAffectedRefs =
       input.validatedRefs.documentSectionIds.length === 0 ||
       input.validatedRefs.brainNodeIds.length === 0;
-    if (missingAffectedRefs && !allowGlobalDecision) {
+    if (missingAffectedRefs) {
       throw new AppError(422, "Insight is missing validated affected refs", "insight_missing_validated_refs");
     }
+    await this.validateProjectRefs(projectId, {
+      sourceMessageIds,
+      threadId: input.insight.threadId,
+      documentSectionIds: input.validatedRefs.documentSectionIds,
+      brainNodeIds: input.validatedRefs.brainNodeIds
+    });
 
     const deduped = await this.findDuplicate(projectId, {
       proposalType,
@@ -93,7 +98,7 @@ export class CommunicationProposalsService {
       decisionStatement: input.insight.decisionStatement
     });
     if (deduped) {
-      await this.updateInsightConversion(input.sourceKind ?? "message", insightId, {
+      await this.updateInsightConversion(projectId, input.sourceKind ?? "message", insightId, {
         status: "superseded",
         generatedProposalId: deduped.id
       });
@@ -190,23 +195,29 @@ export class CommunicationProposalsService {
       await tx.specChangeLink.createMany({ data: links });
 
       if ((input.sourceKind ?? "message") === "thread") {
-        await tx.threadInsight.update({
-          where: { id: insightId },
+        const updated = await tx.threadInsight.updateMany({
+          where: { id: insightId, projectId },
           data: {
             status: decisionId ? "converted_to_decision" : "converted_to_proposal",
             generatedProposalId: proposal.id,
             generatedDecisionId: decisionId
           }
         });
+        if (updated.count !== 1) {
+          throw new AppError(404, "Thread insight not found for project", "insight_not_found");
+        }
       } else {
-        await tx.messageInsight.update({
-          where: { id: insightId },
+        const updated = await tx.messageInsight.updateMany({
+          where: { id: insightId, projectId },
           data: {
             status: decisionId ? "converted_to_decision" : "converted_to_proposal",
             generatedProposalId: proposal.id,
             generatedDecisionId: decisionId
           }
         });
+        if (updated.count !== 1) {
+          throw new AppError(404, "Message insight not found for project", "insight_not_found");
+        }
       }
 
       return { proposalId: proposal.id, decisionId };
@@ -308,6 +319,7 @@ export class CommunicationProposalsService {
   }
 
   private async updateInsightConversion(
+    projectId: string,
     sourceKind: "message" | "thread",
     insightId: string,
     data: {
@@ -316,16 +328,72 @@ export class CommunicationProposalsService {
     }
   ) {
     if (sourceKind === "thread") {
-      await this.prisma.threadInsight.update({
-        where: { id: insightId },
+      const updated = await this.prisma.threadInsight.updateMany({
+        where: { id: insightId, projectId },
         data
       });
+      if (updated.count !== 1) {
+        throw new AppError(404, "Thread insight not found for project", "insight_not_found");
+      }
       return;
     }
 
-    await this.prisma.messageInsight.update({
-      where: { id: insightId },
+    const updated = await this.prisma.messageInsight.updateMany({
+      where: { id: insightId, projectId },
       data
     });
+    if (updated.count !== 1) {
+      throw new AppError(404, "Message insight not found for project", "insight_not_found");
+    }
+  }
+
+  private async validateProjectRefs(
+    projectId: string,
+    input: {
+      sourceMessageIds: string[];
+      threadId: string;
+      documentSectionIds: string[];
+      brainNodeIds: string[];
+    }
+  ) {
+    const [messages, thread, sections, nodes] = await Promise.all([
+      this.prisma.communicationMessage.count({
+        where: {
+          projectId,
+          id: { in: input.sourceMessageIds }
+        }
+      }),
+      this.prisma.communicationThread.count({
+        where: {
+          projectId,
+          id: input.threadId
+        }
+      }),
+      this.prisma.documentSection.count({
+        where: {
+          projectId,
+          id: { in: input.documentSectionIds }
+        }
+      }),
+      this.prisma.brainNode.count({
+        where: {
+          projectId,
+          id: { in: input.brainNodeIds }
+        }
+      })
+    ]);
+
+    if (messages !== input.sourceMessageIds.length) {
+      throw new AppError(422, "One or more source message links are invalid", "invalid_message_links");
+    }
+    if (thread !== 1) {
+      throw new AppError(422, "Source thread link is invalid", "invalid_thread_links");
+    }
+    if (sections !== input.documentSectionIds.length) {
+      throw new AppError(422, "One or more affected document section links are invalid", "invalid_document_section_links");
+    }
+    if (nodes !== input.brainNodeIds.length) {
+      throw new AppError(422, "One or more affected brain node links are invalid", "invalid_brain_node_links");
+    }
   }
 }
