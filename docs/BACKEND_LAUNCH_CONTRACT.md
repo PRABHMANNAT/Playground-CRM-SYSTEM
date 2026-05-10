@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-10 00:07:59 +10:00 post-hardening audit` |
-| Audited commit | `378a27c Harden backend for production readiness` |
+| Audit run timestamp | `2026-05-10 00:25:53 +10:00 dependency security audit` |
+| Audited commit | `549fe15 Audit and harden backend production readiness` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -22,7 +22,7 @@ Baseline command results:
 
 | Command | Result | Notes | Owner |
 | --- | --- | --- | --- |
-| `npm ci` | Passed | Installed 403 packages. Reported 9 vulnerabilities: 4 moderate, 4 high, 1 critical. No dependency rewrites were run in this audit. | Backend Day 7 security hardening |
+| `npm ci` | Passed | Dependency install is reproducible after audit fixes. `npm audit` reports 0 vulnerabilities. | Backend |
 | `npx prisma validate` | Failed | Prisma schema loaded, then failed with `P1012 Environment variable not found: DATABASE_URL` at `prisma/schema.prisma:7`. This is environment/DB handoff, not schema syntax failure. | DB owner |
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
@@ -384,7 +384,7 @@ Safe hardening code was changed for membership mutation route/service DTOs, conn
 | Batch ingestion job | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist and now have a shared handler through `MessageIngestionService.runIngestBatchJob`, but no visible producer currently enqueues it. | Future producers can enqueue safely, but unused job surface can still confuse ownership. | Day 5 should either add a real batch producer or mark producer-less status as intentional. |
 | Recurrence materialization | `RecurringService.materialiseOccurrences` runs synchronously on create/update/reactivation; no `materialize_recurring_events` job exists. | Large recurrence windows could make manager mutations slow. | Day 5 review; keep synchronous for current bounded `MAX_MATERIALISE=200` unless load tests require worker. |
 | Connector webhooks | Provider webhooks are intentionally unauthenticated route endpoints and rely on service verification. | Signature/challenge gaps can become security issues per provider. | Day 5 connector hardening with provider-specific tests. |
-| `npm ci` audit | 9 vulnerabilities reported by npm audit. | Dependency CVEs may block release. | Day 7 dependency/security review; do not auto-fix during Day 1. |
+| `npm ci` audit | Dependency audit was remediated after Day 1 by upgrading `@fastify/jwt`, `bullmq`, `uuid`, and affected transitive XML/URI packages. | Major auth dependency upgrade can regress token verification if not gated. | `npm audit` now reports 0 vulnerabilities; keep auth route tests in every release gate. |
 | DB env | `npx prisma validate` fails without `DATABASE_URL`. | Local baseline cannot prove Prisma config without DB env. | DB owner handoff. |
 
 No obvious small route/service boundary issue was safe enough to patch without expanding Day 1 beyond documentation and ownership.
@@ -496,7 +496,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P0 | Dependency tree | `npm ci` reports 9 vulnerabilities. | Release/security blocker depending on CVEs. | Run `npm audit --json`, triage, update dependencies with tests. | Backend/security |
+| P0 | Dependency tree | Dependency audit remediation is complete as of the post-Day-1 security pass. | Future dependency drift can reintroduce CVEs. | Keep `npm audit`, build, tests, and evals in release gates before each push. | Backend/security |
 | P0 | Docs and evals | Launch contract, API spec, feature docs, and eval outputs must stay aligned. | Teams build against stale contracts. | Final docs diff review and CI release gate requiring build/test/evals. | Backend/docs/QA |
 
 ## Launch Gate Commands
