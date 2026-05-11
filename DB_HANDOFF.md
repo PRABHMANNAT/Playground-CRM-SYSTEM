@@ -38,6 +38,9 @@ npm run seed
 npm run typecheck
 npm run build
 npm test
+npm run eval:socrates
+npm run eval:messages
+npm run eval:all
 npm run smoke:backend:http
 ```
 

@@ -13,8 +13,8 @@ Backend code-level release gates passed on Day 7. The remaining blocker is envir
 - Remote: `origin https://github.com/KarthikRamesh9149/orchestrav2.git`
 - Starting commit: `af75bec`
 - Starting working tree: one existing generated artifact dirty, `frontend/tsconfig.app.tsbuildinfo`
-- Final Day 7 commit: recorded in Git after commit and in the operator final response; a commit cannot embed its own final hash without changing that hash.
-- Push result: pending at report creation; final push status recorded in the operator final response.
+- Final Day 7 commit: `35b13b32dc6519f67229f3847def1b32f7a6bc1f`
+- Push result: `git push origin HEAD` succeeded; `origin/main` resolves to `35b13b32dc6519f67229f3847def1b32f7a6bc1f`.
 
 ## Commands Run
 
@@ -33,6 +33,19 @@ Backend code-level release gates passed on Day 7. The remaining blocker is envir
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully. Prisma warned that implicit generator output path is deprecated for Prisma 7 and showed a Prisma 7 major-version update notice. |
 | `npm test -- feature8-project-ops` | Passed | 17/17 after fixing calendar credential vaulting. |
 
+## Release Audit Rerun
+
+The Day 7 audit reran the release gates after push:
+
+- `npm run typecheck`: passed.
+- `npm run build`: passed.
+- `npm test`: passed, 28 test files and 275 tests.
+- `npm run eval:socrates`: passed, 52/52.
+- `npm run eval:messages`: passed, 42/42.
+- `npm run eval:all`: passed.
+- `npm run prisma:generate`: passed with the same Prisma generator output-path deprecation warning.
+- Git verification: local `HEAD`, `origin/main`, and remote `refs/heads/main` all resolve to `35b13b32dc6519f67229f3847def1b32f7a6bc1f`.
+
 ## Security Checks
 
 | Check | Result | Evidence |
@@ -40,7 +53,7 @@ Backend code-level release gates passed on Day 7. The remaining blocker is envir
 | No secrets staged/committed | Passed | Tracked-file secret scan found no real secret values. The bundled `rg.exe` was inaccessible in this desktop environment, so PowerShell `Select-String` was used over `git ls-files` excluding output/build folders. |
 | No `.env` committed | Passed | Only `.env.example` is tracked; `.env` and `.env.local` are absent. |
 | No credential vault files committed | Passed | `.vault/` is absent/untracked. |
-| Output artifacts not committed | Passed | Only `.gitkeep` placeholders are tracked under `artifacts/smoke` and `evals/outputs`. |
+| Output artifacts not committed | Passed | Only `.gitkeep` placeholders are tracked under `artifacts/smoke` and `evals/outputs`; generated smoke/eval reports and build folders are ignored and untracked. |
 | No provider tokens in Prisma rows | Fixed and passed | Communication connectors already stored `credentialsRef` only. Day 7 fixed Feature 8 calendar OAuth so Google/Outlook tokens are stored via `CredentialVault`, not `project_calendar_connections.configJson`. |
 | Client-safe leak checks | Passed | Client projections strip raw communication bodies, message/thread IDs, connector IDs, provider permalinks, internal user IDs, proposal refs, and ops internals. |
 | Manager-only routes | Passed | Internal auth blocks client users; manager mutation routes call `requireManager` and/or service-level `ensureProjectManager`. |
