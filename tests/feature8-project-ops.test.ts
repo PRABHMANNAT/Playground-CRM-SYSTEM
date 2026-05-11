@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client";
+import crypto from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { CalendarConnectionsService } from "../src/modules/project-ops/calendar-connections.service.js";
 import { RecurringService } from "../src/modules/project-ops/recurring.service.js";
 import { CostEntriesService } from "../src/modules/project-ops/cost-entries.service.js";
 import { RollupsService } from "../src/modules/project-ops/rollups.service.js";
@@ -22,6 +24,20 @@ function makeAuditService() {
 
 function makeJobs() {
   return { enqueue: vi.fn() } as any;
+}
+
+function makeCalendarEnv() {
+  return {
+    APP_BASE_URL: "https://api.example.com",
+    CONNECTOR_OAUTH_STATE_SECRET: "test-calendar-oauth-secret",
+    CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
+    NODE_ENV: "test",
+    GOOGLE_CLIENT_ID: "google-client-id",
+    GOOGLE_CLIENT_SECRET: "google-client-secret",
+    MICROSOFT_CLIENT_ID: "microsoft-client-id",
+    MICROSOFT_CLIENT_SECRET: "microsoft-client-secret",
+    MICROSOFT_TENANT_ID: "common"
+  } as any;
 }
 
 function makeSeriesRow(overrides: Record<string, unknown> = {}) {
@@ -49,6 +65,121 @@ function makeSeriesRow(overrides: Record<string, unknown> = {}) {
     ...overrides
   };
 }
+
+describe("CalendarConnectionsService credential handling", () => {
+  it("stores OAuth tokens in CredentialVault instead of project_calendar_connections.configJson", async () => {
+    const env = makeCalendarEnv();
+    const nonce = "nonce-1";
+    const connectionId = "calendar-1";
+    const sig = crypto
+      .createHmac("sha256", env.CONNECTOR_OAUTH_STATE_SECRET)
+      .update(`${connectionId}:${nonce}`)
+      .digest("hex");
+    const rawState = Buffer.from(JSON.stringify({ connectionId, nonce, sig }), "utf8").toString("base64url");
+    const pendingNonceHash = crypto.createHash("sha256").update(nonce).digest("hex");
+    const connection = {
+      id: connectionId,
+      orgId: "org-1",
+      projectId: "proj-1",
+      provider: "google_calendar",
+      status: "pending_auth",
+      configJson: {
+        pendingNonceHash,
+        nonceExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+        actorUserId: "manager-1"
+      },
+      credentialsRef: null,
+      providerCursorJson: null
+    };
+    const prisma = {
+      projectCalendarConnection: {
+        findFirst: vi.fn().mockResolvedValue(connection),
+        update: vi.fn().mockResolvedValue({ ...connection, status: "connected" })
+      }
+    } as any;
+    const credentialVault = {
+      putCredential: vi.fn().mockResolvedValue({ ref: "vault:google_calendar:calendar-1" }),
+      getCredential: vi.fn(),
+      revokeCredential: vi.fn()
+    } as any;
+    const jobs = makeJobs();
+    const svc = new CalendarConnectionsService(
+      prisma,
+      env,
+      makeProjectService("manager"),
+      makeAuditService(),
+      jobs,
+      credentialVault
+    );
+    (svc as any).exchangeCode = vi.fn().mockResolvedValue({
+      accessToken: "calendar-access-token",
+      refreshToken: "calendar-refresh-token",
+      email: "manager@example.com",
+      expiresIn: 3600
+    });
+
+    await svc.handleOAuthCallback("google_calendar", "code-1", rawState);
+
+    expect(credentialVault.putCredential).toHaveBeenCalledWith({
+      provider: "google_calendar",
+      connectorId: connectionId,
+      credential: expect.objectContaining({
+        accessToken: "calendar-access-token",
+        refreshToken: "calendar-refresh-token"
+      })
+    });
+    const updateWithConnectedState = prisma.projectCalendarConnection.update.mock.calls.find(
+      ([call]: any[]) => call.data?.status === "connected"
+    )?.[0];
+    expect(updateWithConnectedState.data.credentialsRef).toBe("vault:google_calendar:calendar-1");
+    expect(JSON.stringify(updateWithConnectedState.data.configJson)).not.toContain("calendar-access-token");
+    expect(JSON.stringify(updateWithConnectedState.data.configJson)).not.toContain("calendar-refresh-token");
+    expect(jobs.enqueue).toHaveBeenCalled();
+  });
+
+  it("loads calendar sync credentials from CredentialVault", async () => {
+    const env = makeCalendarEnv();
+    const credentialVault = {
+      putCredential: vi.fn(),
+      getCredential: vi.fn().mockResolvedValue({ accessToken: "vaulted-access-token" }),
+      revokeCredential: vi.fn()
+    } as any;
+    const svc = new CalendarConnectionsService(
+      {} as any,
+      env,
+      makeProjectService("manager"),
+      makeAuditService(),
+      makeJobs(),
+      credentialVault
+    );
+    (svc as any).fetchGoogleCalendarEvents = vi.fn().mockResolvedValue({ events: [], nextCursor: null });
+
+    await (svc as any).importCalendarEvents(
+      {
+        id: "calendar-1",
+        projectId: "proj-1",
+        orgId: "org-1",
+        provider: "google_calendar",
+        credentialsRef: "vault:google_calendar:calendar-1",
+        configJson: {},
+        providerCursorJson: null
+      },
+      "manual"
+    );
+
+    expect(credentialVault.getCredential).toHaveBeenCalledWith(
+      "google_calendar",
+      "calendar-1",
+      "vault:google_calendar:calendar-1"
+    );
+    expect((svc as any).fetchGoogleCalendarEvents).toHaveBeenCalledWith(
+      "vaulted-access-token",
+      expect.any(Date),
+      expect.any(Date),
+      undefined
+    );
+  });
+});
 
 // ── RecurringService ─────────────────────────────────────────────────────────
 

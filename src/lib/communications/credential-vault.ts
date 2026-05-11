@@ -1,14 +1,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { CommunicationProvider } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
 
+type CredentialProvider = string;
 type CredentialValue = Record<string, unknown> | null;
 
 type StoredEnvelope = {
-  provider: CommunicationProvider;
+  provider: CredentialProvider;
   connectorId: string;
   createdAt: string;
   payload: string | null;
@@ -26,7 +26,7 @@ export class CredentialVault {
   }
 
   async putCredential(input: {
-    provider: CommunicationProvider;
+    provider: CredentialProvider;
     connectorId: string;
     credential: CredentialValue;
   }) {
@@ -60,7 +60,7 @@ export class CredentialVault {
     return { ref };
   }
 
-  async getCredential(provider: CommunicationProvider, connectorId: string, credentialsRef?: string | null) {
+  async getCredential(provider: CredentialProvider, connectorId: string, credentialsRef?: string | null) {
     if (provider === "manual_import") {
       return null;
     }
@@ -78,7 +78,7 @@ export class CredentialVault {
     return this.decryptPayload(stored.payload);
   }
 
-  async revokeCredential(provider: CommunicationProvider, connectorId: string, credentialsRef?: string | null) {
+  async revokeCredential(provider: CredentialProvider, connectorId: string, credentialsRef?: string | null) {
     if (provider === "manual_import") {
       return;
     }

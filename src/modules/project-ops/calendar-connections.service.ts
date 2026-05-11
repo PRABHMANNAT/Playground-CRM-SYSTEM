@@ -12,6 +12,7 @@ import {
 import type { InputJsonValue } from "@prisma/client/runtime/library";
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
+import { CredentialVault } from "../../lib/communications/credential-vault.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { JobNames } from "../../lib/jobs/types.js";
@@ -51,13 +52,18 @@ export type CalendarSyncRunItem = {
 };
 
 export class CalendarConnectionsService {
+  private readonly credentialVault: CredentialVault;
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly env: AppEnv,
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
-    private readonly jobs: JobDispatcher
-  ) {}
+    private readonly jobs: JobDispatcher,
+    credentialVault?: CredentialVault
+  ) {
+    this.credentialVault = credentialVault ?? new CredentialVault(env);
+  }
 
   async listConnections(projectId: string, actorUserId: string): Promise<CalendarConnectionItem[]> {
     await this.ensureReadableProject(projectId, actorUserId);
@@ -203,8 +209,11 @@ export class CalendarConnectionsService {
       throw new AppError(502, "Failed to exchange OAuth code", "calendar_oauth_exchange_failed");
     }
 
-    // Store credentials in vault (ref = connectionId, stored in configJson for now)
-    const credentialsRef = `calendar:${connectionId}`;
+    const credentialResult = await this.credentialVault.putCredential({
+      provider,
+      connectorId: connectionId,
+      credential: tokens
+    });
     const actorUserId = configJson["actorUserId"] as string;
 
     await this.prisma.projectCalendarConnection.update({
@@ -212,14 +221,11 @@ export class CalendarConnectionsService {
       data: {
         status: "connected",
         accountLabel: tokens.email ?? `${provider} account`,
-        credentialsRef,
+        credentialsRef: credentialResult.ref,
         configJson: {
           ...configJson,
           pendingNonceHash: null,
           nonceExpiresAt: null,
-          // Store tokens in configJson (in production use encrypted vault)
-          accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken ?? null,
           tokenExpiresAt: tokens.expiresIn
             ? new Date(Date.now() + tokens.expiresIn * 1000).toISOString()
             : null,
@@ -307,6 +313,7 @@ export class CalendarConnectionsService {
         configJson: { revokedAt: new Date().toISOString() }
       }
     });
+    await this.credentialVault.revokeCredential(connection.provider, connection.id, connection.credentialsRef);
 
     await this.auditService.record({
       orgId: connection.orgId,
@@ -428,13 +435,18 @@ export class CalendarConnectionsService {
       projectId: string;
       orgId: string;
       provider: ProjectCalendarProvider;
+      credentialsRef: string | null;
       configJson: unknown;
       providerCursorJson: unknown;
     },
     syncType: CalendarSyncType
   ): Promise<{ eventsImported: number; eventsUpdated: number; nextCursor: string | null }> {
-    const configJson = (connection.configJson ?? {}) as Record<string, unknown>;
-    const accessToken = configJson["accessToken"] as string | undefined;
+    const credential = await this.credentialVault.getCredential(
+      connection.provider,
+      connection.id,
+      connection.credentialsRef
+    );
+    const accessToken = credential?.["accessToken"] as string | undefined;
 
     if (!accessToken) {
       throw new Error("No access token available for calendar sync");

@@ -405,7 +405,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 - development/test may use `CONNECTOR_CREDENTIAL_VAULT_MODE=memory`
 - production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
 - the encryption key is derived from `CONNECTOR_OAUTH_STATE_SECRET`
-- `communication_connectors.credentials_ref` stores only a vault reference, never raw OAuth tokens
+- `communication_connectors.credentials_ref` and `project_calendar_connections.credentials_ref` store only vault references, never raw OAuth tokens
 
 ## 8.5 OAuth and webhook rules
 - Slack OAuth requires:

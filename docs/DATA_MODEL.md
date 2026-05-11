@@ -1304,7 +1304,7 @@ Indexes: `(projectId, status)`, `(orgId, startDate)`.
 #### ProjectCalendarConnection
 OAuth connection to an external calendar provider per project.
 
-Key fields: `id`, `orgId`, `projectId`, `provider`, `accountLabel`, `status`, `configJson` (encrypted tokens + nonce), `providerCursorJson` (incremental sync cursor), `lastSyncedAt`, `lastError`, `createdBy`.
+Key fields: `id`, `orgId`, `projectId`, `provider`, `accountLabel`, `status`, `credentialsRef` (credential-vault reference only), `configJson` (OAuth nonce/metadata only, never raw tokens), `providerCursorJson` (incremental sync cursor), `lastSyncedAt`, `lastError`, `createdBy`.
 
 Indexes: `(projectId, provider)`, `(projectId, status)`.
 

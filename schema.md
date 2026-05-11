@@ -2839,7 +2839,8 @@ model ProjectCalendarConnection {
   provider         ProjectCalendarProvider
   accountLabel     String                  @map("account_label")
   status           CalendarConnectionStatus @default(pending_auth)
-  configJson       Json?                   @map("config_json")      // encrypted tokens + nonce
+  credentialsRef   String?                 @map("credentials_ref")  // vault reference only
+  configJson       Json?                   @map("config_json")      // OAuth nonce/metadata only; no raw tokens
   providerCursorJson Json?                 @map("provider_cursor_json")  // incremental sync cursor
   lastSyncedAt     DateTime?               @map("last_synced_at") @db.Timestamptz(6)
   lastError        String?                 @map("last_error")
