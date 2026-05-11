@@ -9,15 +9,15 @@ It covers the following route groups end to end:
 - `GET /health`
 - `/v1/auth/signup`, `/v1/auth/login`, `/v1/auth/me`
 - `/v1/projects`, `/v1/projects/:projectId`, `/v1/projects/:projectId/members`
-- `/v1/projects/:projectId/documents/upload`, document detail, viewer, search, and anchor provenance
-- `/v1/projects/:projectId/brain/rebuild`, current brain, and current graph
+- `/v1/projects/:projectId/documents/upload`, document list/detail, viewer, search, anchor detail, and anchor provenance
+- `/v1/projects/:projectId/brain/rebuild`, current brain, brain versions, and current graph
 - `/v1/projects/:projectId/communications/import`, timeline, threads, messages, message classification, insights, and communication review
-- `/v1/projects/:projectId/change-proposals/:proposalId/accept`
-- `/v1/projects/:projectId/socrates/sessions` and Socrates SSE stream
-- `/v1/projects/:projectId/dashboard` and `/v1/dashboard/general`
+- change proposal list/detail and `/v1/projects/:projectId/change-proposals/:proposalId/accept`
+- `/v1/projects/:projectId/socrates/sessions`, context patch, suggestions, SSE stream, and message history
+- `/v1/projects/:projectId/dashboard`, dashboard refresh, team summary, and `/v1/dashboard/general`
 - manager client-share creation plus tokenized `/v1/client/:token/*` safe projections
 
-`smoke:backend:mock` validates route-shape coverage only; it does not prove API/DB integration.
+`smoke:backend:mock` validates route-shape coverage only; it does not prove API/DB integration. HTTP smoke fails on missing IDs/statuses, malformed Socrates completion payloads, missing citations/open targets when AI is expected, Product Brain versioning failure after acceptance, or client-safe internal field leakage.
 ## 1. Purpose
 
 This document defines the **backend API contract** for the current Orchestra product.

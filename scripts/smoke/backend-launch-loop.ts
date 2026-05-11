@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 type SmokeMode = "http" | "mock";
 type SmokeStatus = "passed" | "failed" | "degraded";
+type PathSegment = string | number;
 
 interface SmokeConfig {
   mode: SmokeMode;
@@ -124,35 +125,48 @@ export const ROUTE_PLAN = [
   "GET /v1/projects",
   "GET /v1/projects/:projectId",
   "POST /v1/projects/:projectId/members",
+  "PATCH /v1/projects/:projectId/members/:memberId",
   "GET /v1/projects/:projectId/members",
   "POST /v1/projects/:projectId/documents/upload",
+  "GET /v1/projects/:projectId/documents",
   "GET /v1/projects/:projectId/documents/:documentId",
   "POST /v1/projects/:projectId/brain/rebuild",
   "GET /v1/projects/:projectId/brain/current",
+  "GET /v1/projects/:projectId/brain/versions",
   "GET /v1/projects/:projectId/brain/graph/current",
   "GET /v1/projects/:projectId/documents/:documentId/view",
   "GET /v1/projects/:projectId/documents/:documentId/search",
+  "GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId",
   "GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance",
   "POST /v1/projects/:projectId/communications/import",
   "GET /v1/projects/:projectId/communications/timeline",
+  "GET /v1/projects/:projectId/threads",
   "GET /v1/projects/:projectId/threads/:threadId",
   "GET /v1/projects/:projectId/messages/:messageId",
   "POST /v1/projects/:projectId/messages/:messageId/classify",
   "GET /v1/projects/:projectId/message-insights",
   "GET /v1/projects/:projectId/communication-review",
   "POST /v1/projects/:projectId/message-insights/:insightId/create-proposal",
+  "GET /v1/projects/:projectId/change-proposals",
   "GET /v1/projects/:projectId/change-proposals/:proposalId",
   "POST /v1/projects/:projectId/change-proposals/:proposalId/accept",
   "POST /v1/projects/:projectId/socrates/sessions",
+  "PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context",
+  "GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions",
   "POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream",
+  "GET /v1/projects/:projectId/socrates/sessions/:sessionId/messages",
   "GET /v1/projects/:projectId/dashboard",
+  "POST /v1/projects/:projectId/dashboard/refresh",
+  "GET /v1/projects/:projectId/team-summary",
   "GET /v1/dashboard/general",
   "POST /v1/projects/:projectId/client-shares",
   "GET /v1/client/:token/bootstrap",
   "GET /v1/client/:token/project-summary",
   "GET /v1/client/:token/brain",
   "GET /v1/client/:token/documents",
-  "GET /v1/projects/:projectId/connectors"
+  "GET /v1/projects/:projectId/connectors",
+  "GET /v1/projects/:projectId/change-proposals/:proposalId",
+  "GET /v1/projects/:projectId/ops-summary"
 ] as const;
 
 export function parseArgs(argv: string[]): SmokeArgs {
@@ -480,6 +494,164 @@ function dataOf(response: HttpResponse): unknown {
   return response.body;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function formatPath(pathSegments: PathSegment[]) {
+  return pathSegments.map((segment) => (typeof segment === "number" ? `[${segment}]` : `.${segment}`)).join("").replace(/^\./, "");
+}
+
+export function getPath(value: unknown, pathSegments: PathSegment[]): unknown {
+  let current = value;
+  for (const segment of pathSegments) {
+    if (typeof segment === "number") {
+      if (!Array.isArray(current)) return undefined;
+      current = current[segment];
+      continue;
+    }
+    if (!isRecord(current)) return undefined;
+    current = current[segment];
+  }
+  return current;
+}
+
+export function requireRecordPath(value: unknown, pathSegments: PathSegment[], label: string): Record<string, unknown> {
+  const found = getPath(value, pathSegments);
+  if (!isRecord(found)) {
+    throw new SmokeFailure(`${label} missing object at ${formatPath(pathSegments) || "<root>"}`, value);
+  }
+  return found;
+}
+
+export function requireArrayPath(value: unknown, pathSegments: PathSegment[], label: string): unknown[] {
+  const found = getPath(value, pathSegments);
+  if (!Array.isArray(found)) {
+    throw new SmokeFailure(`${label} missing array at ${formatPath(pathSegments) || "<root>"}`, value);
+  }
+  return found;
+}
+
+export function requireStringPath(value: unknown, pathSegments: PathSegment[], label: string): string {
+  const found = getPath(value, pathSegments);
+  if (typeof found !== "string" || found.length === 0) {
+    throw new SmokeFailure(`${label} missing string at ${formatPath(pathSegments)}`, value);
+  }
+  return found;
+}
+
+export function optionalStringPath(value: unknown, pathSegments: PathSegment[]): string | null {
+  const found = getPath(value, pathSegments);
+  return typeof found === "string" && found.length > 0 ? found : null;
+}
+
+export function requireNumberPath(value: unknown, pathSegments: PathSegment[], label: string): number {
+  const found = getPath(value, pathSegments);
+  if (typeof found === "number" && Number.isFinite(found)) return found;
+  if (typeof found === "string" && Number.isFinite(Number(found))) return Number(found);
+  throw new SmokeFailure(`${label} missing number at ${formatPath(pathSegments)}`, value);
+}
+
+export function requireAllowedStatus(
+  value: unknown,
+  pathSegments: PathSegment[],
+  allowed: readonly string[],
+  label: string
+): string {
+  const status = requireStringPath(value, pathSegments, label);
+  if (!allowed.includes(status)) {
+    throw new SmokeFailure(`${label} status ${status} was not one of ${allowed.join(", ")}`, value);
+  }
+  return status;
+}
+
+export function requireNonEmptyArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new SmokeFailure(`${label} expected a non-empty array`, value);
+  }
+  return value;
+}
+
+export function requireSocratesDonePayload(events: Array<{ event: string; data: unknown }>, label: string) {
+  const done = events.find((event) => event.event === "done");
+  if (!done) {
+    throw new SmokeFailure(`${label} missing done SSE event`, events);
+  }
+  const payload = done.data;
+  if (!isRecord(payload)) {
+    throw new SmokeFailure(`${label} done event did not contain an object payload`, done);
+  }
+  const answer = requireStringPath(payload, ["answer_md"], `${label} answer`);
+  if (answer.trim().length < 10) {
+    throw new SmokeFailure(`${label} answer was too short to prove Socrates responded`, payload);
+  }
+  const citations = requireArrayPath(payload, ["citations"], `${label} citations`);
+  const openTargets = requireArrayPath(payload, ["open_targets"], `${label} open targets`);
+  if (citations.length === 0) {
+    throw new SmokeFailure(`${label} did not return citations`, payload);
+  }
+  if (openTargets.length === 0) {
+    throw new SmokeFailure(`${label} did not return open targets`, payload);
+  }
+  for (const [index, citation] of citations.entries()) {
+    requireStringPath(citation, ["type"], `${label} citation ${index}`);
+    requireStringPath(citation, ["refId"], `${label} citation ${index}`);
+  }
+  for (const [index, target] of openTargets.entries()) {
+    requireStringPath(target, ["targetType"], `${label} open target ${index}`);
+    requireRecordPath(target, ["targetRef"], `${label} open target ${index}`);
+  }
+  return payload;
+}
+
+const FORBIDDEN_CLIENT_RESPONSE_KEYS = new Set([
+  "bodyText",
+  "bodyHtml",
+  "providerMessageId",
+  "providerThreadId",
+  "providerPermalink",
+  "credentialsRef",
+  "rawMetadata",
+  "connectorId",
+  "syncRunId",
+  "messageId",
+  "threadId",
+  "proposalId",
+  "sourceMessageIds",
+  "sourceThreadIds",
+  "communicationMessageIds"
+]);
+
+export function collectForbiddenClientFields(value: unknown, pathPrefix = "$"): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => collectForbiddenClientFields(item, `${pathPrefix}[${index}]`));
+  }
+  if (!isRecord(value)) return [];
+  const findings: string[] = [];
+  for (const [key, nested] of Object.entries(value)) {
+    const currentPath = `${pathPrefix}.${key}`;
+    if (FORBIDDEN_CLIENT_RESPONSE_KEYS.has(key)) {
+      findings.push(currentPath);
+    }
+    findings.push(...collectForbiddenClientFields(nested, currentPath));
+  }
+  return findings;
+}
+
+export function assertNoForbiddenClientFields(value: unknown, label: string) {
+  const findings = collectForbiddenClientFields(value);
+  if (findings.length > 0) {
+    throw new SmokeFailure(`${label} leaked internal fields: ${findings.join(", ")}`, value);
+  }
+}
+
+function sectionHasAcceptedOverlay(section: unknown): boolean {
+  if (!isRecord(section)) return false;
+  const changeMarkers = Array.isArray(section.changeMarkers) ? section.changeMarkers : [];
+  const summaries = Array.isArray(section.currentTruthSummary) ? section.currentTruthSummary : [];
+  return section.hasCurrentTruthOverlay === true || changeMarkers.length > 0 || summaries.length > 0;
+}
+
 function firstStringAtKeys(value: unknown, keys: string[]): string | null {
   if (!value || typeof value !== "object") return null;
   if (Array.isArray(value)) {
@@ -621,6 +793,7 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
   let devToken = "";
   let clientToken = "";
   let projectId = "";
+  let devMemberId = "";
   let documentId = "";
   let brainVersionBefore = 0;
   let messageId = "";
@@ -641,10 +814,11 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       orgName: config.orgName
     });
     const data = dataOf(response);
-    managerToken = firstStringAtKeys(data, ["accessToken"]) ?? "";
+    managerToken = requireStringPath(data, ["accessToken"], "manager login");
     runner.assert(step, managerToken, "manager accessToken returned");
     runner.assert(step, !JSON.stringify(data).includes("passwordHash"), "auth payload does not include passwordHash");
-    await runner.request(step, "GET", "/v1/auth/me", undefined, { token: managerToken });
+    const me = await runner.request(step, "GET", "/v1/auth/me", undefined, { token: managerToken });
+    runner.assert(step, !JSON.stringify(dataOf(me)).includes("passwordHash"), "/me payload does not include passwordHash");
   });
 
   await runner.step("create and fetch project", async (step) => {
@@ -655,11 +829,12 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       { name: config.projectName, description: "Day 6 launch-loop smoke project" },
       { token: managerToken }
     );
-    projectId = firstStringAtKeys(dataOf(created), ["id"]) ?? "";
+    projectId = requireStringPath(dataOf(created), ["id"], "created project");
     runner.id("projectId", projectId);
     runner.assert(step, projectId, "projectId returned");
     await runner.request(step, "GET", "/v1/projects", undefined, { token: managerToken });
-    await runner.request(step, "GET", `/v1/projects/${projectId}`, undefined, { token: managerToken });
+    const fetched = await runner.request(step, "GET", `/v1/projects/${projectId}`, undefined, { token: managerToken });
+    runner.assert(step, requireStringPath(dataOf(fetched), ["id"], "fetched project") === projectId, "created project is fetchable by id");
   });
 
   await runner.step("add dev/client members and prove role denials", async (step) => {
@@ -676,7 +851,7 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
         email: config.devEmail
       });
     }
-    devToken = firstStringAtKeys(dataOf(devLogin), ["accessToken"]) ?? "";
+    devToken = requireStringPath(dataOf(devLogin), ["accessToken"], "dev login");
 
     const clientLogin = await runner.request(
       step,
@@ -691,15 +866,16 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
         email: config.clientEmail
       });
     }
-    clientToken = firstStringAtKeys(dataOf(clientLogin), ["accessToken"]) ?? "";
+    clientToken = requireStringPath(dataOf(clientLogin), ["accessToken"], "client login");
 
-    await runner.request(
+    const devMember = await runner.request(
       step,
       "POST",
       `/v1/projects/${projectId}/members`,
       { email: config.devEmail, projectRole: "dev", roleInProject: "Developer", allocationPercent: 50, weeklyCapacityHours: 20 },
       { token: managerToken }
     );
+    devMemberId = requireStringPath(dataOf(devMember), ["id"], "dev member");
     await runner.request(
       step,
       "POST",
@@ -707,7 +883,21 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       { email: config.clientEmail, projectRole: "client", roleInProject: "Client reviewer" },
       { token: managerToken }
     );
-    await runner.request(step, "GET", `/v1/projects/${projectId}/members`, undefined, { token: managerToken });
+    const members = await runner.request(step, "GET", `/v1/projects/${projectId}/members`, undefined, { token: managerToken });
+    const memberItems = requireArrayPath(dataOf(members), [], "project members");
+    runner.assert(
+      step,
+      memberItems.some((item) => optionalStringPath(item, ["user", "email"]) === config.devEmail) &&
+        memberItems.some((item) => optionalStringPath(item, ["user", "email"]) === config.clientEmail),
+      "dev and client members are present"
+    );
+    await runner.request(
+      step,
+      "PATCH",
+      `/v1/projects/${projectId}/members/${devMemberId}`,
+      { allocationPercent: 60 },
+      { token: managerToken }
+    );
     await runner.request(
       step,
       "POST",
@@ -721,6 +911,13 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       `/v1/projects/${projectId}/members`,
       { email: config.clientEmail, projectRole: "client" },
       { token: clientToken, expectStatuses: [403] }
+    );
+    await runner.request(
+      step,
+      "PATCH",
+      `/v1/projects/${projectId}/members/${devMemberId}`,
+      { allocationPercent: 70 },
+      { token: devToken, expectStatuses: [403] }
     );
   });
 
@@ -738,17 +935,23 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       },
       { token: managerToken }
     );
-    documentId = firstStringAtKeys(dataOf(uploaded), ["documentId", "id"]) ?? "";
+    documentId = requireStringPath(dataOf(uploaded), ["documentId"], "document upload");
     runner.id("documentId", documentId);
     runner.assert(step, documentId, "documentId returned");
+    const documents = await runner.request(step, "GET", `/v1/projects/${projectId}/documents`, undefined, { token: managerToken });
+    runner.assert(
+      step,
+      requireArrayPath(dataOf(documents), [], "document list").some((item) => optionalStringPath(item, ["id"]) === documentId),
+      "document list includes uploaded fixture"
+    );
     const doc = await runner.poll(
       "document parse/index",
       async () => runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}`, undefined, { token: managerToken }),
-      (response) => ["ready", "partial", "failed"].includes(JSON.stringify(dataOf(response)).match(/"status":"([^"]+)"/)?.[1] ?? "")
+      (response) => ["ready", "partial", "failed"].includes(optionalStringPath(dataOf(response), ["parseStatus"]) ?? "")
     );
-    const serialized = JSON.stringify(dataOf(doc));
-    if (serialized.includes('"status":"failed"')) throw new SmokeFailure("document processing failed", dataOf(doc));
-    if (!serialized.includes('"status":"ready"') && !serialized.includes('"status":"partial"')) {
+    const parseStatus = optionalStringPath(dataOf(doc), ["parseStatus"]);
+    if (parseStatus === "failed") throw new SmokeFailure("document processing failed", dataOf(doc));
+    if (parseStatus !== "ready" && parseStatus !== "partial") {
       if (config.expectWorker) throw new SmokeFailure("document processing did not reach ready/partial with SMOKE_EXPECT_WORKER=true", dataOf(doc));
       runner.degrade(step, "document processing did not complete; SMOKE_EXPECT_WORKER=false");
     }
@@ -759,41 +962,55 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     const current = await runner.poll(
       "Product Brain current artifact",
       async () => runner.request(step, "GET", `/v1/projects/${projectId}/brain/current`, undefined, { token: managerToken }),
-      (response) => typeof firstStringAtKeys(dataOf(response), ["artifactId"]) === "string"
+      (response) => typeof optionalStringPath(dataOf(response), ["currentBrain", "artifactId"]) === "string"
     );
-    brainVersionBefore = firstNumberAtKeys(dataOf(current), ["versionNumber"]) ?? 0;
+    brainVersionBefore = requireNumberPath(dataOf(current), ["currentBrain", "versionNumber"], "current Product Brain");
     runner.assert(step, brainVersionBefore > 0, "current Product Brain version exists");
-    await runner.request(step, "GET", `/v1/projects/${projectId}/brain/graph/current`, undefined, { token: managerToken });
+    const versions = await runner.request(step, "GET", `/v1/projects/${projectId}/brain/versions`, undefined, { token: managerToken });
+    runner.assert(step, requireArrayPath(dataOf(versions), [], "brain versions").length > 0, "brain versions includes at least one version");
+    const graph = await runner.request(step, "GET", `/v1/projects/${projectId}/brain/graph/current`, undefined, { token: managerToken });
+    requireRecordPath(dataOf(graph), ["graph"], "current brain graph");
   });
 
   await runner.step("open viewer/search/provenance", async (step) => {
     const view = await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/view`, undefined, { token: managerToken });
-    anchorId = firstStringAtKeys(dataOf(view), ["anchorId"]) ?? "";
-    await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/search?q=reporting`, undefined, { token: managerToken });
-    if (anchorId) {
-      await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/anchors/${encodeURIComponent(anchorId)}/provenance`, undefined, {
-        token: managerToken
-      });
-    } else {
-      runner.degrade(step, "viewer returned no anchorId; anchor provenance check skipped");
-    }
+    const sections = requireNonEmptyArray(getPath(dataOf(view), ["sections"]), "viewer sections");
+    anchorId = requireStringPath(sections[0], ["anchorId"], "first viewer section");
+    runner.assert(step, requireStringPath(sections[0], ["text"], "first viewer section").includes("Reporting"), "viewer preserves original section text");
+    const search = await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/search?q=reporting`, undefined, { token: managerToken });
+    runner.assert(step, requireArrayPath(dataOf(search), [], "document search results").length > 0, "document search returns reporting result");
+    await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/anchors/${encodeURIComponent(anchorId)}`, undefined, {
+      token: managerToken
+    });
+    await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/anchors/${encodeURIComponent(anchorId)}/provenance`, undefined, {
+      token: managerToken
+    });
   });
 
   await runner.step("manual import communication evidence", async (step) => {
-    await runner.request(step, "POST", `/v1/projects/${projectId}/communications/import`, fixtures.manualImport, { token: managerToken });
+    const imported = await runner.request(step, "POST", `/v1/projects/${projectId}/communications/import`, fixtures.manualImport, { token: managerToken });
+    threadId = requireStringPath(dataOf(imported), ["threadId"], "manual import");
     const timeline = await runner.request(step, "GET", `/v1/projects/${projectId}/communications/timeline`, undefined, { token: managerToken });
-    threadId = firstStringAtKeys(dataOf(timeline), ["threadId", "id"]) ?? "";
-    runner.assert(step, threadId, "threadId found after import");
+    runner.assert(
+      step,
+      requireArrayPath(dataOf(timeline), [], "communication timeline").some((item) => optionalStringPath(item, ["id"]) === threadId),
+      "timeline includes imported thread"
+    );
+    const threadList = await runner.request(step, "GET", `/v1/projects/${projectId}/threads`, undefined, { token: managerToken });
+    runner.assert(
+      step,
+      requireArrayPath(dataOf(threadList), [], "thread list").some((item) => optionalStringPath(item, ["id"]) === threadId),
+      "thread list includes imported thread"
+    );
     const thread = await runner.request(step, "GET", `/v1/projects/${projectId}/threads/${threadId}`, undefined, { token: managerToken });
-    messageId = firstStringAtKeys(dataOf(thread), ["messageId", "id"]) ?? "";
-    if (!messageId) {
-      const messages = firstArray(dataOf(thread), "messages");
-      messageId = firstStringAtKeys(messages[0], ["id"]) ?? "";
-    }
+    const messages = requireNonEmptyArray(getPath(dataOf(thread), ["messages"]), "imported thread messages");
+    messageId = requireStringPath(messages[0], ["id"], "imported thread message");
     runner.id("threadId", threadId);
     runner.id("messageId", messageId);
     runner.assert(step, messageId, "messageId found after import");
-    await runner.request(step, "GET", `/v1/projects/${projectId}/messages/${messageId}`, undefined, { token: managerToken });
+    const message = await runner.request(step, "GET", `/v1/projects/${projectId}/messages/${messageId}`, undefined, { token: managerToken });
+    runner.assert(step, requireStringPath(dataOf(message), ["bodyText"], "message detail").includes("weekly manager reporting"), "message detail preserves imported body");
+    runner.assert(step, requireStringPath(dataOf(message), ["threadId"], "message detail") === threadId, "message detail is linked to imported thread");
   });
 
   await runner.step("classify message and create proposal", async (step) => {
@@ -811,22 +1028,38 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     const insights = await runner.request(step, "GET", `/v1/projects/${projectId}/message-insights?messageId=${messageId}`, undefined, {
       token: managerToken
     });
-    insightId = firstStringAtKeys(dataOf(insights), ["insightId", "id"]) ?? "";
-    if (!insightId) {
+    const insightItems = Array.isArray(dataOf(insights)) ? (dataOf(insights) as unknown[]) : [];
+    const matchingInsight = insightItems.find((item) => optionalStringPath(item, ["messageId"]) === messageId) ?? insightItems[0];
+    if (!matchingInsight) {
       if (config.expectAi) throw new SmokeFailure("message insight missing after classification", dataOf(insights));
       runner.degrade(step, "message insight missing; SMOKE_EXPECT_AI=false");
       return;
     }
+    insightId = requireStringPath(matchingInsight, ["id"], "message insight");
+    requireStringPath(matchingInsight, ["insightType"], "message insight");
+    requireNumberPath(matchingInsight, ["confidence"], "message insight");
     runner.id("insightId", insightId);
-    await runner.request(step, "GET", `/v1/projects/${projectId}/communication-review`, undefined, { token: managerToken });
+    const review = await runner.request(step, "GET", `/v1/projects/${projectId}/communication-review`, undefined, { token: managerToken });
+    requireArrayPath(dataOf(review), ["pendingInsights"], "communication review");
     const proposal = await runner.request(step, "POST", `/v1/projects/${projectId}/message-insights/${insightId}/create-proposal`, undefined, {
       token: managerToken
     });
-    proposalId = firstStringAtKeys(dataOf(proposal), ["proposalId", "id"]) ?? "";
+    proposalId = requireStringPath(dataOf(proposal), ["proposalId"], "created proposal");
     runner.id("proposalId", proposalId);
     runner.assert(step, proposalId, "proposalId created from insight");
+    const proposals = await runner.request(step, "GET", `/v1/projects/${projectId}/change-proposals`, undefined, { token: managerToken });
+    runner.assert(
+      step,
+      requireArrayPath(dataOf(proposals), [], "change proposal list").some((item) => optionalStringPath(item, ["id"]) === proposalId),
+      "change proposal list includes created proposal"
+    );
     const detail = await runner.request(step, "GET", `/v1/projects/${projectId}/change-proposals/${proposalId}`, undefined, { token: managerToken });
-    runner.assert(step, !JSON.stringify(dataOf(detail)).includes('"status":"accepted"'), "proposal is not accepted automatically");
+    requireAllowedStatus(dataOf(detail), ["status"], ["needs_review", "detected"], "created proposal");
+    const links = requireArrayPath(dataOf(detail), ["links"], "created proposal links");
+    runner.assert(step, links.some((link) => optionalStringPath(link, ["linkType"]) === "message"), "proposal preserves source message link");
+    runner.assert(step, links.some((link) => optionalStringPath(link, ["linkType"]) === "thread"), "proposal preserves source thread link");
+    runner.assert(step, links.some((link) => optionalStringPath(link, ["linkType"]) === "document_section"), "proposal preserves affected section link");
+    runner.assert(step, links.some((link) => optionalStringPath(link, ["linkType"]) === "brain_node"), "proposal preserves affected brain node link");
   });
 
   await runner.step("accept proposal and verify new truth version", async (step) => {
@@ -838,21 +1071,37 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     const accepted = await runner.request(step, "POST", `/v1/projects/${projectId}/change-proposals/${proposalId}/accept`, undefined, {
       token: managerToken
     });
-    runner.assert(step, JSON.stringify(dataOf(accepted)).includes("accepted"), "proposal acceptance returned accepted status");
+    requireAllowedStatus(dataOf(accepted), ["status"], ["accepted"], "accepted proposal");
+    requireStringPath(dataOf(accepted), ["acceptedBy"], "accepted proposal");
     const current = await runner.poll(
       "Product Brain version after acceptance",
       async () => runner.request(step, "GET", `/v1/projects/${projectId}/brain/current`, undefined, { token: managerToken }),
-      (response) => (firstNumberAtKeys(dataOf(response), ["versionNumber"]) ?? 0) > brainVersionBefore
+      (response) => {
+        try {
+          return requireNumberPath(dataOf(response), ["currentBrain", "versionNumber"], "Product Brain after acceptance") > brainVersionBefore;
+        } catch {
+          return false;
+        }
+      }
     );
-    const afterVersion = firstNumberAtKeys(dataOf(current), ["versionNumber"]) ?? 0;
+    const afterVersion = requireNumberPath(dataOf(current), ["currentBrain", "versionNumber"], "Product Brain after acceptance");
     runner.id("brainVersionAfter", String(afterVersion));
     runner.assert(step, afterVersion > brainVersionBefore, "accepted proposal created newer Product Brain version");
+    const acceptedDetail = await runner.request(step, "GET", `/v1/projects/${projectId}/change-proposals/${proposalId}`, undefined, {
+      token: managerToken
+    });
+    requireStringPath(dataOf(acceptedDetail), ["acceptedBrainVersionId"], "accepted proposal after apply job");
   });
 
   await runner.step("viewer overlay after accepted change", async (step) => {
     const view = await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/view`, undefined, { token: managerToken });
-    const serialized = JSON.stringify(dataOf(view)).toLowerCase();
-    runner.assert(step, serialized.includes("accepted") || serialized.includes("currenttruth") || serialized.includes("change"), "viewer contains accepted change marker or current-truth overlay");
+    const sections = requireNonEmptyArray(getPath(dataOf(view), ["sections"]), "viewer sections after acceptance");
+    runner.assert(step, sections.some(sectionHasAcceptedOverlay), "viewer contains accepted change marker or current-truth overlay");
+    runner.assert(
+      step,
+      sections.some((section) => optionalStringPath(section, ["text"])?.includes("Reporting Requirement")),
+      "viewer still exposes original source section text"
+    );
     if (anchorId) {
       await runner.request(step, "GET", `/v1/projects/${projectId}/documents/${documentId}/anchors/${encodeURIComponent(anchorId)}/provenance`, undefined, {
         token: managerToken
@@ -868,8 +1117,18 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       { pageContext: "brain_overview" },
       { token: managerToken }
     );
-    const sessionId = firstStringAtKeys(dataOf(session), ["id", "sessionId"]) ?? "";
+    const sessionId = requireStringPath(dataOf(session), ["id"], "Socrates session");
     runner.assert(step, sessionId, "Socrates session created");
+    await runner.request(
+      step,
+      "PATCH",
+      `/v1/projects/${projectId}/socrates/sessions/${sessionId}/context`,
+      { pageContext: "doc_viewer", selectedRefType: "document", selectedRefId: documentId },
+      { token: managerToken }
+    );
+    await runner.request(step, "GET", `/v1/projects/${projectId}/socrates/sessions/${sessionId}/suggestions`, undefined, {
+      token: managerToken
+    });
     for (const content of [
       "What is the current reporting requirement for managers?",
       "Where did the reporting requirement originally come from and what changed it?"
@@ -887,19 +1146,38 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       }
       const events = parseSse(streamed.text);
       runner.assert(step, events.some((event) => event.event === "message_created"), "SSE includes message_created");
-      runner.assert(step, events.some((event) => event.event === "done"), "SSE includes done");
-      runner.assert(step, streamed.text.includes("citation") || streamed.text.includes("open"), "Socrates SSE includes citation/open-target data");
+      try {
+        requireSocratesDonePayload(events, `Socrates answer for "${content}"`);
+      } catch (error) {
+        if (config.expectAi) throw error;
+        runner.degrade(step, `Socrates answer was not fully grounded; SMOKE_EXPECT_AI=false (${error instanceof Error ? error.message : String(error)})`);
+      }
     }
+    const history = await runner.request(step, "GET", `/v1/projects/${projectId}/socrates/sessions/${sessionId}/messages`, undefined, {
+      token: managerToken
+    });
+    runner.assert(step, requireArrayPath(dataOf(history), [], "Socrates message history").length >= 2, "Socrates history stores exchanged messages");
   });
 
   await runner.step("dashboard proof", async (step) => {
+    await runner.request(step, "POST", `/v1/projects/${projectId}/dashboard/refresh`, undefined, {
+      token: managerToken
+    });
     const projectDashboard = await runner.request(step, "GET", `/v1/projects/${projectId}/dashboard?forceRefresh=true`, undefined, {
       token: managerToken
     });
-    const serialized = JSON.stringify(dataOf(projectDashboard)).toLowerCase();
-    runner.assert(step, serialized.includes("communication"), "project dashboard includes communication summary");
-    runner.assert(step, serialized.includes("brain"), "project dashboard includes brain freshness");
-    await runner.request(step, "GET", "/v1/dashboard/general?forceRefresh=true", undefined, { token: managerToken });
+    const dashboardPayload = requireRecordPath(dataOf(projectDashboard), ["data"], "project dashboard payload");
+    requireStringPath(dashboardPayload, ["computedAt"], "project dashboard");
+    requireRecordPath(dashboardPayload, ["documents"], "project dashboard documents");
+    requireRecordPath(dashboardPayload, ["brain"], "project dashboard brain");
+    requireRecordPath(dashboardPayload, ["changes"], "project dashboard changes");
+    requireRecordPath(dashboardPayload, ["communication"], "project dashboard communication");
+    const teamSummary = await runner.request(step, "GET", `/v1/projects/${projectId}/team-summary`, undefined, { token: managerToken });
+    requireRecordPath(dataOf(teamSummary), ["members"], "team summary");
+    const general = await runner.request(step, "GET", "/v1/dashboard/general?forceRefresh=true", undefined, { token: managerToken });
+    const generalPayload = requireRecordPath(dataOf(general), ["data"], "general dashboard payload");
+    requireStringPath(generalPayload, ["computedAt"], "general dashboard");
+    requireRecordPath(generalPayload, ["summary", "communication"], "general dashboard communication summary");
   });
 
   await runner.step("client portal and internal leak checks", async (step) => {
@@ -915,12 +1193,28 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
         { token: managerToken, expectStatuses: [200, 400, 404, 500] }
       );
       if (share.ok) {
-        const rawToken = firstStringAtKeys(dataOf(share), ["token"]) ?? "";
+        const rawToken = requireStringPath(dataOf(share), ["token"], "client share");
         runner.assert(step, rawToken, "client share raw token returned once");
-        for (const pathSuffix of ["bootstrap", "project-summary", "brain", "documents"]) {
+        for (const pathSuffix of ["bootstrap", "project-summary", "brain", "brain/graph", "documents"]) {
           const clientView = await runner.request(step, "GET", `/v1/client/${encodeURIComponent(rawToken)}/${pathSuffix}`);
-          const serialized = JSON.stringify(dataOf(clientView)).toLowerCase();
-          runner.assert(step, !serialized.includes("providermessageid") && !serialized.includes("credentialsref"), `client ${pathSuffix} hides internal communication metadata`);
+          assertNoForbiddenClientFields(dataOf(clientView), `client ${pathSuffix}`);
+        }
+        const clientDocuments = await runner.request(step, "GET", `/v1/client/${encodeURIComponent(rawToken)}/documents`);
+        const clientDocumentItems = requireArrayPath(dataOf(clientDocuments), [], "client documents");
+        if (clientDocumentItems.length > 0) {
+          const clientDocumentId = requireStringPath(clientDocumentItems[0], ["id"], "client document");
+          const clientDocumentView = await runner.request(
+            step,
+            "GET",
+            `/v1/client/${encodeURIComponent(rawToken)}/documents/${clientDocumentId}/view`
+          );
+          assertNoForbiddenClientFields(dataOf(clientDocumentView), "client document view");
+          const clientSearch = await runner.request(
+            step,
+            "GET",
+            `/v1/client/${encodeURIComponent(rawToken)}/documents/${clientDocumentId}/search?q=reporting`
+          );
+          assertNoForbiddenClientFields(dataOf(clientSearch), "client document search");
         }
       } else {
         runner.degrade(step, "client portal share creation unavailable; authenticated client route denial checks still ran");
@@ -930,9 +1224,13 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       `/v1/projects/${projectId}/connectors`,
       `/v1/projects/${projectId}/communications/timeline`,
       `/v1/projects/${projectId}/messages/${messageId}`,
-      `/v1/projects/${projectId}/communication-review`
+      `/v1/projects/${projectId}/communication-review`,
+      `/v1/projects/${projectId}/change-proposals/${proposalId}`,
+      `/v1/projects/${projectId}/change-proposals/${proposalId}/accept`,
+      `/v1/projects/${projectId}/ops-summary`
     ]) {
-      await runner.request(step, "GET", internalPath, undefined, { token: clientToken, expectStatuses: [403, 404] });
+      const method = internalPath.endsWith("/accept") ? "POST" : "GET";
+      await runner.request(step, method, internalPath, undefined, { token: clientToken, expectStatuses: [403, 404] });
     }
   });
 

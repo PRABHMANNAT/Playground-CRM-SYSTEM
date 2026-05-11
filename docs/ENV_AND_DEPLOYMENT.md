@@ -25,6 +25,8 @@ Day 6 smoke variables:
 Defaults are documented in `.env.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
+
+The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
 ## 1. Purpose
 
 This document defines the **runtime, environment, and deployment model** for the current Orchestra backend.

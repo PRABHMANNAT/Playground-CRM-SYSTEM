@@ -19,6 +19,8 @@ npm run smoke:backend:http
 ```
 
 `smoke:backend:http` must be run after DB/worker/storage/AI setup. It writes redacted JSON and Markdown reports under `artifacts/smoke/`. Mock and dry-run modes are diagnostics only and must not be treated as launch proof.
+
+HTTP smoke assertions are semantic, not status-code-only: the run must prove parsed document readiness, accepted Product Brain version increments, grounded Socrates `done` payloads with citations/open targets, dashboard freshness/pressure fields, and server-side client/internal leak denial. A degraded smoke report should be investigated before frontend integration or pilot smoke.
 ## Purpose
 
 Orchestra now ships with a deterministic automated evaluation harness for two critical AI subsystems:

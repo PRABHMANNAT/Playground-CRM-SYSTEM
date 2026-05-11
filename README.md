@@ -12,6 +12,8 @@ npm run smoke:backend:http
 
 `smoke:backend:http` is the only mode that proves the real API/DB/worker/AI integration. It requires a running API at `SMOKE_BASE_URL`, migrated DB, seeded same-org smoke users, Redis/BullMQ worker when `SMOKE_EXPECT_WORKER=true`, object storage, pgvector indexes, and AI credentials when `SMOKE_EXPECT_AI=true`. `smoke:backend:mock` and `smoke:backend:dry-run` are diagnostic only and write redacted reports under `artifacts/smoke/`.
 
+HTTP mode now fails on missing required route fields, failed parse/index, missing Product Brain version increments after proposal acceptance, malformed Socrates SSE completion, missing citations/open targets when AI is expected, or client-safe responses that expose internal communication/proposal/provider fields. A degraded mock or `SMOKE_EXPECT_AI=false` run is not launch proof.
+
 See `scripts/smoke/README.md` and `DB_HANDOFF.md`.
 Orchestra is a **PRD-aware, AI-centric product brain and communication system** for client-facing software teams.
 

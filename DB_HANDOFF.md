@@ -51,6 +51,76 @@ npm run smoke:backend:http
 - Worker startup proof and at least one completed `job_runs` row.
 - Smoke JSON and Markdown reports from `artifacts/smoke/`.
 
+## Proof SQL
+
+Run these against the target database and attach output to the DB handoff.
+
+```sql
+-- pgvector must be installed before vector search smoke can be trusted.
+select extname from pg_extension where extname = 'vector';
+
+-- Prisma migration state must show the current migration chain applied.
+select migration_name, finished_at, rolled_back_at
+from "_prisma_migrations"
+order by finished_at desc nulls last
+limit 10;
+
+-- Seed proof: same-org smoke users and at least one project/membership set.
+select o.name as org_name, count(u.id) as user_count
+from organizations o
+join users u on u.org_id = o.id
+where u.email in ('manager@orchestra.local', 'dev@orchestra.local', 'client@orchestra.local')
+group by o.name;
+
+select p.name as project_name, count(pm.id) as member_count
+from projects p
+join project_members pm on pm.project_id = p.id
+where p.name in ('Sample Product')
+group by p.name;
+
+-- Vector and lexical index proof for source evidence.
+select tablename, indexname, indexdef
+from pg_indexes
+where tablename in ('document_chunks', 'communication_message_chunks')
+order by tablename, indexname;
+
+-- Operational index proof for launch-loop reliability.
+select tablename, indexname, indexdef
+from pg_indexes
+where tablename in (
+  'communication_connectors',
+  'communication_sync_runs',
+  'provider_webhook_events',
+  'dashboard_snapshots',
+  'job_runs',
+  'audit_events',
+  'project_client_shares',
+  'project_events',
+  'project_event_series',
+  'project_deadlines',
+  'project_financial_summaries',
+  'project_subscriptions',
+  'project_calendar_connections',
+  'project_calendar_sync_runs',
+  'project_cost_entries'
+)
+order by tablename, indexname;
+
+-- Post-seed smoke tables should be non-empty after a successful HTTP smoke.
+select 'documents' as table_name, count(*) from documents
+union all select 'document_versions', count(*) from document_versions
+union all select 'document_sections', count(*) from document_sections
+union all select 'artifact_versions', count(*) from artifact_versions
+union all select 'communication_threads', count(*) from communication_threads
+union all select 'communication_messages', count(*) from communication_messages
+union all select 'spec_change_proposals', count(*) from spec_change_proposals
+union all select 'dashboard_snapshots', count(*) from dashboard_snapshots
+union all select 'job_runs', count(*) from job_runs
+union all select 'audit_events', count(*) from audit_events;
+```
+
+Backup/restore proof can use the provider-native backup tooling, but the DB owner must document the exact backup identifier, restore target, restore timestamp, and the API `/health` plus `npm run smoke:backend:http` result after restore.
+
 ## Smoke Environment
 
 Defaults match the seeded local users.
@@ -69,3 +139,5 @@ npm run smoke:backend:http
 ```
 
 If AI provider credentials are not configured, set `SMOKE_EXPECT_AI=false`; the run may be degraded but must not be reported as full launch proof.
+
+HTTP smoke now fails on missing required IDs/statuses, failed document processing, missing Product Brain version increments, malformed Socrates `done` payloads, missing citations/open targets when AI is expected, and any client-safe response containing internal communication/proposal/provider fields.

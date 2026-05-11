@@ -4,13 +4,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   aggregateStatus,
+  assertNoForbiddenClientFields,
   buildConfig,
   buildDryRunText,
   buildMarkdownReport,
+  collectForbiddenClientFields,
   loadFixtures,
   parseArgs,
   parseBoolean,
   parseSse,
+  requireAllowedStatus,
+  requireSocratesDonePayload,
+  requireStringPath,
   redact,
   runSmoke,
   writeReport
@@ -74,6 +79,42 @@ describe("backend launch-loop smoke helpers", () => {
     expect(events[0]?.data).toEqual({ id: "message-1" });
   });
 
+  it("requires exact response paths instead of recursively accepting nested IDs", () => {
+    const response = { data: { nested: { id: "wrong-id" } } };
+
+    expect(() => requireStringPath(response, ["id"], "top-level id")).toThrow(/top-level id missing string/);
+    expect(requireStringPath(response, ["data", "nested", "id"], "nested id")).toBe("wrong-id");
+  });
+
+  it("rejects missing or accepted proposal status before acceptance", () => {
+    expect(requireAllowedStatus({ status: "needs_review" }, ["status"], ["needs_review", "detected"], "proposal")).toBe(
+      "needs_review"
+    );
+    expect(() => requireAllowedStatus({ status: "accepted" }, ["status"], ["needs_review", "detected"], "proposal")).toThrow(
+      /was not one of/
+    );
+    expect(() => requireAllowedStatus({}, ["status"], ["needs_review", "detected"], "proposal")).toThrow(/missing string/);
+  });
+
+  it("requires Socrates done payloads to include citations and open targets", () => {
+    const valid = parseSse(
+      'event: message_created\ndata: {"id":"message-1"}\n\nevent: done\ndata: {"answer_md":"Grounded answer text","citations":[{"type":"document_section","refId":"section-1"}],"open_targets":[{"targetType":"document_section","targetRef":{"documentId":"doc-1","anchorId":"a1"}}],"suggested_prompts":[]}\n\n'
+    );
+    const malformed = parseSse('event: done\ndata: {"answer_md":"short","citations":[],"open_targets":[]}\n\n');
+
+    expect(requireSocratesDonePayload(valid, "valid answer")).toHaveProperty("answer_md");
+    expect(() => requireSocratesDonePayload(malformed, "malformed answer")).toThrow(/too short|did not return citations/);
+  });
+
+  it("detects forbidden internal fields in client-safe responses", () => {
+    const safe = { documents: [{ id: "doc-1", title: "Shared PRD" }] };
+    const unsafe = { project: { source: { providerMessageId: "msg-provider-id" } } };
+
+    expect(collectForbiddenClientFields(safe)).toEqual([]);
+    expect(collectForbiddenClientFields(unsafe)).toEqual(["$.project.source.providerMessageId"]);
+    expect(() => assertNoForbiddenClientFields(unsafe, "client response")).toThrow(/leaked internal fields/);
+  });
+
   it("loads launch-loop fixtures and validates route plan size through dry-run text", async () => {
     const config = buildConfig({}, { mode: "mock", dryRun: true, json: false, verbose: false });
     const fixtures = await loadFixtures(config);
@@ -123,6 +164,22 @@ describe("backend launch-loop smoke helpers", () => {
       };
 
       expect(aggregateStatus(report.steps)).toBe("degraded");
+      expect(
+        aggregateStatus([
+          {
+            name: "critical degraded step",
+            status: "degraded",
+            startedAt: "2026-05-11T00:00:00.000Z",
+            finishedAt: "2026-05-11T00:00:01.000Z",
+            durationMs: 1000,
+            routes: [],
+            assertions: [],
+            createdIds: {},
+            degradedNotes: ["critical dependency missing"],
+            failures: []
+          }
+        ])
+      ).not.toBe("passed");
       expect(buildMarkdownReport(report)).toContain("Backend Launch-Loop Smoke Report");
       await writeReport(config, report);
       const json = await readFile(config.reportJsonPath, "utf8");

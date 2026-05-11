@@ -9,6 +9,7 @@ Day 6 backend proof is implemented through `scripts/smoke/backend-launch-loop.ts
 - Run `npm run smoke:backend:http` only after DB/Redis/storage/worker/AI setup is ready.
 - Full DB-owner checklist lives in `DB_HANDOFF.md`.
 - HTTP mode must not be reported as passed unless it actually completes against a real API.
+- HTTP mode now performs strict semantic checks for response envelopes, Product Brain version increments, Socrates citations/open targets, dashboard freshness/pressure fields, and server-side client leak safety.
 This file is the top-level pointer for the backend production sprint. The canonical Day 1 backend ownership and launch contract is:
 
 - `docs/BACKEND_LAUNCH_CONTRACT.md`

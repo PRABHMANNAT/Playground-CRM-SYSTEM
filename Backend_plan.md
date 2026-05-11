@@ -9,7 +9,7 @@ The backend now includes a launch-loop smoke runner:
 - Reports: `artifacts/smoke/backend-launch-loop-report.json` and `artifacts/smoke/backend-launch-loop-report.md`
 - DB handoff: `DB_HANDOFF.md`
 
-The HTTP smoke covers auth, project creation, membership role checks, document upload/parse, Product Brain rebuild, viewer/provenance, manual communication import, message classification, proposal creation/acceptance, Product Brain version proof, Socrates SSE, dashboard proof, and client/internal leak checks.
+The HTTP smoke covers auth, project creation, membership role checks, document upload/parse, Product Brain rebuild, viewer/provenance, manual communication import, message classification, proposal creation/acceptance, Product Brain version proof, Socrates SSE, dashboard proof, and client/internal leak checks. It fails on missing route fields, failed worker-required processing, Product Brain versioning failure, malformed Socrates citations/open targets, or client-safe internal field leakage.
 ## 1. Purpose
 
 This document is the **backend implementation blueprint** for the current Orchestra product.
