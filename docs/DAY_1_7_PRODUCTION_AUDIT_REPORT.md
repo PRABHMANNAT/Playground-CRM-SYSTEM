@@ -121,4 +121,6 @@ Code-level gate: **passed**.
 
 Environment gate: **blocked until DB/API/worker/storage/AI are ready and `npm run smoke:backend:http` passes**.
 
-Final commit and push status are recorded in the operator response after this report is committed and pushed.
+Final Day 1-Day 7 audit commit: `c43f06bdc38a8e3b0aabb7164b637f6fe9210074`.
+
+Push status: verified on 2026-05-11; local `HEAD` and `origin/main` both resolved to `c43f06bdc38a8e3b0aabb7164b637f6fe9210074`.

@@ -1321,7 +1321,7 @@ type ClientShareConfig = {
   showBrain: boolean           // default true
   showGraph: boolean           // default true
   showDocuments: boolean       // default true
-  enableSocrates: boolean      // default false — Socrates routes not yet registered
+  enableSocrates: boolean      // default false — client-safe Socrates routes not yet registered
   allowedDocumentIds: string[] | null  // null = all shared_with_client docs
   showAcceptedChangeSummaries: boolean // default true
   showCommunicationEvidence: boolean   // default false
