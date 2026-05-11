@@ -18,7 +18,11 @@
     "seed": "tsx prisma/seed.ts",
     "eval:socrates": "tsx scripts/run-socrates-evals.ts",
     "eval:messages": "tsx scripts/run-message-intelligence-evals.ts",
-    "eval:all": "tsx scripts/run-all-evals.ts"
+    "eval:all": "tsx scripts/run-all-evals.ts",
+    "smoke:backend": "tsx scripts/smoke/backend-launch-loop.ts",
+    "smoke:backend:http": "tsx scripts/smoke/backend-launch-loop.ts --mode=http",
+    "smoke:backend:mock": "tsx scripts/smoke/backend-launch-loop.ts --mode=mock",
+    "smoke:backend:dry-run": "tsx scripts/smoke/backend-launch-loop.ts --dry-run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

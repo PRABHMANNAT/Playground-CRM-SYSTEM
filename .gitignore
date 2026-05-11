@@ -10,3 +10,6 @@ Thumbs.db
 evals/outputs/*.json
 evals/outputs/*.md
 !evals/outputs/.gitkeep
+artifacts/smoke/*.json
+artifacts/smoke/*.md
+!artifacts/smoke/.gitkeep

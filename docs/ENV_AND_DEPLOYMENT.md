@@ -1,5 +1,30 @@
 # Orchestra Environment and Deployment
 
+## Backend launch-loop smoke environment
+
+Day 6 smoke variables:
+
+- `SMOKE_BASE_URL`
+- `SMOKE_ORG_NAME`
+- `SMOKE_MANAGER_EMAIL`
+- `SMOKE_MANAGER_PASSWORD`
+- `SMOKE_DEV_EMAIL`
+- `SMOKE_DEV_PASSWORD`
+- `SMOKE_CLIENT_EMAIL`
+- `SMOKE_CLIENT_PASSWORD`
+- `SMOKE_PROJECT_NAME`
+- `SMOKE_TIMEOUT_MS`
+- `SMOKE_POLL_INTERVAL_MS`
+- `SMOKE_KEEP_DATA`
+- `SMOKE_DOCUMENT_PATH`
+- `SMOKE_MANUAL_IMPORT_PATH`
+- `SMOKE_EXPECT_AI`
+- `SMOKE_EXPECT_WORKER`
+- `SMOKE_CLIENT_PORTAL`
+
+Defaults are documented in `.env.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
+
+Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
 ## 1. Purpose
 
 This document defines the **runtime, environment, and deployment model** for the current Orchestra backend.

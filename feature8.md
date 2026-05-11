@@ -1,5 +1,8 @@
 # Feature 8: Project Ops Automation + Integrations
 
+## Day 6 DB handoff coverage
+
+Feature 8 is included in the DB-owner handoff because staging must prove calendar/cost/recurrence tables and indexes before pilot smoke. Day 6 does not expand Feature 8 product scope; it records the required index and migration proofs in `DB_HANDOFF.md`.
 ## 1. Feature name and purpose
 
 Feature 8 is `Project Ops Automation + Integrations`.

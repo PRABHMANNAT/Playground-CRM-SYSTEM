@@ -1,5 +1,13 @@
 # Orchestra Frontend Contract
 
+## Backend launch-loop smoke
+
+Frontend integration should use the Day 6 smoke report as a backend readiness artifact.
+
+- Run `npm run smoke:backend:http` against the target API after DB/worker/storage/AI are ready.
+- Read `artifacts/smoke/backend-launch-loop-report.md` for route coverage and degraded dependency notes.
+- The smoke verifies the frontend-critical surfaces: project switcher routes, member role gates, document viewer/search/provenance, Product Brain/current graph, communication timeline/review flow, Socrates SSE event names, dashboards, and client-safe tokenized views.
+- Client-safe assertions confirm server-side filtering of internal communication messages, connector metadata, provider refs, raw proposal internals, and ops internals.
 ## 1. Purpose
 
 This file is the **page-wise frontend integration contract** for the current Orchestra backend.

@@ -1,5 +1,24 @@
 # Orchestra Evaluation Harness
 
+## Backend launch-loop smoke
+
+Evals remain the deterministic AI quality gates:
+
+```powershell
+npm run eval:socrates
+npm run eval:messages
+npm run eval:all
+```
+
+Day 6 adds smoke gates around the API integration loop:
+
+```powershell
+npm run smoke:backend:dry-run
+npm run smoke:backend:mock
+npm run smoke:backend:http
+```
+
+`smoke:backend:http` must be run after DB/worker/storage/AI setup. It writes redacted JSON and Markdown reports under `artifacts/smoke/`. Mock and dry-run modes are diagnostics only and must not be treated as launch proof.
 ## Purpose
 
 Orchestra now ships with a deterministic automated evaluation harness for two critical AI subsystems:

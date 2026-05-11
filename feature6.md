@@ -1,5 +1,15 @@
 # Feature 6 — Client Portal
 
+## Day 6 client-safe smoke coverage
+
+The backend launch-loop smoke can create a manager client share and exercise:
+
+- `GET /v1/client/:token/bootstrap`
+- `GET /v1/client/:token/project-summary`
+- `GET /v1/client/:token/brain`
+- `GET /v1/client/:token/documents`
+
+It also attempts internal authenticated client access to connector, communication timeline, message, and review routes and expects `403` or `404`. If client share creation is unavailable in a staging environment, the smoke reports the portal portion as degraded while still running authenticated client leak checks.
 ## 1. Feature Name and Purpose
 
 **Feature 6: Client Portal** is Orchestra's externally-accessible, tokenized read-only window into a project's shared current truth.

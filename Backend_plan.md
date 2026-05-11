@@ -1,5 +1,15 @@
 # Orchestra Backend Plan
 
+## Day 6 Backend Launch-Loop Smoke
+
+The backend now includes a launch-loop smoke runner:
+
+- Script: `scripts/smoke/backend-launch-loop.ts`
+- Fixtures: `scripts/smoke/fixtures/launch-loop-prd.md` and `scripts/smoke/fixtures/manual-import-requirement-change.json`
+- Reports: `artifacts/smoke/backend-launch-loop-report.json` and `artifacts/smoke/backend-launch-loop-report.md`
+- DB handoff: `DB_HANDOFF.md`
+
+The HTTP smoke covers auth, project creation, membership role checks, document upload/parse, Product Brain rebuild, viewer/provenance, manual communication import, message classification, proposal creation/acceptance, Product Brain version proof, Socrates SSE, dashboard proof, and client/internal leak checks.
 ## 1. Purpose
 
 This document is the **backend implementation blueprint** for the current Orchestra product.

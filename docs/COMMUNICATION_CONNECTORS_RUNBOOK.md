@@ -1,5 +1,12 @@
 # Communication Connectors Runbook
 
+## Backend launch-loop smoke and manual import
+
+Manual import is the Day 6 pilot fallback used by `npm run smoke:backend:http`.
+
+The smoke posts `scripts/smoke/fixtures/manual-import-requirement-change.json` to `/v1/projects/:projectId/communications/import`, then verifies timeline/thread/message reads, message classification, review queue visibility, proposal creation, proposal acceptance, dashboard refresh, Socrates provenance, and client/internal leak denial.
+
+Provider credentials are not required for the manual import smoke. Live provider smoke remains separate and requires provider-specific readiness gates and credentials.
 ## Scope
 
 This runbook covers the currently implemented production connector paths in Orchestra:

@@ -4,9 +4,43 @@ import { toSlug } from "../src/lib/utils/slug.js";
 
 const prisma = createPrismaClient();
 
+async function upsertUser(input: {
+  orgId: string;
+  email: string;
+  displayName: string;
+  workspaceRoleDefault: "manager" | "dev" | "client";
+  passwordHash: string;
+}) {
+  return prisma.user.upsert({
+    where: {
+      orgId_email: {
+        orgId: input.orgId,
+        email: input.email
+      }
+    },
+    update: {
+      displayName: input.displayName,
+      workspaceRoleDefault: input.workspaceRoleDefault,
+      isActive: true
+    },
+    create: {
+      orgId: input.orgId,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      displayName: input.displayName,
+      globalRole: input.workspaceRoleDefault === "manager" ? "owner" : "member",
+      workspaceRoleDefault: input.workspaceRoleDefault
+    }
+  });
+}
+
 async function main() {
-  const organization = await prisma.organization.create({
-    data: {
+  const organization = await prisma.organization.upsert({
+    where: { slug: toSlug("Orchestra Demo") },
+    update: {
+      name: "Orchestra Demo"
+    },
+    create: {
       name: "Orchestra Demo",
       slug: toSlug("Orchestra Demo")
     }
@@ -14,32 +48,90 @@ async function main() {
 
   const passwordHash = await hashPassword("Password123!", 12);
 
-  const user = await prisma.user.create({
-    data: {
+  const [manager, dev, client] = await Promise.all([
+    upsertUser({
       orgId: organization.id,
       email: "manager@orchestra.local",
       passwordHash,
       displayName: "Demo Manager",
-      globalRole: "owner",
       workspaceRoleDefault: "manager"
-    }
-  });
+    }),
+    upsertUser({
+      orgId: organization.id,
+      email: "dev@orchestra.local",
+      passwordHash,
+      displayName: "Demo Developer",
+      workspaceRoleDefault: "dev"
+    }),
+    upsertUser({
+      orgId: organization.id,
+      email: "client@orchestra.local",
+      passwordHash,
+      displayName: "Demo Client",
+      workspaceRoleDefault: "client"
+    })
+  ]);
 
-  await prisma.project.create({
-    data: {
+  const project = await prisma.project.upsert({
+    where: {
+      orgId_slug: {
+        orgId: organization.id,
+        slug: toSlug("Sample Product")
+      }
+    },
+    update: {
+      status: "active"
+    },
+    create: {
       orgId: organization.id,
       name: "Sample Product",
       slug: toSlug("Sample Product"),
       status: "active",
-      createdBy: user.id,
-      members: {
-        create: {
-          userId: user.id,
-          projectRole: "manager"
-        }
-      }
+      createdBy: manager.id
     }
   });
+
+  await Promise.all([
+    prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: manager.id } },
+      update: { projectRole: "manager", isActive: true },
+      create: { projectId: project.id, userId: manager.id, projectRole: "manager" }
+    }),
+    prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: dev.id } },
+      update: { projectRole: "dev", isActive: true, roleInProject: "Developer" },
+      create: {
+        projectId: project.id,
+        userId: dev.id,
+        projectRole: "dev",
+        roleInProject: "Developer",
+        allocationPercent: 50,
+        weeklyCapacityHours: 20
+      }
+    }),
+    prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: client.id } },
+      update: { projectRole: "client", isActive: true, roleInProject: "Client reviewer" },
+      create: {
+        projectId: project.id,
+        userId: client.id,
+        projectRole: "client",
+        roleInProject: "Client reviewer"
+      }
+    })
+  ]);
+
+  console.log(
+    JSON.stringify(
+      {
+        organization: organization.slug,
+        users: [manager.email, dev.email, client.email],
+        project: project.slug
+      },
+      null,
+      2
+    )
+  );
 }
 
 main()

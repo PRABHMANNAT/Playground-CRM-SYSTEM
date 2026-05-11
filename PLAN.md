@@ -1,5 +1,14 @@
 # Orchestra Production Sprint Plan
 
+## Database handoff requirements for Day 6 launch loop
+
+Day 6 backend proof is implemented through `scripts/smoke/backend-launch-loop.ts`.
+
+- Run `npm run smoke:backend:dry-run` to inspect env vars, routes, payload expectations, and report paths.
+- Run `npm run smoke:backend:mock` to validate fixtures, redaction, SSE parsing, report writing, and route-shape coverage without DB/API proof.
+- Run `npm run smoke:backend:http` only after DB/Redis/storage/worker/AI setup is ready.
+- Full DB-owner checklist lives in `DB_HANDOFF.md`.
+- HTTP mode must not be reported as passed unless it actually completes against a real API.
 This file is the top-level pointer for the backend production sprint. The canonical Day 1 backend ownership and launch contract is:
 
 - `docs/BACKEND_LAUNCH_CONTRACT.md`

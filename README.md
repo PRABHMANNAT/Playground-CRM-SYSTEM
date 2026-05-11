@@ -1,5 +1,18 @@
 # Orchestra
 
+## Backend launch-loop smoke
+
+Day 6 adds a backend smoke harness for the full launch API loop.
+
+```powershell
+npm run smoke:backend:dry-run
+npm run smoke:backend:mock
+npm run smoke:backend:http
+```
+
+`smoke:backend:http` is the only mode that proves the real API/DB/worker/AI integration. It requires a running API at `SMOKE_BASE_URL`, migrated DB, seeded same-org smoke users, Redis/BullMQ worker when `SMOKE_EXPECT_WORKER=true`, object storage, pgvector indexes, and AI credentials when `SMOKE_EXPECT_AI=true`. `smoke:backend:mock` and `smoke:backend:dry-run` are diagnostic only and write redacted reports under `artifacts/smoke/`.
+
+See `scripts/smoke/README.md` and `DB_HANDOFF.md`.
 Orchestra is a **PRD-aware, AI-centric product brain and communication system** for client-facing software teams.
 
 The current, authoritative Orchestra product is **not** the old prototype → board-sync → control-tower-heavy product.  
