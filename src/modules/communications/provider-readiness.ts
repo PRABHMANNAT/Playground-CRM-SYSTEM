@@ -1,0 +1,172 @@
+import type { CommunicationConnectorStatus, CommunicationProvider } from "@prisma/client";
+import type { AppEnv } from "../../config/env.js";
+
+export type ProviderReadinessState = "enabled" | "disabled" | "readiness_gated" | "error" | "revoked";
+
+export interface ProviderReadiness {
+  state: ProviderReadinessState;
+  canConnect: boolean;
+  canSync: boolean;
+  reasons: string[];
+  missingConfig: string[];
+  deferredFeatures: string[];
+}
+
+function hasAll(env: AppEnv, fields: Array<keyof AppEnv>) {
+  return fields.filter((field) => !env[field]);
+}
+
+export function getProviderReadiness(
+  env: AppEnv,
+  provider: CommunicationProvider,
+  connector?: {
+    status?: CommunicationConnectorStatus | string | null;
+    configJson?: unknown;
+  }
+): ProviderReadiness {
+  if (connector?.status === "revoked") {
+    return {
+      state: "revoked",
+      canConnect: false,
+      canSync: false,
+      reasons: ["connector_revoked"],
+      missingConfig: [],
+      deferredFeatures: []
+    };
+  }
+
+  if (connector?.status === "error") {
+    return {
+      ...baseReadiness(env, provider, connector),
+      state: "error",
+      reasons: ["connector_error", ...baseReadiness(env, provider, connector).reasons]
+    };
+  }
+
+  return baseReadiness(env, provider, connector);
+}
+
+function baseReadiness(
+  env: AppEnv,
+  provider: CommunicationProvider,
+  connector?: {
+    configJson?: unknown;
+  }
+): ProviderReadiness {
+  if (provider === "manual_import") {
+    return {
+      state: "enabled",
+      canConnect: true,
+      canSync: false,
+      reasons: ["manual_import_available_without_external_credentials", "manual_import_has_no_external_sync_source"],
+      missingConfig: [],
+      deferredFeatures: []
+    };
+  }
+
+  if (provider === "slack") {
+    const missing = hasAll(env, ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_REDIRECT_URI", "SLACK_SIGNING_SECRET"]);
+    return readinessFromMissing(missing, {
+      enabledReason: "slack_oauth_and_webhooks_configured",
+      gatedReason: "slack_configuration_incomplete",
+      canSync: true,
+      deferredFeatures: []
+    });
+  }
+
+  if (provider === "gmail") {
+    const missing = hasAll(env, ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"]);
+    return readinessFromMissing(missing, {
+      enabledReason: "gmail_oauth_configured",
+      gatedReason: "gmail_configuration_incomplete",
+      canSync: true,
+      deferredFeatures: env.GOOGLE_PUBSUB_TOPIC ? [] : ["gmail_push_watch_deferred_without_google_pubsub_topic"]
+    });
+  }
+
+  if (provider === "outlook") {
+    const missing = hasAll(env, [
+      "MICROSOFT_CLIENT_ID",
+      "MICROSOFT_CLIENT_SECRET",
+      "MICROSOFT_REDIRECT_URI",
+      "MICROSOFT_TENANT_ID"
+    ]);
+    return readinessFromMissing(missing, {
+      enabledReason: "microsoft_oauth_configured_for_outlook",
+      gatedReason: "microsoft_configuration_incomplete",
+      canSync: true,
+      deferredFeatures: []
+    });
+  }
+
+  if (provider === "microsoft_teams") {
+    const missing = hasAll(env, [
+      "MICROSOFT_CLIENT_ID",
+      "MICROSOFT_CLIENT_SECRET",
+      "MICROSOFT_REDIRECT_URI",
+      "MICROSOFT_TENANT_ID"
+    ]);
+    const config = (connector?.configJson ?? {}) as Record<string, unknown>;
+    const hasTeamsConfig = Array.isArray(config.teams) && config.teams.length > 0;
+    const readiness = readinessFromMissing(missing, {
+      enabledReason: "microsoft_oauth_configured_for_teams",
+      gatedReason: "microsoft_configuration_incomplete",
+      canSync: hasTeamsConfig,
+      deferredFeatures: []
+    });
+    return {
+      ...readiness,
+      reasons: hasTeamsConfig ? readiness.reasons : [...readiness.reasons, "teams_channel_config_required_for_sync"],
+      canSync: readiness.canSync && hasTeamsConfig
+    };
+  }
+
+  if (env.WHATSAPP_READINESS_MODE === "disabled") {
+    return {
+      state: "disabled",
+      canConnect: false,
+      canSync: false,
+      reasons: ["whatsapp_readiness_mode_disabled"],
+      missingConfig: [],
+      deferredFeatures: ["whatsapp_outbound_messaging_deferred"]
+    };
+  }
+
+  const missing = hasAll(env, ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"]);
+  return readinessFromMissing(missing, {
+    enabledReason: "whatsapp_inbound_webhook_configured",
+    gatedReason: "whatsapp_webhook_configuration_incomplete",
+    canSync: false,
+    deferredFeatures: ["whatsapp_manual_sync_noop", "whatsapp_outbound_messaging_deferred"]
+  });
+}
+
+function readinessFromMissing(
+  missingConfig: string[],
+  input: {
+    enabledReason: string;
+    gatedReason: string;
+    canSync: boolean;
+    deferredFeatures: string[];
+  }
+): ProviderReadiness {
+  if (missingConfig.length > 0) {
+    return {
+      state: "readiness_gated",
+      canConnect: false,
+      canSync: false,
+      reasons: [input.gatedReason],
+      missingConfig,
+      deferredFeatures: input.deferredFeatures
+    };
+  }
+
+  return {
+    state: "enabled",
+    canConnect: true,
+    canSync: input.canSync,
+    reasons: [input.enabledReason],
+    missingConfig: [],
+    deferredFeatures: input.deferredFeatures
+  };
+}

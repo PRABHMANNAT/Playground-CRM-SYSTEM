@@ -37,8 +37,8 @@ export function buildContext(input: {
 }): AppContext {
   const jobs =
     input.env.QUEUE_MODE === "inline"
-      ? new InlineJobDispatcher({})
-      : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`);
+      ? new InlineJobDispatcher({}, input.env)
+      : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env);
   const auditService = new AuditService(input.prisma);
   const projectService = new ProjectService(input.prisma, auditService, jobs);
 

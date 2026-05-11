@@ -13,6 +13,9 @@ import { ConnectorsService } from "../src/modules/communications/connectors.serv
 import { SyncService } from "../src/modules/communications/sync.service.js";
 import { MessageIngestionService } from "../src/modules/communications/message-ingestion.service.js";
 import { AppError } from "../src/app/errors.js";
+import { getProviderReadiness } from "../src/modules/communications/provider-readiness.js";
+import { getJobExecutionPolicy, assertProductionQueueMode } from "../src/lib/jobs/policy.js";
+import { JobNames } from "../src/lib/jobs/types.js";
 
 function createEnv(overrides: Record<string, unknown> = {}) {
   return {
@@ -27,6 +30,9 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     REDIS_URL: "redis://localhost:6379",
     QUEUE_MODE: "inline",
     QUEUE_PREFIX: "orchestra",
+    WORKER_CONCURRENCY: 5,
+    JOB_DEFAULT_ATTEMPTS: 3,
+    JOB_DEFAULT_BACKOFF_MS: 1000,
     STORAGE_DRIVER: "local",
     STORAGE_LOCAL_ROOT: "./storage",
     SIGNED_URL_TTL_SECONDS: 3600,
@@ -79,6 +85,72 @@ function createEnv(overrides: Record<string, unknown> = {}) {
 describe("communication layer C3 providers", () => {
   beforeEach(() => {
     vi.useRealTimers();
+  });
+
+  it("derives provider readiness without exposing secret values", () => {
+    const missingEnv = createEnv({
+      SLACK_CLIENT_ID: undefined,
+      SLACK_CLIENT_SECRET: undefined,
+      SLACK_SIGNING_SECRET: undefined,
+      SLACK_REDIRECT_URI: undefined,
+      GOOGLE_CLIENT_ID: undefined,
+      GOOGLE_CLIENT_SECRET: undefined,
+      GOOGLE_REDIRECT_URI: undefined,
+      MICROSOFT_CLIENT_ID: undefined,
+      MICROSOFT_CLIENT_SECRET: undefined,
+      MICROSOFT_REDIRECT_URI: undefined,
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: undefined,
+      WHATSAPP_READINESS_MODE: "disabled"
+    });
+
+    expect(getProviderReadiness(missingEnv, "manual_import")).toMatchObject({
+      state: "enabled",
+      canConnect: true
+    });
+    expect(getProviderReadiness(missingEnv, "slack")).toMatchObject({
+      state: "readiness_gated",
+      missingConfig: expect.arrayContaining(["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_SIGNING_SECRET"])
+    });
+    expect(getProviderReadiness(missingEnv, "gmail")).toMatchObject({
+      state: "readiness_gated",
+      missingConfig: expect.arrayContaining(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"])
+    });
+    expect(getProviderReadiness(missingEnv, "outlook")).toMatchObject({
+      state: "readiness_gated",
+      missingConfig: expect.arrayContaining(["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"])
+    });
+    expect(getProviderReadiness(missingEnv, "microsoft_teams")).toMatchObject({
+      state: "readiness_gated"
+    });
+    expect(getProviderReadiness(missingEnv, "whatsapp_business")).toMatchObject({
+      state: "disabled",
+      canConnect: false
+    });
+
+    const whatsappReady = getProviderReadiness(createEnv(), "whatsapp_business");
+    expect(JSON.stringify(whatsappReady)).not.toContain("whatsapp-app-secret");
+    expect(whatsappReady).toMatchObject({
+      state: "enabled",
+      canSync: false,
+      deferredFeatures: expect.arrayContaining(["whatsapp_manual_sync_noop"])
+    });
+  });
+
+  it("blocks production inline queue mode and exposes retry policy metadata", () => {
+    expect(() => assertProductionQueueMode(createEnv({ NODE_ENV: "production", QUEUE_MODE: "inline" }))).toThrow(
+      /QUEUE_MODE=bullmq/
+    );
+
+    expect(getJobExecutionPolicy(JobNames.syncCommunicationConnector, createEnv())).toMatchObject({
+      attempts: 3,
+      backoffMs: 1000,
+      heavy: true,
+      concurrencyGroup: "communication"
+    });
+    expect(getJobExecutionPolicy(JobNames.refreshDashboardSnapshot, createEnv())).toMatchObject({
+      heavy: false,
+      concurrencyGroup: "dashboard"
+    });
   });
 
   it("stores credentials only through the vault envelope and can retrieve them", async () => {
@@ -808,6 +880,82 @@ describe("communication layer C3 providers", () => {
     expect(revoked).not.toHaveProperty("credentialsRef");
   });
 
+  it("sanitizes connector list/detail/readiness and project job-run visibility", async () => {
+    const env = createEnv();
+    const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };
+    const connector = {
+      id: "connector-1",
+      projectId: "project-1",
+      provider: "slack",
+      accountLabel: "Slack",
+      status: "connected",
+      configJson: {
+        channelIds: ["C123"],
+        accessToken: "xoxb-should-not-leak",
+        nested: { refreshToken: "secret-refresh" }
+      },
+      credentialsRef: "vault:slack:connector-1",
+      lastSyncedAt: null,
+      lastError: null,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+      _count: { threads: 1, messages: 2, syncRuns: 3 },
+      syncRuns: []
+    };
+    const prisma = {
+      communicationConnector: {
+        findMany: vi.fn(async () => [connector]),
+        findFirstOrThrow: vi.fn(async () => connector)
+      },
+      jobRun: {
+        findMany: vi.fn(async () => [
+          {
+            id: "job-1",
+            jobType: "sync_communication_connector",
+            status: "failed",
+            idempotencyKey: "sync-connector:connector-1",
+            payloadJson: { projectId: "project-1", accessToken: "xoxb-secret" },
+            attemptCount: 2,
+            scheduledAt: new Date("2026-01-03T00:00:00.000Z"),
+            startedAt: new Date("2026-01-03T00:00:01.000Z"),
+            finishedAt: new Date("2026-01-03T00:00:02.000Z"),
+            lastError: "Bearer abc.def.ghi failed",
+            createdAt: new Date("2026-01-03T00:00:00.000Z")
+          }
+        ])
+      }
+    } as any;
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      projectService as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      {} as any,
+      new Map(),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    const listed = await service.list("project-1", "manager-1", {});
+    const detail = await service.get("project-1", "connector-1", "manager-1");
+    const readiness = await service.listReadiness("project-1", "manager-1");
+    const jobRuns = await service.listProjectJobRuns("project-1", "manager-1", { limit: 10, status: "failed" });
+
+    expect(JSON.stringify(listed)).not.toContain("credentialsRef");
+    expect(JSON.stringify(detail)).not.toContain("xoxb-should-not-leak");
+    expect(JSON.stringify(detail)).not.toContain("secret-refresh");
+    expect(detail).toHaveProperty("readiness.state", "enabled");
+    expect(readiness.map((item) => item.provider)).toEqual(
+      expect.arrayContaining(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"])
+    );
+    expect(JSON.stringify(jobRuns)).not.toContain("xoxb-secret");
+    expect(jobRuns[0]).toMatchObject({
+      id: "job-1",
+      status: "failed",
+      lastError: "Bearer [redacted] failed"
+    });
+  });
+
   it("returns existing active sync runs and blocks revoked connector syncs", async () => {
     const sync = new SyncService(
       {
@@ -1040,5 +1188,89 @@ describe("communication layer C3 providers", () => {
     expect(telemetry.increment).toHaveBeenCalledWith("communication_provider_rate_limited_total", {
       provider: "slack"
     });
+  });
+
+  it("does not advance connector cursor when batch persistence fails", async () => {
+    const env = createEnv();
+    const vault = new CredentialVault(env);
+    await vault.putCredential({
+      provider: "slack",
+      connectorId: "connector-1",
+      credential: { accessToken: "xoxb-test" }
+    });
+
+    const prisma = {
+      communicationConnector: {
+        findFirstOrThrow: vi.fn(async () => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "slack",
+          status: "connected",
+          credentialsRef: "vault:slack:connector-1",
+          providerCursorJson: { before: "cursor-before" }
+        })),
+        update: vi.fn(async () => undefined)
+      },
+      communicationSyncRun: {
+        findFirst: vi.fn(async () => null),
+        update: vi.fn(async () => undefined)
+      },
+      project: {
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined),
+        update: vi.fn(async () => undefined)
+      }
+    } as any;
+    const sync = new SyncService(
+      prisma,
+      env,
+      {} as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      vault,
+      new Map([
+        [
+          "slack",
+          {
+            provider: "slack",
+            sync: vi.fn(async () => ({
+              queued: false,
+              cursorAfter: { after: "cursor-after" },
+              batches: [{ threads: [], messages: [] }]
+            }))
+          } as any
+        ]
+      ]),
+      { ingestNormalizedBatch: vi.fn(async () => Promise.reject(new Error("database write failed"))) } as any,
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(
+      sync.runSyncJob({
+        connectorId: "connector-1",
+        projectId: "project-1",
+        syncType: "incremental",
+        syncRunId: "sync-1",
+        idempotencyKey: "sync:connector-1"
+      })
+    ).rejects.toThrow("database write failed");
+
+    expect(prisma.communicationConnector.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          providerCursorJson: expect.objectContaining({ after: "cursor-after" })
+        })
+      })
+    );
+    expect(prisma.communicationConnector.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: "error",
+          lastError: "database write failed"
+        })
+      })
+    );
   });
 });

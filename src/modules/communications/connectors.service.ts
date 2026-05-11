@@ -12,6 +12,16 @@ import { AuditService } from "../audit/service.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import type { SyncService } from "./sync.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
+import { getProviderReadiness } from "./provider-readiness.js";
+
+const ALL_PROVIDERS: CommunicationProvider[] = [
+  "manual_import",
+  "slack",
+  "gmail",
+  "outlook",
+  "microsoft_teams",
+  "whatsapp_business"
+];
 
 export class ConnectorsService {
   constructor(
@@ -60,6 +70,7 @@ export class ConnectorsService {
       lastError: connector.lastError,
       createdAt: connector.createdAt.toISOString(),
       updatedAt: connector.updatedAt.toISOString(),
+      readiness: getProviderReadiness(this.env, connector.provider, connector),
       configSummary: {
         threadCount: connector._count.threads,
         messageCount: connector._count.messages,
@@ -92,7 +103,8 @@ export class ConnectorsService {
       provider: connector.provider,
       accountLabel: connector.accountLabel,
       status: connector.status,
-      config: connector.configJson,
+      config: sanitizeConnectorConfig(connector.configJson),
+      readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
       lastError: connector.lastError,
       createdAt: connector.createdAt.toISOString(),
@@ -114,11 +126,36 @@ export class ConnectorsService {
     };
   }
 
+  async listReadiness(projectId: string, actorUserId: string) {
+    await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    const connectors = await this.prisma.communicationConnector.findMany({
+      where: { projectId },
+      orderBy: [{ updatedAt: "desc" }]
+    });
+
+    return ALL_PROVIDERS.map((provider) => {
+      const connector = connectors.find((item) => item.provider === provider);
+      return {
+        provider,
+        connectorId: connector?.id ?? null,
+        connectorStatus: connector?.status ?? null,
+        readiness: getProviderReadiness(this.env, provider, connector)
+      };
+    });
+  }
+
   async connect(projectId: string, provider: string, actorUserId: string) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     const adapter = this.adapters.get(provider);
     if (!adapter) {
       throw new AppError(404, "Communication provider is not supported", "communication_provider_not_supported");
+    }
+    const readiness = getProviderReadiness(this.env, provider as CommunicationProvider);
+    if (readiness.state === "disabled" || readiness.state === "readiness_gated") {
+      throw new AppError(503, `Communication provider ${provider} is not ready`, "communication_provider_not_ready", {
+        provider,
+        readiness
+      });
     }
 
     const project = await this.prisma.project.findUniqueOrThrow({
@@ -361,6 +398,39 @@ export class ConnectorsService {
     });
   }
 
+  async listProjectJobRuns(
+    projectId: string,
+    actorUserId: string,
+    query: { limit: number; status?: string; jobType?: string }
+  ) {
+    await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    const rows = await this.prisma.jobRun.findMany({
+      where: {
+        ...(query.status ? { status: query.status as never } : {}),
+        ...(query.jobType ? { jobType: query.jobType } : {}),
+        payloadJson: {
+          path: ["projectId"],
+          equals: projectId
+        }
+      },
+      orderBy: { createdAt: "desc" },
+      take: query.limit
+    });
+
+    return rows.map((run) => ({
+      id: run.id,
+      jobType: run.jobType,
+      status: run.status,
+      attemptCount: run.attemptCount,
+      scheduledAt: run.scheduledAt.toISOString(),
+      startedAt: run.startedAt?.toISOString() ?? null,
+      finishedAt: run.finishedAt?.toISOString() ?? null,
+      lastError: sanitizeErrorMessage(run.lastError),
+      createdAt: run.createdAt.toISOString(),
+      updatedAt: (run.finishedAt ?? run.startedAt ?? run.createdAt).toISOString()
+    }));
+  }
+
   async handleWebhook(
     provider: CommunicationProvider,
     input: {
@@ -566,11 +636,48 @@ export class ConnectorsService {
       provider: connector.provider,
       accountLabel: connector.accountLabel,
       status: connector.status,
-      config: connector.configJson ?? null,
+      config: sanitizeConnectorConfig(connector.configJson),
+      readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
       lastError: connector.lastError ?? null,
       createdAt: connector.createdAt?.toISOString() ?? null,
       updatedAt: connector.updatedAt?.toISOString() ?? null
     };
   }
+}
+
+function sanitizeConnectorConfig(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeConnectorConfig(item));
+  }
+  if (!value || typeof value !== "object") {
+    return value ?? null;
+  }
+
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const normalizedKey = key.toLowerCase();
+    if (
+      normalizedKey.includes("token") ||
+      normalizedKey.includes("secret") ||
+      normalizedKey.includes("credential") ||
+      normalizedKey.includes("password") ||
+      normalizedKey === "credentialsref"
+    ) {
+      continue;
+    }
+    sanitized[key] = sanitizeConnectorConfig(child);
+  }
+  return sanitized;
+}
+
+function sanitizeErrorMessage(message: string | null) {
+  if (!message) {
+    return null;
+  }
+  return message
+    .replace(/(xox[baprs]-)[A-Za-z0-9-]+/g, "$1[redacted]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
+    .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
 }

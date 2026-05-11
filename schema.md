@@ -1000,20 +1000,21 @@ enum DecisionStatus {
 
 // Communication providers
 enum CommunicationProvider {
+  manual_import
+  slack
   gmail
   outlook
-  slack
-  teams
-  linear
-  manual
+  microsoft_teams
+  whatsapp_business
 }
 
 // Connector lifecycle states
 enum ConnectorStatus {
-  pending
-  active
+  pending_auth
+  connected
+  syncing
   error
-  disconnected
+  revoked
 }
 
 // How the connector is synced
@@ -1030,14 +1031,15 @@ enum ThreadType {
   slack_dm
   teams_channel
   teams_chat
-  linear_issue
   manual
 }
 
 // Sync run outcomes
 enum SyncRunStatus {
+  queued
   running
   completed
+  partial
   failed
 }
 
@@ -2051,34 +2053,36 @@ interface NormalizedAttachment {
 
 | Job Name | Trigger | Idempotency Key Pattern |
 |----------|---------|------------------------|
-| `process_document_version` | Document upload | `process_doc_ver:{documentVersionId}` |
-| `generate_embeddings` | After sectioning | `gen_embed:{documentVersionId}` |
-| `generate_source_package` | After embeddings | `gen_source_pkg:{projectId}:{documentVersionIds_hash}` |
-| `generate_clarified_brief` | After source package | `gen_brief:{artifactVersionId}` |
-| `generate_brain_graph` | After clarified brief | `gen_graph:{artifactVersionId}` |
-| `generate_product_brain` | After brain graph | `gen_brain:{artifactVersionId}` |
-| `index_communication_messages` | After message ingestion | `index_comm:{connectorId}:{batchHash}` |
-| `classify_message` | After indexing | `classify_msg:{messageId}:{bodyHash}` |
-| `classify_thread` | After thread update | `classify_thread:{threadId}:{stateHash}` |
-| `apply_accepted_change` | After proposal accepted | `apply_change:{proposalId}` |
-| `sync_connector` | Manual or scheduled | `sync_connector:{connectorId}:{syncRunId}` |
-| `process_webhook_event` | Webhook received | `webhook:{provider}:{eventId}` |
-| `refresh_dashboard_snapshot` | After brain/change events | `dash_snap:{projectId}:{timestamp}` |
-| `reindex_communication_chunks` | After connector reconnect | `reindex_comm:{connectorId}` |
-| `generate_session_suggestions` | After session creation | `session_suggest:{sessionId}` |
-| `cleanup_expired_oauth_states` | Scheduled | `cleanup_oauth:{date}` |
+| `parse_document` | Document upload/reprocess | `document:parse:{documentVersionId}` |
+| `chunk_document` | After parse | `document:chunk:{documentVersionId}` |
+| `embed_document_chunks` | After chunking | `document:embed:{documentVersionId}` |
+| `generate_source_package` | After ready source docs | `brain:source-package:{projectId}` |
+| `generate_clarified_brief` | After source package | `brain:clarified-brief:{projectId}` |
+| `generate_brain_graph` | After clarified brief | `brain:graph:{projectId}` |
+| `generate_product_brain` | After brain graph | `brain:product:{projectId}` |
+| `generate_live_doc` | After accepted truth changes | `live-doc:{projectId}` |
+| `apply_accepted_change` | After proposal accepted | `change:apply:{proposalId}` |
+| `sync_communication_connector` | Manual/webhook/backfill sync | `communication:sync:{connectorId}:{syncType}` |
+| `ingest_communication_batch` | Deferred batch ingestion | `communication:ingest:{projectId}:{batchHash}` |
+| `index_communication_message` | After message ingestion | `communication:index-message:{messageId}:{bodyHash}` |
+| `classify_message_insight` | After indexing | `communication:classify-message:{messageId}:{bodyHash}` |
+| `classify_thread_insight` | After thread update | `communication:classify-thread:{threadId}:{threadStateHash}` |
+| `generate_change_proposal_from_insight` | Manager review/proposal creation | `communication:proposal:{insightId}` |
+| `precompute_socrates_suggestions` | Session/context/truth changes | `socrates:suggestions:{sessionId}:{contextHash}` |
+| `refresh_dashboard_snapshot` | Dashboard-affecting events | `dashboard:refresh:{scope}:{projectIdOrOrgId}` |
+| `sync_calendar_connection` | Feature 8 calendar sync | `project-ops:calendar-sync:{connectionId}` |
+
+`materialize_recurring_events` is not a job in the current runtime contract; recurrence materialization is synchronous Feature 8 service behavior.
 
 ### Job Payload Types
 
 ```typescript
-interface ProcessDocumentVersionPayload {
+interface ParseDocumentPayload {
   documentVersionId: string;
   projectId: string;
-  storageKey: string;
-  mimeType: string;
 }
 
-interface GenerateEmbeddingsPayload {
+interface ChunkDocumentPayload {
   documentVersionId: string;
   projectId: string;
 }
@@ -2116,6 +2120,7 @@ interface SyncConnectorPayload {
   connectorId: string;
   projectId: string;
   syncRunId: string;
+  syncType: "manual" | "webhook" | "backfill" | "incremental";
 }
 
 interface ProcessWebhookEventPayload {
@@ -2129,7 +2134,11 @@ interface ProcessWebhookEventPayload {
 - All jobs are idempotent — re-enqueueing with the same key is a no-op
 - Jobs check `JobRun.status` on start; skip if already `"completed"`
 - Failed jobs set `status="failed"` with `errorMessage`; can be retried with new `JobRun` record
-- BullMQ queue name: `BULLMQ_QUEUE_NAME` env var (default: `"orchestra"`)
+- BullMQ queue prefix: `QUEUE_PREFIX` env var
+- Worker concurrency: `WORKER_CONCURRENCY` env var, default `5`
+- Default attempts/backoff: `JOB_DEFAULT_ATTEMPTS`, `JOB_DEFAULT_BACKOFF_MS`
+- `NODE_ENV=production` with `QUEUE_MODE=inline` is invalid and fails startup
+- `GET /v1/projects/:projectId/job-runs` returns sanitized job status only and excludes `payload_json`
 
 ---
 
@@ -2446,8 +2455,9 @@ interface StoredCredential {
 ### Storage reference
 
 - `CommunicationConnector.credentialRef` — a lookup key (e.g. `"cred:{connectorId}"`) for the vault
-- Vault backed by: file system, Redis, or secrets manager (configured via `CREDENTIAL_VAULT_BACKEND` env)
-- Encryption key: `CREDENTIAL_VAULT_KEY` env var (32-byte hex or base64)
+- Vault backed by configured `CONNECTOR_CREDENTIAL_VAULT_MODE`; current modes are `memory` for dev/test and `encrypted_file` for production.
+- Encryption key material is derived from `CONNECTOR_OAUTH_STATE_SECRET`.
+- Connector DTOs and readiness DTOs never return `credentialsRef`, raw tokens, webhook secrets, or vault internals.
 
 ---
 
@@ -2480,12 +2490,12 @@ stateToken = base64url(HMAC-SHA256(
 ### OAuth flow
 
 ```
-1. POST /connectors   → creates connector + OAuthState record
-2. GET  /oauth/authorize → redirects to provider with stateToken
-3. Provider redirects → GET /oauth/callback?code=X&state=Y
-4. Callback verifies HMAC, marks OAuthState.used=true
+1. POST /v1/projects/:projectId/connectors/:provider/connect checks provider readiness
+2. Backend creates signed one-time OAuth state for OAuth providers
+3. Provider redirects to `/v1/oauth/slack/callback`, `/v1/oauth/google/callback`, or `/v1/oauth/microsoft/callback`
+4. Callback verifies and consumes state
 5. Exchanges code → stores encrypted credential via CredentialVault
-6. Updates connector status to "active"
+6. Updates connector status to `connected` and enqueues initial backfill where applicable
 ```
 
 ---
@@ -2559,12 +2569,12 @@ interface ProviderWebhookVerificationResult {
 
 | Provider | Auth method | Sync method | Webhook support |
 |----------|------------|-------------|-----------------|
-| `gmail` | OAuth2 (Google) | Gmail API | Push notifications |
+| `manual_import` | None | manual import only | N/A |
 | `outlook` | OAuth2 (Microsoft) | Graph API | Graph subscriptions |
 | `slack` | OAuth2 (Slack) | Web API | Event subscriptions |
-| `teams` | OAuth2 (Microsoft) | Graph API | Change notifications |
-| `linear` | OAuth2 (Linear) | Linear API | Webhooks |
-| `manual` | None | N/A — manual import only | N/A |
+| `gmail` | OAuth2 (Google) | Gmail API polling/manual sync | Push/watch deferred |
+| `microsoft_teams` | OAuth2 (Microsoft) | Graph API | Change notifications |
+| `whatsapp_business` | Webhook verify token/signature | webhook-first inbound only | WhatsApp Business inbound |
 
 ---
 
@@ -2603,16 +2613,20 @@ rejected     → (terminal)
 ### CommunicationConnector Status
 
 ```
-pending → active        (after successful OAuth callback)
-active  → error         (after sync failure)
-active  → disconnected  (after manual disconnect)
-error   → active        (after successful re-auth)
+pending_auth → connected  (after successful OAuth callback)
+connected    → syncing    (while a sync is running)
+syncing      → connected  (after successful sync)
+connected    → error      (after sync failure)
+error        → connected  (after successful re-auth/sync)
+connected    → revoked    (after revoke; evidence is preserved)
 ```
 
 ### CommunicationSyncRun Status
 
 ```
+queued  → running       (worker begins)
 running → completed     (sync finished successfully)
+running → partial       (provider skipped/locked/degraded but visible)
 running → failed        (sync error; errorMessage set)
 ```
 
@@ -2634,8 +2648,7 @@ All env vars are validated at startup via `src/config/env.ts`. Application will 
 | `S3_REGION` | string | AWS region |
 | `S3_ACCESS_KEY_ID` | string | AWS access key |
 | `S3_SECRET_ACCESS_KEY` | string | AWS secret key |
-| `CREDENTIAL_VAULT_KEY` | string | 32-byte hex AES key for credential encryption |
-| `OAUTH_STATE_SECRET` | string | HMAC secret for OAuth state tokens |
+| `CONNECTOR_OAUTH_STATE_SECRET` | string | HMAC secret for connector OAuth state and encrypted connector credential vault key material |
 
 ### Optional with defaults
 
@@ -2649,31 +2662,37 @@ All env vars are validated at startup via `src/config/env.ts`. Application will 
 | `JWT_ACCESS_TTL` | string | `"15m"` | Access token TTL (ms-style string) |
 | `JWT_REFRESH_TTL` | string | `"7d"` | Refresh token TTL |
 | `REDIS_URL` | string | `"redis://localhost:6379"` | Redis connection for BullMQ |
-| `BULLMQ_QUEUE_NAME` | string | `"orchestra"` | BullMQ queue name |
-| `BULLMQ_CONCURRENCY` | number | `5` | Worker concurrency |
+| `QUEUE_MODE` | string | `"inline"` | `inline` for local/test or `bullmq` for production workers |
+| `QUEUE_PREFIX` | string | `"orchestra"` | BullMQ queue prefix |
+| `WORKER_CONCURRENCY` | number | `5` | Worker process concurrency |
+| `JOB_DEFAULT_ATTEMPTS` | number | `3` | Default BullMQ attempts |
+| `JOB_DEFAULT_BACKOFF_MS` | number | `1000` | Default exponential backoff delay |
 | `OPENAI_EMBEDDING_MODEL` | string | `"text-embedding-3-small"` | Embedding model |
 | `OPENAI_CHAT_MODEL` | string | `"gpt-4o"` | Chat/completion model |
 | `EMBEDDING_DIMENSIONS` | number | `1536` | Vector dimensions |
 | `S3_ENDPOINT` | string | undefined | S3-compatible endpoint (MinIO etc.) |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | Force S3 path-style URLs |
 | `METRICS_TOKEN` | string | undefined | If set, secures /metrics endpoint |
-| `CREDENTIAL_VAULT_BACKEND` | string | `"file"` | `"file"` | `"redis"` | `"secrets"` |
-| `CREDENTIAL_VAULT_FILE_PATH` | string | `"./.vault"` | File vault storage path |
+| `CONNECTOR_CREDENTIAL_VAULT_MODE` | string | `"memory"` | `memory` for dev/test, `encrypted_file` for production |
+| `CONNECTOR_OAUTH_STATE_SECRET` | string | derived dev fallback | OAuth state signing and encrypted credential vault key source |
 | `BRAIN_STALE_DAYS` | number | `14` | Days before brain is considered stale |
 | `DASHBOARD_SNAPSHOT_TTL_MS` | number | `300000` | Snapshot TTL in milliseconds |
 | `MAX_UPLOAD_SIZE_MB` | number | `100` | Max file upload size |
 | `WEBHOOK_BODY_LIMIT_MB` | number | `1` | Max webhook payload size |
-| `OAUTH_REDIRECT_URI` | string | `"http://localhost:3000/v1/oauth/callback"` | OAuth callback URL |
-| `GOOGLE_CLIENT_ID` | string | undefined | Gmail/GCal OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | string | undefined | Gmail/GCal OAuth client secret |
+| `SLACK_REDIRECT_URI` | string | undefined | Slack OAuth callback URL |
+| `GOOGLE_REDIRECT_URI` | string | undefined | Gmail OAuth callback URL |
+| `MICROSOFT_REDIRECT_URI` | string | undefined | Microsoft OAuth callback URL |
+| `MICROSOFT_TENANT_ID` | string | `"common"` | Microsoft tenant id |
+| `GOOGLE_CLIENT_ID` | string | undefined | Gmail OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | string | undefined | Gmail OAuth client secret |
 | `MICROSOFT_CLIENT_ID` | string | undefined | Outlook/Teams OAuth client ID |
 | `MICROSOFT_CLIENT_SECRET` | string | undefined | Outlook/Teams OAuth client secret |
 | `SLACK_CLIENT_ID` | string | undefined | Slack OAuth client ID |
 | `SLACK_CLIENT_SECRET` | string | undefined | Slack OAuth client secret |
-| `LINEAR_CLIENT_ID` | string | undefined | Linear OAuth client ID |
-| `LINEAR_CLIENT_SECRET` | string | undefined | Linear OAuth client secret |
 | `SLACK_SIGNING_SECRET` | string | undefined | Slack webhook signature verification |
-| `LINEAR_WEBHOOK_SECRET` | string | undefined | Linear webhook signature verification |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | string | undefined | WhatsApp challenge verification |
+| `WHATSAPP_APP_SECRET` | string | undefined | WhatsApp webhook signature verification |
+| `WHATSAPP_READINESS_MODE` | string | `"disabled"` | WhatsApp inbound readiness gate |
 | `CLIENT_SHARE_TOKEN_SECRET` | string | `"change_me_client_share_secret"` | HMAC key for client share token hashing (min 16 chars; `change_me` rejected in production) |
 
 ---

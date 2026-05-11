@@ -334,13 +334,48 @@ function createContext() {
         counts: { threads: 1, messages: 1 },
         recentSyncRuns: []
       })),
+      listReadiness: vi.fn(async () => [
+        {
+          provider: "manual_import",
+          connectorId: "connector-1",
+          connectorStatus: "connected",
+          readiness: { state: "enabled", canConnect: true, canSync: false, reasons: [], missingConfig: [], deferredFeatures: [] }
+        },
+        {
+          provider: "slack",
+          connectorId: null,
+          connectorStatus: null,
+          readiness: {
+            state: "readiness_gated",
+            canConnect: false,
+            canSync: false,
+            reasons: ["slack_configuration_incomplete"],
+            missingConfig: ["SLACK_CLIENT_ID"],
+            deferredFeatures: []
+          }
+        }
+      ]),
       update: vi.fn(async () => ({ id: "connector-1", accountLabel: "Renamed", status: "connected" })),
       connect: vi.fn(async () => ({ connectorId: "connector-1", provider: "manual_import", status: "connected", redirectUrl: null })),
       handleOAuthCallback: vi.fn(async () => ({ connectorId: "connector-1", provider: "slack", status: "connected", syncRunId: "sync-1", redirectAfter: null })),
       handleOAuthCallbackFromState: vi.fn(async () => ({ connectorId: "connector-2", provider: "outlook", status: "connected", syncRunId: "sync-2", redirectAfter: null })),
       handleWebhook: vi.fn(async () => ({ statusCode: 200, body: { ok: true } })),
       revoke: vi.fn(async () => ({ id: "connector-1", status: "revoked" })),
-      listSyncRuns: vi.fn(async () => [{ id: "sync-1", status: "completed" }])
+      listSyncRuns: vi.fn(async () => [{ id: "sync-1", status: "completed" }]),
+      listProjectJobRuns: vi.fn(async () => [
+        {
+          id: "job-1",
+          jobType: "sync_communication_connector",
+          status: "failed",
+          attemptCount: 3,
+          scheduledAt: "2026-01-01T00:00:00.000Z",
+          startedAt: "2026-01-01T00:00:01.000Z",
+          finishedAt: "2026-01-01T00:00:02.000Z",
+          lastError: "Provider rate limited",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:02.000Z"
+        }
+      ])
     },
     sync: {
       queueSync: vi.fn(async () => ({ connectorId: "connector-1", syncRunId: "sync-1", queued: true })),
@@ -461,6 +496,9 @@ function createContext() {
       REDIS_URL: "redis://localhost:6379",
       QUEUE_MODE: "inline",
       QUEUE_PREFIX: "orchestra",
+      WORKER_CONCURRENCY: 5,
+      JOB_DEFAULT_ATTEMPTS: 3,
+      JOB_DEFAULT_BACKOFF_MS: 1000,
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_ROOT: "./storage",
       SIGNED_URL_TTL_SECONDS: 3600,
@@ -1203,6 +1241,17 @@ describe("route contracts", () => {
     expect(listResponse.statusCode).toBe(200);
     expect(context.services.communicationsService.connectors.list).toHaveBeenCalled();
 
+    const readinessResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/connectors/readiness",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(readinessResponse.statusCode).toBe(200);
+    expect(context.services.communicationsService.connectors.listReadiness).toHaveBeenCalled();
+
     const connectResponse = await app.inject({
       method: "POST",
       url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/connectors/manual_import/connect",
@@ -1236,6 +1285,26 @@ describe("route contracts", () => {
 
     expect(syncRunsResponse.statusCode).toBe(200);
     expect(context.services.communicationsService.connectors.listSyncRuns).toHaveBeenCalled();
+
+    const jobRunsResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/job-runs?status=failed",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(jobRunsResponse.statusCode).toBe(200);
+    expect(context.services.communicationsService.connectors.listProjectJobRuns).toHaveBeenCalled();
+
+    const devJobRunsResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/job-runs",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+    expect(devJobRunsResponse.statusCode).toBe(403);
 
     const importResponse = await app.inject({
       method: "POST",

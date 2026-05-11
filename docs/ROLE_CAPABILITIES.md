@@ -204,8 +204,11 @@ Client:
 
 | Capability | Manager | Dev | Client |
 |---|---:|---:|---:|
-| Connect Slack/Gmail/WhatsApp Business | Yes | No | No |
+| View connector readiness | Yes | No | No |
+| Connect Slack/Gmail/Outlook/Teams/WhatsApp Business | Yes | No | No |
 | Trigger connector sync | Yes | No | No |
+| View sync-run history | Yes | No | No |
+| View sanitized project job-runs | Yes | No | No |
 | View normalized threads/messages | Yes | Yes (project-scoped) | No by default |
 | View internal communication metadata | Yes | Yes | No |
 | View provider debug info | Yes | No | No |
@@ -214,6 +217,7 @@ Client:
 
 ### Notes
 - Connectors are sensitive and manager-only.
+- Connector readiness and job-run visibility are manager-only operator surfaces and must not expose credentials, raw tokens, webhook secrets, or job payload bodies.
 - Devs may view normalized communication for projects they belong to if product chooses to expose it.
 - Message and thread insights are review signals only; manager acceptance of a proposal is still required before truth changes.
 

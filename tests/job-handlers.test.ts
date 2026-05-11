@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createJobHandlers } from "../src/lib/jobs/handlers.js";
 import { jobKeys } from "../src/lib/jobs/keys.js";
+import { assertProductionQueueMode, getJobExecutionPolicy } from "../src/lib/jobs/policy.js";
 import { JobNames } from "../src/lib/jobs/types.js";
 
 function createContext() {
@@ -103,5 +104,38 @@ describe("createJobHandlers", () => {
     expect(jobKeys.precomputeSocratesSuggestions("project-1", "session-1")).toBe(
       "socrates-suggestions:project-1:session-1"
     );
+  });
+
+  it("maps Day 5 jobs to retry and concurrency policy metadata", () => {
+    const env = {
+      NODE_ENV: "test",
+      QUEUE_MODE: "inline",
+      JOB_DEFAULT_ATTEMPTS: 3,
+      JOB_DEFAULT_BACKOFF_MS: 1000
+    } as any;
+
+    expect(getJobExecutionPolicy(JobNames.parseDocument, env)).toMatchObject({
+      attempts: 3,
+      backoffMs: 1000,
+      heavy: true,
+      concurrencyGroup: "document"
+    });
+    expect(getJobExecutionPolicy(JobNames.syncCommunicationConnector, env)).toMatchObject({
+      heavy: true,
+      concurrencyGroup: "communication"
+    });
+    expect(getJobExecutionPolicy(JobNames.refreshDashboardSnapshot, env)).toMatchObject({
+      heavy: false,
+      concurrencyGroup: "dashboard"
+    });
+  });
+
+  it("prevents production inline job execution", () => {
+    expect(() =>
+      assertProductionQueueMode({
+        NODE_ENV: "production",
+        QUEUE_MODE: "inline"
+      } as any)
+    ).toThrow(/QUEUE_MODE=bullmq/);
   });
 });

@@ -170,11 +170,13 @@ Intended for:
 
 ## 5.3 Redis / queue
 - `REDIS_URL`
+- `QUEUE_MODE` = `inline | bullmq`
 - `QUEUE_PREFIX` optional
-- `JOB_CONCURRENCY_PARSE` optional
-- `JOB_CONCURRENCY_BRAIN` optional
-- `JOB_CONCURRENCY_COMMUNICATION` optional
-- `JOB_CONCURRENCY_DASHBOARD` optional
+- `WORKER_CONCURRENCY` optional, default `5`
+- `JOB_DEFAULT_ATTEMPTS` optional, default `3`
+- `JOB_DEFAULT_BACKOFF_MS` optional, default `1000`
+
+Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `NODE_ENV=production` and `QUEUE_MODE=inline`, because parsing, sync, Product Brain generation, and dashboard refresh jobs must not run inline by accident.
 
 ## 5.4 Storage
 - `STORAGE_DRIVER` = `local | s3`
@@ -261,7 +263,11 @@ DATABASE_URL=postgresql://orchestra:orchestra@localhost:5432/orchestra
 DIRECT_URL=postgresql://orchestra:orchestra@localhost:5432/orchestra
 
 REDIS_URL=redis://localhost:6379
+QUEUE_MODE=inline
 QUEUE_PREFIX=orchestra
+WORKER_CONCURRENCY=5
+JOB_DEFAULT_ATTEMPTS=3
+JOB_DEFAULT_BACKOFF_MS=1000
 
 STORAGE_DRIVER=local
 STORAGE_LOCAL_ROOT=./storage
@@ -398,6 +404,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 - Gmail is currently implemented with robust polling/manual sync fallback; push/watch wiring is intentionally deferred
 - Outlook and Microsoft Teams use the shared `/v1/oauth/microsoft/callback` route and mocked/provider-ready Microsoft Graph webhook endpoints
 - connector sync uses connector-level runtime locking and retries provider rate limits with retry-after aware backoff
+
 ## 8.6 Signed file access
 If raw files need direct access:
 - use signed URLs
@@ -419,12 +426,19 @@ Client routes must be filtered server-side, never by frontend convention only.
 - `generate_clarified_brief`
 - `generate_brain_graph`
 - `generate_product_brain`
+- `generate_live_doc`
+- `apply_accepted_change`
 - `sync_communication_connector`
-- `classify_message_insights`
+- `ingest_communication_batch`
+- `index_communication_message`
+- `classify_message_insight`
 - `classify_thread_insight`
 - `generate_change_proposal_from_insight`
+- `sync_calendar_connection`
 - `precompute_socrates_suggestions`
 - `refresh_dashboard_snapshot`
+
+`materialize_recurring_events` is not a worker job in the current implementation; Feature 8 recurrence materialization remains synchronous and must stay bounded by service-level validation until a real job is added.
 
 ## 9.2 Worker rules
 - jobs must be idempotent where possible
@@ -432,6 +446,9 @@ Client routes must be filtered server-side, never by frontend convention only.
 - retries must not duplicate source docs/messages
 - long-running jobs must be auditable
 - failures must be visible to the API/UI through state rows or job history
+- BullMQ enqueue applies job policy metadata: default attempts, exponential backoff, stable idempotency keys, and worker concurrency from env
+- inline mode is allowed only for local/dev/test execution
+- project-scoped job-run visibility is available through `GET /v1/projects/:projectId/job-runs`; payload bodies and credential material are not returned
 
 ## 9.3 Concurrency guidance
 Recommended separate concurrency groups:
@@ -440,6 +457,8 @@ Recommended separate concurrency groups:
 - AI generation jobs
 - connector sync jobs
 - snapshot refresh jobs
+
+The current BullMQ worker uses `WORKER_CONCURRENCY` as the process-level cap. `src/lib/jobs/policy.ts` assigns jobs to document, brain, communication, dashboard, and project-ops concurrency groups for operator reasoning and future queue sharding.
 
 ---
 

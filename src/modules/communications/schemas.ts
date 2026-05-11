@@ -12,6 +12,7 @@ export const communicationProviderSchema = z.enum([
 export const connectorStatusSchema = z.enum(["pending_auth", "connected", "syncing", "error", "revoked"]);
 export const syncTypeSchema = z.enum(["manual", "webhook", "backfill", "incremental"]);
 export const syncStatusSchema = z.enum(["queued", "running", "completed", "partial", "failed"]);
+export const jobRunStatusSchema = z.enum(["pending", "running", "completed", "failed", "dead"]);
 export const communicationMessageTypeSchema = z.enum(["user", "system", "bot", "file_share", "note", "other"]);
 export const messageInsightTypeSchema = z.enum([
   "info",
@@ -85,6 +86,12 @@ export const connectorListQuerySchema = z.object({
 });
 
 export const syncQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(25)
+});
+
+export const jobRunQuerySchema = z.object({
+  status: jobRunStatusSchema.optional(),
+  jobType: z.string().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25)
 });
 

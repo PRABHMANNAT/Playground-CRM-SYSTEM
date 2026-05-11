@@ -57,7 +57,10 @@ describe("Communication layer C1 services", () => {
           sentAt: "2026-04-19T10:01:00.000Z",
           bodyText: "Need weekly reporting",
           messageType: "user",
-          attachments: [{ providerAttachmentId: "att-1", filename: "brief.pdf", mimeType: "application/pdf", fileSize: 128 }]
+          attachments: [
+            { providerAttachmentId: "att-1", filename: "brief.pdf", mimeType: "application/pdf", fileSize: 128 },
+            { filename: "notes.txt", mimeType: "text/plain", fileSize: 32 }
+          ]
         }
       ]
     });
@@ -68,6 +71,20 @@ describe("Communication layer C1 services", () => {
         create: expect.objectContaining({
           providerAttachmentId: "att-1",
           filename: "brief.pdf"
+        })
+      })
+    );
+    expect(prisma.communicationAttachment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          messageId_providerAttachmentId: {
+            messageId: "msg-1",
+            providerAttachmentId: expect.stringMatching(/^generated:/)
+          }
+        },
+        create: expect.objectContaining({
+          providerAttachmentId: expect.stringMatching(/^generated:/),
+          filename: "notes.txt"
         })
       })
     );

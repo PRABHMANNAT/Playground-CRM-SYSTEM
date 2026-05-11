@@ -12,8 +12,8 @@ Repo safety snapshot:
 | --- | --- |
 | Working directory | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited` |
 | Branch | `main` |
-| Audit run timestamp | `2026-05-10 17:57:55 +10:00 backend AI production-readiness audit` |
-| Audited base commit | `dfde1ce Harden backend and Socrates RAG for production readiness` |
+| Audit run timestamp | `2026-05-11 10:14:43 +10:00 Day 5 connector/worker reliability hardening` |
+| Audited base commit | `18f77ff Audit Day 4 communication truth gating` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
@@ -28,7 +28,10 @@ Baseline command results:
 | `npm run prisma:generate` | Passed | Prisma Client generated successfully after membership/job hardening changes. | Backend |
 | `npm run typecheck` | Passed | `tsc -p tsconfig.json --noEmit` clean. | Backend |
 | `npm run build` | Passed | `tsc -p tsconfig.json` clean. | Backend |
-| `npm test` | Passed | 27 test files / 257 tests passed, including sanitized membership DTOs, connector credential-reference filtering, job payload validation, client internal-route blocking, route-level manager-only communication mutation blocking, Day 4 communication truth-policy hardening, project-scoped communication review mutations, acceptance-time provenance-link validation, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
+| `npm test -- communication` | Passed | 5 files / 44 tests passed, covering provider readiness, manual import, provider/sync safety, communication schemas, insights, and Day 4 truth-gating. | Backend |
+| `npm test -- jobs` | Unsupported filter | Vitest returned `No test files found` for filter `jobs`; nearest job-specific substitute `npm test -- job-handlers` was run and passed. | Backend |
+| `npm test -- job-handlers` | Passed | 1 file / 6 tests passed, covering shared handler coverage, invalid payload rejection, job policy metadata, and production inline-mode rejection. | Backend |
+| `npm test` | Passed | 27 test files / 263 tests passed, including sanitized membership DTOs, connector credential-reference filtering, provider readiness, job policy, client internal-route blocking, route-level manager-only communication mutation blocking, Day 4 communication truth-policy hardening, project-scoped communication review mutations, acceptance-time provenance-link validation, Socrates suggestion idempotency key coverage, and Socrates evidence budget/source-diversity packing. | Backend |
 | `npm run eval:socrates` | Passed | 52/52 Socrates evals passed. | Backend/evals |
 | `npm run eval:messages` | Passed | 42/42 message-intelligence evals passed. | Backend/evals |
 | `npm run eval:all` | Passed | Socrates 52/52 and message-intelligence 42/42 passed. | Backend/evals |
@@ -281,9 +284,9 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Schema files | `src/modules/communications/schemas.ts` |
 | Service files | `communications.service.ts`, `connectors.service.ts`, `sync.service.ts`, `message-ingestion.service.ts`, `message-indexing.service.ts`, `message-insights.service.ts`, `thread-insights.service.ts`, `timeline.service.ts`, `communication-proposals.service.ts`, `impact-resolver.service.ts`, `message-normalizer.service.ts`, `communication-truth-policy.ts` |
 | Authz helpers | `src/modules/communications/authz.ts`; manager-only communication mutations also use route-level `requireManager` |
-| Public API routes | OAuth callbacks, provider webhooks, connector list/detail/update/connect/sync/revoke/sync-runs, manual import, timeline, thread/message detail, insight list/detail/classify/ignore/proposal, review queue |
+| Public API routes | OAuth callbacks, provider webhooks, connector list/readiness/detail/update/connect/sync/revoke/sync-runs, project job-runs, manual import, timeline, thread/message detail, insight list/detail/classify/ignore/proposal, review queue |
 | Key service methods | `importManualBatch`, connector `connect/update/revoke/handleOAuthCallback/handleWebhook`, sync `queueSync/runSyncJob`, ingestion `ingestNormalizedBatch`, indexing `runIndexJob`, insights `classifyMessage/classifyThread/autoCreateProposal`, `evaluateCommunicationTruthPolicy`, timeline reads |
-| Read models owned | Connector payloads, sync runs, timeline, thread detail, message detail, insight/review payloads |
+| Read models owned | Credential-safe connector payloads, provider readiness matrix, sync runs, sanitized project job-runs, timeline, thread detail, message detail, insight/review payloads |
 | Mutations owned | Connector records, OAuth state, sync runs, normalized threads/messages/revisions/attachments/chunks, insights, proposal links |
 | Database models touched | `CommunicationConnector`, `CommunicationSyncRun`, `OAuthState`, `ProviderWebhookEvent`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight`, `SpecChangeProposal`, `AuditEvent`, `JobRun` |
 | Jobs emitted | `sync_communication_connector`, `ingest_communication_batch` when future producers enqueue normalized batches, `index_communication_message`, `classify_message_insight`, `classify_thread_insight`, `generate_change_proposal_from_insight` |
@@ -292,7 +295,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Cross-feature side effects | Insight proposals feed `changes` only after backend truth-policy eligibility; ignored insights and proposal lifecycle changes refresh dashboard review pressure; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
 | Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
-| Known risks/gaps | Day 4 policy hardening is implemented: classifier refs are candidate-bound, same-body/state classifications do not overwrite history, review-only insight types do not auto-promote, and thread-derived proposals preserve all source messages. `ingest_communication_batch` now has a shared handler but no visible producer. Connector update/revoke DTOs are sanitized so `credentialsRef` is never returned. Connector/import/classification/review mutations are route-gated manager-only. Webhook/OAuth routes intentionally have provider-specific inline response handling. Day 5 must harden provider webhooks, sync locking, and provider-specific retry/cursor behavior. |
+| Known risks/gaps | Day 4 policy hardening is implemented: classifier refs are candidate-bound, same-body/state classifications do not overwrite history, review-only insight types do not auto-promote, and thread-derived proposals preserve all source messages. Day 5 adds provider readiness, credential-safe connector DTOs, deterministic manual-import attachment ids, sync cursor safety tests, manager-only sanitized project job-runs, job policy attempts/backoff, and production inline-mode rejection. `ingest_communication_batch` has a shared handler but no visible producer and remains intentionally future/deferred until a batch producer is added. |
 
 ### `client-view`
 
@@ -384,7 +387,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Cross-feature side effects | Async backbone for documents, brain, Live Doc, changes, dashboard, communications, and calendar sync |
 | Tests covering it | Indirect through inline mode service tests |
 | Docs covering it | `docs/ENV_AND_DEPLOYMENT.md`, this document |
-| Known risks/gaps | Handler maps now share `createJobHandlers`. `ingest_communication_batch` has a handler but still lacks an active producer. Day 5 should decide whether to add a producer or keep it as future-only. |
+| Known risks/gaps | Handler maps now share `createJobHandlers`. `src/lib/jobs/policy.ts` centralizes attempts/backoff/heavy-job metadata and production rejects `QUEUE_MODE=inline`. `ingest_communication_batch` has a handler but still lacks an active producer; it is documented as future/deferred rather than removed. |
 
 ## Route Thinness Findings
 
@@ -398,7 +401,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | `socrates/routes.ts` | Acceptable inline | SSE stream route intentionally returns outside standard JSON envelope and delegates lifecycle to `SocratesService.streamAnswer`. | No code change; document streaming exception. |
 | `dashboard/routes.ts` | Thin | Routes validate query/params and delegate to dashboard service. | No code change. |
 | `live-doc/routes.ts` | Thin | Routes enforce manager/dev and delegate to Live Doc service. | No code change. |
-| `communications.routes.ts` | Acceptable inline / flagged for Day 5 | OAuth callbacks and webhooks perform provider-specific HTTP response handling in routes; protected internal routes delegate to services. Public webhook routes are unauthenticated by design and must rely on service verification. | No Day 1 code change. Day 5 should harden webhook response consistency and signature/challenge coverage. |
+| `communications.routes.ts` | Acceptable inline / Day 5 hardened | OAuth callbacks and webhooks perform provider-specific HTTP response handling in routes; protected internal routes delegate to services. Public webhook routes are unauthenticated by design and rely on service verification. Connector readiness and sanitized job-run visibility are service-owned. | Day 5 added provider readiness and job-run routes plus provider/webhook/sync tests; live-provider E2E remains a staging smoke item. |
 | `client-view.routes.ts` | Acceptable inline | Public token routes catch token resolution failures and map to 404; manager share routes delegate to service. | No code change. Day 7 should recheck client-safe errors and no-leak behavior. |
 | `project-ops/routes.ts` | Acceptable inline / flagged for size | Feature 7/8 CRUD routes are thin schema/auth/service delegation. Calendar OAuth callback routes are unauthenticated provider transport endpoints using signed `state` in `CalendarConnectionsService`. | No code change. Day 5 can split routes by subdomain and add provider callback contract tests. |
 
@@ -407,9 +410,9 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Area | Finding | Risk | Disposition |
 | --- | --- | --- | --- |
 | Worker registration | `src/worker.ts` and `src/setup-context.ts` use shared `createJobHandlers`. | Handler drift risk is reduced; future jobs must be added to the shared factory and handler parity test. | Keep `tests/job-handlers.test.ts` in the release gate. |
-| Batch ingestion job | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist and now have a shared handler through `MessageIngestionService.runIngestBatchJob`, but no visible producer currently enqueues it. | Future producers can enqueue safely, but unused job surface can still confuse ownership. | Day 5 should either add a real batch producer or mark producer-less status as intentional. |
-| Recurrence materialization | `RecurringService.materialiseOccurrences` runs synchronously on create/update/reactivation; no `materialize_recurring_events` job exists. | Large recurrence windows could make manager mutations slow. | Day 5 review; keep synchronous for current bounded `MAX_MATERIALISE=200` unless load tests require worker. |
-| Connector webhooks | Provider webhooks are intentionally unauthenticated route endpoints and rely on service verification. | Signature/challenge gaps can become security issues per provider. | Day 5 connector hardening with provider-specific tests. |
+| Batch ingestion job | `JobNames.ingestCommunicationBatch` and `jobKeys.ingestCommunicationBatch` exist and have a shared handler through `MessageIngestionService.runIngestBatchJob`, but no visible producer currently enqueues it. | Future producers can enqueue safely, but unused job surface can still confuse ownership. | Intentional deferred surface; do not enqueue it until a real producer is added. |
+| Recurrence materialization | `RecurringService.materialiseOccurrences` runs synchronously on create/update/reactivation; no `materialize_recurring_events` job exists. | Large recurrence windows could make manager mutations slow. | Keep synchronous for current bounded `MAX_MATERIALISE=200`; add worker only after load testing proves need. |
+| Connector webhooks | Provider webhooks are intentionally unauthenticated route endpoints and rely on service verification. | Live provider configuration may expose provider-specific edge cases not covered by deterministic fixtures. | Fixture tests cover Slack signature/dedupe, Microsoft validationToken, and WhatsApp challenge/signature/status-only behavior; live-provider staging smoke remains Day 6/infra. |
 | `npm ci` audit | Dependency audit was remediated after Day 1 by upgrading `@fastify/jwt`, `bullmq`, `uuid`, and affected transitive XML/URI packages. | Major auth dependency upgrade can regress token verification if not gated. | `npm audit` now reports 0 vulnerabilities; keep auth route tests in every release gate. |
 | DB env | `npx prisma validate` fails without `DATABASE_URL`. | Local baseline cannot prove Prisma config without DB env. | DB owner handoff. |
 
@@ -465,7 +468,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 | --- | --- |
 | Required DB env | Provide `DATABASE_URL` for API/worker runtime. Current shell is missing it and `npx prisma validate` fails with `P1012`. |
 | Direct migration env | Provide `DIRECT_URL` if the hosted Postgres platform separates pooled runtime connections from direct migration connections. |
-| Queue env | Provide production `REDIS_URL`, set `QUEUE_MODE=bullmq`, and confirm API plus worker use the same `QUEUE_PREFIX`. |
+| Queue env | Provide production `REDIS_URL`, set `QUEUE_MODE=bullmq`, set `WORKER_CONCURRENCY`, `JOB_DEFAULT_ATTEMPTS`, and `JOB_DEFAULT_BACKOFF_MS`, and confirm API plus worker use the same `QUEUE_PREFIX`. Production `QUEUE_MODE=inline` now fails startup. |
 | Storage env | For production document upload/viewer flows set `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and endpoint/path-style values if using non-AWS S3. |
 | Postgres extension | Enable `pgvector` before migrations that depend on vector columns/indexes. |
 | Migration commands | With real env, run `npx prisma validate`, `npm run prisma:generate`, and `npm run prisma:deploy`. Record the deployed migration set and database URL target. |
@@ -507,10 +510,10 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
-| P1 | `src/lib/jobs/types.ts`, `src/modules/communications/message-ingestion.service.ts` | `ingest_communication_batch` has a handler but no visible producer. | Producer-less job surface can confuse integration ownership. | Add a real producer for provider batch ingestion or explicitly keep it future-only. | Backend |
-| P1 | `src/lib/jobs/handlers.ts` | Shared handler factory is new and must remain the single source of worker truth. | Future job additions may bypass parity test if not reviewed. | Keep handler coverage test required in CI/release gate. | Backend |
-| P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path or add formal job. | Backend/QA |
-| P0 | `src/modules/communications/connectors.service.ts`, `communications.routes.ts` | Webhook/OAuth provider handling needs provider-by-provider launch audit. | Signature/challenge/cursor bugs can cause ingestion corruption or spoofing. | Add provider contract tests and runbook smoke for Slack, Gmail, Outlook, Teams, WhatsApp. | Backend/integrations |
+| P1 | `src/lib/jobs/types.ts`, `src/modules/communications/message-ingestion.service.ts` | `ingest_communication_batch` has a handler but no visible producer. | Producer-less job surface can confuse integration ownership. | Keep documented as future/deferred and do not enqueue until a real provider batch producer exists. | Backend |
+| P1 | `src/lib/jobs/handlers.ts`, `src/lib/jobs/policy.ts` | Shared handler and policy factories must remain the single source of worker truth. | Future job additions may bypass parity/policy tests if not reviewed. | Keep handler coverage and job policy tests required in CI/release gate. | Backend |
+| P1 | `src/modules/project-ops/recurring.service.ts` | Recurrence materialization is synchronous and no `materialize_recurring_events` job exists. | Slow manager mutations at higher recurrence volume. | Load-test bounded sync path before adding a formal job. | Backend/QA |
+| P0 | Live provider staging | Fixture tests cover provider readiness/webhook/sync behavior, but live-provider E2E is not run locally. | Provider account setup differences can break OAuth/webhook subscriptions. | Day 6 staging smoke with real provider credentials where available; manual import remains pilot fallback. | Infra/backend |
 
 ### Day 6: Launch-loop smoke, DB handoff, staging
 

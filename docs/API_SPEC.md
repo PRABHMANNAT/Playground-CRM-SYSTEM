@@ -814,9 +814,11 @@ The current communication layer is Build C1 + C2 + C3 + C4:
 ### Authorization rules
 - manager-only:
   - connector list/detail/update/connect/revoke
+  - connector readiness
   - manual import
   - connector sync
   - sync-run history
+  - project job-run status
   - classify message/thread
   - ignore insights
   - create proposals from insights
@@ -839,9 +841,19 @@ Manager-only connector list.
 ### Response includes
 - connector id/provider/status
 - account label
+- derived readiness:
+  - `state`: `enabled | disabled | readiness_gated | error | revoked`
+  - `canConnect`
+  - `canSync`
+  - non-secret `reasons`
+  - non-secret `missingConfig`
+  - `deferredFeatures`
 - last sync state
 - last error
 - thread/message/sync-run counts
+
+### Security notes
+- connector list payloads never include `credentialsRef`, OAuth tokens, webhook secrets, or vault internals
 
 ---
 
@@ -850,13 +862,43 @@ Manager-only connector detail.
 
 ### Response includes
 - connector metadata
-- config JSON
+- sanitized config JSON
+- derived readiness object
 - recent sync runs
 - thread/message counts
 
 ### Security notes
 - `credentialsRef` is internal-only and never returned
 - raw OAuth access tokens and refresh tokens are never returned
+- config keys containing token/secret/credential/password material are stripped before returning
+
+---
+
+## 8.2A GET /v1/projects/:projectId/connectors/readiness
+Manager-only provider readiness matrix.
+
+### Response includes
+- one item for each provider:
+  - `manual_import`
+  - `slack`
+  - `gmail`
+  - `outlook`
+  - `microsoft_teams`
+  - `whatsapp_business`
+- derived readiness object:
+  - `state`: `enabled | disabled | readiness_gated | error | revoked`
+  - `canConnect`
+  - `canSync`
+  - non-secret `reasons`
+  - non-secret `missingConfig`
+  - `deferredFeatures`
+- existing connector id/status when a connector row already exists
+
+### Notes
+- `manual_import` is enabled without external provider credentials.
+- Slack/Gmail/Microsoft/WhatsApp readiness depends on their documented env vars.
+- Missing provider credentials do not break the rest of the product; the provider is reported as readiness-gated or disabled.
+- No secret values are returned.
 
 ---
 
@@ -892,8 +934,9 @@ Manager-only provider connect/init route.
 
 ### Behavior
 - `manual_import` returns a connected connector immediately
-- `slack`, `gmail`, `outlook`, and `microsoft_teams` return `pending_auth` plus a provider OAuth URL
-- `whatsapp_business` returns a readiness-gated connector record intended for webhook-first ingestion
+- `slack`, `gmail`, `outlook`, and `microsoft_teams` return `pending_auth` plus a provider OAuth URL only when provider readiness is enabled
+- `whatsapp_business` returns an inbound webhook setup response only when its readiness gate is satisfied
+- disabled or readiness-gated providers return `communication_provider_not_ready` with non-secret reasons and missing config names
 
 ---
 
@@ -1049,6 +1092,33 @@ Manager-only sync run history.
 
 ---
 
+## 8.7A GET /v1/projects/:projectId/job-runs
+Manager-only project job-run visibility.
+
+### Filters
+- `status`: `pending | running | completed | failed | dead`
+- `jobType`
+- `limit`
+
+### Response includes
+- `id`
+- `jobType`
+- `status`
+- `attemptCount`
+- `scheduledAt`
+- `startedAt`
+- `finishedAt`
+- `lastError`
+- `createdAt`
+- `updatedAt`
+
+### Security notes
+- only job runs whose `payloadJson.projectId` matches the route project are returned
+- job payload bodies, provider credentials, raw tokens, and vault internals are never returned
+- clients and devs are blocked
+
+---
+
 ## 8.8 POST /v1/projects/:projectId/communications/import
 Manager-only manual import route.
 
@@ -1098,7 +1168,8 @@ Imports normalized communication evidence without OAuth/provider APIs.
 - upserts one normalized thread
 - upserts messages idempotently by `(connectorId, providerMessageId)`
 - creates `communication_message_revisions` when body changes
-- stores attachment metadata
+- stores attachment metadata idempotently
+- attachments without provider ids receive deterministic generated ids derived from message and attachment metadata
 - queues or runs message indexing depending on job mode
 - emits `communication_manual_imported`
 

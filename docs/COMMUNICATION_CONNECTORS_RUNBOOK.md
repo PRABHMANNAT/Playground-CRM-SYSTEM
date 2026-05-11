@@ -38,10 +38,41 @@ Connector security:
 - `CONNECTOR_SYNC_BATCH_SIZE`
 - `CONNECTOR_SYNC_MAX_BACKFILL_DAYS`
 
+Worker/queue:
+- `QUEUE_MODE`
+- `REDIS_URL`
+- `WORKER_CONCURRENCY`
+- `JOB_DEFAULT_ATTEMPTS`
+- `JOB_DEFAULT_BACKOFF_MS`
+
 WhatsApp:
 - `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
 - `WHATSAPP_APP_SECRET` optional but recommended
 - `WHATSAPP_READINESS_MODE`
+
+## Provider readiness model
+
+Connector list/detail/readiness payloads expose a derived readiness object:
+
+- `state`: `enabled | disabled | readiness_gated | error | revoked`
+- `canConnect`
+- `canSync`
+- non-secret `reasons`
+- non-secret `missingConfig`
+- `deferredFeatures`
+
+Provider rules:
+
+| Provider | Pilot readiness |
+|---|---|
+| `manual_import` | enabled whenever the backend is running; no external credentials required |
+| `slack` | enabled only with Slack client id, client secret, redirect URI, and signing secret |
+| `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
+| `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
+| `microsoft_teams` | enabled with Microsoft OAuth env; sync still depends on connector config for teams/channels |
+| `whatsapp_business` | disabled when `WHATSAPP_READINESS_MODE=disabled`; enabled for inbound webhook only when verify token is configured |
+
+Readiness responses intentionally do not include secret values, OAuth tokens, webhook secrets, vault references, or raw provider request payloads.
 
 ## Callback and webhook URLs
 
@@ -88,6 +119,18 @@ Webhooks:
 8. Cursor advances only after persistence succeeds.
 9. Dashboard refresh is enqueued.
 
+## Manual import fallback
+
+Manual import is the pilot fallback and should be exercised before live provider rollout.
+
+- It creates or reuses a connected `manual_import` connector.
+- Re-importing the same provider thread/message is idempotent.
+- Changed message bodies create `communication_message_revisions` before the current body is updated.
+- Attachments are metadata-only and upserted by provider attachment id.
+- If an attachment arrives without a provider attachment id, the backend generates a deterministic id from message and attachment metadata.
+- Message indexing/classification uses the standard job path, so proposal generation stays `needs_review` and never accepted truth.
+- Client routes cannot access raw imported communication evidence.
+
 ## Rate-limit handling
 
 - Provider adapters throw `communication_provider_rate_limited` with `retryAfterMs`.
@@ -105,9 +148,20 @@ Webhooks:
 - Inspect `communication_sync_runs` for recent failures.
 - Re-run manual sync after fixing provider config.
 
+### Provider cannot connect
+- Call `GET /v1/projects/:projectId/connectors/readiness`.
+- Check `state`, `reasons`, and `missingConfig`.
+- Do not add placeholder secrets just to pass readiness; leave providers readiness-gated and use manual import for pilot.
+
 ### Duplicate syncs
 - Expected behavior is suppression/partial skip.
 - Check sync run summary for `reason: "connector_locked"`.
+
+### Job failures
+- Managers can inspect sanitized project job status at `GET /v1/projects/:projectId/job-runs`.
+- The route returns job type, status, attempts, timestamps, and last error.
+- It never returns job payload bodies, provider credentials, raw tokens, or vault internals.
+- Production must use `QUEUE_MODE=bullmq`; `QUEUE_MODE=inline` fails fast in production.
 
 ### Webhook accepted but no new messages
 - Check `provider_webhook_events` for dedupe status.
@@ -124,6 +178,8 @@ Webhooks:
 - Backfills are bounded by `CONNECTOR_SYNC_MAX_BACKFILL_DAYS`.
 - Re-running backfill is safe because message upserts are idempotent.
 - Message edits create revisions instead of overwriting original evidence.
+- Cursor advancement happens only after persistence succeeds.
+- Provider rate limits are retried with provider `Retry-After` delays when supplied.
 
 ## Provider notes
 

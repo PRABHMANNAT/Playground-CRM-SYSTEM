@@ -33,6 +33,21 @@ It did **not** add:
 - Gmail watch push delivery
 - provider subscription lifecycle automation beyond callback/webhook-readiness scaffolding
 
+## Day 5 hardening update
+
+Day 5 adds the following implementation-backed production controls on top of C4:
+
+- connector list/detail/readiness responses expose a derived credential-safe readiness object for every provider
+- `manual_import` is the enabled pilot fallback when live provider credentials are absent
+- provider connect fails with a non-secret readiness/config error instead of creating unusable provider flows
+- connector config DTOs strip token/secret/credential/password-like keys
+- attachments without provider ids receive deterministic generated ids during manual import
+- project job-run visibility is manager-only and returns sanitized status without payloads or credential material
+- BullMQ enqueue applies job policy attempts/backoff and `WORKER_CONCURRENCY`
+- production fails fast when `NODE_ENV=production` and `QUEUE_MODE=inline`
+
+`materialize_recurring_events` remains intentionally non-job/synchronous Feature 8 behavior.
+
 ## Files changed for C4
 
 Core code:

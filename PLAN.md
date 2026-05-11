@@ -32,3 +32,7 @@ Use `docs/BACKEND_LAUNCH_CONTRACT.md` as the source of truth before starting Day
 | Day 5 | Connectors, workers, jobs, webhook/sync reliability | Day 1 job map and connector runbook |
 | Day 6 | Launch-loop smoke, DB handoff, staging environment | Day 1 DB handoff |
 | Day 7 | Final release, security, docs, eval gates | Day 1 launch gates |
+
+## Day 5 Status
+
+Day 5 hardens connector readiness, manual-import fallback behavior, webhook/sync reliability, job policy, and operator visibility. The implementation-backed contracts are `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md`, `docs/ENV_AND_DEPLOYMENT.md`, and `docs/DATA_MODEL.md`.

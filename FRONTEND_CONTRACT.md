@@ -735,9 +735,26 @@ Frontend rule:
 | Message detail | `/projects/:id/messages/:messageId` | classify |
 | Communication timeline | `/projects/:id/communications/timeline` | `/connectors` |
 | Review queue | `/projects/:id/communication-review` | `/message-insights`, insight detail |
-| Connector mgmt | `/projects/:id/connectors` | detail, sync-runs |
+| Connector mgmt | `/projects/:id/connectors` | readiness, detail, sync-runs, job-runs |
 
-Connector payloads are intentionally credential-safe. The frontend must never expect `credentialsRef`, OAuth access tokens, refresh tokens, or vault metadata in connector list/detail/update/revoke responses.
+Connector payloads are intentionally credential-safe. The frontend must never expect `credentialsRef`, OAuth access tokens, refresh tokens, webhook secrets, provider request secrets, or vault metadata in connector list/detail/update/revoke/readiness responses.
+
+Connector list/detail/readiness responses include a derived `readiness` object:
+
+```typescript
+type ProviderReadiness = {
+  state: "enabled" | "disabled" | "readiness_gated" | "error" | "revoked";
+  canConnect: boolean;
+  canSync: boolean;
+  reasons: string[];
+  missingConfig: string[];
+  deferredFeatures: string[];
+};
+```
+
+Use `GET /v1/projects/:projectId/connectors/readiness` for the manager setup matrix. It includes every provider, including providers with no connector row yet. Manual import is the pilot fallback and should render as available without external provider credentials.
+
+Manager-only job visibility is available at `GET /v1/projects/:projectId/job-runs?status=&jobType=&limit=`. Render it as operational status only: job type, status, attempt count, timestamps, and last error. Do not expect payload bodies or credential/debug material.
 
 ---
 
@@ -778,9 +795,10 @@ Refresh these queries after:
 |---|---|
 | manual import success | connectors, sync-runs if shown, timeline, threads, review queue |
 | connector connect success | connectors |
-| connector revoke success | connectors, project dashboard |
-| sync triggered | connectors detail, sync-runs |
-| sync completed | timeline, threads, message detail if open, review queue, project dashboard |
+| connector readiness changes | connectors, readiness panel |
+| connector revoke success | connectors, readiness, project dashboard |
+| sync triggered | connectors detail, sync-runs, job-runs |
+| sync completed | timeline, threads, message detail if open, review queue, project dashboard, job-runs |
 | classify message/thread | review queue, message/thread detail |
 | ignore insight | review queue, insight lists |
 | create proposal from insight | review queue, proposals list, thread/message detail |
@@ -790,6 +808,7 @@ Recommended pattern:
 - no websocket dependency
 - mutation success → targeted invalidation
 - optional short polling on sync-run list while a sync is `queued|running`
+- optional short polling on job-runs while a relevant job is `pending|running`
 
 ---
 

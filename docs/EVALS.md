@@ -159,6 +159,12 @@ Recommended CI gate:
 
 Any failed eval suite must fail CI with a non-zero exit code.
 
+Day 5 connector/worker hardening adds non-eval test gates that should run beside the evals for release candidates:
+
+- `npm test -- communication` for provider readiness, manual import, sync/webhook safety, and communication truth-gating regressions.
+- `npm test -- jobs` when supported by the test runner, or `npm test -- job-handlers` as the nearest job-specific substitute.
+- `npm run eval:messages` remains the deterministic communication-intelligence gate; live provider E2E is intentionally not required for local CI.
+
 ## Intentionally deferred
 
 The harness is deterministic by default. It does not yet include:

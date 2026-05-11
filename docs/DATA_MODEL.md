@@ -516,9 +516,11 @@ Project-scoped provider-agnostic communication connectors.
 - unique `(project_id, provider)`
 
 ### Notes
-- `manual_import` is the only fully implemented provider in C1.
 - `credentials_ref` points to a credential-vault reference, not plaintext tokens.
-- C1 intentionally uses one connector per project per provider.
+- one connector exists per project per provider.
+- provider readiness is a derived API read model, not a stored enum; readiness can be `enabled`, `disabled`, `readiness_gated`, `error`, or `revoked`.
+- connector list/detail/readiness DTOs strip `credentials_ref`, raw tokens, webhook secrets, and vault internals.
+- `manual_import` is the pilot fallback and requires no external credentials.
 
 ---
 
@@ -547,7 +549,8 @@ Tracks sync/backfill/webhook processing windows.
 
 ### Notes
 - Sync runs are auditable and idempotency-keyed through `job_runs`.
-- In C1, `manual_import` sync is a no-op/provider-summary path; real provider adapters are stubs.
+- `manual_import` sync is a no-op/provider-summary path.
+- provider sync cursor state is advanced only after persistence succeeds.
 
 ---
 
@@ -1141,11 +1144,23 @@ Async job control plane.
 - `generate_clarified_brief`
 - `generate_brain_graph`
 - `generate_product_brain`
+- `generate_live_doc`
+- `apply_accepted_change`
 - `sync_communication_connector`
 - `ingest_communication_batch`
 - `index_communication_message`
+- `classify_message_insight`
+- `classify_thread_insight`
+- `generate_change_proposal_from_insight`
+- `sync_calendar_connection`
 - `precompute_socrates_suggestions`
 - `refresh_dashboard_snapshot`
+
+### Notes
+- job payloads are stored for worker dispatch and failure visibility.
+- manager-facing `GET /v1/projects/:projectId/job-runs` returns sanitized status only and excludes `payload_json`.
+- BullMQ enqueue uses stable idempotency keys where provided, default attempts/backoff, and worker concurrency from env.
+- `materialize_recurring_events` is not a current job; recurrence materialization remains synchronous Feature 8 service behavior.
 
 ---
 

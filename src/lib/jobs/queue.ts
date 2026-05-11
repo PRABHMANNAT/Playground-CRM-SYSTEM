@@ -2,13 +2,25 @@ import { Queue, Worker } from "bullmq";
 import Redis from "ioredis";
 import type { AppContext } from "../../types/index.js";
 import type { JobDispatcher, JobName } from "./types.js";
+import type { AppEnv } from "../../config/env.js";
+import { assertProductionQueueMode, getJobExecutionPolicy } from "./policy.js";
 
 export type JobHandler = (payload: unknown) => Promise<void>;
 
 export class InlineJobDispatcher implements JobDispatcher {
-  constructor(public handlers: Partial<Record<JobName, JobHandler>>) {}
+  constructor(
+    public handlers: Partial<Record<JobName, JobHandler>>,
+    private readonly env?: AppEnv
+  ) {
+    if (env) {
+      assertProductionQueueMode(env);
+    }
+  }
 
   async enqueue<TPayload>(name: JobName, payload: TPayload) {
+    if (this.env) {
+      assertProductionQueueMode(this.env);
+    }
     const handler = this.handlers[name];
     if (!handler) {
       throw new Error(`No inline handler registered for job ${name}`);
@@ -21,15 +33,25 @@ export class InlineJobDispatcher implements JobDispatcher {
 export class BullMqDispatcher implements JobDispatcher {
   private readonly queue: any;
 
-  constructor(redisUrl: string, queueName: string) {
+  constructor(
+    redisUrl: string,
+    queueName: string,
+    private readonly env: AppEnv
+  ) {
     this.queue = new Queue(queueName, {
       connection: new (Redis as any)(redisUrl, { maxRetriesPerRequest: null })
     });
   }
 
   async enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string) {
+    const policy = getJobExecutionPolicy(name, this.env);
     await this.queue.add(name, payload, {
       jobId: idempotencyKey,
+      attempts: policy.attempts,
+      backoff: {
+        type: "exponential",
+        delay: policy.backoffMs
+      },
       removeOnComplete: 100,
       removeOnFail: 100
     });
@@ -41,6 +63,7 @@ export function registerWorker(
   queueName: string,
   handlers: Partial<Record<JobName, JobHandler>>
 ) {
+  assertProductionQueueMode(context.env);
   if (context.env.QUEUE_MODE !== "bullmq") {
     return null;
   }
@@ -85,6 +108,6 @@ export function registerWorker(
         throw error;
       }
     },
-    { connection }
+    { connection, concurrency: context.env.WORKER_CONCURRENCY }
   );
 }

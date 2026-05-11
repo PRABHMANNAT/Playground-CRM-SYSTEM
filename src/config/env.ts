@@ -15,6 +15,9 @@ const envSchema = z.object({
   REDIS_URL: z.string().default("redis://localhost:6379"),
   QUEUE_MODE: z.enum(["bullmq", "inline"]).default("bullmq"),
   QUEUE_PREFIX: z.string().default("orchestra"),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+  JOB_DEFAULT_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  JOB_DEFAULT_BACKOFF_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_ROOT: z.string().default("./storage"),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
@@ -87,6 +90,14 @@ const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["REDIS_URL"],
       message: "REDIS_URL is required when QUEUE_MODE=bullmq"
+    });
+  }
+
+  if (value.NODE_ENV === "production" && value.QUEUE_MODE === "inline") {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["QUEUE_MODE"],
+      message: "Production must use QUEUE_MODE=bullmq so heavy connector, parsing, and AI jobs do not run inline"
     });
   }
 

@@ -16,6 +16,8 @@ Day 1 audit note: as of 2026-05-09, `docs/BACKEND_LAUNCH_CONTRACT.md` has been r
 
 Socrates/RAG hardening note: as of 2026-05-10, Socrates has backend-owned prompt/evidence budgets, compact evidence packing, validated citation/open-target persistence, audit telemetry, and eval report budget fields. Public Socrates routes and SSE event names are unchanged.
 
+Day 5 connector/worker hardening note: as of 2026-05-11, connector list/detail responses expose credential-safe provider readiness, manual import is the pilot fallback, project job-run visibility is manager-only and sanitized, BullMQ enqueue applies job policy attempts/backoff, and production rejects `QUEUE_MODE=inline`.
+
 The product this backend is for is:
 
 - **not** the old prototype/board-sync/control-tower Orchestra,

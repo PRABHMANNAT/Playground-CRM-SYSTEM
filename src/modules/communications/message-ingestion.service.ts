@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
-import { stableBodyHash } from "../../lib/communications/idempotency.js";
+import { stableBodyHash, stableHash } from "../../lib/communications/idempotency.js";
 import type { NormalizedCommunicationBatch, NormalizedMessage } from "../../lib/communications/provider-normalized-types.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../../lib/jobs/types.js";
@@ -256,12 +256,22 @@ export class MessageIngestionService {
     messageId: string,
     messageInput: NormalizedMessage
   ) {
-    for (const attachment of messageInput.attachments ?? []) {
+    for (const [index, attachment] of (messageInput.attachments ?? []).entries()) {
+      const providerAttachmentId =
+        attachment.providerAttachmentId ??
+        `generated:${stableHash({
+          providerMessageId: messageInput.providerMessageId,
+          index,
+          filename: attachment.filename ?? null,
+          mimeType: attachment.mimeType ?? null,
+          fileSize: attachment.fileSize ?? null,
+          providerUrl: attachment.providerUrl ?? null
+        })}`;
       await this.prisma.communicationAttachment.upsert({
         where: {
           messageId_providerAttachmentId: {
             messageId,
-            providerAttachmentId: attachment.providerAttachmentId ?? ""
+            providerAttachmentId
           }
         },
         create: {
@@ -269,7 +279,7 @@ export class MessageIngestionService {
           projectId: batch.projectId,
           connectorId: batch.connectorId,
           provider: batch.provider,
-          providerAttachmentId: attachment.providerAttachmentId ?? "",
+          providerAttachmentId,
           filename: attachment.filename ?? null,
           mimeType: attachment.mimeType ?? null,
           fileSize: attachment.fileSize != null ? BigInt(attachment.fileSize) : null,

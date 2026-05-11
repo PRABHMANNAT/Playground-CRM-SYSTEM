@@ -5,6 +5,7 @@ import {
   connectorParamsSchema,
   connectorPatchBodySchema,
   connectorSyncBodySchema,
+  jobRunQuerySchema,
   manualImportBodySchema,
   messageInsightListQuerySchema,
   messageInsightParamsSchema,
@@ -125,6 +126,18 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get(
+    "/projects/:projectId/connectors/readiness",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const data = await request.appContext.services.communicationsService.connectors.listReadiness(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
     "/projects/:projectId/connectors/:connectorId",
     authGuard(async (request) => {
       const params = connectorParamsSchema.parse(request.params);
@@ -205,6 +218,21 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
       const data = await request.appContext.services.communicationsService.connectors.listSyncRuns(
         params.projectId,
         params.connectorId,
+        request.authUser!.userId,
+        query
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/job-runs",
+    authGuard(async (request) => {
+      requireManager(request);
+      const params = projectParamsSchema.parse(request.params);
+      const query = jobRunQuerySchema.parse(request.query);
+      const data = await request.appContext.services.communicationsService.connectors.listProjectJobRuns(
+        params.projectId,
         request.authUser!.userId,
         query
       );
