@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { getEnv } from "../src/config/env.js";
+
+const originalEnv = { ...process.env };
+
+afterEach(() => {
+  process.env = { ...originalEnv };
+});
+
+function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
+  process.env = {
+    ...originalEnv,
+    NODE_ENV: "production",
+    APP_BASE_URL: "https://api.orchestra.example",
+    CORS_ALLOWED_ORIGINS: "https://app.orchestra.example",
+    DATABASE_URL: "postgresql://user:pass@db.example:5432/orchestra",
+    REDIS_URL: "redis://redis.example:6379",
+    QUEUE_MODE: "bullmq",
+    STORAGE_DRIVER: "s3",
+    S3_BUCKET: "orchestra-prod",
+    S3_REGION: "us-east-1",
+    S3_ACCESS_KEY_ID: "placeholder-access-key",
+    S3_SECRET_ACCESS_KEY: "placeholder-secret-key",
+    JWT_ACCESS_SECRET: "prod_access_secret_32_chars_minimum",
+    JWT_REFRESH_SECRET: "prod_refresh_secret_32_chars_minimum",
+    CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+    CONNECTOR_OAUTH_STATE_SECRET: "prod_connector_state_32_chars_minimum",
+    CLIENT_SHARE_TOKEN_SECRET: "prod_client_share_32_chars_minimum",
+    ...overrides
+  };
+}
+
+function expectEnvIssue(path: string) {
+  try {
+    getEnv();
+  } catch (error) {
+    expect((error as { issues?: Array<{ path: string[] }> }).issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: [path] })])
+    );
+    return;
+  }
+
+  throw new Error(`Expected env validation issue for ${path}`);
+}
+
+describe("production environment safety", () => {
+  it("rejects local storage in production", () => {
+    applyBaseProductionEnv({ STORAGE_DRIVER: "local" });
+
+    expectEnvIssue("STORAGE_DRIVER");
+  });
+
+  it("rejects wildcard CORS in production", () => {
+    applyBaseProductionEnv({ CORS_ALLOWED_ORIGINS: "https://app.orchestra.example,*" });
+
+    expectEnvIssue("CORS_ALLOWED_ORIGINS");
+  });
+
+  it("rejects weak production JWT and token secrets", () => {
+    applyBaseProductionEnv({
+      JWT_ACCESS_SECRET: "change_me_access",
+      JWT_REFRESH_SECRET: "dev_refresh_secret",
+      CONNECTOR_OAUTH_STATE_SECRET: "change_me_connector_state_secret",
+      CLIENT_SHARE_TOKEN_SECRET: "change_me_client_share_secret"
+    });
+
+    for (const path of [
+      "JWT_ACCESS_SECRET",
+      "JWT_REFRESH_SECRET",
+      "CONNECTOR_OAUTH_STATE_SECRET",
+      "CLIENT_SHARE_TOKEN_SECRET"
+    ]) {
+      expectEnvIssue(path);
+    }
+  });
+
+  it("accepts explicit production storage, CORS, queue, vault, and strong secrets", () => {
+    applyBaseProductionEnv();
+
+    expect(getEnv()).toMatchObject({
+      NODE_ENV: "production",
+      QUEUE_MODE: "bullmq",
+      STORAGE_DRIVER: "s3",
+      CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file"
+    });
+  });
+});

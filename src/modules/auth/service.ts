@@ -106,7 +106,12 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
-    const payload = jwt.verify(refreshToken, this.env.JWT_REFRESH_SECRET) as JwtUser;
+    let payload: JwtUser;
+    try {
+      payload = jwt.verify(refreshToken, this.env.JWT_REFRESH_SECRET) as JwtUser;
+    } catch {
+      throw new AppError(401, "Invalid refresh token", "refresh_invalid");
+    }
     const tokenHash = hashToken(refreshToken);
     const record = await this.prisma.refreshToken.findFirst({
       where: {

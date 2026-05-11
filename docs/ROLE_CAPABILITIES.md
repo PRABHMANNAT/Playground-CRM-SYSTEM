@@ -172,7 +172,7 @@ Client:
 | See accepted change markers | Yes | Yes | Filtered shared-only |
 | See linked source messages | Yes | Yes | No unless explicitly shared |
 | See internal-only decision metadata | Yes | Yes | No |
-| Upload docs | Yes | Limited internal-note uploads only | No |
+| Upload docs | Yes | No | No |
 | Reprocess docs | Yes | No | No |
 
 ### Notes
@@ -346,9 +346,9 @@ Devs should have broad read access because they need context.
 - inspect accepted changes and decisions
 - use Socrates
 - view project dashboard
-- upload internal technical notes if the project enables it
 
 ### Devs should not be able to
+- upload source documents
 - alter project membership
 - manage communication connectors
 - accept/reject authoritative spec changes

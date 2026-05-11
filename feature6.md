@@ -256,7 +256,7 @@ Backend: hash incoming token
 | Expiry | `expiresAt` checked on every request; lazy status update to `expired` |
 | Rotation | Generate new token → replace `tokenHash`/`tokenPrefix`; old token immediately invalid |
 | Logging | Raw token never in logs, audit payloads, list/detail responses |
-| Env var | `CLIENT_SHARE_TOKEN_SECRET` (min 16 chars, default is `change_me` rejected in prod) |
+| Env var | `CLIENT_SHARE_TOKEN_SECRET` (32+ chars and non-placeholder required in production) |
 
 ---
 
@@ -471,7 +471,7 @@ No new npm packages added.
 
 ## 25. Validation and Security Rules
 
-1. `CLIENT_SHARE_TOKEN_SECRET` min 16 chars; production rejects `change_me` default
+1. `CLIENT_SHARE_TOKEN_SECRET` must be 32+ chars and non-placeholder in production
 2. Token: 32 random bytes → base64url → `cs_` prefix
 3. Only HMAC-SHA256 hash stored; raw token discarded after return
 4. Timing-safe comparison: `timingSafeEqual(Buffer, Buffer)` — not string comparison

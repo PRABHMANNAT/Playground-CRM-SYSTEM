@@ -393,11 +393,16 @@ If a dev-header auth mode exists for local iteration, production boot must fail 
 
 ## 8.2 No local file storage in production
 Production must fail fast if `STORAGE_DRIVER=local`.
+This is enforced by `src/config/env.ts`; production must use `STORAGE_DRIVER=s3` with the required bucket, region, and access key settings.
 
 ## 8.3 No wildcard CORS in production
 CORS must be explicit.
+This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `*` when `NODE_ENV=production`.
 
-## 8.4 No plaintext connector credentials in DB
+## 8.4 No weak production token secrets
+Production JWT, connector OAuth state, and client-share token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
+
+## 8.5 No plaintext connector credentials in DB
 Use a secret manager or encrypted credential references.
 
 The current repo stores provider credentials only through `CredentialVault`.
@@ -407,7 +412,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 - the encryption key is derived from `CONNECTOR_OAUTH_STATE_SECRET`
 - `communication_connectors.credentials_ref` and `project_calendar_connections.credentials_ref` store only vault references, never raw OAuth tokens
 
-## 8.5 OAuth and webhook rules
+## 8.6 OAuth and webhook rules
 - Slack OAuth requires:
   - `SLACK_CLIENT_ID`
   - `SLACK_CLIENT_SECRET`

@@ -94,3 +94,29 @@ The Day 7 audit reran the release gates after push:
 - `npm run smoke:backend:http` has not been run in this local environment because no ready API/DB/worker stack is running. This is an environment readiness blocker, not a code-level gate failure.
 - Existing calendar connections created before this Day 7 fix would need reconnecting or an operator migration if any staging DB already contains raw calendar tokens in `configJson`.
 - Prisma warns that the generator output path should be made explicit before Prisma 7 adoption.
+
+## Day 1-Day 7 Production Audit Addendum
+
+A follow-up Day 1-Day 7 production audit was run from commit `de9a6ef8a96997d0dd9a8b9c736d6f6f06c7013d` on `main`.
+
+Additional fixes:
+
+- Clean-install Prisma client resolution now works for both TypeScript and `tsx` eval runtime through the `@prisma/client` path mapping in `tsconfig.json`.
+- Production env validation now rejects local storage, wildcard CORS, weak/default JWT secrets, weak/default connector OAuth state secrets, and weak/default client-share token secrets.
+- Document upload is explicitly manager-only at the route layer.
+- Malformed refresh tokens now return controlled `401 refresh_invalid` instead of bubbling an internal error.
+- Root `auth.md` documents the implemented auth contract.
+
+Additional gate results:
+
+- `npm ci`: passed.
+- `npm run typecheck`: passed.
+- `npm run build`: passed.
+- `npm test`: passed, 30 files and 281 tests.
+- `npm run eval:socrates`: passed, 52/52.
+- `npm run eval:messages`: passed, 42/42.
+- `npm run eval:all`: passed.
+- `npm run prisma:generate`: passed with the existing Prisma 7 output-path deprecation warning.
+- `npx prisma validate`: still requires `DATABASE_URL`; with a placeholder PostgreSQL URL the schema validates successfully.
+
+The detailed audit report is `docs/DAY_1_7_PRODUCTION_AUDIT_REPORT.md`.

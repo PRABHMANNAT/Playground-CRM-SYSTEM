@@ -3,6 +3,27 @@ import { z } from "zod";
 
 loadEnv();
 
+const productionSecretPlaceholders = [
+  "change_me",
+  "changeme",
+  "replace_me",
+  "replace-me",
+  "dev_access_secret",
+  "dev_refresh_secret",
+  "development_secret",
+  "default_secret",
+  "password"
+];
+
+function isWeakProductionSecret(value: string | undefined) {
+  if (!value || value.length < 32) {
+    return true;
+  }
+
+  const normalized = value.toLowerCase();
+  return productionSecretPlaceholders.some((placeholder) => normalized.includes(placeholder));
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -132,6 +153,33 @@ const envSchema = z.object({
   }
 
   if (value.NODE_ENV === "production") {
+    if (value.STORAGE_DRIVER === "local") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["STORAGE_DRIVER"],
+        message: "Production requires non-local object storage; set STORAGE_DRIVER=s3"
+      });
+    }
+
+    const corsOrigins = value.CORS_ALLOWED_ORIGINS.split(",").map((origin) => origin.trim());
+    if (corsOrigins.some((origin) => origin === "*" || origin.includes("*"))) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CORS_ALLOWED_ORIGINS"],
+        message: "Production CORS origins must be explicit and cannot include wildcards"
+      });
+    }
+
+    for (const field of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"] as const) {
+      if (isWeakProductionSecret(value[field])) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must be at least 32 characters and not use placeholder/default text in production`
+        });
+      }
+    }
+
     if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "encrypted_file") {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -140,19 +188,19 @@ const envSchema = z.object({
       });
     }
 
-    if (value.CONNECTOR_OAUTH_STATE_SECRET.includes("change_me")) {
+    if (isWeakProductionSecret(value.CONNECTOR_OAUTH_STATE_SECRET)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["CONNECTOR_OAUTH_STATE_SECRET"],
-        message: "Production requires a non-default CONNECTOR_OAUTH_STATE_SECRET"
+        message: "CONNECTOR_OAUTH_STATE_SECRET must be at least 32 characters and not use placeholder/default text in production"
       });
     }
 
-    if (value.CLIENT_SHARE_TOKEN_SECRET.includes("change_me")) {
+    if (isWeakProductionSecret(value.CLIENT_SHARE_TOKEN_SECRET)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["CLIENT_SHARE_TOKEN_SECRET"],
-        message: "Production requires a non-default CLIENT_SHARE_TOKEN_SECRET"
+        message: "CLIENT_SHARE_TOKEN_SECRET must be at least 32 characters and not use placeholder/default text in production"
       });
     }
   }

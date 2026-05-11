@@ -2641,8 +2641,8 @@ All env vars are validated at startup via `src/config/env.ts`. Application will 
 | Variable | Type | Description |
 |----------|------|-------------|
 | `DATABASE_URL` | string | PostgreSQL connection string with pgvector |
-| `JWT_ACCESS_SECRET` | string | JWT signing secret (min 32 chars recommended) |
-| `JWT_REFRESH_SECRET` | string | Refresh token signing secret |
+| `JWT_ACCESS_SECRET` | string | JWT signing secret; 32+ chars and non-placeholder required in production |
+| `JWT_REFRESH_SECRET` | string | Refresh token signing secret; 32+ chars and non-placeholder required in production |
 | `OPENAI_API_KEY` | string | OpenAI API key for embeddings and LLM |
 | `S3_BUCKET` | string | S3 bucket for document storage |
 | `S3_REGION` | string | AWS region |
@@ -2693,7 +2693,7 @@ All env vars are validated at startup via `src/config/env.ts`. Application will 
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | string | undefined | WhatsApp challenge verification |
 | `WHATSAPP_APP_SECRET` | string | undefined | WhatsApp webhook signature verification |
 | `WHATSAPP_READINESS_MODE` | string | `"disabled"` | WhatsApp inbound readiness gate |
-| `CLIENT_SHARE_TOKEN_SECRET` | string | `"change_me_client_share_secret"` | HMAC key for client share token hashing (min 16 chars; `change_me` rejected in production) |
+| `CLIENT_SHARE_TOKEN_SECRET` | string | `"change_me_client_share_secret"` | HMAC key for client share token hashing; 32+ chars and non-placeholder required in production |
 
 ---
 

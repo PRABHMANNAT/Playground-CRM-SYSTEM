@@ -389,6 +389,8 @@ All fields are optional, but at least one field must be supplied.
 ## 7.1 POST /v1/projects/:projectId/documents/upload
 Upload one document.
 
+Manager-only. Dev and client workspace roles are denied before `DocumentService.uploadFile` runs.
+
 ### Multipart fields
 - `file`
 - `kind`

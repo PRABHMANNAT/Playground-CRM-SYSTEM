@@ -15,6 +15,7 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/documents/upload",
     authGuard(async (request) => {
+      requireManager(request);
       const projectId = documentParamsSchema.shape.projectId.parse((request.params as { projectId: string }).projectId);
       const contentType = request.headers["content-type"] ?? "";
 

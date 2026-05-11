@@ -180,7 +180,7 @@ Errors:
 ## 5. JWT Access Token
 
 **Algorithm**: HS256 (via `jsonwebtoken` library)
-**Secret**: `JWT_ACCESS_SECRET` (min 16 chars; `change_me` rejected in production)
+**Secret**: `JWT_ACCESS_SECRET` (32+ chars and non-placeholder required in production)
 **TTL**: `JWT_ACCESS_TTL` (default `"15m"`)
 
 ### Payload shape (`JwtUser`)
@@ -788,13 +788,13 @@ Preflight requests handled by `@fastify/cors`. All non-auth routes include auth 
 
 | Variable | Required | Default | Notes |
 |----------|----------|---------|-------|
-| `JWT_ACCESS_SECRET` | Yes | — | Min 16 chars; used for access token signing |
-| `JWT_REFRESH_SECRET` | Yes | — | Min 16 chars; must differ from access secret |
+| `JWT_ACCESS_SECRET` | Yes | — | 32+ chars and non-placeholder required in production; used for access token signing |
+| `JWT_REFRESH_SECRET` | Yes | — | 32+ chars and non-placeholder required in production; must differ from access secret |
 | `JWT_ACCESS_TTL` | No | `"15m"` | ms-style string or number (seconds) |
 | `JWT_REFRESH_TTL` | No | `"30d"` | ms-style string or number (seconds) |
 | `PASSWORD_HASH_COST` | No | `12` | bcrypt rounds (8–15) |
-| `CLIENT_SHARE_TOKEN_SECRET` | No | `"change_me_client_share_secret"` | HMAC key for client share tokens |
-| `CONNECTOR_OAUTH_STATE_SECRET` | No | `"change_me_connector_state_secret"` | HMAC key for OAuth state params |
+| `CLIENT_SHARE_TOKEN_SECRET` | No | `"change_me_client_share_secret"` | HMAC key for client share tokens; 32+ chars and non-placeholder required in production |
+| `CONNECTOR_OAUTH_STATE_SECRET` | No | `"change_me_connector_state_secret"` | HMAC key for OAuth state params; 32+ chars and non-placeholder required in production |
 | `CORS_ALLOWED_ORIGINS` | No | `"http://localhost:3001"` | Comma-separated allowed origins |
 
 ### Frontend vars (Vite)
@@ -868,7 +868,7 @@ Current coverage via mock context:
 
 Before deploying to production:
 
-1. **Set strong secrets**: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (min 32 chars recommended, fully random).
+1. **Set strong secrets**: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CLIENT_SHARE_TOKEN_SECRET`, and `CONNECTOR_OAUTH_STATE_SECRET` (32+ chars, fully random, non-placeholder).
 2. **Set `CLIENT_SHARE_TOKEN_SECRET`** and `CONNECTOR_OAUTH_STATE_SECRET` to non-default values.
 3. **Set `CORS_ALLOWED_ORIGINS`** to the exact frontend origin(s).
 4. **Set `NODE_ENV=production`** — this enables production validation that rejects `change_me` defaults.

@@ -752,6 +752,28 @@ describe("route contracts", () => {
     );
   });
 
+  it("rejects dev users from uploading source documents", async () => {
+    vi.mocked(context.services.documentService.uploadFile).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/upload",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`,
+        "content-type": "application/json"
+      },
+      payload: {
+        kind: "internal_note",
+        title: "Dev note",
+        visibility: "internal",
+        pastedText: "Implementation note"
+      }
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(context.services.documentService.uploadFile).not.toHaveBeenCalled();
+  });
+
   it("supports document search", async () => {
     const response = await app.inject({
       method: "GET",
