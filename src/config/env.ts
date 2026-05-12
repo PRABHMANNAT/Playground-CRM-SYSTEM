@@ -57,6 +57,29 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
+  SOCRATES_MODEL_FAST: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_MODEL_HIGH_QUALITY: z.string().default("claude-3-7-sonnet-latest"),
+  SOCRATES_MODEL_FALLBACK: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_CLASSIFIER_MODEL: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_SUMMARY_MODEL: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_MODEL_STRATEGY: z.enum(["auto", "fast", "high_quality"]).default("auto"),
+  SOCRATES_ENABLE_RERANKER: z.enum(["auto", "true", "false"]).default("auto"),
+  SOCRATES_ENABLE_MODEL_FALLBACK: z
+    .string()
+    .default("true")
+    .transform((value) => value === "true"),
+  SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE: z
+    .string()
+    .default("true")
+    .transform((value) => value === "true"),
+  SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_EMBEDDING_COST_PER_1M: z.coerce.number().min(0).default(0),
+  SOCRATES_RERANK_COST_PER_1K: z.coerce.number().min(0).default(0),
   SLACK_CLIENT_ID: z.string().optional(),
   SLACK_CLIENT_SECRET: z.string().optional(),
   SLACK_SIGNING_SECRET: z.string().optional(),
@@ -97,10 +120,18 @@ const envSchema = z.object({
     .string()
     .default("true")
     .transform((value) => value === "true"),
+  SOCRATES_RERANK_PROVIDER: z.enum(["none", "cohere", "llm"]).default("none"),
+  SOCRATES_RERANK_MODEL: z.string().default("rerank-v3.5"),
+  SOCRATES_RERANK_MIN_CANDIDATES: z.coerce.number().int().min(1).max(100).default(4),
+  SOCRATES_RERANK_MAX_CANDIDATES: z.coerce.number().int().min(1).max(100).default(32),
+  SOCRATES_RERANK_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(10_000),
+  SOCRATES_RERANK_MAX_COST_PER_QUERY: z.coerce.number().min(0).default(0),
   SOCRATES_MAX_CONTEXT_TOKENS: z.coerce.number().int().min(1000).max(100000).default(12000),
   SOCRATES_MAX_HISTORY_TURNS: z.coerce.number().int().min(0).max(50).default(8),
   SOCRATES_RETRIEVAL_TOP_K: z.coerce.number().int().min(1).max(100).default(32),
   SOCRATES_RERANK_TOP_K: z.coerce.number().int().min(1).max(25).default(8),
+  SOCRATES_MAX_RETRIEVAL_CANDIDATES: z.coerce.number().int().min(1).max(250).default(64),
+  SOCRATES_MAX_RERANK_CANDIDATES: z.coerce.number().int().min(1).max(100).default(32),
   SOCRATES_MAX_EVIDENCE_ITEMS: z.coerce.number().int().min(1).max(25).default(10),
   SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS: z.coerce.number().int().min(120).max(2000).default(900),
   SOCRATES_MAX_SAME_SOURCE_ITEMS: z.coerce.number().int().min(1).max(10).default(2),
@@ -110,7 +141,21 @@ const envSchema = z.object({
   SOCRATES_HISTORY_EVIDENCE_LIMIT: z.coerce.number().int().min(1).max(15).default(12),
   SOCRATES_DIFF_EVIDENCE_LIMIT: z.coerce.number().int().min(1).max(15).default(12),
   SOCRATES_MAX_CITATIONS: z.coerce.number().int().min(1).max(20).default(6),
+  SOCRATES_MAX_OPEN_TARGETS: z.coerce.number().int().min(0).max(20).default(6),
+  SOCRATES_MAX_SAME_SOURCE_CITATIONS: z.coerce.number().int().min(1).max(10).default(2),
+  SOCRATES_MAX_REPAIR_ATTEMPTS: z.coerce.number().int().min(0).max(3).default(1),
   SOCRATES_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).max(8000).default(1800),
+  SOCRATES_MAX_ANSWER_CHARS: z.coerce.number().int().min(256).max(50000).default(8000),
+  SOCRATES_GENERATION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(120000),
+  SOCRATES_RETRIEVAL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW: z.coerce.number().int().min(1).max(10000).default(120),
+  SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW: z.coerce.number().int().min(1).max(100000).default(1000),
+  SOCRATES_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER: z.coerce.number().int().min(1).max(100).default(3),
+  SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT: z.coerce.number().int().min(1).max(500).default(20),
+  SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT: z.coerce.number().int().min(1).max(10000).default(500),
+  SOCRATES_MAX_DAILY_COST_PER_PROJECT: z.coerce.number().min(0).default(0),
+  SOCRATES_MAX_DAILY_COST_PER_USER: z.coerce.number().min(0).default(0),
   METRICS_TOKEN: z.string().optional(),
   CLIENT_SHARE_TOKEN_SECRET: z.string().min(16).default("change_me_client_share_secret")
 }).superRefine((value, context) => {
@@ -221,6 +266,22 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CLIENT_SHARE_TOKEN_SECRET"],
         message: "CLIENT_SHARE_TOKEN_SECRET must be at least 32 characters and not use placeholder/default text in production"
+      });
+    }
+
+    if (!value.SOCRATES_ENABLE_MODEL_FALLBACK) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SOCRATES_ENABLE_MODEL_FALLBACK"],
+        message: "Production requires SOCRATES_ENABLE_MODEL_FALLBACK=true"
+      });
+    }
+
+    if (!value.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE"],
+        message: "Production requires SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true"
       });
     }
   }

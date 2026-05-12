@@ -1055,3 +1055,6 @@ That is the best fit because Orchestra needs:
 - communication-linked spec evolution
 
 It is the right architecture for this product.
+# Part 5 AI Ops
+
+RAG telemetry now records retrieval domains, candidate counts by branch, rerank count/provider/latency, final evidence count/types, token estimates, evidence truncation, selected-object preservation, dropped validation counts, model tier/name, estimated cost, and degraded/low-evidence status. Evals fail when required AI ops fields are missing from the Socrates debug path.

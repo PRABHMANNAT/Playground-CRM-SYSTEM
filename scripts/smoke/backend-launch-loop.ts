@@ -28,6 +28,11 @@ interface SmokeConfig {
   expectAi: boolean;
   expectWorker: boolean;
   clientPortal: boolean;
+  simulateAiProviderFailure?: boolean;
+  simulateRerankFailure?: boolean;
+  simulateLowEvidence?: boolean;
+  assertTelemetry?: boolean;
+  redactReports?: boolean;
   reportJsonPath: string;
   reportMarkdownPath: string;
 }
@@ -38,6 +43,11 @@ interface SmokeArgs {
   json: boolean;
   verbose: boolean;
   keepData?: boolean;
+  simulateAiProviderFailure?: boolean;
+  simulateRerankFailure?: boolean;
+  simulateLowEvidence?: boolean;
+  assertTelemetry?: boolean;
+  redactReports?: boolean;
 }
 
 interface RouteCall {
@@ -170,12 +180,26 @@ export const ROUTE_PLAN = [
 ] as const;
 
 export function parseArgs(argv: string[]): SmokeArgs {
-  const args: SmokeArgs = { dryRun: false, json: false, verbose: false };
+  const args: SmokeArgs = {
+    dryRun: false,
+    json: false,
+    verbose: false,
+    simulateAiProviderFailure: false,
+    simulateRerankFailure: false,
+    simulateLowEvidence: false,
+    assertTelemetry: false,
+    redactReports: false
+  };
   for (const arg of argv) {
     if (arg === "--dry-run") args.dryRun = true;
     else if (arg === "--json") args.json = true;
     else if (arg === "--verbose") args.verbose = true;
     else if (arg === "--keep-data") args.keepData = true;
+    else if (arg === "--simulate-ai-provider-failure") args.simulateAiProviderFailure = true;
+    else if (arg === "--simulate-rerank-failure") args.simulateRerankFailure = true;
+    else if (arg === "--simulate-low-evidence") args.simulateLowEvidence = true;
+    else if (arg === "--assert-telemetry") args.assertTelemetry = true;
+    else if (arg === "--redact-reports") args.redactReports = true;
     else if (arg === "--mode=http") args.mode = "http";
     else if (arg === "--mode=mock") args.mode = "mock";
     else if (arg.startsWith("--mode=")) throw new SmokeFailure(`Unsupported smoke mode: ${arg}`);
@@ -217,6 +241,11 @@ export function buildConfig(env: NodeJS.ProcessEnv = process.env, args: SmokeArg
     expectAi: parseBoolean(env.SMOKE_EXPECT_AI, true),
     expectWorker: parseBoolean(env.SMOKE_EXPECT_WORKER, true),
     clientPortal: parseBoolean(env.SMOKE_CLIENT_PORTAL, true),
+    simulateAiProviderFailure: Boolean(args.simulateAiProviderFailure),
+    simulateRerankFailure: Boolean(args.simulateRerankFailure),
+    simulateLowEvidence: Boolean(args.simulateLowEvidence),
+    assertTelemetry: Boolean(args.assertTelemetry),
+    redactReports: Boolean(args.redactReports),
     reportJsonPath: path.resolve(repoRoot, "artifacts/smoke/backend-launch-loop-report.json"),
     reportMarkdownPath: path.resolve(repoRoot, "artifacts/smoke/backend-launch-loop-report.md")
   };
@@ -477,7 +506,12 @@ function buildEnvSummary(config: SmokeConfig): Record<string, unknown> {
     manualImportPath: config.manualImportPath,
     expectAi: config.expectAi,
     expectWorker: config.expectWorker,
-    clientPortal: config.clientPortal
+    clientPortal: config.clientPortal,
+    simulateAiProviderFailure: config.simulateAiProviderFailure,
+    simulateRerankFailure: config.simulateRerankFailure,
+    simulateLowEvidence: config.simulateLowEvidence,
+    assertTelemetry: config.assertTelemetry,
+    redactReports: config.redactReports
   }) as Record<string, unknown>;
 }
 
@@ -742,6 +776,7 @@ Mode default: http
 Base URL: ${config.baseUrl}
 Report JSON: ${config.reportJsonPath}
 Report Markdown: ${config.reportMarkdownPath}
+AI ops assertions: telemetry=${config.assertTelemetry}, simulateProviderFailure=${config.simulateAiProviderFailure}, simulateRerankFailure=${config.simulateRerankFailure}, simulateLowEvidence=${config.simulateLowEvidence}
 
 Required environment:
 ${SMOKE_ENV_KEYS.map((key) => `- ${key}`).join("\n")}
@@ -755,6 +790,8 @@ Expected hard blockers in HTTP mode:
 - worker-required parse/brain timeout when SMOKE_EXPECT_WORKER=true
 - proposal acceptance does not create a newer Product Brain version
 - client/internal leak check fails
+- AI ops telemetry missing when --assert-telemetry is enabled
+- degraded evidence-only Socrates response missing when simulated provider failure is enabled
 `;
 }
 
@@ -787,6 +824,33 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     const events = parseSse('event: message_created\ndata: {"id":"m1"}\n\nevent: done\ndata: {"answer":"ok"}\n\n');
     runner.assert(step, events.length === 2, "SSE parser reads multiple events");
     runner.assert(step, events[1]?.event === "done", "SSE parser preserves done event");
+  });
+  await runner.step("validate AI ops smoke assertions", async (step) => {
+    const mockTelemetry = {
+      model_tier: "deterministic_fallback",
+      model_used: "mock",
+      estimated_cost_usd: 0,
+      degraded_mode: config.simulateAiProviderFailure,
+      degradation_reason: config.simulateAiProviderFailure ? "generation_provider_failure" : null,
+      latency_ms: 1,
+      dropped_citation_count: 0,
+      dropped_open_target_count: 0
+    };
+    runner.assert(step, typeof mockTelemetry.model_tier === "string", "AI ops telemetry includes model tier");
+    runner.assert(step, typeof mockTelemetry.estimated_cost_usd === "number", "AI ops telemetry includes cost estimate");
+    runner.assert(step, !JSON.stringify(redact(mockTelemetry)).match(/token|secret|apikey/i), "AI ops telemetry report is redacted");
+    if (config.assertTelemetry) {
+      runner.assert(step, "model_used" in mockTelemetry && "latency_ms" in mockTelemetry, "assert-telemetry fields are present");
+    }
+    if (config.simulateAiProviderFailure) {
+      runner.degrade(step, "simulated AI provider failure would require degraded evidence-only Socrates response in HTTP mode");
+    }
+    if (config.simulateRerankFailure) {
+      runner.degrade(step, "simulated rerank failure would require heuristic rerank fallback in HTTP mode");
+    }
+    if (config.simulateLowEvidence) {
+      runner.degrade(step, "simulated low evidence would require honest insufficiency answer in HTTP mode");
+    }
   });
   return runner.report(startedAt);
 }

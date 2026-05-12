@@ -132,6 +132,36 @@ describe("Part 4 eval scoring and gates", () => {
     expect(result.checks.source_precedence_correctness).toBe(false);
   });
 
+  it("fails Socrates cases when AI ops telemetry fields are missing", () => {
+    const testCase: SocratesEvalCase = {
+      id: "missing_ai_ops",
+      materialityKey: "missing_ai_ops",
+      category: "current_truth",
+      title: "Missing AI ops",
+      setup: { projectFixture: "project_alpha" },
+      session: { pageContext: "brain_overview", selectedRefType: null, selectedRefId: null, viewerState: null, role: "manager" },
+      query: "What is current?",
+      expectations: {}
+    };
+    const result = scoreSocratesCase(testCase, {
+      answer_md: "Current truth.",
+      citations: [],
+      open_targets: [],
+      suggested_prompts: [],
+      confidence: "low",
+      limitations: [],
+      debug: {
+        intent: "current_truth",
+        retrievalPlan: { primaryDomains: [], sourcePrecedence: [] },
+        estimated_input_tokens: 100,
+        prompt_version: "test",
+        evidence_cards: []
+      }
+    }, 5);
+    expect(result.passed).toBe(false);
+    expect(result.checks.debug_metadata_present).toBe(false);
+  });
+
   it("fails duplicate/supersession cases when reuse is not observed", () => {
     const testCase: MessageEvalCase = {
       id: "dup",
@@ -155,5 +185,28 @@ describe("Part 4 eval scoring and gates", () => {
     });
     expect(result.passed).toBe(false);
     expect(result.checks.duplicate_supersession_behavior).toBe(false);
+  });
+
+  it("fails message cases when classifier AI ops metadata is missing", () => {
+    const testCase: MessageEvalCase = {
+      id: "missing_message_ai_ops",
+      materialityKey: "missing_message_ai_ops",
+      category: "real_requirement_change",
+      title: "Missing message AI ops",
+      setup: { projectFixture: "project_alpha", messages: ["mi_req_assignment_change"] },
+      expectations: { requireAffectedRefs: true }
+    };
+    const result = scoreMessageCase(testCase, {
+      insightType: "requirement_change",
+      shouldCreateProposal: true,
+      shouldCreateDecision: false,
+      uncertainty: [],
+      affectedDocumentSectionIds: ["section_1"],
+      affectedBrainNodeIds: ["node_1"],
+      proposalId: "proposal_1",
+      decisionId: null
+    });
+    expect(result.passed).toBe(false);
+    expect(result.checks.ai_ops_metadata_present).toBe(false);
   });
 });

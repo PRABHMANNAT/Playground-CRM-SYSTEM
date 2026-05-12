@@ -2,6 +2,7 @@ import type { Logger } from "pino";
 import type { PrismaClient } from "@prisma/client";
 import type { AppEnv } from "./config/env.js";
 import type { EmbeddingProvider, GenerationProvider, TranscriptionProvider } from "./lib/ai/provider.js";
+import { InMemoryAiLimiter } from "./lib/ai-ops/ai-limits.js";
 import { BullMqDispatcher, InlineJobDispatcher } from "./lib/jobs/queue.js";
 import { createJobHandlers } from "./lib/jobs/handlers.js";
 import type { TelemetryService } from "./lib/observability/telemetry.js";
@@ -40,6 +41,7 @@ export function buildContext(input: {
       ? new InlineJobDispatcher({}, input.env)
       : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env);
   const auditService = new AuditService(input.prisma);
+  const aiLimiter = new InMemoryAiLimiter();
   const projectService = new ProjectService(input.prisma, auditService, jobs);
 
   const brainService = new BrainService(input.prisma, input.generationProvider, jobs, projectService, auditService);
@@ -85,7 +87,10 @@ export function buildContext(input: {
     input.generationProvider,
     input.embeddingProvider,
     projectService,
-    auditService
+    auditService,
+    input.telemetry,
+    input.logger,
+    aiLimiter
   );
   const dashboardService = new DashboardService(
     input.prisma,
@@ -102,7 +107,8 @@ export function buildContext(input: {
     jobs,
     input.generationProvider,
     input.embeddingProvider,
-    input.telemetry
+    input.telemetry,
+    aiLimiter
   );
 
   const clientSharesService = new ClientSharesService(
@@ -146,6 +152,7 @@ export function buildContext(input: {
   return {
     ...input,
     jobs,
+    aiLimiter,
     services
   };
 }

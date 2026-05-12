@@ -1663,3 +1663,6 @@ No frontend route migration is required for the Socrates/RAG hardening pass. Exi
 The frontend should treat citations and open-targets returned by Socrates as backend-validated only. Unsafe or unresolvable citations/open-targets are dropped server-side. `document_chunk` evidence can still open parent `document_section` targets when that section is project-scoped and client-safe for the current context.
 
 The backend now has configurable Socrates budgets (`SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_HISTORY_TURNS`, `SOCRATES_RETRIEVAL_TOP_K`, `SOCRATES_RERANK_TOP_K`, `SOCRATES_MAX_CITATIONS`, `SOCRATES_MAX_OUTPUT_TOKENS`). These are backend runtime controls only and do not change frontend DTOs.
+# Part 5 AI Ops Contract
+
+No frontend wire-shape change is required for Part 5. Socrates SSE event names and final answer schema remain stable. The backend enforces citation/open-target caps and drops invalid targets before returning them; the frontend should render only returned citations/open targets and should not attempt to reconstruct hidden internal telemetry.

@@ -5,6 +5,11 @@ export interface GenerationInput<TSchema extends z.ZodTypeAny> {
   schema: TSchema;
   systemPrompt?: string;
   fallback: () => z.infer<TSchema>;
+  model?: string;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+  task?: string;
+  telemetry?: Record<string, unknown>;
 }
 
 export interface GenerationProvider {

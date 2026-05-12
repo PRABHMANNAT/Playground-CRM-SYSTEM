@@ -1007,3 +1007,6 @@ Feature 2 integration confirmed:
 - `hybridRetrieve()` with `includeCommunications: true` returns the ingested message with `sourceType: "communication_message"`
 - Communication message chunks are created during retrieval indexing
 - `isDeletedByProvider: false` filter is applied at the `findMany` level and in raw SQL
+# Part 5 AI Ops Update
+
+Socrates now records production AI telemetry for each answer, including model tier/name, token and cost estimates, retrieval/rerank/generation/validation latency, degraded-mode status, schema repair attempts, low-evidence flags, citation/open-target validation drops, and final evidence counts. The runtime enforces configured answer, context, retrieval, rerank, evidence, citation, open-target, repair, timeout, request, concurrency, classification, and optional daily cost limits.

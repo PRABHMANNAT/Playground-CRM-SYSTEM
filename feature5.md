@@ -416,3 +416,6 @@ Feature 5 integration confirmed across all 10 stages:
 - Stage H: `getViewerPayload()` returns `changeMarkers` on the affected section with `changeProposalId` set
 - Stage I: `hybridRetrieve()` with `includeCommunications: true` returns the ingested message with `sourceType: "communication_message"`
 - Stage J: `getProjectDashboard()` shows `acceptedRecentCount > 0`, `brain.latestVersionId = brainV2Id`, `brain.freshnessState = "current"`
+# Part 5 AI Ops Update
+
+Message and thread intelligence now records redacted AI telemetry for classifier model/tier, prompt/evidence/output token estimates, estimated cost, latency, invalid affected refs dropped, confidence before and after backend truth policy, proposal/decision model suggestions, backend truth-policy decisions, schema repair attempts, fallback usage, and duplicate/supersession outcome. These fields are used by message eval gates and do not allow AI insights to become accepted truth without the existing review/acceptance path.

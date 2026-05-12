@@ -79,7 +79,8 @@ export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
         sessionId,
         request.authUser!.userId,
         content,
-        reply
+        reply,
+        request.requestId
       );
 
       // Return undefined — reply is handled inside streamAnswer.

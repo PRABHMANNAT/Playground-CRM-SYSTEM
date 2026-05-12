@@ -394,3 +394,18 @@ Feature 1 currently covers:
 - Source Package, Clarified Brief, Brain Graph, and Product Brain artifact generation
 - accepted change proposal review + current-truth version updates
 - viewer-ready document payloads for Live Doc Viewer integration
+# AI Ops Release Gate
+
+Part 5 adds production AI ops telemetry, model-tier configuration, estimated cost accounting, degraded-mode handling, and enforced eval/smoke gates for Socrates and message intelligence.
+
+Run:
+
+```bash
+npm run typecheck
+npm run build
+npm test
+npm run eval:all
+npm run smoke:backend:mock -- --assert-telemetry
+```
+
+See `docs/AI_RUNBOOK.md` for debugging bad answers, citations, open targets, high cost, low evidence, provider/reranker/schema failures, and degraded-mode smoke.

@@ -24,7 +24,10 @@ export function buildReport(suite: EvalSuiteReport["suite"], results: EvalCaseRe
 
   const passed = results.filter((result) => result.passed).length;
   const latencies = results.map((result) => result.durationMs ?? Number(result.observed.latency_ms ?? 0)).filter((value) => value > 0).sort((a, b) => a - b);
-  const estimatedTokens = results.map((result) => Number(result.observed.estimated_input_tokens ?? 0)).filter((value) => value > 0);
+  const estimatedInputTokens = results.map((result) => Number(result.observed.estimated_input_tokens ?? 0)).filter((value) => value > 0);
+  const estimatedOutputTokens = results.map((result) => Number(result.observed.estimated_output_tokens ?? 0)).filter((value) => value > 0);
+  const estimatedCosts = results.map((result) => Number(result.observed.estimated_cost_usd ?? 0)).filter((value) => value >= 0);
+  const schemaRepairs = results.reduce((sum, result) => sum + Number(result.observed.schema_repair_attempts ?? 0), 0);
   return {
     suite,
     generatedAt: new Date().toISOString(),
@@ -41,7 +44,14 @@ export function buildReport(suite: EvalSuiteReport["suite"], results: EvalCaseRe
         .map(([reason, count]) => ({ reason, count })),
       averageLatencyMs: average(latencies),
       p95LatencyMs: percentile(latencies, 0.95),
-      averageEstimatedInputTokens: average(estimatedTokens),
+      averageEstimatedInputTokens: average(estimatedInputTokens),
+      averageEstimatedOutputTokens: average(estimatedOutputTokens),
+      totalEstimatedCostUsd: estimatedCosts.reduce((sum, value) => sum + value, 0),
+      averageEstimatedCostUsd: average(estimatedCosts),
+      degradedCount: results.filter((result) => result.observed.degraded_mode === true || result.observed.classifier_fallback_used === true).length,
+      schemaRepairCount: schemaRepairs,
+      lowEvidenceCount: results.filter((result) => result.observed.low_evidence === true).length,
+      noEvidenceCount: results.filter((result) => result.observed.no_evidence === true).length,
       budgetTruncatedCount: results.filter((result) => result.observed.budget_truncated === true).length,
       droppedCitationCount: results.reduce((sum, result) => sum + Number(result.observed.dropped_citation_count ?? 0), 0),
       droppedOpenTargetCount: results.reduce((sum, result) => sum + Number(result.observed.dropped_open_target_count ?? 0), 0),

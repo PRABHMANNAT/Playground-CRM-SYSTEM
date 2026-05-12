@@ -1,6 +1,7 @@
 import type { CommunicationProvider, PrismaClient } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
 import type { EmbeddingProvider, GenerationProvider } from "../../lib/ai/provider.js";
+import type { InMemoryAiLimiter } from "../../lib/ai-ops/ai-limits.js";
 import { CredentialVault } from "../../lib/communications/credential-vault.js";
 import type { NormalizedCommunicationBatch } from "../../lib/communications/provider-normalized-types.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
@@ -48,7 +49,8 @@ export class CommunicationsService {
     jobs: JobDispatcher,
     generationProvider: GenerationProvider,
     embeddingProvider: EmbeddingProvider,
-    telemetry: TelemetryService
+    telemetry: TelemetryService,
+    aiLimiter?: InMemoryAiLimiter
   ) {
     this.prisma = prisma;
     this.auditService = auditService;
@@ -80,7 +82,9 @@ export class CommunicationsService {
       jobs,
       this.impactResolver,
       this.proposals,
-      telemetry
+      telemetry,
+      env,
+      aiLimiter
     );
     this.threadInsights = new ThreadInsightsService(
       prisma,
@@ -90,7 +94,9 @@ export class CommunicationsService {
       jobs,
       this.impactResolver,
       this.proposals,
-      telemetry
+      telemetry,
+      env,
+      aiLimiter
     );
   }
 

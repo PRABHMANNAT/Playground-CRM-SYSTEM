@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { AppEnv } from "../config/env.js";
 import type { EmbeddingProvider, GenerationProvider } from "../lib/ai/provider.js";
+import type { InMemoryAiLimiter } from "../lib/ai-ops/ai-limits.js";
 import type { TranscriptionProvider } from "../lib/ai/provider.js";
 import type { JobDispatcher } from "../lib/jobs/types.js";
 import type { TelemetryService } from "../lib/observability/telemetry.js";
@@ -54,5 +55,6 @@ export interface AppContext {
   transcriptionProvider: TranscriptionProvider;
   jobs: JobDispatcher;
   telemetry: TelemetryService;
+  aiLimiter: InMemoryAiLimiter;
   services: AppServices;
 }

@@ -23,11 +23,13 @@ import {
 
 describe("backend launch-loop smoke helpers", () => {
   it("parses CLI flags and smoke env defaults", () => {
-    expect(parseArgs(["--mode=mock", "--json", "--verbose", "--keep-data"])).toMatchObject({
+    expect(parseArgs(["--mode=mock", "--json", "--verbose", "--keep-data", "--simulate-ai-provider-failure", "--assert-telemetry"])).toMatchObject({
       mode: "mock",
       json: true,
       verbose: true,
-      keepData: true
+      keepData: true,
+      simulateAiProviderFailure: true,
+      assertTelemetry: true
     });
 
     const config = buildConfig(

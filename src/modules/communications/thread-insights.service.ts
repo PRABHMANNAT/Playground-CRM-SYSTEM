@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { Prisma } from "@prisma/client";
+import type { AppEnv } from "../../config/env.js";
+import { buildMessageIntelligenceTelemetry, estimateAiCost, estimateTokens, getModelForTask, persistAiTelemetry, pricingFromEnv, type InMemoryAiLimiter } from "../../lib/ai-ops/index.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../../lib/jobs/types.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
@@ -23,6 +25,27 @@ function toJsonInput(value: unknown): Prisma.InputJsonValue | undefined {
   return value as Prisma.InputJsonValue;
 }
 
+function defaultAiOpsEnv(): AppEnv {
+  return {
+    SOCRATES_MODEL_FAST: process.env.SOCRATES_MODEL_FAST ?? "mock-fast",
+    SOCRATES_MODEL_HIGH_QUALITY: process.env.SOCRATES_MODEL_HIGH_QUALITY ?? "mock-high-quality",
+    SOCRATES_MODEL_FALLBACK: process.env.SOCRATES_MODEL_FALLBACK ?? "mock-fallback",
+    SOCRATES_CLASSIFIER_MODEL: process.env.SOCRATES_CLASSIFIER_MODEL ?? "mock-classifier",
+    SOCRATES_MODEL_STRATEGY: process.env.SOCRATES_MODEL_STRATEGY ?? "auto",
+    SOCRATES_ENABLE_MODEL_FALLBACK: process.env.SOCRATES_ENABLE_MODEL_FALLBACK !== "false",
+    SOCRATES_GENERATION_TIMEOUT_MS: Number(process.env.SOCRATES_GENERATION_TIMEOUT_MS ?? 30_000),
+    SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT: Number(process.env.SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT ?? 2_000),
+    SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_FAST_INPUT_COST_PER_1M ?? 0),
+    SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M ?? 0),
+    SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M ?? 0),
+    SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M ?? 0),
+    SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M ?? 0),
+    SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: Number(process.env.SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M ?? 0),
+    SOCRATES_EMBEDDING_COST_PER_1M: Number(process.env.SOCRATES_EMBEDDING_COST_PER_1M ?? 0),
+    SOCRATES_RERANK_COST_PER_1K: Number(process.env.SOCRATES_RERANK_COST_PER_1K ?? 0)
+  } as AppEnv;
+}
+
 type CandidateRef = {
   id: string;
 };
@@ -43,12 +66,24 @@ export class ThreadInsightsService {
     private readonly jobs: JobDispatcher,
     private readonly impactResolver: ImpactResolverService,
     private readonly proposalService: CommunicationProposalsService,
-    private readonly telemetry: TelemetryService
+    private readonly telemetry: TelemetryService,
+    private readonly env: AppEnv = defaultAiOpsEnv(),
+    private readonly aiLimiter?: InMemoryAiLimiter
   ) {}
 
   async classifyThread(projectId: string, threadId: string, actorUserId: string | null) {
     if (actorUserId) {
       await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    }
+    const startedAt = Date.now();
+    const classifyLimit = this.aiLimiter?.checkRequestLimit({
+      key: `classification-project:${projectId}`,
+      maxRequests: this.env.SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT,
+      windowMs: 24 * 60 * 60 * 1000
+    });
+    if (classifyLimit && !classifyLimit.allowed) {
+      this.telemetry.increment("orchestra_ai_limit_hits_total", { code: classifyLimit.code, scope: "thread_classification_project" });
+      throw new Error("Socrates classification job limit exceeded");
     }
 
     const context = await this.impactResolver.buildThreadContext(projectId, threadId);
@@ -98,11 +133,15 @@ export class ThreadInsightsService {
       acceptedDecisions: context.acceptedDecisions,
       unresolvedProposals: context.unresolvedProposals
     });
+    const modelSelection = getModelForTask("thread_classification", {}, this.env);
 
     const output = await this.generationProvider.generateObject({
       schema: communicationInsightOutputSchema,
       systemPrompt: buildInsightClassifierSystemPrompt(),
       prompt,
+      model: modelSelection.model,
+      timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
+      task: "thread_classification",
       fallback: () =>
         this.threadFallback(
           context.thread.subject ?? "",
@@ -117,6 +156,28 @@ export class ThreadInsightsService {
     const confidence = policy.confidence;
     const shouldCreateProposal = policy.shouldCreateProposal;
     const shouldCreateDecision = policy.shouldCreateDecision;
+    const promptTokens = estimateTokens(prompt);
+    const estimatedOutputTokens = estimateTokens(output.summary) + estimateTokens(JSON.stringify(output.impactSummary ?? {}));
+    const invalidAffectedRefsDropped = policy.invalidRefCounts.documentSections + policy.invalidRefCounts.brainNodes;
+    const cost = estimateAiCost({
+      pricing: pricingFromEnv(this.env),
+      modelTier: modelSelection.tier,
+      inputTokens: promptTokens,
+      outputTokens: estimatedOutputTokens
+    });
+    const aiOpsModelJson = {
+      classifierModel: modelSelection.model,
+      modelTier: modelSelection.tier,
+      tokenUsage: {
+        input: promptTokens,
+        output: estimatedOutputTokens,
+        evidence: context.candidateSections.length + context.candidateBrainNodes.length
+      },
+      estimatedCostUsd: cost.totalCostUsd,
+      schemaRepairAttempts: 0,
+      invalidAffectedRefsDropped,
+      classifierFallbackUsed: this.generationProvider.constructor.name.includes("Mock")
+    };
 
     const insight = await this.prisma.threadInsight.upsert({
       where: {
@@ -148,9 +209,11 @@ export class ThreadInsightsService {
         uncertaintyJson: output.uncertainty,
         modelJson: {
           provider: this.generationProvider.constructor.name,
+          aiOps: aiOpsModelJson,
           truthPolicy: {
             blockedReasons: policy.blockedReasons,
             invalidRefCounts: policy.invalidRefCounts,
+            invalidAffectedRefsDropped,
             globalDecision: policy.globalDecision
           }
         }
@@ -173,9 +236,11 @@ export class ThreadInsightsService {
         uncertaintyJson: output.uncertainty,
         modelJson: {
           provider: this.generationProvider.constructor.name,
+          aiOps: aiOpsModelJson,
           truthPolicy: {
             blockedReasons: policy.blockedReasons,
             invalidRefCounts: policy.invalidRefCounts,
+            invalidAffectedRefsDropped,
             globalDecision: policy.globalDecision
           }
         }
@@ -199,6 +264,44 @@ export class ThreadInsightsService {
       insight_type: insight.insightType,
       provider: context.thread.provider
     });
+    await persistAiTelemetry({
+      auditService: this.auditService,
+      metrics: this.telemetry,
+      orgId: project.orgId,
+      projectId,
+      actorUserId: actorUserId ?? null,
+      eventType: "message_intelligence_ai_telemetry",
+      entityType: "thread_insight",
+      entityId: insight.id,
+      payload: buildMessageIntelligenceTelemetry({
+        projectId,
+        provider: context.thread.provider,
+        threadId: context.thread.id,
+        threadStateHash: context.threadStateHash,
+        classifierModel: modelSelection.model,
+        modelTier: modelSelection.tier,
+        promptTokens,
+        evidenceTokens: context.candidateSections.length + context.candidateBrainNodes.length,
+        outputTokens: estimatedOutputTokens,
+        retrievalCandidateCount: context.candidateSections.length + context.candidateBrainNodes.length,
+        affectedRefsCandidateCount: (output.affectedDocumentSections?.length ?? 0) + (output.affectedBrainNodes?.length ?? 0),
+        invalidAffectedRefsDropped,
+        confidenceBeforePolicy: output.confidence,
+        confidenceAfterPolicy: confidence,
+        insightType: output.insightType,
+        shouldCreateProposalModel: output.shouldCreateProposal,
+        shouldCreateProposalBackend: shouldCreateProposal,
+        shouldCreateDecisionModel: output.shouldCreateDecision,
+        shouldCreateDecisionBackend: shouldCreateDecision,
+        proposalGenerated: Boolean(insight.generatedProposalId),
+        decisionGenerated: Boolean(insight.generatedDecisionId),
+        latencyMs: Date.now() - startedAt,
+        estimatedCostUsd: cost.totalCostUsd,
+        schemaRepairAttempts: 0,
+        classifierFallbackUsed: this.generationProvider.constructor.name.includes("Mock"),
+        duplicateOutcome: existingInsight ? "same_body_reuses" : "created_or_updated"
+      })
+    }).catch(() => undefined);
 
     if ((shouldCreateProposal || shouldCreateDecision) && !insight.generatedProposalId) {
       const key = jobKeys.generateChangeProposalFromInsight(insight.id);

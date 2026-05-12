@@ -12,18 +12,27 @@ export class AnthropicGenerationProvider implements GenerationProvider {
 
   async generateObject<TSchema extends z.ZodTypeAny>(input: GenerationInput<TSchema>) {
     try {
-      const response = await this.client.messages.create({
-        model: this.env.ANTHROPIC_MODEL_REASONING,
-        max_tokens: 4000,
-        system:
-          input.systemPrompt ??
-          "Return valid JSON only. Do not include markdown fences, commentary, or omitted fields.",
-        messages: [
-          {
-            role: "user",
-            content: input.prompt
-          }
-        ]
+      const abortController = new AbortController();
+      const timeout = input.timeoutMs
+        ? setTimeout(() => abortController.abort(), input.timeoutMs)
+        : null;
+      const response = await this.client.messages.create(
+        {
+          model: input.model ?? this.env.ANTHROPIC_MODEL_REASONING,
+          max_tokens: input.maxOutputTokens ?? 4000,
+          system:
+            input.systemPrompt ??
+            "Return valid JSON only. Do not include markdown fences, commentary, or omitted fields.",
+          messages: [
+            {
+              role: "user",
+              content: input.prompt
+            }
+          ]
+        },
+        { signal: abortController.signal }
+      ).finally(() => {
+        if (timeout) clearTimeout(timeout);
       });
 
       const text = response.content

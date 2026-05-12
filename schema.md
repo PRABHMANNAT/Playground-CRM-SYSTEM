@@ -2976,3 +2976,6 @@ These variables do not change Prisma schema or route DTOs.
 ---
 
 *End of schema.md — extracted from code, not docs.*
+# Part 5 AI Ops Schema Notes
+
+No Prisma migration is added for Part 5. Redacted AI telemetry is persisted through the existing `AuditEvent` path using event types `socrates_ai_telemetry` and `message_intelligence_ai_telemetry`; message/thread insight rows also store compact `modelJson.aiOps` summaries for eval/report inspection.

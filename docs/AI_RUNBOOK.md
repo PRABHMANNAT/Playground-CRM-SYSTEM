@@ -1,0 +1,53 @@
+# AI Ops Runbook
+
+Part 5 makes Socrates and communication intelligence observable, cost-aware, and degradable without storing raw prompts by default.
+
+## Debug A Bad Socrates Answer
+- Start with the `socrates_ai_telemetry` audit event for the assistant message.
+- Check `intent`, `pageContext`, `selectedRef`, `retrievalDomains`, candidate counts, final evidence ids/types, `lowEvidence`, `noCitation`, and dropped citation/open-target reasons.
+- Re-run `npm run eval:socrates -- --case=<case_id>` when the failure maps to an eval case, or add a fixture case before tuning retrieval.
+
+## Debug Citations And Open Targets
+- Citations and open targets are backend-validated before persistence.
+- Check `droppedCitations` and `droppedOpenTargets` in AI telemetry; reasons are redacted and do not include raw prompts.
+- If a valid source is dropped, verify project ownership, role visibility, current parse revision, client-safety mode, and whether the evidence id was in the final evidence pack.
+
+## Debug High Cost Or Token Use
+- Check `tokenUsage.input`, `tokenUsage.evidence`, `tokenUsage.history`, `tokenUsage.output`, `estimatedCostUsd`, `modelTier`, and `model`.
+- Tune `SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_FINAL_EVIDENCE_ITEMS`, `SOCRATES_MAX_HISTORY_TURNS`, and rerank candidate limits before changing model quality.
+- Cost is estimated from configured per-token prices, not provider invoices.
+
+## Debug No Or Low Evidence
+- Low-evidence Socrates answers must include the insufficiency sentence and `confidence: "low"`.
+- Check retrieval domains, final evidence count, score distribution, selected-object preservation, and role-safety drops.
+- Client-safe contexts intentionally retrieve less evidence because communication, proposal, provider, and internal decision refs are blocked.
+
+## Provider, Reranker, And Schema Failures
+- Generation failures should produce degraded/evidence-only responses when safe evidence exists.
+- Reranker failures fall back to deterministic ranking and are recorded via rerank telemetry.
+- Schema repair is attempted once; repair failure becomes deterministic degraded output with validated backend evidence only.
+
+## Model Strategy
+- Configure tiers with `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, and `SOCRATES_MODEL_FALLBACK`.
+- `socrates_answer` uses high quality for hard/current/provenance/selected-object work and fast for low-risk work.
+- Message and thread classification use `SOCRATES_CLASSIFIER_MODEL`.
+- Production requires fallback and evidence-only degraded mode to remain enabled.
+
+## Limits And Budgets
+- Request, project, concurrent-stream, classification-job, and daily cost budgets are enforced through the AI limiter.
+- Limit hits are returned with stable codes such as `socrates_rate_limited`, `socrates_project_rate_limited`, `socrates_stream_limit_exceeded`, and `socrates_cost_budget_exceeded`.
+- Redis-backed limits are required for multi-instance production; the in-memory limiter is for tests and single-process development only.
+
+## Safe Logging
+- AI ops logs and audit payloads redact tokens, secrets, credentials refs, provider auth material, and raw private prompts.
+- Do not enable raw prompt persistence unless a separate debug-retention policy is implemented.
+
+## Commands
+- `npm run eval:socrates`
+- `npm run eval:messages`
+- `npm run eval:all`
+- `npm run smoke:backend:dry-run`
+- `npm run smoke:backend:mock -- --assert-telemetry`
+- `npm run smoke:backend:mock -- --simulate-ai-provider-failure --assert-telemetry`
+
+HTTP smoke remains environment-owned and only proves launch readiness when API, DB, Redis/worker, storage, pgvector, and AI provider infrastructure are available.

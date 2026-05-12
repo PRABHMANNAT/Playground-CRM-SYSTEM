@@ -175,6 +175,13 @@ export interface EvalSuiteReport {
     averageLatencyMs?: number;
     p95LatencyMs?: number;
     averageEstimatedInputTokens?: number;
+    averageEstimatedOutputTokens?: number;
+    totalEstimatedCostUsd?: number;
+    averageEstimatedCostUsd?: number;
+    degradedCount?: number;
+    schemaRepairCount?: number;
+    lowEvidenceCount?: number;
+    noEvidenceCount?: number;
     budgetTruncatedCount?: number;
     droppedCitationCount?: number;
     droppedOpenTargetCount?: number;

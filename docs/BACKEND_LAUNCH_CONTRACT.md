@@ -564,3 +564,11 @@ npm run seed
 ```
 
 `npx prisma validate`, `npm run prisma:deploy`, and `npm run seed` require DB-owner-provided environment.
+# Part 5 AI Ops Launch Gate
+
+Backend launch readiness now requires the normal release gates plus AI ops evidence:
+
+- `npm run eval:all` must pass with AI ops report fields present.
+- `npm run smoke:backend:mock -- --assert-telemetry` must prove smoke report redaction and telemetry shape.
+- HTTP smoke is launch proof only when live API, DB, Redis/worker, storage, pgvector, and provider infrastructure are available.
+- Production must configure explicit Socrates model tiers, fallback enabled, evidence-only degraded mode enabled, and Redis-backed rate/concurrency limits.

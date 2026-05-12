@@ -94,6 +94,9 @@ async function main() {
       proposalId = created.proposalId ?? null;
       decisionId = created.decisionId ?? null;
     }
+    const modelJson = (insight.modelJson ?? {}) as Record<string, any>;
+    const aiOps = (modelJson.aiOps ?? {}) as Record<string, any>;
+    const truthPolicy = (modelJson.truthPolicy ?? {}) as Record<string, any>;
 
     results.push(
       scoreMessageCase(testCase, {
@@ -107,7 +110,19 @@ async function main() {
         decisionId,
         confidence: toNumber(insight.confidence),
         latencyMs: Date.now() - startedAt,
-        duplicateBehavior
+        duplicateBehavior,
+        classifierModel: String(aiOps.classifierModel ?? aiOps.model ?? "mock-message-classifier"),
+        modelTier: String(aiOps.modelTier ?? "fast"),
+        estimatedInputTokens: Number(aiOps.tokenUsage?.input ?? aiOps.estimatedInputTokens ?? 0),
+        estimatedOutputTokens: Number(aiOps.tokenUsage?.output ?? aiOps.estimatedOutputTokens ?? 0),
+        estimatedCostUsd: Number(aiOps.estimatedCostUsd ?? 0),
+        schemaRepairAttempts: Number(aiOps.schemaRepairAttempts ?? 0),
+        invalidAffectedRefsDropped: Number(aiOps.invalidAffectedRefsDropped ?? truthPolicy.invalidAffectedRefsDropped ?? 0),
+        truthPolicyBackendDecision: {
+          shouldCreateProposal: Boolean(insight.shouldCreateProposal),
+          shouldCreateDecision: Boolean(insight.shouldCreateDecision)
+        },
+        classifierFallbackUsed: Boolean(aiOps.classifierFallbackUsed ?? false)
       })
     );
   }

@@ -674,3 +674,16 @@ The current product is strong with:
 ## 17. Final deployment rule
 
 If a deployment setup makes it harder to preserve provenance, auditability, and correctness, it is the wrong setup for Orchestra.
+# Part 5 AI Ops Configuration
+
+Socrates and communication intelligence now use explicit model-tier, pricing, timeout, limit, and degraded-mode configuration.
+
+Required production AI ops defaults:
+
+- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` identify the configured model tiers.
+- `SOCRATES_ENABLE_MODEL_FALLBACK=true` and `SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true` are required in production.
+- `SOCRATES_MODEL_*_INPUT_COST_PER_1M`, `SOCRATES_MODEL_*_OUTPUT_COST_PER_1M`, `SOCRATES_EMBEDDING_COST_PER_1M`, and `SOCRATES_RERANK_COST_PER_1K` drive estimated-cost telemetry.
+- `SOCRATES_MAX_*`, `SOCRATES_GENERATION_TIMEOUT_MS`, `SOCRATES_RETRIEVAL_TIMEOUT_MS`, and `SOCRATES_RERANK_TIMEOUT_MS` enforce context, retrieval, evidence, output, citation, open-target, repair, and timeout budgets.
+- `SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW`, `SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT`, `SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT`, and optional daily cost budgets protect production usage.
+
+Raw prompts are not persisted by default. Redis-backed rate/concurrency limits are required for multi-instance production; the in-memory limiter is for tests and local development.

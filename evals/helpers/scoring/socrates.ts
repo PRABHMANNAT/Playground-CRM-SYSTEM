@@ -127,8 +127,19 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
     typeof response.debug.intent === "string" &&
     response.debug.retrievalPlan != null &&
     response.debug.prompt_version != null &&
-    typeof response.debug.estimated_input_tokens === "number";
-  mark(checks.debug_metadata_present, "Required eval debug metadata was missing", reasons);
+    typeof response.debug.estimated_input_tokens === "number" &&
+    typeof response.debug.estimated_output_tokens === "number" &&
+    typeof response.debug.model_tier === "string" &&
+    typeof response.debug.model_used === "string" &&
+    typeof response.debug.estimated_cost_usd === "number" &&
+    typeof response.debug.cache_hit === "boolean" &&
+    typeof response.debug.degraded_mode === "boolean" &&
+    typeof response.debug.schema_repair_attempts === "number" &&
+    typeof response.debug.low_evidence === "boolean" &&
+    typeof response.debug.retrieval_latency_ms === "number" &&
+    typeof response.debug.generation_latency_ms === "number" &&
+    typeof response.debug.validation_latency_ms === "number";
+  mark(checks.debug_metadata_present, "Required eval and AI ops debug metadata was missing", reasons);
 
   const passed = Object.values(checks).every(Boolean);
   return {
@@ -161,6 +172,25 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
       final_evidence_source_types: finalEvidenceSourceTypes,
       estimated_input_tokens: response.debug.estimated_input_tokens,
       estimated_output_tokens: response.debug.estimated_output_tokens,
+      evidence_token_estimate: response.debug.evidence_token_estimate,
+      estimated_cost_usd: response.debug.estimated_cost_usd,
+      model_tier: response.debug.model_tier,
+      model_used: response.debug.model_used,
+      model_provider: response.debug.model_provider,
+      cache_hit: response.debug.cache_hit,
+      cache_namespace: response.debug.cache_namespace,
+      degraded_mode: response.debug.degraded_mode,
+      degradation_reason: response.debug.degradation_reason,
+      schema_repair_attempts: response.debug.schema_repair_attempts,
+      failed_answer_schema: response.debug.failed_answer_schema,
+      low_evidence: response.debug.low_evidence,
+      no_evidence: response.debug.no_evidence,
+      no_citation: response.debug.no_citation,
+      retrieval_latency_ms: response.debug.retrieval_latency_ms,
+      embedding_latency_ms: response.debug.embedding_latency_ms,
+      rerank_latency_ms: response.debug.rerank_latency_ms,
+      generation_latency_ms: response.debug.generation_latency_ms,
+      validation_latency_ms: response.debug.validation_latency_ms,
       budget_truncated: response.debug.budget_truncated,
       dropped_citation_count: response.debug.dropped_citation_count,
       dropped_open_target_count: response.debug.dropped_open_target_count,

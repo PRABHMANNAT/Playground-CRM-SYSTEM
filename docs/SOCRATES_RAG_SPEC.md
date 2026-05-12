@@ -738,3 +738,8 @@ The Markdown eval report also summarizes budget-truncated cases and dropped cita
 A Socrates answer is only “good” if the user can verify it and navigate from it.
 
 If the system returns pretty text without grounded citations and open-targets, the system is incomplete.
+# Part 5 Production AI Ops
+
+Every Socrates answer emits redacted AI telemetry for request/session context, intent, page context, retrieval domains, candidate counts, rerank results, final evidence ids/types, citations/open targets returned, dropped citation/open-target reasons, token estimates, model tier/name, provider, cache status, latency breakdown, estimated cost, degraded mode, schema repair attempts, low-evidence status, role-safety drops, and budget truncation.
+
+Model selection is configured through Socrates model tiers. Hard current-truth, provenance, selected-section/node, and ambiguous evidence questions use the high-quality tier; suggestions and lower-risk work use the fast tier; failures use fallback or deterministic evidence-only degraded output. The model is never allowed to cite outside the final evidence pack, and degraded responses retain only backend-validated citations/open targets.

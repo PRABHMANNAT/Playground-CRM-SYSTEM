@@ -335,3 +335,10 @@ When a case fails:
 5. Fix the product bug or the eval expectation if the expectation is stale and the implementation is correct.
 
 Do not weaken deterministic safety or precedence cases to force the suite green.
+# Part 5 AI Ops Report Fields
+
+Socrates eval reports now gate on AI ops metadata in addition to answer/citation/open-target scoring. Each Socrates case records model tier, model name, estimated input/output tokens, estimated cost, cache status, degraded mode, schema repair attempts, low/no-evidence flags, dropped validation counts, retrieval domains, final evidence count, and latency breakdowns.
+
+Message-intelligence eval reports now gate on classifier model, model tier, token and cost estimates, latency, schema repair attempts, invalid affected-ref drop counts, truth-policy backend decisions, classifier fallback status, proposal/decision creation, and duplicate/supersession outcomes.
+
+`npm run eval:all` remains blocking and fails if either suite is missing mandatory AI ops fields, citation/open-target checks regress, client-safe leakage is detected, false-positive cases create proposals, or invalid refs are accepted.

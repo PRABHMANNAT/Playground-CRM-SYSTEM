@@ -208,3 +208,6 @@ Manual import is the pilot fallback and should be exercised before live provider
 - Readiness-gated by `WHATSAPP_READINESS_MODE`.
 - Webhook-first only in current implementation.
 - Status events do not create user messages.
+# Part 5 AI Ops For Communication Intelligence
+
+Message and thread classification emits `message_intelligence_ai_telemetry` audit events with classifier model/tier, token/cost estimates, latency, invalid affected refs dropped, truth-policy decisions, fallback status, and duplicate outcome. Connector OAuth and provider credentials are never included in AI ops telemetry.

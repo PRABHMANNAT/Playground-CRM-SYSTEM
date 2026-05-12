@@ -71,7 +71,17 @@ function missingRequiredObservedFields(suite: EvalSuiteReport["suite"], result: 
     "rerank_count",
     "final_evidence_count",
     "confidence",
-    "limitations"
+    "limitations",
+    "model_tier",
+    "model_used",
+    "estimated_cost_usd",
+    "cache_hit",
+    "degraded_mode",
+    "schema_repair_attempts",
+    "low_evidence",
+    "retrieval_latency_ms",
+    "generation_latency_ms",
+    "validation_latency_ms"
   ];
   const messages = [
     "provider",
@@ -79,7 +89,16 @@ function missingRequiredObservedFields(suite: EvalSuiteReport["suite"], result: 
     "proposalId",
     "decisionId",
     "affectedDocumentSectionIds",
-    "affectedBrainNodeIds"
+    "affectedBrainNodeIds",
+    "classifier_model",
+    "model_tier",
+    "estimated_input_tokens",
+    "estimated_output_tokens",
+    "estimated_cost_usd",
+    "schema_repair_attempts",
+    "invalid_affected_refs_dropped",
+    "truth_policy_backend_decision",
+    "classifier_fallback_used"
   ];
   const required = suite === "socrates" ? [...common, ...socrates] : suite === "message_intelligence" ? [...common, ...messages] : common;
   return required.filter((field) => !(field in result.observed));

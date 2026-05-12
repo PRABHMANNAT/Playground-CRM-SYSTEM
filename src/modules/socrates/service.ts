@@ -12,11 +12,13 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { FastifyReply } from "fastify";
+import type { Logger } from "pino";
 import { z } from "zod";
 import type { PrismaClient, ProjectRole } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
+import { cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type InMemoryAiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
@@ -47,10 +49,24 @@ import { buildLowEvidenceAnswer, finalizeSocratesAnswer } from "./answer-finaliz
 import { evaluateRetrievalConfidence } from "./retrieval-confidence.js";
 import { CitationValidationService, OpenTargetValidationService } from "./validation.js";
 import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
+import type { TelemetryService } from "../../lib/observability/telemetry.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
 });
+
+function countBy(values: string[]) {
+  return values.reduce<Record<string, number>>((acc, value) => {
+    acc[value] = (acc[value] ?? 0) + 1;
+    return acc;
+  }, {});
+}
+
+function retrievalDomainNames(domains: ReturnType<typeof domainsFromPlan>) {
+  return Object.entries(domains)
+    .filter(([, enabled]) => enabled)
+    .map(([domain]) => domain);
+}
 
 // Suggestion TTL: 15 min
 const SUGGESTION_TTL_MS = 15 * 60 * 1000;
@@ -61,7 +77,10 @@ export class SocratesService {
     private readonly generationProvider: GenerationProvider,
     private readonly embeddingProvider: EmbeddingProvider,
     private readonly projectService: ProjectService,
-    private readonly auditService: AuditService
+    private readonly auditService: AuditService,
+    private readonly telemetry?: TelemetryService,
+    private readonly logger?: Logger,
+    private readonly aiLimiter?: InMemoryAiLimiter
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -251,7 +270,8 @@ export class SocratesService {
     sessionId: string,
     actorUserId: string,
     userContent: string,
-    reply: FastifyReply
+    reply: FastifyReply,
+    requestId = "unknown"
   ) {
     if (!this.env.ANTHROPIC_API_KEY) {
       throw new AppError(503, "Socrates is not available: missing AI provider configuration", "ai_provider_not_configured");
@@ -263,6 +283,35 @@ export class SocratesService {
     // if session.userId === actorUserId without fetching role).
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     const isClientContext = member.projectRole === "client" || session.pageContext === "client_view";
+    const userLimit = this.aiLimiter?.checkRequestLimit({
+      key: `user:${actorUserId}`,
+      maxRequests: this.env.SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW,
+      windowMs: this.env.SOCRATES_RATE_LIMIT_WINDOW_MS
+    });
+    if (userLimit && !userLimit.allowed) {
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userLimit.code, scope: "user" });
+      throw new AppError(429, "Socrates request rate limit exceeded", userLimit.code);
+    }
+    const projectLimit = this.aiLimiter?.checkRequestLimit({
+      key: `project:${projectId}`,
+      maxRequests: this.env.SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW,
+      windowMs: this.env.SOCRATES_RATE_LIMIT_WINDOW_MS
+    });
+    if (projectLimit && !projectLimit.allowed) {
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectLimit.code, scope: "project" });
+      throw new AppError(429, "Socrates project request rate limit exceeded", projectLimit.code);
+    }
+    const userStream = this.aiLimiter?.acquireConcurrent(`stream-user:${actorUserId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER);
+    if (userStream && !userStream.allowed) {
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userStream.code, scope: "user_stream" });
+      throw new AppError(429, "Socrates stream limit exceeded", userStream.code);
+    }
+    const projectStream = this.aiLimiter?.acquireConcurrent(`stream-project:${projectId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT);
+    if (projectStream && !projectStream.allowed) {
+      this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectStream.code, scope: "project_stream" });
+      throw new AppError(429, "Socrates project stream limit exceeded", projectStream.code);
+    }
 
     // 1. Persist user message.
     const userMessage = await this.prisma.socratesMessage.create({
@@ -319,7 +368,9 @@ export class SocratesService {
       const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
 
       // Embed the query.
+      const embeddingStartedAt = Date.now();
       const queryEmbedding = await this.embeddingProvider.embedText(userContent);
+      const embeddingLatencyMs = Date.now() - embeddingStartedAt;
 
       // Retrieve candidates via CHR-RAG.
       const retrievalStartedAt = Date.now();
@@ -372,6 +423,7 @@ export class SocratesService {
       const history = await this.loadHistory(sessionId, this.env.SOCRATES_MAX_HISTORY_TURNS);
       const selectedSectionId = session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined;
       const selectedNodeId = session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined;
+      const evidencePackStartedAt = Date.now();
       const evidencePack = buildSocratesEvidencePack({
         candidates,
         userQuery: userContent,
@@ -392,6 +444,7 @@ export class SocratesService {
           perIntentLimits: this.socratesEvidenceIntentLimits(),
         },
       });
+      const evidencePackLatencyMs = Date.now() - evidencePackStartedAt;
 
       const evidenceCitationCount = evidencePack.evidenceCards.filter((card) => card.citationRef?.id).length;
       const evidenceOpenTargetCount = evidencePack.evidenceCards.filter((card) => card.openTarget).length;
@@ -413,6 +466,7 @@ export class SocratesService {
       });
 
       // 5. Build prompt.
+      const promptBuildStartedAt = Date.now();
       const userPrompt = buildUserPrompt(userContent, {
         projectId,
         pageContext: session.pageContext as PageContext,
@@ -425,6 +479,14 @@ export class SocratesService {
         evidenceCards: evidencePack.evidenceCards,
         isClientContext,
       });
+      const promptBuildLatencyMs = Date.now() - promptBuildStartedAt;
+      const modelSelection = getModelForTask("socrates_answer", {
+        intent,
+        pageContext: session.pageContext,
+        hardQuery: rerankResult.telemetry.hardQuery.isHard,
+        lowEvidence: retrievalConfidence.shouldBypassModel,
+        isClientContext
+      }, this.env);
 
       let parsedAnswer: AnswerSchema;
       let generationLatencyMs = 0;
@@ -439,10 +501,10 @@ export class SocratesService {
         // ANTHROPIC_API_KEY presence is verified at the top of streamAnswer.
         const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY! });
         const abortController = new AbortController();
-        streamTimeout = setTimeout(() => abortController.abort(), 120_000);
+        streamTimeout = setTimeout(() => abortController.abort(), this.env.SOCRATES_GENERATION_TIMEOUT_MS);
         const stream = anthropicClient.messages.stream(
           {
-            model: this.env.ANTHROPIC_MODEL_REASONING,
+            model: modelSelection.model,
             max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
             system: SOCRATES_SYSTEM_PROMPT,
             messages: [{ role: "user", content: userPrompt }],
@@ -491,9 +553,10 @@ export class SocratesService {
         projectId,
         isClientContext
       );
-      const validatedTargets = targetValidation.valid;
+      const validatedTargets = targetValidation.valid.slice(0, this.env.SOCRATES_MAX_OPEN_TARGETS);
       const finalAnswerPayload: AnswerSchema = {
         ...parsedAnswer,
+        answer_md: parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
         citations: cappedCitations,
         open_targets: validatedTargets,
       };
@@ -540,6 +603,73 @@ export class SocratesService {
       });
       const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
       const totalLatencyMs = Date.now() - requestStartedAt;
+      const pricing = pricingFromEnv(this.env);
+      const cost = estimateAiCost({
+        pricing,
+        modelTier: modelSelection.tier,
+        inputTokens: evidencePack.telemetry.estimatedInputTokens,
+        outputTokens: estimatedOutputTokens,
+        embeddingTokens: estimateTokens(userContent),
+        rerankUnits: candidates.length
+      });
+      const finalEvidenceCountByDomain = countBy(evidencePack.evidenceCards.map((card) => card.sourceType));
+      const aiTelemetry = buildSocratesAiTelemetry({
+        requestId,
+        orgId: project.orgId,
+        projectId,
+        actorId: actorUserId,
+        actorRole: member.projectRole,
+        sessionId,
+        assistantMessageId: assistantMessage.id,
+        intent,
+        pageContext: session.pageContext,
+        selectedRef: session.selectedRefId ? { type: session.selectedRefType, id: session.selectedRefId } : null,
+        viewerStatePresent: Boolean(session.viewerStateJson),
+        retrievalDomains: retrievalDomainNames(domains),
+        rawCandidateCount: rawCandidates.length,
+        candidateCountByDomain: countBy(rawCandidates.map((candidate) => candidate.sourceType)),
+        rerankedCandidateCount: candidates.length,
+        finalEvidenceCount: evidencePack.evidenceCards.length,
+        finalEvidenceCountByDomain,
+        finalEvidence: evidencePack.evidenceCards.map((card) => ({ id: card.evidenceId, type: card.sourceType })),
+        citationsReturned: cappedCitations.map((citation) => ({ type: citation.type, refId: citation.refId })),
+        openTargetsReturned: validatedTargets.map((target) => ({ targetType: target.targetType })),
+        droppedCitations: citationValidation.dropped.map((item) => ({ reason: item.reason, refId: item.refId })),
+        droppedOpenTargets: targetValidation.dropped.map((item) => ({ reason: item.reason, type: item.targetType, refId: item.refId })),
+        tokenUsage: {
+          input: evidencePack.telemetry.estimatedInputTokens,
+          output: estimatedOutputTokens,
+          evidence: evidencePack.evidenceCards.reduce((sum, card) => sum + estimateTokens(card.excerpt), 0),
+          history: history.reduce((sum, item) => sum + estimateTokens(item.content), 0),
+          total: evidencePack.telemetry.estimatedInputTokens + estimatedOutputTokens
+        },
+        cache: cacheTelemetry({ hit: false, namespace: "socrates_answer", safetyClass: "no_cache" }),
+        model: { provider: "anthropic", model: modelSelection.model, tier: modelSelection.tier, strategy: modelSelection.strategy, rationale: modelSelection.rationale },
+        rerank: { provider: rerankResult.telemetry.rerankProvider, count: candidates.length, latencyMs: rerankLatencyMs, fallbackReason: rerankResult.telemetry.fallbackUsed ? "provider_fallback" : null },
+        latency: {
+          totalMs: totalLatencyMs,
+          retrievalMs: retrievalLatencyMs,
+          embeddingMs: embeddingLatencyMs,
+          rerankMs: rerankLatencyMs,
+          promptBuildMs: promptBuildLatencyMs + evidencePackLatencyMs,
+          generationMs: generationLatencyMs,
+          validationMs: 0
+        },
+        cost,
+        degraded: schemaDegraded || retrievalConfidence.shouldBypassModel,
+        degradationReason: retrievalConfidence.shouldBypassModel ? "low_evidence" : schemaDegraded ? "schema_repair_failed" : null,
+        schemaRepairAttemptCount: schemaRepaired ? 1 : 0,
+        failedAnswerSchema: schemaDegraded,
+        lowEvidence: retrievalConfidence.shouldBypassModel,
+        noCitation: cappedCitations.length === 0,
+        roleSafetyFilterCount: retrievalResult.telemetry.droppedForClientSafetyCount,
+        budgetTruncated: evidencePack.telemetry.budgetTruncated,
+        truncationReason: evidencePack.telemetry.truncationReason,
+        selectedEvidencePreserved: evidencePack.telemetry.preservedSelectedEvidenceCount > 0 || !session.selectedRefId
+      });
+      this.telemetry?.increment("orchestra_ai_socrates_answers_total", { model_tier: modelSelection.tier, degraded: aiTelemetry.degraded });
+      this.telemetry?.observeDuration("orchestra_ai_socrates_latency_ms", totalLatencyMs, { model_tier: modelSelection.tier });
+      this.telemetry?.setGauge?.("orchestra_ai_socrates_estimated_cost_usd", cost.totalCostUsd, { project_id: projectId });
 
       // 10. Update suggestions after answer.
       void this.generateAndCacheSuggestions(session, projectId, actorUserId).catch(() => {
@@ -599,6 +729,16 @@ export class SocratesService {
           schemaDegraded,
           schemaValidationErrorCount: schemaValidationErrors.length,
           model: this.env.ANTHROPIC_MODEL_REASONING,
+          aiOps: {
+            telemetrySchemaVersion: aiTelemetry.telemetrySchemaVersion,
+            modelTier: aiTelemetry.model.tier,
+            model: aiTelemetry.model.model,
+            estimatedCostUsd: aiTelemetry.cost.totalCostUsd,
+            degraded: aiTelemetry.degraded,
+            degradationReason: aiTelemetry.degradationReason,
+            cacheHit: aiTelemetry.cache.hit,
+            latency: aiTelemetry.latency,
+          },
           estimatedInputTokens: evidencePack.telemetry.estimatedInputTokens,
           estimatedOutputTokens,
           evidenceItemsBeforeBudget: evidencePack.telemetry.evidenceItemsBeforeBudget,
@@ -615,6 +755,18 @@ export class SocratesService {
           truncationReason: evidencePack.telemetry.truncationReason,
         },
       });
+      await persistAiTelemetry({
+        auditService: this.auditService,
+        logger: this.logger,
+        metrics: this.telemetry,
+        orgId: project.orgId,
+        projectId,
+        actorUserId,
+        eventType: "socrates_ai_telemetry",
+        entityType: "socrates_message",
+        entityId: assistantMessage.id,
+        payload: aiTelemetry
+      }).catch(() => undefined);
 
       sendEvent("done", {
         assistantMessageId: assistantMessage.id,
@@ -636,6 +788,8 @@ export class SocratesService {
       sendEvent("error", { code: "generation_failed", message });
     } finally {
       clearTimeout(streamTimeout);
+      this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
+      this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
       reply.raw.end();
     }
   }
@@ -784,6 +938,13 @@ export class SocratesService {
       selectedObjectWasFound,
       budgetTruncated: evidencePack.telemetry.budgetTruncated,
     });
+      const modelSelection = getModelForTask("socrates_answer", {
+      intent,
+      pageContext: input.pageContext,
+      hardQuery: rerankResult.telemetry.hardQuery.isHard,
+      lowEvidence: retrievalConfidence.shouldBypassModel,
+      isClientContext
+    }, this.env);
 
     const parsedAnswer = retrievalConfidence.shouldBypassModel
       ? buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations)
@@ -791,6 +952,10 @@ export class SocratesService {
           prompt: userPrompt,
           systemPrompt: SOCRATES_SYSTEM_PROMPT,
           schema: answerSchema,
+          model: modelSelection.model,
+          maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+          timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
+          task: "socrates_answer",
           fallback: () => this.buildDeterministicEvalAnswerFromCards(input.content, intent, evidencePack.evidenceCards)
         });
 
@@ -810,6 +975,15 @@ export class SocratesService {
       isClientContext
     );
     const openTargets = targetValidation.valid;
+    const estimatedOutputTokens = estimateTokens(parsedAnswer.answer_md);
+    const cost = estimateAiCost({
+      pricing: pricingFromEnv(this.env),
+      modelTier: modelSelection.tier,
+      inputTokens: evidencePack.telemetry.estimatedInputTokens,
+      outputTokens: estimatedOutputTokens,
+      embeddingTokens: estimateTokens(input.content),
+      rerankUnits: candidates.length
+    });
 
     return {
       answer_md: parsedAnswer.answer_md,
@@ -851,7 +1025,25 @@ export class SocratesService {
         dropped_for_client_safety_count: retrievalResult.telemetry.droppedForClientSafetyCount,
         dropped_forbidden_domain_count: retrievalResult.telemetry.droppedForbiddenDomainCount,
         estimated_input_tokens: evidencePack.telemetry.estimatedInputTokens,
-        estimated_output_tokens: estimateTokens(parsedAnswer.answer_md),
+        estimated_output_tokens: estimatedOutputTokens,
+        estimated_cost_usd: cost.totalCostUsd,
+        model_tier: modelSelection.tier,
+        model_used: modelSelection.model,
+        model_provider: modelSelection.provider,
+        cache_hit: false,
+        cache_namespace: "socrates_answer",
+        degraded_mode: retrievalConfidence.shouldBypassModel,
+        degradation_reason: retrievalConfidence.shouldBypassModel ? "low_evidence" : null,
+        schema_repair_attempts: 0,
+        failed_answer_schema: false,
+        low_evidence: retrievalConfidence.shouldBypassModel,
+        no_evidence: evidencePack.evidenceCards.length === 0,
+        no_citation: citations.length === 0,
+        retrieval_latency_ms: 0,
+        embedding_latency_ms: 0,
+        rerank_latency_breakdown_ms: rerankResult.telemetry.rerankLatencyMs,
+        generation_latency_ms: 0,
+        validation_latency_ms: 0,
         evidence_card_count: evidencePack.evidenceCards.length,
         evidence_items_before_budget: evidencePack.telemetry.evidenceItemsBeforeBudget,
         evidence_items_after_budget: evidencePack.telemetry.evidenceItemsAfterBudget,

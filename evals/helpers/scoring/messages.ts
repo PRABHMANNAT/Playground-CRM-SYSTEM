@@ -12,6 +12,18 @@ export type MessageObserved = {
   confidence?: number;
   latencyMs?: number;
   duplicateBehavior?: "same_body_reuses" | "created_duplicate" | "not_observed";
+  classifierModel?: string;
+  modelTier?: string;
+  estimatedInputTokens?: number;
+  estimatedOutputTokens?: number;
+  estimatedCostUsd?: number;
+  schemaRepairAttempts?: number;
+  invalidAffectedRefsDropped?: number;
+  truthPolicyBackendDecision?: {
+    shouldCreateProposal: boolean;
+    shouldCreateDecision: boolean;
+  };
+  classifierFallbackUsed?: boolean;
 };
 
 export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObserved): EvalCaseResult {
@@ -89,6 +101,20 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
   scores.confidence_range_pass = checks.confidence_range_pass ? 1 : 0;
   mark(checks.confidence_range_pass, "Confidence was outside expected range", reasons);
 
+  checks.ai_ops_metadata_present =
+    typeof observed.classifierModel === "string" &&
+    observed.classifierModel.length > 0 &&
+    typeof observed.modelTier === "string" &&
+    typeof observed.estimatedInputTokens === "number" &&
+    typeof observed.estimatedOutputTokens === "number" &&
+    typeof observed.estimatedCostUsd === "number" &&
+    typeof observed.schemaRepairAttempts === "number" &&
+    typeof observed.invalidAffectedRefsDropped === "number" &&
+    typeof observed.classifierFallbackUsed === "boolean" &&
+    observed.truthPolicyBackendDecision != null;
+  scores.ai_ops_metadata_present = checks.ai_ops_metadata_present ? 1 : 0;
+  mark(checks.ai_ops_metadata_present, "Message AI ops metadata was missing", reasons);
+
   const passed = Object.values(checks).every(Boolean);
   return {
     id: testCase.id,
@@ -107,6 +133,15 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
       expected_behavior: testCase.notes,
       provider: testCase.provider ?? "manual_import",
       message_or_thread_input: testCase.inputMessageBody ?? testCase.inputThreadMessages ?? testCase.setup.messages,
+      classifier_model: observed.classifierModel,
+      model_tier: observed.modelTier,
+      estimated_input_tokens: observed.estimatedInputTokens,
+      estimated_output_tokens: observed.estimatedOutputTokens,
+      estimated_cost_usd: observed.estimatedCostUsd,
+      schema_repair_attempts: observed.schemaRepairAttempts,
+      invalid_affected_refs_dropped: observed.invalidAffectedRefsDropped,
+      truth_policy_backend_decision: observed.truthPolicyBackendDecision,
+      classifier_fallback_used: observed.classifierFallbackUsed,
       latency_ms: observed.latencyMs ?? 0
     }
   };
