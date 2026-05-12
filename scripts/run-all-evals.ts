@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 async function run(scriptPath: string) {
   await new Promise<void>((resolve, reject) => {
@@ -16,6 +18,38 @@ async function run(scriptPath: string) {
 async function main() {
   await run("scripts/run-socrates-evals.ts");
   await run("scripts/run-message-intelligence-evals.ts");
+
+  const socrates = JSON.parse(await readFile(path.resolve("evals", "outputs", "socrates-report.json"), "utf8"));
+  const messages = JSON.parse(await readFile(path.resolve("evals", "outputs", "message-intelligence-report.json"), "utf8"));
+  const summary = {
+    suite: "all",
+    generatedAt: new Date().toISOString(),
+    reports: {
+      socrates: socrates.summary,
+      message_intelligence: messages.summary
+    },
+    gate: {
+      passed: Boolean(socrates.gate?.passed && messages.gate?.passed),
+      reasons: [...(socrates.gate?.reasons ?? []), ...(messages.gate?.reasons ?? [])]
+    }
+  };
+  await writeFile(path.resolve("evals", "outputs", "eval-summary.json"), JSON.stringify(summary, null, 2));
+  await writeFile(
+    path.resolve("evals", "outputs", "eval-summary.md"),
+    [
+      "# Eval summary",
+      "",
+      `Generated at: ${summary.generatedAt}`,
+      "",
+      `- Socrates: ${socrates.summary.passed}/${socrates.summary.total}`,
+      `- Message intelligence: ${messages.summary.passed}/${messages.summary.total}`,
+      `- Gate passed: ${summary.gate.passed ? "yes" : "no"}`,
+      `- Gate reasons: ${summary.gate.reasons.length > 0 ? summary.gate.reasons.join("; ") : "None"}`
+    ].join("\n")
+  );
+  if (!summary.gate.passed) {
+    process.exitCode = 1;
+  }
 }
 
 void main();

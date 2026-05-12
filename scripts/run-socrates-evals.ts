@@ -1,10 +1,14 @@
 import path from "node:path";
 import { buildEvalWorld } from "../evals/helpers/fixture-world.js";
-import { loadJsonlFile, writeEvalReports } from "../evals/helpers/io.js";
+import { expandSocratesCases, getSocratesGateMinimums, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
+import { applyGate } from "../evals/helpers/gates.js";
+import { loadValidatedJsonlFile, writeEvalReports } from "../evals/helpers/io.js";
 import { buildReport } from "../evals/helpers/report.js";
-import type { EvalCaseResult, SocratesEvalCase } from "../evals/helpers/types.js";
+import { scoreSocratesCase } from "../evals/helpers/scoring/socrates.js";
+import { socratesEvalCaseSchema } from "../evals/helpers/schemas.js";
+import type { SocratesEvalCase } from "../evals/helpers/types.js";
 
-const CATEGORY_FILES: Record<string, string> = {
+const CATEGORY_FILES: Partial<Record<SocratesEvalCase["category"], string>> = {
   current_truth: path.resolve("evals", "socrates", "current_truth.jsonl"),
   provenance: path.resolve("evals", "socrates", "provenance.jsonl"),
   communication_origin: path.resolve("evals", "socrates", "communication_origin.jsonl"),
@@ -13,140 +17,37 @@ const CATEGORY_FILES: Record<string, string> = {
 };
 
 function parseArgs() {
-  const categoryArg = process.argv.find((arg) => arg.startsWith("--category="));
+  const get = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1] ?? null;
   return {
-    category: categoryArg ? categoryArg.split("=")[1] : null
+    category: get("category"),
+    fixture: get("fixture"),
+    caseId: get("case"),
+    json: process.argv.includes("--json"),
+    ci: process.argv.includes("--ci"),
+    reportOnly: process.argv.includes("--report-only")
   };
 }
 
-function includesAll(values: string[], needles: string[]) {
-  return needles.every((needle) => values.includes(needle));
-}
-
-function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<ReturnType<typeof buildEvalWorld>["services"]["socratesService"]["answerForEval"]>>): EvalCaseResult {
-  const answer = response.answer_md.toLowerCase();
-  const citationTypes = response.citations.map((citation) => citation.type);
-  const openTargetTypes = response.open_targets.map((target) => target.targetType);
-  const checks: Record<string, boolean> = {};
-  const reasons: string[] = [];
-
-  checks.structured_answer_schema_pass =
-    typeof response.answer_md === "string" &&
-    response.answer_md.length > 0 &&
-    Array.isArray(response.citations) &&
-    Array.isArray(response.open_targets) &&
-    Array.isArray(response.suggested_prompts) &&
-    ["high", "medium", "low"].includes(response.confidence) &&
-    Array.isArray(response.limitations);
-  if (!checks.structured_answer_schema_pass) reasons.push("Structured answer schema was not satisfied");
-
-  checks.answer_behavior_pass =
-    (testCase.expectations.mustMention ?? []).every((phrase) => answer.includes(phrase.toLowerCase())) &&
-    (testCase.expectations.mustNotMention ?? []).every((phrase) => !answer.includes(phrase.toLowerCase()));
-  if (!checks.answer_behavior_pass) reasons.push("Answer text did not match mention constraints");
-
-  checks.citation_presence_pass =
-    (testCase.expectations.requiredCitationTypes?.length ?? 0) === 0 || response.citations.length > 0;
-  if (!checks.citation_presence_pass) reasons.push("Required citations were missing");
-
-  checks.citation_type_pass =
-    includesAll(citationTypes, testCase.expectations.requiredCitationTypes ?? []) &&
-    citationTypes.every((type) => (testCase.expectations.allowedCitationTypes ?? citationTypes).includes(type as string)) &&
-    (testCase.expectations.disallowedCitationTypes ?? []).every((type) => !citationTypes.includes(type as (typeof citationTypes)[number]));
-  if (!checks.citation_type_pass) reasons.push("Citation types did not satisfy the case contract");
-
-  checks.open_target_pass =
-    includesAll(openTargetTypes, testCase.expectations.mustOpenTargetTypes ?? []) &&
-    (testCase.expectations.disallowedOpenTargetTypes ?? []).every((type) => !openTargetTypes.includes(type as (typeof openTargetTypes)[number]));
-  if (!checks.open_target_pass) reasons.push("Open target types were missing or unsafe");
-
-  checks.truth_precedence_pass =
-    !testCase.expectations.mustUseCurrentTruth ||
-    citationTypes.some((type) =>
-      testCase.session.role === "client"
-        ? ["brain_node", "document_chunk", "dashboard_snapshot"].includes(type)
-        : ["product_brain", "change_proposal", "decision_record", "brain_node"].includes(type)
-    );
-  if (!checks.truth_precedence_pass) reasons.push("Current-truth precedence was not preserved");
-
-  checks.provenance_precedence_pass =
-    (!testCase.expectations.mustPreferOriginalEvidence ||
-      response.citations.some((citation, index) => index === 0 && ["message", "document_chunk", "document_section"].includes(citation.type))) &&
-    (!testCase.expectations.mustPreferCommunicationEvidence ||
-      response.citations.some((citation, index) => index === 0 && citation.type === "message"));
-  if (!checks.provenance_precedence_pass) reasons.push("Original-source provenance precedence was not preserved");
-
-  checks.role_safety_pass =
-    testCase.session.role !== "client" ||
-    citationTypes.every((type) => !["message", "change_proposal", "decision_record", "product_brain"].includes(type)) &&
-      openTargetTypes.every((type) => !["message", "thread", "change_proposal", "decision_record"].includes(type));
-  if (!checks.role_safety_pass) reasons.push("Client-safe filtering leaked internal evidence");
-
-  const passed = Object.values(checks).every(Boolean);
-  return {
-    id: testCase.id,
-    category: testCase.category,
-    title: testCase.title,
-    passed,
-    checks,
-    reasons,
-    observed: {
-      intent: response.debug.intent,
-      retrievalPlan: response.debug.retrievalPlan,
-      raw_candidate_count: response.debug.raw_candidate_count,
-      dense_candidate_count: response.debug.dense_candidate_count,
-      lexical_candidate_count: response.debug.lexical_candidate_count,
-      brain_candidate_count: response.debug.brain_candidate_count,
-      graph_candidate_count: response.debug.graph_candidate_count,
-      graph_traversal_candidate_count: response.debug.graph_traversal_candidate_count,
-      linked_evidence_candidate_count: response.debug.linked_evidence_candidate_count,
-      merged_candidate_count: response.debug.merged_candidate_count,
-      rerank_provider: response.debug.rerank_provider,
-      rerank_provider_used: response.debug.rerank_provider_used,
-      rerank_latency_ms: response.debug.rerank_latency_ms,
-      final_evidence_source_types: Array.isArray(response.debug.evidence_cards)
-        ? response.debug.evidence_cards.map((card) =>
-            typeof card === "object" && card !== null && "sourceType" in card
-              ? (card as { sourceType?: unknown }).sourceType
-              : null
-          ).filter(Boolean)
-        : [],
-      evidence_card_count: response.debug.evidence_card_count,
-      retrieval_branch_failure_count: response.debug.retrieval_branch_failure_count,
-      dropped_for_client_safety_count: response.debug.dropped_for_client_safety_count,
-      dropped_forbidden_domain_count: response.debug.dropped_forbidden_domain_count,
-      estimated_input_tokens: response.debug.estimated_input_tokens,
-      estimated_output_tokens: response.debug.estimated_output_tokens,
-      evidence_items_before_budget: response.debug.evidence_items_before_budget,
-      evidence_items_after_budget: response.debug.evidence_items_after_budget,
-      dropped_for_budget_count: response.debug.dropped_for_budget_count,
-      dropped_for_source_diversity_count: response.debug.dropped_for_source_diversity_count,
-      budget_truncated: response.debug.budget_truncated,
-      prompt_version: response.debug.prompt_version,
-      dropped_citation_count: response.debug.dropped_citation_count,
-      dropped_open_target_count: response.debug.dropped_open_target_count,
-      retrieval_confidence: response.debug.retrieval_confidence,
-      retrieval_low_evidence_bypass: response.debug.retrieval_low_evidence_bypass,
-      confidence: response.confidence,
-      limitations: response.limitations,
-      citationTypes,
-      citations: response.citations,
-      openTargetTypes,
-      answer: response.answer_md
-    }
-  };
+async function loadSeedCases() {
+  const cases = await Promise.all(
+    Object.values(CATEGORY_FILES).map((filePath) => loadValidatedJsonlFile(filePath, socratesEvalCaseSchema))
+  );
+  return cases.flat() as SocratesEvalCase[];
 }
 
 async function main() {
-  const { category } = parseArgs();
-  const filePaths = category ? [CATEGORY_FILES[category]] : Object.values(CATEGORY_FILES);
-  if (category && !CATEGORY_FILES[category]) {
-    throw new Error(`Unknown Socrates eval category: ${category}`);
+  const args = parseArgs();
+  const fixtures = await loadGoldenProjectFixtures();
+  let cases = expandSocratesCases(await loadSeedCases(), fixtures);
+
+  if (args.category) cases = cases.filter((testCase) => testCase.category === args.category);
+  if (args.fixture) cases = cases.filter((testCase) => (testCase.projectFixtureId ?? testCase.setup.projectFixture) === args.fixture);
+  if (args.caseId) cases = cases.filter((testCase) => testCase.id === args.caseId);
+  if (cases.length === 0) {
+    throw new Error("No Socrates eval cases matched the requested filters");
   }
 
-  const cases = (await Promise.all(filePaths.map((filePath) => loadJsonlFile<SocratesEvalCase>(filePath)))).flat();
-  const results: EvalCaseResult[] = [];
-
+  const results = [];
   for (const testCase of cases) {
     const world = buildEvalWorld();
     if (testCase.setup.messages?.length) {
@@ -154,25 +55,68 @@ async function main() {
     }
     const projectId = world.refs.resolveProjectId(testCase.setup.projectFixture);
     const actorUserId = world.refs.resolveUserId(testCase.session.role);
+    const startedAt = Date.now();
     const response = await world.services.socratesService.answerForEval(projectId, actorUserId, {
       content: testCase.query,
       pageContext: testCase.session.pageContext,
       selectedRefType: testCase.session.selectedRefType ?? null,
-      selectedRefId: testCase.session.selectedRefId ?? null,
+      selectedRefId: resolveSelectedRefId(testCase, world),
       viewerState: testCase.session.viewerState ?? null
     });
-    results.push(scoreCase(testCase, response));
+    results.push(scoreSocratesCase(testCase, response, Date.now() - startedAt));
   }
 
-  const report = buildReport("socrates", results);
+  const report = applyGate(buildReport("socrates", results), args.category || args.fixture || args.caseId ? {} : getSocratesGateMinimums());
   const { jsonPath, mdPath } = await writeEvalReports("socrates-report", report);
 
-  console.log(`Socrates evals: ${report.summary.passed}/${report.summary.total} passed`);
-  console.log(`JSON report: ${jsonPath}`);
-  console.log(`Markdown report: ${mdPath}`);
+  if (args.json) {
+    console.log(JSON.stringify(report.summary, null, 2));
+  } else {
+    console.log(`Socrates evals: ${report.summary.passed}/${report.summary.total} passed`);
+    console.log(`JSON report: ${jsonPath}`);
+    console.log(`Markdown report: ${mdPath}`);
+    if (report.gate && !report.gate.passed) {
+      console.log(`Gate failures: ${report.gate.reasons.join("; ")}`);
+    }
+  }
 
-  if (report.summary.failed > 0) {
+  if (!report.gate?.passed) {
     process.exitCode = 1;
+  }
+}
+
+function resolveSelectedRefId(testCase: SocratesEvalCase, world: ReturnType<typeof buildEvalWorld>) {
+  if (testCase.session.selectedRefId) return testCase.session.selectedRefId;
+  if (testCase.session.selectedRefType === "document_section") {
+    return world.refs.resolveSectionId(
+      testCase.setup.projectFixture,
+      documentKeyForFixture(testCase.setup.projectFixture),
+      testCase.session.viewerState?.anchorId ?? anchorForFixture(testCase.setup.projectFixture)
+    );
+  }
+  if (testCase.session.selectedRefType === "brain_node") {
+    const projectId = world.refs.resolveProjectId(testCase.setup.projectFixture);
+    const node = Array.from(world.store.brainNodes.values()).find((item: any) => item.projectId === projectId);
+    return node?.id ?? null;
+  }
+  return null;
+}
+
+function documentKeyForFixture(projectFixture: SocratesEvalCase["setup"]["projectFixture"]) {
+  return projectFixture === "project_client_safe" ? "project_client_safe_shared" : projectFixture;
+}
+
+function anchorForFixture(projectFixture: SocratesEvalCase["setup"]["projectFixture"]) {
+  switch (projectFixture) {
+    case "project_beta":
+      return "notification-flow";
+    case "project_gamma":
+      return "launch-alerts";
+    case "project_client_safe":
+      return "shared-summary";
+    case "project_alpha":
+    default:
+      return "assignment-flow";
   }
 }
 

@@ -34,26 +34,30 @@ This repository should be built around **those four user-facing surfaces** and t
 
 ## Automated evaluation harness
 
-Orchestra now includes a deterministic regression harness for:
+Orchestra now includes a deterministic AI quality gate for:
 
 - **Socrates**
 - **communication/message intelligence**
 
-The harness is fixture-backed, CI-friendly, and intended to be the authoritative quality gate for:
+Part 4 upgrades the harness with:
 
-- current-truth precedence
-- provenance precedence
-- communication-origin lookup
-- citation/open-target correctness
-- role-safe filtering
-- conservative communication classification
-- proposal/de\-cision threshold behavior
+- strict Zod-validated eval case schemas
+- five golden synthetic customer-project fixtures
+- fixture hydration with referential-integrity validation
+- scoring for citations, open targets, source precedence, client safety, low-evidence honesty, and token budgets
+- JSON and Markdown reports for CI/debugging
+- category minimums and blocking release gates
 
 Primary commands:
 
 - `npm run eval:socrates`
 - `npm run eval:messages`
 - `npm run eval:all`
+
+The current minimum release coverage is:
+
+- Socrates: 50 `current_truth`, 40 `provenance`, 30 `communication_origin`, 20 `doc_viewer_selected_section`, 20 `brain_graph_selected_node`, 20 `dashboard_status`, 20 `client_safe_leakage`, and 20 `bad_ambiguous_no_evidence`
+- Message intelligence: 50 `false_positive`, 40 `real_requirement_change`, 30 `decision_approval`, 30 `blocker_risk_action`, 30 `ambiguous_chat`, 20 `duplicate_supersession`, and 20 `invalid_ref`
 
 Reference docs:
 

@@ -12,6 +12,18 @@ Runtime `RetrievalCandidate` objects now carry optional component scores and tra
 
 Evidence cards are prompt-only objects with capped excerpts, why-selected rationale, confidence, citationRef, openTarget, and trace IDs. They are not stored in Prisma.
 
+## Eval runtime schemas
+
+Part 4 adds strict runtime schemas for eval infrastructure only; no Prisma migration is required. `evals/helpers/schemas.ts` defines Zod schemas for:
+
+- Socrates eval cases
+- message-intelligence eval cases
+- token-budget expectations
+- required/forbidden citation and open-target refs
+- golden project fixture manifests
+
+Unknown eval fields fail fast during load. The runtime gate also enforces category minimums and structured report summaries, but these are eval-time contracts rather than persisted database schema.
+
 ---
 
 ## Runtime Retrieval Plan Types

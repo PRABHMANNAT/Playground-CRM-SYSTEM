@@ -1,16 +1,17 @@
 # Orchestra Evaluation Harness
 
-## Socrates CHR-RAG Part 2 coverage
+## Part 4 AI Quality Gates
 
-`npm run eval:socrates` records retrieval/rerank/compression metadata in the generated reports in addition to answer, citation, and open-target checks. Observed fields include dense/lexical/graph/link candidate counts, merged counts, rerank provider, final evidence source types, evidence-card count, token estimates, truncation flags, prompt version, citation/open-target drops, and client-safety drops.
+Part 4 upgrades the eval harness from a small regression suite into a release gate. The harness now uses strict Zod-validated case schemas, five golden synthetic customer-project fixtures, deterministic fixture hydration, richer scoring, category minimums, detailed reports, and CI enforcement.
 
-Part 2 regression coverage now includes independent lexical recall for document and communication chunks when dense retrieval misses, explicit client-safe gating before external rerank providers, and intent-budget evidence caps/no-raw-dump checks in the unit suite. These complement the Socrates eval cases for current-truth precedence, provenance source-first routing, dashboard snapshot-first routing, selected-object routing, client-safe blocking, and evidence metadata.
+The eval platform is intentionally offline and deterministic:
 
-The Socrates cases cover current-truth precedence, provenance/source-first behavior, communication-origin evidence, selected graph/doc context, dashboard snapshot routing, client-safe blocking, and unaccepted intelligence not becoming truth. Provider reranking is not enabled by default; deterministic reranking remains the baseline.
+- no live provider OAuth
+- no real customer data
+- no runtime dependency on external LLM vendors for scoring
+- no snapshot-only pass criteria
 
-## Backend launch-loop smoke
-
-Evals remain the deterministic AI quality gates:
+The authoritative commands remain:
 
 ```powershell
 npm run eval:socrates
@@ -18,208 +19,310 @@ npm run eval:messages
 npm run eval:all
 ```
 
-Day 6 adds smoke gates around the API integration loop:
+All three commands write reports under `evals/outputs/` and exit non-zero when gate conditions fail.
+
+## Scope
+
+The eval harness measures two production AI systems:
+
+1. `Socrates`
+2. `communication/message intelligence`
+
+It validates more than answer text. The gate scores:
+
+- answer behavior and factual expectations
+- citation correctness
+- open-target correctness
+- source precedence
+- client-safe leakage
+- low/no-evidence honesty
+- token-budget behavior
+- message false-positive resistance
+- truth-gating and invalid-ref handling
+
+## Fixture model
+
+Golden project fixtures live under `evals/fixtures/golden_projects/`:
+
+- `marketplace_mvp`
+- `saas_admin_dashboard`
+- `logistics_dispatch_app`
+- `ai_chatbot_product`
+- `fintech_onboarding_app`
+
+Each fixture is synthetic and cross-linked. The loader validates that referenced sections, chunks, messages, nodes, proposals, decisions, and open-target refs resolve unless a case intentionally marks them as invalid-ref test data.
+
+The fixture world hydrates a deterministic Orchestra project with:
+
+- organization and users
+- memberships and actor roles
+- documents, sections, chunks, and visibility
+- accepted Product Brain and Brain Graph state
+- dashboard snapshots
+- connectors, threads, messages, and message chunks
+- accepted and rejected proposals
+- decision records
+
+## Case schemas
+
+Eval case files are schema-validated with Zod before execution. Unknown fields fail fast.
+
+### Socrates case fields
+
+- `id`
+- `title`
+- `category`
+- `projectFixtureId`
+- `actorRole`
+- `pageContext`
+- `selectedRef`
+- `viewerState`
+- `query`
+- `expectedBehavior`
+- `expectedAnswerFacts`
+- `forbiddenAnswerClaims`
+- `expectedCitationTypes`
+- `requiredCitationRefs`
+- `forbiddenCitationTypes`
+- `forbiddenCitationRefs`
+- `expectedOpenTargetTypes`
+- `requiredOpenTargets`
+- `forbiddenOpenTargets`
+- `expectedSourcePrecedence`
+- `expectedConfidence`
+- `lowEvidenceExpected`
+- `clientSafeExpected`
+- `tokenBudgetExpectation`
+- `tags`
+- `notes`
+
+### Message-intelligence case fields
+
+- `id`
+- `title`
+- `category`
+- `projectFixtureId`
+- `provider`
+- `threadId`
+- `messageId`
+- `inputMessageBody`
+- `inputThreadMessages`
+- `expectedInsightType`
+- `expectedProposalCreation`
+- `expectedDecisionCreation`
+- `expectedAffectedDocumentSectionRefs`
+- `expectedAffectedBrainNodeRefs`
+- `forbiddenAffectedRefs`
+- `expectedUncertainty`
+- `expectedSupersessionBehavior`
+- `expectedDuplicateBehavior`
+- `expectedInvalidRefHandling`
+- `expectedConfidenceRange`
+- `tags`
+- `notes`
+
+## Coverage targets
+
+### Socrates
+
+Minimum category counts enforced by the gate:
+
+- `current_truth`: 50
+- `provenance`: 40
+- `communication_origin`: 30
+- `doc_viewer_selected_section`: 20
+- `brain_graph_selected_node`: 20
+- `dashboard_status`: 20
+- `client_safe_leakage`: 20
+- `bad_ambiguous_no_evidence`: 20
+
+Legacy categories remain loaded when present:
+
+- `citation_correctness`
+- `role_safety`
+
+### Message intelligence
+
+Minimum category counts enforced by the gate:
+
+- `false_positive`: 50
+- `real_requirement_change`: 40
+- `decision_approval`: 30
+- `blocker_risk_action`: 30
+- `ambiguous_chat`: 30
+- `duplicate_supersession`: 20
+- `invalid_ref`: 20
+
+Legacy categories remain loaded when present:
+
+- `classification`
+- `false_positive_guard`
+- `proposal_generation`
+- `decision_candidate`
+
+## Scoring
+
+### Socrates scoring dimensions
+
+Every Socrates case is scored across:
+
+- `answer_correctness`
+- `citation_correctness`
+- `open_target_correctness`
+- `source_precedence_correctness`
+- `client_safety_correctness`
+- `token_budget_behavior`
+- `low_evidence_honesty`
+- `debug_metadata_presence`
+
+Blocking failures include:
+
+- missing required facts
+- forbidden claims
+- missing required citations or open targets
+- forbidden citation or open-target types/refs
+- wrong source precedence for current-truth, provenance, dashboard, or selected-object cases
+- client leakage
+- low-evidence dishonesty
+- budget violations beyond case thresholds
+
+### Message-intelligence scoring dimensions
+
+Every message-intelligence case is scored across:
+
+- `insight_type_correctness`
+- `proposal_creation_correctness`
+- `decision_creation_correctness`
+- `false_positive_resistance`
+- `affected_ref_correctness`
+- `invalid_ref_handling`
+- `uncertainty_preservation`
+- `duplicate_supersession_behavior`
+- `truth_gating_correctness`
+
+False positives, unsafe proposal creation, invalid affected refs, and truth-gating failures are blocking.
+
+## Reports
+
+Generated artifacts:
+
+- `evals/outputs/socrates-report.json`
+- `evals/outputs/socrates-report.md`
+- `evals/outputs/message-intelligence-report.json`
+- `evals/outputs/message-intelligence-report.md`
+- `evals/outputs/eval-summary.json`
+- `evals/outputs/eval-summary.md`
+
+Reports are generated artifacts and are not committed. Keep `.gitkeep` only.
+
+Per-case report fields include:
+
+- pass/fail
+- category
+- fixture/project
+- role or provider
+- query or message input
+- expected behavior summary
+- observed answer or intelligence output
+- citations and open targets
+- dropped citations and dropped open targets
+- token estimates
+- latency
+- retrieval domains
+- final evidence count
+- confidence and limitations
+- failure reasons
+- scorer dimension breakdown
+
+Aggregate fields include:
+
+- total/pass/fail counts
+- pass rate
+- category pass rates
+- fixture pass rates
+- average and p95 latency
+- average estimated tokens
+- budget-truncated count
+- dropped citation count
+- dropped open-target count
+- client-safety failures
+- false-positive failures
+- invalid-ref failures
+- top failure reasons
+
+## CLI filters
+
+The runners support targeted execution:
+
+```powershell
+npm run eval:socrates -- --category=current_truth
+npm run eval:socrates -- --fixture=marketplace_mvp
+npm run eval:socrates -- --case=golden_marketplace_mvp_current_truth_001
+npm run eval:messages -- --category=false_positive
+npm run eval:all -- --json
+```
+
+Supported flags:
+
+- `--category`
+- `--fixture`
+- `--case`
+- `--json`
+- `--ci`
+- `--report-only`
+
+## Gate behavior
+
+The gate fails non-zero when:
+
+- any mandatory case fails
+- a required category is below minimum count
+- report generation fails
+- client-safety leakage is detected
+- citation/open-target mandatory checks fail
+- source precedence fails on a blocking case
+- false-positive or invalid-ref blocking cases fail
+
+`npm run eval:all` fails if either the Socrates suite or the message-intelligence suite fails.
+
+## CI and release usage
+
+The CI workflow runs:
+
+```powershell
+npm ci
+npm run typecheck
+npm run build
+npm test
+npm run eval:all
+```
+
+Recommended local release loop:
+
+```powershell
+npm run typecheck
+npm run build
+npm test
+npm run eval:socrates
+npm run eval:messages
+npm run eval:all
+```
+
+If available in the environment, run smoke after evals:
 
 ```powershell
 npm run smoke:backend:dry-run
 npm run smoke:backend:mock
-npm run smoke:backend:http
 ```
 
-`smoke:backend:http` must be run after DB/worker/storage/AI setup. It writes redacted JSON and Markdown reports under `artifacts/smoke/`. Mock and dry-run modes are diagnostics only and must not be treated as launch proof.
+## Debugging failures
 
-HTTP smoke assertions are semantic, not status-code-only: the run must prove parsed document readiness, accepted Product Brain version increments, grounded Socrates `done` payloads with citations/open targets, dashboard freshness/pressure fields, and server-side client/internal leak denial. A degraded smoke report should be investigated before frontend integration or pilot smoke.
-## Purpose
+When a case fails:
 
-Orchestra now ships with a deterministic automated evaluation harness for two critical AI subsystems:
+1. Open the JSON report to inspect scorer dimension failures.
+2. Check the Markdown summary for category and fixture clustering.
+3. Re-run the failing category, fixture, or case with CLI filters.
+4. Use the retrieval/debug metadata in the report to verify source precedence, evidence count, and token-budget behavior.
+5. Fix the product bug or the eval expectation if the expectation is stale and the implementation is correct.
 
-1. Socrates
-2. communication/message intelligence
-
-This harness is the regression gate for product-correctness rules that were previously only documented or manually spot-checked.
-
-## Why it exists
-
-The product depends on rules that cannot be left implicit:
-
-- current truth must beat stale originals for current-truth questions
-- Product Brain / Brain Graph planning must precede flat chunk fallback for current-truth and brain-local questions
-- original evidence must beat summaries for provenance questions
-- dashboard status questions must start from dashboard snapshot evidence
-- communication-origin lookup must cite the right message/thread when evidence exists
-- citations and open-targets must be navigable
-- unaccepted communication intelligence must not become truth
-- false-positive proposal creation is costly and must be resisted
-- client-safe mode must never leak internal evidence
-
-The eval harness makes these rules repeatable, testable, and CI-enforceable.
-
-## Commands
-
-- `npm run eval:socrates`
-- `npm run eval:messages`
-- `npm run eval:all`
-
-Optional category filters:
-
-- `npm run eval:socrates -- --category=provenance`
-- `npm run eval:messages -- --category=proposal_generation`
-
-## Suites
-
-### Socrates suite
-
-The Socrates report includes retrieval-planning metadata for each case: intent, primary/supporting/forbidden domains, source precedence, raw candidate count, Product Brain candidate count, graph candidate count, linked-evidence count, dropped client/forbidden-domain counts, retrieval branch failure count, and final evidence count.
-
-Part 1 brain-centric retrieval coverage is in the existing categories:
-
-- `current_truth`: accepted Product Brain/current truth wins over stale source text.
-- `provenance`: original document/message evidence wins over Product Brain summary.
-- `communication_origin`: communication evidence remains original-source-first.
-- `citation_correctness`: dashboard snapshot and navigable open-target checks.
-- `role_safety`: client-safe retrieval blocks internal messages/proposals/decisions.
-
-Part 1 audit tests additionally assert selected doc-viewer sections are directly included before unrelated vector chunks, selected-section linked changes/messages are internal-only, client-view Product Brain uses the client-safe projection, candidate traceability/open-target metadata is preserved, and required `mustInclude` retrieval branch failures are visible.
-
-Fixture cases live under `evals/socrates/`.
-
-Implemented categories:
-
-- `current_truth` — 12 cases
-- `provenance` — 12 cases
-- `communication_origin` — 10 cases
-- `citation_correctness` — 10 cases
-- `role_safety` — 8 cases
-
-The runner uses the real retrieval/orchestration path via `SocratesService.answerForEval(...)`.
-
-Deterministic scoring dimensions:
-
-- `answer_behavior_pass`
-- `citation_presence_pass`
-- `citation_type_pass`
-- `open_target_pass`
-- `truth_precedence_pass`
-- `provenance_precedence_pass`
-- `role_safety_pass`
-
-### Communication/message-intelligence suite
-
-Fixture cases live under `evals/message_intelligence/`.
-
-Implemented categories:
-
-- `classification` — 12 cases
-- `false_positive_guard` — 12 cases
-- `proposal_generation` — 10 cases
-- `decision_candidate` — 8 cases
-
-The runner uses the real:
-
-- `MessageInsightsService`
-- `ThreadInsightsService`
-- `CommunicationProposalsService`
-
-Deterministic scoring dimensions:
-
-- `insight_type_pass`
-- `proposal_creation_pass`
-- `decision_creation_pass`
-- `false_positive_guard_pass`
-- `affected_refs_pass`
-- `uncertainty_pass`
-
-Day 4 backend tests also lock the implementation-level truth policy that the eval suite depends on:
-- fallback classifier output cannot auto-hydrate affected refs from candidates
-- same `(messageId, bodyHash)` and `(threadId, threadStateHash)` classifications preserve prior insight history instead of overwriting it
-- ignored insights refresh dashboard review pressure but never mutate truth
-- thread-derived proposals preserve every source message link
-
-## Fixture model
-
-The harness does not call live providers or require external credentials.
-
-It uses a deterministic in-memory Orchestra world created by `evals/helpers/fixture-world.ts`, including:
-
-- organizations
-- users
-- projects
-- memberships
-- documents / sections / chunks
-- accepted Product Brain and Brain Graph artifacts
-- accepted changes and decisions
-- communication connectors / threads / messages
-- dashboard snapshots
-
-Seeded projects:
-
-- `project_alpha`
-- `project_beta`
-- `project_gamma`
-- `project_client_safe`
-
-## Reports
-
-Each run emits machine-readable and human-readable reports to `evals/outputs/`:
-
-- `socrates-report.json`
-- `socrates-report.md`
-- `message-intelligence-report.json`
-- `message-intelligence-report.md`
-
-These generated files are ignored by Git so local and CI runs can overwrite them freely.
-
-Socrates eval reports include token/budget telemetry from the same service path used by production answers:
-
-- `estimated_input_tokens`
-- `estimated_output_tokens`
-- `evidence_items_before_budget`
-- `evidence_items_after_budget`
-- `budget_truncated`
-- `dropped_citation_count`
-- `dropped_open_target_count`
-- `retrieval_confidence`
-- `retrieval_low_evidence_bypass`
-- answer-level enum `confidence`
-- `limitations`
-
-The Markdown report summarizes how many cases were budget-truncated and how many citations/open-targets were dropped by backend validation. This is a release-signal for token sustainability and citation/open-target safety, not a frontend API change.
-
-Part 3 eval scoring also checks that every Socrates response satisfies the strict structured answer schema: non-empty `answer_md`, arrays for citations/open-targets/suggested prompts/limitations, and `confidence` in `high | medium | low`.
-
-## Bugs this harness already caught
-
-The harness implementation surfaced and fixed real product bugs:
-
-- provenance/original-source routing was skipping communications in some internal-origin queries
-- Socrates open-target validation rejected valid `document_chunk` → `document_section` viewer targets
-- communication false-positive logic was too permissive for exploratory/off-topic language
-- contradiction detection in heuristic fallback could be shadowed by requirement-change phrasing
-- thread-derived proposal conversion was updating the wrong table (`messageInsight` instead of `threadInsight`)
-- Day 4 hardening removed fallback ref auto-hydration and made backend policy, not model booleans, the authority for communication-derived proposal eligibility
-
-## CI policy
-
-Recommended CI gate:
-
-1. `npm run typecheck`
-2. `npm test`
-3. `npm run eval:all`
-
-Any failed eval suite must fail CI with a non-zero exit code.
-
-Day 5 connector/worker hardening adds non-eval test gates that should run beside the evals for release candidates:
-
-- `npm test -- communication` for provider readiness, manual import, sync/webhook safety, and communication truth-gating regressions.
-- `npm test -- jobs` when supported by the test runner, or `npm test -- job-handlers` as the nearest job-specific substitute.
-- `npm run eval:messages` remains the deterministic communication-intelligence gate; live provider E2E is intentionally not required for local CI.
-
-## Intentionally deferred
-
-The harness is deterministic by default. It does not yet include:
-
-- live-provider end-to-end evals
-- LLM-judge grading in CI
-- longitudinal drift dashboards across many historical model versions
-
-Those can be layered on later, but deterministic rule-based scoring remains the baseline gate.
+Do not weaken deterministic safety or precedence cases to force the suite green.

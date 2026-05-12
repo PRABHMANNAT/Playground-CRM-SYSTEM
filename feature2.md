@@ -90,6 +90,22 @@ Implemented Part 2 behavior:
 
 Part 2 does not enable provider reranking by default and does not add an LLM planner. Part 3 remains future work for deeper answer synthesis improvements and provider-specific calibration.
 
+## 3.3 Part 4 AI Evaluation Gates
+
+Feature 2 now ships with launch-grade Socrates eval coverage. The deterministic harness uses strict Zod-validated cases, golden synthetic project fixtures, real `SocratesService.answerForEval(...)` execution, and scoring that checks answer facts, forbidden claims, citation correctness, open-target correctness, source precedence, client safety, low-evidence honesty, and token-budget behavior.
+
+Blocking Socrates release categories are:
+- `current_truth`
+- `provenance`
+- `communication_origin`
+- `doc_viewer_selected_section`
+- `brain_graph_selected_node`
+- `dashboard_status`
+- `client_safe_leakage`
+- `bad_ambiguous_no_evidence`
+
+The eval gate writes JSON and Markdown reports under `evals/outputs/` and fails CI when mandatory cases, category minimums, or safety/precedence checks fail.
+
 ## 4. What Feature 2 is NOT
 
 - Not a general-purpose assistant. Every answer must be grounded in project evidence.

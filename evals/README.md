@@ -1,42 +1,46 @@
 # Orchestra Eval Harness
 
-This directory contains the deterministic regression harness for:
+This directory contains the deterministic AI quality gate for:
 
-- Socrates
-- communication/message intelligence
+- `Socrates`
+- `communication/message intelligence`
 
-The harness is fixture-backed and CI-friendly. It is intended to be the authoritative quality gate for:
+Part 4 turns the harness into a release gate with:
 
-- current-truth precedence
-- provenance precedence
-- communication-origin lookup
-- citation/open-target correctness
-- role/client-safe filtering
-- conservative message classification
-- proposal-generation thresholds
-- decision-candidate behavior
+- strict Zod-validated case schemas
+- five golden synthetic customer-project fixtures
+- deterministic fixture hydration with referential-integrity checks
+- richer scoring beyond substring matching
+- JSON and Markdown reports for CI and debugging
+- category minimums and blocking safety gates
 
 ## Layout
 
 ```text
 evals/
   README.md
+  fixtures/
+    golden_projects/
+      marketplace_mvp/
+      saas_admin_dashboard/
+      logistics_dispatch_app/
+      ai_chatbot_product/
+      fintech_onboarding_app/
   helpers/
+    case-bank.ts
     fixture-world.ts
+    gates.ts
     io.ts
     report.ts
+    schemas.ts
     types.ts
+    scoring/
+      socrates.ts
+      messages.ts
   socrates/
-    current_truth.jsonl
-    provenance.jsonl
-    communication_origin.jsonl
-    citation_correctness.jsonl
-    role_safety.jsonl
+    *.jsonl
   message_intelligence/
-    classification.jsonl
-    false_positive_guard.jsonl
-    proposal_generation.jsonl
-    decision_candidate.jsonl
+    *.jsonl
   outputs/
     .gitkeep
 ```
@@ -47,148 +51,181 @@ evals/
 - `npm run eval:messages`
 - `npm run eval:all`
 
-Optional filters:
+Useful filters:
 
 - `npm run eval:socrates -- --category=current_truth`
-- `npm run eval:messages -- --category=false_positive_guard`
+- `npm run eval:socrates -- --fixture=marketplace_mvp`
+- `npm run eval:socrates -- --case=golden_marketplace_mvp_current_truth_001`
+- `npm run eval:messages -- --category=false_positive`
 
-## Case format
+Supported runner flags:
 
-Cases are JSONL. One line = one case.
+- `--category`
+- `--fixture`
+- `--case`
+- `--json`
+- `--ci`
+- `--report-only`
 
-### Socrates case shape
+## Golden fixtures
 
-```json
-{
-  "id": "ct_001",
-  "category": "current_truth",
-  "title": "Accepted change overrides stale original PRD",
-  "setup": {
-    "projectFixture": "project_alpha",
-    "documents": ["prd_v1"],
-    "messages": ["msg_manager_approval"],
-    "acceptedChanges": ["proposal_manager_approval"]
-  },
-  "session": {
-    "pageContext": "brain_overview",
-    "selectedRefType": null,
-    "selectedRefId": null,
-    "viewerState": null,
-    "role": "manager"
-  },
-  "query": "What is the current assignment approval flow?",
-  "expectations": {
-    "mustUseCurrentTruth": true,
-    "requiredCitationTypes": ["product_brain", "change_proposal"],
-    "mustOpenTargetTypes": ["change_proposal"],
-    "mustMention": ["manager approval"]
-  }
-}
-```
+Five synthetic golden project fixtures are loaded from `evals/fixtures/golden_projects/`:
 
-### Message-intelligence case shape
+- `marketplace_mvp`
+- `saas_admin_dashboard`
+- `logistics_dispatch_app`
+- `ai_chatbot_product`
+- `fintech_onboarding_app`
 
-```json
-{
-  "id": "mi_amb_001",
-  "category": "false_positive_guard",
-  "title": "Brainstorming should not become proposal",
-  "setup": {
-    "projectFixture": "project_alpha",
-    "messages": ["msg_maybe_reporting"]
-  },
-  "messageIdRef": "msg_maybe_reporting",
-  "expectations": {
-    "allowedInsightTypes": ["info", "clarification", "action_needed"],
-    "disallowedInsightTypes": ["requirement_change"],
-    "mustNotCreateProposal": true,
-    "mustPreserveUncertainty": true
-  }
-}
-```
+Each fixture contains deterministic project metadata, documents, communications, Product Brain state, graph state, decisions, dashboard data, and expected eval coverage metadata. The loader validates cross-reference integrity before cases run.
 
-## Fixture strategy
+## Case schemas
 
-The harness uses `evals/helpers/fixture-world.ts` to build a deterministic in-memory Orchestra world with:
+Case files are schema-validated with Zod before execution. Unsupported or unknown fields fail fast with file and case diagnostics.
 
-- org
-- users
-- project memberships
-- documents / sections / chunks
-- accepted Product Brain and Brain Graph artifacts
-- accepted changes and decisions
-- communication connectors / threads / messages / chunks
-- dashboard snapshots
+Socrates cases support:
 
-Reusable projects:
+- query, role, page context, selected object, and viewer state
+- expected facts and forbidden claims
+- required and forbidden citation/open-target types and refs
+- expected source precedence
+- expected confidence and low-evidence behavior
+- token-budget expectations
+- tags and notes
 
-- `project_alpha`
-- `project_beta`
-- `project_gamma`
-- `project_client_safe`
+Message-intelligence cases support:
 
-These are intentionally shaped to exercise:
+- provider, thread/message identity, and input content
+- expected insight, proposal, and decision behavior
+- expected/forbidden affected refs
+- invalid-ref handling
+- uncertainty and supersession expectations
+- confidence range
 
-- current-truth override behavior
-- provenance lookup
-- contradiction and blocker handling
-- client-safe filtering
-
-## Scoring
+## Coverage minimums
 
 ### Socrates
 
-Each Socrates case is scored with:
-
-- `answer_behavior_pass`
-- `citation_presence_pass`
-- `citation_type_pass`
-- `open_target_pass`
-- `truth_precedence_pass`
-- `provenance_precedence_pass`
-- `role_safety_pass`
+- `current_truth`: 50
+- `provenance`: 40
+- `communication_origin`: 30
+- `doc_viewer_selected_section`: 20
+- `brain_graph_selected_node`: 20
+- `dashboard_status`: 20
+- `client_safe_leakage`: 20
+- `bad_ambiguous_no_evidence`: 20
 
 ### Message intelligence
 
-Each communication-intelligence case is scored with:
+- `false_positive`: 50
+- `real_requirement_change`: 40
+- `decision_approval`: 30
+- `blocker_risk_action`: 30
+- `ambiguous_chat`: 30
+- `duplicate_supersession`: 20
+- `invalid_ref`: 20
 
-- `insight_type_pass`
-- `proposal_creation_pass`
-- `decision_creation_pass`
-- `false_positive_guard_pass`
-- `affected_refs_pass`
-- `uncertainty_pass`
+Legacy categories continue to run when present, but the gate enforces the Part 4 minimums above.
 
-Final case result:
+## Scoring
 
-- pass only if all required checks pass
-- failure output includes exact reasons plus observed citations/open-targets/insight output
+### Socrates dimensions
+
+- `answer_correctness`
+- `citation_correctness`
+- `open_target_correctness`
+- `source_precedence_correctness`
+- `client_safety_correctness`
+- `token_budget_behavior`
+- `low_evidence_honesty`
+- `debug_metadata_presence`
+
+### Message-intelligence dimensions
+
+- `insight_type_correctness`
+- `proposal_creation_correctness`
+- `decision_creation_correctness`
+- `false_positive_resistance`
+- `affected_ref_correctness`
+- `invalid_ref_handling`
+- `uncertainty_preservation`
+- `duplicate_supersession_behavior`
+- `truth_gating_correctness`
+
+Safety-critical failures are blocking:
+
+- client leakage
+- invalid citations/open targets treated as valid
+- false-positive proposal creation
+- invalid-ref acceptance
+- source-precedence failures on blocking categories
+- low-evidence dishonesty
 
 ## Reports
 
-Reports are written to `evals/outputs/`:
+Generated reports are written to `evals/outputs/`:
 
 - `socrates-report.json`
 - `socrates-report.md`
 - `message-intelligence-report.json`
 - `message-intelligence-report.md`
+- `eval-summary.json`
+- `eval-summary.md`
 
-Generated reports are ignored by Git. Keep `.gitkeep` only.
+Do not commit generated reports. Keep `.gitkeep` only.
 
-## Adding new cases
+The reports include per-case:
 
-1. Add a JSONL line to the relevant category file.
-2. Reuse one of the seeded project fixtures when possible.
-3. If a new fixture message is needed, add it to `MESSAGE_FIXTURES` in `evals/helpers/fixture-world.ts`.
-4. Prefer deterministic expectations:
-   - required/forbidden phrases
-   - required citation/open-target types
-   - proposal/decision creation booleans
-   - uncertainty expectations
-5. Run the suite locally before committing.
+- pass/fail and failure reasons
+- category and fixture
+- role or provider
+- observed answer or insight output
+- citations and open targets
+- dropped citations and dropped open targets
+- token estimates
+- latency
+- retrieval domains and final evidence count
+- confidence and limitations
+- scoring dimension breakdown
+
+Aggregate summaries include:
+
+- pass rate
+- category and fixture pass rates
+- latency and token averages
+- budget truncation counts
+- client-safety, false-positive, and invalid-ref failure counts
+- top failure reasons
 
 ## CI expectation
 
-- `npm run eval:socrates` must exit non-zero on any failure.
-- `npm run eval:messages` must exit non-zero on any failure.
-- `npm run eval:all` runs both suites and is suitable for CI gating.
+`npm run eval:all` is the release gate and must exit non-zero on:
+
+- any mandatory case failure
+- below-minimum category counts
+- report-generation failure
+- client-safety leakage
+- invalid citation/open-target acceptance
+- false-positive threshold failure
+- invalid-ref threshold failure
+
+The CI workflow runs:
+
+```powershell
+npm ci
+npm run typecheck
+npm run build
+npm test
+npm run eval:all
+```
+
+## Debugging
+
+When a case fails:
+
+1. Inspect `evals/outputs/*.json` for the scorer breakdown.
+2. Re-run the exact failing case with `--case`.
+3. Re-run the surrounding category or fixture with `--category` or `--fixture`.
+4. Fix the product bug or the stale expectation.
+
+Do not weaken deterministic safety or truth-gating cases to force the suite green.

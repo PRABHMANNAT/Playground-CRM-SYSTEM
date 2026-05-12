@@ -1,5 +1,9 @@
 # Orchestra Socrates + RAG Specification
 
+## Part 4 Evaluation Gate
+
+The Socrates implementation is now release-gated by deterministic evals. The harness validates strict structured answers, required facts, forbidden claims, citation/open-target correctness, source precedence, client-safe leakage denial, low-evidence honesty, token budgets, and retrieval/debug metadata using the real `answerForEval(...)` path plus golden synthetic project fixtures.
+
 ## 1. Purpose
 
 This document defines the **Socrates subsystem** in full detail.

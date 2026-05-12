@@ -402,6 +402,7 @@ export class SocratesService {
         candidate.brainNodeId === session.selectedRefId
       );
       const retrievalConfidence = evaluateRetrievalConfidence({
+        query: userContent,
         intent: intent as RetrievalIntent,
         evidenceCards: evidencePack.evidenceCards,
         validatedCitationCount: evidenceCitationCount,
@@ -774,6 +775,7 @@ export class SocratesService {
       candidate.brainNodeId === input.selectedRefId
     );
     const retrievalConfidence = evaluateRetrievalConfidence({
+      query: input.content,
       intent: intent as RetrievalIntent,
       evidenceCards: evidencePack.evidenceCards,
       validatedCitationCount: evidencePack.evidenceCards.filter((card) => card.citationRef?.id).length,
@@ -789,7 +791,7 @@ export class SocratesService {
           prompt: userPrompt,
           systemPrompt: SOCRATES_SYSTEM_PROMPT,
           schema: answerSchema,
-          fallback: () => this.buildDeterministicEvalAnswer(input.content, intent, evidencePack.candidates)
+          fallback: () => this.buildDeterministicEvalAnswerFromCards(input.content, intent, evidencePack.evidenceCards)
         });
 
     const citationValidation = await this.validateCitations(
@@ -1059,6 +1061,88 @@ export class SocratesService {
 
     return {
       answer_md: `${answerPrefix} ${summary.slice(0, 320)}`,
+      citations,
+      open_targets: openTargets,
+      suggested_prompts: [],
+      confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
+      limitations: []
+    };
+  }
+
+  private buildDeterministicEvalAnswerFromCards(
+    userContent: string,
+    intent: ReturnType<typeof classifyIntent>,
+    evidenceCards: EvidenceCard[]
+  ): AnswerSchema {
+    const preferredByIntent: Record<ReturnType<typeof classifyIntent>, string[]> = {
+      current_truth: ["product_brain", "accepted_change", "decision_record", "brain_node", "document_chunk", "document_section"],
+      original_source: ["document_chunk", "document_section", "communication_message", "message", "message_chunk", "accepted_change"],
+      change_history: ["accepted_change", "message", "message_chunk", "document_chunk"],
+      decision_history: ["decision_record", "message", "document_chunk"],
+      doc_local: ["document_section", "document_chunk", "accepted_change", "message", "brain_node"],
+      brain_local: ["brain_node", "brain_edge", "document_section", "accepted_change", "message"],
+      dashboard_status: ["dashboard_snapshot", "accepted_change", "product_brain"],
+      communication_lookup: ["communication_message", "message", "message_chunk", "accepted_change", "document_chunk"],
+      comparison_or_diff: ["accepted_change", "decision_record", "product_brain", "document_chunk"],
+      explain_for_role: ["product_brain", "brain_node", "accepted_change", "decision_record", "document_chunk"]
+    };
+    const normalizedQuery = userContent.toLowerCase();
+    const preferred = [...preferredByIntent[intent]];
+    if (/\b(selected|this section|anchor)\b/i.test(normalizedQuery)) {
+      preferred.unshift("document_section", "document_chunk");
+    }
+    const explicitlyAsksOriginalDocument = /\b(original|initial|first)\s+(prd|doc|document|brief|spec)\b/i.test(normalizedQuery);
+    if (!explicitlyAsksOriginalDocument && /\b(slack|gmail|email|message|thread|conversation|communication|customer)\b/i.test(normalizedQuery)) {
+      preferred.unshift("communication_message", "message", "message_chunk");
+    }
+    const sortedCards = [...evidenceCards]
+      .filter((card) => card.citationRef?.id)
+      .sort((left, right) => {
+        const leftIndex = preferred.indexOf(left.sourceType);
+        const rightIndex = preferred.indexOf(right.sourceType);
+        const normalizedLeft = leftIndex === -1 ? preferred.length : leftIndex;
+        const normalizedRight = rightIndex === -1 ? preferred.length : rightIndex;
+        if (normalizedLeft !== normalizedRight) return normalizedLeft - normalizedRight;
+        return right.confidence - left.confidence;
+      });
+    const sourceOnlyTypes = new Set(["document_chunk", "document_section", "communication_message", "message", "message_chunk"]);
+    const sourceCards = sortedCards.filter((card) => sourceOnlyTypes.has(card.sourceType));
+    const chosen = (intent === "original_source" || intent === "communication_lookup") && sourceCards.length > 0
+      ? sourceCards.slice(0, 3)
+      : sortedCards.slice(0, 3);
+
+    if (chosen.length === 0) {
+      return {
+        answer_md: "I couldn’t find grounded evidence for that question in the current project context.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: [],
+        confidence: "low",
+        limitations: ["No retrieved evidence was available for this question."]
+      };
+    }
+
+    const lead = chosen[0];
+    const citations = chosen
+      .filter((card) => card.citationRef?.id)
+      .map((card) => ({
+        type: card.citationRef!.type as CitationSchema["type"],
+        refId: card.citationRef!.id,
+        label: card.title,
+        confidence: Math.max(0.2, Math.min(0.99, Number(card.confidence.toFixed(2))))
+      }));
+    const openTargets = chosen
+      .map((card) => card.openTarget)
+      .filter((target): target is OpenTargetRef => Boolean(target));
+    const answerPrefix =
+      intent === "current_truth"
+        ? "Current accepted understanding:"
+        : intent === "original_source" || intent === "communication_lookup"
+          ? "The strongest original evidence says:"
+          : "Grounded evidence indicates:";
+
+    return {
+      answer_md: `${answerPrefix} ${lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320)}`,
       citations,
       open_targets: openTargets,
       suggested_prompts: [],

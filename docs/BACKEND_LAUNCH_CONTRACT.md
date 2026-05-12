@@ -1,5 +1,11 @@
 # Backend Launch Contract
 
+## Part 4 AI Quality Gate
+
+Launch readiness now includes the deterministic eval gate in addition to tests and smoke. `npm run eval:all` must pass before a backend release candidate is considered valid. The gate enforces minimum case counts, blocking safety categories, citation/open-target scoring, source-precedence scoring, client-safe leakage denial, low-evidence honesty, token-budget checks, false-positive resistance, and invalid-ref handling.
+
+Five golden synthetic customer-project fixtures back the release gate: `marketplace_mvp`, `saas_admin_dashboard`, `logistics_dispatch_app`, `ai_chatbot_product`, and `fintech_onboarding_app`. Reports are emitted to `evals/outputs/` as JSON and Markdown for CI and local debugging, but generated report files are not committed.
+
 ## Part 3 Socrates Structured Evidence Gate
 
 Launch smoke now treats Socrates `done` SSE payloads as valid only when they include strict structured answer fields: `answer_md`, `citations`, `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`. Citations/open targets must be backend-validated and client-safe before persistence. Environment-owned HTTP smoke remains required to prove the live API/DB/worker path.

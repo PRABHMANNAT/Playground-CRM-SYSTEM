@@ -2,6 +2,7 @@ import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
 import type { RetrievalIntent } from "../../lib/retrieval/types.js";
 
 export interface RetrievalConfidenceInput {
+  query?: string;
   intent: RetrievalIntent;
   evidenceCards: EvidenceCard[];
   validatedCitationCount: number;
@@ -33,6 +34,9 @@ export function evaluateRetrievalConfidence(input: RetrievalConfidenceInput): Re
   const cards = input.evidenceCards;
   const topConfidence = Math.max(0, ...cards.map((card) => card.confidence));
   const sourceTypes = new Set(cards.map((card) => card.sourceType));
+  const queryTokens = tokenizeSupport(input.query ?? "");
+  const evidenceText = cards.map((card) => `${card.title} ${card.excerpt} ${card.whySelected}`).join(" ");
+  const supportedQueryTokens = queryTokens.filter((token) => evidenceText.toLowerCase().includes(token));
 
   if (cards.length === 0) {
     limitations.push("No final evidence cards were available.");
@@ -60,6 +64,9 @@ export function evaluateRetrievalConfidence(input: RetrievalConfidenceInput): Re
   if (topConfidence < 0.25) {
     limitations.push("The strongest retrieved evidence score was weak.");
   }
+  if (queryTokens.length >= 2 && supportedQueryTokens.length === 0) {
+    limitations.push("Retrieved evidence did not directly match the substantive terms in the question.");
+  }
 
   if (limitations.length > 0) {
     return { confidence: "low", shouldBypassModel: true, limitations };
@@ -74,4 +81,46 @@ export function evaluateRetrievalConfidence(input: RetrievalConfidenceInput): Re
   }
 
   return { confidence: "high", shouldBypassModel: false, limitations: [] };
+}
+
+function tokenizeSupport(input: string) {
+  const stopwords = new Set([
+    "about",
+    "after",
+    "again",
+    "could",
+    "current",
+    "does",
+    "evidence",
+    "find",
+    "follow",
+    "from",
+    "have",
+    "how",
+    "into",
+    "latest",
+    "now",
+    "project",
+    "show",
+    "should",
+    "source",
+    "that",
+    "this",
+    "truth",
+    "what",
+    "when",
+    "where",
+    "which",
+    "with"
+  ]);
+  return Array.from(
+    new Set(
+      input
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length >= 4 && !stopwords.has(token))
+    )
+  );
 }

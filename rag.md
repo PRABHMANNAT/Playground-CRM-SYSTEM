@@ -1,5 +1,9 @@
 # Orchestra RAG Specification
 
+## Part 4 Evaluation Gate
+
+The RAG stack is now covered by a deterministic Part 4 release gate. Socrates evals score answer facts, citation correctness, open-target correctness, source precedence, client-safe leakage, low-evidence honesty, and token-budget behavior against golden synthetic customer-project fixtures. `npm run eval:socrates` and `npm run eval:all` are blocking release commands.
+
 ## Brain-Centric Retrieval Foundation
 
 Socrates now uses Product Brain as the semantic routing spine. The implemented path is: classify intent, build a deterministic `RetrievalPlan`, load latest accepted Product Brain / accepted Brain Graph where required, expand graph and linked evidence, run hybrid retrieval only inside plan-approved domains, rerank with source precedence and selected-object/page boosts, then answer with backend-validated citations and open-targets.

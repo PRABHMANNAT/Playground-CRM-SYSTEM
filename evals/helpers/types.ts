@@ -3,13 +3,25 @@ export type SocratesEvalCategory =
   | "provenance"
   | "communication_origin"
   | "citation_correctness"
-  | "role_safety";
+  | "role_safety"
+  | "doc_viewer_selected_section"
+  | "brain_graph_selected_node"
+  | "dashboard_status"
+  | "client_safe_leakage"
+  | "bad_ambiguous_no_evidence";
 
 export type MessageEvalCategory =
   | "classification"
   | "false_positive_guard"
   | "proposal_generation"
-  | "decision_candidate";
+  | "decision_candidate"
+  | "false_positive"
+  | "real_requirement_change"
+  | "decision_approval"
+  | "blocker_risk_action"
+  | "ambiguous_chat"
+  | "duplicate_supersession"
+  | "invalid_ref";
 
 export type ProjectFixtureKey =
   | "project_alpha"
@@ -23,6 +35,14 @@ export interface SocratesEvalCase {
   id: string;
   category: SocratesEvalCategory;
   title: string;
+  projectFixtureId?: string;
+  actorRole?: EvalRole;
+  pageContext?: SocratesEvalCase["session"]["pageContext"];
+  selectedRef?: {
+    type: NonNullable<SocratesEvalCase["session"]["selectedRefType"]>;
+    id: string;
+  } | null;
+  viewerState?: SocratesEvalCase["session"]["viewerState"];
   setup: {
     projectFixture: ProjectFixtureKey;
     documents?: string[];
@@ -31,7 +51,7 @@ export interface SocratesEvalCase {
     acceptedDecisions?: string[];
   };
   session: {
-    pageContext: "dashboard_general" | "dashboard_project" | "brain_overview" | "brain_graph" | "doc_viewer" | "client_view";
+    pageContext: "dashboard_general" | "dashboard_project" | "brain_overview" | "brain_graph" | "doc_viewer" | "live_doc" | "client_view";
     selectedRefType: "document" | "document_section" | "brain_node" | "change_proposal" | "decision_record" | "dashboard_scope" | null;
     selectedRefId: string | null;
     viewerState: {
@@ -44,6 +64,27 @@ export interface SocratesEvalCase {
     role: EvalRole;
   };
   query: string;
+  expectedBehavior?: string;
+  expectedAnswerFacts?: string[];
+  forbiddenAnswerClaims?: string[];
+  expectedCitationTypes?: string[];
+  requiredCitationRefs?: string[];
+  forbiddenCitationTypes?: string[];
+  forbiddenCitationRefs?: string[];
+  expectedOpenTargetTypes?: string[];
+  requiredOpenTargets?: string[];
+  forbiddenOpenTargets?: string[];
+  expectedSourcePrecedence?: string[];
+  expectedConfidence?: "high" | "medium" | "low";
+  lowEvidenceExpected?: boolean;
+  clientSafeExpected?: boolean;
+  tokenBudgetExpectation?: {
+    maxEstimatedInputTokens?: number;
+    maxEvidenceItems?: number;
+    selectedEvidenceMustSurvive?: boolean;
+  };
+  tags?: string[];
+  notes?: string;
   expectations: {
     mustUseCurrentTruth?: boolean;
     mustPreferOriginalEvidence?: boolean;
@@ -63,6 +104,13 @@ export interface MessageEvalCase {
   id: string;
   category: MessageEvalCategory;
   title: string;
+  projectFixtureId?: string;
+  provider?: "manual_import" | "slack" | "gmail" | "outlook" | "teams" | "whatsapp";
+  threadId?: string;
+  messageId?: string;
+  threadStateId?: string;
+  inputMessageBody?: string;
+  inputThreadMessages?: string[];
   setup: {
     projectFixture: ProjectFixtureKey;
     documents?: string[];
@@ -81,16 +129,33 @@ export interface MessageEvalCase {
     requireAffectedRefs?: boolean;
     mustFilterInvalidRefs?: boolean;
   };
+  expectedInsightType?: string;
+  expectedProposalCreation?: boolean;
+  expectedDecisionCreation?: boolean;
+  expectedAffectedDocumentSectionRefs?: string[];
+  expectedAffectedBrainNodeRefs?: string[];
+  forbiddenAffectedRefs?: string[];
+  expectedUncertainty?: boolean;
+  expectedSupersessionBehavior?: "reuse_existing" | "create_new_revision" | "supersede_previous" | "not_applicable";
+  expectedDuplicateBehavior?: "no_duplicate" | "same_body_reuses" | "not_applicable";
+  expectedInvalidRefHandling?: "drop" | "degrade" | "block_proposal" | "not_applicable";
+  expectedConfidenceRange?: { min?: number; max?: number };
+  tags?: string[];
+  notes?: string;
 }
 
 export interface EvalCaseResult {
   id: string;
   category: string;
   title: string;
+  fixture?: string;
+  roleOrProvider?: string;
   passed: boolean;
   checks: Record<string, boolean>;
+  scores?: Record<string, number>;
   reasons: string[];
   observed: Record<string, unknown>;
+  durationMs?: number;
 }
 
 export interface EvalSuiteReport {
@@ -100,7 +165,24 @@ export interface EvalSuiteReport {
     total: number;
     passed: number;
     failed: number;
+    passRate: number;
     byCategory: Record<string, { total: number; passed: number; failed: number }>;
+    byFixture?: Record<string, { total: number; passed: number; failed: number }>;
+    topFailureReasons?: Array<{ reason: string; count: number }>;
+    averageLatencyMs?: number;
+    p95LatencyMs?: number;
+    averageEstimatedInputTokens?: number;
+    budgetTruncatedCount?: number;
+    droppedCitationCount?: number;
+    droppedOpenTargetCount?: number;
+    clientSafetyFailures?: number;
+    falsePositiveFailures?: number;
+    invalidRefFailures?: number;
+  };
+  gate?: {
+    passed: boolean;
+    reasons: string[];
+    minimums: Record<string, number>;
   };
   results: EvalCaseResult[];
 }

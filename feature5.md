@@ -4,6 +4,31 @@
 
 Original communication messages remain immutable evidence. Provider-deleted messages are soft-deleted and cannot be cited or opened by Socrates. Communication insights and needs-review proposals are not current truth; only accepted manager-reviewed proposals may be cited as truth and propagated into Product Brain, LiveDoc, Viewer overlays, and Dashboard freshness.
 
+## Part 4 Message-Intelligence Quality Gate
+
+Feature 5 now has a deterministic release gate for communication/message intelligence. The harness uses strict case schemas, golden synthetic project fixtures, and real message/thread/proposal services to score:
+
+- insight type correctness
+- proposal creation correctness
+- decision creation correctness
+- false-positive resistance
+- affected-ref correctness
+- invalid-ref handling
+- uncertainty preservation
+- duplicate/supersession behavior
+- truth-gating correctness
+
+Blocking categories are:
+- `false_positive`
+- `real_requirement_change`
+- `decision_approval`
+- `blocker_risk_action`
+- `ambiguous_chat`
+- `duplicate_supersession`
+- `invalid_ref`
+
+The gate fails if false positives, unsafe proposal creation, invalid affected refs, or truth-gating violations occur.
+
 ## Purpose
 
 Feature 5 turns external project communication into immutable, provider-agnostic project evidence, then layers conservative AI interpretation and manager-reviewed truth updates on top of that evidence.
