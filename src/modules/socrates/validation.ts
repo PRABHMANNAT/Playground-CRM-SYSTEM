@@ -51,6 +51,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "product_brain",
   "change_proposal",
   "decision_record",
+  "dashboard_snapshot",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -59,6 +60,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "thread",
   "change_proposal",
   "decision_record",
+  "dashboard_filter",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);

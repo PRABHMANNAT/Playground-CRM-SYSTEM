@@ -57,11 +57,39 @@ describe("AI ops telemetry", () => {
     expect(JSON.stringify(redacted)).toContain("[REDACTED]");
   });
 
+  it("preserves safe token and cost accounting fields while redacting credentials", () => {
+    const redacted = redactAiTelemetry({
+      tokenUsage: { input: 100, output: 20, evidence: 40, history: 5, total: 165 },
+      promptTokens: 100,
+      outputTokens: 20,
+      estimatedCostUsd: 0.0012,
+      latency: { promptBuildMs: 12, generationMs: 8 },
+      accessToken: "provider-secret-token",
+      refresh_token: "provider-refresh-token"
+    });
+
+    expect(redacted).toMatchObject({
+      tokenUsage: { input: 100, output: 20, evidence: 40, history: 5, total: 165 },
+      promptTokens: 100,
+      outputTokens: 20,
+      estimatedCostUsd: 0.0012,
+      latency: { promptBuildMs: 12, generationMs: 8 },
+      accessToken: "[REDACTED]",
+      refresh_token: "[REDACTED]"
+    });
+  });
+
   it("redacts internal identifiers in client-safe telemetry", () => {
     const redacted = redactAiTelemetry({
       actorId: "user-internal",
       citationsReturned: [{ type: "message", messageId: "msg-internal", threadId: "thread-internal" }],
-      openTargetsReturned: [{ targetType: "change_proposal", proposalId: "proposal-internal" }]
+      openTargetsReturned: [{ targetType: "change_proposal", proposalId: "proposal-internal" }],
+      overlay: {
+        sourceMessageId: "source-message-internal",
+        linkedThreadIds: ["linked-thread-internal"],
+        changeProposalId: "change-proposal-internal",
+        providerMessageRef: "provider-ref-internal"
+      }
     }, { clientSafe: true });
 
     const serialized = JSON.stringify(redacted);
@@ -69,5 +97,9 @@ describe("AI ops telemetry", () => {
     expect(serialized).not.toContain("msg-internal");
     expect(serialized).not.toContain("thread-internal");
     expect(serialized).not.toContain("proposal-internal");
+    expect(serialized).not.toContain("source-message-internal");
+    expect(serialized).not.toContain("linked-thread-internal");
+    expect(serialized).not.toContain("change-proposal-internal");
+    expect(serialized).not.toContain("provider-ref-internal");
   });
 });

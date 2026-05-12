@@ -43,6 +43,9 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 
 ## Safe Logging
 - AI ops logs and audit payloads redact tokens, secrets, credentials refs, provider auth material, and raw private prompts.
+- Safe accounting keys such as token counts, prompt-build latency, and estimated cost stay visible because operators need them for cost and performance diagnosis.
+- Client-safe AI telemetry redacts internal user/message/thread/proposal/decision/provider identifiers and reports counts/classes instead of internal refs.
+- Connector, dashboard, and calendar provider error DTOs redact bearer tokens and OAuth query parameters before reaching internal or client-facing read models.
 - Do not enable raw prompt persistence unless a separate debug-retention policy is implemented.
 
 ## Commands

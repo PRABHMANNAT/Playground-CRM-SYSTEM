@@ -96,9 +96,9 @@ Source precedence is hard-coded:
 - `current_truth`: latest accepted Product Brain, accepted changes, accepted decisions, Brain Graph, original documents/chunks, then communication support.
 - `original_source`: original document sections/chunks, original communication messages/threads, accepted changes/decisions, then Product Brain explanation.
 - `communication_lookup`: original messages/threads, linked accepted changes/decisions, linked document sections, then Product Brain explanation.
-- `dashboard_status`: dashboard snapshot, accepted changes, current Product Brain, source evidence only when useful.
+- `dashboard_status`: internal dashboard snapshot, accepted changes, current Product Brain, source evidence only when useful.
 
-Client-safe plans only allow client-safe brain/document projections and safe dashboard facts. They forbid internal communications, internal proposal/change internals, internal decision metadata, connector metadata, provider refs, and internal open-targets.
+Client-safe plans only allow client-safe brain/document projections. They forbid dashboard snapshots, internal communications, internal proposal/change internals, internal decision metadata, connector metadata, provider refs, and internal open-targets until an explicit client-safe dashboard projection exists.
 
 Doc-viewer questions with a selected `document_section` directly load the selected section and nearby sections before vector chunk retrieval, then add linked accepted changes/messages for internal users. Product Brain, graph, source, message, accepted-change, decision, and dashboard candidates carry traceability/open-target metadata where available; client-view Product Brain content is generated from the existing client-safe projection instead of raw artifact summary text. Required retrieval branches from `mustInclude` domains are explicit: a failed required branch is surfaced as a retrieval branch failure rather than silently returning a normal evidence pack.
 

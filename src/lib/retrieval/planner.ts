@@ -120,17 +120,14 @@ function applyClientProjection(plan: RetrievalPlan): RetrievalPlan {
     primaryDomains: provenanceFirst
       ? ["client_safe_documents", "client_safe_brain"]
       : ["client_safe_brain", "client_safe_documents"],
-    supportingDomains: plan.requiresDashboardSnapshot ? ["dashboard_snapshots"] : [],
+    supportingDomains: [],
     forbiddenDomains: unique([...plan.forbiddenDomains, ...CLIENT_FORBIDDEN_DOMAINS]),
     sourcePrecedence: provenanceFirst
-      ? ["source_evidence", "client_safe_projection", ...(plan.requiresDashboardSnapshot ? ["dashboard_facts" as const] : [])]
-      : ["client_safe_projection", ...(plan.requiresDashboardSnapshot ? ["dashboard_facts" as const] : [])],
-    mustInclude: plan.requiresDashboardSnapshot
-      ? ["dashboard_snapshots"]
-      : provenanceFirst
-        ? ["client_safe_documents"]
-        : ["client_safe_brain", "client_safe_documents"],
+      ? ["source_evidence", "client_safe_projection"]
+      : ["client_safe_projection"],
+    mustInclude: provenanceFirst ? ["client_safe_documents"] : ["client_safe_brain", "client_safe_documents"],
     shouldInclude: ["client_safe_documents"],
+    requiresDashboardSnapshot: false,
     requiresCommunicationEvidence: false,
     requiresAcceptedTruth: false,
     requiresBrainGraph: false,

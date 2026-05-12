@@ -896,11 +896,22 @@ describe("communication layer C3 providers", () => {
       },
       credentialsRef: "vault:slack:connector-1",
       lastSyncedAt: null,
-      lastError: null,
+      lastError: "Bearer connector.secret.token failed",
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
       updatedAt: new Date("2026-01-02T00:00:00.000Z"),
       _count: { threads: 1, messages: 2, syncRuns: 3 },
-      syncRuns: []
+      syncRuns: [
+        {
+          id: "sync-1",
+          provider: "slack",
+          syncType: "incremental",
+          status: "failed",
+          startedAt: new Date("2026-01-03T00:00:01.000Z"),
+          finishedAt: new Date("2026-01-03T00:00:02.000Z"),
+          errorMessage: "access_token=xoxb-sync-secret failed",
+          summaryJson: { imported: 0 }
+        }
+      ]
     };
     const prisma = {
       communicationConnector: {
@@ -942,8 +953,14 @@ describe("communication layer C3 providers", () => {
     const jobRuns = await service.listProjectJobRuns("project-1", "manager-1", { limit: 10, status: "failed" });
 
     expect(JSON.stringify(listed)).not.toContain("credentialsRef");
+    expect(JSON.stringify(listed)).not.toContain("connector.secret.token");
     expect(JSON.stringify(detail)).not.toContain("xoxb-should-not-leak");
     expect(JSON.stringify(detail)).not.toContain("secret-refresh");
+    expect(JSON.stringify(detail)).not.toContain("connector.secret.token");
+    expect(JSON.stringify(detail)).not.toContain("xoxb-sync-secret");
+    expect(listed[0]?.lastError).toBe("Bearer [redacted] failed");
+    expect(detail.lastError).toBe("Bearer [redacted] failed");
+    expect(detail.recentSyncRuns[0]?.errorMessage).toBe("access_token=[redacted] failed");
     expect(detail).toHaveProperty("readiness.state", "enabled");
     expect(readiness.map((item) => item.provider)).toEqual(
       expect.arrayContaining(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"])

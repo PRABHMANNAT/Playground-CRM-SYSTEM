@@ -1301,7 +1301,7 @@ export class DashboardService {
         provider: connector.provider,
         status: connector.status,
         lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-        lastError: connector.lastError
+        lastError: sanitizeProviderError(connector.lastError)
       }))
     };
   }
@@ -1373,4 +1373,14 @@ export class DashboardService {
       }
     });
   }
+}
+
+function sanitizeProviderError(message: string | null) {
+  if (!message) {
+    return null;
+  }
+  return message
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
+    .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
 }

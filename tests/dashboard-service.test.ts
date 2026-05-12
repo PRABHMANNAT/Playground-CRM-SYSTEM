@@ -680,7 +680,7 @@ describe("DashboardService", () => {
               status: "connected",
               accountLabel: "Slack",
               lastSyncedAt: new Date("2026-04-21T00:00:00.000Z"),
-              lastError: null
+              lastError: "Bearer dashboard.secret.token failed"
             }
           ],
           // The DB query pre-filters to only active statuses — no ignored/superseded here
@@ -718,5 +718,7 @@ describe("DashboardService", () => {
     expect(payload.communication.blockerCount).toBe(2);
     // One contradiction-type insight
     expect(payload.communication.contradictionCount).toBe(1);
+    expect(JSON.stringify(payload.communication)).not.toContain("dashboard.secret.token");
+    expect(payload.communication.connectorStatuses[0]?.lastError).toBe("Bearer [redacted] failed");
   });
 });

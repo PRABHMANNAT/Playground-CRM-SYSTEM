@@ -5,14 +5,58 @@ import type { TelemetryService } from "../observability/telemetry.js";
 import { aiCostEstimateSchema, aiLatencyBreakdownSchema, type AiCacheTelemetry, type AiCostEstimate, type AiLatencyBreakdown, type AiModelTier } from "./ai-ops-schemas.js";
 
 const SENSITIVE_KEY_PATTERN = /(api[-_]?key|secret|token|authorization|password|credential|oauth|prompt|messagebody|bodytext|bodyhtml|providerpermalink|rawmetadata)/i;
-const CLIENT_SAFE_INTERNAL_KEY_PATTERN = /^(actorId|userId|messageId|threadId|proposalId|decisionId|connectorId|credentialsRef|acceptedBy|providerRef|providerId|providerPermalink)$/i;
+const SAFE_ACCOUNTING_KEYS = new Set([
+  "tokencount",
+  "tokenestimate",
+  "tokenestimates",
+  "tokenusage",
+  "inputtokens",
+  "outputtokens",
+  "prompttokens",
+  "completiontokens",
+  "evidencetokens",
+  "historytokens",
+  "totaltokens",
+  "promptbuildms"
+]);
+
+function isClientSafeInternalKey(key: string) {
+  const normalized = key.toLowerCase();
+  if (
+    normalized === "actorid" ||
+    normalized === "userid" ||
+    normalized === "acceptedby" ||
+    normalized.includes("messageid") ||
+    normalized.includes("threadid") ||
+    normalized.includes("proposalid") ||
+    normalized.includes("decisionid") ||
+    normalized.includes("connectorid") ||
+    normalized.includes("credentialsref") ||
+    normalized.includes("providerpermalink")
+  ) {
+    return true;
+  }
+
+  if (normalized.includes("provider") && (normalized.includes("ref") || normalized.includes("id"))) {
+    return true;
+  }
+
+  return (
+    (normalized.includes("message") || normalized.includes("thread") || normalized.includes("proposal")) &&
+    (normalized.includes("ref") || normalized.includes("link"))
+  );
+}
 
 export function redactAiTelemetry(value: unknown, options: { clientSafe?: boolean } = {}): unknown {
   if (Array.isArray(value)) return value.map((item) => redactAiTelemetry(item, options));
   if (!value || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-    if (SENSITIVE_KEY_PATTERN.test(key) || (options.clientSafe && CLIENT_SAFE_INTERNAL_KEY_PATTERN.test(key))) {
+    const normalizedKey = key.toLowerCase();
+    if (
+      !SAFE_ACCOUNTING_KEYS.has(normalizedKey) &&
+      (SENSITIVE_KEY_PATTERN.test(key) || (options.clientSafe && isClientSafeInternalKey(key)))
+    ) {
       result[key] = "[REDACTED]";
     } else {
       result[key] = redactAiTelemetry(nested, options);

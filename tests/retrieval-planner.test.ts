@@ -77,4 +77,18 @@ describe("buildRetrievalPlan", () => {
     expect(plan.roleSafety.allowInternalMessages).toBe(false);
     expect(domainsFromPlan(plan).includeCommunications).toBe(false);
   });
+
+  it("does not route client-safe questions through internal dashboard snapshots", () => {
+    const plan = makePlan({
+      intent: "dashboard_status",
+      pageContext: "client_view",
+      isClientContext: true,
+    });
+
+    expect(plan.primaryDomains).toEqual(["client_safe_brain", "client_safe_documents"]);
+    expect(plan.supportingDomains).not.toContain("dashboard_snapshots");
+    expect(plan.mustInclude).not.toContain("dashboard_snapshots");
+    expect(plan.sourcePrecedence).not.toContain("dashboard_facts");
+    expect(domainsFromPlan(plan).includeDashboard).toBe(false);
+  });
 });

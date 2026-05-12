@@ -26,8 +26,8 @@ Page context is now an input to a deterministic Socrates `RetrievalPlan`, not ju
 - `brain_overview`: boosts Product Brain, accepted graph nodes, accepted changes, and decisions for current-truth questions.
 - `brain_graph`: a selected `brain_node` expands to direct graph neighbors, linked sections, accepted changes, decisions, and linked messages for internal users.
 - `doc_viewer`: a selected `document_section` and nearby sections are loaded directly, then boosted before unrelated chunks; internal users also get linked accepted changes/messages for those sections.
-- `dashboard_general` and `dashboard_project`: dashboard snapshot evidence is first for dashboard-status questions.
-- `client_view`: only client-safe brain/document projections and safe dashboard facts are eligible; internal communications, proposal internals, decision metadata, connector metadata, and provider refs are forbidden.
+- `dashboard_general` and `dashboard_project`: dashboard snapshot evidence is first for internal dashboard-status questions.
+- `client_view`: only client-safe brain/document projections are eligible. Dashboard snapshots, internal communications, proposal internals, decision metadata, connector metadata, and provider refs are forbidden until an explicit client-safe dashboard projection exists.
 - expected main-surface data
 - open-target behavior
 - frontend events that the backend must understand

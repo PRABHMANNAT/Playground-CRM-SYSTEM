@@ -179,6 +179,57 @@ describe("CalendarConnectionsService credential handling", () => {
       undefined
     );
   });
+
+  it("redacts provider tokens from calendar connection and sync-run errors", async () => {
+    const env = makeCalendarEnv();
+    const connection = {
+      id: "calendar-1",
+      projectId: "proj-1",
+      provider: "google_calendar",
+      accountLabel: "Google",
+      status: "error",
+      lastSyncedAt: null,
+      lastError: "Bearer calendar.secret.token failed",
+      createdAt: new Date("2026-01-01T00:00:00.000Z")
+    };
+    const prisma = {
+      projectCalendarConnection: {
+        findMany: vi.fn().mockResolvedValue([connection]),
+        findFirst: vi.fn().mockResolvedValue(connection)
+      },
+      projectCalendarSyncRun: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "sync-1",
+            connectionId: "calendar-1",
+            provider: "google_calendar",
+            syncType: "manual",
+            status: "failed",
+            summaryJson: { imported: 0 },
+            errorMessage: "access_token=calendar-sync-secret failed",
+            startedAt: null,
+            finishedAt: null,
+            createdAt: new Date("2026-01-02T00:00:00.000Z")
+          }
+        ])
+      }
+    } as any;
+    const svc = new CalendarConnectionsService(
+      prisma,
+      env,
+      makeProjectService("manager"),
+      makeAuditService(),
+      makeJobs()
+    );
+
+    const connections = await svc.listConnections("proj-1", "manager-1");
+    const syncRuns = await svc.listSyncRuns("proj-1", "calendar-1", "manager-1");
+
+    expect(JSON.stringify(connections)).not.toContain("calendar.secret.token");
+    expect(JSON.stringify(syncRuns)).not.toContain("calendar-sync-secret");
+    expect(connections[0]?.lastError).toBe("Bearer [redacted] failed");
+    expect(syncRuns[0]?.errorMessage).toBe("access_token=[redacted] failed");
+  });
 });
 
 // ── RecurringService ─────────────────────────────────────────────────────────

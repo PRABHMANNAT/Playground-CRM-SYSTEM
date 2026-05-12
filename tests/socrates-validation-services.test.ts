@@ -176,6 +176,28 @@ describe("CitationValidationService", () => {
     expect(result.dropped[0]?.reason).toBe("client_forbidden");
   });
 
+  it("drops dashboard snapshot citations in client context", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "Project dashboard" }],
+      evidenceCards: [
+        card({
+          sourceType: "dashboard_snapshot",
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "Project dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: true,
+      intent: "dashboard_status",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("client_forbidden");
+  });
+
+
   it("drops stale document chunks after parse revision changes", async () => {
     const prisma = prismaMock();
     prisma.documentChunk.findFirst.mockResolvedValue({
@@ -261,7 +283,7 @@ describe("OpenTargetValidationService", () => {
     expect(result.valid).toHaveLength(1);
   });
 
-  it("drops client message targets and non-whitelisted dashboard filters", async () => {
+  it("drops client message targets and client dashboard filters", async () => {
     const service = new OpenTargetValidationService(prismaMock() as never);
 
     const result = await service.validate({
@@ -282,9 +304,50 @@ describe("OpenTargetValidationService", () => {
 
     expect(result.valid).toHaveLength(0);
     expect(result.dropped.map((item) => item.reason)).toEqual(
-      expect.arrayContaining(["client_forbidden", "invalid_dashboard_filter"])
+      expect.arrayContaining(["client_forbidden"])
     );
   });
+
+  it("drops non-whitelisted dashboard filters in internal context", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      targets: [{ targetType: "dashboard_filter", targetRef: { filter: "raw_sql", value: "select *" } }],
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "Dashboard" }],
+      evidenceCards: [
+        card({
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "Dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("invalid_dashboard_filter");
+  });
+
+  it("drops dashboard filters in client context even when backed by a dashboard citation", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      targets: [{ targetType: "dashboard_filter", targetRef: { filter: "status", value: "review_pressure" } }],
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "Dashboard" }],
+      evidenceCards: [
+        card({
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "Dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: true,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("client_forbidden");
+  });
+
 
   it("drops live doc targets that are not backed by a validated live doc citation", async () => {
     const service = new OpenTargetValidationService(prismaMock() as never);

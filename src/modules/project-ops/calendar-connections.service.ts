@@ -874,7 +874,7 @@ export class CalendarConnectionsService {
       accountLabel: row.accountLabel,
       status: row.status,
       lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null,
-      lastError: row.lastError,
+      lastError: sanitizeProviderError(row.lastError),
       createdAt: row.createdAt.toISOString()
     };
   }
@@ -898,12 +898,22 @@ export class CalendarConnectionsService {
       syncType: row.syncType,
       status: row.status,
       summaryJson: (row.summaryJson as Record<string, unknown> | null) ?? null,
-      errorMessage: row.errorMessage,
+      errorMessage: sanitizeProviderError(row.errorMessage),
       startedAt: row.startedAt?.toISOString() ?? null,
       finishedAt: row.finishedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString()
     };
   }
+}
+
+function sanitizeProviderError(message: string | null) {
+  if (!message) {
+    return null;
+  }
+  return message
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
+    .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
 }
 
 // ─── Provider event shape ──────────────────────────────────────────────────

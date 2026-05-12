@@ -67,7 +67,7 @@ export class ConnectorsService {
       accountLabel: connector.accountLabel,
       status: connector.status,
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: connector.lastError,
+      lastError: sanitizeErrorMessage(connector.lastError),
       createdAt: connector.createdAt.toISOString(),
       updatedAt: connector.updatedAt.toISOString(),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
@@ -106,7 +106,7 @@ export class ConnectorsService {
       config: sanitizeConnectorConfig(connector.configJson),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: connector.lastError,
+      lastError: sanitizeErrorMessage(connector.lastError),
       createdAt: connector.createdAt.toISOString(),
       updatedAt: connector.updatedAt.toISOString(),
       counts: {
@@ -120,7 +120,7 @@ export class ConnectorsService {
         status: run.status,
         startedAt: run.startedAt?.toISOString() ?? null,
         finishedAt: run.finishedAt?.toISOString() ?? null,
-        errorMessage: run.errorMessage,
+        errorMessage: sanitizeErrorMessage(run.errorMessage),
         summary: run.summaryJson
       }))
     };
@@ -639,7 +639,7 @@ export class ConnectorsService {
       config: sanitizeConnectorConfig(connector.configJson),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: connector.lastError ?? null,
+      lastError: sanitizeErrorMessage(connector.lastError ?? null),
       createdAt: connector.createdAt?.toISOString() ?? null,
       updatedAt: connector.updatedAt?.toISOString() ?? null
     };
