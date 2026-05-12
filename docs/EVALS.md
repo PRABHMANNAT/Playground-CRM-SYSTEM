@@ -337,7 +337,7 @@ When a case fails:
 Do not weaken deterministic safety or precedence cases to force the suite green.
 # Part 5 AI Ops Report Fields
 
-Socrates eval reports now gate on AI ops metadata in addition to answer/citation/open-target scoring. Each Socrates case records model tier, model name, estimated input/output tokens, estimated cost, cache status, degraded mode, schema repair attempts, low/no-evidence flags, dropped validation counts, retrieval domains, final evidence count, and latency breakdowns.
+Socrates eval reports now gate on AI ops metadata in addition to answer/citation/open-target scoring. Each Socrates case records model tier, model name, model provider, estimated input/output tokens, estimated cost, cache status, degraded mode, degradation reason, schema repair attempts, low/no-evidence flags, no-citation flag, dropped validation counts, retrieval domains, final evidence count, budget truncation, and embedding/retrieval/rerank/generation/validation latency breakdowns. `eval:all` fails if these mandatory AI ops fields are absent.
 
 Message-intelligence eval reports now gate on classifier model, model tier, token and cost estimates, latency, schema repair attempts, invalid affected-ref drop counts, truth-policy backend decisions, classifier fallback status, proposal/decision creation, and duplicate/supersession outcomes.
 

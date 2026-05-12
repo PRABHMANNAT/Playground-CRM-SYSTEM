@@ -5,16 +5,17 @@ import type { TelemetryService } from "../observability/telemetry.js";
 import { aiCostEstimateSchema, aiLatencyBreakdownSchema, type AiCacheTelemetry, type AiCostEstimate, type AiLatencyBreakdown, type AiModelTier } from "./ai-ops-schemas.js";
 
 const SENSITIVE_KEY_PATTERN = /(api[-_]?key|secret|token|authorization|password|credential|oauth|prompt|messagebody|bodytext|bodyhtml|providerpermalink|rawmetadata)/i;
+const CLIENT_SAFE_INTERNAL_KEY_PATTERN = /^(actorId|userId|messageId|threadId|proposalId|decisionId|connectorId|credentialsRef|acceptedBy|providerRef|providerId|providerPermalink)$/i;
 
-export function redactAiTelemetry(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => redactAiTelemetry(item));
+export function redactAiTelemetry(value: unknown, options: { clientSafe?: boolean } = {}): unknown {
+  if (Array.isArray(value)) return value.map((item) => redactAiTelemetry(item, options));
   if (!value || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-    if (SENSITIVE_KEY_PATTERN.test(key)) {
+    if (SENSITIVE_KEY_PATTERN.test(key) || (options.clientSafe && CLIENT_SAFE_INTERNAL_KEY_PATTERN.test(key))) {
       result[key] = "[REDACTED]";
     } else {
-      result[key] = redactAiTelemetry(nested);
+      result[key] = redactAiTelemetry(nested, options);
     }
   }
   return result;
@@ -128,8 +129,9 @@ export async function persistAiTelemetry(input: {
   entityType: string;
   entityId?: string | null;
   payload: unknown;
+  clientSafe?: boolean;
 }) {
-  const redacted = redactAiTelemetry(input.payload) as Prisma.InputJsonValue;
+  const redacted = redactAiTelemetry(input.payload, { clientSafe: input.clientSafe }) as Prisma.InputJsonValue;
   input.logger?.info({ aiTelemetry: redacted }, input.eventType);
   input.metrics?.increment("orchestra_ai_telemetry_events_total", { event_type: input.eventType });
   await input.auditService.record({

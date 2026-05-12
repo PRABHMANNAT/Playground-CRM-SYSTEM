@@ -30,11 +30,12 @@ The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, mi
 
 ## Socrates CHR-RAG Part 2 environment
 
-Socrates defaults to deterministic reranking with `RERANK_PROVIDER=none`. Optional provider reranking is explicitly configured:
+Socrates defaults to deterministic reranking. Part 5 configuration uses `SOCRATES_RERANK_*`; legacy `RERANK_*` values remain compatibility fallbacks only when the Socrates-specific provider is not set.
 
-- `RERANK_PROVIDER=none|cohere|llm`
-- `COHERE_API_KEY` and `COHERE_RERANK_MODEL` for Cohere rerank
-- `RERANK_MAX_CANDIDATES`, `RERANK_TOP_K`, and `RERANK_MIN_SCORE`
+- `SOCRATES_ENABLE_RERANKER=auto|true|false`
+- `SOCRATES_RERANK_PROVIDER=none|cohere|llm`
+- `SOCRATES_RERANK_MODEL` and `COHERE_API_KEY` for Cohere rerank
+- `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`
 - `LLM_RERANK_MAX_CANDIDATES` and `LLM_RERANK_ENABLED_FOR_INTENTS`
 - `RERANK_FAIL_OPEN_TO_DETERMINISTIC=true|false`
 
@@ -685,5 +686,7 @@ Required production AI ops defaults:
 - `SOCRATES_MODEL_*_INPUT_COST_PER_1M`, `SOCRATES_MODEL_*_OUTPUT_COST_PER_1M`, `SOCRATES_EMBEDDING_COST_PER_1M`, and `SOCRATES_RERANK_COST_PER_1K` drive estimated-cost telemetry.
 - `SOCRATES_MAX_*`, `SOCRATES_GENERATION_TIMEOUT_MS`, `SOCRATES_RETRIEVAL_TIMEOUT_MS`, and `SOCRATES_RERANK_TIMEOUT_MS` enforce context, retrieval, evidence, output, citation, open-target, repair, and timeout budgets.
 - `SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW`, `SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT`, `SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT`, and optional daily cost budgets protect production usage.
+- Production config validation rejects placeholder Socrates model names and zero model/embedding prices. If a paid Socrates reranker is enabled, `SOCRATES_RERANK_COST_PER_1K` must also be non-zero.
+- Missing generation credentials do not short-circuit Socrates retrieval. Retrieval runs first, and if safe evidence exists the stream returns a schema-valid degraded evidence-only `done` payload with validated citations/open targets.
 
 Raw prompts are not persisted by default. Redis-backed rate/concurrency limits are required for multi-instance production; the in-memory limiter is for tests and local development.

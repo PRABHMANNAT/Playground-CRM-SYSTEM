@@ -14,7 +14,7 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 
 ## Debug High Cost Or Token Use
 - Check `tokenUsage.input`, `tokenUsage.evidence`, `tokenUsage.history`, `tokenUsage.output`, `estimatedCostUsd`, `modelTier`, and `model`.
-- Tune `SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_FINAL_EVIDENCE_ITEMS`, `SOCRATES_MAX_HISTORY_TURNS`, and rerank candidate limits before changing model quality.
+- Tune `SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_EVIDENCE_ITEMS`, `SOCRATES_MAX_HISTORY_TURNS`, and `SOCRATES_RERANK_MAX_CANDIDATES` before changing model quality.
 - Cost is estimated from configured per-token prices, not provider invoices.
 
 ## Debug No Or Low Evidence
@@ -24,6 +24,7 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 
 ## Provider, Reranker, And Schema Failures
 - Generation failures should produce degraded/evidence-only responses when safe evidence exists.
+- Missing `ANTHROPIC_API_KEY` no longer blocks retrieval. Socrates retrieves first, then returns a low-confidence degraded `done` payload with backend-validated evidence when generation is unavailable and evidence exists.
 - Reranker failures fall back to deterministic ranking and are recorded via rerank telemetry.
 - Schema repair is attempted once; repair failure becomes deterministic degraded output with validated backend evidence only.
 
@@ -32,9 +33,11 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 - `socrates_answer` uses high quality for hard/current/provenance/selected-object work and fast for low-risk work.
 - Message and thread classification use `SOCRATES_CLASSIFIER_MODEL`.
 - Production requires fallback and evidence-only degraded mode to remain enabled.
+- Configure Socrates reranking with `SOCRATES_ENABLE_RERANKER`, `SOCRATES_RERANK_PROVIDER`, `SOCRATES_RERANK_MODEL`, `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`. Legacy `RERANK_*` values are fallback compatibility only.
 
 ## Limits And Budgets
 - Request, project, concurrent-stream, classification-job, and daily cost budgets are enforced through the AI limiter.
+- In production, explicit non-placeholder Socrates model names and non-zero model/embedding cost prices are required so cost telemetry cannot silently report free usage.
 - Limit hits are returned with stable codes such as `socrates_rate_limited`, `socrates_project_rate_limited`, `socrates_stream_limit_exceeded`, and `socrates_cost_budget_exceeded`.
 - Redis-backed limits are required for multi-instance production; the in-memory limiter is for tests and single-process development only.
 

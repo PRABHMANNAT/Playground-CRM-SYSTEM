@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
-import { buildMessageIntelligenceTelemetry, estimateAiCost, estimateTokens, getModelForTask, persistAiTelemetry, pricingFromEnv, type InMemoryAiLimiter } from "../../lib/ai-ops/index.js";
+import { buildMessageIntelligenceTelemetry, estimateAiCost, estimateTokens, getModelForTask, persistAiTelemetry, pricingFromEnv, type AiLimiter } from "../../lib/ai-ops/index.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../../lib/jobs/types.js";
@@ -82,7 +82,7 @@ export class MessageInsightsService {
     private readonly proposalService: CommunicationProposalsService,
     private readonly telemetry: TelemetryService,
     private readonly env: AppEnv = defaultAiOpsEnv(),
-    private readonly aiLimiter?: InMemoryAiLimiter
+    private readonly aiLimiter?: AiLimiter
   ) {}
   async list(
     projectId: string,
@@ -209,7 +209,7 @@ export class MessageInsightsService {
       await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     }
     const startedAt = Date.now();
-    const classifyLimit = this.aiLimiter?.checkRequestLimit({
+    const classifyLimit = await this.aiLimiter?.checkRequestLimit({
       key: `classification-project:${projectId}`,
       maxRequests: this.env.SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT,
       windowMs: 24 * 60 * 60 * 1000

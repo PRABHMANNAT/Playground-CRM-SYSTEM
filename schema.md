@@ -2970,6 +2970,10 @@ model ProjectCostEntry {
 | `SOCRATES_RERANK_TOP_K` | `8` | integer `1..25` | Final reranked candidates considered by evidence packing. |
 | `SOCRATES_MAX_CITATIONS` | `6` | integer `1..20` | Persisted citation cap after backend validation. |
 | `SOCRATES_MAX_OUTPUT_TOKENS` | `1800` | integer `256..8000` | Anthropic streaming answer output cap. |
+| `SOCRATES_MAX_OPEN_TARGETS` | `6` | integer `0..20` | Returned/persisted open-target cap after backend validation. |
+| `SOCRATES_MAX_SAME_SOURCE_CITATIONS` | `2` | integer `1..10` | Same citation-source cap before final persistence. |
+| `SOCRATES_MAX_DAILY_COST_PER_PROJECT` / `SOCRATES_MAX_DAILY_COST_PER_USER` | `0` | number >= 0 | Optional daily estimated-cost budget. `0` disables the budget. |
+| `SOCRATES_RERANK_PROVIDER` / `SOCRATES_RERANK_MODEL` / `SOCRATES_ENABLE_RERANKER` | `none` / `rerank-v3.5` / `auto` | enums/strings | Socrates-specific provider reranker controls; legacy `RERANK_*` is fallback compatibility only. |
 
 These variables do not change Prisma schema or route DTOs.
 
@@ -2979,3 +2983,5 @@ These variables do not change Prisma schema or route DTOs.
 # Part 5 AI Ops Schema Notes
 
 No Prisma migration is added for Part 5. Redacted AI telemetry is persisted through the existing `AuditEvent` path using event types `socrates_ai_telemetry` and `message_intelligence_ai_telemetry`; message/thread insight rows also store compact `modelJson.aiOps` summaries for eval/report inspection.
+
+Production config validation rejects placeholder Socrates model names and zero model/embedding prices. Redis-backed limit counters are used in production when `REDIS_URL` is available; the in-memory limiter is restricted to test/local single-process use.

@@ -56,4 +56,18 @@ describe("AI ops telemetry", () => {
     expect(JSON.stringify(redacted)).not.toContain("private message");
     expect(JSON.stringify(redacted)).toContain("[REDACTED]");
   });
+
+  it("redacts internal identifiers in client-safe telemetry", () => {
+    const redacted = redactAiTelemetry({
+      actorId: "user-internal",
+      citationsReturned: [{ type: "message", messageId: "msg-internal", threadId: "thread-internal" }],
+      openTargetsReturned: [{ targetType: "change_proposal", proposalId: "proposal-internal" }]
+    }, { clientSafe: true });
+
+    const serialized = JSON.stringify(redacted);
+    expect(serialized).not.toContain("user-internal");
+    expect(serialized).not.toContain("msg-internal");
+    expect(serialized).not.toContain("thread-internal");
+    expect(serialized).not.toContain("proposal-internal");
+  });
 });

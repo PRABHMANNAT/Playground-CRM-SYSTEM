@@ -12,12 +12,28 @@ export interface RerankProviderConfig {
   cohereApiKey?: string;
   cohereModel: string;
   maxCandidates: number;
+  minCandidates?: number;
   topK: number;
   minScore: number;
+  timeoutMs?: number;
   llmMaxCandidates: number;
   llmEnabledForIntents: RetrievalIntent[];
   failOpenToDeterministic: boolean;
   generationProvider?: GenerationProvider;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(label)), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
 }
 export interface RerankProviderTelemetry {
   rerankProvider: RerankProviderName;
@@ -56,7 +72,7 @@ export async function rerankWithProvider(input: {
     hardQuery
   };
 
-  if (input.config.provider === "none") {
+  if (input.config.provider === "none" || deterministic.length < (input.config.minCandidates ?? 1)) {
     return {
       candidates: deterministic.slice(0, input.config.topK),
       telemetry: {
@@ -79,14 +95,14 @@ export async function rerankWithProvider(input: {
 
     if (input.config.provider === "cohere") {
       if (!input.config.cohereApiKey) throw new Error("missing_cohere_api_key");
-      const candidates = await cohereRerank({
+      const candidates = await withTimeout(cohereRerank({
         apiKey: input.config.cohereApiKey,
         model: input.config.cohereModel,
         query: input.query,
         candidates: providerCandidates,
         topK: input.config.topK,
         minScore: input.config.minScore
-      });
+      }), input.config.timeoutMs ?? 10_000, "reranker_timeout");
       return {
         candidates,
         telemetry: {
@@ -114,12 +130,12 @@ export async function rerankWithProvider(input: {
       };
     }
 
-    const candidates = await llmRerank({
+    const candidates = await withTimeout(llmRerank({
       generationProvider: input.config.generationProvider!,
       query: input.query,
       candidates: providerCandidates.slice(0, input.config.llmMaxCandidates),
       topK: input.config.topK
-    });
+    }), input.config.timeoutMs ?? 10_000, "reranker_timeout");
     return {
       candidates,
       telemetry: {

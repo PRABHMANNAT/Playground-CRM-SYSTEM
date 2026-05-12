@@ -74,14 +74,23 @@ function missingRequiredObservedFields(suite: EvalSuiteReport["suite"], result: 
     "limitations",
     "model_tier",
     "model_used",
+    "model_provider",
     "estimated_cost_usd",
     "cache_hit",
     "degraded_mode",
+    "degradation_reason",
     "schema_repair_attempts",
     "low_evidence",
+    "no_evidence",
+    "no_citation",
     "retrieval_latency_ms",
+    "embedding_latency_ms",
+    "rerank_latency_ms",
     "generation_latency_ms",
-    "validation_latency_ms"
+    "validation_latency_ms",
+    "budget_truncated",
+    "dropped_citation_count",
+    "dropped_open_target_count"
   ];
   const messages = [
     "provider",

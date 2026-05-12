@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildEvidenceOnlyDegradedAnswer } from "../../src/lib/ai-ops/ai-degradation.js";
+import { answerSchema } from "../../src/modules/socrates/schemas.js";
 
 type SmokeMode = "http" | "mock";
 type SmokeStatus = "passed" | "failed" | "degraded";
@@ -826,21 +828,45 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, events[1]?.event === "done", "SSE parser preserves done event");
   });
   await runner.step("validate AI ops smoke assertions", async (step) => {
+    const degradedPayload = buildEvidenceOnlyDegradedAnswer({
+      reason: config.simulateAiProviderFailure ? "generation_provider_failed" : "low_evidence",
+      citations: [{
+        type: "document_section",
+        refId: "11111111-1111-4111-8111-111111111111",
+        label: "Shared PRD section",
+        confidence: 0.82
+      }],
+      openTargets: [{
+        targetType: "document_section",
+        targetRef: { documentId: "22222222-2222-4222-8222-222222222222", anchorId: "prd-shared-scope", pageNumber: 1 }
+      }]
+    });
     const mockTelemetry = {
       model_tier: "deterministic_fallback",
       model_used: "mock",
+      model_provider: "mock",
       estimated_cost_usd: 0,
       degraded_mode: config.simulateAiProviderFailure,
-      degradation_reason: config.simulateAiProviderFailure ? "generation_provider_failure" : null,
+      degradation_reason: config.simulateAiProviderFailure ? "generation_provider_failed" : null,
       latency_ms: 1,
+      retrieval_latency_ms: 1,
+      embedding_latency_ms: 1,
+      rerank_latency_ms: config.simulateRerankFailure ? 1 : 0,
+      generation_latency_ms: 0,
+      validation_latency_ms: 1,
       dropped_citation_count: 0,
-      dropped_open_target_count: 0
+      dropped_open_target_count: 0,
+      no_evidence: config.simulateLowEvidence,
+      no_citation: false
     };
     runner.assert(step, typeof mockTelemetry.model_tier === "string", "AI ops telemetry includes model tier");
     runner.assert(step, typeof mockTelemetry.estimated_cost_usd === "number", "AI ops telemetry includes cost estimate");
     runner.assert(step, !JSON.stringify(redact(mockTelemetry)).match(/token|secret|apikey/i), "AI ops telemetry report is redacted");
+    runner.assert(step, answerSchema.safeParse(degradedPayload).success, "degraded Socrates payload is strict-schema valid");
+    runner.assert(step, degradedPayload.confidence === "low", "degraded Socrates payload is low confidence");
+    runner.assert(step, degradedPayload.citations.length > 0 && degradedPayload.open_targets.length > 0, "degraded payload preserves validated evidence navigation");
     if (config.assertTelemetry) {
-      runner.assert(step, "model_used" in mockTelemetry && "latency_ms" in mockTelemetry, "assert-telemetry fields are present");
+      runner.assert(step, "model_used" in mockTelemetry && "model_provider" in mockTelemetry && "retrieval_latency_ms" in mockTelemetry && "validation_latency_ms" in mockTelemetry, "assert-telemetry fields are present");
     }
     if (config.simulateAiProviderFailure) {
       runner.degrade(step, "simulated AI provider failure would require degraded evidence-only Socrates response in HTTP mode");

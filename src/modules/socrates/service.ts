@@ -18,7 +18,7 @@ import type { PrismaClient, ProjectRole } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
-import { cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type InMemoryAiLimiter } from "../../lib/ai-ops/index.js";
+import { buildEvidenceOnlyDegradedAnswer, cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type AiDegradationReason, type AiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
@@ -68,6 +68,20 @@ function retrievalDomainNames(domains: ReturnType<typeof domainsFromPlan>) {
     .map(([domain]) => domain);
 }
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timeout = setTimeout(() => reject(new AppError(504, code, code)), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 // Suggestion TTL: 15 min
 const SUGGESTION_TTL_MS = 15 * 60 * 1000;
 export class SocratesService {
@@ -80,7 +94,7 @@ export class SocratesService {
     private readonly auditService: AuditService,
     private readonly telemetry?: TelemetryService,
     private readonly logger?: Logger,
-    private readonly aiLimiter?: InMemoryAiLimiter
+    private readonly aiLimiter?: AiLimiter
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -273,17 +287,13 @@ export class SocratesService {
     reply: FastifyReply,
     requestId = "unknown"
   ) {
-    if (!this.env.ANTHROPIC_API_KEY) {
-      throw new AppError(503, "Socrates is not available: missing AI provider configuration", "ai_provider_not_configured");
-    }
-
     // ensureSessionAccess already verifies project access internally; no second check needed.
     const session = await this.ensureSessionAccess(projectId, sessionId, actorUserId);
     // Retrieve member record separately only to check role (ensureSessionAccess may short-circuit
     // if session.userId === actorUserId without fetching role).
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     const isClientContext = member.projectRole === "client" || session.pageContext === "client_view";
-    const userLimit = this.aiLimiter?.checkRequestLimit({
+    const userLimit = await this.aiLimiter?.checkRequestLimit({
       key: `user:${actorUserId}`,
       maxRequests: this.env.SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW,
       windowMs: this.env.SOCRATES_RATE_LIMIT_WINDOW_MS
@@ -292,7 +302,7 @@ export class SocratesService {
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userLimit.code, scope: "user" });
       throw new AppError(429, "Socrates request rate limit exceeded", userLimit.code);
     }
-    const projectLimit = this.aiLimiter?.checkRequestLimit({
+    const projectLimit = await this.aiLimiter?.checkRequestLimit({
       key: `project:${projectId}`,
       maxRequests: this.env.SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW,
       windowMs: this.env.SOCRATES_RATE_LIMIT_WINDOW_MS
@@ -301,14 +311,14 @@ export class SocratesService {
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectLimit.code, scope: "project" });
       throw new AppError(429, "Socrates project request rate limit exceeded", projectLimit.code);
     }
-    const userStream = this.aiLimiter?.acquireConcurrent(`stream-user:${actorUserId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER);
+    const userStream = await this.aiLimiter?.acquireConcurrent(`stream-user:${actorUserId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER);
     if (userStream && !userStream.allowed) {
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userStream.code, scope: "user_stream" });
       throw new AppError(429, "Socrates stream limit exceeded", userStream.code);
     }
-    const projectStream = this.aiLimiter?.acquireConcurrent(`stream-project:${projectId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT);
+    const projectStream = await this.aiLimiter?.acquireConcurrent(`stream-project:${projectId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT);
     if (projectStream && !projectStream.allowed) {
-      this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
+      await this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectStream.code, scope: "project_stream" });
       throw new AppError(429, "Socrates project stream limit exceeded", projectStream.code);
     }
@@ -369,12 +379,16 @@ export class SocratesService {
 
       // Embed the query.
       const embeddingStartedAt = Date.now();
-      const queryEmbedding = await this.embeddingProvider.embedText(userContent);
+      const queryEmbedding = await withTimeout(
+        this.embeddingProvider.embedText(userContent),
+        this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS,
+        "embedding_provider_failed"
+      );
       const embeddingLatencyMs = Date.now() - embeddingStartedAt;
 
       // Retrieve candidates via CHR-RAG.
       const retrievalStartedAt = Date.now();
-      const retrievalResult = await hybridRetrieveDetailed(
+      const retrievalResult = await withTimeout(hybridRetrieveDetailed(
         this.prisma,
         this.embeddingProvider,
         project.orgId,
@@ -396,8 +410,8 @@ export class SocratesService {
           commWeight: this.env.RETRIEVAL_COMM_WEIGHT,
           plan: retrievalPlan,
         }
-      );
-      const rawCandidates = retrievalResult.candidates;
+      ), this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS, "all_retrieval_failed");
+      const rawCandidates = retrievalResult.candidates.slice(0, this.env.SOCRATES_MAX_RETRIEVAL_CANDIDATES);
       const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
       // Rerank candidates with deterministic defaults and optional provider layer.
@@ -493,49 +507,70 @@ export class SocratesService {
       let schemaRepaired = false;
       let schemaDegraded = false;
       let schemaValidationErrors: string[] = [];
+      let degradationReason: AiDegradationReason | null = null;
 
       if (retrievalConfidence.shouldBypassModel) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
+        degradationReason = "low_evidence";
+      } else if (!this.env.ANTHROPIC_API_KEY) {
+        parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
+        schemaDegraded = true;
+        degradationReason = "generation_provider_failed";
       } else {
-        // 6. Stream from Claude.
-        // ANTHROPIC_API_KEY presence is verified at the top of streamAnswer.
-        const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY! });
-        const abortController = new AbortController();
-        streamTimeout = setTimeout(() => abortController.abort(), this.env.SOCRATES_GENERATION_TIMEOUT_MS);
-        const stream = anthropicClient.messages.stream(
-          {
-            model: modelSelection.model,
-            max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
-            system: SOCRATES_SYSTEM_PROMPT,
-            messages: [{ role: "user", content: userPrompt }],
-          },
-          { signal: abortController.signal }
-        );
+        try {
+          // 6. Stream from Claude. Text is buffered until the structured answer is
+          // finalized so provider failures cannot leave unsupported partial prose
+          // as the only client-visible answer.
+          const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY });
+          const abortController = new AbortController();
+          streamTimeout = setTimeout(() => abortController.abort(), this.env.SOCRATES_GENERATION_TIMEOUT_MS);
+          const stream = anthropicClient.messages.stream(
+            {
+              model: modelSelection.model,
+              max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+              system: SOCRATES_SYSTEM_PROMPT,
+              messages: [{ role: "user", content: userPrompt }],
+            },
+            { signal: abortController.signal }
+          );
 
-        let fullText = "";
-        const generationStartedAt = Date.now();
+          let fullText = "";
+          const generationStartedAt = Date.now();
 
-        stream.on("text", (text) => {
-          fullText += text;
-          sendEvent("delta", { text });
-        });
+          stream.on("text", (text) => {
+            fullText += text;
+          });
 
-        await stream.finalMessage();
-        generationLatencyMs = Date.now() - generationStartedAt;
+          await stream.finalMessage();
+          generationLatencyMs = Date.now() - generationStartedAt;
 
-        // 7. Parse, repair once, and validate the answer schema.
-        const finalized = await finalizeSocratesAnswer({
-          rawText: fullText,
-          evidenceCards: evidencePack.evidenceCards,
-          repair: async ({ malformedText, validationErrors }) =>
-            this.retryStructuredAnswer(userPrompt, malformedText, validationErrors, evidencePack.evidenceCards),
-        });
-        parsedAnswer = finalized.answer;
-        schemaRepaired = finalized.repaired;
-        schemaDegraded = finalized.degraded;
-        schemaValidationErrors = finalized.validationErrors;
+          // 7. Parse, repair once, and validate the answer schema.
+          const finalized = await finalizeSocratesAnswer({
+            rawText: fullText,
+            evidenceCards: evidencePack.evidenceCards,
+            repair: async ({ malformedText, validationErrors }) =>
+              this.retryStructuredAnswer(userPrompt, malformedText, validationErrors, evidencePack.evidenceCards),
+          });
+          parsedAnswer = finalized.answer;
+          schemaRepaired = finalized.repaired;
+          schemaDegraded = finalized.degraded;
+          schemaValidationErrors = finalized.validationErrors;
+          degradationReason = finalized.degraded ? "schema_repair_failed" : null;
+        } catch (error) {
+          if (!this.env.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE || evidencePack.evidenceCards.length === 0) {
+            throw error;
+          }
+          generationLatencyMs = Math.max(0, generationLatencyMs);
+          degradationReason = error instanceof AppError && error.code === "socrates_generation_timeout"
+            ? "model_timeout"
+            : "generation_provider_failed";
+          parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
+          schemaDegraded = true;
+          schemaValidationErrors = [error instanceof Error ? error.message : "generation_provider_failed"];
+        }
       }
 
+      const validationStartedAt = Date.now();
       const citationValidation = await this.validateCitations(
         parsedAnswer.citations,
         evidencePack.evidenceCards,
@@ -543,7 +578,7 @@ export class SocratesService {
         isClientContext,
         intent as RetrievalIntent
       );
-      const cappedCitations = citationValidation.valid.slice(0, this.env.SOCRATES_MAX_CITATIONS);
+      const cappedCitations = this.capCitations(citationValidation.valid).slice(0, this.env.SOCRATES_MAX_CITATIONS);
 
       // 8. Validate open-targets (ensure they exist and belong to this project).
       const targetValidation = await this.validateOpenTargets(
@@ -554,12 +589,25 @@ export class SocratesService {
         isClientContext
       );
       const validatedTargets = targetValidation.valid.slice(0, this.env.SOCRATES_MAX_OPEN_TARGETS);
+      const validationLatencyMs = Date.now() - validationStartedAt;
       const finalAnswerPayload: AnswerSchema = {
         ...parsedAnswer,
         answer_md: parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
         citations: cappedCitations,
         open_targets: validatedTargets,
       };
+      const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
+      const totalLatencyMs = Date.now() - requestStartedAt;
+      const pricing = pricingFromEnv(this.env);
+      const cost = estimateAiCost({
+        pricing,
+        modelTier: modelSelection.tier,
+        inputTokens: evidencePack.telemetry.estimatedInputTokens,
+        outputTokens: estimatedOutputTokens,
+        embeddingTokens: estimateTokens(userContent),
+        rerankUnits: candidates.length
+      });
+      await this.enforceCostBudget(projectId, actorUserId, cost.totalCostUsd);
 
       // 9. Persist citations and open-targets.
       await this.prisma.$transaction(async (tx) => {
@@ -601,17 +649,7 @@ export class SocratesService {
           });
         }
       });
-      const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
-      const totalLatencyMs = Date.now() - requestStartedAt;
-      const pricing = pricingFromEnv(this.env);
-      const cost = estimateAiCost({
-        pricing,
-        modelTier: modelSelection.tier,
-        inputTokens: evidencePack.telemetry.estimatedInputTokens,
-        outputTokens: estimatedOutputTokens,
-        embeddingTokens: estimateTokens(userContent),
-        rerankUnits: candidates.length
-      });
+      sendEvent("delta", { text: finalAnswerPayload.answer_md });
       const finalEvidenceCountByDomain = countBy(evidencePack.evidenceCards.map((card) => card.sourceType));
       const aiTelemetry = buildSocratesAiTelemetry({
         requestId,
@@ -653,11 +691,11 @@ export class SocratesService {
           rerankMs: rerankLatencyMs,
           promptBuildMs: promptBuildLatencyMs + evidencePackLatencyMs,
           generationMs: generationLatencyMs,
-          validationMs: 0
+          validationMs: validationLatencyMs
         },
         cost,
         degraded: schemaDegraded || retrievalConfidence.shouldBypassModel,
-        degradationReason: retrievalConfidence.shouldBypassModel ? "low_evidence" : schemaDegraded ? "schema_repair_failed" : null,
+        degradationReason,
         schemaRepairAttemptCount: schemaRepaired ? 1 : 0,
         failedAnswerSchema: schemaDegraded,
         lowEvidence: retrievalConfidence.shouldBypassModel,
@@ -728,7 +766,7 @@ export class SocratesService {
           schemaRepaired,
           schemaDegraded,
           schemaValidationErrorCount: schemaValidationErrors.length,
-          model: this.env.ANTHROPIC_MODEL_REASONING,
+          model: modelSelection.model,
           aiOps: {
             telemetrySchemaVersion: aiTelemetry.telemetrySchemaVersion,
             modelTier: aiTelemetry.model.tier,
@@ -765,7 +803,8 @@ export class SocratesService {
         eventType: "socrates_ai_telemetry",
         entityType: "socrates_message",
         entityId: assistantMessage.id,
-        payload: aiTelemetry
+        payload: aiTelemetry,
+        clientSafe: isClientContext
       }).catch(() => undefined);
 
       sendEvent("done", {
@@ -784,12 +823,13 @@ export class SocratesService {
         data: { responseStatus: "failed", content: "" },
       }).catch(() => undefined);
 
-      const message = error instanceof Error ? error.message : "Generation failed";
-      sendEvent("error", { code: "generation_failed", message });
+      const appError = error instanceof AppError ? error : null;
+      const message = appError ? appError.message : "Generation failed";
+      sendEvent("error", { code: appError?.code ?? "generation_failed", message });
     } finally {
       clearTimeout(streamTimeout);
-      this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
-      this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
+      await this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
+      await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
       reply.raw.end();
     }
   }
@@ -847,9 +887,16 @@ export class SocratesService {
     });
     const domains = domainsFromPlan(retrievalPlan);
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
-    const queryEmbedding = await this.embeddingProvider.embedText(input.content);
+    const embeddingStartedAt = Date.now();
+    const queryEmbedding = await withTimeout(
+      this.embeddingProvider.embedText(input.content),
+      this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS,
+      "embedding_provider_failed"
+    );
+    const embeddingLatencyMs = Date.now() - embeddingStartedAt;
 
-    const retrievalResult = await hybridRetrieveDetailed(this.prisma, this.embeddingProvider, project.orgId, {
+    const retrievalStartedAt = Date.now();
+    const retrievalResult = await withTimeout(hybridRetrieveDetailed(this.prisma, this.embeddingProvider, project.orgId, {
       projectId,
       pageContext: input.pageContext,
       query: input.content,
@@ -866,9 +913,11 @@ export class SocratesService {
       docWeight: this.env.RETRIEVAL_DOC_WEIGHT,
       commWeight: this.env.RETRIEVAL_COMM_WEIGHT,
       plan: retrievalPlan
-    });
-    const rawCandidates = retrievalResult.candidates;
+    }), this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS, "all_retrieval_failed");
+    const retrievalLatencyMs = Date.now() - retrievalStartedAt;
+    const rawCandidates = retrievalResult.candidates.slice(0, this.env.SOCRATES_MAX_RETRIEVAL_CANDIDATES);
 
+    const rerankStartedAt = Date.now();
     const rerankResult = await rerankWithProvider({
       deterministicInput: {
       candidates: rawCandidates,
@@ -884,6 +933,7 @@ export class SocratesService {
       query: input.content,
       config: this.rerankProviderConfig()
     });
+    const rerankLatencyMs = Date.now() - rerankStartedAt;
     const candidates = rerankResult.candidates;
 
     const recentHistory = (input.recentHistory ?? []).slice(-this.env.SOCRATES_MAX_HISTORY_TURNS);
@@ -909,6 +959,7 @@ export class SocratesService {
         perIntentLimits: this.socratesEvidenceIntentLimits(),
       },
     });
+    const promptBuildStartedAt = Date.now();
     const userPrompt = buildUserPrompt(input.content, {
       projectId,
       pageContext: input.pageContext,
@@ -921,6 +972,7 @@ export class SocratesService {
       evidenceCards: evidencePack.evidenceCards,
       isClientContext
     });
+    const promptBuildLatencyMs = Date.now() - promptBuildStartedAt;
 
     const selectedObjectWasRequested = Boolean(input.selectedRefId);
     const selectedObjectWasFound = !selectedObjectWasRequested || evidencePack.candidates.some((candidate) =>
@@ -946,6 +998,9 @@ export class SocratesService {
       isClientContext
     }, this.env);
 
+    const generationStartedAt = Date.now();
+    let degradedMode = retrievalConfidence.shouldBypassModel;
+    let degradationReason: AiDegradationReason | null = retrievalConfidence.shouldBypassModel ? "low_evidence" : null;
     const parsedAnswer = retrievalConfidence.shouldBypassModel
       ? buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations)
       : await this.generationProvider.generateObject({
@@ -956,9 +1011,15 @@ export class SocratesService {
           maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
           timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
           task: "socrates_answer",
-          fallback: () => this.buildDeterministicEvalAnswerFromCards(input.content, intent, evidencePack.evidenceCards)
+          fallback: () => {
+            degradedMode = true;
+            degradationReason = "generation_provider_failed";
+            return this.buildDeterministicEvalAnswerFromCards(input.content, intent, evidencePack.evidenceCards);
+          }
         });
+    const generationLatencyMs = Date.now() - generationStartedAt;
 
+    const validationStartedAt = Date.now();
     const citationValidation = await this.validateCitations(
       parsedAnswer.citations,
       evidencePack.evidenceCards,
@@ -966,7 +1027,7 @@ export class SocratesService {
       isClientContext,
       intent as RetrievalIntent
     );
-    const citations = citationValidation.valid.slice(0, this.env.SOCRATES_MAX_CITATIONS);
+    const citations = this.capCitations(citationValidation.valid).slice(0, this.env.SOCRATES_MAX_CITATIONS);
     const targetValidation = await this.validateOpenTargets(
       parsedAnswer.open_targets,
       citations,
@@ -974,8 +1035,9 @@ export class SocratesService {
       projectId,
       isClientContext
     );
-    const openTargets = targetValidation.valid;
-    const estimatedOutputTokens = estimateTokens(parsedAnswer.answer_md);
+    const openTargets = targetValidation.valid.slice(0, this.env.SOCRATES_MAX_OPEN_TARGETS);
+    const validationLatencyMs = Date.now() - validationStartedAt;
+    const estimatedOutputTokens = estimateTokens(parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS));
     const cost = estimateAiCost({
       pricing: pricingFromEnv(this.env),
       modelTier: modelSelection.tier,
@@ -986,7 +1048,7 @@ export class SocratesService {
     });
 
     return {
-      answer_md: parsedAnswer.answer_md,
+      answer_md: parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
       citations,
       open_targets: openTargets,
       suggested_prompts: parsedAnswer.suggested_prompts,
@@ -1019,7 +1081,7 @@ export class SocratesService {
         merged_candidate_count: retrievalResult.telemetry.mergedCandidateCount,
         rerank_provider: rerankResult.telemetry.rerankProvider,
         rerank_provider_used: rerankResult.telemetry.providerUsed,
-        rerank_latency_ms: rerankResult.telemetry.rerankLatencyMs,
+        rerank_latency_ms: rerankResult.telemetry.rerankLatencyMs || rerankLatencyMs,
         hard_query: rerankResult.telemetry.hardQuery,
         retrieval_branch_failure_count: retrievalResult.telemetry.retrievalBranchFailureCount,
         dropped_for_client_safety_count: retrievalResult.telemetry.droppedForClientSafetyCount,
@@ -1032,18 +1094,18 @@ export class SocratesService {
         model_provider: modelSelection.provider,
         cache_hit: false,
         cache_namespace: "socrates_answer",
-        degraded_mode: retrievalConfidence.shouldBypassModel,
-        degradation_reason: retrievalConfidence.shouldBypassModel ? "low_evidence" : null,
+        degraded_mode: degradedMode,
+        degradation_reason: degradationReason,
         schema_repair_attempts: 0,
         failed_answer_schema: false,
         low_evidence: retrievalConfidence.shouldBypassModel,
         no_evidence: evidencePack.evidenceCards.length === 0,
         no_citation: citations.length === 0,
-        retrieval_latency_ms: 0,
-        embedding_latency_ms: 0,
-        rerank_latency_breakdown_ms: rerankResult.telemetry.rerankLatencyMs,
-        generation_latency_ms: 0,
-        validation_latency_ms: 0,
+        retrieval_latency_ms: retrievalLatencyMs,
+        embedding_latency_ms: embeddingLatencyMs,
+        rerank_latency_breakdown_ms: rerankResult.telemetry.rerankLatencyMs || rerankLatencyMs,
+        generation_latency_ms: generationLatencyMs,
+        validation_latency_ms: validationLatencyMs,
         evidence_card_count: evidencePack.evidenceCards.length,
         evidence_items_before_budget: evidencePack.telemetry.evidenceItemsBeforeBudget,
         evidence_items_after_budget: evidencePack.telemetry.evidenceItemsAfterBudget,
@@ -1063,15 +1125,79 @@ export class SocratesService {
   // Private helpers
   // ---------------------------------------------------------------------------
 
+  private buildEvidenceOnlyAnswerFromCards(evidenceCards: EvidenceCard[], reason: AiDegradationReason): AnswerSchema {
+    const citations = evidenceCards
+      .filter((card) => card.citationRef?.id)
+      .map((card) => ({
+        type: card.citationRef!.type as CitationSchema["type"],
+        refId: card.citationRef!.id,
+        label: card.title,
+        confidence: Math.max(0.2, Math.min(0.99, Number(card.confidence.toFixed(2))))
+      }));
+    const openTargets = evidenceCards
+      .map((card) => card.openTarget)
+      .filter((target): target is OpenTargetRef => Boolean(target));
+    return buildEvidenceOnlyDegradedAnswer({
+      reason,
+      citations: this.capCitations(citations).slice(0, this.env.SOCRATES_MAX_CITATIONS),
+      openTargets: openTargets.slice(0, this.env.SOCRATES_MAX_OPEN_TARGETS)
+    });
+  }
+
+  private capCitations(citations: CitationSchema[]): CitationSchema[] {
+    const bySource = new Map<string, number>();
+    const result: CitationSchema[] = [];
+    for (const citation of citations) {
+      const key = citation.type;
+      const count = bySource.get(key) ?? 0;
+      if (count >= this.env.SOCRATES_MAX_SAME_SOURCE_CITATIONS) {
+        continue;
+      }
+      bySource.set(key, count + 1);
+      result.push(citation);
+    }
+    return result;
+  }
+
+  private async enforceCostBudget(projectId: string, actorUserId: string, estimatedCostUsd: number) {
+    const projectLimit = await this.aiLimiter?.checkDailyCost({
+      key: `project:${projectId}`,
+      maxDailyCostUsd: this.env.SOCRATES_MAX_DAILY_COST_PER_PROJECT,
+      addCostUsd: estimatedCostUsd
+    });
+    if (projectLimit && !projectLimit.allowed) {
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectLimit.code, scope: "project_cost" });
+      throw new AppError(429, "Socrates project cost budget exceeded", projectLimit.code);
+    }
+    const userLimit = await this.aiLimiter?.checkDailyCost({
+      key: `user:${actorUserId}`,
+      maxDailyCostUsd: this.env.SOCRATES_MAX_DAILY_COST_PER_USER,
+      addCostUsd: estimatedCostUsd
+    });
+    if (userLimit && !userLimit.allowed) {
+      this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userLimit.code, scope: "user_cost" });
+      throw new AppError(429, "Socrates user cost budget exceeded", userLimit.code);
+    }
+  }
+
   private rerankProviderConfig() {
     const enabledIntents = this.env.LLM_RERANK_ENABLED_FOR_INTENTS ?? "no_evidence_or_ambiguous,comparison_or_diff,explain_for_role";
+    const configuredProvider = this.env.SOCRATES_RERANK_PROVIDER !== "none"
+      ? this.env.SOCRATES_RERANK_PROVIDER
+      : this.env.RERANK_PROVIDER;
+    const provider =
+      this.env.SOCRATES_ENABLE_RERANKER === "false"
+        ? "none"
+        : configuredProvider;
     return {
-      provider: this.env.RERANK_PROVIDER ?? "none",
+      provider,
       cohereApiKey: this.env.COHERE_API_KEY,
-      cohereModel: this.env.COHERE_RERANK_MODEL ?? "rerank-v3.5",
-      maxCandidates: this.env.RERANK_MAX_CANDIDATES ?? this.env.SOCRATES_RETRIEVAL_TOP_K,
-      topK: this.env.RERANK_TOP_K ?? this.env.SOCRATES_RERANK_TOP_K,
+      cohereModel: this.env.SOCRATES_RERANK_MODEL ?? this.env.COHERE_RERANK_MODEL ?? "rerank-v3.5",
+      maxCandidates: Math.min(this.env.SOCRATES_RERANK_MAX_CANDIDATES, this.env.SOCRATES_MAX_RERANK_CANDIDATES),
+      minCandidates: this.env.SOCRATES_RERANK_MIN_CANDIDATES,
+      topK: this.env.SOCRATES_RERANK_TOP_K,
       minScore: this.env.RERANK_MIN_SCORE ?? 0,
+      timeoutMs: this.env.SOCRATES_RERANK_TIMEOUT_MS,
       llmMaxCandidates: this.env.LLM_RERANK_MAX_CANDIDATES ?? 12,
       llmEnabledForIntents: enabledIntents.split(",")
         .map((intent) => intent.trim())

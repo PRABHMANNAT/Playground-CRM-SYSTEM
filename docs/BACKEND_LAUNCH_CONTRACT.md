@@ -570,5 +570,6 @@ Backend launch readiness now requires the normal release gates plus AI ops evide
 
 - `npm run eval:all` must pass with AI ops report fields present.
 - `npm run smoke:backend:mock -- --assert-telemetry` must prove smoke report redaction and telemetry shape.
+- `npm run smoke:backend:mock -- --assert-telemetry --simulate-ai-provider-failure --simulate-rerank-failure --simulate-low-evidence` must validate a strict degraded Socrates payload shape, validated citation/open-target preservation, and AI ops latency/model/cost fields.
 - HTTP smoke is launch proof only when live API, DB, Redis/worker, storage, pgvector, and provider infrastructure are available.
-- Production must configure explicit Socrates model tiers, fallback enabled, evidence-only degraded mode enabled, and Redis-backed rate/concurrency limits.
+- Production must configure explicit non-placeholder Socrates model tiers, non-zero model/embedding prices, fallback enabled, evidence-only degraded mode enabled, and Redis-backed rate/concurrency/cost limits.

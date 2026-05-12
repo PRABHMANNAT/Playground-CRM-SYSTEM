@@ -131,14 +131,23 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
     typeof response.debug.estimated_output_tokens === "number" &&
     typeof response.debug.model_tier === "string" &&
     typeof response.debug.model_used === "string" &&
+    typeof response.debug.model_provider === "string" &&
     typeof response.debug.estimated_cost_usd === "number" &&
     typeof response.debug.cache_hit === "boolean" &&
     typeof response.debug.degraded_mode === "boolean" &&
+    "degradation_reason" in response.debug &&
     typeof response.debug.schema_repair_attempts === "number" &&
     typeof response.debug.low_evidence === "boolean" &&
+    typeof response.debug.no_evidence === "boolean" &&
+    typeof response.debug.no_citation === "boolean" &&
     typeof response.debug.retrieval_latency_ms === "number" &&
+    typeof response.debug.embedding_latency_ms === "number" &&
+    typeof response.debug.rerank_latency_ms === "number" &&
     typeof response.debug.generation_latency_ms === "number" &&
-    typeof response.debug.validation_latency_ms === "number";
+    typeof response.debug.validation_latency_ms === "number" &&
+    typeof response.debug.budget_truncated === "boolean" &&
+    typeof response.debug.dropped_citation_count === "number" &&
+    typeof response.debug.dropped_open_target_count === "number";
   mark(checks.debug_metadata_present, "Required eval and AI ops debug metadata was missing", reasons);
 
   const passed = Object.values(checks).every(Boolean);

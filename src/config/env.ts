@@ -24,6 +24,12 @@ function isWeakProductionSecret(value: string | undefined) {
   return productionSecretPlaceholders.some((placeholder) => normalized.includes(placeholder));
 }
 
+function isUnsafeProductionModel(value: string | undefined) {
+  if (!value) return true;
+  const normalized = value.toLowerCase();
+  return normalized === "mock" || normalized.includes("placeholder") || normalized.includes("test-model");
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -282,6 +288,42 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE"],
         message: "Production requires SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true"
+      });
+    }
+
+    for (const field of ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
+      if (isUnsafeProductionModel(value[field])) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must be explicitly configured to a non-placeholder production model`
+        });
+      }
+    }
+
+    for (const field of [
+      "SOCRATES_MODEL_FAST_INPUT_COST_PER_1M",
+      "SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M",
+      "SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M",
+      "SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M",
+      "SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M",
+      "SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M",
+      "SOCRATES_EMBEDDING_COST_PER_1M"
+    ] as const) {
+      if (value[field] <= 0) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must be greater than zero in production so AI cost telemetry is not silently free`
+        });
+      }
+    }
+
+    if (value.SOCRATES_RERANK_PROVIDER !== "none" && value.SOCRATES_RERANK_COST_PER_1K <= 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SOCRATES_RERANK_COST_PER_1K"],
+        message: "SOCRATES_RERANK_COST_PER_1K must be greater than zero when a paid Socrates reranker is enabled in production"
       });
     }
   }

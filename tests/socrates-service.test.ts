@@ -6,7 +6,7 @@
  * - getSuggestions returns cached when not expired
  * - getSuggestions generates fresh when cache is absent
  * - precomputeSuggestions skips for non-existent session
- * - streamAnswer rejects when ANTHROPIC_API_KEY is missing
+ * - streamAnswer no longer rejects before retrieval when ANTHROPIC_API_KEY is missing
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -302,15 +302,15 @@ describe("SocratesService.precomputeSuggestions", () => {
   });
 });
 
-describe("SocratesService.streamAnswer – API key guard", () => {
-  it("throws 503 immediately when ANTHROPIC_API_KEY is not configured", async () => {
+describe("SocratesService.streamAnswer – provider degradation guard", () => {
+  it("does not preempt session/retrieval work when ANTHROPIC_API_KEY is not configured", async () => {
     const { service } = makeService({ ANTHROPIC_API_KEY: undefined });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const reply: any = { raw: { writeHead: vi.fn(), write: vi.fn(), end: vi.fn() } };
 
     await expect(
       service.streamAnswer(PROJECT_ID, SESSION_ID, USER_ID, "What changed?", reply)
-    ).rejects.toMatchObject({ code: "ai_provider_not_configured" });
+    ).rejects.toMatchObject({ code: "session_not_found" });
   });
 });
 
