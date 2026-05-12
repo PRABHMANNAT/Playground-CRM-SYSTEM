@@ -501,6 +501,9 @@ export class SocratesService {
           selectedRefType: session.selectedRefType,
           selectedRefId: session.selectedRefId,
           retrievalPlan: {
+            intent: retrievalPlan.intent,
+            pageContext: retrievalPlan.pageContext,
+            selectedRef: retrievalPlan.selectedRef,
             primaryDomains: retrievalPlan.primaryDomains,
             supportingDomains: retrievalPlan.supportingDomains,
             forbiddenDomains: retrievalPlan.forbiddenDomains,
@@ -518,6 +521,7 @@ export class SocratesService {
           finalEvidenceCount: evidencePack.candidates.length,
           droppedForClientSafetyCount: retrievalResult.telemetry.droppedForClientSafetyCount,
           droppedForbiddenDomainCount: retrievalResult.telemetry.droppedForbiddenDomainCount,
+          retrievalBranchFailureCount: retrievalResult.telemetry.retrievalBranchFailureCount,
           droppedCitationCount: Math.max(0, parsedAnswer.citations.length - cappedCitations.length),
           droppedOpenTargetCount: Math.max(0, parsedAnswer.open_targets.length - validatedTargets.length),
           model: this.env.ANTHROPIC_MODEL_REASONING,
@@ -691,6 +695,9 @@ export class SocratesService {
       debug: {
         intent,
         retrievalPlan: {
+          intent: retrievalPlan.intent,
+          pageContext: retrievalPlan.pageContext,
+          selectedRef: retrievalPlan.selectedRef,
           primaryDomains: retrievalPlan.primaryDomains,
           supportingDomains: retrievalPlan.supportingDomains,
           forbiddenDomains: retrievalPlan.forbiddenDomains,
@@ -705,6 +712,7 @@ export class SocratesService {
         brain_candidate_count: retrievalResult.telemetry.brainCandidateCount,
         graph_candidate_count: retrievalResult.telemetry.graphCandidateCount,
         linked_evidence_candidate_count: retrievalResult.telemetry.linkedEvidenceCandidateCount,
+        retrieval_branch_failure_count: retrievalResult.telemetry.retrievalBranchFailureCount,
         dropped_for_client_safety_count: retrievalResult.telemetry.droppedForClientSafetyCount,
         dropped_forbidden_domain_count: retrievalResult.telemetry.droppedForbiddenDomainCount,
         estimated_input_tokens: evidencePack.telemetry.estimatedInputTokens,

@@ -38,11 +38,11 @@ With Socrates:
 Feature 2 implements:
 - Socrates session creation and management
 - Page context and selected-object awareness with server-side target validation
-- Query-intent classification (lexical, 10 intent types)
+- Query-intent classification (lexical, 11 intent types including ambiguous/no-evidence routing)
 - Brain-centric retrieval planning (deterministic, per intent + page context + selected object)
 - Product Brain / Brain Graph retrieval before flat chunk search for current-truth and brain-local questions
 - Hybrid retrieval (vector + lexical over plan-approved current document chunks, the accepted Product Brain, brain nodes, change proposals, decision records, dashboard snapshots, and semantically chunked communication messages)
-- Hierarchical neighbor-section expansion (doc_viewer adjacent sections)
+- Direct selected-section retrieval plus hierarchical neighbor-section expansion (doc_viewer selected/adjacent sections before vector chunks)
 - Reranking with page-context and intent-based boosts + selected-object hard boost
 - Prompt construction (context pack + history + evidence)
 - Streaming answer generation via Anthropic Claude (SSE)
@@ -344,27 +344,38 @@ Seven selected-ref types trigger specific behavior:
 
 ## 12. Full retrieval / CHR-RAG orchestration flow
 
-CHR-RAG = Contextual Hybrid Hierarchical RAG. Six explicit layers:
+CHR-RAG = Contextual Hybrid Hierarchical RAG. The current implementation is plan-guided and brain-centric:
 
 ```
-Layer 1  selectDomains(pageContext, intent)  →  RetrievalDomains
-Layer 2  hybridRetrieve(...)                 →  raw RetrievalCandidate[]
-Layer 3  (embedded in Layer 2)               →  neighbor expansion
-Layer 4  classifyIntent(query)               →  QueryIntent  (done before Layer 1)
-Layer 5  rerank(candidates, ctx)             →  top-K RetrievalCandidate[]
-Layer 6  buildUserPrompt(query, ctx)         →  prompt string → Claude
+Layer 1  classifyIntent(query)               →  RetrievalIntent
+Layer 2  buildRetrievalPlan(...)             →  RetrievalPlan
+Layer 3  hybridRetrieve(plan, ...)           →  Product Brain / graph / selected-object / source candidates
+Layer 4  linked evidence + graph expansion   →  traceable supporting candidates
+Layer 5  rerank(candidates, plan, ctx)       →  top-K RetrievalCandidate[]
+Layer 6  buildUserPrompt(query, ctx)         →  compact evidence pack → Claude
 ```
 
-### Layer 1 — Domain selection (`src/lib/retrieval/domains.ts`)
+### Layer 1 — Retrieval planning (`src/lib/retrieval/planner.ts`)
 
-`selectDomains(pageContext, intent)` returns a `RetrievalDomains` boolean struct:
+`buildRetrievalPlan(...)` returns a typed `RetrievalPlan`:
 ```ts
-{ includeDocuments, includeBrainNodes, includeProductBrain, includeChanges, includeDecisions, includeDashboard, includeCommunications }
+{
+  intent,
+  pageContext,
+  selectedRef,
+  primaryDomains,
+  supportingDomains,
+  forbiddenDomains,
+  sourcePrecedence,
+  mustInclude,
+  shouldInclude,
+  roleSafety
+}
 ```
-- Each page context has a base domain set.
-- Intent overrides expand the active domains (e.g., `change_history` enables `includeChanges`).
-- `client_view` NEVER enables `includeChanges`, `includeDecisions`, or `includeCommunications` regardless of intent.
-- `current_truth` and `explain_for_role` enable `includeProductBrain` for non-client contexts.
+- Each page context and intent maps to primary/supporting/forbidden domains.
+- `current_truth` requires accepted Product Brain and original evidence.
+- `dashboard_status` requires dashboard snapshots first.
+- `client_view` forbids communication messages/threads/chunks, internal change/proposal internals, internal decision metadata, connector metadata, and provider refs.
 
 ### Layer 2 — Hybrid retrieval (`src/lib/retrieval/hybrid.ts`)
 
@@ -386,13 +397,15 @@ Seven parallel retrievers, gated by domains:
 
 **Parse-revision safety:** document retrieval explicitly enforces `document_chunks.parse_revision = document_versions.parse_revision` and only joins `document_sections` from that same current parse revision. This prevents Socrates from citing stale chunks or stale anchors after Feature 1 reprocesses a document.
 
-**Client context enforcement:** Changes, decisions, communications, and Product Brain retrieval are fully skipped (not just filtered post-retrieval) when `isClientContext=true`. Remaining candidates with `isInternalOnly=true` are filtered in the reranker.
+**Client context enforcement:** Raw changes, decisions, communications, and raw Product Brain artifact summaries are skipped when `isClientContext=true`. Client view uses the server-side client-safe brain/document projection, strips message/proposal/decision/provider refs, and still filters any remaining `isInternalOnly=true` candidates in the reranker.
 
 **Communication retrieval path:** before semantic communication retrieval runs, Socrates ensures recent immutable `communication_messages` have chunk rows in `communication_message_chunks`. Missing chunks are created on demand, embedded once, and then reused by later queries. The unique `(message_id, chunk_index)` constraint plus duplicate-conflict handling keeps this safe under concurrent retrieval.
 
 ### Layer 3 — Hierarchical neighbor expansion
 
-When `selectedSectionId` is set, `resolveNeighborSectionIds` fetches the ±2 adjacent sections in the same document version and the same parse revision (by `orderIndex`). After retrieval, candidates whose `documentSectionId` is in the neighbor set are tagged `isNeighborSection=true`.
+When `selectedSectionId` is set in `doc_viewer`, Socrates directly loads the selected section and the ±2 adjacent sections in the same document version and parse revision before vector retrieval. The selected section is tagged `isSelectedSection=true`, neighboring sections are tagged `isNeighborSection=true`, and internal users also receive linked accepted changes/messages for those sections.
+
+Required retrieval branches from `RetrievalPlan.mustInclude` are not silently swallowed. If a required Product Brain/dashboard/doc-viewer branch fails, telemetry records `retrievalBranchFailureCount` and the required branch failure is surfaced instead of returning a false-normal evidence pack.
 
 For brain node expansion: selected node's edge neighbors and section-linked nodes are included in the brain node query directly.
 
@@ -400,7 +413,7 @@ For brain node expansion: selected node's edge neighbors and section-linked node
 
 `classifyIntent(query)` uses ordered regex patterns. No LLM call.
 
-10 intent types (in order of check priority):
+11 intent types (in order of check priority):
 1. `comparison_or_diff` — compare/diff/vs patterns
 2. `change_history` — what changed/list changes/accepted changes
 3. `decision_history` — decision records/why was chosen
@@ -410,7 +423,8 @@ For brain node expansion: selected node's edge neighbors and section-linked node
 7. `brain_local` — brain/module/flow/architecture
 8. `doc_local` — this section/in this doc/page N
 9. `explain_for_role` — explain to client/plain language
-10. `current_truth` — fallback (what is/currently/latest)
+10. `current_truth` — what is/currently/latest
+11. `no_evidence_or_ambiguous` — narrow fallback for ambiguous queries
 
 **Key ordering constraint:** `comparison_or_diff` before `original_source` (prevents "original vs" false-positive). `original_source` before `communication_lookup` (prevents "which Slack message introduced" routing to generic slack lookup).
 
@@ -471,10 +485,10 @@ The system prompt reinforces this: rule 2 says "prefer current accepted truth fo
 ## 15. Full answer generation flow
 
 1. `classifyIntent(userContent)` → `intent`
-2. `selectDomains(pageContext, intent)` → `domains`
+2. `buildRetrievalPlan({ intent, pageContext, selectedRef, viewerState, isClientContext })` → `RetrievalPlan`
 3. `embeddingProvider.embedText(userContent)` → `queryEmbedding`
-4. `hybridRetrieve(...)` → raw candidates
-5. `rerank(...)` → top-K candidates
+4. `hybridRetrieve(...)` → Product Brain / graph / selected-object / source candidates according to the plan
+5. `rerank(..., plan)` → top-K candidates
 6. `loadHistory(sessionId, 8)` → last 8 completed turns (user + completed assistant only)
 7. `buildUserPrompt(userContent, ctx)` → prompt string
 8. `client.messages.stream({ model, max_tokens: 3000, system: SOCRATES_SYSTEM_PROMPT, messages: [{ role: "user", content: prompt }] })` → streaming response
@@ -586,14 +600,14 @@ const isClientContext = member.projectRole === "client" || session.pageContext =
 ```
 
 **Retrieval layer:**
-- `hybridRetrieve`: never fetches `includeChanges`, `includeDecisions`, or `includeCommunications` for client context (skipped at task level, not filtered post-retrieval)
-- `hybridRetrieve`: never fetches `includeProductBrain` for client context
+- `hybridRetrieve`: never fetches internal changes, internal decisions, or communications for client context (skipped at task level, not filtered post-retrieval)
+- `hybridRetrieve`: uses client-safe Product Brain projection in client context instead of raw accepted artifact summary text
 - Document chunk retrieval: adds `AND d.visibility = 'shared_with_client'` SQL filter
 - Brain node retrieval marks a node as client-safe only when it has linked source sections and every linked source document is `shared_with_client`
 
-**Domain selection:**
-- `selectDomains`: `client_view` base domains never include changes/decisions/communications
-- Intent overrides are guarded: `if (!isClientContext)` before adding change/decision/communication domains
+**Retrieval planning:**
+- `buildRetrievalPlan`: `client_view` forbidden domains include changes/decisions/communications internals
+- Intent overrides are guarded by `roleSafety` before adding internal change/decision/communication domains
 
 **Reranker:**
 - All `isInternalOnly=true` candidates are filtered before scoring
@@ -718,11 +732,14 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 
 | File | What it tests |
 |---|---|
-| `tests/socrates-intent.test.ts` | `classifyIntent` — 9 cases covering all intent types and fall-through |
-| `tests/socrates-domains.test.ts` | `selectDomains` — 6 cases including client-safe blocking |
-| `tests/socrates-rerank.test.ts` | `rerank` — 7 cases: boosts, hard boost, client filter, dedup, per-source cap |
+| `tests/socrates-intent.test.ts` | `classifyIntent` cases covering intent routing and fall-through |
+| `tests/retrieval-planner.test.ts` | `buildRetrievalPlan` — intent/page-context mappings, client-safe forbidden domains, limits, role-safety flags |
+| `tests/socrates-rerank.test.ts` | `rerank` — plan precedence, boosts, hard boost, client filter, dedup, per-source cap |
 | `tests/socrates-rerank-neighbor.test.ts` | Extended rerank: neighbor boost, current-truth vs original-source precedence, edge cases |
 | `tests/socrates-hybrid.test.ts` | Hybrid retrieval: parse-revision safety, Product Brain retrieval, neighbor parse revision, semantic communication chunk indexing |
+| `tests/socrates-brain-centric-retrieval.test.ts` | Brain-centric orchestration: Product Brain first, dashboard first, selected doc-viewer sections, traceability, client stripping, required branch failures |
+| `tests/socrates-graph-expansion.test.ts` | Selected brain node expansion, graph neighbors, linked sections, accepted changes/messages, client-safe stripping |
+| `tests/socrates-evidence-map.test.ts` | Product Brain/graph evidence maps, traceability metadata, client-safe Product Brain projection |
 | `tests/socrates-schemas.test.ts` | Zod schema validation — 15 cases for all request/response schemas |
 | `tests/socrates-prompts.test.ts` | Prompt construction + sanitization — 13 cases including injection defense |
 | `tests/socrates-service.test.ts` | Service unit tests — suggestion invalidation, cache hit/miss, precompute, owner-only sessions, selected-ref validation, API key guard |
@@ -829,10 +846,12 @@ src/
   lib/
     retrieval/
       intent.ts       — classifyIntent (lexical, no LLM)
-      domains.ts      — selectDomains (deterministic)
-      hybrid.ts       — hybridRetrieve (6 parallel retrievers, neighbor expansion)
-      rerank.ts       — rerank (page/intent/selected-object boosts, dedup, per-source cap)
-      types.ts        — RetrievalCandidate, RetrievalDomains, RetrievalSourceType
+      planner.ts      — buildRetrievalPlan (deterministic)
+      brain-evidence.ts — Product Brain / graph / linked evidence normalization
+      graph-expansion.ts — selected brain node graph-neighborhood expansion
+      hybrid.ts       — hybridRetrieve (plan-guided retrievers, selected-section loading)
+      rerank.ts       — rerank (plan precedence, page/intent/selected-object boosts, dedup, per-source cap)
+      types.ts        — RetrievalPlan, RetrievalCandidate, RetrievalDomain, RetrievalSourceType
 
 prisma/
   schema.prisma       — SocratesSession, SocratesMessage, SocratesCitation, SocratesOpenTarget, SocratesSuggestion, DashboardSnapshot + all enums

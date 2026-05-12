@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import type { RetrievalCandidate, RetrievalPlan } from "./types.js";
+import { defaultClientShareConfig } from "../../modules/client-view/client-view.schemas.js";
+import { projectBrainForClient } from "../../modules/client-view/client-view.projections.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -127,6 +129,32 @@ function summarizeProductBrainPayload(payloadJson: unknown): string {
   return parts.filter((value): value is string => typeof value === "string" && value.trim().length > 0).join(" ");
 }
 
+function summarizeClientSafeBrainPayload(artifact: {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  acceptedAt: Date | null;
+  payloadJson: unknown;
+}): string {
+  const projected = projectBrainForClient(
+    artifact,
+    [],
+    { ...defaultClientShareConfig, showAcceptedChangeSummaries: false, showAcceptedDecisionSummaries: false, showCommunicationEvidence: false }
+  );
+  const summary = projected.summary;
+  return [
+    summary.whatTheProductIs,
+    summary.whoItIsFor,
+    ...summary.mainFlows,
+    ...summary.modules,
+    ...summary.constraints,
+    ...summary.integrations,
+    ...summary.unresolvedAreas,
+  ]
+    .filter((value) => typeof value === "string" && value.trim().length > 0)
+    .join(" ");
+}
+
 export async function loadProductBrainEvidence(
   prisma: PrismaClient,
   projectId: string,
@@ -152,7 +180,9 @@ export async function loadProductBrainEvidence(
   });
   if (!artifact) return [];
 
-  const content = summarizeProductBrainPayload(artifact.payloadJson);
+  const content = plan.roleSafety.isClientSafe
+    ? summarizeClientSafeBrainPayload(artifact)
+    : summarizeProductBrainPayload(artifact.payloadJson);
   if (!content) return [];
 
   const evidenceMap = buildProductBrainEvidenceMapFromPayload(
@@ -241,6 +271,14 @@ export async function loadLinkedEvidenceForCandidates(
         linkedSectionIds: [section.id],
         sourcePrecedence: "source_evidence",
         evidenceRole: "linked_evidence",
+        openTarget: {
+          targetType: "document_section",
+          targetRef: {
+            documentVersionId: section.documentVersionId,
+            anchorId: section.anchorId,
+            ...(section.pageNumber ? { pageNumber: section.pageNumber } : {}),
+          },
+        },
         isLinkedEvidence: true,
         lexicalScore: lex,
         finalScore: 0.55 + lex,
@@ -270,6 +308,10 @@ export async function loadLinkedEvidenceForCandidates(
         artifactVersionId: candidates[0]?.artifactVersionId,
         sourcePrecedence: "communication_evidence",
         evidenceRole: "linked_evidence",
+        openTarget: {
+          targetType: "message",
+          targetRef: { messageId: message.id, threadId: message.threadId },
+        },
         isLinkedEvidence: true,
         lexicalScore: lex,
         finalScore: 0.5 + lex,
@@ -296,6 +338,10 @@ export async function loadLinkedEvidenceForCandidates(
         changeProposalId: proposal.id,
         sourcePrecedence: "accepted_changes",
         evidenceRole: "linked_evidence",
+        openTarget: {
+          targetType: "change_proposal",
+          targetRef: { proposalId: proposal.id },
+        },
         isLinkedEvidence: true,
         lexicalScore: lex,
         finalScore: 0.6 + lex,
@@ -322,6 +368,10 @@ export async function loadLinkedEvidenceForCandidates(
         decisionRecordId: decision.id,
         sourcePrecedence: "accepted_decisions",
         evidenceRole: "linked_evidence",
+        openTarget: {
+          targetType: "decision_record",
+          targetRef: { decisionId: decision.id },
+        },
         isLinkedEvidence: true,
         lexicalScore: lex,
         finalScore: 0.6 + lex,

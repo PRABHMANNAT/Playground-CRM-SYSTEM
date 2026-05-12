@@ -87,6 +87,7 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
       brain_candidate_count: response.debug.brain_candidate_count,
       graph_candidate_count: response.debug.graph_candidate_count,
       linked_evidence_candidate_count: response.debug.linked_evidence_candidate_count,
+      retrieval_branch_failure_count: response.debug.retrieval_branch_failure_count,
       dropped_for_client_safety_count: response.debug.dropped_for_client_safety_count,
       dropped_forbidden_domain_count: response.debug.dropped_forbidden_domain_count,
       estimated_input_tokens: response.debug.estimated_input_tokens,

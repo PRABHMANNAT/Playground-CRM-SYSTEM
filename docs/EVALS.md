@@ -61,7 +61,7 @@ Optional category filters:
 
 ### Socrates suite
 
-The Socrates report includes retrieval-planning metadata for each case: intent, primary/supporting/forbidden domains, source precedence, raw candidate count, Product Brain candidate count, graph candidate count, linked-evidence count, and dropped client/forbidden-domain counts.
+The Socrates report includes retrieval-planning metadata for each case: intent, primary/supporting/forbidden domains, source precedence, raw candidate count, Product Brain candidate count, graph candidate count, linked-evidence count, dropped client/forbidden-domain counts, retrieval branch failure count, and final evidence count.
 
 Part 1 brain-centric retrieval coverage is in the existing categories:
 
@@ -70,6 +70,8 @@ Part 1 brain-centric retrieval coverage is in the existing categories:
 - `communication_origin`: communication evidence remains original-source-first.
 - `citation_correctness`: dashboard snapshot and navigable open-target checks.
 - `role_safety`: client-safe retrieval blocks internal messages/proposals/decisions.
+
+Part 1 audit tests additionally assert selected doc-viewer sections are directly included before unrelated vector chunks, selected-section linked changes/messages are internal-only, client-view Product Brain uses the client-safe projection, candidate traceability/open-target metadata is preserved, and required `mustInclude` retrieval branch failures are visible.
 
 Fixture cases live under `evals/socrates/`.
 

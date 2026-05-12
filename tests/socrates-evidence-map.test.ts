@@ -91,4 +91,53 @@ describe("Product Brain evidence map", () => {
       sourcePrecedence: "accepted_truth",
     });
   });
+
+  it("uses client-safe Product Brain projection and strips internal refs in client context", async () => {
+    const prisma = {
+      artifactVersion: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "artifact-1",
+          projectId: "project-1",
+          versionNumber: 3,
+          acceptedAt: new Date("2026-01-01T00:00:00.000Z"),
+          sourceRefsJson: {
+            documentSectionIds: ["section-1"],
+            messageIds: ["message-1"],
+            changeProposalIds: ["proposal-1"],
+            decisionRecordIds: ["decision-1"],
+          },
+          payloadJson: {
+            executiveSummary: "Client-safe reporting summary",
+            targetAudience: "Managers",
+            mainFlows: ["Shared reporting flow"],
+            modules: ["Reporting"],
+          },
+        }),
+      },
+    } as any;
+    const plan = buildRetrievalPlan({
+      intent: "current_truth",
+      pageContext: "client_view",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: true,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+
+    const candidates = await loadProductBrainEvidence(prisma, "project-1", plan, ["reporting"], 1.2);
+
+    expect(candidates[0]).toMatchObject({
+      domain: "client_safe_brain",
+      sourcePrecedence: "client_safe_projection",
+      linkedSectionIds: ["section-1"],
+      linkedMessageIds: [],
+      linkedChangeProposalIds: [],
+      decisionRecordIds: [],
+      isClientSafe: true,
+      isInternalOnly: false,
+    });
+    expect(candidates[0].content).toContain("Client-safe reporting summary");
+  });
 });

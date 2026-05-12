@@ -12,6 +12,8 @@ AI Layer Part 1 adds runtime TypeScript retrieval types only; no Prisma migratio
 
 Retrieval domains include Product Brain, accepted changes, decisions, brain nodes/edges, document sections/chunks, communication messages/threads/chunks, dashboard snapshots, live-doc sections, and client-safe brain/document projections. Client-safe plans forbid internal communications, proposal/change internals, decision metadata, connector metadata, and provider refs.
 
+Retrieval candidates are runtime evidence objects, not database rows. Candidate factories attach traceability metadata where available: artifact version, brain node/edge, document section/chunk, message/thread, accepted change, decision record, source precedence, evidence role, client visibility, and an existing open-target shape. Client-view Product Brain candidates are built from the server-side client-safe projection and strip message, proposal, decision, connector, and provider refs before reranking/citation validation.
+
 ## Table of Contents
 
 1. [Database Models (Prisma)](#1-database-models-prisma)
@@ -1837,24 +1839,58 @@ interface HybridRetrievalInput {
 
 ```typescript
 interface RetrievalCandidate {
-  id: string;                           // chunk or node id
-  sourceType: "document_chunk" | "brain_node" | "communication_message";
+  id: string;                           // evidence object id
+  sourceType:
+    | "product_brain"
+    | "brain_node"
+    | "document_chunk"
+    | "communication_message"
+    | "change_proposal"
+    | "decision_record"
+    | "dashboard_snapshot"
+    | "live_doc_section";
+  domain?: RetrievalDomain;
   projectId: string;
   rawText: string;
   contextualText: string;
+  sourcePrecedence?: SourcePrecedence;
+  evidenceRole?:
+    | "accepted_truth"
+    | "source_evidence"
+    | "communication_evidence"
+    | "accepted_change"
+    | "accepted_decision"
+    | "dashboard_fact"
+    | "client_safe_projection";
   vectorScore?: number;                 // cosine similarity
   lexicalScore?: number;                // BM25 or similar
   finalScore: number;                   // after reranking
-  metadata: {
-    documentVersionId?: string;
-    documentSectionId?: string;
-    pageNumber?: number;
-    anchorId?: string;
-    nodeKey?: string;
-    messageId?: string;
-    threadId?: string;
-    sentAt?: Date;
-  };
+  artifactVersionId?: string;
+  brainNodeId?: string;
+  brainEdgeId?: string;
+  documentVersionId?: string;
+  documentSectionId?: string;
+  documentChunkId?: string;
+  messageId?: string;
+  threadId?: string;
+  changeProposalId?: string;
+  decisionRecordId?: string;
+  linkedSectionIds?: string[];
+  linkedMessageIds?: string[];
+  linkedChangeProposalIds?: string[];
+  decisionRecordIds?: string[];
+  pageNumber?: number;
+  anchorId?: string;
+  containerId?: string;
+  nodeKey?: string;
+  isSelectedSection?: boolean;
+  isNeighborSection?: boolean;
+  isSelectedNode?: boolean;
+  isGraphNeighbor?: boolean;
+  isLinkedEvidence?: boolean;
+  isClientSafe?: boolean;
+  isInternalOnly?: boolean;
+  openTarget?: OpenTarget;
 }
 ```
 

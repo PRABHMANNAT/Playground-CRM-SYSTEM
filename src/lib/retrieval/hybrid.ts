@@ -61,6 +61,7 @@ export interface HybridRetrievalTelemetry {
   linkedEvidenceCandidateCount: number;
   droppedForbiddenDomainCount: number;
   droppedForClientSafetyCount: number;
+  retrievalBranchFailureCount: number;
 }
 
 export interface HybridRetrievalResult {
@@ -162,13 +163,27 @@ async function retrieveDocumentChunks(
     return {
       id: chunk.id,
       sourceType: "document_chunk" as const,
+      domain: isClientContext ? "client_safe_documents" : "document_chunks",
       content: chunk.content,
       contextualContent: chunk.contextual_content ?? undefined,
       label: chunk.doc_title,
       documentSectionId: chunk.section_id ?? undefined,
+      documentChunkId: chunk.id,
       anchorId: chunk.anchor_id ?? undefined,
       pageNumber: chunk.page_number ?? undefined,
       containerId: chunk.document_version_id,
+      sourcePrecedence: "source_evidence" as const,
+      evidenceRole: "source_evidence" as const,
+      openTarget: chunk.anchor_id
+        ? {
+            targetType: "document_section",
+            targetRef: {
+              documentVersionId: chunk.document_version_id,
+              anchorId: chunk.anchor_id,
+              ...(chunk.page_number ? { pageNumber: chunk.page_number } : {})
+            }
+          }
+        : undefined,
       vectorScore: vecSim,
       lexicalScore: lex,
       finalScore: combined,
@@ -387,13 +402,41 @@ async function retrieveChanges(
     take: 8,
   });
 
+  const links = proposals.length
+    ? await prisma.specChangeLink.findMany({
+        where: { projectId, specChangeProposalId: { in: proposals.map((proposal) => proposal.id) } },
+      })
+    : [];
+  const linksByProposalId = new Map<string, typeof links>();
+  for (const link of links) {
+    const bucket = linksByProposalId.get(link.specChangeProposalId) ?? [];
+    bucket.push(link);
+    linksByProposalId.set(link.specChangeProposalId, bucket);
+  }
+
   return proposals.map((proposal) => {
     const lex = lexicalScore(proposal.title + " " + proposal.summary, queryTokens);
+    const proposalLinks = linksByProposalId.get(proposal.id) ?? [];
     return {
       id: proposal.id,
       sourceType: "change_proposal" as const,
+      domain: "accepted_changes" as const,
       content: `${proposal.title}: ${proposal.summary}`,
       label: proposal.title,
+      changeProposalId: proposal.id,
+      linkedSectionIds: proposalLinks
+        .filter((link) => link.linkType === "document_section")
+        .map((link) => link.linkRefId),
+      linkedMessageIds: proposalLinks
+        .filter((link) => link.linkType === "message")
+        .map((link) => link.linkRefId),
+      decisionRecordIds: proposal.decisionRecordId ? [proposal.decisionRecordId] : [],
+      sourcePrecedence: "accepted_changes" as const,
+      evidenceRole: "accepted_truth" as const,
+      openTarget: {
+        targetType: "change_proposal",
+        targetRef: { proposalId: proposal.id },
+      },
       lexicalScore: lex,
       finalScore: (lex + 0.4) * acceptedTruthBoost,
       isClientSafe: false,
@@ -422,8 +465,16 @@ async function retrieveDecisions(
     return {
       id: decision.id,
       sourceType: "decision_record" as const,
+      domain: "decisions" as const,
       content: `Decision: ${decision.title} — ${decision.statement}`,
       label: decision.title,
+      decisionRecordId: decision.id,
+      sourcePrecedence: "accepted_decisions" as const,
+      evidenceRole: "accepted_truth" as const,
+      openTarget: {
+        targetType: "decision_record",
+        targetRef: { decisionId: decision.id },
+      },
       lexicalScore: lex,
       finalScore: (lex + 0.35) * acceptedTruthBoost,
       isClientSafe: false,
@@ -453,8 +504,15 @@ async function retrieveDashboard(
     {
       id: snapshot.id,
       sourceType: "dashboard_snapshot" as const,
+      domain: "dashboard_snapshots" as const,
       content: JSON.stringify(snapshot.payloadJson),
       label: scope === "general" ? "General Dashboard Snapshot" : "Project Dashboard Snapshot",
+      sourcePrecedence: "dashboard_facts" as const,
+      evidenceRole: "dashboard_fact" as const,
+      openTarget: {
+        targetType: "dashboard_filter",
+        targetRef: { filter: "snapshot", value: snapshot.id },
+      },
       finalScore: 0.7,
       isClientSafe: true,
       isInternalOnly: false,
@@ -530,10 +588,19 @@ async function retrieveMessages(
       return {
         id: chunk.message_id,
         sourceType: "communication_message" as const,
+        domain: "communication_message_chunks" as const,
         content: chunk.content,
         contextualContent: chunk.contextual_content ?? undefined,
         label: `${chunk.sender_label} (${chunk.subject ?? "thread"})`,
         containerId: chunk.thread_id,
+        messageId: chunk.message_id,
+        threadId: chunk.thread_id,
+        sourcePrecedence: "communication_evidence" as const,
+        evidenceRole: "source_evidence" as const,
+        openTarget: {
+          targetType: "message",
+          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id },
+        },
         vectorScore: vecSim,
         lexicalScore: lex,
         finalScore: (0.6 * vecSim + 0.4 * lex) * commWeight,
@@ -549,9 +616,18 @@ async function retrieveMessages(
       return {
         id: msg.id,
         sourceType: "communication_message" as const,
+        domain: "communication_messages" as const,
         content: msg.bodyText,
         label: `${msg.senderLabel} (${msg.thread.subject ?? "thread"})`,
         containerId: msg.threadId,
+        messageId: msg.id,
+        threadId: msg.threadId,
+        sourcePrecedence: "communication_evidence" as const,
+        evidenceRole: "source_evidence" as const,
+        openTarget: {
+          targetType: "message",
+          targetRef: { messageId: msg.id, threadId: msg.threadId },
+        },
         lexicalScore: lex,
         finalScore: lex * commWeight,
         isClientSafe: false,
@@ -708,6 +784,161 @@ async function resolveNeighborSectionIds(
   return neighbors.map((n) => n.id);
 }
 
+async function retrieveSelectedDocumentSections(
+  prisma: PrismaClient,
+  projectId: string,
+  selectedSectionId: string,
+  neighborSectionIds: string[],
+  queryTokens: string[],
+  isClientContext: boolean
+): Promise<RetrievalCandidate[]> {
+  const sectionIds = [selectedSectionId, ...neighborSectionIds];
+  const sections = await prisma.documentSection.findMany({
+    where: { projectId, id: { in: sectionIds } },
+    include: { documentVersion: { include: { document: true } } },
+    orderBy: { orderIndex: "asc" },
+  });
+
+  const sectionOrder = new Map(sectionIds.map((id, index) => [id, index]));
+  return sections
+    .sort((a, b) => (sectionOrder.get(a.id) ?? 999) - (sectionOrder.get(b.id) ?? 999))
+    .map((section) => {
+      const content = section.normalizedText || section.anchorText || section.anchorId;
+      const lex = lexicalScore(content, queryTokens);
+      const selected = section.id === selectedSectionId;
+      const isClientSafe = section.documentVersion.document.visibility === "shared_with_client";
+      return {
+        id: section.id,
+        sourceType: "document_chunk" as const,
+        domain: isClientContext ? "client_safe_documents" as const : "document_sections" as const,
+        content,
+        contextualContent: `${section.documentVersion.document.title}\n${section.headingPath.join(" > ")}\n${content}`,
+        label: section.documentVersion.document.title,
+        documentSectionId: section.id,
+        anchorId: section.anchorId,
+        pageNumber: section.pageNumber ?? undefined,
+        containerId: section.documentVersionId,
+        linkedSectionIds: [section.id],
+        sourcePrecedence: "source_evidence" as const,
+        evidenceRole: "source_evidence" as const,
+        openTarget: {
+          targetType: "document_section",
+          targetRef: {
+            documentVersionId: section.documentVersionId,
+            anchorId: section.anchorId,
+            ...(section.pageNumber ? { pageNumber: section.pageNumber } : {}),
+          },
+        },
+        isNeighborSection: !selected,
+        lexicalScore: lex,
+        finalScore: selected ? 1.2 + lex : 0.65 + lex,
+        isClientSafe,
+        isInternalOnly: !isClientSafe,
+      };
+    });
+}
+
+async function retrieveSectionLinkedAcceptedEvidence(
+  prisma: PrismaClient,
+  projectId: string,
+  sectionIds: string[],
+  queryTokens: string[]
+): Promise<RetrievalCandidate[]> {
+  if (sectionIds.length === 0) return [];
+
+  const sectionLinks = await prisma.specChangeLink.findMany({
+    where: {
+      projectId,
+      linkType: "document_section",
+      linkRefId: { in: sectionIds },
+      proposal: { status: "accepted" },
+    },
+    include: { proposal: true },
+    take: 12,
+  });
+  if (sectionLinks.length === 0) return [];
+
+  const proposalIds = Array.from(new Set(sectionLinks.map((link) => link.specChangeProposalId)));
+  const messageLinks = await prisma.specChangeLink.findMany({
+    where: {
+      projectId,
+      specChangeProposalId: { in: proposalIds },
+      linkType: "message",
+    },
+    take: 12,
+  });
+  const messageIds = Array.from(new Set(messageLinks.map((link) => link.linkRefId)));
+  const messages = messageIds.length
+    ? await prisma.communicationMessage.findMany({
+        where: { projectId, id: { in: messageIds }, isDeletedByProvider: false },
+        include: { thread: true },
+        take: 12,
+      })
+    : [];
+
+  const candidates: RetrievalCandidate[] = [];
+  const seenProposalIds = new Set<string>();
+  for (const link of sectionLinks) {
+    if (seenProposalIds.has(link.proposal.id)) continue;
+    seenProposalIds.add(link.proposal.id);
+    const content = `${link.proposal.title}: ${link.proposal.summary}`;
+    const lex = lexicalScore(content, queryTokens);
+    candidates.push({
+      id: link.proposal.id,
+      sourceType: "change_proposal",
+      domain: "accepted_changes",
+      content,
+      label: link.proposal.title,
+      changeProposalId: link.proposal.id,
+      linkedSectionIds: sectionLinks
+        .filter((candidate) => candidate.specChangeProposalId === link.specChangeProposalId)
+        .map((candidate) => candidate.linkRefId),
+      linkedMessageIds: messageLinks
+        .filter((candidate) => candidate.specChangeProposalId === link.specChangeProposalId)
+        .map((candidate) => candidate.linkRefId),
+      decisionRecordIds: link.proposal.decisionRecordId ? [link.proposal.decisionRecordId] : [],
+      sourcePrecedence: "accepted_changes",
+      evidenceRole: "linked_evidence",
+      isLinkedEvidence: true,
+      openTarget: {
+        targetType: "change_proposal",
+        targetRef: { proposalId: link.proposal.id },
+      },
+      lexicalScore: lex,
+      finalScore: 0.7 + lex,
+      isClientSafe: false,
+      isInternalOnly: true,
+    });
+  }
+
+  for (const message of messages) {
+    const lex = lexicalScore(message.bodyText, queryTokens);
+    candidates.push({
+      id: message.id,
+      sourceType: "communication_message",
+      domain: "communication_messages",
+      content: message.bodyText,
+      label: `${message.senderLabel} (${message.thread.subject ?? "thread"})`,
+      containerId: message.threadId,
+      messageId: message.id,
+      threadId: message.threadId,
+      sourcePrecedence: "communication_evidence",
+      evidenceRole: "linked_evidence",
+      isLinkedEvidence: true,
+      openTarget: {
+        targetType: "message",
+        targetRef: { messageId: message.id, threadId: message.threadId },
+      },
+      lexicalScore: lex,
+      finalScore: 0.55 + lex,
+      isClientSafe: false,
+      isInternalOnly: true,
+    });
+  }
+
+  return candidates;
+}
+
 // ---------------------------------------------------------------------------
 // Main hybrid retrieval entry point
 // ---------------------------------------------------------------------------
@@ -767,6 +998,7 @@ export async function hybridRetrieveDetailed(
   let brainCandidateCount = 0;
   let graphCandidateCount = 0;
   let linkedEvidenceCandidateCount = 0;
+  let retrievalBranchFailureCount = 0;
 
   // Resolve hierarchical neighbor section IDs for doc_viewer context.
   const neighborSectionIds: string[] =
@@ -774,7 +1006,18 @@ export async function hybridRetrieveDetailed(
       ? await resolveNeighborSectionIds(prisma, input.selectedSectionId, input.projectId)
       : (input.neighborSectionIds ?? []);
 
-  const tasks: Array<Promise<RetrievalCandidate[]>> = [];
+  const retrievalTasks: Array<{
+    domains: string[];
+    required: boolean;
+    task: Promise<RetrievalCandidate[]>;
+  }> = [];
+
+  const addTask = (domains: string[], task: Promise<RetrievalCandidate[]>) => {
+    const required = Boolean(
+      input.plan && domains.some((domain) => input.plan?.mustInclude.includes(domain as never))
+    );
+    retrievalTasks.push({ domains, required, task });
+  };
 
   if (input.plan) {
     const brainCandidates = await loadProductBrainEvidence(
@@ -808,8 +1051,36 @@ export async function hybridRetrieveDetailed(
     candidates.push(...linkedEvidenceCandidates);
   }
 
+  if (
+    input.pageContext === "doc_viewer" &&
+    input.selectedSectionId &&
+    input.domains.includeDocuments &&
+    planAllows(input.plan, ["document_sections", "client_safe_documents"])
+  ) {
+    const selectedSectionCandidates = await retrieveSelectedDocumentSections(
+      prisma,
+      input.projectId,
+      input.selectedSectionId,
+      neighborSectionIds,
+      queryTokens,
+      input.isClientContext
+    );
+    candidates.push(...selectedSectionCandidates);
+    if (!input.isClientContext && planAllows(input.plan, ["accepted_changes", "communication_messages"])) {
+      candidates.push(
+        ...(await retrieveSectionLinkedAcceptedEvidence(
+          prisma,
+          input.projectId,
+          [input.selectedSectionId, ...neighborSectionIds],
+          queryTokens
+        ))
+      );
+    }
+  }
+
   if (input.domains.includeDocuments && planAllows(input.plan, ["document_sections", "document_chunks", "client_safe_documents"])) {
-    tasks.push(
+    addTask(
+      ["document_sections", "document_chunks", "client_safe_documents"],
       retrieveDocumentChunks(
         prisma,
         input.projectId,
@@ -823,7 +1094,8 @@ export async function hybridRetrieveDetailed(
   }
 
   if (!input.plan && input.domains.includeBrainNodes) {
-    tasks.push(
+    addTask(
+      ["brain_nodes"],
       retrieveBrainNodes(
         prisma,
         input.projectId,
@@ -836,11 +1108,12 @@ export async function hybridRetrieveDetailed(
   }
 
   if (!input.plan && input.domains.includeProductBrain && !input.isClientContext) {
-    tasks.push(retrieveProductBrain(prisma, input.projectId, input.acceptedTruthBoost));
+    addTask(["product_brain"], retrieveProductBrain(prisma, input.projectId, input.acceptedTruthBoost));
   }
 
   if (input.pageContext === "live_doc" && !input.isClientContext) {
-    tasks.push(
+    addTask(
+      ["live_doc_sections"],
       retrieveLiveDocSections(
         prisma,
         input.projectId,
@@ -856,7 +1129,7 @@ export async function hybridRetrieveDetailed(
     !input.isClientContext &&
     planAllows(input.plan, ["accepted_changes"])
   ) {
-    tasks.push(retrieveChanges(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
+    addTask(["accepted_changes"], retrieveChanges(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
   }
 
   if (
@@ -864,11 +1137,11 @@ export async function hybridRetrieveDetailed(
     !input.isClientContext &&
     planAllows(input.plan, ["decisions"])
   ) {
-    tasks.push(retrieveDecisions(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
+    addTask(["decisions"], retrieveDecisions(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
   }
 
   if (input.domains.includeDashboard && planAllows(input.plan, ["dashboard_snapshots"])) {
-    tasks.push(retrieveDashboard(prisma, input.projectId, orgId, input.pageContext));
+    addTask(["dashboard_snapshots"], retrieveDashboard(prisma, input.projectId, orgId, input.pageContext));
   }
 
   if (
@@ -876,7 +1149,8 @@ export async function hybridRetrieveDetailed(
     !input.isClientContext &&
     planAllows(input.plan, ["communication_messages", "communication_message_chunks", "communication_threads"])
   ) {
-    tasks.push(
+    addTask(
+      ["communication_messages", "communication_message_chunks", "communication_threads"],
       retrieveMessages(
         prisma,
         _embedProvider,
@@ -889,10 +1163,19 @@ export async function hybridRetrieveDetailed(
     );
   }
 
-  const results = await Promise.allSettled(tasks);
-  for (const result of results) {
+  const results = await Promise.allSettled(retrievalTasks.map((entry) => entry.task));
+  for (const [index, result] of results.entries()) {
     if (result.status === "fulfilled") {
       candidates.push(...result.value);
+    } else {
+      retrievalBranchFailureCount++;
+      if (retrievalTasks[index]?.required) {
+        throw new AppError(
+          503,
+          `Required retrieval branch failed: ${retrievalTasks[index].domains.join(",")}`,
+          "required_retrieval_branch_failed"
+        );
+      }
     }
   }
 
@@ -917,6 +1200,7 @@ export async function hybridRetrieveDetailed(
       linkedEvidenceCandidateCount,
       droppedForbiddenDomainCount: filtered.droppedForbiddenDomainCount,
       droppedForClientSafetyCount: filtered.droppedForClientSafetyCount,
+      retrievalBranchFailureCount,
     },
   };
 }

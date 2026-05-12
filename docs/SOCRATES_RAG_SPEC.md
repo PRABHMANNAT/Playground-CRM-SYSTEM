@@ -96,6 +96,8 @@ Source precedence is hard-coded:
 
 Client-safe plans only allow client-safe brain/document projections and safe dashboard facts. They forbid internal communications, internal proposal/change internals, internal decision metadata, connector metadata, provider refs, and internal open-targets.
 
+Doc-viewer questions with a selected `document_section` directly load the selected section and nearby sections before vector chunk retrieval, then add linked accepted changes/messages for internal users. Product Brain, graph, source, message, accepted-change, decision, and dashboard candidates carry traceability/open-target metadata where available; client-view Product Brain content is generated from the existing client-safe projection instead of raw artifact summary text. Required retrieval branches from `mustInclude` domains are explicit: a failed required branch is surfaced as a retrieval branch failure rather than silently returning a normal evidence pack.
+
 Part 1 does not add an LLM planner and does not complete future context-compression work.
 
 ---
@@ -289,7 +291,9 @@ When the user asks about **dashboard status**:
 3. current brain summary
 
 When the user is on **doc_viewer** and has a selected section:
-- selected section and same-heading neighbors must receive a very strong ranking bonus
+- selected section and same-heading/nearby neighbors are loaded directly before flat vector search
+- linked accepted changes and linked messages are added for internal users
+- selected section receives the strongest ranking bonus; nearby sections rank above unrelated chunks
 
 When the user is on **brain_graph** and has a selected node:
 - selected node, directly connected nodes, and linked document sections must receive a strong ranking bonus

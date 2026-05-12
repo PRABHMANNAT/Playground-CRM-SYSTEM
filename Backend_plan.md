@@ -2,7 +2,7 @@
 
 ## AI Layer Part 1: Brain-Centric Retrieval Foundation
 
-Socrates now builds a deterministic retrieval plan before evidence retrieval. Product Brain is the control layer for current-truth and brain-local questions; accepted Brain Graph expansion follows nodes/edges and linked evidence; provenance and communication-origin questions remain original-source-first; dashboard questions are snapshot-first; client-view plans are server-filtered before reranking and citation validation.
+Socrates now builds a deterministic retrieval plan before evidence retrieval. Product Brain is the control layer for current-truth and brain-local questions; accepted Brain Graph expansion follows nodes/edges and linked evidence; doc-viewer selected sections are directly loaded with nearby sections before vector chunks; provenance and communication-origin questions remain original-source-first; dashboard questions are snapshot-first; client-view plans use client-safe projections and are server-filtered before reranking and citation validation. Required `mustInclude` retrieval branch failures are reported instead of hidden.
 
 No public API route changes and no Prisma migration are required for Part 1.
 

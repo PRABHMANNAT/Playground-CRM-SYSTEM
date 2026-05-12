@@ -6,7 +6,7 @@ No route, SSE event, citation, or open-target wire shape changes are required fo
 
 - Current-truth questions prefer accepted Product Brain/current changes/decisions/Brain Graph before source chunks.
 - Provenance questions prefer original document/message evidence before Product Brain summaries.
-- `brain_graph` selected nodes and `doc_viewer` selected sections are boosted server-side.
+- `brain_graph` selected nodes and `doc_viewer` selected sections are loaded/expanded server-side and then boosted; doc-viewer selected sections do not depend on vector search hits.
 - `dashboard_project` and `dashboard_general` questions use dashboard snapshots first.
 - `client_view` retrieval excludes internal messages, proposal/change internals, decision metadata, connector metadata, provider refs, and unsafe open targets server-side.
 

@@ -2,7 +2,7 @@
 
 ## AI Layer Part 1: Brain-Centric Retrieval Foundation
 
-Part 1 is implemented as a backend retrieval foundation. Socrates now plans retrieval deterministically, uses accepted Product Brain / Brain Graph as the semantic spine for current-truth questions, expands selected graph/doc context through linked evidence, preserves source-first provenance routing, uses dashboard snapshots first for dashboard questions, and hard-filters client-view retrieval before reranking.
+Part 1 is implemented as a backend retrieval foundation. Socrates now plans retrieval deterministically, uses accepted Product Brain / Brain Graph as the semantic spine for current-truth questions, directly loads selected doc-viewer sections plus nearby sections before vector chunks, expands selected graph/doc context through linked evidence, preserves source-first provenance routing, uses dashboard snapshots first for dashboard questions, and hard-filters client-view retrieval with client-safe projections before reranking. Required retrieval branch failures are surfaced in telemetry instead of silently degrading to a false-normal evidence pack.
 
 Part 2 context compression / advanced learned reranking remains future work.
 

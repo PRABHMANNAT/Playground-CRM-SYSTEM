@@ -800,8 +800,10 @@ This is Feature 2 territory.
 Receive query
 → Load Socrates session + page context + selected object
 → Classify query intent
-→ Choose source precedence + retrieval domains
-→ Run hybrid retrieval across relevant domains
+→ Build deterministic RetrievalPlan with source precedence + must/forbidden domains
+→ Load required Product Brain / graph / dashboard / selected-object evidence first
+→ Directly load selected doc-viewer section + nearby sections when selected
+→ Run hybrid retrieval only across plan-approved domains
 → Merge candidates
 → Rerank candidates
 → Apply diversity control
@@ -812,6 +814,8 @@ Receive query
 → Persist citations + open-targets + answer
 → Return stream/final answer
 ```
+
+Client-view Product Brain evidence is built from the server-side client-safe projection, not raw artifact summaries. Candidate factories preserve traceability/open-target metadata where available, and required `mustInclude` retrieval branch failures are surfaced in telemetry instead of being hidden as normal empty evidence.
 
 ## 12.2 Context pack construction
 The final context pack should include:

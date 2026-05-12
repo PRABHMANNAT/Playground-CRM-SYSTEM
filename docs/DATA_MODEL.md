@@ -6,6 +6,8 @@ This document defines the **authoritative backend data model** for the current O
 
 AI Layer Part 1 uses the existing data model for brain-centric retrieval. It reads accepted `artifact_versions` for Product Brain and Brain Graph, `brain_nodes`, `brain_edges`, `brain_section_links`, accepted `spec_change_proposals` and `spec_change_links`, `decision_records`, original `document_sections`/`document_chunks`, original communication messages/chunks, and dashboard snapshots. No new tables or migrations are required.
 
+Runtime retrieval candidates normalize traceability out of those existing rows: artifact version IDs, brain node/edge IDs, document section/chunk IDs, message/thread IDs, accepted change IDs, decision record IDs, dashboard snapshot IDs, source precedence, evidence role, and existing open-target payloads. Client-view Product Brain retrieval uses the client-safe projection rules and removes linked message/proposal/decision/provider refs before candidates can be cited.
+
 It is written for backend engineers and coding agents. It should be read together with:
 - `../README.md`
 - `../PRODUCT_OVERVIEW.md`
