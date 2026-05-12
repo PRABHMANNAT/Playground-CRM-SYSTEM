@@ -41,7 +41,7 @@ Feature 2 implements:
 - Query-intent classification (lexical, 11 intent types including ambiguous/no-evidence routing)
 - Brain-centric retrieval planning (deterministic, per intent + page context + selected object)
 - Product Brain / Brain Graph retrieval before flat chunk search for current-truth and brain-local questions
-- Hybrid retrieval (vector + lexical over plan-approved current document chunks, the accepted Product Brain, brain nodes, change proposals, decision records, dashboard snapshots, and semantically chunked communication messages)
+- Hybrid retrieval (independent dense/vector and lexical branches over plan-approved current document chunks and communication chunks, plus accepted Product Brain, brain nodes, change proposals, decision records, and dashboard snapshots)
 - Direct selected-section retrieval plus hierarchical neighbor-section expansion (doc_viewer selected/adjacent sections before vector chunks)
 - Reranking with page-context and intent-based boosts + selected-object hard boost
 - Prompt construction (context pack + history + evidence)
@@ -79,7 +79,7 @@ Client-view retrieval is a hard projection: internal messages, threads, communic
 Part 2 upgrades retrieval quality and prompt efficiency without changing public Socrates routes, SSE events, citation types, or open-target types.
 
 Implemented Part 2 behavior:
-- Hybrid retrieval records dense/vector, lexical, graph traversal, linked-evidence, merged, and client/forbidden-drop counts.
+- Hybrid retrieval records dense/vector, independent lexical, graph traversal, linked-evidence, merged, and client/forbidden-drop counts.
 - Document and message chunks use compact contextual retrieval text for embeddings and lexical scoring while preserving raw chunk/message text for viewer/source rendering.
 - The default reranker is deterministic and provider-independent. Optional `RERANK_PROVIDER=cohere` calls Cohere Rerank with native `fetch`; optional `RERANK_PROVIDER=llm` uses the existing `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
 - Every reranked candidate carries component score metadata where available: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, retrieval stage, and why-selected rationale.
@@ -393,19 +393,21 @@ Layer 6  buildUserPrompt(query, ctx)         →  compact evidence pack → Clau
 
 ### Layer 2 — Hybrid retrieval (`src/lib/retrieval/hybrid.ts`)
 
-Seven parallel retrievers, gated by domains:
+Parallel retrieval branches, gated by the retrieval plan:
 
 | Retriever | Method | Score |
 |---|---|---|
 | Document chunks | `$queryRawUnsafe` with pgvector `<=>` | `(0.6 × vecSim + 0.4 × lex) × docWeight` |
+| Document lexical chunks | `$queryRawUnsafe` over `lexical_content`, `contextual_content`, and raw chunk text without requiring an embedding hit | `lexical weighted score × docWeight` |
 | Product Brain | Prisma `findFirst` on latest accepted `product_brain` artifact | `0.75 × acceptedTruthBoost` |
 | Brain nodes | Prisma `findMany` on latest accepted `brain_graph` artifact | `(isPriority ? 2.0 : lex + 0.3) × acceptedTruthBoost` |
 | Change proposals | Prisma `findMany` on `accepted` proposals | `(lex + 0.4) × acceptedTruthBoost` |
 | Decision records | Prisma `findMany` on `accepted` decisions | `(lex + 0.35) × acceptedTruthBoost` |
 | Dashboard snapshot | Prisma `findFirst` on most recent project snapshot | Fixed `0.7` |
-| Communication messages | pgvector retrieval over `communication_message_chunks` with lexical fallback | `(0.6 × vecSim + 0.4 × lex) × commWeight` |
+| Communication messages | pgvector retrieval over `communication_message_chunks` | `(0.6 × vecSim + 0.4 × lex) × commWeight` |
+| Communication lexical chunks | `$queryRawUnsafe` over message chunk lexical/contextual/body/subject text without requiring an embedding hit | `lexical weighted score × commWeight` |
 
-`Promise.allSettled` is used so a failed retriever does not kill the whole pipeline.
+`Promise.allSettled` is used for optional branches. Branches marked `mustInclude` by the retrieval plan surface a `required_retrieval_branch_failed` error instead of silently producing a false-normal evidence pack.
 
 **Vector scoring:** pgvector returns cosine distance `[0,2]`; converted to similarity via `1 - dist`. Only chunks with non-null embeddings are returned (WHERE clause: `AND dc.embedding IS NOT NULL`).
 
@@ -905,7 +907,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 | `spec_change_proposals` (accepted) | Retrieved as evidence; cited; used as open-targets |
 | `decision_records` (accepted) | Retrieved as evidence; cited; used as open-targets |
 | `communication_messages` | Retrieved as evidence; cited; used as open-targets |
-| `communication_message_chunks` | Semantic message retrieval store used before lexical fallback |
+| `communication_message_chunks` | Semantic and independent lexical message retrieval store |
 | `communication_threads` | Used for open-target `thread` type validation |
 
 **Dependency:** If no `document_chunks` exist (Feature 1 pipeline not run), Socrates still functions — it falls back to brain nodes, changes, decisions, and dashboard facts. Suggestions and answers about specific doc sections will be weaker.

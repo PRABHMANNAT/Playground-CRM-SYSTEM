@@ -2,7 +2,7 @@
 
 ## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
 
-Part 2 is implemented as an internal Socrates pipeline upgrade. It adds contextual retrieval helpers, dense/lexical/graph/link candidate telemetry, deterministic component-score reranking, optional Cohere/LLM rerank provider wrappers, evidence-card compression, intent-aware token budgets, cache-friendly prompt layout, hard-query detection, and eval/debug telemetry.
+Part 2 is implemented as an internal Socrates pipeline upgrade. It adds contextual retrieval helpers, independent dense/vector and lexical retrieval branches, graph/link candidate telemetry, deterministic component-score reranking, optional Cohere/LLM rerank provider wrappers, evidence-card compression, intent-aware token budgets, cache-friendly prompt layout, hard-query detection, and eval/debug telemetry.
 
 No public Socrates API, SSE event, citation type, open-target type, or Prisma migration changed.
 

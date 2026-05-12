@@ -30,7 +30,12 @@ export interface RerankProviderTelemetry {
 }
 
 function externalSafeCandidates(candidates: RetrievalCandidate[], isClientContext: boolean) {
-  return candidates.filter((candidate) => !isClientContext || !candidate.isInternalOnly);
+  return candidates.filter((candidate) => {
+    if (!isClientContext) {
+      return true;
+    }
+    return candidate.isClientSafe && !candidate.isInternalOnly;
+  });
 }
 
 export async function rerankWithProvider(input: {

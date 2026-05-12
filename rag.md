@@ -342,11 +342,9 @@ For each query:
 4. combine using weights that depend on intent and page context
 
 ### Lexical options
-For V1, the best pragmatic choice is:
-- Postgres `tsvector` / `tsquery`
-- plus optional trigram similarity for fuzzy matches
+For the implemented V1, the pragmatic baseline is independent lexical retrieval over existing `lexical_content`, `contextual_content`, source text, headings, subjects, senders, anchors, and message bodies. This is a separate branch from pgvector retrieval, not a fallback that only scores vector-selected rows.
 
-This avoids introducing a second dedicated lexical engine too early.
+Future tuning can add Postgres `tsvector` / `tsquery` or trigram indexes without changing the Socrates retrieval contract.
 
 ### Vector options
 For V1, use:

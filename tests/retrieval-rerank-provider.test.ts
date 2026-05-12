@@ -101,4 +101,38 @@ describe("rerank provider layer", () => {
     expect(result.candidates.every((item) => !item.isInternalOnly)).toBe(true);
     expect(provider.generateObject).toHaveBeenCalled();
   });
+
+  it("does not send client candidates to external rerankers unless explicitly client-safe", async () => {
+    const provider: GenerationProvider = {
+      generateObject: vi.fn(async () => ({ ranked: [{ id: "unsafe", score: 0.9, reason: "unsafe" }] }))
+    };
+
+    const result = await rerankWithProvider({
+      deterministicInput: {
+        candidates: [
+          candidate({ id: "unsafe", isInternalOnly: false, isClientSafe: false, finalScore: 0.9 })
+        ],
+        pageContext: "client_view",
+        intent: "comparison_or_diff",
+        topK: 2,
+        isClientContext: true
+      },
+      query: "Compare these",
+      config: {
+        provider: "llm",
+        cohereModel: "rerank-v3.5",
+        maxCandidates: 10,
+        topK: 2,
+        minScore: 0,
+        llmMaxCandidates: 5,
+        llmEnabledForIntents: ["comparison_or_diff"],
+        failOpenToDeterministic: true,
+        generationProvider: provider
+      }
+    });
+
+    expect(provider.generateObject).not.toHaveBeenCalled();
+    expect(result.telemetry.fallbackUsed).toBe(true);
+    expect(result.telemetry.error).toBe("no_provider_safe_candidates");
+  });
 });

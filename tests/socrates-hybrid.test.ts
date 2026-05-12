@@ -30,10 +30,11 @@ describe("hybridRetrieve", () => {
       commWeight: 0.8
     });
 
-    expect(queryRawUnsafe).toHaveBeenCalledTimes(1);
-    const [sql] = queryRawUnsafe.mock.calls[0];
-    expect(sql).toContain("dc.parse_revision = dv.parse_revision");
-    expect(sql).toContain("ds.parse_revision = dv.parse_revision");
+    expect(queryRawUnsafe).toHaveBeenCalledTimes(2);
+    for (const [sql] of queryRawUnsafe.mock.calls) {
+      expect(sql).toContain("dc.parse_revision = dv.parse_revision");
+      expect(sql).toContain("ds.parse_revision = dv.parse_revision");
+    }
   });
 
   it("returns the accepted Product Brain as retrieval evidence for current-truth queries", async () => {

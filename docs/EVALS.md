@@ -4,6 +4,8 @@
 
 `npm run eval:socrates` records retrieval/rerank/compression metadata in the generated reports in addition to answer, citation, and open-target checks. Observed fields include dense/lexical/graph/link candidate counts, merged counts, rerank provider, final evidence source types, evidence-card count, token estimates, truncation flags, prompt version, citation/open-target drops, and client-safety drops.
 
+Part 2 regression coverage now includes independent lexical recall for document and communication chunks when dense retrieval misses, explicit client-safe gating before external rerank providers, and intent-budget evidence caps/no-raw-dump checks in the unit suite. These complement the Socrates eval cases for current-truth precedence, provenance source-first routing, dashboard snapshot-first routing, selected-object routing, client-safe blocking, and evidence metadata.
+
 The Socrates cases cover current-truth precedence, provenance/source-first behavior, communication-origin evidence, selected graph/doc context, dashboard snapshot routing, client-safe blocking, and unaccepted intelligence not becoming truth. Provider reranking is not enabled by default; deterministic reranking remains the baseline.
 
 ## Backend launch-loop smoke

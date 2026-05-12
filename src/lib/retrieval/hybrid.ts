@@ -188,6 +188,125 @@ async function retrieveDocumentChunks(
   });
 }
 
+function buildLexicalPatterns(query: string): string[] {
+  const tokens = tokenizeQuery(query).slice(0, 8);
+  if (tokens.length === 0) {
+    const trimmed = query.trim().toLowerCase().slice(0, 80);
+    return trimmed ? [`%${trimmed}%`] : [];
+  }
+  return tokens.map((token) => `%${token}%`);
+}
+
+function buildDocumentLexicalWhere(patternCount: number): string {
+  return Array.from({ length: patternCount }, (_, index) => {
+    const param = `$${index + 2}`;
+    return `(dc.lexical_content ILIKE ${param} OR COALESCE(dc.contextual_content, '') ILIKE ${param} OR dc.content ILIKE ${param})`;
+  }).join(" OR ");
+}
+
+async function retrieveDocumentLexicalChunks(
+  prisma: PrismaClient,
+  projectId: string,
+  query: string,
+  topK: number,
+  isClientContext: boolean,
+  docWeight: number
+): Promise<RetrievalCandidate[]> {
+  const patterns = buildLexicalPatterns(query);
+  if (patterns.length === 0) return [];
+
+  const visibilityFilter = isClientContext ? "AND d.visibility = 'shared_with_client'" : "";
+  const lexicalWhere = buildDocumentLexicalWhere(patterns.length);
+  const limitParam = patterns.length + 2;
+  const chunks = await prisma.$queryRawUnsafe<
+    Array<{
+      id: string;
+      section_id: string | null;
+      content: string;
+      contextual_content: string | null;
+      lexical_content: string;
+      page_number: number | null;
+      document_version_id: string;
+      metadata_json: unknown;
+      visibility: string;
+      doc_title: string;
+      anchor_id: string | null;
+    }>
+  >(
+    `
+    SELECT
+      dc.id,
+      dc.section_id,
+      dc.content,
+      dc.contextual_content,
+      dc.lexical_content,
+      dc.page_number,
+      dc.document_version_id,
+      dc.metadata_json,
+      d.visibility,
+      d.title AS doc_title,
+      ds.anchor_id
+    FROM document_chunks dc
+    JOIN document_versions dv ON dv.id = dc.document_version_id
+    JOIN documents d ON d.id = dv.document_id
+    LEFT JOIN document_sections ds
+      ON ds.id = dc.section_id
+     AND ds.parse_revision = dv.parse_revision
+    WHERE dc.project_id = $1
+      AND dv.status = 'ready'
+      AND dc.parse_revision = dv.parse_revision
+      AND (${lexicalWhere})
+      ${visibilityFilter}
+    ORDER BY dc.created_at DESC
+    LIMIT $${limitParam}
+  `,
+    projectId,
+    ...patterns,
+    topK * 3
+  );
+
+  return chunks
+    .map((chunk) => {
+      const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? "", chunk.content].join(" ");
+      const lex = lexicalScore(query, lexicalContent);
+      return {
+        id: chunk.id,
+        sourceType: "document_chunk" as const,
+        domain: isClientContext ? "client_safe_documents" as const : "document_chunks" as const,
+        content: chunk.content,
+        contextualContent: chunk.contextual_content ?? undefined,
+        label: chunk.doc_title,
+        documentSectionId: chunk.section_id ?? undefined,
+        documentChunkId: chunk.id,
+        anchorId: chunk.anchor_id ?? undefined,
+        pageNumber: chunk.page_number ?? undefined,
+        containerId: chunk.document_version_id,
+        sourcePrecedence: "source_evidence" as const,
+        evidenceRole: "source_evidence" as const,
+        openTarget: chunk.anchor_id
+          ? {
+              targetType: "document_section",
+              targetRef: {
+                documentVersionId: chunk.document_version_id,
+                anchorId: chunk.anchor_id,
+                ...(chunk.page_number ? { pageNumber: chunk.page_number } : {})
+              }
+            }
+          : undefined,
+        citationRef: { type: "document_chunk", id: chunk.id, label: chunk.doc_title },
+        vectorScore: 0,
+        lexicalScore: lex,
+        citationAvailabilityScore: chunk.anchor_id ? 1 : 0.65,
+        retrievalStage: "lexical" as const,
+        whySelected: `lexical document retrieval; lexical=${lex.toFixed(3)}`,
+        finalScore: weightedHybridScore({ lexicalScore: lex, vectorScore: 0 }) * docWeight,
+        isClientSafe: chunk.visibility === "shared_with_client",
+        isInternalOnly: chunk.visibility === "internal",
+      };
+    })
+    .filter((candidate) => (candidate.lexicalScore ?? 0) > 0);
+}
+
 // ---------------------------------------------------------------------------
 // Brain node retrieval (direct lookup, not embedding-based)
 // ---------------------------------------------------------------------------
@@ -665,6 +784,94 @@ async function retrieveMessages(
     .filter((candidate) => candidate.finalScore > 0.05);
 }
 
+function buildMessageLexicalWhere(patternCount: number): string {
+  return Array.from({ length: patternCount }, (_, index) => {
+    const param = `$${index + 2}`;
+    return `(cmc.lexical_content ILIKE ${param} OR COALESCE(cmc.contextual_content, '') ILIKE ${param} OR cmc.content ILIKE ${param} OR COALESCE(ct.subject, '') ILIKE ${param} OR cm.body_text ILIKE ${param})`;
+  }).join(" OR ");
+}
+
+async function retrieveMessageLexicalChunks(
+  prisma: PrismaClient,
+  projectId: string,
+  query: string,
+  topK: number,
+  commWeight: number
+): Promise<RetrievalCandidate[]> {
+  const patterns = buildLexicalPatterns(query);
+  if (patterns.length === 0) return [];
+
+  const lexicalWhere = buildMessageLexicalWhere(patterns.length);
+  const limitParam = patterns.length + 2;
+  const chunks = await prisma.$queryRawUnsafe<
+    Array<{
+      message_id: string;
+      thread_id: string;
+      content: string;
+      contextual_content: string | null;
+      lexical_content: string;
+      sender_label: string;
+      subject: string | null;
+    }>
+  >(
+    `
+    SELECT
+      cmc.message_id,
+      cmc.thread_id,
+      cmc.content,
+      cmc.contextual_content,
+      cmc.lexical_content,
+      cm.sender_label,
+      ct.subject
+    FROM communication_message_chunks cmc
+    JOIN communication_messages cm ON cm.id = cmc.message_id
+    JOIN communication_threads ct ON ct.id = cmc.thread_id
+    WHERE cmc.project_id = $1
+      AND cm.is_deleted_by_provider = false
+      AND (${lexicalWhere})
+    ORDER BY cmc.created_at DESC
+    LIMIT $${limitParam}
+  `,
+    projectId,
+    ...patterns,
+    topK * 3
+  );
+
+  return chunks
+    .map((chunk) => {
+      const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? "", chunk.content, chunk.subject ?? ""].join(" ");
+      const lex = lexicalScore(query, lexicalContent);
+      return {
+        id: chunk.message_id,
+        sourceType: "communication_message" as const,
+        domain: "communication_message_chunks" as const,
+        content: chunk.content,
+        contextualContent: chunk.contextual_content ?? undefined,
+        label: `${chunk.sender_label} (${chunk.subject ?? "thread"})`,
+        containerId: chunk.thread_id,
+        messageId: chunk.message_id,
+        threadId: chunk.thread_id,
+        sourcePrecedence: "communication_evidence" as const,
+        evidenceRole: "source_evidence" as const,
+        openTarget: {
+          targetType: "message",
+          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id },
+        },
+        citationRef: { type: "message", id: chunk.message_id, label: `${chunk.sender_label} (${chunk.subject ?? "thread"})` },
+        vectorScore: 0,
+        lexicalScore: lex,
+        recencyScore: 0.5,
+        citationAvailabilityScore: 1,
+        retrievalStage: "lexical" as const,
+        whySelected: `lexical message retrieval; lexical=${lex.toFixed(3)}`,
+        finalScore: weightedHybridScore({ lexicalScore: lex, vectorScore: 0 }) * commWeight,
+        isClientSafe: false,
+        isInternalOnly: true,
+      };
+    })
+    .filter((candidate) => (candidate.lexicalScore ?? 0) > 0);
+}
+
 async function ensureCommunicationChunksIndexed(
   prisma: PrismaClient,
   embedProvider: EmbeddingProvider,
@@ -1045,6 +1252,59 @@ function filterByPlanAndRole(
   return { candidates: filtered, droppedForbiddenDomainCount, droppedForClientSafetyCount };
 }
 
+function mergeCandidates(candidates: RetrievalCandidate[]): RetrievalCandidate[] {
+  const byKey = new Map<string, RetrievalCandidate>();
+  for (const candidate of candidates) {
+    const key = [
+      candidate.sourceType,
+      candidate.documentChunkId ??
+        candidate.documentSectionId ??
+        candidate.messageId ??
+        candidate.brainNodeId ??
+        candidate.changeProposalId ??
+        candidate.decisionRecordId ??
+        candidate.dashboardSnapshotId ??
+        candidate.artifactVersionId ??
+        candidate.id,
+    ].join(":");
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, { ...candidate });
+      continue;
+    }
+
+    byKey.set(key, {
+      ...existing,
+      ...candidate,
+      contextualContent: existing.contextualContent ?? candidate.contextualContent,
+      vectorScore: Math.max(existing.vectorScore ?? 0, candidate.vectorScore ?? 0),
+      lexicalScore: Math.max(existing.lexicalScore ?? 0, candidate.lexicalScore ?? 0),
+      graphScore: Math.max(existing.graphScore ?? 0, candidate.graphScore ?? 0),
+      recencyScore: Math.max(existing.recencyScore ?? 0, candidate.recencyScore ?? 0),
+      citationAvailabilityScore: Math.max(existing.citationAvailabilityScore ?? 0, candidate.citationAvailabilityScore ?? 0),
+      finalScore: Math.max(existing.finalScore, candidate.finalScore),
+      retrievalStage:
+        existing.retrievalStage === "dense" && candidate.retrievalStage === "lexical"
+          ? "dense"
+          : existing.finalScore >= candidate.finalScore
+            ? existing.retrievalStage
+            : candidate.retrievalStage,
+      whySelected:
+        existing.whySelected && candidate.whySelected && existing.whySelected !== candidate.whySelected
+          ? `${existing.whySelected}; ${candidate.whySelected}`
+          : (existing.whySelected ?? candidate.whySelected),
+      linkedSectionIds: Array.from(new Set([...(existing.linkedSectionIds ?? []), ...(candidate.linkedSectionIds ?? [])])),
+      linkedMessageIds: Array.from(new Set([...(existing.linkedMessageIds ?? []), ...(candidate.linkedMessageIds ?? [])])),
+      linkedChangeProposalIds: Array.from(
+        new Set([...(existing.linkedChangeProposalIds ?? []), ...(candidate.linkedChangeProposalIds ?? [])])
+      ),
+      decisionRecordIds: Array.from(new Set([...(existing.decisionRecordIds ?? []), ...(candidate.decisionRecordIds ?? [])])),
+    });
+  }
+
+  return Array.from(byKey.values());
+}
+
 // ---------------------------------------------------------------------------
 // Detailed hybrid retrieval entry point used by Socrates telemetry.
 // ---------------------------------------------------------------------------
@@ -1152,6 +1412,17 @@ export async function hybridRetrieveDetailed(
         input.docWeight
       )
     );
+    addTask(
+      ["document_sections", "document_chunks", "client_safe_documents"],
+      retrieveDocumentLexicalChunks(
+        prisma,
+        input.projectId,
+        input.query,
+        input.topK,
+        input.isClientContext,
+        input.docWeight
+      )
+    );
   }
 
   if (!input.plan && input.domains.includeBrainNodes) {
@@ -1222,6 +1493,16 @@ export async function hybridRetrieveDetailed(
         input.commWeight
       )
     );
+    addTask(
+      ["communication_messages", "communication_message_chunks", "communication_threads"],
+      retrieveMessageLexicalChunks(
+        prisma,
+        input.projectId,
+        input.query,
+        input.topK,
+        input.commWeight
+      )
+    );
   }
 
   const results = await Promise.allSettled(retrievalTasks.map((entry) => entry.task));
@@ -1250,7 +1531,8 @@ export async function hybridRetrieveDetailed(
     }
   }
 
-  const passingScore = candidates.filter((candidate) => candidate.finalScore >= input.minScore);
+  const mergedCandidates = mergeCandidates(candidates);
+  const passingScore = mergedCandidates.filter((candidate) => candidate.finalScore >= input.minScore);
   const filtered = filterByPlanAndRole(passingScore, input.plan, input.isClientContext);
   const finalCandidates = filtered.candidates.slice(0, input.plan?.initialCandidateLimit ?? filtered.candidates.length);
   return {
@@ -1263,7 +1545,7 @@ export async function hybridRetrieveDetailed(
       graphCandidateCount,
       graphTraversalCandidateCount: candidates.filter((candidate) => candidate.retrievalStage === "graph" || candidate.isGraphNeighbor || candidate.brainEdgeId).length,
       linkedEvidenceCandidateCount,
-      mergedCandidateCount: finalCandidates.length,
+      mergedCandidateCount: mergedCandidates.length,
       droppedForbiddenDomainCount: filtered.droppedForbiddenDomainCount,
       droppedForClientSafetyCount: filtered.droppedForClientSafetyCount,
       retrievalBranchFailureCount,

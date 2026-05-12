@@ -102,18 +102,18 @@ Doc-viewer questions with a selected `document_section` directly load the select
 
 Part 2 is implemented on top of the Part 1 planner. The runtime Socrates path is:
 
-question -> deterministic intent/page routing -> Product Brain/graph/link traversal -> plan-approved dense + lexical retrieval -> deterministic or optional provider rerank -> evidence-card compression -> token budget -> cache-friendly prompt -> answer generation -> citation/open-target validation.
+question -> deterministic intent/page routing -> Product Brain/graph/link traversal -> plan-approved dense + independent lexical retrieval -> deterministic or optional provider rerank -> evidence-card compression -> token budget -> cache-friendly prompt -> answer generation -> citation/open-target validation.
 
 Hybrid retrieval uses:
 - dense pgvector retrieval over contextual `document_chunks` and `communication_message_chunks`
-- lexical fallback scoring over contextual/lexical content, exact terms, headings, titles, senders, subjects, and anchors
+- independent lexical retrieval over contextual/lexical content, exact terms, headings, titles, senders, subjects, anchors, and message bodies, so exact-term recall does not depend on vector recall
 - structured traversal through Product Brain refs, Brain Graph neighbors, section links, accepted changes, decisions, messages, and dashboard snapshots
 
 Reranking:
 - defaults to `RERANK_PROVIDER=none`, a deterministic scorer using vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, and source-diversity signals
 - optionally supports `RERANK_PROVIDER=cohere` when `COHERE_API_KEY` is set
 - optionally supports `RERANK_PROVIDER=llm` for hard/ambiguous eligible intents only, using compact candidate cards and fail-open fallback when configured
-- never sends client-internal evidence to external or LLM rerankers
+- never sends client-internal or not-explicitly-client-safe evidence to external or LLM rerankers in client context
 
 The evidence pack compressor sends compact evidence cards, not raw database objects, whole Product Brain JSON, whole PRDs, whole threads, or all chunks/messages. Citation and open-target validation is restricted to the final evidence pack.
 

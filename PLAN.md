@@ -2,7 +2,7 @@
 
 ## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
 
-Part 2 is complete for backend runtime scope: Product Brain remains the semantic spine, retrieval is plan-guided, hybrid retrieval records dense/lexical/graph/link metadata, deterministic rerank remains the default, optional provider reranking is gated by env, final evidence is compressed into token-budgeted cards, and prompt construction uses a stable static prefix before variable context/evidence/query.
+Part 2 is complete for backend runtime scope: Product Brain remains the semantic spine, retrieval is plan-guided, hybrid retrieval runs independent dense/vector, lexical, graph, and linked-evidence branches, deterministic rerank remains the default, optional provider reranking is gated by env, final evidence is compressed into token-budgeted cards, and prompt construction uses a stable static prefix before variable context/evidence/query.
 
 Future work remains provider calibration, deeper answer synthesis improvements, and production tuning against live DB/provider telemetry.
 
@@ -10,7 +10,7 @@ Future work remains provider calibration, deeper answer synthesis improvements, 
 
 Part 1 is implemented as a backend retrieval foundation. Socrates now plans retrieval deterministically, uses accepted Product Brain / Brain Graph as the semantic spine for current-truth questions, directly loads selected doc-viewer sections plus nearby sections before vector chunks, expands selected graph/doc context through linked evidence, preserves source-first provenance routing, uses dashboard snapshots first for dashboard questions, and hard-filters client-view retrieval with client-safe projections before reranking. Required retrieval branch failures are surfaced in telemetry instead of silently degrading to a false-normal evidence pack.
 
-Part 2 context compression / advanced learned reranking remains future work.
+Future work is Part 3-level provider calibration, deeper answer synthesis improvements, and live production tuning against DB/provider telemetry.
 
 ## Database handoff requirements for Day 6 launch loop
 
