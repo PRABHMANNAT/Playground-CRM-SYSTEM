@@ -5,7 +5,7 @@ export const evidenceRefSchema = z.object({
   documentVersionId: z.string().optional(),
   sectionId: z.string().optional(),
   excerpt: z.string()
-});
+}).strict();
 
 export const sourcePackageSchema = z.object({
   projectSummary: z.string(),
@@ -18,7 +18,7 @@ export const sourcePackageSchema = z.object({
   risks: z.array(z.string()),
   sourceConfidence: z.number().min(0).max(1),
   evidenceRefs: z.array(evidenceRefSchema)
-});
+}).strict();
 
 export const clarifiedBriefSchema = z.object({
   summary: z.string(),
@@ -31,7 +31,7 @@ export const clarifiedBriefSchema = z.object({
   assumptions: z.array(z.string()),
   risks: z.array(z.string()),
   evidenceRefs: z.array(evidenceRefSchema)
-});
+}).strict();
 
 export const brainGraphNodeSchema = z.object({
   nodeKey: z.string(),
@@ -41,13 +41,13 @@ export const brainGraphNodeSchema = z.object({
   status: z.enum(["active", "unresolved", "changed", "deprecated"]),
   priority: z.enum(["high", "medium", "low"]).optional(),
   linkedSectionIds: z.array(z.string()).default([])
-});
+}).strict();
 
 export const brainGraphEdgeSchema = z.object({
   fromNodeKey: z.string(),
   toNodeKey: z.string(),
   edgeType: z.enum(["depends_on", "relates_to", "changed_by", "supported_by", "references"])
-});
+}).strict();
 
 export const brainGraphSchema = z.object({
   nodes: z.array(brainGraphNodeSchema),
@@ -55,7 +55,7 @@ export const brainGraphSchema = z.object({
   criticalPaths: z.array(z.string()),
   riskyAreas: z.array(z.string()),
   unresolvedAreas: z.array(z.string())
-});
+}).strict();
 
 export const productBrainSchema = z.object({
   whatTheProductIs: z.string(),
@@ -70,14 +70,14 @@ export const productBrainSchema = z.object({
       decisionId: z.string(),
       title: z.string(),
       statement: z.string()
-    })
+    }).strict()
   ),
   recentAcceptedChanges: z.array(
     z.object({
       proposalId: z.string(),
       title: z.string(),
       summary: z.string()
-    })
+    }).strict()
   ),
   evidenceRefs: z.array(evidenceRefSchema)
-});
+}).strict();

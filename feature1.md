@@ -219,13 +219,14 @@ Implemented in `src/modules/brain/service.ts` as `generateSourcePackage`.
 
 Inputs:
 
-- all `document_versions` in `status=ready`
-- only the sections matching each version’s current `parse_revision`
+- each logical document’s `current_version_id` when that version is `ready` or `partial`
+- only the sections matching the selected current version’s current `parse_revision`
+- historical ready versions that are no longer the document current version are excluded from Source Package generation
 - accepted communication evidence remains separate and immutable; it is not merged into source documents
 
 Behavior:
 
-- computes a deterministic source-state signature from ready versions
+- computes a deterministic source-state signature from current parsed document versions
 - starts a tracked job run using that signature
 - builds a fallback doc-grounded structure from sections:
   - `projectSummary`
@@ -240,6 +241,7 @@ Behavior:
   - `evidenceRefs`
 - asks the generation provider to return schema-valid JSON
 - if AI output fails or is missing, the fallback is used
+- Source Package, Clarified Brief, Brain Graph, and Product Brain payloads are strict Zod schemas; unknown model fields fail validation instead of being silently stripped
 - creates a new accepted `source_package` artifact only if the input signature changed
 - queues Clarified Brief generation
 

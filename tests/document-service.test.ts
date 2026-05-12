@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { DocumentService } from "../src/modules/documents/service.js";
 
@@ -869,6 +870,224 @@ describe("DocumentService", () => {
         eventType: "open_document",
         projectId: "project-1"
       })
+    );
+  });
+
+  it("rejects an explicit unviewable version instead of silently falling back", async () => {
+    const prisma = {
+      document: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          title: "Core PRD",
+          kind: "prd",
+          visibility: "internal",
+          currentVersionId: "ver-ready",
+          projectId: "project-1",
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-01-01T00:00:00.000Z")
+        })
+      },
+      documentVersion: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-processing",
+          status: "processing",
+          parseRevision: 3,
+          parseConfidence: null,
+          sourceLabel: "Fresh upload",
+          createdAt: new Date("2026-01-03T00:00:00.000Z"),
+          processedAt: null
+        }),
+        findFirst: vi.fn()
+      }
+    } as any;
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      { enqueue: vi.fn() } as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.getViewerPayload("project-1", "doc-1", "user-1", { versionId: "ver-processing" })
+    ).rejects.toMatchObject({
+      code: "document_version_not_viewable",
+      statusCode: 409
+    });
+    expect(prisma.documentVersion.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("embeds contextual chunk content while keeping raw chunk content intact", async () => {
+    const embedText = vi.fn().mockResolvedValue(Array.from({ length: 1536 }, () => 0.1));
+    const executeRaw = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-1",
+          projectId: "project-1",
+          parseRevision: 2
+        }),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "ver-1",
+            checksumSha256: "checksum-1",
+            parseRevision: 2,
+            processedAt: new Date("2026-01-01T00:00:00.000Z")
+          }
+        ]),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      document: {
+        findMany: vi.fn().mockResolvedValue([{ id: "doc-1", currentVersionId: "ver-1" }])
+      },
+      documentChunk: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "chunk-1",
+            content: "Raw viewer-safe requirement text.",
+            contextualContent: "Core PRD > Billing\nRaw viewer-safe requirement text."
+          }
+        ])
+      },
+      socratesSuggestion: {
+        deleteMany: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: executeRaw
+    } as any;
+    const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) };
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      jobs as any,
+      { embedText } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await service.embedDocumentChunks("ver-1", 2);
+
+    expect(embedText).toHaveBeenCalledWith("Core PRD > Billing\nRaw viewer-safe requirement text.");
+    expect(executeRaw).toHaveBeenCalledWith(
+      "UPDATE document_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
+      expect.stringContaining("[0.1"),
+      "chunk-1"
+    );
+    expect(jobs.enqueue).toHaveBeenCalledWith("generate_source_package", { projectId: "project-1" }, expect.any(String));
+  });
+
+  it("queues source package generation using only current parsed document versions", async () => {
+    const processedAt = new Date("2026-01-04T00:00:00.000Z");
+    const embedText = vi.fn().mockResolvedValue(Array.from({ length: 1536 }, () => 0.2));
+    const prisma = {
+      document: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: "doc-1", title: "Core PRD", kind: "prd", currentVersionId: "ver-current" },
+          { id: "doc-2", title: "Support SRS", kind: "srs", currentVersionId: "ver-partial" }
+        ])
+      },
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-current",
+          projectId: "project-1",
+          parseRevision: 2
+        }),
+        findMany: vi.fn(async (args?: any) => {
+          if (args?.where?.id?.in) {
+            return [
+              {
+                id: "ver-current",
+                checksumSha256: "current-checksum",
+                parseRevision: 2,
+                processedAt,
+                status: "ready",
+                createdAt: processedAt
+              },
+              {
+                id: "ver-partial",
+                checksumSha256: "partial-checksum",
+                parseRevision: 1,
+                processedAt,
+                status: "partial",
+                createdAt: processedAt
+              }
+            ];
+          }
+          return [
+            {
+              id: "ver-old",
+              checksumSha256: "old-checksum",
+              parseRevision: 1,
+              processedAt: new Date("2026-01-01T00:00:00.000Z")
+            },
+            {
+              id: "ver-current",
+              checksumSha256: "current-checksum",
+              parseRevision: 2,
+              processedAt
+            }
+          ];
+        }),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      documentChunk: {
+        findMany: vi.fn().mockResolvedValue([{ id: "chunk-1", content: "Raw text", contextualContent: "Context\nRaw text" }])
+      },
+      socratesSuggestion: {
+        deleteMany: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(undefined)
+    } as any;
+    const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const expectedHash = createHash("sha256")
+      .update(
+        JSON.stringify([
+          {
+            id: "ver-current",
+            checksumSha256: "current-checksum",
+            parseRevision: 2,
+            processedAt: processedAt.toISOString()
+          },
+          {
+            id: "ver-partial",
+            checksumSha256: "partial-checksum",
+            parseRevision: 1,
+            processedAt: processedAt.toISOString()
+          }
+        ])
+      )
+      .digest("hex")
+      .slice(0, 16);
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      jobs as any,
+      { embedText } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await service.embedDocumentChunks("ver-current", 2);
+
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      "generate_source_package",
+      { projectId: "project-1" },
+      `source-package:project-1:${expectedHash}`
     );
   });
 

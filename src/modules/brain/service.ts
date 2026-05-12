@@ -236,14 +236,10 @@ export class BrainService {
   }
 
   async generateSourcePackage(projectId: string, actorUserId?: string | null) {
-    const readyVersions = await this.prisma.documentVersion.findMany({
-      where: { projectId, status: "ready" },
-      include: { document: true },
-      orderBy: { createdAt: "asc" }
-    });
+    const sourceVersions = await this.getCurrentSourceDocumentVersions(projectId);
 
     const signature = this.computeHash(
-      readyVersions.map((version) => ({
+      sourceVersions.map((version) => ({
         id: version.id,
         checksumSha256: version.checksumSha256,
         parseRevision: version.parseRevision,
@@ -254,19 +250,19 @@ export class BrainService {
     await this.startJob(JobNames.generateSourcePackage, jobKey, { projectId });
 
     try {
-      if (readyVersions.length === 0) {
-        throw new AppError(400, "No ready documents found", "no_ready_documents");
+      if (sourceVersions.length === 0) {
+        throw new AppError(400, "No current parsed documents found", "no_current_parsed_documents");
       }
 
       const sections = await this.getCurrentSectionsForVersions(
-        readyVersions.map((version) => ({
+        sourceVersions.map((version) => ({
           documentVersionId: version.id,
           parseRevision: version.parseRevision
         }))
       );
 
       const fallback = this.buildSourcePackageFallback(
-        readyVersions.map((version) => ({
+        sourceVersions.map((version) => ({
           document: { id: version.document.id, title: version.document.title, kind: version.document.kind },
           id: version.id,
           sections: sections.filter((section) => section.documentVersionId === version.id)
@@ -949,17 +945,64 @@ export class BrainService {
   }
 
   private async buildSourcePackageSignature(projectId: string) {
-    const readyVersions = await this.prisma.documentVersion.findMany({
-      where: { projectId, status: "ready" },
+    const sourceVersions = await this.getCurrentSourceDocumentVersions(projectId);
+    return this.computeHash(
+      sourceVersions.map((version) => ({
+        id: version.id,
+        checksumSha256: version.checksumSha256,
+        parseRevision: version.parseRevision,
+        processedAt: version.processedAt?.toISOString() ?? null
+      }))
+    );
+  }
+
+  private async getCurrentSourceDocumentVersions(projectId: string) {
+    const documents = await this.prisma.document.findMany({
+      where: {
+        projectId,
+        currentVersionId: { not: null }
+      },
       select: {
         id: true,
-        checksumSha256: true,
-        parseRevision: true,
-        processedAt: true
+        title: true,
+        kind: true,
+        currentVersionId: true
       },
       orderBy: { createdAt: "asc" }
     });
-    return this.computeHash(readyVersions);
+
+    const currentVersionIds = unique(documents.map((document) => document.currentVersionId ?? ""));
+    if (currentVersionIds.length === 0) {
+      return [];
+    }
+
+    const versions = await this.prisma.documentVersion.findMany({
+      where: {
+        projectId,
+        id: { in: currentVersionIds },
+        status: { in: ["ready", "partial"] }
+      },
+      orderBy: { createdAt: "asc" }
+    });
+    const versionById = new Map(versions.map((version) => [version.id, version]));
+
+    return documents.flatMap((document) => {
+      const version = document.currentVersionId ? versionById.get(document.currentVersionId) : null;
+      if (!version) {
+        return [];
+      }
+
+      return [
+        {
+          ...version,
+          document: {
+            id: document.id,
+            title: document.title,
+            kind: document.kind
+          }
+        }
+      ];
+    });
   }
 
   private async buildProductBrainSignature(

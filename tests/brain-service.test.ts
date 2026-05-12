@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { BrainService } from "../src/modules/brain/service.js";
+import {
+  brainGraphSchema,
+  clarifiedBriefSchema,
+  productBrainSchema,
+  sourcePackageSchema
+} from "../src/modules/brain/schemas.js";
 
 describe("BrainService", () => {
   it("returns unresolved areas and accepted decisions in the current brain read model", async () => {
@@ -184,6 +190,220 @@ describe("BrainService", () => {
         }
       }
     });
+  });
+
+  it("generates source packages from current parsed document versions only", async () => {
+    const now = new Date("2026-01-05T00:00:00.000Z");
+    const oldVersion = {
+      id: "ver-old",
+      documentId: "doc-1",
+      projectId: "project-1",
+      checksumSha256: "old-checksum",
+      parseRevision: 1,
+      processedAt: new Date("2026-01-01T00:00:00.000Z"),
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      status: "ready",
+      document: { id: "doc-1", title: "Core PRD", kind: "prd" }
+    };
+    const currentVersion = {
+      id: "ver-current",
+      documentId: "doc-1",
+      projectId: "project-1",
+      checksumSha256: "current-checksum",
+      parseRevision: 2,
+      processedAt: now,
+      createdAt: now,
+      status: "ready",
+      document: { id: "doc-1", title: "Core PRD", kind: "prd" }
+    };
+    const partialVersion = {
+      id: "ver-partial-current",
+      documentId: "doc-2",
+      projectId: "project-1",
+      checksumSha256: "partial-checksum",
+      parseRevision: 1,
+      processedAt: now,
+      createdAt: now,
+      status: "partial",
+      document: { id: "doc-2", title: "Support SRS", kind: "srs" }
+    };
+
+    const artifactCreate = vi.fn().mockResolvedValue({
+      id: "source-new",
+      artifactType: "source_package",
+      versionNumber: 1,
+      payloadJson: {},
+      sourceRefsJson: [],
+      acceptedAt: now,
+      createdAt: now,
+      changeSummary: "signature",
+      status: "accepted"
+    });
+    const prisma = {
+      document: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: "doc-1", title: "Core PRD", kind: "prd", currentVersionId: "ver-current" },
+          { id: "doc-2", title: "Support SRS", kind: "srs", currentVersionId: "ver-partial-current" },
+          { id: "doc-3", title: "Failed Draft", kind: "prd", currentVersionId: "ver-failed" }
+        ])
+      },
+      documentVersion: {
+        findMany: vi.fn(async (args?: any) => {
+          if (args?.where?.id?.in) {
+            return [currentVersion, partialVersion];
+          }
+          return [oldVersion, currentVersion];
+        })
+      },
+      documentSection: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "sec-old",
+            documentVersionId: "ver-old",
+            parseRevision: 1,
+            anchorText: "Old billing",
+            normalizedText: "Old stale billing section must not feed current source package."
+          },
+          {
+            id: "sec-current",
+            documentVersionId: "ver-current",
+            parseRevision: 2,
+            anchorText: "Current billing",
+            normalizedText: "Current billing section should feed the source package."
+          },
+          {
+            id: "sec-partial",
+            documentVersionId: "ver-partial-current",
+            parseRevision: 1,
+            anchorText: "Partial dispatch",
+            normalizedText: "Partial current parsed section should feed the source package."
+          }
+        ])
+      },
+      artifactVersion: {
+        findFirst: vi.fn()
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      socratesSuggestion: {
+        deleteMany: vi.fn().mockResolvedValue(undefined)
+      },
+      $transaction: vi.fn(async (callback) =>
+        callback({
+          artifactVersion: {
+            findFirst: vi.fn().mockResolvedValue(null),
+            updateMany: vi.fn().mockResolvedValue(undefined),
+            create: artifactCreate
+          },
+          socratesSuggestion: {
+            deleteMany: vi.fn().mockResolvedValue(undefined)
+          }
+        })
+      )
+    } as any;
+    const generateObject = vi.fn(async ({ fallback }: { fallback: () => unknown }) => fallback());
+
+    const service = new BrainService(
+      prisma,
+      { generateObject } as any,
+      { enqueue: vi.fn() } as any,
+      { ensureProjectAccess: vi.fn(), ensureProjectManager: vi.fn() } as any,
+      { record: vi.fn() } as any
+    );
+
+    await service.generateSourcePackage("project-1", "manager-1");
+
+    const prompt = (generateObject.mock.calls[0]?.[0] as unknown as { prompt: string }).prompt;
+    expect(prompt).toContain("Current billing section should feed the source package");
+    expect(prompt).toContain("Partial current parsed section should feed the source package");
+    expect(prompt).not.toContain("Old stale billing section");
+    expect(artifactCreate.mock.calls[0][0].data.sourceRefsJson).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ documentVersionId: "ver-current", sectionId: "sec-current" }),
+        expect.objectContaining({ documentVersionId: "ver-partial-current", sectionId: "sec-partial" })
+      ])
+    );
+  });
+
+  it("rejects unknown fields in Product Brain artifact schemas", () => {
+    expect(() =>
+      sourcePackageSchema.parse({
+        projectSummary: "Summary",
+        actors: [],
+        features: [],
+        constraints: [],
+        integrations: [],
+        contradictions: [],
+        unknowns: [],
+        risks: [],
+        sourceConfidence: 0.5,
+        evidenceRefs: [],
+        hallucinatedField: "must fail"
+      })
+    ).toThrow();
+
+    expect(() =>
+      clarifiedBriefSchema.parse({
+        summary: "Summary",
+        targetUsers: [],
+        flows: [],
+        scope: [],
+        constraints: [],
+        integrations: [],
+        unresolvedDecisions: [],
+        assumptions: [],
+        risks: [],
+        evidenceRefs: [],
+        hallucinatedField: "must fail"
+      })
+    ).toThrow();
+
+    expect(() =>
+      brainGraphSchema.parse({
+        nodes: [
+          {
+            nodeKey: "module-1",
+            nodeType: "module",
+            title: "Module",
+            summary: "Module summary",
+            status: "active",
+            linkedSectionIds: [],
+            hallucinatedField: "must fail"
+          }
+        ],
+        edges: [
+          {
+            fromNodeKey: "module-1",
+            toNodeKey: "module-1",
+            edgeType: "relates_to",
+            hallucinatedField: "must fail"
+          }
+        ],
+        criticalPaths: [],
+        riskyAreas: [],
+        unresolvedAreas: []
+      })
+    ).toThrow();
+
+    expect(() =>
+      productBrainSchema.parse({
+        whatTheProductIs: "Product",
+        whoItIsFor: [],
+        mainFlows: [],
+        modules: [],
+        constraints: [],
+        integrations: [],
+        unresolvedAreas: [],
+        acceptedDecisions: [],
+        recentAcceptedChanges: [],
+        evidenceRefs: [],
+        hallucinatedField: "must fail"
+      })
+    ).toThrow();
   });
 
   it("returns a client-safe current brain projection", async () => {

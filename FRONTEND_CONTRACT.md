@@ -949,7 +949,7 @@ Upload form fields:
 After upload succeeds, the following are immediately or eventually refreshed:
 - Document list (refetch after upload + polling)
 - Dashboard: dashboard freshness reflects doc processing state (backend tracks `documents.readinessState`)
-- Brain: rebuild brain CTA allows manager to trigger new brain version from `ready` docs
+- Brain: rebuild brain CTA allows manager to trigger new brain version from each document’s current `ready|partial` parsed version; historical ready versions are still inspectable but are not current source inputs
 - Viewer: not opened during upload; CTA only activates after `ready|partial`
 
 ### Upload multipart field names

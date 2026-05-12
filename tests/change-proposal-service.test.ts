@@ -3,6 +3,39 @@ import { AppError } from "../src/app/errors.js";
 import { ChangeProposalService } from "../src/modules/changes/service.js";
 
 describe("ChangeProposalService", () => {
+  it("blocks non-manager users before accepting authoritative truth changes", async () => {
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn()
+      },
+      specChangeProposal: {
+        findFirstOrThrow: vi.fn()
+      }
+    } as any;
+    const projectService = {
+      ensureProjectManager: vi.fn().mockRejectedValue(new AppError(403, "Manager required", "manager_access_required")),
+      ensureProjectAccess: vi.fn()
+    };
+    const brainService = {
+      generateProductBrain: vi.fn()
+    };
+
+    const service = new ChangeProposalService(
+      prisma,
+      { enqueue: vi.fn() } as any,
+      projectService as any,
+      brainService as any,
+      { record: vi.fn() } as any
+    );
+
+    await expect(service.accept("project-1", "proposal-1", "dev-1")).rejects.toMatchObject({
+      code: "manager_access_required",
+      statusCode: 403
+    });
+    expect(prisma.specChangeProposal.findFirstOrThrow).not.toHaveBeenCalled();
+    expect(brainService.generateProductBrain).not.toHaveBeenCalled();
+  });
+
   it("rejects proposal creation when linked targets do not belong to the project", async () => {
     const prisma = {
       project: {
@@ -393,5 +426,54 @@ describe("ChangeProposalService", () => {
       statusCode: 422
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not generate a Product Brain version when rejecting a proposal", async () => {
+    const tx = {
+      liveDocSectionDraft: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      }
+    };
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      specChangeProposal: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "proposal-1",
+          projectId: "project-1",
+          status: "needs_review"
+        }),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      liveDocSectionDraft: tx.liveDocSectionDraft,
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+    const brainService = {
+      generateBrainGraph: vi.fn(),
+      generateProductBrain: vi.fn()
+    };
+
+    const service = new ChangeProposalService(
+      prisma,
+      { enqueue: vi.fn().mockResolvedValue(undefined) } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      brainService as any,
+      { record: vi.fn() } as any
+    );
+
+    await service.reject("project-1", "proposal-1", "manager-1");
+
+    expect(prisma.specChangeProposal.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "proposal-1" },
+        data: { status: "rejected" }
+      })
+    );
+    expect(brainService.generateBrainGraph).not.toHaveBeenCalled();
+    expect(brainService.generateProductBrain).not.toHaveBeenCalled();
   });
 });

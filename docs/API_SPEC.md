@@ -631,11 +631,13 @@ Reparse/reindex a document version.
 Trigger full current-truth rebuild.
 
 ### What rebuild means
-- regenerate Source Package if needed
+- regenerate Source Package if needed, using only each document’s current `ready|partial` version and that version’s current `parseRevision`
 - regenerate Clarified Brief if needed
 - regenerate / recompute graph projection
 - rebuild current Product Brain artifact
 - do **not** mutate original documents/messages
+
+Product Brain artifact payloads are strict backend schemas. Unknown model-generated fields in Source Package, Clarified Brief, Brain Graph, or Product Brain payloads are rejected before persistence.
 
 ### Response
 Return queued/accepted status plus current latest artifact refs.

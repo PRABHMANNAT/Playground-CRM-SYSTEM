@@ -1424,10 +1424,29 @@ export class DocumentService {
   }
 
   private async buildSourcePackageSignature(projectId: string) {
-    const readyVersions = await this.prisma.documentVersion.findMany({
+    const documents = await this.prisma.document.findMany({
       where: {
         projectId,
-        status: "ready"
+        currentVersionId: { not: null }
+      },
+      select: {
+        id: true,
+        currentVersionId: true
+      },
+      orderBy: {
+        createdAt: "asc"
+      }
+    });
+    const currentVersionIds = uniqueStrings(documents.map((document) => document.currentVersionId));
+    if (currentVersionIds.length === 0) {
+      return createHash("sha256").update(JSON.stringify([])).digest("hex").slice(0, 16);
+    }
+
+    const currentVersions = await this.prisma.documentVersion.findMany({
+      where: {
+        projectId,
+        id: { in: currentVersionIds },
+        status: { in: ["ready", "partial"] }
       },
       select: {
         id: true,
@@ -1439,8 +1458,24 @@ export class DocumentService {
         createdAt: "asc"
       }
     });
+    const versionById = new Map(currentVersions.map((version) => [version.id, version]));
+    const signatureInput = documents.flatMap((document) => {
+      const version = document.currentVersionId ? versionById.get(document.currentVersionId) : null;
+      if (!version) {
+        return [];
+      }
 
-    return createHash("sha256").update(JSON.stringify(readyVersions)).digest("hex").slice(0, 16);
+      return [
+        {
+          id: version.id,
+          checksumSha256: version.checksumSha256,
+          parseRevision: version.parseRevision,
+          processedAt: version.processedAt?.toISOString() ?? null
+        }
+      ];
+    });
+
+    return createHash("sha256").update(JSON.stringify(signatureInput)).digest("hex").slice(0, 16);
   }
 
   private async recordQueuedJob(jobType: string, idempotencyKey: string, payload: unknown) {

@@ -248,7 +248,11 @@ model DocumentVersion {
 }
 ```
 
-**Immutability invariant**: `rawText` and `storageKey` are never mutated after upload. Source evidence is immutable.
+**Current implementation note**: the canonical Prisma model uses immutable `fileKey`, `checksumSha256`, `mimeType`, `fileSize`, `status`, and `parseRevision` fields on `DocumentVersion`; source bytes are stored through the storage driver and are not rewritten by parse/reprocess jobs.
+
+**Immutability invariant**: source file keys/checksums and uploaded bytes are never mutated after upload. Source evidence is immutable.
+
+**Current-source invariant**: Source Package generation reads only each logical document’s `currentVersionId` when that version is `ready` or `partial`. Historical ready versions remain inspectable but are excluded from current Product Brain source generation.
 
 ---
 
@@ -302,6 +306,8 @@ model DocumentChunk {
 ```
 
 **Vector column**: `embedding vector(1536)` — pgvector, OpenAI `text-embedding-3-small` / compatible 1536-dim model.
+
+**Current implementation note**: document sections/chunks are keyed by `documentVersionId + parseRevision`; chunks store raw `content`, `contextualContent`, and `lexicalContent`. Viewer/source surfaces render raw content, while embeddings and lexical retrieval use contextual/lexical content.
 
 ---
 
@@ -2094,7 +2100,7 @@ interface NormalizedAttachment {
 | `parse_document` | Document upload/reprocess | `document:parse:{documentVersionId}` |
 | `chunk_document` | After parse | `document:chunk:{documentVersionId}` |
 | `embed_document_chunks` | After chunking | `document:embed:{documentVersionId}` |
-| `generate_source_package` | After ready source docs | `brain:source-package:{projectId}` |
+| `generate_source_package` | After current `ready|partial` source docs | `source-package:{projectId}:{signature}` |
 | `generate_clarified_brief` | After source package | `brain:clarified-brief:{projectId}` |
 | `generate_brain_graph` | After clarified brief | `brain:graph:{projectId}` |
 | `generate_product_brain` | After brain graph | `brain:product:{projectId}` |

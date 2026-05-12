@@ -37,6 +37,8 @@ Orchestra must distinguish between:
 
 The original sources are immutable.
 The derived understanding evolves by version.
+Source Package generation reads the current parsed source state only: each logical document contributes its `current_version_id` when that version is `ready` or `partial`, and sections/chunks must match that version’s current parse revision. Historical ready versions remain inspectable provenance, not current source truth.
+Source Package, Clarified Brief, Brain Graph, and Product Brain payloads are strict schemas; unknown AI-generated fields are rejected rather than silently accepted.
 
 ---
 

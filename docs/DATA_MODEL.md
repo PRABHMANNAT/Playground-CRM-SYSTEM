@@ -267,6 +267,7 @@ Logical document records. One document may have many immutable versions.
 ### Notes
 - `documents` are logical containers.
 - `document_versions` hold immutable source file payloads.
+- `current_version_id` is the logical current source version pointer. Product Brain source-package generation only considers that current version when it is `ready` or `partial`; older ready versions remain inspectable but are not treated as current source truth.
 
 ---
 
@@ -307,6 +308,7 @@ Normalized viewer-friendly sections.
 - `id` UUID PK
 - `document_version_id` UUID FK → document_versions.id
 - `project_id` UUID FK → projects.id
+- `parse_revision` integer
 - `section_key` text
 - `heading_path` text[]
 - `page_number` integer nullable
@@ -322,8 +324,8 @@ Normalized viewer-friendly sections.
 - `created_at` timestamptz
 
 ### Constraints
-- unique `(document_version_id, anchor_id)`
-- unique `(document_version_id, section_key)`
+- unique `(document_version_id, parse_revision, anchor_id)`
+- unique `(document_version_id, parse_revision, section_key)`
 
 ### Notes
 - The Live Doc Viewer should render sections, not chunks.
@@ -340,9 +342,11 @@ Retrieval units used by Socrates and Brain generation.
 - `document_version_id` UUID FK → document_versions.id
 - `section_id` UUID nullable FK → document_sections.id
 - `project_id` UUID FK → projects.id
+- `parse_revision` integer
 - `chunk_index` integer
 - `content` text
 - `contextual_content` text nullable
+- `lexical_content` text
 - `embedding` vector nullable
 - `token_count` integer
 - `page_number` integer nullable
@@ -350,10 +354,11 @@ Retrieval units used by Socrates and Brain generation.
 - `created_at` timestamptz
 
 ### Constraints
-- unique `(document_version_id, chunk_index)`
+- unique `(document_version_id, parse_revision, chunk_index)`
 
 ### Notes
 - Store raw chunk text plus optional contextualized chunk text.
+- Viewer/source rendering uses raw section/chunk content; contextual and lexical content are retrieval/indexing inputs only.
 - Embedding column should use `vector(1536)` if using `text-embedding-3-small`.
 - If embeddings are abstracted later, store provider/model metadata in `metadata_json`.
 
@@ -411,6 +416,7 @@ Generic versioned artifact store for major derived states.
 ### Notes
 - `source_package`, `clarified_brief`, and `product_brain` should all be modeled as immutable artifact versions.
 - `brain_graph` should also be versioned as an artifact even if graph nodes/edges are normalized separately.
+- Runtime payload validation for Source Package, Clarified Brief, Brain Graph, and Product Brain is strict; unknown AI-generated fields are rejected before `payload_json` persistence.
 
 ---
 
