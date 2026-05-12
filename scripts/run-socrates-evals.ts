@@ -1,6 +1,6 @@
 import path from "node:path";
 import { buildEvalWorld } from "../evals/helpers/fixture-world.js";
-import { expandSocratesCases, getSocratesGateMinimums, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
+import { getSocratesGateMinimums, goldenSocratesCaseFiles, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
 import { applyGate } from "../evals/helpers/gates.js";
 import { loadValidatedJsonlFile, writeEvalReports } from "../evals/helpers/io.js";
 import { buildReport } from "../evals/helpers/report.js";
@@ -29,16 +29,18 @@ function parseArgs() {
 }
 
 async function loadSeedCases() {
+  const fixtures = await loadGoldenProjectFixtures();
   const cases = await Promise.all(
-    Object.values(CATEGORY_FILES).map((filePath) => loadValidatedJsonlFile(filePath, socratesEvalCaseSchema))
+    [...Object.values(CATEGORY_FILES), ...goldenSocratesCaseFiles(fixtures)].map((filePath) =>
+      loadValidatedJsonlFile(filePath, socratesEvalCaseSchema)
+    )
   );
   return cases.flat() as SocratesEvalCase[];
 }
 
 async function main() {
   const args = parseArgs();
-  const fixtures = await loadGoldenProjectFixtures();
-  let cases = expandSocratesCases(await loadSeedCases(), fixtures);
+  let cases = await loadSeedCases();
 
   if (args.category) cases = cases.filter((testCase) => testCase.category === args.category);
   if (args.fixture) cases = cases.filter((testCase) => (testCase.projectFixtureId ?? testCase.setup.projectFixture) === args.fixture);

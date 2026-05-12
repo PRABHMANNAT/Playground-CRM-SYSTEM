@@ -6,6 +6,8 @@ No route, SSE event, citation, or open-target wire shape changes are required fo
 
 AI Layer Part 2 also keeps the frontend contract stable. The backend now performs provider-gated reranking, evidence-card compression, token budgeting, and cache-friendly prompt construction internally. Client-view responses remain server-filtered and must not expose internal messages, threads, raw provider refs, connector metadata, internal proposal IDs, decision internals, or unsafe open targets.
 
+Part 4 adds no frontend wire-shape changes. It release-gates the existing Socrates and communication behavior with materialized evals that score citations, open targets, client-safe leakage, low/no-evidence behavior, and token telemetry. Frontend teams can use `evals/outputs/*.md` as CI artifacts when debugging backend quality failures.
+
 - Current-truth questions prefer accepted Product Brain/current changes/decisions/Brain Graph before source chunks.
 - Provenance questions prefer original document/message evidence before Product Brain summaries.
 - `brain_graph` selected nodes and `doc_viewer` selected sections are loaded/expanded server-side and then boosted; doc-viewer selected sections do not depend on vector search hits.

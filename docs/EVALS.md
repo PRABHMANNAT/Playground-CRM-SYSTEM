@@ -2,7 +2,7 @@
 
 ## Part 4 AI Quality Gates
 
-Part 4 upgrades the eval harness from a small regression suite into a release gate. The harness now uses strict Zod-validated case schemas, five golden synthetic customer-project fixtures, deterministic fixture hydration, richer scoring, category minimums, detailed reports, and CI enforcement.
+Part 4 upgrades the eval harness from a small regression suite into a release gate. The harness now uses strict Zod-validated case schemas, five golden synthetic customer-project fixtures, materialized committed case files, deterministic fixture hydration, richer scoring, category minimums, detailed reports, and CI enforcement.
 
 The eval platform is intentionally offline and deterministic:
 
@@ -50,7 +50,7 @@ Golden project fixtures live under `evals/fixtures/golden_projects/`:
 - `ai_chatbot_product`
 - `fintech_onboarding_app`
 
-Each fixture is synthetic and cross-linked. The loader validates that referenced sections, chunks, messages, nodes, proposals, decisions, and open-target refs resolve unless a case intentionally marks them as invalid-ref test data.
+Each fixture is synthetic and cross-linked. Every fixture directory includes `supporting_docs.json`, `communications.json`, accepted/rejected proposal files, decisions, Product Brain, Brain Graph, viewer sections, a dashboard snapshot, and materialized expected Socrates/message case files. The loader rejects incomplete fixture directories before eval execution.
 
 The fixture world hydrates a deterministic Orchestra project with:
 
@@ -70,6 +70,7 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 ### Socrates case fields
 
 - `id`
+- `materialityKey`
 - `title`
 - `category`
 - `projectFixtureId`
@@ -99,6 +100,7 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 ### Message-intelligence case fields
 
 - `id`
+- `materialityKey`
 - `title`
 - `category`
 - `projectFixtureId`
@@ -136,6 +138,8 @@ Minimum category counts enforced by the gate:
 - `client_safe_leakage`: 20
 - `bad_ambiguous_no_evidence`: 20
 
+Current materialized Part 4 Socrates count: 220 cases across the target categories, plus legacy JSONL regressions for a total of 274 cases.
+
 Legacy categories remain loaded when present:
 
 - `citation_correctness`
@@ -152,6 +156,8 @@ Minimum category counts enforced by the gate:
 - `ambiguous_chat`: 30
 - `duplicate_supersession`: 20
 - `invalid_ref`: 20
+
+Current materialized Part 4 message-intelligence count: 220 cases across the target categories, plus legacy JSONL regressions for a total of 262 cases.
 
 Legacy categories remain loaded when present:
 
@@ -182,6 +188,7 @@ Blocking failures include:
 - missing required citations or open targets
 - forbidden citation or open-target types/refs
 - wrong source precedence for current-truth, provenance, dashboard, or selected-object cases
+- duplicate or missing `materialityKey` values in target-count cases
 - client leakage
 - low-evidence dishonesty
 - budget violations beyond case thresholds
@@ -257,7 +264,7 @@ The runners support targeted execution:
 ```powershell
 npm run eval:socrates -- --category=current_truth
 npm run eval:socrates -- --fixture=marketplace_mvp
-npm run eval:socrates -- --case=golden_marketplace_mvp_current_truth_001
+npm run eval:socrates -- --case=p4_current_truth_001
 npm run eval:messages -- --category=false_positive
 npm run eval:all -- --json
 ```
@@ -281,6 +288,8 @@ The gate fails non-zero when:
 - client-safety leakage is detected
 - citation/open-target mandatory checks fail
 - source precedence fails on a blocking case
+- materialized Part 4 category counts are below minimum
+- duplicate materiality keys are found
 - false-positive or invalid-ref blocking cases fail
 
 `npm run eval:all` fails if either the Socrates suite or the message-intelligence suite fails.

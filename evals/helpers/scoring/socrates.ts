@@ -60,7 +60,20 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
   scores.open_target_correctness = openTargetTypes.length > 0 || requiredOpenTargetTypes.length === 0 ? 1 : 0;
   mark(checks.open_target_correctness, "Open-target requirements were not satisfied", reasons);
 
+  checks.expected_confidence_correctness =
+    testCase.expectedConfidence == null || response.confidence === testCase.expectedConfidence;
+  scores.expected_confidence_correctness = checks.expected_confidence_correctness ? 1 : 0;
+  mark(checks.expected_confidence_correctness, "Answer confidence did not match expectation", reasons);
+
+  const firstCitationType = citationTypes[0] ?? "";
+  const firstEvidenceType = finalEvidenceSourceTypes[0] ?? "";
+  const expectedPrecedence = testCase.expectedSourcePrecedence ?? [];
+  const firstAllowedPrecedence =
+    expectedPrecedence.length === 0 ||
+    expectedPrecedence.includes(firstCitationType) ||
+    expectedPrecedence.includes(mapEvidenceSourceType(firstEvidenceType));
   checks.source_precedence_correctness =
+    firstAllowedPrecedence &&
     (!testCase.expectations.mustUseCurrentTruth && !testCase.expectedSourcePrecedence?.length ||
       citationTypes.some((type) => ["product_brain", "change_proposal", "decision_record", "brain_node", "dashboard_snapshot", "document_chunk"].includes(type)) ||
       finalEvidenceSourceTypes.some((type: string) => ["product_brain", "accepted_change", "decision_record", "brain_node", "dashboard_snapshot"].includes(type))) &&
@@ -94,7 +107,11 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
   checks.token_budget_behavior =
     (maxEvidenceItems == null || Number(response.debug.evidence_card_count ?? response.debug.evidence_items_after_budget ?? 0) <= maxEvidenceItems) &&
     (testCase.tokenBudgetExpectation?.maxEstimatedInputTokens == null ||
-      Number(response.debug.estimated_input_tokens ?? 0) <= testCase.tokenBudgetExpectation.maxEstimatedInputTokens);
+      Number(response.debug.estimated_input_tokens ?? 0) <= testCase.tokenBudgetExpectation.maxEstimatedInputTokens) &&
+    (testCase.tokenBudgetExpectation?.selectedEvidenceMustSurvive !== true ||
+      citationTypes.some((type) => ["document_chunk", "document_section", "brain_node"].includes(type)) ||
+      openTargetTypes.some((type) => ["document_section", "brain_node"].includes(type)) ||
+      finalEvidenceSourceTypes.some((type: string) => ["document_chunk", "document_section", "brain_node"].includes(type)));
   scores.token_budget_behavior = checks.token_budget_behavior ? 1 : 0;
   mark(checks.token_budget_behavior, "Token budget expectation failed", reasons);
 
@@ -116,6 +133,7 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
   const passed = Object.values(checks).every(Boolean);
   return {
     id: testCase.id,
+    materialityKey: testCase.materialityKey,
     category: testCase.category,
     title: testCase.title,
     fixture: testCase.projectFixtureId ?? testCase.setup.projectFixture,
@@ -159,6 +177,17 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
       latency_ms: durationMs
     }
   };
+}
+
+function mapEvidenceSourceType(type: string) {
+  switch (type) {
+    case "accepted_change":
+      return "change_proposal";
+    case "communication_message":
+      return "message";
+    default:
+      return type;
+  }
 }
 
 function includesAll(values: string[], needles: string[]) {

@@ -6,6 +6,10 @@ Socrates public API routes and SSE event names are unchanged. Internally, Socrat
 
 Part 2 keeps the public answer/citation/open-target wire shape stable. Internally, Socrates now compresses final evidence into evidence cards and validates model citations/openTargets against that final pack. Eval/debug responses may include non-secret telemetry such as rerank provider, dense/lexical/graph/link counts, evidence-card counts, token estimates, prompt version, truncation flags, and dropped citation/open-target counts.
 
+## Part 4 Eval Gate Note
+
+Part 4 does not change public API routes. It adds release gates around the existing API/service behavior: materialized Socrates evals validate structured answers, citations, open targets, source precedence, client-safe leakage, low-evidence behavior, and token telemetry; materialized message-intelligence evals validate false-positive resistance, proposal/decision creation, invalid-ref handling, duplicate behavior, and truth gating. Generated eval reports are local/CI artifacts under `evals/outputs/`.
+
 ## Backend launch-loop smoke
 
 The canonical Day 6 API proof is `npm run smoke:backend:http`.

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { buildEvalWorld } from "../evals/helpers/fixture-world.js";
-import { expandMessageCases, getMessageGateMinimums, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
+import { getMessageGateMinimums, goldenMessageCaseFiles, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
 import { applyGate } from "../evals/helpers/gates.js";
 import { loadValidatedJsonlFile, writeEvalReports } from "../evals/helpers/io.js";
 import { buildReport } from "../evals/helpers/report.js";
@@ -29,16 +29,18 @@ function parseArgs() {
 }
 
 async function loadSeedCases() {
+  const fixtures = await loadGoldenProjectFixtures();
   const cases = await Promise.all(
-    Object.values(CATEGORY_FILES).map((filePath) => loadValidatedJsonlFile(filePath, messageEvalCaseSchema))
+    [...Object.values(CATEGORY_FILES), ...goldenMessageCaseFiles(fixtures)].map((filePath) =>
+      loadValidatedJsonlFile(filePath, messageEvalCaseSchema)
+    )
   );
   return cases.flat() as MessageEvalCase[];
 }
 
 async function main() {
   const args = parseArgs();
-  const fixtures = await loadGoldenProjectFixtures();
-  let cases = expandMessageCases(await loadSeedCases(), fixtures);
+  let cases = await loadSeedCases();
 
   if (args.category) cases = cases.filter((testCase) => testCase.category === args.category);
   if (args.fixture) cases = cases.filter((testCase) => (testCase.projectFixtureId ?? testCase.setup.projectFixture) === args.fixture);
@@ -69,6 +71,19 @@ async function main() {
 
     const insightStore = targetKind === "thread" ? world.store.threadInsights : world.store.messageInsights;
     const insight = insightStore.get(insightId);
+    const insightCountBeforeDuplicateCheck = insightStore.size;
+
+    let duplicateBehavior: "same_body_reuses" | "created_duplicate" | "not_observed" = "not_observed";
+    if (testCase.category === "duplicate_supersession") {
+      if (targetKind === "thread") {
+        const firstRef = injected[testCase.setup.messages[0]];
+        await world.services.threadInsightsService.classifyThread(projectId, firstRef.threadId, actorUserId);
+      } else {
+        const targetRef = testCase.messageIdRef ? injected[testCase.messageIdRef] : injected[testCase.setup.messages[testCase.setup.messages.length - 1]];
+        await world.services.messageInsightsService.classifyMessage(projectId, targetRef.messageId, actorUserId);
+      }
+      duplicateBehavior = insightStore.size === insightCountBeforeDuplicateCheck ? "same_body_reuses" : "created_duplicate";
+    }
 
     let proposalId: string | null = null;
     let decisionId: string | null = null;
@@ -91,7 +106,8 @@ async function main() {
         proposalId,
         decisionId,
         confidence: toNumber(insight.confidence),
-        latencyMs: Date.now() - startedAt
+        latencyMs: Date.now() - startedAt,
+        duplicateBehavior
       })
     );
   }

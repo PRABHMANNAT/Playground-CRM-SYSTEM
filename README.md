@@ -43,6 +43,7 @@ Part 4 upgrades the harness with:
 
 - strict Zod-validated eval case schemas
 - five golden synthetic customer-project fixtures
+- materialized committed Part 4 case files with unique materiality keys
 - fixture hydration with referential-integrity validation
 - scoring for citations, open targets, source precedence, client safety, low-evidence honesty, and token budgets
 - JSON and Markdown reports for CI/debugging
@@ -58,6 +59,8 @@ The current minimum release coverage is:
 
 - Socrates: 50 `current_truth`, 40 `provenance`, 30 `communication_origin`, 20 `doc_viewer_selected_section`, 20 `brain_graph_selected_node`, 20 `dashboard_status`, 20 `client_safe_leakage`, and 20 `bad_ambiguous_no_evidence`
 - Message intelligence: 50 `false_positive`, 40 `real_requirement_change`, 30 `decision_approval`, 30 `blocker_risk_action`, 30 `ambiguous_chat`, 20 `duplicate_supersession`, and 20 `invalid_ref`
+
+Current totals are 274 Socrates cases and 262 message-intelligence cases, including legacy JSONL regressions.
 
 Reference docs:
 

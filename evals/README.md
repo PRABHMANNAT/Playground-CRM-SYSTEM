@@ -9,6 +9,7 @@ Part 4 turns the harness into a release gate with:
 
 - strict Zod-validated case schemas
 - five golden synthetic customer-project fixtures
+- materialized committed Part 4 case files, not runtime count padding
 - deterministic fixture hydration with referential-integrity checks
 - richer scoring beyond substring matching
 - JSON and Markdown reports for CI and debugging
@@ -55,7 +56,7 @@ Useful filters:
 
 - `npm run eval:socrates -- --category=current_truth`
 - `npm run eval:socrates -- --fixture=marketplace_mvp`
-- `npm run eval:socrates -- --case=golden_marketplace_mvp_current_truth_001`
+- `npm run eval:socrates -- --case=p4_current_truth_001`
 - `npm run eval:messages -- --category=false_positive`
 
 Supported runner flags:
@@ -77,7 +78,7 @@ Five synthetic golden project fixtures are loaded from `evals/fixtures/golden_pr
 - `ai_chatbot_product`
 - `fintech_onboarding_app`
 
-Each fixture contains deterministic project metadata, documents, communications, Product Brain state, graph state, decisions, dashboard data, and expected eval coverage metadata. The loader validates cross-reference integrity before cases run.
+Each fixture contains deterministic project metadata, documents, communications, accepted/rejected proposals, Product Brain state, graph state, viewer sections, decisions, dashboard data, and expected eval case files. The loader rejects incomplete fixture directories before cases run.
 
 ## Case schemas
 
@@ -86,6 +87,7 @@ Case files are schema-validated with Zod before execution. Unsupported or unknow
 Socrates cases support:
 
 - query, role, page context, selected object, and viewer state
+- `materialityKey` for Part 4 target-count cases
 - expected facts and forbidden claims
 - required and forbidden citation/open-target types and refs
 - expected source precedence
@@ -96,6 +98,7 @@ Socrates cases support:
 Message-intelligence cases support:
 
 - provider, thread/message identity, and input content
+- `materialityKey` for Part 4 target-count cases
 - expected insight, proposal, and decision behavior
 - expected/forbidden affected refs
 - invalid-ref handling
@@ -115,6 +118,8 @@ Message-intelligence cases support:
 - `client_safe_leakage`: 20
 - `bad_ambiguous_no_evidence`: 20
 
+Current materialized Part 4 Socrates count: 220 target-category cases. With legacy JSONL regressions, `npm run eval:socrates` currently runs 274 cases.
+
 ### Message intelligence
 
 - `false_positive`: 50
@@ -126,6 +131,8 @@ Message-intelligence cases support:
 - `invalid_ref`: 20
 
 Legacy categories continue to run when present, but the gate enforces the Part 4 minimums above.
+
+Current materialized Part 4 message-intelligence count: 220 target-category cases. With legacy JSONL regressions, `npm run eval:messages` currently runs 262 cases.
 
 ## Scoring
 
@@ -203,6 +210,7 @@ Aggregate summaries include:
 
 - any mandatory case failure
 - below-minimum category counts
+- missing or duplicate materiality keys
 - report-generation failure
 - client-safety leakage
 - invalid citation/open-target acceptance

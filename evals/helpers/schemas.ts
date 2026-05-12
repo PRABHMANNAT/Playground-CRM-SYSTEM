@@ -95,6 +95,7 @@ export const tokenBudgetExpectationSchema = z.object({
 
 export const socratesEvalCaseSchema = z.object({
   id: z.string().min(1),
+  materialityKey: z.string().min(1).optional(),
   title: z.string().min(1),
   category: socratesEvalCategorySchema,
   projectFixtureId: z.string().min(1).optional(),
@@ -151,6 +152,7 @@ export const socratesEvalCaseSchema = z.object({
 
 export const messageEvalCaseSchema = z.object({
   id: z.string().min(1),
+  materialityKey: z.string().min(1).optional(),
   title: z.string().min(1),
   category: messageEvalCategorySchema,
   projectFixtureId: z.string().min(1).optional(),
@@ -210,6 +212,18 @@ export const goldenProjectFixtureSchema = z.object({
     body: z.string().min(1),
     expectedUse: z.string().min(1)
   }).strict()).min(1),
+  expectedArtifacts: z.object({
+    supportingDocs: z.boolean(),
+    acceptedProposals: z.boolean(),
+    rejectedProposals: z.boolean(),
+    decisions: z.boolean(),
+    productBrain: z.boolean(),
+    brainGraph: z.boolean(),
+    viewerSections: z.boolean(),
+    dashboardSnapshot: z.boolean(),
+    expectedSocrates: z.boolean(),
+    expectedMessageIntelligence: z.boolean()
+  }).strict().optional(),
   expectedSocratesCategories: z.array(socratesEvalCategorySchema).min(1),
   expectedMessageCategories: z.array(messageEvalCategorySchema).min(1)
 }).strict();

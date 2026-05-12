@@ -22,7 +22,7 @@ Part 4 adds strict runtime schemas for eval infrastructure only; no Prisma migra
 - required/forbidden citation and open-target refs
 - golden project fixture manifests
 
-Unknown eval fields fail fast during load. The runtime gate also enforces category minimums and structured report summaries, but these are eval-time contracts rather than persisted database schema.
+Unknown eval fields fail fast during load. Part 4 target-count cases also carry `materialityKey`, and the runtime gate rejects missing or duplicate materiality keys. The runtime gate enforces materialized category minimums and structured report summaries, but these are eval-time contracts rather than persisted database schema.
 
 ---
 

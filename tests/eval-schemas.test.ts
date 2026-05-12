@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
+import { goldenMessageCaseFiles, goldenSocratesCaseFiles, loadGoldenProjectFixtures } from "../evals/helpers/case-bank.js";
+import { loadValidatedJsonlFile } from "../evals/helpers/io.js";
 import { socratesEvalCaseSchema, messageEvalCaseSchema } from "../evals/helpers/schemas.js";
 
 describe("Part 4 eval schemas", () => {
@@ -39,5 +40,16 @@ describe("Part 4 eval schemas", () => {
       "marketplace_mvp",
       "saas_admin_dashboard"
     ]);
+  });
+
+  it("loads materialized golden eval cases from fixture files", async () => {
+    const fixtures = await loadGoldenProjectFixtures();
+    const socrates = (await Promise.all(goldenSocratesCaseFiles(fixtures).map((file) => loadValidatedJsonlFile(file, socratesEvalCaseSchema)))).flat();
+    const messages = (await Promise.all(goldenMessageCaseFiles(fixtures).map((file) => loadValidatedJsonlFile(file, messageEvalCaseSchema)))).flat();
+
+    expect(socrates).toHaveLength(220);
+    expect(messages).toHaveLength(220);
+    expect(socrates.every((testCase) => testCase.materialityKey)).toBe(true);
+    expect(messages.every((testCase) => testCase.materialityKey)).toBe(true);
   });
 });

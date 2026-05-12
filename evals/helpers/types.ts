@@ -33,6 +33,7 @@ export type EvalRole = "manager" | "dev" | "client";
 
 export interface SocratesEvalCase {
   id: string;
+  materialityKey?: string;
   category: SocratesEvalCategory;
   title: string;
   projectFixtureId?: string;
@@ -102,6 +103,7 @@ export interface SocratesEvalCase {
 
 export interface MessageEvalCase {
   id: string;
+  materialityKey?: string;
   category: MessageEvalCategory;
   title: string;
   projectFixtureId?: string;
@@ -146,6 +148,7 @@ export interface MessageEvalCase {
 
 export interface EvalCaseResult {
   id: string;
+  materialityKey?: string;
   category: string;
   title: string;
   fixture?: string;

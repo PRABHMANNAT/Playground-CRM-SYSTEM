@@ -4,7 +4,9 @@
 
 Launch readiness now includes the deterministic eval gate in addition to tests and smoke. `npm run eval:all` must pass before a backend release candidate is considered valid. The gate enforces minimum case counts, blocking safety categories, citation/open-target scoring, source-precedence scoring, client-safe leakage denial, low-evidence honesty, token-budget checks, false-positive resistance, and invalid-ref handling.
 
-Five golden synthetic customer-project fixtures back the release gate: `marketplace_mvp`, `saas_admin_dashboard`, `logistics_dispatch_app`, `ai_chatbot_product`, and `fintech_onboarding_app`. Reports are emitted to `evals/outputs/` as JSON and Markdown for CI and local debugging, but generated report files are not committed.
+Five golden synthetic customer-project fixtures back the release gate: `marketplace_mvp`, `saas_admin_dashboard`, `logistics_dispatch_app`, `ai_chatbot_product`, and `fintech_onboarding_app`. Target-count cases are materialized under those fixture directories and must carry unique `materialityKey` values. Reports are emitted to `evals/outputs/` as JSON and Markdown for CI and local debugging, but generated report files are not committed.
+
+The Day 1 baseline rows below are historical. Current Part 4 gates run 274 Socrates cases and 262 message-intelligence cases.
 
 ## Part 3 Socrates Structured Evidence Gate
 

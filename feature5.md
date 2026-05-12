@@ -335,10 +335,16 @@ The harness runs the real message/thread insight services against seeded Orchest
 
 Implemented message-intelligence eval categories and case counts:
 
-- `classification` — 12
-- `false_positive_guard` — 12
-- `proposal_generation` — 10
-- `decision_candidate` — 8
+- `false_positive` — 50 materialized Part 4 cases
+- `real_requirement_change` — 40 materialized Part 4 cases
+- `decision_approval` — 30 materialized Part 4 cases
+- `blocker_risk_action` — 30 materialized Part 4 cases
+- `ambiguous_chat` — 30 materialized Part 4 cases
+- `duplicate_supersession` — 20 materialized Part 4 cases
+- `invalid_ref` — 20 materialized Part 4 cases
+- legacy `classification`, `false_positive_guard`, `proposal_generation`, and `decision_candidate` JSONL cases still run as extra regressions
+
+Current total: 262 message-intelligence cases. Target-count cases are committed under `evals/fixtures/golden_projects/*/expected_message_intelligence.jsonl` and must carry unique `materialityKey` values.
 
 The runner writes JSON and Markdown reports to `evals/outputs/`.
 

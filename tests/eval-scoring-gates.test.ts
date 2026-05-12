@@ -65,6 +65,95 @@ describe("Part 4 eval scoring and gates", () => {
   it("fails gates when category minimums are not met", () => {
     const report = applyGate(buildReport("socrates", []), { current_truth: 50 });
     expect(report.gate?.passed).toBe(false);
-    expect(report.gate?.reasons.join(" ")).toContain("current_truth has 0 cases");
+    expect(report.gate?.reasons.join(" ")).toContain("current_truth has 0 materialized Part 4 cases");
+  });
+
+  it("fails gates on duplicate materiality keys", () => {
+    const result = {
+      id: "a",
+      materialityKey: "same",
+      category: "current_truth",
+      title: "A",
+      passed: true,
+      checks: {},
+      reasons: [],
+      observed: {
+        expected_behavior: "test",
+        latency_ms: 1,
+        query: "q",
+        citations: [],
+        open_targets: [],
+        dropped_citation_count: 0,
+        dropped_open_target_count: 0,
+        estimated_input_tokens: 1,
+        estimated_output_tokens: 1,
+        retrieval_domains: [],
+        rerank_count: 0,
+        final_evidence_count: 0,
+        confidence: "low",
+        limitations: []
+      }
+    };
+    const report = applyGate(buildReport("socrates", [result, { ...result, id: "b" }]), { current_truth: 1 });
+    expect(report.gate?.passed).toBe(false);
+    expect(report.gate?.reasons.join(" ")).toContain("duplicate materiality");
+  });
+
+  it("fails Socrates source precedence violations", () => {
+    const testCase: SocratesEvalCase = {
+      id: "precedence",
+      materialityKey: "precedence",
+      category: "dashboard_status",
+      title: "Dashboard precedence",
+      setup: { projectFixture: "project_alpha" },
+      session: { pageContext: "dashboard_project", selectedRefType: null, selectedRefId: null, viewerState: null, role: "manager" },
+      query: "What needs attention?",
+      expectedSourcePrecedence: ["dashboard_snapshot"],
+      expectations: { requiredCitationTypes: ["dashboard_snapshot"] }
+    };
+    const result = scoreSocratesCase(testCase, {
+      answer_md: "Dashboard status.",
+      citations: [{ type: "product_brain", refId: "brain_1" }],
+      open_targets: [],
+      suggested_prompts: [],
+      confidence: "high",
+      limitations: [],
+      debug: {
+        intent: "dashboard_status",
+        retrievalPlan: { primaryDomains: [], sourcePrecedence: [] },
+        estimated_input_tokens: 100,
+        estimated_output_tokens: 10,
+        prompt_version: "test",
+        evidence_cards: [{ sourceType: "product_brain" }],
+        evidence_card_count: 1
+      }
+    }, 5);
+    expect(result.passed).toBe(false);
+    expect(result.checks.source_precedence_correctness).toBe(false);
+  });
+
+  it("fails duplicate/supersession cases when reuse is not observed", () => {
+    const testCase: MessageEvalCase = {
+      id: "dup",
+      materialityKey: "dup",
+      category: "duplicate_supersession",
+      title: "Duplicate",
+      setup: { projectFixture: "project_alpha", messages: ["mi_req_assignment_change"] },
+      expectedDuplicateBehavior: "same_body_reuses",
+      expectations: { allowedInsightTypes: ["requirement_change"] }
+    };
+    const result = scoreMessageCase(testCase, {
+      insightType: "requirement_change",
+      shouldCreateProposal: true,
+      shouldCreateDecision: false,
+      uncertainty: [],
+      affectedDocumentSectionIds: ["section_1"],
+      affectedBrainNodeIds: ["node_1"],
+      proposalId: "proposal_1",
+      decisionId: null,
+      duplicateBehavior: "created_duplicate"
+    });
+    expect(result.passed).toBe(false);
+    expect(result.checks.duplicate_supersession_behavior).toBe(false);
   });
 });

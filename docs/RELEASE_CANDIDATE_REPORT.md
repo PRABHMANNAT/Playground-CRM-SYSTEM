@@ -2,7 +2,7 @@
 
 ## Part 4 Eval Gate Note
 
-This report predates the Part 4 eval expansion. The current release contract is stricter: `npm run eval:all` now includes expanded Socrates and message-intelligence suites, golden synthetic fixtures, category minimums, and blocking citation/open-target/source-precedence/client-safety/false-positive gates. Any future release report should quote the new case counts and aggregated JSON/Markdown outputs from `evals/outputs/`.
+This report predates the Part 4 eval expansion. The current release contract is stricter: `npm run eval:all` now includes materialized Socrates and message-intelligence suites, golden synthetic fixtures, category minimums, unique materiality-key checks, and blocking citation/open-target/source-precedence/client-safety/false-positive gates. Current Part 4 totals are 274 Socrates cases and 262 message-intelligence cases. Any future release report should quote the new case counts and aggregated JSON/Markdown outputs from `evals/outputs/`.
 
 ## Executive Verdict
 

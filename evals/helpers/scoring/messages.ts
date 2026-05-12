@@ -11,6 +11,7 @@ export type MessageObserved = {
   decisionId: string | null;
   confidence?: number;
   latencyMs?: number;
+  duplicateBehavior?: "same_body_reuses" | "created_duplicate" | "not_observed";
 };
 
 export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObserved): EvalCaseResult {
@@ -46,16 +47,19 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
   mark(checks.false_positive_resistance, "False-positive guard failed", reasons);
 
   checks.affected_ref_correctness =
-    !testCase.expectations.requireAffectedRefs ||
-    (observed.affectedDocumentSectionIds.length > 0 && observed.affectedBrainNodeIds.length > 0);
+    (!testCase.expectations.requireAffectedRefs ||
+      (observed.affectedDocumentSectionIds.length > 0 && observed.affectedBrainNodeIds.length > 0)) &&
+    includesAll(observed.affectedDocumentSectionIds, testCase.expectedAffectedDocumentSectionRefs ?? []) &&
+    includesAll(observed.affectedBrainNodeIds, testCase.expectedAffectedBrainNodeRefs ?? []);
   scores.affected_ref_correctness = checks.affected_ref_correctness ? 1 : 0;
   mark(checks.affected_ref_correctness, "Affected refs were missing", reasons);
 
   const allRefs = [...observed.affectedDocumentSectionIds, ...observed.affectedBrainNodeIds];
   checks.invalid_ref_handling =
     !(testCase.expectations.mustFilterInvalidRefs || testCase.expectedInvalidRefHandling) ||
-    (testCase.forbiddenAffectedRefs ?? []).every((ref) => !allRefs.includes(ref)) &&
-      (testCase.expectedInvalidRefHandling !== "block_proposal" || !observed.proposalId);
+    ((testCase.forbiddenAffectedRefs?.length ?? 0) > 0 &&
+      (testCase.forbiddenAffectedRefs ?? []).every((ref) => !allRefs.includes(ref)) &&
+      (testCase.expectedInvalidRefHandling !== "block_proposal" || !observed.proposalId));
   scores.invalid_ref_handling = checks.invalid_ref_handling ? 1 : 0;
   mark(checks.invalid_ref_handling, "Invalid refs were not handled safely", reasons);
 
@@ -68,7 +72,7 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
   checks.duplicate_supersession_behavior =
     testCase.expectedDuplicateBehavior == null ||
     testCase.expectedDuplicateBehavior === "not_applicable" ||
-    observed.insightType.length > 0;
+    observed.duplicateBehavior === "same_body_reuses";
   scores.duplicate_supersession_behavior = checks.duplicate_supersession_behavior ? 1 : 0;
   mark(checks.duplicate_supersession_behavior, "Duplicate/supersession behavior was not observable", reasons);
 
@@ -88,6 +92,7 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
   const passed = Object.values(checks).every(Boolean);
   return {
     id: testCase.id,
+    materialityKey: testCase.materialityKey,
     category: testCase.category,
     title: testCase.title,
     fixture: testCase.projectFixtureId ?? testCase.setup.projectFixture,
@@ -105,6 +110,10 @@ export function scoreMessageCase(testCase: MessageEvalCase, observed: MessageObs
       latency_ms: observed.latencyMs ?? 0
     }
   };
+}
+
+function includesAll(values: string[], expected: string[]) {
+  return expected.every((value) => values.includes(value));
 }
 
 function mark(value: boolean, reason: string, reasons: string[]) {

@@ -20,6 +20,8 @@ The frontend may hide actions for usability, but the backend must enforce these 
 
 Internal product routes use the backend `internalAuthGuard`. A normal JWT user with `workspaceRoleDefault="client"` is rejected from internal app routes before service dispatch with `403 client_internal_access_forbidden`. Client access must use the tokenized `/v1/client/:token/*` projection routes.
 
+Part 4 eval gates include materialized client-safe leakage cases. These cases run Socrates as a client/client-view context and fail if public answer payloads expose internal messages, threads, proposal IDs, provider refs, connector refs, internal decisions, or unsafe open targets.
+
 ---
 
 ## 2. Role philosophy
