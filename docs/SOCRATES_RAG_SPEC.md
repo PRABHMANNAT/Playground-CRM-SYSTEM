@@ -77,6 +77,29 @@ then original source evidence ranks above current summarized truth.
 
 ---
 
+## 2.6 Brain-Centric Retrieval Foundation
+
+Socrates retrieval is controlled by a deterministic `RetrievalPlan` built from lexical intent, page context, selected reference, viewer state, and role safety. The hot path is:
+
+question -> classify intent -> build retrieval plan -> retrieve latest accepted Product Brain / Brain Graph where required -> expand graph/evidence links -> retrieve plan-approved source evidence -> rerank -> answer with validated citations/open-targets.
+
+The planner supports these intents: `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`, and `no_evidence_or_ambiguous`.
+
+Plan fields include primary/supporting/forbidden domains, source precedence, must/should include domains, evidence limits, accepted-truth/original-evidence requirements, selected-object boost, page-context boosts, role-safety flags, and a non-secret explanation.
+
+Source precedence is hard-coded:
+
+- `current_truth`: latest accepted Product Brain, accepted changes, accepted decisions, Brain Graph, original documents/chunks, then communication support.
+- `original_source`: original document sections/chunks, original communication messages/threads, accepted changes/decisions, then Product Brain explanation.
+- `communication_lookup`: original messages/threads, linked accepted changes/decisions, linked document sections, then Product Brain explanation.
+- `dashboard_status`: dashboard snapshot, accepted changes, current Product Brain, source evidence only when useful.
+
+Client-safe plans only allow client-safe brain/document projections and safe dashboard facts. They forbid internal communications, internal proposal/change internals, internal decision metadata, connector metadata, provider refs, and internal open-targets.
+
+Part 1 does not add an LLM planner and does not complete future context-compression work.
+
+---
+
 ## 3. Main responsibilities
 
 Socrates is responsible for five things:

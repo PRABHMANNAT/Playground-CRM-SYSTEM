@@ -1,5 +1,11 @@
 # Orchestra Production Sprint Plan
 
+## AI Layer Part 1: Brain-Centric Retrieval Foundation
+
+Part 1 is implemented as a backend retrieval foundation. Socrates now plans retrieval deterministically, uses accepted Product Brain / Brain Graph as the semantic spine for current-truth questions, expands selected graph/doc context through linked evidence, preserves source-first provenance routing, uses dashboard snapshots first for dashboard questions, and hard-filters client-view retrieval before reranking.
+
+Part 2 context compression / advanced learned reranking remains future work.
+
 ## Database handoff requirements for Day 6 launch loop
 
 Day 6 backend proof is implemented through `scripts/smoke/backend-launch-loop.ts`.

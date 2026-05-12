@@ -6,6 +6,12 @@
 
 ---
 
+## Runtime Retrieval Plan Types
+
+AI Layer Part 1 adds runtime TypeScript retrieval types only; no Prisma migration is required. `RetrievalPlan` contains intent, page context, selected ref, primary/supporting/forbidden domains, source precedence, must/should include domains, candidate limits, accepted-truth/original-evidence/graph/dashboard requirements, selected-object boosts, page boosts, role-safety flags, and a non-secret explanation.
+
+Retrieval domains include Product Brain, accepted changes, decisions, brain nodes/edges, document sections/chunks, communication messages/threads/chunks, dashboard snapshots, live-doc sections, and client-safe brain/document projections. Client-safe plans forbid internal communications, proposal/change internals, decision metadata, connector metadata, and provider refs.
+
 ## Table of Contents
 
 1. [Database Models (Prisma)](#1-database-models-prisma)

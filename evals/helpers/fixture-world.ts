@@ -1086,6 +1086,27 @@ function buildPrisma(store: Store) {
   };
 
   prisma.specChangeLink = {
+    findMany: async ({ where, include, take }: any) => {
+      let rows = Array.from(store.specChangeLinks.values()).filter((link: any) => {
+        if (where.projectId && link.projectId !== where.projectId) return false;
+        if (where.specChangeProposalId && link.specChangeProposalId !== where.specChangeProposalId) return false;
+        if (where.specChangeProposalId?.in && !where.specChangeProposalId.in.includes(link.specChangeProposalId)) return false;
+        if (where.linkType && link.linkType !== where.linkType) return false;
+        if (where.linkRefId && link.linkRefId !== where.linkRefId) return false;
+        if (where.linkRefId?.in && !where.linkRefId.in.includes(link.linkRefId)) return false;
+        if (where.proposal?.status) {
+          const proposal = store.specChangeProposals.get(link.specChangeProposalId);
+          if (!proposal || proposal.status !== where.proposal.status) return false;
+        }
+        return true;
+      });
+      if (take) rows = rows.slice(0, take);
+      if (!include?.proposal) return rows;
+      return rows.map((row: any) => ({
+        ...row,
+        proposal: store.specChangeProposals.get(row.specChangeProposalId) ?? null
+      }));
+    },
     createMany: async ({ data }: any) => {
       data.forEach((link: any, index: number) => {
         const id = fixtureUuid("proposal_link", `${link.specChangeProposalId}:${store.specChangeLinks.size}:${index}`);

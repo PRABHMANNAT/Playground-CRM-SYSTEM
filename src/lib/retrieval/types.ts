@@ -12,9 +12,104 @@ export type RetrievalSourceType =
   | "dashboard_snapshot"
   | "communication_message";
 
+export type SocratesPageContext =
+  | "dashboard_general"
+  | "dashboard_project"
+  | "brain_overview"
+  | "brain_graph"
+  | "doc_viewer"
+  | "live_doc"
+  | "client_view";
+
+export type SocratesSelectedRefType =
+  | "document"
+  | "document_section"
+  | "live_doc_section"
+  | "brain_node"
+  | "change_proposal"
+  | "decision_record"
+  | "dashboard_scope";
+
+export type RetrievalIntent =
+  | "current_truth"
+  | "original_source"
+  | "change_history"
+  | "decision_history"
+  | "communication_lookup"
+  | "doc_local"
+  | "brain_local"
+  | "dashboard_status"
+  | "comparison_or_diff"
+  | "explain_for_role"
+  | "no_evidence_or_ambiguous";
+
+export type RetrievalDomain =
+  | "product_brain"
+  | "accepted_changes"
+  | "decisions"
+  | "brain_nodes"
+  | "brain_edges"
+  | "document_sections"
+  | "document_chunks"
+  | "communication_threads"
+  | "communication_messages"
+  | "communication_message_chunks"
+  | "dashboard_snapshots"
+  | "live_doc_sections"
+  | "client_safe_brain"
+  | "client_safe_documents"
+  | "internal_accepted_change_details"
+  | "internal_decision_metadata"
+  | "connector_metadata";
+
+export type SourcePrecedence =
+  | "accepted_truth"
+  | "accepted_changes"
+  | "accepted_decisions"
+  | "brain_graph"
+  | "source_evidence"
+  | "communication_evidence"
+  | "dashboard_facts"
+  | "client_safe_projection";
+
+export interface RetrievalPlan {
+  intent: RetrievalIntent;
+  pageContext: SocratesPageContext;
+  selectedRef: {
+    type: SocratesSelectedRefType;
+    id: string;
+  } | null;
+  viewerState?: object | null;
+  primaryDomains: RetrievalDomain[];
+  supportingDomains: RetrievalDomain[];
+  forbiddenDomains: RetrievalDomain[];
+  sourcePrecedence: SourcePrecedence[];
+  mustInclude: RetrievalDomain[];
+  shouldInclude: RetrievalDomain[];
+  maxEvidenceItems: number;
+  initialCandidateLimit: number;
+  rerankLimit: number;
+  requiresOriginalEvidence: boolean;
+  requiresAcceptedTruth: boolean;
+  requiresBrainGraph: boolean;
+  requiresCommunicationEvidence: boolean;
+  requiresDashboardSnapshot: boolean;
+  selectedObjectBoost: number;
+  pageContextBoosts: Record<string, number>;
+  roleSafety: {
+    isClientSafe: boolean;
+    allowInternalMessages: boolean;
+    allowInternalChanges: boolean;
+    allowInternalDecisions: boolean;
+    allowConnectorMetadata: boolean;
+  };
+  explanation: string;
+}
+
 export interface RetrievalCandidate {
   id: string;
   sourceType: RetrievalSourceType;
+  domain?: RetrievalDomain;
   /** Raw snippet to include in the prompt context pack. */
   content: string;
   /** Enriched contextual content (document title, heading path, etc.) */
@@ -37,12 +132,33 @@ export interface RetrievalCandidate {
   isClientSafe: boolean;
   /** Internal-only flag (should be hidden from client context). */
   isInternalOnly: boolean;
+  artifactVersionId?: string;
+  brainNodeId?: string;
+  brainEdgeId?: string;
+  documentChunkId?: string;
+  messageId?: string;
+  threadId?: string;
+  changeProposalId?: string;
+  decisionRecordId?: string;
+  linkedSectionIds?: string[];
+  linkedMessageIds?: string[];
+  linkedChangeProposalIds?: string[];
+  decisionRecordIds?: string[];
+  sourcePrecedence?: SourcePrecedence;
+  evidenceRole?: "accepted_truth" | "source_evidence" | "linked_evidence" | "dashboard_fact";
+  openTarget?: {
+    targetType: string;
+    targetRef: Record<string, unknown>;
+  };
+  evidenceCompleteness?: "complete" | "partial" | "missing";
   /**
    * True when the candidate belongs to a section adjacent to the selected
    * section (hierarchical neighbor expansion).  The reranker applies a
    * moderate boost relative to the hard 3× selected-object boost.
    */
   isNeighborSection?: boolean;
+  isGraphNeighbor?: boolean;
+  isLinkedEvidence?: boolean;
 }
 
 export interface RetrievalDomains {

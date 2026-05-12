@@ -64,6 +64,7 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bfirst (mentioned|said|written|stated|defined)\b/i,
       /\bwhere (was|did|is) (this|it) (come from|introduced|start)\b/i,
       /\bwhat did the (original|initial|first)(?:\s+\w+){0,2}\s+(prd|srs|doc|document|brief|requirement)\b/i,
+      /\bwhat did .{0,40}\boriginally (say|state|define)\b/i,
       /\bwhich (slack|gmail|email|message|thread)(\s+\w+)? (introduced|said|created|triggered)\b/i,
       /\bprovenance\b/i,
       /\bsource (of|for) (this|that|the)\b/i,

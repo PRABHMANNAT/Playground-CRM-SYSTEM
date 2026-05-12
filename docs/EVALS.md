@@ -35,7 +35,9 @@ This harness is the regression gate for product-correctness rules that were prev
 The product depends on rules that cannot be left implicit:
 
 - current truth must beat stale originals for current-truth questions
+- Product Brain / Brain Graph planning must precede flat chunk fallback for current-truth and brain-local questions
 - original evidence must beat summaries for provenance questions
+- dashboard status questions must start from dashboard snapshot evidence
 - communication-origin lookup must cite the right message/thread when evidence exists
 - citations and open-targets must be navigable
 - unaccepted communication intelligence must not become truth
@@ -58,6 +60,16 @@ Optional category filters:
 ## Suites
 
 ### Socrates suite
+
+The Socrates report includes retrieval-planning metadata for each case: intent, primary/supporting/forbidden domains, source precedence, raw candidate count, Product Brain candidate count, graph candidate count, linked-evidence count, and dropped client/forbidden-domain counts.
+
+Part 1 brain-centric retrieval coverage is in the existing categories:
+
+- `current_truth`: accepted Product Brain/current truth wins over stale source text.
+- `provenance`: original document/message evidence wins over Product Brain summary.
+- `communication_origin`: communication evidence remains original-source-first.
+- `citation_correctness`: dashboard snapshot and navigable open-target checks.
+- `role_safety`: client-safe retrieval blocks internal messages/proposals/decisions.
 
 Fixture cases live under `evals/socrates/`.
 

@@ -6,7 +6,7 @@
  * and returns the top-N final candidates.
  */
 
-import type { RetrievalCandidate, RetrievalSourceType } from "./types.js";
+import type { RetrievalCandidate, RetrievalPlan, RetrievalSourceType, SourcePrecedence } from "./types.js";
 import type { QueryIntent } from "./intent.js";
 
 type PageContext =
@@ -126,6 +126,38 @@ export interface RerankInput {
   /** Max citations from the same source container. */
   maxPerSource?: number;
   isClientContext: boolean;
+  plan?: RetrievalPlan;
+}
+
+const PRECEDENCE_BOOST: Record<SourcePrecedence, number> = {
+  accepted_truth: 2.2,
+  accepted_changes: 1.8,
+  accepted_decisions: 1.7,
+  brain_graph: 1.6,
+  source_evidence: 1.5,
+  communication_evidence: 1.4,
+  dashboard_facts: 2.4,
+  client_safe_projection: 2.0,
+};
+
+const SOURCE_TO_PRECEDENCE: Record<RetrievalSourceType, SourcePrecedence> = {
+  live_doc_section: "accepted_truth",
+  document_chunk: "source_evidence",
+  brain_node: "brain_graph",
+  product_brain: "accepted_truth",
+  change_proposal: "accepted_changes",
+  decision_record: "accepted_decisions",
+  dashboard_snapshot: "dashboard_facts",
+  communication_message: "communication_evidence",
+};
+
+function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): number {
+  if (!plan) return 1.0;
+  const precedence = candidate.sourcePrecedence ?? SOURCE_TO_PRECEDENCE[candidate.sourceType];
+  const index = plan.sourcePrecedence.indexOf(precedence);
+  if (index === -1) return 0.95;
+  const positionalBoost = 1 + (plan.sourcePrecedence.length - index) * 0.08;
+  return (PRECEDENCE_BOOST[precedence] ?? 1.0) * positionalBoost;
 }
 
 export function rerank(input: RerankInput): RetrievalCandidate[] {
@@ -137,6 +169,7 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
   // Apply boosts and filter client-context.
   const scored = candidates
     .filter((c) => !input.isClientContext || !c.isInternalOnly)
+    .filter((c) => !input.plan || !c.domain || !input.plan.forbiddenDomains.includes(c.domain))
     .map((c) => {
       let score = c.finalScore;
 
@@ -148,15 +181,17 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
       const intentBoost = INTENT_BOOST[intent]?.[c.sourceType] ?? 1.0;
       score *= intentBoost;
 
+      score *= planSourceBoost(c, input.plan);
+
       // Selected-object hard boost (3×).
       if (c.documentSectionId && c.documentSectionId === selectedSectionId) {
-        score *= 3.0;
+        score *= input.plan?.selectedObjectBoost ?? 3.0;
       }
       if (selectedRefId && c.id === selectedRefId) {
-        score *= 3.0;
+        score *= input.plan?.selectedObjectBoost ?? 3.0;
       }
       if (c.id === selectedNodeId) {
-        score *= 3.0;
+        score *= input.plan?.selectedObjectBoost ?? 3.0;
       }
 
       // Neighbor-section moderate boost (1.5×) for sections adjacent to the
@@ -164,6 +199,14 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
       // surfaces nearby context above unrelated chunks.
       if (c.isNeighborSection) {
         score *= 1.5;
+      }
+
+      if (c.isGraphNeighbor) {
+        score *= 1.45;
+      }
+
+      if (c.isLinkedEvidence) {
+        score *= 1.25;
       }
 
       return { ...c, finalScore: score };

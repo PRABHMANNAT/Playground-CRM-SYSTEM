@@ -1,5 +1,11 @@
 # Orchestra Backend Plan
 
+## AI Layer Part 1: Brain-Centric Retrieval Foundation
+
+Socrates now builds a deterministic retrieval plan before evidence retrieval. Product Brain is the control layer for current-truth and brain-local questions; accepted Brain Graph expansion follows nodes/edges and linked evidence; provenance and communication-origin questions remain original-source-first; dashboard questions are snapshot-first; client-view plans are server-filtered before reranking and citation validation.
+
+No public API route changes and no Prisma migration are required for Part 1.
+
 ## Day 6 Backend Launch-Loop Smoke
 
 The backend now includes a launch-loop smoke runner:

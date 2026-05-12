@@ -19,9 +19,10 @@ import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import type { AppEnv } from "../../config/env.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
-import { selectDomains } from "../../lib/retrieval/domains.js";
-import { hybridRetrieve } from "../../lib/retrieval/hybrid.js";
+import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
+import { hybridRetrieveDetailed } from "../../lib/retrieval/hybrid.js";
 import { rerank } from "../../lib/retrieval/rerank.js";
+import type { RetrievalCandidate } from "../../lib/retrieval/types.js";
 import { AuditService } from "../audit/service.js";
 import { liveDocArtifactSchema } from "../live-doc/schemas.js";
 import { ProjectService } from "../projects/service.js";
@@ -298,7 +299,17 @@ export class SocratesService {
       const requestStartedAt = Date.now();
       // 3. Build context for retrieval.
       const intent = classifyIntent(userContent);
-      const domains = selectDomains(session.pageContext as PageContext, intent);
+      const retrievalPlan = buildRetrievalPlan({
+        intent,
+        pageContext: session.pageContext as PageContext,
+        selectedRefType: session.selectedRefType as never,
+        selectedRefId: session.selectedRefId,
+        viewerState: (session.viewerStateJson as object | null) ?? null,
+        isClientContext,
+        retrievalTopK: this.env.SOCRATES_RETRIEVAL_TOP_K,
+        rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+      });
+      const domains = domainsFromPlan(retrievalPlan);
 
       const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
 
@@ -307,7 +318,7 @@ export class SocratesService {
 
       // Retrieve candidates via CHR-RAG.
       const retrievalStartedAt = Date.now();
-      const rawCandidates = await hybridRetrieve(
+      const retrievalResult = await hybridRetrieveDetailed(
         this.prisma,
         this.embeddingProvider,
         project.orgId,
@@ -327,8 +338,10 @@ export class SocratesService {
           acceptedTruthBoost: this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST,
           docWeight: this.env.RETRIEVAL_DOC_WEIGHT,
           commWeight: this.env.RETRIEVAL_COMM_WEIGHT,
+          plan: retrievalPlan,
         }
       );
+      const rawCandidates = retrievalResult.candidates;
       const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
       // Rerank candidates.
@@ -342,6 +355,7 @@ export class SocratesService {
         selectedNodeId: session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined,
         topK: this.env.SOCRATES_RERANK_TOP_K,
         isClientContext,
+        plan: retrievalPlan,
       });
       const rerankLatencyMs = Date.now() - rerankStartedAt;
 
@@ -484,11 +498,26 @@ export class SocratesService {
           sessionId,
           intent,
           pageContext: session.pageContext,
+          selectedRefType: session.selectedRefType,
+          selectedRefId: session.selectedRefId,
+          retrievalPlan: {
+            primaryDomains: retrievalPlan.primaryDomains,
+            supportingDomains: retrievalPlan.supportingDomains,
+            forbiddenDomains: retrievalPlan.forbiddenDomains,
+            sourcePrecedence: retrievalPlan.sourcePrecedence,
+            requiresAcceptedTruth: retrievalPlan.requiresAcceptedTruth,
+            requiresOriginalEvidence: retrievalPlan.requiresOriginalEvidence,
+          },
           citationCount: cappedCitations.length,
           openTargetCount: validatedTargets.length,
           rawCandidateCount: rawCandidates.length,
+          brainCandidateCount: retrievalResult.telemetry.brainCandidateCount,
+          graphCandidateCount: retrievalResult.telemetry.graphCandidateCount,
+          linkedEvidenceCandidateCount: retrievalResult.telemetry.linkedEvidenceCandidateCount,
           rerankedCandidateCount: candidates.length,
           finalEvidenceCount: evidencePack.candidates.length,
+          droppedForClientSafetyCount: retrievalResult.telemetry.droppedForClientSafetyCount,
+          droppedForbiddenDomainCount: retrievalResult.telemetry.droppedForbiddenDomainCount,
           droppedCitationCount: Math.max(0, parsedAnswer.citations.length - cappedCitations.length),
           droppedOpenTargetCount: Math.max(0, parsedAnswer.open_targets.length - validatedTargets.length),
           model: this.env.ANTHROPIC_MODEL_REASONING,
@@ -567,11 +596,21 @@ export class SocratesService {
     });
 
     const intent = classifyIntent(input.content);
-    const domains = selectDomains(input.pageContext, intent);
+    const retrievalPlan = buildRetrievalPlan({
+      intent,
+      pageContext: input.pageContext,
+      selectedRefType: input.selectedRefType ?? null,
+      selectedRefId: input.selectedRefId ?? null,
+      viewerState: input.viewerState ?? null,
+      isClientContext,
+      retrievalTopK: this.env.SOCRATES_RETRIEVAL_TOP_K,
+      rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+    });
+    const domains = domainsFromPlan(retrievalPlan);
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
     const queryEmbedding = await this.embeddingProvider.embedText(input.content);
 
-    const rawCandidates = await hybridRetrieve(this.prisma, this.embeddingProvider, project.orgId, {
+    const retrievalResult = await hybridRetrieveDetailed(this.prisma, this.embeddingProvider, project.orgId, {
       projectId,
       pageContext: input.pageContext,
       query: input.content,
@@ -586,8 +625,10 @@ export class SocratesService {
       isClientContext,
       acceptedTruthBoost: this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST,
       docWeight: this.env.RETRIEVAL_DOC_WEIGHT,
-      commWeight: this.env.RETRIEVAL_COMM_WEIGHT
+      commWeight: this.env.RETRIEVAL_COMM_WEIGHT,
+      plan: retrievalPlan
     });
+    const rawCandidates = retrievalResult.candidates;
 
     const candidates = rerank({
       candidates: rawCandidates,
@@ -597,7 +638,8 @@ export class SocratesService {
       selectedSectionId: input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined,
       selectedNodeId: input.selectedRefType === "brain_node" ? (input.selectedRefId ?? undefined) : undefined,
       topK: this.env.SOCRATES_RERANK_TOP_K,
-      isClientContext
+      isClientContext,
+      plan: retrievalPlan
     });
 
     const recentHistory = (input.recentHistory ?? []).slice(-this.env.SOCRATES_MAX_HISTORY_TURNS);
@@ -648,9 +690,23 @@ export class SocratesService {
       confidence: parsedAnswer.confidence,
       debug: {
         intent,
+        retrievalPlan: {
+          primaryDomains: retrievalPlan.primaryDomains,
+          supportingDomains: retrievalPlan.supportingDomains,
+          forbiddenDomains: retrievalPlan.forbiddenDomains,
+          sourcePrecedence: retrievalPlan.sourcePrecedence,
+          requiresAcceptedTruth: retrievalPlan.requiresAcceptedTruth,
+          requiresOriginalEvidence: retrievalPlan.requiresOriginalEvidence,
+        },
         domains,
         candidateIds: evidencePack.candidates.map((candidate) => candidate.id),
         candidates: evidencePack.candidates,
+        raw_candidate_count: rawCandidates.length,
+        brain_candidate_count: retrievalResult.telemetry.brainCandidateCount,
+        graph_candidate_count: retrievalResult.telemetry.graphCandidateCount,
+        linked_evidence_candidate_count: retrievalResult.telemetry.linkedEvidenceCandidateCount,
+        dropped_for_client_safety_count: retrievalResult.telemetry.droppedForClientSafetyCount,
+        dropped_forbidden_domain_count: retrievalResult.telemetry.droppedForbiddenDomainCount,
         estimated_input_tokens: evidencePack.telemetry.estimatedInputTokens,
         estimated_output_tokens: estimateTokens(parsedAnswer.answer_md),
         evidence_items_before_budget: evidencePack.telemetry.evidenceItemsBeforeBudget,
@@ -735,9 +791,9 @@ export class SocratesService {
   private buildDeterministicEvalAnswer(
     userContent: string,
     intent: ReturnType<typeof classifyIntent>,
-    candidates: Awaited<ReturnType<typeof hybridRetrieve>>
+    candidates: RetrievalCandidate[]
   ): AnswerSchema {
-    const preferredByIntent: Record<ReturnType<typeof classifyIntent>, Array<(typeof candidates)[number]["sourceType"]>> = {
+    const preferredByIntent: Record<ReturnType<typeof classifyIntent>, Array<RetrievalCandidate["sourceType"]>> = {
       current_truth: ["product_brain", "change_proposal", "decision_record", "brain_node", "document_chunk"],
       original_source: ["document_chunk", "communication_message", "change_proposal"],
       change_history: ["change_proposal", "communication_message", "document_chunk"],
@@ -815,7 +871,7 @@ export class SocratesService {
     };
   }
 
-  private mapCandidateToCitationType(sourceType: Awaited<ReturnType<typeof hybridRetrieve>>[number]["sourceType"]): CitationSchema["type"] {
+  private mapCandidateToCitationType(sourceType: RetrievalCandidate["sourceType"]): CitationSchema["type"] {
     switch (sourceType) {
       case "live_doc_section":
         return "live_doc_section";
@@ -836,7 +892,7 @@ export class SocratesService {
     }
   }
 
-  private buildOpenTargetForCandidate(candidate: Awaited<ReturnType<typeof hybridRetrieve>>[number]): OpenTargetRef | null {
+  private buildOpenTargetForCandidate(candidate: RetrievalCandidate): OpenTargetRef | null {
     switch (candidate.sourceType) {
       case "live_doc_section":
         return {

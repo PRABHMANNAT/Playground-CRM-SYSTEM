@@ -17,7 +17,9 @@ import type { PrismaClient } from "@prisma/client";
 import type { EmbeddingProvider } from "../ai/provider.js";
 import { stableBodyHash } from "../communications/idempotency.js";
 import { chunkText } from "./chunking.js";
-import type { RetrievalCandidate, RetrievalDomains } from "./types.js";
+import { loadLinkedEvidenceForCandidates, loadProductBrainEvidence } from "./brain-evidence.js";
+import { expandBrainGraph } from "./graph-expansion.js";
+import type { RetrievalCandidate, RetrievalDomains, RetrievalPlan } from "./types.js";
 import type { QueryIntent } from "./intent.js";
 import { AppError } from "../../app/errors.js";
 import { liveDocArtifactSchema } from "../../modules/live-doc/schemas.js";
@@ -49,6 +51,21 @@ export interface HybridRetrievalInput {
   acceptedTruthBoost: number;
   docWeight: number;
   commWeight: number;
+  plan?: RetrievalPlan;
+}
+
+export interface HybridRetrievalTelemetry {
+  rawCandidateCount: number;
+  brainCandidateCount: number;
+  graphCandidateCount: number;
+  linkedEvidenceCandidateCount: number;
+  droppedForbiddenDomainCount: number;
+  droppedForClientSafetyCount: number;
+}
+
+export interface HybridRetrievalResult {
+  candidates: RetrievalCandidate[];
+  telemetry: HybridRetrievalTelemetry;
 }
 
 // ---------------------------------------------------------------------------
@@ -700,8 +717,56 @@ export async function hybridRetrieve(
   orgId: string,
   input: HybridRetrievalInput
 ): Promise<RetrievalCandidate[]> {
+  return (await hybridRetrieveDetailed(prisma, _embedProvider, orgId, input)).candidates;
+}
+
+function planAllows(plan: RetrievalPlan | undefined, domains: string[]): boolean {
+  if (!plan) return true;
+  return domains.some(
+    (domain) =>
+      plan.primaryDomains.includes(domain as never) ||
+      plan.supportingDomains.includes(domain as never) ||
+      plan.mustInclude.includes(domain as never) ||
+      plan.shouldInclude.includes(domain as never)
+  );
+}
+
+function filterByPlanAndRole(
+  candidates: RetrievalCandidate[],
+  plan: RetrievalPlan | undefined,
+  isClientContext: boolean
+): { candidates: RetrievalCandidate[]; droppedForbiddenDomainCount: number; droppedForClientSafetyCount: number } {
+  let droppedForbiddenDomainCount = 0;
+  let droppedForClientSafetyCount = 0;
+  const filtered = candidates.filter((candidate) => {
+    if (isClientContext && candidate.isInternalOnly) {
+      droppedForClientSafetyCount++;
+      return false;
+    }
+    if (plan && candidate.domain && plan.forbiddenDomains.includes(candidate.domain)) {
+      droppedForbiddenDomainCount++;
+      return false;
+    }
+    return true;
+  });
+
+  return { candidates: filtered, droppedForbiddenDomainCount, droppedForClientSafetyCount };
+}
+
+// ---------------------------------------------------------------------------
+// Detailed hybrid retrieval entry point used by Socrates telemetry.
+// ---------------------------------------------------------------------------
+export async function hybridRetrieveDetailed(
+  prisma: PrismaClient,
+  _embedProvider: EmbeddingProvider,
+  orgId: string,
+  input: HybridRetrievalInput
+): Promise<HybridRetrievalResult> {
   const queryTokens = tokenize(input.query);
   const candidates: RetrievalCandidate[] = [];
+  let brainCandidateCount = 0;
+  let graphCandidateCount = 0;
+  let linkedEvidenceCandidateCount = 0;
 
   // Resolve hierarchical neighbor section IDs for doc_viewer context.
   const neighborSectionIds: string[] =
@@ -711,7 +776,39 @@ export async function hybridRetrieve(
 
   const tasks: Array<Promise<RetrievalCandidate[]>> = [];
 
-  if (input.domains.includeDocuments) {
+  if (input.plan) {
+    const brainCandidates = await loadProductBrainEvidence(
+      prisma,
+      input.projectId,
+      input.plan,
+      queryTokens,
+      input.acceptedTruthBoost
+    );
+    brainCandidateCount = brainCandidates.length;
+    candidates.push(...brainCandidates);
+
+    const graphCandidates = await expandBrainGraph(
+      prisma,
+      input.projectId,
+      input.plan,
+      queryTokens,
+      input.acceptedTruthBoost
+    );
+    graphCandidateCount = graphCandidates.length;
+    candidates.push(...graphCandidates);
+
+    const linkedEvidenceCandidates = await loadLinkedEvidenceForCandidates(
+      prisma,
+      input.projectId,
+      [...brainCandidates, ...graphCandidates],
+      input.plan,
+      queryTokens
+    );
+    linkedEvidenceCandidateCount = linkedEvidenceCandidates.length;
+    candidates.push(...linkedEvidenceCandidates);
+  }
+
+  if (input.domains.includeDocuments && planAllows(input.plan, ["document_sections", "document_chunks", "client_safe_documents"])) {
     tasks.push(
       retrieveDocumentChunks(
         prisma,
@@ -725,7 +822,7 @@ export async function hybridRetrieve(
     );
   }
 
-  if (input.domains.includeBrainNodes) {
+  if (!input.plan && input.domains.includeBrainNodes) {
     tasks.push(
       retrieveBrainNodes(
         prisma,
@@ -738,7 +835,7 @@ export async function hybridRetrieve(
     );
   }
 
-  if (input.domains.includeProductBrain && !input.isClientContext) {
+  if (!input.plan && input.domains.includeProductBrain && !input.isClientContext) {
     tasks.push(retrieveProductBrain(prisma, input.projectId, input.acceptedTruthBoost));
   }
 
@@ -754,19 +851,31 @@ export async function hybridRetrieve(
     );
   }
 
-  if (input.domains.includeChanges && !input.isClientContext) {
+  if (
+    input.domains.includeChanges &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["accepted_changes"])
+  ) {
     tasks.push(retrieveChanges(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
   }
 
-  if (input.domains.includeDecisions && !input.isClientContext) {
+  if (
+    input.domains.includeDecisions &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["decisions"])
+  ) {
     tasks.push(retrieveDecisions(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
   }
 
-  if (input.domains.includeDashboard) {
+  if (input.domains.includeDashboard && planAllows(input.plan, ["dashboard_snapshots"])) {
     tasks.push(retrieveDashboard(prisma, input.projectId, orgId, input.pageContext));
   }
 
-  if (input.domains.includeCommunications && !input.isClientContext) {
+  if (
+    input.domains.includeCommunications &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["communication_messages", "communication_message_chunks", "communication_threads"])
+  ) {
     tasks.push(
       retrieveMessages(
         prisma,
@@ -797,5 +906,17 @@ export async function hybridRetrieve(
     }
   }
 
-  return candidates.filter((candidate) => candidate.finalScore >= input.minScore);
+  const passingScore = candidates.filter((candidate) => candidate.finalScore >= input.minScore);
+  const filtered = filterByPlanAndRole(passingScore, input.plan, input.isClientContext);
+  return {
+    candidates: filtered.candidates.slice(0, input.plan?.initialCandidateLimit ?? filtered.candidates.length),
+    telemetry: {
+      rawCandidateCount: candidates.length,
+      brainCandidateCount,
+      graphCandidateCount,
+      linkedEvidenceCandidateCount,
+      droppedForbiddenDomainCount: filtered.droppedForbiddenDomainCount,
+      droppedForClientSafetyCount: filtered.droppedForClientSafetyCount,
+    },
+  };
 }

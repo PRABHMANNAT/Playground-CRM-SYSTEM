@@ -18,6 +18,16 @@ This file defines:
 - route assumptions
 - selected object context
 - suggestion behavior
+
+## 1.1 Socrates retrieval planning
+
+Page context is now an input to a deterministic Socrates `RetrievalPlan`, not just a prompt hint. The plan chooses primary, supporting, and forbidden retrieval domains before evidence is loaded.
+
+- `brain_overview`: boosts Product Brain, accepted graph nodes, accepted changes, and decisions for current-truth questions.
+- `brain_graph`: a selected `brain_node` expands to direct graph neighbors, linked sections, accepted changes, decisions, and linked messages for internal users.
+- `doc_viewer`: a selected `document_section` and nearby sections are boosted before unrelated chunks.
+- `dashboard_general` and `dashboard_project`: dashboard snapshot evidence is first for dashboard-status questions.
+- `client_view`: only client-safe brain/document projections and safe dashboard facts are eligible; internal communications, proposal internals, decision metadata, connector metadata, and provider refs are forbidden.
 - expected main-surface data
 - open-target behavior
 - frontend events that the backend must understand

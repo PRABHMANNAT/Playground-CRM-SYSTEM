@@ -1,5 +1,9 @@
 # Orchestra API Specification
 
+## Socrates Retrieval Planning Note
+
+Socrates public API routes and SSE event names are unchanged. Internally, Socrates now builds a deterministic `RetrievalPlan` before evidence retrieval. Current-truth answers route through accepted Product Brain / accepted changes / accepted decisions / Brain Graph before flat chunks. Provenance answers route through original documents/messages first. Dashboard questions route through dashboard snapshots first. Client-view retrieval excludes internal communications, proposal/change internals, decision metadata, connector metadata, provider refs, and internal open-targets before citations are validated.
+
 ## Backend launch-loop smoke
 
 The canonical Day 6 API proof is `npm run smoke:backend:http`.

@@ -39,8 +39,9 @@ Feature 2 implements:
 - Socrates session creation and management
 - Page context and selected-object awareness with server-side target validation
 - Query-intent classification (lexical, 10 intent types)
-- Retrieval domain selection (deterministic, per page context + intent)
-- Hybrid retrieval (vector + lexical over current document chunks, the accepted Product Brain, brain nodes, change proposals, decision records, dashboard snapshots, and semantically chunked communication messages)
+- Brain-centric retrieval planning (deterministic, per intent + page context + selected object)
+- Product Brain / Brain Graph retrieval before flat chunk search for current-truth and brain-local questions
+- Hybrid retrieval (vector + lexical over plan-approved current document chunks, the accepted Product Brain, brain nodes, change proposals, decision records, dashboard snapshots, and semantically chunked communication messages)
 - Hierarchical neighbor-section expansion (doc_viewer adjacent sections)
 - Reranking with page-context and intent-based boosts + selected-object hard boost
 - Prompt construction (context pack + history + evidence)
@@ -60,6 +61,20 @@ Feature 2 implements:
 - Request/job telemetry exposed via `/metrics`
 
 ---
+
+## 3.1 Brain-Centric Retrieval Foundation
+
+Socrates now builds a `RetrievalPlan` before retrieval. The planner is deterministic and lexical-first; it does not call an LLM.
+
+Supported intents are `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`, and `no_evidence_or_ambiguous`.
+
+For current-truth questions, retrieval starts with the latest accepted Product Brain, accepted changes, accepted decisions, and the accepted Brain Graph neighborhood before it falls back to document/message evidence. For provenance and communication-origin questions, original document sections/chunks and original messages rank ahead of Product Brain summaries. For dashboard questions, the latest dashboard snapshot is the first-class evidence source.
+
+When a document section or brain node is selected, the selected object gets a hard boost. Brain Graph context expands to direct neighbor nodes, linked sections, accepted changes, decisions, and linked messages where internal access is allowed.
+
+Client-view retrieval is a hard projection: internal messages, threads, communication chunks, accepted change/proposal internals, internal decision metadata, connector metadata, and provider refs are forbidden before reranking and validation.
+
+Part 2 context compression and more advanced learned reranking remain future work; Part 1 uses typed planning, graph/evidence expansion, and deterministic rerank boosts.
 
 ## 4. What Feature 2 is NOT
 

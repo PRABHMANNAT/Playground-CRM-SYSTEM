@@ -1,5 +1,15 @@
 # Orchestra Frontend Contract
 
+## Socrates Retrieval Behavior
+
+No route, SSE event, citation, or open-target wire shape changes are required for AI Layer Part 1. The backend now uses Product Brain as the retrieval spine before answering:
+
+- Current-truth questions prefer accepted Product Brain/current changes/decisions/Brain Graph before source chunks.
+- Provenance questions prefer original document/message evidence before Product Brain summaries.
+- `brain_graph` selected nodes and `doc_viewer` selected sections are boosted server-side.
+- `dashboard_project` and `dashboard_general` questions use dashboard snapshots first.
+- `client_view` retrieval excludes internal messages, proposal/change internals, decision metadata, connector metadata, provider refs, and unsafe open targets server-side.
+
 ## Backend launch-loop smoke
 
 Frontend integration should use the Day 6 smoke report as a backend readiness artifact.

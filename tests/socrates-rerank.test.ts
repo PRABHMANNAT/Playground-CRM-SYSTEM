@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rerank } from "../src/lib/retrieval/rerank.js";
 import type { RetrievalCandidate } from "../src/lib/retrieval/types.js";
+import { buildRetrievalPlan } from "../src/lib/retrieval/planner.js";
 
 function makeCandidate(overrides: Partial<RetrievalCandidate>): RetrievalCandidate {
   return {
@@ -169,5 +170,63 @@ describe("rerank", () => {
     });
 
     expect(result[0].id).toBe("brain-artifact-1");
+  });
+
+  it("uses plan precedence so provenance ranks original evidence above Product Brain", () => {
+    const plan = buildRetrievalPlan({
+      intent: "original_source",
+      pageContext: "doc_viewer",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: false,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+    const productBrain = makeCandidate({ id: "brain-artifact-1", sourceType: "product_brain", finalScore: 0.9 });
+    const doc = makeCandidate({ id: "doc-1", sourceType: "document_chunk", finalScore: 0.5 });
+
+    const result = rerank({
+      candidates: [productBrain, doc],
+      pageContext: "doc_viewer",
+      intent: "original_source",
+      topK: 5,
+      isClientContext: false,
+      plan,
+    });
+
+    expect(result[0].id).toBe("doc-1");
+  });
+
+  it("hard-filters plan-forbidden internal domains in client context", () => {
+    const plan = buildRetrievalPlan({
+      intent: "communication_lookup",
+      pageContext: "client_view",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: true,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+    const internalChange = makeCandidate({
+      id: "proposal-1",
+      sourceType: "change_proposal",
+      domain: "accepted_changes",
+      isInternalOnly: false,
+      finalScore: 2,
+    });
+    const safeDoc = makeCandidate({ id: "doc-1", sourceType: "document_chunk", domain: "client_safe_documents" });
+
+    const result = rerank({
+      candidates: [internalChange, safeDoc],
+      pageContext: "client_view",
+      intent: "communication_lookup",
+      topK: 5,
+      isClientContext: true,
+      plan,
+    });
+
+    expect(result.map((candidate) => candidate.id)).toEqual(["doc-1"]);
   });
 });

@@ -1,5 +1,13 @@
 # Orchestra RAG Specification
 
+## Brain-Centric Retrieval Foundation
+
+Socrates now uses Product Brain as the semantic routing spine. The implemented path is: classify intent, build a deterministic `RetrievalPlan`, load latest accepted Product Brain / accepted Brain Graph where required, expand graph and linked evidence, run hybrid retrieval only inside plan-approved domains, rerank with source precedence and selected-object/page boosts, then answer with backend-validated citations and open-targets.
+
+Current-truth questions prefer accepted Product Brain, accepted changes, accepted decisions, and Brain Graph before source chunks. Provenance questions prefer original document/message evidence before Product Brain summaries. Dashboard questions prefer dashboard snapshots. Client-view plans forbid internal messages, proposal/change internals, decision metadata, connector metadata, provider refs, and unsafe targets.
+
+This is Part 1. Context compression and more advanced learned reranking remain future work.
+
 ## 1. Purpose
 
 This document defines the **authoritative Retrieval-Augmented Generation architecture** for the current Orchestra product.

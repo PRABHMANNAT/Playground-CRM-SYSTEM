@@ -82,6 +82,13 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
     reasons,
     observed: {
       intent: response.debug.intent,
+      retrievalPlan: response.debug.retrievalPlan,
+      raw_candidate_count: response.debug.raw_candidate_count,
+      brain_candidate_count: response.debug.brain_candidate_count,
+      graph_candidate_count: response.debug.graph_candidate_count,
+      linked_evidence_candidate_count: response.debug.linked_evidence_candidate_count,
+      dropped_for_client_safety_count: response.debug.dropped_for_client_safety_count,
+      dropped_forbidden_domain_count: response.debug.dropped_forbidden_domain_count,
       estimated_input_tokens: response.debug.estimated_input_tokens,
       estimated_output_tokens: response.debug.estimated_output_tokens,
       evidence_items_before_budget: response.debug.evidence_items_before_budget,
