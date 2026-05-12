@@ -4,6 +4,8 @@
 
 Socrates public API routes and SSE event names are unchanged. Internally, Socrates now builds a deterministic `RetrievalPlan` before evidence retrieval. Current-truth answers route through accepted Product Brain / accepted changes / accepted decisions / Brain Graph before flat chunks. Provenance answers route through original documents/messages first. Dashboard questions route through dashboard snapshots first. `doc_viewer` selected sections are loaded directly with nearby sections before vector chunk retrieval. Client-view retrieval uses client-safe brain/document projections and excludes internal communications, proposal/change internals, decision metadata, connector metadata, provider refs, and internal open-targets before citations are validated.
 
+Part 2 keeps the public answer/citation/open-target wire shape stable. Internally, Socrates now compresses final evidence into evidence cards and validates model citations/openTargets against that final pack. Eval/debug responses may include non-secret telemetry such as rerank provider, dense/lexical/graph/link counts, evidence-card counts, token estimates, prompt version, truncation flags, and dropped citation/open-target counts.
+
 ## Backend launch-loop smoke
 
 The canonical Day 6 API proof is `npm run smoke:backend:http`.

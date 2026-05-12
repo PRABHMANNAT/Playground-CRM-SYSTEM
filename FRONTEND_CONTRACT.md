@@ -4,6 +4,8 @@
 
 No route, SSE event, citation, or open-target wire shape changes are required for AI Layer Part 1. The backend now uses Product Brain as the retrieval spine before answering:
 
+AI Layer Part 2 also keeps the frontend contract stable. The backend now performs provider-gated reranking, evidence-card compression, token budgeting, and cache-friendly prompt construction internally. Client-view responses remain server-filtered and must not expose internal messages, threads, raw provider refs, connector metadata, internal proposal IDs, decision internals, or unsafe open targets.
+
 - Current-truth questions prefer accepted Product Brain/current changes/decisions/Brain Graph before source chunks.
 - Provenance questions prefer original document/message evidence before Product Brain summaries.
 - `brain_graph` selected nodes and `doc_viewer` selected sections are loaded/expanded server-side and then boosted; doc-viewer selected sections do not depend on vector search hits.

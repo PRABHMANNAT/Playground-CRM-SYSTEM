@@ -2,6 +2,8 @@ import type { PrismaClient } from "@prisma/client";
 import type { RetrievalCandidate, RetrievalPlan } from "./types.js";
 import { defaultClientShareConfig } from "../../modules/client-view/client-view.schemas.js";
 import { projectBrainForClient } from "../../modules/client-view/client-view.projections.js";
+import { lexicalScore } from "./lexical.js";
+import { buildDocumentContextualRetrievalText } from "./contextualize.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -10,12 +12,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function stringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-}
-
-function lexicalScore(text: string, queryTokens: string[]): number {
-  if (!text || queryTokens.length === 0) return 0;
-  const lower = text.toLowerCase();
-  return queryTokens.filter((token) => lower.includes(token)).length / queryTokens.length;
 }
 
 export interface ProductBrainEvidenceMap {
@@ -191,7 +187,8 @@ export async function loadProductBrainEvidence(
     artifact.payloadJson
   );
 
-  const lex = lexicalScore(content, queryTokens);
+  const query = queryTokens.join(" ");
+  const lex = lexicalScore(query, content);
   const isClientSafe = plan.roleSafety.isClientSafe;
 
   return [
@@ -208,7 +205,7 @@ export async function loadProductBrainEvidence(
       linkedChangeProposalIds: isClientSafe ? [] : evidenceMap.linkedChangeProposalIds,
       decisionRecordIds: isClientSafe ? [] : evidenceMap.decisionRecordIds,
       sourcePrecedence: isClientSafe ? "client_safe_projection" : "accepted_truth",
-      evidenceRole: "accepted_truth",
+      evidenceRole: isClientSafe ? "client_safe_projection" : "accepted_truth",
       evidenceCompleteness:
         evidenceMap.linkedSectionIds.length +
           evidenceMap.linkedMessageIds.length +
@@ -218,6 +215,10 @@ export async function loadProductBrainEvidence(
           ? "partial"
           : "missing",
       lexicalScore: lex,
+      citationRef: isClientSafe ? undefined : { type: "product_brain", id: artifact.id, label: `Product Brain v${artifact.versionNumber}` },
+      citationAvailabilityScore: isClientSafe ? 0 : 0.8,
+      retrievalStage: "structured",
+      whySelected: isClientSafe ? "client-safe Product Brain projection" : "latest accepted Product Brain artifact",
       finalScore: (0.8 + lex) * acceptedTruthBoost,
       isClientSafe,
       isInternalOnly: !isClientSafe,
@@ -232,6 +233,7 @@ export async function loadLinkedEvidenceForCandidates(
   plan: RetrievalPlan,
   queryTokens: string[]
 ): Promise<RetrievalCandidate[]> {
+  const query = queryTokens.join(" ");
   const sectionIds = new Set<string>();
   const messageIds = new Set<string>();
   const proposalIds = new Set<string>();
@@ -256,13 +258,22 @@ export async function loadLinkedEvidenceForCandidates(
     });
     for (const section of sections) {
       const content = section.anchorText || section.normalizedText || section.anchorId;
-      const lex = lexicalScore(content, queryTokens);
+      const lex = lexicalScore(query, content);
       linked.push({
         id: section.id,
         sourceType: "document_chunk",
         domain: plan.roleSafety.isClientSafe ? "client_safe_documents" : "document_sections",
         content,
-        contextualContent: `${section.documentVersion.document.title}\n${content}`,
+        contextualContent: buildDocumentContextualRetrievalText({
+          content,
+          documentTitle: section.documentVersion.document.title,
+          kind: section.documentVersion.document.kind,
+          headingPath: section.headingPath,
+          pageNumber: section.pageNumber,
+          documentVersionId: section.documentVersionId,
+          sourceType: "document_section",
+          anchorId: section.anchorId
+        }),
         label: section.documentVersion.document.title,
         documentSectionId: section.id,
         anchorId: section.anchorId,
@@ -280,6 +291,10 @@ export async function loadLinkedEvidenceForCandidates(
           },
         },
         isLinkedEvidence: true,
+        citationRef: { type: "document_section", id: section.id, label: section.documentVersion.document.title },
+        citationAvailabilityScore: 1,
+        retrievalStage: "linked",
+        whySelected: "linked source section from Product Brain evidence map",
         lexicalScore: lex,
         finalScore: 0.55 + lex,
         isClientSafe: section.documentVersion.document.visibility === "shared_with_client",
@@ -295,7 +310,7 @@ export async function loadLinkedEvidenceForCandidates(
       take: 12,
     });
     for (const message of messages) {
-      const lex = lexicalScore(message.bodyText, queryTokens);
+      const lex = lexicalScore(query, message.bodyText);
       linked.push({
         id: message.id,
         sourceType: "communication_message",
@@ -313,6 +328,10 @@ export async function loadLinkedEvidenceForCandidates(
           targetRef: { messageId: message.id, threadId: message.threadId },
         },
         isLinkedEvidence: true,
+        citationRef: { type: "message", id: message.id, label: `${message.senderLabel} (${message.thread.subject ?? "thread"})` },
+        citationAvailabilityScore: 1,
+        retrievalStage: "linked",
+        whySelected: "linked source message from Product Brain evidence map",
         lexicalScore: lex,
         finalScore: 0.5 + lex,
         isClientSafe: false,
@@ -328,7 +347,7 @@ export async function loadLinkedEvidenceForCandidates(
     });
     for (const proposal of proposals) {
       const content = `${proposal.title}: ${proposal.summary}`;
-      const lex = lexicalScore(content, queryTokens);
+      const lex = lexicalScore(query, content);
       linked.push({
         id: proposal.id,
         sourceType: "change_proposal",
@@ -343,6 +362,10 @@ export async function loadLinkedEvidenceForCandidates(
           targetRef: { proposalId: proposal.id },
         },
         isLinkedEvidence: true,
+        citationRef: { type: "change_proposal", id: proposal.id, label: proposal.title },
+        citationAvailabilityScore: 1,
+        retrievalStage: "linked",
+        whySelected: "linked accepted change from Product Brain evidence map",
         lexicalScore: lex,
         finalScore: 0.6 + lex,
         isClientSafe: false,
@@ -358,7 +381,7 @@ export async function loadLinkedEvidenceForCandidates(
     });
     for (const decision of decisions) {
       const content = `Decision: ${decision.title} — ${decision.statement}`;
-      const lex = lexicalScore(content, queryTokens);
+      const lex = lexicalScore(query, content);
       linked.push({
         id: decision.id,
         sourceType: "decision_record",
@@ -373,6 +396,10 @@ export async function loadLinkedEvidenceForCandidates(
           targetRef: { decisionId: decision.id },
         },
         isLinkedEvidence: true,
+        citationRef: { type: "decision_record", id: decision.id, label: decision.title },
+        citationAvailabilityScore: 1,
+        retrievalStage: "linked",
+        whySelected: "linked accepted decision from Product Brain evidence map",
         lexicalScore: lex,
         finalScore: 0.6 + lex,
         isClientSafe: false,

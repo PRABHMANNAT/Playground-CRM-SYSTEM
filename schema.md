@@ -4,6 +4,14 @@
 **Repo**: `orchestra-new-audited`
 **Generated from**: `prisma/schema.prisma`, `src/modules/*/schemas.ts`, `src/lib/`, `src/types/`, `src/config/env.ts`, `src/worker.ts`
 
+## Retrieval runtime types
+
+Brain-Centric CHR-RAG Part 2 adds runtime-only retrieval metadata; it does not add a Prisma migration. Existing `document_chunks` and `communication_message_chunks` contextual/lexical content and embedding columns remain the indexing source for dense and lexical retrieval.
+
+Runtime `RetrievalCandidate` objects now carry optional component scores and trace fields: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, citationRef, dashboardSnapshotId, retrievalStage, whySelected, and existing artifact/node/edge/section/chunk/message/thread/change/decision IDs.
+
+Evidence cards are prompt-only objects with capped excerpts, why-selected rationale, confidence, citationRef, openTarget, and trace IDs. They are not stored in Prisma.
+
 ---
 
 ## Runtime Retrieval Plan Types

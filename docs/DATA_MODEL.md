@@ -1,5 +1,11 @@
 # Orchestra Data Model
 
+## Retrieval indexing notes
+
+Part 2 uses existing contextual retrieval fields rather than a new migration. New document chunks populate `contextual_content` with document title, kind, heading path, page/source metadata, anchor, and raw chunk text. New communication message chunks populate `contextual_content` with provider, thread subject, participants/sender, timestamp, project/message/thread IDs, attachment summary, and raw message chunk text.
+
+Viewer/source rendering continues to use immutable raw document section/chunk content and immutable raw communication message evidence. Contextual retrieval text is for embeddings, lexical scoring, and ranking only.
+
 ## 1. Purpose
 
 This document defines the **authoritative backend data model** for the current Orchestra product.

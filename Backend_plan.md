@@ -1,5 +1,11 @@
 # Orchestra Backend Plan
 
+## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
+
+Part 2 is implemented as an internal Socrates pipeline upgrade. It adds contextual retrieval helpers, dense/lexical/graph/link candidate telemetry, deterministic component-score reranking, optional Cohere/LLM rerank provider wrappers, evidence-card compression, intent-aware token budgets, cache-friendly prompt layout, hard-query detection, and eval/debug telemetry.
+
+No public Socrates API, SSE event, citation type, open-target type, or Prisma migration changed.
+
 ## AI Layer Part 1: Brain-Centric Retrieval Foundation
 
 Socrates now builds a deterministic retrieval plan before evidence retrieval. Product Brain is the control layer for current-truth and brain-local questions; accepted Brain Graph expansion follows nodes/edges and linked evidence; doc-viewer selected sections are directly loaded with nearby sections before vector chunks; provenance and communication-origin questions remain original-source-first; dashboard questions are snapshot-first; client-view plans use client-safe projections and are server-filtered before reranking and citation validation. Required `mustInclude` retrieval branch failures are reported instead of hidden.

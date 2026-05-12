@@ -21,8 +21,9 @@ import type { AppEnv } from "../../config/env.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
 import { hybridRetrieveDetailed } from "../../lib/retrieval/hybrid.js";
-import { rerank } from "../../lib/retrieval/rerank.js";
-import type { RetrievalCandidate } from "../../lib/retrieval/types.js";
+import { rerankWithProvider } from "../../lib/retrieval/rerank-provider.js";
+import type { RerankInput } from "../../lib/retrieval/rerank.js";
+import type { RetrievalCandidate, RetrievalIntent } from "../../lib/retrieval/types.js";
 import { AuditService } from "../audit/service.js";
 import { liveDocArtifactSchema } from "../live-doc/schemas.js";
 import { ProjectService } from "../projects/service.js";
@@ -40,6 +41,7 @@ import {
   SOCRATES_SYSTEM_PROMPT,
   buildSuggestionPrompt,
   buildUserPrompt,
+  SOCRATES_PROMPT_VERSION,
 } from "./prompts.js";
 import { buildSocratesEvidencePack, estimateTokens } from "./evidence.js";
 
@@ -344,11 +346,11 @@ export class SocratesService {
       const rawCandidates = retrievalResult.candidates;
       const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
-      // Rerank candidates.
-      const rerankStartedAt = Date.now();
-      const candidates = rerank({
+      // Rerank candidates with deterministic defaults and optional provider layer.
+      const rerankResult = await rerankWithProvider({
+        deterministicInput: {
         candidates: rawCandidates,
-        pageContext: session.pageContext as Parameters<typeof rerank>[0]["pageContext"],
+        pageContext: session.pageContext as RerankInput["pageContext"],
         intent,
         selectedRefId: session.selectedRefId ?? undefined,
         selectedSectionId: session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined,
@@ -356,8 +358,12 @@ export class SocratesService {
         topK: this.env.SOCRATES_RERANK_TOP_K,
         isClientContext,
         plan: retrievalPlan,
+        },
+        query: userContent,
+        config: this.rerankProviderConfig()
       });
-      const rerankLatencyMs = Date.now() - rerankStartedAt;
+      const candidates = rerankResult.candidates;
+      const rerankLatencyMs = rerankResult.telemetry.rerankLatencyMs;
 
       // 4. Load recent conversation history.
       const history = await this.loadHistory(sessionId, this.env.SOCRATES_MAX_HISTORY_TURNS);
@@ -370,13 +376,20 @@ export class SocratesService {
         selectedRefId: session.selectedRefId ?? undefined,
         selectedSectionId,
         selectedNodeId,
+        intent: intent as RetrievalIntent,
+        isClientContext,
         budget: {
           maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
           maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
           rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+          maxEvidenceItems: this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
+          maxEvidenceExcerptChars: this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
+          maxSameSourceItems: this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
+          maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+          perIntentLimits: this.socratesEvidenceIntentLimits(),
         },
       });
-      const candidateIds = new Set(evidencePack.candidates.map((candidate) => candidate.id));
+      const candidateIds = new Set(evidencePack.citationCandidateIds);
 
       // 5. Build prompt.
       const userPrompt = buildUserPrompt(userContent, {
@@ -388,6 +401,7 @@ export class SocratesService {
         viewerState: session.viewerStateJson as { documentId?: string; anchorId?: string; pageNumber?: number } | undefined,
         recentHistory: history,
         candidates: evidencePack.candidates,
+        evidenceCards: evidencePack.evidenceCards,
         isClientContext,
       });
 
@@ -517,8 +531,17 @@ export class SocratesService {
           brainCandidateCount: retrievalResult.telemetry.brainCandidateCount,
           graphCandidateCount: retrievalResult.telemetry.graphCandidateCount,
           linkedEvidenceCandidateCount: retrievalResult.telemetry.linkedEvidenceCandidateCount,
+          denseCandidateCount: retrievalResult.telemetry.denseCandidateCount,
+          lexicalCandidateCount: retrievalResult.telemetry.lexicalCandidateCount,
+          graphTraversalCandidateCount: retrievalResult.telemetry.graphTraversalCandidateCount,
+          mergedCandidateCount: retrievalResult.telemetry.mergedCandidateCount,
           rerankedCandidateCount: candidates.length,
           finalEvidenceCount: evidencePack.candidates.length,
+          evidenceCardCount: evidencePack.evidenceCards.length,
+          rerankProvider: rerankResult.telemetry.rerankProvider,
+          rerankProviderUsed: rerankResult.telemetry.providerUsed,
+          rerankFallbackUsed: rerankResult.telemetry.fallbackUsed,
+          hardQuery: rerankResult.telemetry.hardQuery,
           droppedForClientSafetyCount: retrievalResult.telemetry.droppedForClientSafetyCount,
           droppedForbiddenDomainCount: retrievalResult.telemetry.droppedForbiddenDomainCount,
           retrievalBranchFailureCount: retrievalResult.telemetry.retrievalBranchFailureCount,
@@ -527,10 +550,16 @@ export class SocratesService {
           model: this.env.ANTHROPIC_MODEL_REASONING,
           estimatedInputTokens: evidencePack.telemetry.estimatedInputTokens,
           estimatedOutputTokens,
+          evidenceItemsBeforeBudget: evidencePack.telemetry.evidenceItemsBeforeBudget,
+          evidenceItemsAfterBudget: evidencePack.telemetry.evidenceItemsAfterBudget,
+          droppedForBudgetCount: evidencePack.telemetry.droppedForBudgetCount,
+          droppedForSourceDiversityCount: evidencePack.telemetry.droppedForSourceDiversityCount,
+          preservedSelectedEvidenceCount: evidencePack.telemetry.preservedSelectedEvidenceCount,
           retrievalLatencyMs,
           rerankLatencyMs,
           generationLatencyMs,
           totalLatencyMs,
+          promptVersion: SOCRATES_PROMPT_VERSION,
           budgetTruncated: evidencePack.telemetry.budgetTruncated,
           truncationReason: evidencePack.telemetry.truncationReason,
         },
@@ -634,7 +663,8 @@ export class SocratesService {
     });
     const rawCandidates = retrievalResult.candidates;
 
-    const candidates = rerank({
+    const rerankResult = await rerankWithProvider({
+      deterministicInput: {
       candidates: rawCandidates,
       pageContext: input.pageContext,
       intent,
@@ -644,7 +674,11 @@ export class SocratesService {
       topK: this.env.SOCRATES_RERANK_TOP_K,
       isClientContext,
       plan: retrievalPlan
+      },
+      query: input.content,
+      config: this.rerankProviderConfig()
     });
+    const candidates = rerankResult.candidates;
 
     const recentHistory = (input.recentHistory ?? []).slice(-this.env.SOCRATES_MAX_HISTORY_TURNS);
     const selectedSectionId = input.selectedRefType === "document_section" ? (input.selectedRefId ?? undefined) : undefined;
@@ -656,13 +690,20 @@ export class SocratesService {
       selectedRefId: input.selectedRefId ?? undefined,
       selectedSectionId,
       selectedNodeId,
+      intent: intent as RetrievalIntent,
+      isClientContext,
       budget: {
         maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
         maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
         rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
+        maxEvidenceItems: this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
+        maxEvidenceExcerptChars: this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
+        maxSameSourceItems: this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
+        maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+        perIntentLimits: this.socratesEvidenceIntentLimits(),
       },
     });
-    const candidateIds = new Set(evidencePack.candidates.map((candidate) => candidate.id));
+    const candidateIds = new Set(evidencePack.citationCandidateIds);
     const userPrompt = buildUserPrompt(input.content, {
       projectId,
       pageContext: input.pageContext,
@@ -672,6 +713,7 @@ export class SocratesService {
       viewerState: input.viewerState ?? undefined,
       recentHistory,
       candidates: evidencePack.candidates,
+      evidenceCards: evidencePack.evidenceCards,
       isClientContext
     });
 
@@ -707,18 +749,31 @@ export class SocratesService {
         },
         domains,
         candidateIds: evidencePack.candidates.map((candidate) => candidate.id),
+        evidence_cards: evidencePack.evidenceCards,
         candidates: evidencePack.candidates,
         raw_candidate_count: rawCandidates.length,
+        dense_candidate_count: retrievalResult.telemetry.denseCandidateCount,
+        lexical_candidate_count: retrievalResult.telemetry.lexicalCandidateCount,
         brain_candidate_count: retrievalResult.telemetry.brainCandidateCount,
         graph_candidate_count: retrievalResult.telemetry.graphCandidateCount,
+        graph_traversal_candidate_count: retrievalResult.telemetry.graphTraversalCandidateCount,
         linked_evidence_candidate_count: retrievalResult.telemetry.linkedEvidenceCandidateCount,
+        merged_candidate_count: retrievalResult.telemetry.mergedCandidateCount,
+        rerank_provider: rerankResult.telemetry.rerankProvider,
+        rerank_provider_used: rerankResult.telemetry.providerUsed,
+        rerank_latency_ms: rerankResult.telemetry.rerankLatencyMs,
+        hard_query: rerankResult.telemetry.hardQuery,
         retrieval_branch_failure_count: retrievalResult.telemetry.retrievalBranchFailureCount,
         dropped_for_client_safety_count: retrievalResult.telemetry.droppedForClientSafetyCount,
         dropped_forbidden_domain_count: retrievalResult.telemetry.droppedForbiddenDomainCount,
         estimated_input_tokens: evidencePack.telemetry.estimatedInputTokens,
         estimated_output_tokens: estimateTokens(parsedAnswer.answer_md),
+        evidence_card_count: evidencePack.evidenceCards.length,
         evidence_items_before_budget: evidencePack.telemetry.evidenceItemsBeforeBudget,
         evidence_items_after_budget: evidencePack.telemetry.evidenceItemsAfterBudget,
+        dropped_for_budget_count: evidencePack.telemetry.droppedForBudgetCount,
+        dropped_for_source_diversity_count: evidencePack.telemetry.droppedForSourceDiversityCount,
+        prompt_version: SOCRATES_PROMPT_VERSION,
         budget_truncated: evidencePack.telemetry.budgetTruncated,
         dropped_citation_count: Math.max(0, parsedAnswer.citations.length - citations.length),
         dropped_open_target_count: Math.max(0, parsedAnswer.open_targets.length - openTargets.length)
@@ -729,6 +784,50 @@ export class SocratesService {
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------
+
+  private rerankProviderConfig() {
+    const enabledIntents = this.env.LLM_RERANK_ENABLED_FOR_INTENTS ?? "no_evidence_or_ambiguous,comparison_or_diff,explain_for_role";
+    return {
+      provider: this.env.RERANK_PROVIDER ?? "none",
+      cohereApiKey: this.env.COHERE_API_KEY,
+      cohereModel: this.env.COHERE_RERANK_MODEL ?? "rerank-v3.5",
+      maxCandidates: this.env.RERANK_MAX_CANDIDATES ?? this.env.SOCRATES_RETRIEVAL_TOP_K,
+      topK: this.env.RERANK_TOP_K ?? this.env.SOCRATES_RERANK_TOP_K,
+      minScore: this.env.RERANK_MIN_SCORE ?? 0,
+      llmMaxCandidates: this.env.LLM_RERANK_MAX_CANDIDATES ?? 12,
+      llmEnabledForIntents: enabledIntents.split(",")
+        .map((intent) => intent.trim())
+        .filter((intent): intent is RetrievalIntent =>
+          [
+            "current_truth",
+            "original_source",
+            "change_history",
+            "decision_history",
+            "communication_lookup",
+            "doc_local",
+            "brain_local",
+            "dashboard_status",
+            "comparison_or_diff",
+            "explain_for_role",
+            "no_evidence_or_ambiguous"
+          ].includes(intent)
+        ),
+      failOpenToDeterministic: this.env.RERANK_FAIL_OPEN_TO_DETERMINISTIC ?? true,
+      generationProvider: this.generationProvider
+    };
+  }
+
+  private socratesEvidenceIntentLimits() {
+    return {
+      dashboard_status: this.env.SOCRATES_DASHBOARD_EVIDENCE_LIMIT,
+      current_truth: this.env.SOCRATES_CURRENT_TRUTH_EVIDENCE_LIMIT,
+      original_source: this.env.SOCRATES_PROVENANCE_EVIDENCE_LIMIT,
+      change_history: this.env.SOCRATES_HISTORY_EVIDENCE_LIMIT,
+      decision_history: this.env.SOCRATES_HISTORY_EVIDENCE_LIMIT,
+      communication_lookup: this.env.SOCRATES_PROVENANCE_EVIDENCE_LIMIT,
+      comparison_or_diff: this.env.SOCRATES_DIFF_EVIDENCE_LIMIT
+    } satisfies Partial<Record<RetrievalIntent, number>>;
+  }
 
   private async ensureSessionAccess(projectId: string, sessionId: string, userId: string) {
     const session = await this.prisma.socratesSession.findFirst({
@@ -850,7 +949,7 @@ export class SocratesService {
     }
 
     const lead = chosen[0];
-    const summary = lead.contextualContent ?? lead.content;
+    const summary = lead.sourceType === "communication_message" ? lead.content : (lead.contextualContent ?? lead.content);
     const answerPrefix =
       intent === "current_truth"
         ? "Current accepted understanding:"
@@ -859,8 +958,8 @@ export class SocratesService {
           : "Grounded evidence indicates:";
 
     const citations = chosen.map((candidate) => ({
-      type: this.mapCandidateToCitationType(candidate.sourceType),
-      refId: candidate.id,
+      type: this.mapCandidateToCitationType(candidate.sourceType, candidate.citationRef?.type),
+      refId: candidate.citationRef?.id ?? candidate.id,
       label: candidate.label,
       ...(candidate.pageNumber ? { pageNumber: candidate.pageNumber } : {}),
       confidence: Math.max(0.2, Math.min(0.99, Number(candidate.finalScore.toFixed(2))))
@@ -879,7 +978,25 @@ export class SocratesService {
     };
   }
 
-  private mapCandidateToCitationType(sourceType: RetrievalCandidate["sourceType"]): CitationSchema["type"] {
+  private mapCandidateToCitationType(
+    sourceType: RetrievalCandidate["sourceType"],
+    citationType?: string
+  ): CitationSchema["type"] {
+    if (
+      citationType &&
+      [
+        "live_doc_section",
+        "document_section",
+        "document_chunk",
+        "message",
+        "brain_node",
+        "change_proposal",
+        "decision_record",
+        "dashboard_snapshot"
+      ].includes(citationType)
+    ) {
+      return citationType as CitationSchema["type"];
+    }
     switch (sourceType) {
       case "live_doc_section":
         return "live_doc_section";

@@ -1,5 +1,11 @@
 # Orchestra Production Sprint Plan
 
+## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
+
+Part 2 is complete for backend runtime scope: Product Brain remains the semantic spine, retrieval is plan-guided, hybrid retrieval records dense/lexical/graph/link metadata, deterministic rerank remains the default, optional provider reranking is gated by env, final evidence is compressed into token-budgeted cards, and prompt construction uses a stable static prefix before variable context/evidence/query.
+
+Future work remains provider calibration, deeper answer synthesis improvements, and production tuning against live DB/provider telemetry.
+
 ## AI Layer Part 1: Brain-Centric Retrieval Foundation
 
 Part 1 is implemented as a backend retrieval foundation. Socrates now plans retrieval deterministically, uses accepted Product Brain / Brain Graph as the semantic spine for current-truth questions, directly loads selected doc-viewer sections plus nearby sections before vector chunks, expands selected graph/doc context through linked evidence, preserves source-first provenance routing, uses dashboard snapshots first for dashboard questions, and hard-filters client-view retrieval with client-safe projections before reranking. Required retrieval branch failures are surfaced in telemetry instead of silently degrading to a false-normal evidence pack.

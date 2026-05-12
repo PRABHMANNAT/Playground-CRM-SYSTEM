@@ -1,11 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import type { RetrievalCandidate, RetrievalPlan } from "./types.js";
-
-function lexicalScore(text: string, queryTokens: string[]): number {
-  if (!text || queryTokens.length === 0) return 0;
-  const lower = text.toLowerCase();
-  return queryTokens.filter((token) => lower.includes(token)).length / queryTokens.length;
-}
+import { lexicalScore } from "./lexical.js";
 
 function dedupe(values: string[]): string[] {
   return Array.from(new Set(values));
@@ -28,6 +23,7 @@ export async function expandBrainGraph(
   acceptedTruthBoost: number
 ): Promise<RetrievalCandidate[]> {
   if (!graphAllowed(plan)) return [];
+  const query = queryTokens.join(" ");
 
   const graphArtifact = await prisma.artifactVersion.findFirst({
     where: { projectId, artifactType: "brain_graph", status: "accepted" },
@@ -143,7 +139,7 @@ export async function expandBrainGraph(
         .filter((value): value is string => Boolean(value))
     );
     const content = `${node.title}: ${node.summary}`;
-    const lex = lexicalScore(content, queryTokens);
+    const lex = lexicalScore(query, content);
     const isSelected = selectedNodeId === node.id;
     const isNeighbor = Boolean(selectedNodeId && node.id !== selectedNodeId && nodeIds.has(node.id));
     const edge = edges.find((candidate) => candidate.fromNodeId === node.id || candidate.toNodeId === node.id);
@@ -174,6 +170,11 @@ export async function expandBrainGraph(
       },
       isGraphNeighbor: isNeighbor,
       lexicalScore: lex,
+      graphScore: isSelected ? 1 : isNeighbor ? 0.75 : 0.5,
+      citationRef: { type: "brain_node", id: node.id, label: node.title },
+      citationAvailabilityScore: 1,
+      retrievalStage: "graph" as const,
+      whySelected: isSelected ? "selected brain node" : isNeighbor ? "direct graph neighbor" : "accepted brain graph node",
       finalScore: (isSelected ? 1.4 : isNeighbor ? 0.9 : 0.5 + lex) * acceptedTruthBoost,
       isClientSafe: false,
       isInternalOnly: true,

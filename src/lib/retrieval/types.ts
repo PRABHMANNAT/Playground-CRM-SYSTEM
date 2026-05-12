@@ -126,6 +126,18 @@ export interface RetrievalCandidate {
   vectorScore?: number;
   /** Lexical BM25-style score (normalised 0–1). */
   lexicalScore?: number;
+  /** Structured graph / evidence-link traversal score (normalised 0–1). */
+  graphScore?: number;
+  /** Score derived from the active RetrievalPlan source precedence. */
+  sourcePrecedenceScore?: number;
+  /** Score derived from page-context routing. */
+  pageContextScore?: number;
+  /** Score derived from selected section/node/object routing. */
+  selectedObjectScore?: number;
+  /** Recency score, primarily for communication evidence. */
+  recencyScore?: number;
+  /** Score for whether the candidate can safely back a citation/openTarget. */
+  citationAvailabilityScore?: number;
   /** Final combined score after reranking. */
   finalScore: number;
   /** Is this candidate from client-safe sources only? */
@@ -140,16 +152,32 @@ export interface RetrievalCandidate {
   threadId?: string;
   changeProposalId?: string;
   decisionRecordId?: string;
+  dashboardSnapshotId?: string;
   linkedSectionIds?: string[];
   linkedMessageIds?: string[];
   linkedChangeProposalIds?: string[];
   decisionRecordIds?: string[];
   sourcePrecedence?: SourcePrecedence;
-  evidenceRole?: "accepted_truth" | "source_evidence" | "linked_evidence" | "dashboard_fact";
+  evidenceRole?:
+    | "accepted_truth"
+    | "accepted_change"
+    | "accepted_decision"
+    | "source_evidence"
+    | "communication_evidence"
+    | "linked_evidence"
+    | "dashboard_fact"
+    | "client_safe_projection";
+  citationRef?: {
+    type: string;
+    id: string;
+    label?: string;
+  };
   openTarget?: {
     targetType: string;
     targetRef: Record<string, unknown>;
   };
+  retrievalStage?: "dense" | "lexical" | "structured" | "graph" | "linked" | "reranked" | "compressed";
+  whySelected?: string;
   evidenceCompleteness?: "complete" | "partial" | "missing";
   /**
    * True when the candidate belongs to a section adjacent to the selected

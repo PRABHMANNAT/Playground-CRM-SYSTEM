@@ -1,4 +1,7 @@
-import type { CommunicationThread } from "@prisma/client";
+import {
+  buildMessageContextualRetrievalText,
+  buildMessageLexicalRetrievalText
+} from "../retrieval/contextualize.js";
 
 export function normalizeSubject(subject?: string | null) {
   return subject?.trim().toLowerCase() || null;
@@ -10,7 +13,7 @@ export function buildMessageContextualContent(input: {
   senderEmail?: string | null;
   sentAt: Date;
   bodyText: string;
-  thread: Pick<CommunicationThread, "subject" | "participantsJson">;
+  thread: { subject?: string | null; participantsJson?: unknown };
   attachmentNames?: string[];
 }) {
   const participants = Array.isArray(input.thread.participantsJson)
@@ -28,22 +31,16 @@ export function buildMessageContextualContent(input: {
         .filter((value): value is string => Boolean(value))
     : [];
 
-  const attachmentSummary =
-    input.attachmentNames && input.attachmentNames.length > 0
-      ? ` Attachments: ${input.attachmentNames.join(", ")}.`
-      : "";
-
-  return [
-    `Provider: ${input.provider}.`,
-    `Thread subject: ${input.thread.subject ?? "untitled thread"}.`,
-    participants.length > 0 ? `Participants: ${participants.join("; ")}.` : null,
-    `Sender: ${input.senderLabel}${input.senderEmail ? ` <${input.senderEmail}>` : ""}.`,
-    `Sent at: ${input.sentAt.toISOString()}.`,
-    `Message: ${input.bodyText}.`,
-    attachmentSummary
-  ]
-    .filter((value): value is string => Boolean(value && value.trim().length > 0))
-    .join(" ");
+  return buildMessageContextualRetrievalText({
+    provider: input.provider,
+    threadSubject: input.thread.subject,
+    participants,
+    senderLabel: input.senderLabel,
+    senderEmail: input.senderEmail,
+    sentAt: input.sentAt,
+    bodyText: input.bodyText,
+    attachmentNames: input.attachmentNames
+  });
 }
 
 export function buildMessageLexicalContent(input: {
@@ -53,13 +50,5 @@ export function buildMessageLexicalContent(input: {
   subject?: string | null;
   attachmentNames?: string[];
 }) {
-  return [
-    input.subject ?? "",
-    input.senderLabel,
-    input.senderEmail ?? "",
-    input.bodyText,
-    ...(input.attachmentNames ?? [])
-  ]
-    .join(" ")
-    .trim();
+  return buildMessageLexicalRetrievalText(input);
 }

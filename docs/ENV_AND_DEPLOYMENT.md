@@ -27,6 +27,32 @@ Defaults are documented in `.env.example`. `SMOKE_EXPECT_WORKER=true` means pars
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
 
 The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
+
+## Socrates CHR-RAG Part 2 environment
+
+Socrates defaults to deterministic reranking with `RERANK_PROVIDER=none`. Optional provider reranking is explicitly configured:
+
+- `RERANK_PROVIDER=none|cohere|llm`
+- `COHERE_API_KEY` and `COHERE_RERANK_MODEL` for Cohere rerank
+- `RERANK_MAX_CANDIDATES`, `RERANK_TOP_K`, and `RERANK_MIN_SCORE`
+- `LLM_RERANK_MAX_CANDIDATES` and `LLM_RERANK_ENABLED_FOR_INTENTS`
+- `RERANK_FAIL_OPEN_TO_DETERMINISTIC=true|false`
+
+Token budget controls:
+
+- `SOCRATES_MAX_CONTEXT_TOKENS`
+- `SOCRATES_MAX_HISTORY_TURNS`
+- `SOCRATES_MAX_EVIDENCE_ITEMS`
+- `SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS`
+- `SOCRATES_MAX_SAME_SOURCE_ITEMS`
+- `SOCRATES_MAX_OUTPUT_TOKENS`
+- `SOCRATES_DASHBOARD_EVIDENCE_LIMIT`
+- `SOCRATES_CURRENT_TRUTH_EVIDENCE_LIMIT`
+- `SOCRATES_PROVENANCE_EVIDENCE_LIMIT`
+- `SOCRATES_HISTORY_EVIDENCE_LIMIT`
+- `SOCRATES_DIFF_EVIDENCE_LIMIT`
+
+External rerank providers must never receive client-internal evidence. The backend filters client-view candidates before provider reranking and before prompt construction.
 ## 1. Purpose
 
 This document defines the **runtime, environment, and deployment model** for the current Orchestra backend.

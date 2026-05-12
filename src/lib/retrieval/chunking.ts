@@ -1,3 +1,5 @@
+import { buildDocumentContextualRetrievalText } from "./contextualize.js";
+
 export interface ChunkResult {
   chunkIndex: number;
   content: string;
@@ -30,17 +32,17 @@ export function chunkText(input: {
     }
 
     const content = slice.join(" ");
-    const contextParts = [
-      input.documentTitle,
-      input.kind,
-      input.headingPath.join(" > "),
-      input.pageNumber ? `Page ${input.pageNumber}` : null
-    ].filter(Boolean);
-
     results.push({
       chunkIndex: results.length,
       content,
-      contextualContent: `${contextParts.join(" / ")} — ${content}`,
+      contextualContent: buildDocumentContextualRetrievalText({
+        content,
+        documentTitle: input.documentTitle,
+        kind: input.kind,
+        headingPath: input.headingPath,
+        pageNumber: input.pageNumber,
+        sourceType: "document_chunk"
+      }),
       tokenCount: estimateTokenCount(content)
     });
 

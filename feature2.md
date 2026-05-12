@@ -74,7 +74,21 @@ When a document section or brain node is selected, the selected object gets a ha
 
 Client-view retrieval is a hard projection: internal messages, threads, communication chunks, accepted change/proposal internals, internal decision metadata, connector metadata, and provider refs are forbidden before reranking and validation.
 
-Part 2 context compression and more advanced learned reranking remain future work; Part 1 uses typed planning, graph/evidence expansion, and deterministic rerank boosts.
+## 3.2 Brain-Centric CHR-RAG Retrieval And Compression
+
+Part 2 upgrades retrieval quality and prompt efficiency without changing public Socrates routes, SSE events, citation types, or open-target types.
+
+Implemented Part 2 behavior:
+- Hybrid retrieval records dense/vector, lexical, graph traversal, linked-evidence, merged, and client/forbidden-drop counts.
+- Document and message chunks use compact contextual retrieval text for embeddings and lexical scoring while preserving raw chunk/message text for viewer/source rendering.
+- The default reranker is deterministic and provider-independent. Optional `RERANK_PROVIDER=cohere` calls Cohere Rerank with native `fetch`; optional `RERANK_PROVIDER=llm` uses the existing `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
+- Every reranked candidate carries component score metadata where available: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, retrieval stage, and why-selected rationale.
+- Socrates compresses final candidates into evidence cards with capped excerpts, human-readable titles, why-selected reasons, confidence, citation refs, open targets, and trace IDs.
+- Intent-aware token budgets cap final evidence counts and enforce source diversity while preserving selected section/node evidence.
+- Prompt construction uses a stable static prefix (system rules, schema, citation/open-target rules, examples, client safety) followed by variable page context, selected object, compressed evidence cards, recent history, and the user query.
+- Eval/debug telemetry includes rerank provider, hard-query state, evidence-card counts, token estimates, truncation flags, source-diversity drops, citation/open-target drops, and prompt version.
+
+Part 2 does not enable provider reranking by default and does not add an LLM planner. Part 3 remains future work for deeper answer synthesis improvements and provider-specific calibration.
 
 ## 4. What Feature 2 is NOT
 

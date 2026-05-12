@@ -160,6 +160,15 @@ function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): n
   return (PRECEDENCE_BOOST[precedence] ?? 1.0) * positionalBoost;
 }
 
+function citationAvailability(candidate: RetrievalCandidate): number {
+  if (candidate.citationRef?.id && candidate.openTarget) return 1;
+  if (candidate.openTarget) return 0.85;
+  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId) {
+    return 0.65;
+  }
+  return 0.35;
+}
+
 export function rerank(input: RerankInput): RetrievalCandidate[] {
   const { candidates, pageContext, intent, selectedRefId, selectedSectionId, selectedNodeId, topK } = input;
   const maxPerSource = input.maxPerSource ?? 2;
@@ -172,6 +181,7 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
     .filter((c) => !input.plan || !c.domain || !input.plan.forbiddenDomains.includes(c.domain))
     .map((c) => {
       let score = c.finalScore;
+      const baseScore = score;
 
       // Page context boost.
       const pageBoost = PAGE_BOOST[pageContext]?.[c.sourceType] ?? 1.0;
@@ -181,17 +191,22 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
       const intentBoost = INTENT_BOOST[intent]?.[c.sourceType] ?? 1.0;
       score *= intentBoost;
 
-      score *= planSourceBoost(c, input.plan);
+      const sourcePrecedenceBoost = planSourceBoost(c, input.plan);
+      score *= sourcePrecedenceBoost;
 
       // Selected-object hard boost (3×).
+      let selectedObjectBoost = 1.0;
       if (c.documentSectionId && c.documentSectionId === selectedSectionId) {
-        score *= input.plan?.selectedObjectBoost ?? 3.0;
+        selectedObjectBoost = input.plan?.selectedObjectBoost ?? 3.0;
+        score *= selectedObjectBoost;
       }
       if (selectedRefId && c.id === selectedRefId) {
-        score *= input.plan?.selectedObjectBoost ?? 3.0;
+        selectedObjectBoost = input.plan?.selectedObjectBoost ?? 3.0;
+        score *= selectedObjectBoost;
       }
       if (c.id === selectedNodeId) {
-        score *= input.plan?.selectedObjectBoost ?? 3.0;
+        selectedObjectBoost = input.plan?.selectedObjectBoost ?? 3.0;
+        score *= selectedObjectBoost;
       }
 
       // Neighbor-section moderate boost (1.5×) for sections adjacent to the
@@ -209,7 +224,31 @@ export function rerank(input: RerankInput): RetrievalCandidate[] {
         score *= 1.25;
       }
 
-      return { ...c, finalScore: score };
+      const graphScore = c.graphScore ?? (c.isGraphNeighbor || c.brainNodeId || c.brainEdgeId ? 1 : 0);
+      const citationAvailabilityScore = c.citationAvailabilityScore ?? citationAvailability(c);
+      score *= 1 + citationAvailabilityScore * 0.03;
+
+      return {
+        ...c,
+        graphScore,
+        sourcePrecedenceScore: c.sourcePrecedenceScore ?? sourcePrecedenceBoost,
+        pageContextScore: c.pageContextScore ?? pageBoost,
+        selectedObjectScore: c.selectedObjectScore ?? selectedObjectBoost,
+        citationAvailabilityScore,
+        finalScore: score,
+        retrievalStage: "reranked" as const,
+        whySelected:
+          c.whySelected ??
+          [
+            c.sourcePrecedence ? `precedence=${c.sourcePrecedence}` : null,
+            pageBoost !== 1 ? `pageBoost=${pageBoost.toFixed(2)}` : null,
+            selectedObjectBoost !== 1 ? `selectedBoost=${selectedObjectBoost.toFixed(2)}` : null,
+            graphScore > 0 ? "graph-linked" : null,
+            `base=${baseScore.toFixed(3)}`
+          ]
+            .filter((part): part is string => Boolean(part))
+            .join("; ")
+      };
     });
 
   // Sort descending by final score.

@@ -198,6 +198,42 @@ describe("rerank", () => {
     expect(result[0].id).toBe("doc-1");
   });
 
+  it("emits component scores and selection rationale for telemetry", () => {
+    const plan = buildRetrievalPlan({
+      intent: "brain_local",
+      pageContext: "brain_graph",
+      selectedRefType: "brain_node",
+      selectedRefId: "node-1",
+      viewerState: null,
+      isClientContext: false,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+    const node = makeCandidate({
+      id: "node-1",
+      sourceType: "brain_node",
+      brainNodeId: "node-1",
+      graphScore: 1,
+      finalScore: 0.4,
+    });
+
+    const result = rerank({
+      candidates: [node],
+      pageContext: "brain_graph",
+      intent: "brain_local",
+      selectedNodeId: "node-1",
+      topK: 5,
+      isClientContext: false,
+      plan,
+    });
+
+    expect(result[0].selectedObjectScore).toBeGreaterThan(1);
+    expect(result[0].pageContextScore).toBeGreaterThan(1);
+    expect(result[0].sourcePrecedenceScore).toBeGreaterThan(1);
+    expect(result[0].citationAvailabilityScore).toBeGreaterThan(0);
+    expect(result[0].whySelected).toContain("selectedBoost");
+  });
+
   it("hard-filters plan-forbidden internal domains in client context", () => {
     const plan = buildRetrievalPlan({
       intent: "communication_lookup",

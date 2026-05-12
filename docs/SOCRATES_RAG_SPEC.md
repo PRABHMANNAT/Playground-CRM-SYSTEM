@@ -98,7 +98,28 @@ Client-safe plans only allow client-safe brain/document projections and safe das
 
 Doc-viewer questions with a selected `document_section` directly load the selected section and nearby sections before vector chunk retrieval, then add linked accepted changes/messages for internal users. Product Brain, graph, source, message, accepted-change, decision, and dashboard candidates carry traceability/open-target metadata where available; client-view Product Brain content is generated from the existing client-safe projection instead of raw artifact summary text. Required retrieval branches from `mustInclude` domains are explicit: a failed required branch is surfaced as a retrieval branch failure rather than silently returning a normal evidence pack.
 
-Part 1 does not add an LLM planner and does not complete future context-compression work.
+### 2.7 Brain-Centric CHR-RAG Retrieval And Compression
+
+Part 2 is implemented on top of the Part 1 planner. The runtime Socrates path is:
+
+question -> deterministic intent/page routing -> Product Brain/graph/link traversal -> plan-approved dense + lexical retrieval -> deterministic or optional provider rerank -> evidence-card compression -> token budget -> cache-friendly prompt -> answer generation -> citation/open-target validation.
+
+Hybrid retrieval uses:
+- dense pgvector retrieval over contextual `document_chunks` and `communication_message_chunks`
+- lexical fallback scoring over contextual/lexical content, exact terms, headings, titles, senders, subjects, and anchors
+- structured traversal through Product Brain refs, Brain Graph neighbors, section links, accepted changes, decisions, messages, and dashboard snapshots
+
+Reranking:
+- defaults to `RERANK_PROVIDER=none`, a deterministic scorer using vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, and source-diversity signals
+- optionally supports `RERANK_PROVIDER=cohere` when `COHERE_API_KEY` is set
+- optionally supports `RERANK_PROVIDER=llm` for hard/ambiguous eligible intents only, using compact candidate cards and fail-open fallback when configured
+- never sends client-internal evidence to external or LLM rerankers
+
+The evidence pack compressor sends compact evidence cards, not raw database objects, whole Product Brain JSON, whole PRDs, whole threads, or all chunks/messages. Citation and open-target validation is restricted to the final evidence pack.
+
+Telemetry records safe metadata: plan domains/precedence, dense/lexical/graph/link/merged counts, rerank provider and latency, hard-query reasons, final evidence count, token estimates, source-diversity and budget drops, prompt version, citation/open-target drops, and client-safety drops.
+
+Part 2 does not add an LLM planner and does not make provider reranking default.
 
 ---
 

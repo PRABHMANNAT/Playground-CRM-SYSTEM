@@ -84,9 +84,24 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
       intent: response.debug.intent,
       retrievalPlan: response.debug.retrievalPlan,
       raw_candidate_count: response.debug.raw_candidate_count,
+      dense_candidate_count: response.debug.dense_candidate_count,
+      lexical_candidate_count: response.debug.lexical_candidate_count,
       brain_candidate_count: response.debug.brain_candidate_count,
       graph_candidate_count: response.debug.graph_candidate_count,
+      graph_traversal_candidate_count: response.debug.graph_traversal_candidate_count,
       linked_evidence_candidate_count: response.debug.linked_evidence_candidate_count,
+      merged_candidate_count: response.debug.merged_candidate_count,
+      rerank_provider: response.debug.rerank_provider,
+      rerank_provider_used: response.debug.rerank_provider_used,
+      rerank_latency_ms: response.debug.rerank_latency_ms,
+      final_evidence_source_types: Array.isArray(response.debug.evidence_cards)
+        ? response.debug.evidence_cards.map((card) =>
+            typeof card === "object" && card !== null && "sourceType" in card
+              ? (card as { sourceType?: unknown }).sourceType
+              : null
+          ).filter(Boolean)
+        : [],
+      evidence_card_count: response.debug.evidence_card_count,
       retrieval_branch_failure_count: response.debug.retrieval_branch_failure_count,
       dropped_for_client_safety_count: response.debug.dropped_for_client_safety_count,
       dropped_forbidden_domain_count: response.debug.dropped_forbidden_domain_count,
@@ -94,7 +109,10 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
       estimated_output_tokens: response.debug.estimated_output_tokens,
       evidence_items_before_budget: response.debug.evidence_items_before_budget,
       evidence_items_after_budget: response.debug.evidence_items_after_budget,
+      dropped_for_budget_count: response.debug.dropped_for_budget_count,
+      dropped_for_source_diversity_count: response.debug.dropped_for_source_diversity_count,
       budget_truncated: response.debug.budget_truncated,
+      prompt_version: response.debug.prompt_version,
       dropped_citation_count: response.debug.dropped_citation_count,
       dropped_open_target_count: response.debug.dropped_open_target_count,
       citationTypes,

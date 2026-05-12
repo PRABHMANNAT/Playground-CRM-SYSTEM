@@ -5,8 +5,11 @@
  */
 
 import type { RetrievalCandidate } from "../../lib/retrieval/types.js";
+import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
 import type { PageContext } from "./schemas.js";
 import type { QueryIntent } from "../../lib/retrieval/intent.js";
+
+export const SOCRATES_PROMPT_VERSION = "socrates-chr-rag-v2";
 
 export const SOCRATES_SYSTEM_PROMPT = `You are Socrates, the AI copilot of Orchestra.
 You answer questions about a software product in progress.
@@ -43,6 +46,8 @@ Output schema (required, no extra keys, no markdown):
   "confidence": 0.9            // optional overall 0–1
 }`;
 
+export const SOCRATES_STATIC_SYSTEM_PROMPT = SOCRATES_SYSTEM_PROMPT;
+
 export interface PromptContext {
   projectId: string;
   pageContext: PageContext;
@@ -56,6 +61,7 @@ export interface PromptContext {
   };
   recentHistory: Array<{ role: "user" | "assistant"; content: string }>;
   candidates: RetrievalCandidate[];
+  evidenceCards?: EvidenceCard[];
   isClientContext: boolean;
 }
 
@@ -73,10 +79,28 @@ function sanitizeUserText(text: string): string {
     .replace(/^#{1,6}\s/gm, (match) => match.replace(/#/g, "＃"));
 }
 
-export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
+export function buildStaticPromptPrefix(): string {
+  const parts: string[] = [];
+  parts.push(`## Static system instructions`);
+  parts.push(SOCRATES_SYSTEM_PROMPT);
+  parts.push(`\n## Static answer schema`);
+  parts.push(`Return exactly one JSON object with answer_md, citations, open_targets, suggested_prompts, and optional confidence.`);
+  parts.push(`\n## Static citation rules`);
+  parts.push(`Citations must use citationRef values from the final evidence cards only. Do not cite removed evidence.`);
+  parts.push(`\n## Static open-target rules`);
+  parts.push(`Every open target must be backed by a citation in the final evidence cards.`);
+  parts.push(`\n## Static few-shot examples`);
+  parts.push(`If evidence is weak, answer with uncertainty and cite the limited evidence. If current truth differs from source history, explain both.`);
+  parts.push(`\n## Static safety/client rules`);
+  parts.push(`Client-safe mode must not expose internal messages, proposals, decisions, connector metadata, provider refs, or raw internal IDs.`);
+  parts.push(`\n## Prompt version`);
+  parts.push(SOCRATES_PROMPT_VERSION);
+  return parts.join("\n");
+}
+
+export function buildVariablePromptSuffix(userQuery: string, ctx: PromptContext): string {
   const safeQuery = sanitizeUserText(userQuery);
   const parts: string[] = [];
-
   parts.push(`## Session context`);
   parts.push(`- Project ID: ${ctx.projectId}`);
   parts.push(`- Page: ${ctx.pageContext}`);
@@ -93,23 +117,31 @@ export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
     parts.push(`- Context mode: CLIENT-SAFE (internal refs must NOT appear in your answer)`);
   }
 
-  if (ctx.recentHistory.length > 0) {
-    parts.push(`\n## Recent conversation history (most recent last)`);
-    for (const turn of ctx.recentHistory) {
-      parts.push(`[${turn.role.toUpperCase()}]: ${sanitizeUserText(turn.content).slice(0, 400)}`);
+  const cards = ctx.evidenceCards ?? [];
+  if (cards.length > 0) {
+    parts.push(`\n## Compressed evidence cards (use this to answer; cite citationRef.id)`);
+    for (const card of cards) {
+      parts.push(
+        `\n### Evidence ${card.evidenceId}\n` +
+          `- sourceType: ${card.sourceType}\n` +
+          `- title: ${sanitizeUserText(card.title)}\n` +
+          `- whySelected: ${sanitizeUserText(card.whySelected)}\n` +
+          `- confidence: ${card.confidence.toFixed(3)}\n` +
+          `- sourcePrecedence: ${card.sourcePrecedence}\n` +
+          (card.citationRef
+            ? `- citationRef: ${card.citationRef.type} / ${card.citationRef.id}\n`
+            : "") +
+          (card.openTarget ? `- openTarget: ${JSON.stringify(card.openTarget)}\n` : "") +
+          `- excerpt: ${sanitizeUserText(card.excerpt)}`
+      );
     }
-  }
-
-  parts.push(`\n## User question`);
-  parts.push(safeQuery);
-
-  if (ctx.candidates.length > 0) {
-    parts.push(`\n## Retrieved evidence (use this to answer — cite by refId)`);
+  } else if (ctx.candidates.length > 0) {
+    parts.push(`\n## Retrieved evidence (legacy compact fallback; cite by refId)`);
     for (const [index, candidate] of ctx.candidates.entries()) {
       const contextText = candidate.contextualContent ?? candidate.content;
       parts.push(
         `\n### Evidence [${index + 1}]\n` +
-          `- refId: ${candidate.id}\n` +
+          `- refId: ${candidate.citationRef?.id ?? candidate.id}\n` +
           `- type: ${candidate.sourceType}\n` +
           `- label: ${candidate.label}\n` +
           (candidate.pageNumber ? `- page: ${candidate.pageNumber}\n` : "") +
@@ -121,11 +153,28 @@ export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
     parts.push(`\n## Evidence\nNo evidence retrieved. Acknowledge the gap clearly.`);
   }
 
+  if (ctx.recentHistory.length > 0) {
+    parts.push(`\n## Recent conversation history (most recent last)`);
+    for (const turn of ctx.recentHistory) {
+      parts.push(`[${turn.role.toUpperCase()}]: ${sanitizeUserText(turn.content).slice(0, 400)}`);
+    }
+  }
+
+  parts.push(`\n## User question`);
+  parts.push(safeQuery);
   parts.push(
     `\n## Instruction\nProduce a JSON object matching the output schema exactly. Return only the JSON object.`
   );
 
   return parts.join("\n");
+}
+
+export function buildSocratesPrompt(userQuery: string, ctx: PromptContext): string {
+  return `${buildStaticPromptPrefix()}\n\n${buildVariablePromptSuffix(userQuery, ctx)}`;
+}
+
+export function buildUserPrompt(userQuery: string, ctx: PromptContext): string {
+  return buildSocratesPrompt(userQuery, ctx);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,11 @@
 # Orchestra Evaluation Harness
 
+## Socrates CHR-RAG Part 2 coverage
+
+`npm run eval:socrates` records retrieval/rerank/compression metadata in the generated reports in addition to answer, citation, and open-target checks. Observed fields include dense/lexical/graph/link candidate counts, merged counts, rerank provider, final evidence source types, evidence-card count, token estimates, truncation flags, prompt version, citation/open-target drops, and client-safety drops.
+
+The Socrates cases cover current-truth precedence, provenance/source-first behavior, communication-origin evidence, selected graph/doc context, dashboard snapshot routing, client-safe blocking, and unaccepted intelligence not becoming truth. Provider reranking is not enabled by default; deterministic reranking remains the baseline.
+
 ## Backend launch-loop smoke
 
 Evals remain the deterministic AI quality gates:

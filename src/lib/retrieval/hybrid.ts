@@ -23,6 +23,13 @@ import type { RetrievalCandidate, RetrievalDomains, RetrievalPlan } from "./type
 import type { QueryIntent } from "./intent.js";
 import { AppError } from "../../app/errors.js";
 import { liveDocArtifactSchema } from "../../modules/live-doc/schemas.js";
+import { lexicalScore, tokenizeQuery } from "./lexical.js";
+import { vectorDistanceToSimilarity, weightedHybridScore } from "./vector.js";
+import {
+  buildDocumentContextualRetrievalText,
+  buildMessageContextualRetrievalText,
+  buildMessageLexicalRetrievalText
+} from "./contextualize.js";
 
 export interface HybridRetrievalInput {
   projectId: string;
@@ -56,9 +63,13 @@ export interface HybridRetrievalInput {
 
 export interface HybridRetrievalTelemetry {
   rawCandidateCount: number;
+  denseCandidateCount: number;
+  lexicalCandidateCount: number;
   brainCandidateCount: number;
   graphCandidateCount: number;
+  graphTraversalCandidateCount: number;
   linkedEvidenceCandidateCount: number;
+  mergedCandidateCount: number;
   droppedForbiddenDomainCount: number;
   droppedForClientSafetyCount: number;
   retrievalBranchFailureCount: number;
@@ -70,33 +81,13 @@ export interface HybridRetrievalResult {
 }
 
 // ---------------------------------------------------------------------------
-// Lexical scoring (lightweight BM25 approximation via full-text search tokens)
-// ---------------------------------------------------------------------------
-function lexicalScore(text: string, queryTokens: string[]): number {
-  if (queryTokens.length === 0 || !text) return 0;
-  const lower = text.toLowerCase();
-  let hits = 0;
-  for (const token of queryTokens) {
-    if (lower.includes(token)) hits++;
-  }
-  return hits / queryTokens.length;
-}
-
-function tokenize(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/\W+/)
-    .filter((t) => t.length > 2);
-}
-
-// ---------------------------------------------------------------------------
 // Document chunk retrieval
 // ---------------------------------------------------------------------------
 async function retrieveDocumentChunks(
   prisma: PrismaClient,
   projectId: string,
   queryEmbedding: number[],
-  queryTokens: string[],
+  query: string,
   topK: number,
   isClientContext: boolean,
   docWeight: number
@@ -155,10 +146,10 @@ async function retrieveDocumentChunks(
   );
 
   return chunks.map((chunk) => {
-    const lex = lexicalScore(chunk.lexical_content, queryTokens);
-    // cosine distance ∈ [0,2]; convert to similarity ∈ [0,1]
-    const vecSim = chunk.vec_dist != null ? Math.max(0, 1 - chunk.vec_dist) : 0.5;
-    const combined = (0.6 * vecSim + 0.4 * lex) * docWeight;
+    const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? ""].join(" ");
+    const lex = lexicalScore(query, lexicalContent);
+    const vecSim = vectorDistanceToSimilarity(chunk.vec_dist, 0.5);
+    const combined = weightedHybridScore({ vectorScore: vecSim, lexicalScore: lex }) * docWeight;
 
     return {
       id: chunk.id,
@@ -184,8 +175,12 @@ async function retrieveDocumentChunks(
             }
           }
         : undefined,
+      citationRef: { type: "document_chunk", id: chunk.id, label: chunk.doc_title },
       vectorScore: vecSim,
       lexicalScore: lex,
+      citationAvailabilityScore: chunk.anchor_id ? 1 : 0.65,
+      retrievalStage: "dense" as const,
+      whySelected: `dense document retrieval; vector=${vecSim.toFixed(3)} lexical=${lex.toFixed(3)}`,
       finalScore: combined,
       isClientSafe: chunk.visibility === "shared_with_client",
       isInternalOnly: chunk.visibility === "internal",
@@ -199,7 +194,7 @@ async function retrieveDocumentChunks(
 async function retrieveBrainNodes(
   prisma: PrismaClient,
   projectId: string,
-  queryTokens: string[],
+  query: string,
   selectedNodeId: string | undefined,
   selectedSectionId: string | undefined,
   acceptedTruthBoost: number
@@ -275,7 +270,7 @@ async function retrieveBrainNodes(
   }
 
   return nodes.map((node) => {
-    const lex = lexicalScore(node.title + " " + node.summary, queryTokens);
+    const lex = lexicalScore(query, node.title + " " + node.summary);
     const isPriority = node.id === selectedNodeId;
     const linkedVisibilities = visibilityByNodeId.get(node.id);
     const isClientSafe =
@@ -289,6 +284,10 @@ async function retrieveBrainNodes(
       label: node.title,
       containerId: graphArtifact.id,
       lexicalScore: lex,
+      graphScore: isPriority ? 1 : 0.6,
+      citationRef: { type: "brain_node", id: node.id, label: node.title },
+      retrievalStage: "graph" as const,
+      whySelected: isPriority ? "selected brain node" : "brain graph neighborhood",
       finalScore: (isPriority ? 2.0 : lex + 0.3) * acceptedTruthBoost,
       isClientSafe,
       isInternalOnly: !isClientSafe,
@@ -345,10 +344,11 @@ async function retrieveProductBrain(
 async function retrieveLiveDocSections(
   prisma: PrismaClient,
   projectId: string,
-  queryTokens: string[],
+  query: string,
   selectedSectionId: string | undefined,
   acceptedTruthBoost: number
 ): Promise<RetrievalCandidate[]> {
+  const queryTokens = tokenizeQuery(query);
   const artifact = await prisma.artifactVersion.findFirst({
     where: { projectId, artifactType: "live_doc", status: "accepted" },
     orderBy: { versionNumber: "desc" }
@@ -369,7 +369,7 @@ async function retrieveLiveDocSections(
     })
     .slice(0, 8)
     .map((section) => {
-      const lex = lexicalScore(`${section.sectionLabel}\n${section.content}`, queryTokens);
+      const lex = lexicalScore(query, `${section.sectionLabel}\n${section.content}`);
       const selectedBoost = selectedSectionId && section.sectionKey === selectedSectionId ? 1.2 : 1.0;
       return {
         id: section.sectionKey,
@@ -380,6 +380,10 @@ async function retrieveLiveDocSections(
         anchorId: section.anchorId,
         containerId: artifact.id,
         lexicalScore: lex,
+        citationRef: { type: "live_doc_section", id: section.sectionKey, label: section.sectionLabel },
+        citationAvailabilityScore: section.anchorId ? 1 : 0.65,
+        retrievalStage: "structured" as const,
+        whySelected: "live doc accepted artifact section",
         finalScore: Math.max(0.2, (0.5 + 0.5 * lex) * acceptedTruthBoost * selectedBoost),
         isClientSafe: false,
         isInternalOnly: true
@@ -393,7 +397,7 @@ async function retrieveLiveDocSections(
 async function retrieveChanges(
   prisma: PrismaClient,
   projectId: string,
-  queryTokens: string[],
+  query: string,
   acceptedTruthBoost: number
 ): Promise<RetrievalCandidate[]> {
   const proposals = await prisma.specChangeProposal.findMany({
@@ -415,7 +419,7 @@ async function retrieveChanges(
   }
 
   return proposals.map((proposal) => {
-    const lex = lexicalScore(proposal.title + " " + proposal.summary, queryTokens);
+    const lex = lexicalScore(query, proposal.title + " " + proposal.summary);
     const proposalLinks = linksByProposalId.get(proposal.id) ?? [];
     return {
       id: proposal.id,
@@ -432,12 +436,16 @@ async function retrieveChanges(
         .map((link) => link.linkRefId),
       decisionRecordIds: proposal.decisionRecordId ? [proposal.decisionRecordId] : [],
       sourcePrecedence: "accepted_changes" as const,
-      evidenceRole: "accepted_truth" as const,
+      evidenceRole: "accepted_change" as const,
       openTarget: {
         targetType: "change_proposal",
         targetRef: { proposalId: proposal.id },
       },
+      citationRef: { type: "change_proposal", id: proposal.id, label: proposal.title },
       lexicalScore: lex,
+      citationAvailabilityScore: 1,
+      retrievalStage: "structured" as const,
+      whySelected: "accepted change proposal",
       finalScore: (lex + 0.4) * acceptedTruthBoost,
       isClientSafe: false,
       isInternalOnly: true,
@@ -451,7 +459,7 @@ async function retrieveChanges(
 async function retrieveDecisions(
   prisma: PrismaClient,
   projectId: string,
-  queryTokens: string[],
+  query: string,
   acceptedTruthBoost: number
 ): Promise<RetrievalCandidate[]> {
   const decisions = await prisma.decisionRecord.findMany({
@@ -461,7 +469,7 @@ async function retrieveDecisions(
   });
 
   return decisions.map((decision) => {
-    const lex = lexicalScore(decision.title + " " + decision.statement, queryTokens);
+    const lex = lexicalScore(query, decision.title + " " + decision.statement);
     return {
       id: decision.id,
       sourceType: "decision_record" as const,
@@ -470,12 +478,16 @@ async function retrieveDecisions(
       label: decision.title,
       decisionRecordId: decision.id,
       sourcePrecedence: "accepted_decisions" as const,
-      evidenceRole: "accepted_truth" as const,
+      evidenceRole: "accepted_decision" as const,
       openTarget: {
         targetType: "decision_record",
         targetRef: { decisionId: decision.id },
       },
+      citationRef: { type: "decision_record", id: decision.id, label: decision.title },
       lexicalScore: lex,
+      citationAvailabilityScore: 1,
+      retrievalStage: "structured" as const,
+      whySelected: "accepted decision record",
       finalScore: (lex + 0.35) * acceptedTruthBoost,
       isClientSafe: false,
       isInternalOnly: true,
@@ -508,11 +520,16 @@ async function retrieveDashboard(
       content: JSON.stringify(snapshot.payloadJson),
       label: scope === "general" ? "General Dashboard Snapshot" : "Project Dashboard Snapshot",
       sourcePrecedence: "dashboard_facts" as const,
+      dashboardSnapshotId: snapshot.id,
       evidenceRole: "dashboard_fact" as const,
       openTarget: {
         targetType: "dashboard_filter",
         targetRef: { filter: "snapshot", value: snapshot.id },
       },
+      citationRef: { type: "dashboard_snapshot", id: snapshot.id, label: scope === "general" ? "General Dashboard Snapshot" : "Project Dashboard Snapshot" },
+      citationAvailabilityScore: 1,
+      retrievalStage: "structured" as const,
+      whySelected: "latest dashboard snapshot",
       finalScore: 0.7,
       isClientSafe: true,
       isInternalOnly: false,
@@ -528,7 +545,7 @@ async function retrieveMessages(
   embedProvider: EmbeddingProvider,
   projectId: string,
   queryEmbedding: number[],
-  queryTokens: string[],
+  query: string,
   topK: number,
   commWeight: number
 ): Promise<RetrievalCandidate[]> {
@@ -583,8 +600,9 @@ async function retrieveMessages(
 
   if (chunks.length > 0) {
     return chunks.map((chunk) => {
-      const lex = lexicalScore(chunk.lexical_content, queryTokens);
-      const vecSim = chunk.vec_dist != null ? Math.max(0, 1 - chunk.vec_dist) : 0.4;
+      const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? ""].join(" ");
+      const lex = lexicalScore(query, lexicalContent);
+      const vecSim = vectorDistanceToSimilarity(chunk.vec_dist, 0.4);
       return {
         id: chunk.message_id,
         sourceType: "communication_message" as const,
@@ -601,9 +619,14 @@ async function retrieveMessages(
           targetType: "message",
           targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id },
         },
+        citationRef: { type: "message", id: chunk.message_id, label: `${chunk.sender_label} (${chunk.subject ?? "thread"})` },
         vectorScore: vecSim,
         lexicalScore: lex,
-        finalScore: (0.6 * vecSim + 0.4 * lex) * commWeight,
+        recencyScore: 0.5,
+        citationAvailabilityScore: 1,
+        retrievalStage: "dense" as const,
+        whySelected: `dense message retrieval; vector=${vecSim.toFixed(3)} lexical=${lex.toFixed(3)}`,
+        finalScore: weightedHybridScore({ vectorScore: vecSim, lexicalScore: lex }) * commWeight,
         isClientSafe: false,
         isInternalOnly: true,
       };
@@ -612,7 +635,7 @@ async function retrieveMessages(
 
   return messages
     .map((msg) => {
-      const lex = lexicalScore(msg.bodyText, queryTokens);
+      const lex = lexicalScore(query, msg.bodyText);
       return {
         id: msg.id,
         sourceType: "communication_message" as const,
@@ -628,7 +651,12 @@ async function retrieveMessages(
           targetType: "message",
           targetRef: { messageId: msg.id, threadId: msg.threadId },
         },
+        citationRef: { type: "message", id: msg.id, label: `${msg.senderLabel} (${msg.thread.subject ?? "thread"})` },
         lexicalScore: lex,
+        recencyScore: 0.7,
+        citationAvailabilityScore: 1,
+        retrievalStage: "lexical" as const,
+        whySelected: "lexical/recent communication evidence fallback",
         finalScore: lex * commWeight,
         isClientSafe: false,
         isInternalOnly: true,
@@ -648,6 +676,7 @@ async function ensureCommunicationChunksIndexed(
     threadId: string;
     senderLabel: string;
     senderEmail?: string | null;
+    sentAt: Date;
     bodyText: string;
     bodyHtml?: string | null;
     thread: { subject: string | null; participantsJson?: unknown };
@@ -696,6 +725,18 @@ async function ensureCommunicationChunksIndexed(
           normalizedBody,
           `${message.thread.subject ?? ""}|${attachmentNames.join(",")}`
         );
+        const contextualContent = buildMessageContextualRetrievalText({
+          bodyText: chunk.content,
+          provider: message.provider,
+          threadSubject: message.thread.subject,
+          senderLabel: message.senderLabel,
+          senderEmail: message.senderEmail,
+          sentAt: message.sentAt,
+          projectId: message.projectId,
+          messageId: message.id,
+          threadId: message.threadId,
+          attachmentNames
+        });
         const created = await prisma.communicationMessageChunk.create({
           data: {
             messageId: message.id,
@@ -705,16 +746,14 @@ async function ensureCommunicationChunksIndexed(
             provider: message.provider,
             chunkIndex: chunk.chunkIndex,
             content: chunk.content,
-            contextualContent: chunk.contextualContent,
-            lexicalContent: [
-              message.thread.subject ?? "",
-              message.senderLabel,
-              message.senderEmail ?? "",
-              normalizedBody,
-              ...attachmentNames
-            ]
-              .join(" ")
-              .trim(),
+            contextualContent,
+            lexicalContent: buildMessageLexicalRetrievalText({
+              subject: message.thread.subject,
+              senderLabel: message.senderLabel,
+              senderEmail: message.senderEmail,
+              bodyText: normalizedBody,
+              attachmentNames
+            }),
             tokenCount: chunk.tokenCount,
             metadataJson: {
               senderLabel: message.senderLabel,
@@ -724,7 +763,7 @@ async function ensureCommunicationChunksIndexed(
           }
         });
 
-        const embedding = await embedProvider.embedText(chunk.contextualContent);
+        const embedding = await embedProvider.embedText(contextualContent);
         const vectorLiteral = `[${embedding.join(",")}]`;
         await prisma.$executeRawUnsafe(
           "UPDATE communication_message_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
@@ -789,7 +828,7 @@ async function retrieveSelectedDocumentSections(
   projectId: string,
   selectedSectionId: string,
   neighborSectionIds: string[],
-  queryTokens: string[],
+  query: string,
   isClientContext: boolean
 ): Promise<RetrievalCandidate[]> {
   const sectionIds = [selectedSectionId, ...neighborSectionIds];
@@ -804,7 +843,7 @@ async function retrieveSelectedDocumentSections(
     .sort((a, b) => (sectionOrder.get(a.id) ?? 999) - (sectionOrder.get(b.id) ?? 999))
     .map((section) => {
       const content = section.normalizedText || section.anchorText || section.anchorId;
-      const lex = lexicalScore(content, queryTokens);
+      const lex = lexicalScore(query, content);
       const selected = section.id === selectedSectionId;
       const isClientSafe = section.documentVersion.document.visibility === "shared_with_client";
       return {
@@ -812,7 +851,16 @@ async function retrieveSelectedDocumentSections(
         sourceType: "document_chunk" as const,
         domain: isClientContext ? "client_safe_documents" as const : "document_sections" as const,
         content,
-        contextualContent: `${section.documentVersion.document.title}\n${section.headingPath.join(" > ")}\n${content}`,
+        contextualContent: buildDocumentContextualRetrievalText({
+          content,
+          documentTitle: section.documentVersion.document.title,
+          kind: section.documentVersion.document.kind,
+          headingPath: section.headingPath,
+          pageNumber: section.pageNumber,
+          documentVersionId: section.documentVersionId,
+          sourceType: "document_section",
+          anchorId: section.anchorId
+        }),
         label: section.documentVersion.document.title,
         documentSectionId: section.id,
         anchorId: section.anchorId,
@@ -829,6 +877,11 @@ async function retrieveSelectedDocumentSections(
             ...(section.pageNumber ? { pageNumber: section.pageNumber } : {}),
           },
         },
+        citationRef: { type: "document_section", id: section.id, label: section.documentVersion.document.title },
+        selectedObjectScore: selected ? 1 : 0,
+        citationAvailabilityScore: 1,
+        retrievalStage: "structured" as const,
+        whySelected: selected ? "selected document section" : "neighboring document section",
         isNeighborSection: !selected,
         lexicalScore: lex,
         finalScore: selected ? 1.2 + lex : 0.65 + lex,
@@ -842,7 +895,7 @@ async function retrieveSectionLinkedAcceptedEvidence(
   prisma: PrismaClient,
   projectId: string,
   sectionIds: string[],
-  queryTokens: string[]
+  query: string
 ): Promise<RetrievalCandidate[]> {
   if (sectionIds.length === 0) return [];
 
@@ -882,7 +935,7 @@ async function retrieveSectionLinkedAcceptedEvidence(
     if (seenProposalIds.has(link.proposal.id)) continue;
     seenProposalIds.add(link.proposal.id);
     const content = `${link.proposal.title}: ${link.proposal.summary}`;
-    const lex = lexicalScore(content, queryTokens);
+    const lex = lexicalScore(query, content);
     candidates.push({
       id: link.proposal.id,
       sourceType: "change_proposal",
@@ -904,6 +957,10 @@ async function retrieveSectionLinkedAcceptedEvidence(
         targetType: "change_proposal",
         targetRef: { proposalId: link.proposal.id },
       },
+      citationRef: { type: "change_proposal", id: link.proposal.id, label: link.proposal.title },
+      citationAvailabilityScore: 1,
+      retrievalStage: "linked" as const,
+      whySelected: "accepted change linked to selected section",
       lexicalScore: lex,
       finalScore: 0.7 + lex,
       isClientSafe: false,
@@ -912,7 +969,7 @@ async function retrieveSectionLinkedAcceptedEvidence(
   }
 
   for (const message of messages) {
-    const lex = lexicalScore(message.bodyText, queryTokens);
+    const lex = lexicalScore(query, message.bodyText);
     candidates.push({
       id: message.id,
       sourceType: "communication_message",
@@ -929,6 +986,10 @@ async function retrieveSectionLinkedAcceptedEvidence(
         targetType: "message",
         targetRef: { messageId: message.id, threadId: message.threadId },
       },
+      citationRef: { type: "message", id: message.id, label: `${message.senderLabel} (${message.thread.subject ?? "thread"})` },
+      citationAvailabilityScore: 1,
+      retrievalStage: "linked" as const,
+      whySelected: "source message linked through accepted change",
       lexicalScore: lex,
       finalScore: 0.55 + lex,
       isClientSafe: false,
@@ -993,7 +1054,7 @@ export async function hybridRetrieveDetailed(
   orgId: string,
   input: HybridRetrievalInput
 ): Promise<HybridRetrievalResult> {
-  const queryTokens = tokenize(input.query);
+  const queryTokens = tokenizeQuery(input.query);
   const candidates: RetrievalCandidate[] = [];
   let brainCandidateCount = 0;
   let graphCandidateCount = 0;
@@ -1062,7 +1123,7 @@ export async function hybridRetrieveDetailed(
       input.projectId,
       input.selectedSectionId,
       neighborSectionIds,
-      queryTokens,
+      input.query,
       input.isClientContext
     );
     candidates.push(...selectedSectionCandidates);
@@ -1072,7 +1133,7 @@ export async function hybridRetrieveDetailed(
           prisma,
           input.projectId,
           [input.selectedSectionId, ...neighborSectionIds],
-          queryTokens
+          input.query
         ))
       );
     }
@@ -1085,7 +1146,7 @@ export async function hybridRetrieveDetailed(
         prisma,
         input.projectId,
         input.queryEmbedding,
-        queryTokens,
+        input.query,
         input.topK,
         input.isClientContext,
         input.docWeight
@@ -1099,7 +1160,7 @@ export async function hybridRetrieveDetailed(
       retrieveBrainNodes(
         prisma,
         input.projectId,
-        queryTokens,
+        input.query,
         input.selectedNodeId,
         input.selectedSectionId,
         input.acceptedTruthBoost
@@ -1117,7 +1178,7 @@ export async function hybridRetrieveDetailed(
       retrieveLiveDocSections(
         prisma,
         input.projectId,
-        queryTokens,
+        input.query,
         input.selectedRefId,
         input.acceptedTruthBoost
       )
@@ -1129,7 +1190,7 @@ export async function hybridRetrieveDetailed(
     !input.isClientContext &&
     planAllows(input.plan, ["accepted_changes"])
   ) {
-    addTask(["accepted_changes"], retrieveChanges(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
+    addTask(["accepted_changes"], retrieveChanges(prisma, input.projectId, input.query, input.acceptedTruthBoost));
   }
 
   if (
@@ -1137,7 +1198,7 @@ export async function hybridRetrieveDetailed(
     !input.isClientContext &&
     planAllows(input.plan, ["decisions"])
   ) {
-    addTask(["decisions"], retrieveDecisions(prisma, input.projectId, queryTokens, input.acceptedTruthBoost));
+    addTask(["decisions"], retrieveDecisions(prisma, input.projectId, input.query, input.acceptedTruthBoost));
   }
 
   if (input.domains.includeDashboard && planAllows(input.plan, ["dashboard_snapshots"])) {
@@ -1156,7 +1217,7 @@ export async function hybridRetrieveDetailed(
         _embedProvider,
         input.projectId,
         input.queryEmbedding,
-        queryTokens,
+        input.query,
         input.topK,
         input.commWeight
       )
@@ -1191,13 +1252,18 @@ export async function hybridRetrieveDetailed(
 
   const passingScore = candidates.filter((candidate) => candidate.finalScore >= input.minScore);
   const filtered = filterByPlanAndRole(passingScore, input.plan, input.isClientContext);
+  const finalCandidates = filtered.candidates.slice(0, input.plan?.initialCandidateLimit ?? filtered.candidates.length);
   return {
-    candidates: filtered.candidates.slice(0, input.plan?.initialCandidateLimit ?? filtered.candidates.length),
+    candidates: finalCandidates,
     telemetry: {
       rawCandidateCount: candidates.length,
+      denseCandidateCount: candidates.filter((candidate) => candidate.retrievalStage === "dense" || (candidate.vectorScore ?? 0) > 0).length,
+      lexicalCandidateCount: candidates.filter((candidate) => candidate.retrievalStage === "lexical" || (candidate.lexicalScore ?? 0) > 0).length,
       brainCandidateCount,
       graphCandidateCount,
+      graphTraversalCandidateCount: candidates.filter((candidate) => candidate.retrievalStage === "graph" || candidate.isGraphNeighbor || candidate.brainEdgeId).length,
       linkedEvidenceCandidateCount,
+      mergedCandidateCount: finalCandidates.length,
       droppedForbiddenDomainCount: filtered.droppedForbiddenDomainCount,
       droppedForClientSafetyCount: filtered.droppedForClientSafetyCount,
       retrievalBranchFailureCount,

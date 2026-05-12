@@ -6,7 +6,20 @@ Socrates now uses Product Brain as the semantic routing spine. The implemented p
 
 Current-truth questions prefer accepted Product Brain, accepted changes, accepted decisions, and Brain Graph before source chunks. Provenance questions prefer original document/message evidence before Product Brain summaries. Dashboard questions prefer dashboard snapshots. Client-view plans forbid internal messages, proposal/change internals, decision metadata, connector metadata, provider refs, and unsafe targets.
 
-This is Part 1. Context compression and more advanced learned reranking remain future work.
+## Brain-Centric CHR-RAG Retrieval And Compression
+
+Part 2 is implemented. Socrates now keeps the Product Brain as the semantic spine, then adds:
+- contextual retrieval text for new document/message chunks
+- hybrid dense + lexical + structured graph/link retrieval metadata
+- deterministic reranking with component scores and source-diversity controls
+- optional Cohere or LLM reranking behind `RERANK_PROVIDER`
+- compact evidence cards with citation/open-target traceability
+- intent-aware evidence budgets and token estimates
+- cache-friendly prompt layout with static rules before variable evidence/query
+- hard-query detection for ambiguous/comparison cases
+- eval/debug telemetry for rerank provider, source types, evidence counts, token estimates, truncation, citation/open-target drops, and client-safety drops
+
+Provider reranking is off by default. No LLM planner is implemented.
 
 ## 1. Purpose
 
