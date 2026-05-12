@@ -14,6 +14,8 @@ npm run smoke:backend:http
 
 HTTP mode now fails on missing required route fields, failed parse/index, missing Product Brain version increments after proposal acceptance, malformed Socrates SSE completion, missing citations/open targets when AI is expected, or client-safe responses that expose internal communication/proposal/provider fields. A degraded mock or `SMOKE_EXPECT_AI=false` run is not launch proof.
 
+Part 3 Socrates responses now use a strict structured answer contract: `answer_md`, backend-validated `citations`, backend-validated `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`. Invalid model citations or open targets are dropped before persistence, and low-evidence questions return an explicit insufficiency answer instead of unsupported claims.
+
 See `scripts/smoke/README.md` and `DB_HANDOFF.md`.
 Orchestra is a **PRD-aware, AI-centric product brain and communication system** for client-facing software teams.
 

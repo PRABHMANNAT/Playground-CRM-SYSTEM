@@ -1039,6 +1039,12 @@ Normalized citations attached to assistant messages.
 
 Represents actionable targets the frontend can open from a Socrates answer.
 
+## 10.5 Part 3 Socrates answer payload
+
+`socrates_messages.answer_payload_json` stores the validated structured assistant answer for completed assistant messages. It is nullable for historical rows and failed/streaming placeholders.
+
+The persisted JSON contains `answer_md`, backend-validated `citations`, backend-validated `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`. Invalid model citations/open targets are never persisted; the separate `socrates_citations` and `socrates_open_targets` tables remain the navigable indexes.
+
 ### Columns
 - `id` UUID PK
 - `assistant_message_id` UUID FK → socrates_messages.id

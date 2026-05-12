@@ -1,5 +1,9 @@
 # Feature 5: Communication Layer (C1 + C2 + C3 + C4)
 
+## Part 3 Communication Evidence Rules
+
+Original communication messages remain immutable evidence. Provider-deleted messages are soft-deleted and cannot be cited or opened by Socrates. Communication insights and needs-review proposals are not current truth; only accepted manager-reviewed proposals may be cited as truth and propagated into Product Brain, LiveDoc, Viewer overlays, and Dashboard freshness.
+
 ## Purpose
 
 Feature 5 turns external project communication into immutable, provider-agnostic project evidence, then layers conservative AI interpretation and manager-reviewed truth updates on top of that evidence.

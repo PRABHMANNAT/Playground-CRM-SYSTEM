@@ -98,7 +98,7 @@ describe("backend launch-loop smoke helpers", () => {
 
   it("requires Socrates done payloads to include citations and open targets", () => {
     const valid = parseSse(
-      'event: message_created\ndata: {"id":"message-1"}\n\nevent: done\ndata: {"answer_md":"Grounded answer text","citations":[{"type":"document_section","refId":"section-1"}],"open_targets":[{"targetType":"document_section","targetRef":{"documentId":"doc-1","anchorId":"a1"}}],"suggested_prompts":[]}\n\n'
+      'event: message_created\ndata: {"id":"message-1"}\n\nevent: done\ndata: {"answer_md":"Grounded answer text","citations":[{"type":"document_section","refId":"section-1"}],"open_targets":[{"targetType":"document_section","targetRef":{"documentId":"doc-1","anchorId":"a1"}}],"suggested_prompts":[],"confidence":"high","limitations":[]}\n\n'
     );
     const malformed = parseSse('event: done\ndata: {"answer_md":"short","citations":[],"open_targets":[]}\n\n');
 

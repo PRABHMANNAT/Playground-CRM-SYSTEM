@@ -285,7 +285,7 @@ Content max length: 8000 chars.
 |-------|---------|
 | `message_created` | `{ userMessageId, assistantMessageId }` |
 | `delta` | `{ text }` — streaming token chunk |
-| `done` | Full answer: `{ assistantMessageId, answer_md, citations, open_targets, suggested_prompts, confidence }` |
+| `done` | Full answer: `{ assistantMessageId, answer_md, citations, open_targets, suggested_prompts, confidence, limitations }` |
 | `error` | `{ code, message }` |
 
 Standard JSON envelope `{ data, meta, error }` is used for all non-SSE routes.
@@ -702,12 +702,13 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 - `content` (stream message) min 1 char, max 8000 chars
 
 ### AI output validation
-- `answerSchema` (Zod) validates the full Claude response before any persistence
-- `answer_md` must be non-empty
-- `citations[]` validated for allowed types, UUID refIds, confidence 0–1
-- `open_targets[]` validated by discriminated union per targetType
-- `suggested_prompts[]` max 5 items
-- Retry once with stricter prompt if parse fails; deterministic fallback if retry fails
+- `answerSchema` (Zod) validates the full Claude response before any persistence and rejects unknown fields.
+- `answer_md` must be non-empty.
+- `citations[]`, `open_targets[]`, `suggested_prompts[]`, and `limitations[]` are required arrays.
+- Answer-level `confidence` is required as `high | medium | low`; citation-level confidence remains numeric 0–1.
+- Citations and open targets are backend-validated against final evidence cards, project ownership, role visibility, stale/deleted state, and client-safety rules.
+- Retry once with stricter prompt if parse fails; deterministic degraded fallback if retry fails.
+- Low-evidence retrieval returns the required insufficiency answer rather than asking the model to invent.
 
 ### Prompt injection defense
 - User query and conversation history are sanitized before prompt insertion

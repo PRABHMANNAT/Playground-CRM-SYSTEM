@@ -100,7 +100,8 @@ describe("answerSchema", () => {
       },
     ],
     suggested_prompts: ["What changed in this section?"],
-    confidence: 0.91,
+    confidence: "high",
+    limitations: [],
   };
 
   it("accepts a valid complete answer", () => {
@@ -114,6 +115,8 @@ describe("answerSchema", () => {
         citations: [],
         open_targets: [],
         suggested_prompts: [],
+        confidence: "low",
+        limitations: ["No directly matching evidence was found."],
       })
     ).not.toThrow();
   });
@@ -133,8 +136,17 @@ describe("answerSchema", () => {
     ).toThrow();
   });
 
-  it("rejects answer with confidence outside 0–1", () => {
-    expect(() => answerSchema.parse({ ...validAnswer, confidence: 1.5 })).toThrow();
+  it("rejects numeric answer confidence", () => {
+    expect(() => answerSchema.parse({ ...validAnswer, confidence: 0.9 })).toThrow();
+  });
+
+  it("rejects missing limitations", () => {
+    const { limitations: _limitations, ...withoutLimitations } = validAnswer;
+    expect(() => answerSchema.parse(withoutLimitations)).toThrow();
+  });
+
+  it("rejects unknown answer fields", () => {
+    expect(() => answerSchema.parse({ ...validAnswer, unexpected: true })).toThrow();
   });
 
   it("rejects more than 5 suggested prompts", () => {

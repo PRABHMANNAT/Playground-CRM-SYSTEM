@@ -1,5 +1,9 @@
 # Feature 6 — Client Portal
 
+## Part 3 Client-Safe Socrates Contract
+
+Client-safe Socrates and client portal projections may use shared documents and client-safe brain summaries only. Backend validation strips message/thread targets, raw proposal ids, provider refs, connector metadata, internal decisions, and internal LiveDoc/provenance details before citations/open-targets are returned.
+
 ## Day 6 client-safe smoke coverage
 
 The backend launch-loop smoke can create a manager client share and exercise:

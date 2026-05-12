@@ -164,11 +164,12 @@ export const openTargetRefSchema = z.union([
 
 export const answerSchema = z.object({
   answer_md: z.string().min(1),
-  citations: z.array(citationSchema).default([]),
-  open_targets: z.array(openTargetRefSchema).default([]),
-  suggested_prompts: z.array(z.string()).max(5).default([]),
-  confidence: z.number().min(0).max(1).optional(),
-});
+  citations: z.array(citationSchema),
+  open_targets: z.array(openTargetRefSchema),
+  suggested_prompts: z.array(z.string()).max(5),
+  confidence: z.enum(["high", "medium", "low"]),
+  limitations: z.array(z.string()),
+}).strict();
 
 export type AnswerSchema = z.infer<typeof answerSchema>;
 export type CitationSchema = z.infer<typeof citationSchema>;

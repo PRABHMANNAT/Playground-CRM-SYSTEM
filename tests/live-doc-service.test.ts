@@ -211,4 +211,61 @@ describe("LiveDocService", () => {
     expect(history.revisions[0].actor?.displayName).toBe("Dana Manager");
     expect(history.revisions[0].previousContent).toBe("Old truth.");
   });
+
+  it("projects overlay marker taxonomy for accepted and internal-only section state", async () => {
+    vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
+      id: "live-doc-1",
+      versionNumber: 1,
+      acceptedAt: new Date("2026-01-04T00:00:00.000Z"),
+      createdAt: new Date("2026-01-04T00:00:00.000Z"),
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-1111-1111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "reporting",
+            anchorId: "reporting",
+            sectionLabel: "Reporting",
+            type: "body",
+            content: "Weekly reporting is current truth.",
+            highlight: null,
+            sourceRefs: [
+              {
+                refType: "change_proposal",
+                refId: "proposal-accepted",
+                label: "Weekly reporting accepted"
+              },
+              {
+                refType: "decision_record",
+                refId: "decision-accepted",
+                label: "Weekly cadence decision"
+              }
+            ]
+          }
+        ]
+      }
+    });
+
+    prisma.liveDocSectionDraft.findMany.mockResolvedValue([
+      {
+        id: "draft-1",
+        sectionKey: "reporting",
+        status: "needs_review",
+        proposedContent: "Weekly reporting is current truth with exports.",
+        updatedAt: new Date("2026-01-05T00:00:00.000Z"),
+        creator: { id: "user-1", displayName: "Dana Manager" },
+        linkedProposal: { id: "proposal-pending", title: "Pending export change", status: "needs_review" }
+      }
+    ]);
+
+    const current = await service.getCurrent("project-1", "user-1");
+    const section = current.sections.find((candidate: any) => candidate.id === "reporting");
+
+    expect(section).toBeDefined();
+    if (!section) throw new Error("Expected reporting section");
+    expect(section.overlayMarkers.map((marker: any) => marker.markerType)).toEqual(
+      expect.arrayContaining(["accepted_change", "accepted_decision", "pending_review_internal_only"])
+    );
+    expect(section.overlayMarkers.find((marker: any) => marker.markerType === "pending_review_internal_only")?.visibility).toBe("internal");
+  });
 });

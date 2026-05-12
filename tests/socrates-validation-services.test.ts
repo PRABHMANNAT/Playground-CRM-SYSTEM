@@ -1,0 +1,227 @@
+import { describe, expect, it, vi } from "vitest";
+import type { EvidenceCard } from "../src/lib/retrieval/evidence-pack.js";
+import { CitationValidationService, OpenTargetValidationService } from "../src/modules/socrates/validation.js";
+
+const projectId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const sectionId = "11111111-1111-1111-1111-111111111111";
+const chunkId = "22222222-2222-2222-2222-222222222222";
+const messageId = "33333333-3333-3333-3333-333333333333";
+const proposalId = "44444444-4444-4444-4444-444444444444";
+const snapshotId = "55555555-5555-5555-5555-555555555555";
+
+function card(overrides: Partial<EvidenceCard> = {}): EvidenceCard {
+  return {
+    evidenceId: "ev_1",
+    sourceType: "document_section",
+    title: "Backend label",
+    excerpt: "Evidence excerpt",
+    whySelected: "Selected by final rerank",
+    confidence: 0.9,
+    sourcePrecedence: "source_evidence",
+    citationRef: { type: "document_section", id: sectionId, label: "Backend label" },
+    openTarget: {
+      targetType: "document_section",
+      targetRef: {
+        anchorId: "reporting",
+        documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      },
+    },
+    trace: { documentSectionId: sectionId },
+    ...overrides,
+  };
+}
+
+function prismaMock() {
+  return {
+    artifactVersion: { findFirst: vi.fn() },
+    documentSection: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: sectionId,
+        projectId,
+        anchorId: "reporting",
+        documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        parseRevision: 1,
+        anchorText: "Backend section label",
+        documentVersion: {
+          parseRevision: 1,
+          document: { visibility: "shared_with_client" },
+        },
+      }),
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: sectionId,
+          projectId,
+          anchorId: "reporting",
+          documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+          parseRevision: 1,
+          documentVersion: {
+            parseRevision: 1,
+            document: { visibility: "shared_with_client" },
+          },
+        },
+      ]),
+    },
+    documentChunk: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: chunkId,
+        projectId,
+        sectionId,
+        documentVersion: {
+          parseRevision: 1,
+          document: { visibility: "shared_with_client" },
+        },
+      }),
+    },
+    communicationMessage: {
+      findFirst: vi.fn().mockImplementation(({ where }) => {
+        if (where?.isDeletedByProvider === false) return null;
+        return Promise.resolve({
+          id: messageId,
+          projectId,
+          threadId: "66666666-6666-6666-6666-666666666666",
+          isDeletedByProvider: true,
+        });
+      }),
+    },
+    communicationThread: { findFirst: vi.fn() },
+    brainNode: { findFirst: vi.fn() },
+    brainSectionLink: { findMany: vi.fn().mockResolvedValue([]) },
+    specChangeProposal: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: proposalId,
+        projectId,
+        status: "needs_review",
+        title: "Unaccepted change",
+      }),
+    },
+    decisionRecord: { findFirst: vi.fn() },
+    dashboardSnapshot: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: snapshotId,
+        projectId,
+        scope: "project",
+      }),
+    },
+  };
+}
+
+describe("CitationValidationService", () => {
+  it("drops citations that are not in the final evidence pack and derives labels from backend evidence", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      citations: [
+        { type: "document_section", refId: sectionId, label: "Model supplied label" },
+        { type: "document_section", refId: "99999999-9999-9999-9999-999999999999", label: "Hallucinated" },
+      ],
+      evidenceCards: [card()],
+      projectId,
+      isClientContext: false,
+      intent: "original_source",
+    });
+
+    expect(result.valid).toHaveLength(1);
+    expect(result.valid[0]?.label).toBe("Backend label");
+    expect(result.dropped).toContainEqual(expect.objectContaining({ reason: "not_in_final_evidence" }));
+  });
+
+  it("drops provider-deleted messages and unaccepted proposals as current truth", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      citations: [
+        { type: "message", refId: messageId, label: "Deleted message" },
+        { type: "change_proposal", refId: proposalId, label: "Needs review" },
+      ],
+      evidenceCards: [
+        card({
+          evidenceId: "ev_msg",
+          citationRef: { type: "message", id: messageId, label: "Deleted message" },
+          trace: { messageId },
+        }),
+        card({
+          evidenceId: "ev_change",
+          citationRef: { type: "change_proposal", id: proposalId, label: "Needs review" },
+          trace: { changeProposalId: proposalId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "current_truth",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped.map((item) => item.reason)).toEqual(
+      expect.arrayContaining(["missing_or_deleted", "not_accepted_truth"])
+    );
+  });
+
+  it("drops internal citations in client context", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      citations: [{ type: "message", refId: messageId, label: "Internal message" }],
+      evidenceCards: [
+        card({
+          citationRef: { type: "message", id: messageId, label: "Internal message" },
+          trace: { messageId },
+        }),
+      ],
+      projectId,
+      isClientContext: true,
+      intent: "communication_lookup",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("client_forbidden");
+  });
+});
+
+describe("OpenTargetValidationService", () => {
+  it("keeps resolvable document-section targets backed by validated citations", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      targets: [
+        {
+          targetType: "document_section",
+          targetRef: {
+            anchorId: "reporting",
+            documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+          },
+        },
+      ],
+      citations: [{ type: "document_section", refId: sectionId, label: "Backend label" }],
+      evidenceCards: [card()],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(1);
+  });
+
+  it("drops client message targets and non-whitelisted dashboard filters", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      targets: [
+        { targetType: "message", targetRef: { messageId } },
+        { targetType: "dashboard_filter", targetRef: { filter: "raw_sql", value: "select *" } },
+      ],
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "Dashboard" }],
+      evidenceCards: [
+        card({
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "Dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: true,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped.map((item) => item.reason)).toEqual(
+      expect.arrayContaining(["client_forbidden", "invalid_dashboard_filter"])
+    );
+  });
+});

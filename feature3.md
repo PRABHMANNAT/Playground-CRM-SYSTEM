@@ -426,6 +426,16 @@ The viewer consumes this contract directly.
 
 Overlays are assembled from accepted `spec_change_links` on `document_section`.
 
+Part 3 adds explicit live-doc overlay marker taxonomy in the read model:
+
+- `accepted_change`
+- `accepted_decision`
+- `superseded_change`
+- `pending_review_internal_only`
+- `conflict_detected_internal_only`
+
+Internal manager/dev Live Doc responses may include all marker types. Client-safe projections may include only accepted safe summaries and must strip pending-review/conflict/superseded internal markers and raw internal ids.
+
 ### Query basis
 
 `SpecChangeLink where linkType = document_section and proposal.status = accepted`

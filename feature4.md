@@ -1,5 +1,9 @@
 # Feature 4: Dashboard
 
+## Part 3 Socrates / Dashboard Freshness Contract
+
+Accepted communication-derived changes continue to enqueue or execute dashboard refresh so project freshness/review-pressure reflects the accepted truth transition. Socrates dashboard answers must cite backend-validated dashboard snapshot evidence only; dashboard open targets are whitelisted filter payloads, not arbitrary JSON.
+
 ## 1. Feature name and purpose
 Feature 4 is `Dashboard`.
 

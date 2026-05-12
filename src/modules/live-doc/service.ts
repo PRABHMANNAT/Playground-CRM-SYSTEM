@@ -25,6 +25,21 @@ type SourceRef = {
   pageNumber?: number;
 };
 
+type OverlayMarkerType =
+  | "accepted_change"
+  | "accepted_decision"
+  | "superseded_change"
+  | "pending_review_internal_only"
+  | "conflict_detected_internal_only";
+
+type OverlayMarker = {
+  markerType: OverlayMarkerType;
+  label: string;
+  refType?: SourceRef["refType"];
+  refId?: string;
+  visibility: "internal" | "client_safe";
+};
+
 function unique<T>(items: T[], key: (item: T) => string) {
   const seen = new Set<string>();
   const output: T[] = [];
@@ -80,6 +95,76 @@ function buildSectionContent(label: string, values: string[] | string) {
     return values.trim();
   }
   return values.length > 0 ? renderBulletList(values) : `${label}: none recorded.`;
+}
+
+function buildOverlayMarkers(input: {
+  section: LiveDocSectionArtifact;
+  draft?: any | null;
+  latestRevision?: any | null;
+  linkedChanges?: any[];
+}): OverlayMarker[] {
+  const markers: OverlayMarker[] = [];
+  for (const ref of input.section.sourceRefs) {
+    if (ref.refType === "change_proposal") {
+      markers.push({
+        markerType: "accepted_change",
+        label: ref.label,
+        refType: ref.refType,
+        refId: ref.refId,
+        visibility: "client_safe"
+      });
+    }
+    if (ref.refType === "decision_record") {
+      markers.push({
+        markerType: "accepted_decision",
+        label: ref.label,
+        refType: ref.refType,
+        refId: ref.refId,
+        visibility: "client_safe"
+      });
+    }
+  }
+
+  if (input.draft && (input.draft.status === "draft" || input.draft.status === "needs_review")) {
+    markers.push({
+      markerType: "pending_review_internal_only",
+      label: input.draft.linkedProposal?.title ?? "Pending review",
+      refType: "change_proposal",
+      refId: input.draft.linkedProposalId ?? input.draft.linkedProposal?.id,
+      visibility: "internal"
+    });
+  }
+
+  const superseded = [
+    ...(input.linkedChanges ?? []),
+    input.draft?.linkedProposal,
+    input.latestRevision?.proposal
+  ].filter((proposal) => proposal?.status === "superseded");
+  for (const proposal of superseded) {
+    markers.push({
+      markerType: "superseded_change",
+      label: proposal.title ?? "Superseded change",
+      refType: "change_proposal",
+      refId: proposal.id,
+      visibility: "internal"
+    });
+  }
+
+  const conflict = [
+    input.draft?.linkedProposal,
+    ...(input.linkedChanges ?? [])
+  ].find((proposal) => /conflict/i.test(`${proposal?.title ?? ""} ${proposal?.summary ?? ""}`));
+  if (conflict) {
+    markers.push({
+      markerType: "conflict_detected_internal_only",
+      label: conflict.title ?? "Conflict detected",
+      refType: "change_proposal",
+      refId: conflict.id,
+      visibility: "internal"
+    });
+  }
+
+  return unique(markers, (marker) => `${marker.markerType}:${marker.refType ?? ""}:${marker.refId ?? marker.label}`);
 }
 
 export class LiveDocService {
@@ -155,6 +240,7 @@ export class LiveDocService {
           acceptedChangeSummaries: section.sourceRefs
             .filter((ref) => ref.refType === "change_proposal")
             .map((ref) => ref.label),
+          overlayMarkers: buildOverlayMarkers({ section, draft, latestRevision }),
           lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
           lastEditedBy: actor
             ? {
@@ -595,6 +681,7 @@ export class LiveDocService {
         }
       }
     }).catch(() => []);
+    const overlayMarkers = buildOverlayMarkers({ section, linkedChanges });
 
     return {
       section: {
@@ -602,6 +689,14 @@ export class LiveDocService {
         sectionLabel: section.sectionLabel,
         content: section.content
       },
+      currentInterpretation: section.content,
+      overlayMarkers,
+      suggestedPrompts: [
+        `Show source evidence for ${section.sectionLabel}`,
+        `List accepted changes for ${section.sectionLabel}`,
+        `Explain current truth for ${section.sectionLabel}`
+      ],
+      conflicts: overlayMarkers.filter((marker) => marker.markerType === "conflict_detected_internal_only"),
       supportingSections: supportingSections.map((candidate) => ({
         sectionId: candidate.id,
         documentId: candidate.documentVersion.documentId,

@@ -196,7 +196,8 @@ Client:
 
 ### Notes
 - Client Socrates can exist, but only as a **client-safe mode**.
-- If shipped later, it must use filtered retrieval and filtered citations.
+- If shipped later, it must use filtered retrieval, strict structured answers, and backend-validated citations/open-targets.
+- Client-safe Socrates responses must not include message/thread targets, raw proposal ids, provider refs, connector metadata, internal decisions, or internal LiveDoc/provenance markers.
 
 ---
 

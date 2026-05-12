@@ -29,7 +29,6 @@ import { liveDocArtifactSchema } from "../live-doc/schemas.js";
 import { ProjectService } from "../projects/service.js";
 import {
   answerSchema,
-  citationSchema,
   createSessionBodySchema,
   patchContextBodySchema,
   type AnswerSchema,
@@ -44,6 +43,10 @@ import {
   SOCRATES_PROMPT_VERSION,
 } from "./prompts.js";
 import { buildSocratesEvidencePack, estimateTokens } from "./evidence.js";
+import { buildLowEvidenceAnswer, finalizeSocratesAnswer } from "./answer-finalizer.js";
+import { evaluateRetrievalConfidence } from "./retrieval-confidence.js";
+import { CitationValidationService, OpenTargetValidationService } from "./validation.js";
+import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
@@ -389,7 +392,24 @@ export class SocratesService {
           perIntentLimits: this.socratesEvidenceIntentLimits(),
         },
       });
-      const candidateIds = new Set(evidencePack.citationCandidateIds);
+
+      const evidenceCitationCount = evidencePack.evidenceCards.filter((card) => card.citationRef?.id).length;
+      const evidenceOpenTargetCount = evidencePack.evidenceCards.filter((card) => card.openTarget).length;
+      const selectedObjectWasRequested = Boolean(session.selectedRefId);
+      const selectedObjectWasFound = !selectedObjectWasRequested || evidencePack.candidates.some((candidate) =>
+        candidate.id === session.selectedRefId ||
+        candidate.documentSectionId === session.selectedRefId ||
+        candidate.brainNodeId === session.selectedRefId
+      );
+      const retrievalConfidence = evaluateRetrievalConfidence({
+        intent: intent as RetrievalIntent,
+        evidenceCards: evidencePack.evidenceCards,
+        validatedCitationCount: evidenceCitationCount,
+        validatedOpenTargetCount: evidenceOpenTargetCount,
+        selectedObjectWasRequested,
+        selectedObjectWasFound,
+        budgetTruncated: evidencePack.telemetry.budgetTruncated,
+      });
 
       // 5. Build prompt.
       const userPrompt = buildUserPrompt(userContent, {
@@ -405,63 +425,88 @@ export class SocratesService {
         isClientContext,
       });
 
-      // 6. Stream from Claude.
-      // ANTHROPIC_API_KEY presence is verified at the top of streamAnswer.
-      const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY! });
-      const abortController = new AbortController();
-      streamTimeout = setTimeout(() => abortController.abort(), 120_000);
-      const stream = anthropicClient.messages.stream(
-        {
-          model: this.env.ANTHROPIC_MODEL_REASONING,
-          max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
-          system: SOCRATES_SYSTEM_PROMPT,
-          messages: [{ role: "user", content: userPrompt }],
-        },
-        { signal: abortController.signal }
-      );
-
-      let fullText = "";
-      const generationStartedAt = Date.now();
-
-      stream.on("text", (text) => {
-        fullText += text;
-        sendEvent("delta", { text });
-      });
-
-      await stream.finalMessage();
-      const generationLatencyMs = Date.now() - generationStartedAt;
-
-      // 7. Parse and validate the answer schema.
       let parsedAnswer: AnswerSchema;
-      try {
-        parsedAnswer = answerSchema.parse(JSON.parse(fullText.trim()));
-      } catch {
-        // Retry with stricter re-prompt.
-        parsedAnswer = await this.retryStructuredAnswer(userPrompt, fullText);
+      let generationLatencyMs = 0;
+      let schemaRepaired = false;
+      let schemaDegraded = false;
+      let schemaValidationErrors: string[] = [];
+
+      if (retrievalConfidence.shouldBypassModel) {
+        parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
+      } else {
+        // 6. Stream from Claude.
+        // ANTHROPIC_API_KEY presence is verified at the top of streamAnswer.
+        const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY! });
+        const abortController = new AbortController();
+        streamTimeout = setTimeout(() => abortController.abort(), 120_000);
+        const stream = anthropicClient.messages.stream(
+          {
+            model: this.env.ANTHROPIC_MODEL_REASONING,
+            max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+            system: SOCRATES_SYSTEM_PROMPT,
+            messages: [{ role: "user", content: userPrompt }],
+          },
+          { signal: abortController.signal }
+        );
+
+        let fullText = "";
+        const generationStartedAt = Date.now();
+
+        stream.on("text", (text) => {
+          fullText += text;
+          sendEvent("delta", { text });
+        });
+
+        await stream.finalMessage();
+        generationLatencyMs = Date.now() - generationStartedAt;
+
+        // 7. Parse, repair once, and validate the answer schema.
+        const finalized = await finalizeSocratesAnswer({
+          rawText: fullText,
+          evidenceCards: evidencePack.evidenceCards,
+          repair: async ({ malformedText, validationErrors }) =>
+            this.retryStructuredAnswer(userPrompt, malformedText, validationErrors, evidencePack.evidenceCards),
+        });
+        parsedAnswer = finalized.answer;
+        schemaRepaired = finalized.repaired;
+        schemaDegraded = finalized.degraded;
+        schemaValidationErrors = finalized.validationErrors;
       }
 
-      const validatedCitations = await this.validateCitations(
+      const citationValidation = await this.validateCitations(
         parsedAnswer.citations,
-        candidateIds,
+        evidencePack.evidenceCards,
         projectId,
-        isClientContext
+        isClientContext,
+        intent as RetrievalIntent
       );
-      const cappedCitations = validatedCitations.slice(0, this.env.SOCRATES_MAX_CITATIONS);
+      const cappedCitations = citationValidation.valid.slice(0, this.env.SOCRATES_MAX_CITATIONS);
 
       // 8. Validate open-targets (ensure they exist and belong to this project).
-      const validatedTargets = await this.validateOpenTargets(
+      const targetValidation = await this.validateOpenTargets(
         parsedAnswer.open_targets,
         cappedCitations,
+        evidencePack.evidenceCards,
         projectId,
         isClientContext
       );
+      const validatedTargets = targetValidation.valid;
+      const finalAnswerPayload: AnswerSchema = {
+        ...parsedAnswer,
+        citations: cappedCitations,
+        open_targets: validatedTargets,
+      };
 
       // 9. Persist citations and open-targets.
       await this.prisma.$transaction(async (tx) => {
         // Mark assistant message completed with final content.
         await tx.socratesMessage.update({
           where: { id: assistantMessage.id },
-          data: { content: parsedAnswer.answer_md, responseStatus: "completed" },
+          data: {
+            content: finalAnswerPayload.answer_md,
+            answerPayloadJson: finalAnswerPayload as object,
+            responseStatus: "completed",
+          },
         });
 
         // Persist citations.
@@ -492,7 +537,7 @@ export class SocratesService {
           });
         }
       });
-      const estimatedOutputTokens = estimateTokens(parsedAnswer.answer_md);
+      const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
       const totalLatencyMs = Date.now() - requestStartedAt;
 
       // 10. Update suggestions after answer.
@@ -545,8 +590,13 @@ export class SocratesService {
           droppedForClientSafetyCount: retrievalResult.telemetry.droppedForClientSafetyCount,
           droppedForbiddenDomainCount: retrievalResult.telemetry.droppedForbiddenDomainCount,
           retrievalBranchFailureCount: retrievalResult.telemetry.retrievalBranchFailureCount,
-          droppedCitationCount: Math.max(0, parsedAnswer.citations.length - cappedCitations.length),
-          droppedOpenTargetCount: Math.max(0, parsedAnswer.open_targets.length - validatedTargets.length),
+          droppedCitationCount: citationValidation.dropped.length + Math.max(0, citationValidation.valid.length - cappedCitations.length),
+          droppedOpenTargetCount: targetValidation.dropped.length,
+          retrievalConfidence: retrievalConfidence.confidence,
+          retrievalLowEvidenceBypass: retrievalConfidence.shouldBypassModel,
+          schemaRepaired,
+          schemaDegraded,
+          schemaValidationErrorCount: schemaValidationErrors.length,
           model: this.env.ANTHROPIC_MODEL_REASONING,
           estimatedInputTokens: evidencePack.telemetry.estimatedInputTokens,
           estimatedOutputTokens,
@@ -567,11 +617,12 @@ export class SocratesService {
 
       sendEvent("done", {
         assistantMessageId: assistantMessage.id,
-        answer_md: parsedAnswer.answer_md,
-        citations: cappedCitations,
-        open_targets: validatedTargets,
-        suggested_prompts: parsedAnswer.suggested_prompts,
-        confidence: parsedAnswer.confidence,
+        answer_md: finalAnswerPayload.answer_md,
+        citations: finalAnswerPayload.citations,
+        open_targets: finalAnswerPayload.open_targets,
+        suggested_prompts: finalAnswerPayload.suggested_prompts,
+        confidence: finalAnswerPayload.confidence,
+        limitations: finalAnswerPayload.limitations,
       });
     } catch (error) {
       // Mark assistant message as failed.
@@ -703,7 +754,6 @@ export class SocratesService {
         perIntentLimits: this.socratesEvidenceIntentLimits(),
       },
     });
-    const candidateIds = new Set(evidencePack.citationCandidateIds);
     const userPrompt = buildUserPrompt(input.content, {
       projectId,
       pageContext: input.pageContext,
@@ -717,16 +767,47 @@ export class SocratesService {
       isClientContext
     });
 
-    const parsedAnswer = await this.generationProvider.generateObject({
-      prompt: userPrompt,
-      systemPrompt: SOCRATES_SYSTEM_PROMPT,
-      schema: answerSchema,
-      fallback: () => this.buildDeterministicEvalAnswer(input.content, intent, evidencePack.candidates)
+    const selectedObjectWasRequested = Boolean(input.selectedRefId);
+    const selectedObjectWasFound = !selectedObjectWasRequested || evidencePack.candidates.some((candidate) =>
+      candidate.id === input.selectedRefId ||
+      candidate.documentSectionId === input.selectedRefId ||
+      candidate.brainNodeId === input.selectedRefId
+    );
+    const retrievalConfidence = evaluateRetrievalConfidence({
+      intent: intent as RetrievalIntent,
+      evidenceCards: evidencePack.evidenceCards,
+      validatedCitationCount: evidencePack.evidenceCards.filter((card) => card.citationRef?.id).length,
+      validatedOpenTargetCount: evidencePack.evidenceCards.filter((card) => card.openTarget).length,
+      selectedObjectWasRequested,
+      selectedObjectWasFound,
+      budgetTruncated: evidencePack.telemetry.budgetTruncated,
     });
 
-    const citations = (await this.validateCitations(parsedAnswer.citations, candidateIds, projectId, isClientContext))
-      .slice(0, this.env.SOCRATES_MAX_CITATIONS);
-    const openTargets = await this.validateOpenTargets(parsedAnswer.open_targets, citations, projectId, isClientContext);
+    const parsedAnswer = retrievalConfidence.shouldBypassModel
+      ? buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations)
+      : await this.generationProvider.generateObject({
+          prompt: userPrompt,
+          systemPrompt: SOCRATES_SYSTEM_PROMPT,
+          schema: answerSchema,
+          fallback: () => this.buildDeterministicEvalAnswer(input.content, intent, evidencePack.candidates)
+        });
+
+    const citationValidation = await this.validateCitations(
+      parsedAnswer.citations,
+      evidencePack.evidenceCards,
+      projectId,
+      isClientContext,
+      intent as RetrievalIntent
+    );
+    const citations = citationValidation.valid.slice(0, this.env.SOCRATES_MAX_CITATIONS);
+    const targetValidation = await this.validateOpenTargets(
+      parsedAnswer.open_targets,
+      citations,
+      evidencePack.evidenceCards,
+      projectId,
+      isClientContext
+    );
+    const openTargets = targetValidation.valid;
 
     return {
       answer_md: parsedAnswer.answer_md,
@@ -734,6 +815,7 @@ export class SocratesService {
       open_targets: openTargets,
       suggested_prompts: parsedAnswer.suggested_prompts,
       confidence: parsedAnswer.confidence,
+      limitations: parsedAnswer.limitations,
       debug: {
         intent,
         retrievalPlan: {
@@ -775,8 +857,10 @@ export class SocratesService {
         dropped_for_source_diversity_count: evidencePack.telemetry.droppedForSourceDiversityCount,
         prompt_version: SOCRATES_PROMPT_VERSION,
         budget_truncated: evidencePack.telemetry.budgetTruncated,
-        dropped_citation_count: Math.max(0, parsedAnswer.citations.length - citations.length),
-        dropped_open_target_count: Math.max(0, parsedAnswer.open_targets.length - openTargets.length)
+        dropped_citation_count: citationValidation.dropped.length + Math.max(0, citationValidation.valid.length - citations.length),
+        dropped_open_target_count: targetValidation.dropped.length,
+        retrieval_confidence: retrievalConfidence.confidence,
+        retrieval_low_evidence_bypass: retrievalConfidence.shouldBypassModel
       }
     };
   }
@@ -867,19 +951,22 @@ export class SocratesService {
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   }
 
-  private async retryStructuredAnswer(originalPrompt: string, malformedText: string): Promise<AnswerSchema> {
+  private async retryStructuredAnswer(
+    originalPrompt: string,
+    malformedText: string,
+    validationErrors: string[],
+    evidenceCards: EvidenceCard[]
+  ): Promise<unknown> {
     const retryPrompt =
       `${originalPrompt}\n\n` +
       `## IMPORTANT: Your previous response was not valid JSON:\n${malformedText.slice(0, 500)}\n\n` +
+      `Schema validation errors:\n- ${validationErrors.slice(0, 8).join("\n- ")}\n\n` +
       `Return ONLY a valid JSON object matching the output schema. No markdown fences. No extra text.`;
 
-    const FALLBACK: AnswerSchema = {
-      answer_md:
-        "I was unable to produce a structured answer at this time. Please try rephrasing your question.",
-      citations: [],
-      open_targets: [],
-      suggested_prompts: [],
-    };
+    const fallback = buildLowEvidenceAnswer(evidenceCards, [
+      "The generated answer failed schema validation.",
+      "Only backend-validated evidence is included.",
+    ]);
 
     // Race the retry against a 60-second hard timeout. On timeout we resolve
     // (not reject) with the degraded fallback so the SSE stream always closes
@@ -889,9 +976,9 @@ export class SocratesService {
         prompt: retryPrompt,
         systemPrompt: SOCRATES_SYSTEM_PROMPT,
         schema: answerSchema,
-        fallback: () => FALLBACK,
+        fallback: () => fallback,
       }),
-      new Promise<AnswerSchema>((resolve) => setTimeout(() => resolve(FALLBACK), 60_000)),
+      new Promise<AnswerSchema>((resolve) => setTimeout(() => resolve(fallback), 60_000)),
     ]);
   }
 
@@ -944,7 +1031,8 @@ export class SocratesService {
         citations: [],
         open_targets: [],
         suggested_prompts: [],
-        confidence: 0.1
+        confidence: "low",
+        limitations: ["No retrieved evidence was available for this question."]
       };
     }
 
@@ -974,7 +1062,8 @@ export class SocratesService {
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
-      confidence: citations[0]?.confidence
+      confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
+      limitations: []
     };
   }
 
@@ -1069,21 +1158,17 @@ export class SocratesService {
   private async validateOpenTargets(
     rawTargets: OpenTargetRef[],
     citations: CitationSchema[],
+    evidenceCards: EvidenceCard[],
     projectId: string,
     isClientContext: boolean
-  ): Promise<OpenTargetRef[]> {
-    const valid: OpenTargetRef[] = [];
-
-    for (const target of rawTargets) {
-      try {
-        const ok = await this.checkTargetExists(target, citations, projectId, isClientContext);
-        if (ok) valid.push(target);
-      } catch {
-        // Invalid target — skip it per spec.
-      }
-    }
-
-    return valid;
+  ) {
+    return new OpenTargetValidationService(this.prisma).validate({
+      targets: rawTargets,
+      citations,
+      evidenceCards,
+      projectId,
+      isClientContext
+    });
   }
 
   private async checkTargetExists(
@@ -1214,23 +1299,18 @@ export class SocratesService {
 
   private async validateCitations(
     rawCitations: CitationSchema[],
-    candidateIds: Set<string>,
+    evidenceCards: EvidenceCard[],
     projectId: string,
-    isClientContext: boolean
-  ): Promise<CitationSchema[]> {
-    const valid: CitationSchema[] = [];
-
-    for (const rawCitation of rawCitations) {
-      const citation = citationSchema.parse(rawCitation);
-      if (!candidateIds.has(citation.refId)) {
-        continue;
-      }
-      if (await this.citationExists(citation, projectId, isClientContext)) {
-        valid.push(citation);
-      }
-    }
-
-    return valid;
+    isClientContext: boolean,
+    intent: RetrievalIntent
+  ) {
+    return new CitationValidationService(this.prisma).validate({
+      citations: rawCitations,
+      evidenceCards,
+      projectId,
+      isClientContext,
+      intent
+    });
   }
 
   private async citationExists(

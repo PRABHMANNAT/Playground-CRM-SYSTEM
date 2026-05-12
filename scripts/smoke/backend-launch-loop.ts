@@ -587,6 +587,12 @@ export function requireSocratesDonePayload(events: Array<{ event: string; data: 
   }
   const citations = requireArrayPath(payload, ["citations"], `${label} citations`);
   const openTargets = requireArrayPath(payload, ["open_targets"], `${label} open targets`);
+  requireArrayPath(payload, ["suggested_prompts"], `${label} suggested prompts`);
+  requireArrayPath(payload, ["limitations"], `${label} limitations`);
+  const confidence = requireStringPath(payload, ["confidence"], `${label} confidence`);
+  if (!["high", "medium", "low"].includes(confidence)) {
+    throw new SmokeFailure(`${label} confidence was not a valid enum`, payload);
+  }
   if (citations.length === 0) {
     throw new SmokeFailure(`${label} did not return citations`, payload);
   }

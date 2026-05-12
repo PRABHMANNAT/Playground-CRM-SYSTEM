@@ -1,0 +1,360 @@
+import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
+import { liveDocArtifactSchema } from "../live-doc/schemas.js";
+import { citationSchema, openTargetRefSchema, type CitationSchema, type OpenTargetRef } from "./schemas.js";
+import type { RetrievalIntent } from "../../lib/retrieval/types.js";
+
+export type ValidationDropReason =
+  | "invalid_shape"
+  | "not_in_final_evidence"
+  | "client_forbidden"
+  | "missing_or_deleted"
+  | "stale_or_not_current"
+  | "not_accepted_truth"
+  | "not_backed_by_citation"
+  | "invalid_dashboard_filter";
+
+export interface ValidationDrop {
+  refId?: string;
+  targetType?: string;
+  reason: ValidationDropReason;
+}
+
+export interface CitationValidationInput {
+  citations: unknown[];
+  evidenceCards: EvidenceCard[];
+  projectId: string;
+  isClientContext: boolean;
+  intent: RetrievalIntent;
+}
+
+export interface CitationValidationResult {
+  valid: CitationSchema[];
+  dropped: ValidationDrop[];
+}
+
+export interface OpenTargetValidationInput {
+  targets: unknown[];
+  citations: CitationSchema[];
+  evidenceCards: EvidenceCard[];
+  projectId: string;
+  isClientContext: boolean;
+}
+
+export interface OpenTargetValidationResult {
+  valid: OpenTargetRef[];
+  dropped: ValidationDrop[];
+}
+
+const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
+  "live_doc_section",
+  "message",
+  "product_brain",
+  "change_proposal",
+  "decision_record",
+]);
+
+const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
+  "live_doc_section",
+  "message",
+  "thread",
+  "change_proposal",
+  "decision_record",
+]);
+
+const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
+
+function evidenceKey(type: string, id: string) {
+  return `${type}:${id}`;
+}
+
+function evidenceMap(cards: EvidenceCard[]) {
+  const map = new Map<string, EvidenceCard>();
+  for (const card of cards) {
+    if (!card.citationRef?.id) continue;
+    map.set(evidenceKey(card.citationRef.type, card.citationRef.id), card);
+  }
+  return map;
+}
+
+function backendLabel(card: EvidenceCard, fallback: string) {
+  return (card.citationRef?.label ?? card.title ?? fallback).slice(0, 200);
+}
+
+export class CitationValidationService {
+  constructor(private readonly prisma: any) {}
+
+  async validate(input: CitationValidationInput): Promise<CitationValidationResult> {
+    const valid: CitationSchema[] = [];
+    const dropped: ValidationDrop[] = [];
+    const evidence = evidenceMap(input.evidenceCards);
+
+    for (const raw of input.citations) {
+      const parsed = citationSchema.safeParse(raw);
+      if (!parsed.success) {
+        dropped.push({ reason: "invalid_shape" });
+        continue;
+      }
+      const citation = parsed.data;
+      const card = evidence.get(evidenceKey(citation.type, citation.refId));
+      if (!card) {
+        dropped.push({ refId: citation.refId, reason: "not_in_final_evidence" });
+        continue;
+      }
+      if (input.isClientContext && CLIENT_FORBIDDEN_CITATION_TYPES.has(citation.type)) {
+        dropped.push({ refId: citation.refId, reason: "client_forbidden" });
+        continue;
+      }
+      const existence = await this.validateExistence(citation, input.projectId, input.isClientContext, input.intent);
+      if (!existence.valid) {
+        dropped.push({ refId: citation.refId, reason: existence.reason });
+        continue;
+      }
+      valid.push({
+        ...citation,
+        label: backendLabel(card, citation.label),
+        confidence: citation.confidence ?? Math.max(0, Math.min(1, card.confidence)),
+      });
+    }
+
+    return { valid, dropped };
+  }
+
+  private async validateExistence(
+    citation: CitationSchema,
+    projectId: string,
+    isClientContext: boolean,
+    intent: RetrievalIntent
+  ): Promise<{ valid: true } | { valid: false; reason: ValidationDropReason }> {
+    switch (citation.type) {
+      case "live_doc_section": {
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { projectId, artifactType: "live_doc", status: "accepted" },
+          orderBy: { versionNumber: "desc" },
+        });
+        if (!artifact) return { valid: false, reason: "missing_or_deleted" };
+        const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+        return payload.sections.some((section) => section.sectionKey === citation.refId)
+          ? { valid: true }
+          : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "document_section": {
+        const section = await this.prisma.documentSection.findFirst({
+          where: { id: citation.refId, projectId },
+          include: { documentVersion: { include: { document: true } } },
+        });
+        if (!section) return { valid: false, reason: "missing_or_deleted" };
+        if (section.parseRevision !== section.documentVersion.parseRevision) {
+          return { valid: false, reason: "stale_or_not_current" };
+        }
+        if (isClientContext && section.documentVersion.document.visibility !== "shared_with_client") {
+          return { valid: false, reason: "client_forbidden" };
+        }
+        return { valid: true };
+      }
+      case "document_chunk": {
+        const chunk = await this.prisma.documentChunk.findFirst({
+          where: { id: citation.refId, projectId },
+          include: { documentVersion: { include: { document: true } } },
+        });
+        if (!chunk) return { valid: false, reason: "missing_or_deleted" };
+        if (chunk.parseRevision != null && chunk.parseRevision !== chunk.documentVersion.parseRevision) {
+          return { valid: false, reason: "stale_or_not_current" };
+        }
+        if (isClientContext && chunk.documentVersion.document.visibility !== "shared_with_client") {
+          return { valid: false, reason: "client_forbidden" };
+        }
+        return { valid: true };
+      }
+      case "message": {
+        const message = await this.prisma.communicationMessage.findFirst({
+          where: { id: citation.refId, projectId, isDeletedByProvider: false },
+        });
+        return message ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "brain_node": {
+        const node = await this.prisma.brainNode.findFirst({ where: { id: citation.refId, projectId } });
+        if (!node) return { valid: false, reason: "missing_or_deleted" };
+        if (!isClientContext) return { valid: true };
+        const links = await this.prisma.brainSectionLink.findMany({
+          where: { projectId, brainNodeId: node.id },
+          include: { documentSection: { include: { documentVersion: { include: { document: true } } } } },
+        });
+        return links.length > 0 &&
+          links.every((link: any) => link.documentSection.documentVersion.document.visibility === "shared_with_client")
+          ? { valid: true }
+          : { valid: false, reason: "client_forbidden" };
+      }
+      case "product_brain": {
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { id: citation.refId, projectId, artifactType: "product_brain", status: "accepted" },
+        });
+        return artifact ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "change_proposal": {
+        const proposal = await this.prisma.specChangeProposal.findFirst({
+          where: { id: citation.refId, projectId },
+        });
+        if (!proposal) return { valid: false, reason: "missing_or_deleted" };
+        if (intent === "current_truth" && proposal.status !== "accepted") {
+          return { valid: false, reason: "not_accepted_truth" };
+        }
+        return { valid: true };
+      }
+      case "decision_record": {
+        const decision = await this.prisma.decisionRecord.findFirst({ where: { id: citation.refId, projectId } });
+        if (!decision) return { valid: false, reason: "missing_or_deleted" };
+        if (intent === "current_truth" && decision.status !== "accepted") {
+          return { valid: false, reason: "not_accepted_truth" };
+        }
+        return { valid: true };
+      }
+      case "dashboard_snapshot": {
+        const snapshot = await this.prisma.dashboardSnapshot.findFirst({ where: { id: citation.refId, projectId } });
+        return snapshot ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+    }
+  }
+}
+
+export class OpenTargetValidationService {
+  constructor(private readonly prisma: any) {}
+
+  async validate(input: OpenTargetValidationInput): Promise<OpenTargetValidationResult> {
+    const valid: OpenTargetRef[] = [];
+    const dropped: ValidationDrop[] = [];
+
+    for (const raw of input.targets) {
+      const parsed = openTargetRefSchema.safeParse(raw);
+      if (!parsed.success) {
+        dropped.push({ reason: "invalid_shape" });
+        continue;
+      }
+      const target = parsed.data;
+      if (input.isClientContext && CLIENT_FORBIDDEN_TARGET_TYPES.has(target.targetType)) {
+        dropped.push({ targetType: target.targetType, reason: "client_forbidden" });
+        continue;
+      }
+      const existence = await this.validateTarget(target, input);
+      if (!existence.valid) {
+        dropped.push({ targetType: target.targetType, reason: existence.reason });
+        continue;
+      }
+      valid.push(target);
+    }
+
+    return { valid, dropped };
+  }
+
+  private hasCitation(input: OpenTargetValidationInput, type: CitationSchema["type"], refId?: string) {
+    return input.citations.some((citation) => citation.type === type && (!refId || citation.refId === refId));
+  }
+
+  private async validateTarget(
+    target: OpenTargetRef,
+    input: OpenTargetValidationInput
+  ): Promise<{ valid: true } | { valid: false; reason: ValidationDropReason }> {
+    switch (target.targetType) {
+      case "live_doc_section": {
+        if (!this.hasCitation(input, "live_doc_section", target.targetRef.sectionKey)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const artifact = await this.prisma.artifactVersion.findFirst({
+          where: { projectId: input.projectId, artifactType: "live_doc", status: "accepted" },
+          orderBy: { versionNumber: "desc" },
+        });
+        if (!artifact) return { valid: false, reason: "missing_or_deleted" };
+        const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
+        return payload.sections.some((section) => section.sectionKey === target.targetRef.sectionKey)
+          ? { valid: true }
+          : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "document_section": {
+        const sections = await this.prisma.documentSection.findMany({
+          where: {
+            projectId: input.projectId,
+            anchorId: target.targetRef.anchorId,
+            ...(target.targetRef.documentVersionId ? { documentVersionId: target.targetRef.documentVersionId } : {}),
+            ...(target.targetRef.documentId ? { documentVersion: { documentId: target.targetRef.documentId } } : {}),
+          },
+          include: { documentVersion: { include: { document: true } } },
+          orderBy: [{ parseRevision: "desc" }, { createdAt: "desc" }],
+        });
+        const section = sections.find((candidate: any) => candidate.parseRevision === candidate.documentVersion.parseRevision);
+        if (!section) return { valid: false, reason: "missing_or_deleted" };
+        if (input.isClientContext && section.documentVersion.document.visibility !== "shared_with_client") {
+          return { valid: false, reason: "client_forbidden" };
+        }
+        if (this.hasCitation(input, "document_section", section.id)) return { valid: true };
+        const citedChunkIds = input.citations
+          .filter((citation) => citation.type === "document_chunk")
+          .map((citation) => citation.refId);
+        if (citedChunkIds.length === 0) return { valid: false, reason: "not_backed_by_citation" };
+        const chunk = await this.prisma.documentChunk.findFirst({
+          where: { id: { in: citedChunkIds }, projectId: input.projectId, sectionId: section.id },
+        });
+        return chunk ? { valid: true } : { valid: false, reason: "not_backed_by_citation" };
+      }
+      case "message": {
+        if (!this.hasCitation(input, "message", target.targetRef.messageId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const message = await this.prisma.communicationMessage.findFirst({
+          where: { id: target.targetRef.messageId, projectId: input.projectId, isDeletedByProvider: false },
+        });
+        return message ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "thread": {
+        const messageCitationIds = input.citations
+          .filter((citation) => citation.type === "message")
+          .map((citation) => citation.refId);
+        if (messageCitationIds.length === 0) return { valid: false, reason: "not_backed_by_citation" };
+        const thread = await this.prisma.communicationThread.findFirst({
+          where: { id: target.targetRef.threadId, projectId: input.projectId },
+        });
+        if (!thread) return { valid: false, reason: "missing_or_deleted" };
+        const message = await this.prisma.communicationMessage.findFirst({
+          where: {
+            id: { in: messageCitationIds },
+            threadId: thread.id,
+            projectId: input.projectId,
+            isDeletedByProvider: false,
+          },
+        });
+        return message ? { valid: true } : { valid: false, reason: "not_backed_by_citation" };
+      }
+      case "brain_node": {
+        if (!this.hasCitation(input, "brain_node", target.targetRef.nodeId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const node = await this.prisma.brainNode.findFirst({ where: { id: target.targetRef.nodeId, projectId: input.projectId } });
+        return node ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "change_proposal": {
+        if (!this.hasCitation(input, "change_proposal", target.targetRef.proposalId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const proposal = await this.prisma.specChangeProposal.findFirst({
+          where: { id: target.targetRef.proposalId, projectId: input.projectId },
+        });
+        return proposal ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "decision_record": {
+        if (!this.hasCitation(input, "decision_record", target.targetRef.decisionId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const decision = await this.prisma.decisionRecord.findFirst({
+          where: { id: target.targetRef.decisionId, projectId: input.projectId },
+        });
+        return decision ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "dashboard_filter": {
+        if (!DASHBOARD_FILTERS.has(target.targetRef.filter)) {
+          return { valid: false, reason: "invalid_dashboard_filter" };
+        }
+        return this.hasCitation(input, "dashboard_snapshot")
+          ? { valid: true }
+          : { valid: false, reason: "not_backed_by_citation" };
+      }
+    }
+  }
+}

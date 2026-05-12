@@ -1,5 +1,9 @@
 # Communication Connectors Runbook
 
+## Part 3 Accepted Communication Update Proof
+
+After a communication-derived proposal is accepted, verify the `apply_accepted_change` job creates a new accepted Product Brain version, triggers LiveDoc regeneration, refreshes dashboard freshness/review pressure, and invalidates Socrates suggestions. Provider-deleted messages remain soft-deleted evidence and must not be returned as Socrates citations or message open targets.
+
 ## Backend launch-loop smoke and manual import
 
 Manual import is the Day 6 pilot fallback used by `npm run smoke:backend:http`.

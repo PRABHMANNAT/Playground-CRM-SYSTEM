@@ -1,5 +1,9 @@
 # Orchestra Production Sprint Plan
 
+## AI Layer Part 3: Structured Socrates Evidence Validation
+
+Part 3 is implemented as the structured answer and validation layer on top of Part 2 retrieval. Socrates answer payloads now validate against the required JSON contract, repair malformed model output once, degrade safely when repair fails, evaluate low retrieval confidence before answer synthesis, and persist the validated answer payload with backend-validated citations/open targets only. Live Doc provenance DTOs expose accepted, decision, superseded, pending-review, and conflict marker classes with client-safe stripping.
+
 ## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
 
 Part 2 is complete for backend runtime scope: Product Brain remains the semantic spine, retrieval is plan-guided, hybrid retrieval runs independent dense/vector, lexical, graph, and linked-evidence branches, deterministic rerank remains the default, optional provider reranking is gated by env, final evidence is compressed into token-budgeted cards, and prompt construction uses a stable static prefix before variable context/evidence/query.

@@ -768,13 +768,13 @@ model SocratesSession {
 
 ```prisma
 model SocratesMessage {
-  id           String   @id @default(cuid())
-  sessionId    String
-  projectId    String
-  role         String   // "user" | "assistant"
-  contentMd    String   @db.Text
-  answerPayload Json?   // full AnswerSchema (citations, open_targets, suggested_prompts)
-  createdAt    DateTime @default(now())
+  id                String   @id @default(uuid())
+  sessionId         String
+  role              String   // "user" | "assistant"
+  content           String   @db.Text
+  answerPayloadJson Json?    // strict AnswerSchema persisted after validation
+  responseStatus    String?  // "streaming" | "completed" | "failed"
+  createdAt         DateTime @default(now())
 
   session   SocratesSession    @relation(fields: [sessionId], references: [id])
   citations SocratesCitation[]
@@ -1697,8 +1697,9 @@ const AnswerSchema = z.object({
   citations: z.array(citationSchema),
   open_targets: z.array(openTargetRefSchema),
   suggested_prompts: z.array(z.string()),
-  confidence: z.number().min(0).max(1).optional()
-});
+  confidence: z.enum(["high", "medium", "low"]),
+  limitations: z.array(z.string())
+}).strict();
 ```
 
 ### CommunicationInsightOutput (AI classifier output)

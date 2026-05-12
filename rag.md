@@ -6,6 +6,12 @@ Socrates now uses Product Brain as the semantic routing spine. The implemented p
 
 Current-truth questions prefer accepted Product Brain, accepted changes, accepted decisions, and Brain Graph before source chunks. Provenance questions prefer original document/message evidence before Product Brain summaries. Dashboard questions prefer dashboard snapshots. Client-view plans forbid internal messages, proposal/change internals, decision metadata, connector metadata, provider refs, and unsafe targets.
 
+## Part 3 Structured Answer Validation
+
+Socrates now treats the compressed evidence pack as the only citation boundary. Model output must match the strict answer schema (`answer_md`, arrays for `citations`, `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`) before persistence. Citations and open targets are then backend-validated against final evidence cards, project ownership, role visibility, stale/deleted state, and client-safe rules.
+
+If the schema repair loop fails, Socrates persists a deterministic degraded answer with low confidence and backend-selected evidence only. If retrieval confidence is low before generation, Socrates bypasses answer invention and returns: `I could not find enough project evidence to answer this confidently.`
+
 ## Brain-Centric CHR-RAG Retrieval And Compression
 
 Part 2 is implemented. Socrates now keeps the Product Brain as the semantic spine, then adds:

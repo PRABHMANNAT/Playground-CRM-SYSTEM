@@ -178,8 +178,14 @@ Socrates eval reports include token/budget telemetry from the same service path 
 - `budget_truncated`
 - `dropped_citation_count`
 - `dropped_open_target_count`
+- `retrieval_confidence`
+- `retrieval_low_evidence_bypass`
+- answer-level enum `confidence`
+- `limitations`
 
 The Markdown report summarizes how many cases were budget-truncated and how many citations/open-targets were dropped by backend validation. This is a release-signal for token sustainability and citation/open-target safety, not a frontend API change.
+
+Part 3 eval scoring also checks that every Socrates response satisfies the strict structured answer schema: non-empty `answer_md`, arrays for citations/open-targets/suggested prompts/limitations, and `confidence` in `high | medium | low`.
 
 ## Bugs this harness already caught
 

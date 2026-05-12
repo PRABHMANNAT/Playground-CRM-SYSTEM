@@ -345,6 +345,24 @@ For live-doc citations:
 2. Navigate to `/projects/:projectId/live-doc?sectionKey=...`
 3. Call:
    - `GET /v1/projects/:projectId/live-doc/current`
+
+## Part 3 Socrates Answer Contract
+
+Socrates SSE `done` payloads now always include:
+
+```ts
+{
+  assistantMessageId: string;
+  answer_md: string;
+  citations: Citation[];
+  open_targets: OpenTarget[];
+  suggested_prompts: string[];
+  confidence: "high" | "medium" | "low";
+  limitations: string[];
+}
+```
+
+Frontend code should treat citations and open targets as already backend-safety-validated. Do not synthesize navigation targets from raw ids. In client-safe surfaces, message/thread/proposal/provider/internal decision targets are intentionally absent.
 4. Focus the matching `sections[].id`
 5. If the user opens history or provenance drawers:
    - `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`

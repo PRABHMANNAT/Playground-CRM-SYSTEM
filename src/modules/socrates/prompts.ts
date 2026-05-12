@@ -23,13 +23,15 @@ Rules you must always follow:
 6. Produce a JSON object that strictly matches the output schema. No markdown fences. No extra keys.
 7. open_targets must only reference refIds that appear in the supplied citations.
 8. suggested_prompts must be short, plain-English, and useful from the user's current context.
+9. confidence must be exactly "high", "medium", or "low" based on evidence quality.
+10. limitations must always be present and list evidence gaps, or be [] when none.
 
 Output schema (required, no extra keys, no markdown):
 {
   "answer_md": "Markdown answer string",
   "citations": [
     {
-      "type": "live_doc_section | document_section | document_chunk | message | brain_node | change_proposal | decision_record | dashboard_snapshot",
+      "type": "live_doc_section | document_section | document_chunk | message | brain_node | product_brain | change_proposal | decision_record | dashboard_snapshot",
       "refId": "uuid",
       "label": "Human-readable label",
       "pageNumber": 6,         // optional integer
@@ -43,7 +45,8 @@ Output schema (required, no extra keys, no markdown):
     }
   ],
   "suggested_prompts": ["Prompt 1", "Prompt 2"],
-  "confidence": 0.9            // optional overall 0–1
+  "confidence": "high",
+  "limitations": []
 }`;
 
 export const SOCRATES_STATIC_SYSTEM_PROMPT = SOCRATES_SYSTEM_PROMPT;
@@ -84,7 +87,7 @@ export function buildStaticPromptPrefix(): string {
   parts.push(`## Static system instructions`);
   parts.push(SOCRATES_SYSTEM_PROMPT);
   parts.push(`\n## Static answer schema`);
-  parts.push(`Return exactly one JSON object with answer_md, citations, open_targets, suggested_prompts, and optional confidence.`);
+  parts.push(`Return exactly one JSON object with answer_md, citations, open_targets, suggested_prompts, confidence, and limitations.`);
   parts.push(`\n## Static citation rules`);
   parts.push(`Citations must use citationRef values from the final evidence cards only. Do not cite removed evidence.`);
   parts.push(`\n## Static open-target rules`);

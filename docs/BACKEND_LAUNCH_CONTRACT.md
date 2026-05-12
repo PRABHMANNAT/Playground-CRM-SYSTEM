@@ -1,5 +1,9 @@
 # Backend Launch Contract
 
+## Part 3 Socrates Structured Evidence Gate
+
+Launch smoke now treats Socrates `done` SSE payloads as valid only when they include strict structured answer fields: `answer_md`, `citations`, `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`. Citations/open targets must be backend-validated and client-safe before persistence. Environment-owned HTTP smoke remains required to prove the live API/DB/worker path.
+
 Day 1 baseline, module ownership, side-effect, job, and handoff contract for the Orchestra backend production sprint.
 
 This document treats actual code as implementation truth and product docs as contract truth. It is the working handoff for Days 2-7 of backend hardening.

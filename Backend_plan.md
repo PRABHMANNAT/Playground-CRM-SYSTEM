@@ -1,10 +1,16 @@
 # Orchestra Backend Plan
 
+## AI Layer Part 3: Structured Socrates Evidence Validation
+
+Part 3 adds the production answer contract and validation layer. Socrates now persists a validated `answerPayloadJson` for completed assistant messages, uses enum answer confidence with required limitations, repairs malformed structured output once, falls back to deterministic low-confidence answers when validation fails or evidence is weak, and validates citations/open targets against the final evidence pack plus project/role/client visibility before persistence.
+
+Live Doc and provenance DTOs now distinguish accepted changes, accepted decisions, superseded changes, pending-review internal markers, and conflict internal markers. Client-safe projections strip internal messages, provider refs, proposal ids, and internal-only markers.
+
 ## AI Layer Part 2: Brain-Centric CHR-RAG Retrieval And Compression
 
 Part 2 is implemented as an internal Socrates pipeline upgrade. It adds contextual retrieval helpers, independent dense/vector and lexical retrieval branches, graph/link candidate telemetry, deterministic component-score reranking, optional Cohere/LLM rerank provider wrappers, evidence-card compression, intent-aware token budgets, cache-friendly prompt layout, hard-query detection, and eval/debug telemetry.
 
-No public Socrates API, SSE event, citation type, open-target type, or Prisma migration changed.
+No public Socrates route path, SSE event name, citation type, or open-target type changed.
 
 ## AI Layer Part 1: Brain-Centric Retrieval Foundation
 

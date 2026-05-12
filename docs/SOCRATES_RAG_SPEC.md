@@ -460,16 +460,24 @@ Every assistant response must validate before persistence.
     "Show me all accepted changes affecting reporting",
     "Summarize the current reporting flow for engineering"
   ],
-  "confidence": 0.89
+  "confidence": "high",
+  "limitations": []
 }
 ```
 
 ## 10.2 Schema rules
 - `answer_md` is required
-- `citations[]` required for all non-trivial answers
-- `open_targets[]` optional but strongly preferred when citations can be opened directly
-- `suggested_prompts[]` optional
-- `confidence` optional but recommended
+- `citations[]`, `open_targets[]`, `suggested_prompts[]`, and `limitations[]` are always arrays
+- `confidence` is required and must be `high | medium | low`
+- Unknown answer fields are rejected before persistence
+- Malformed model output gets one repair attempt; if repair fails, Socrates persists a deterministic low-confidence degraded answer with backend-selected evidence only
+- Low-evidence retrieval bypasses model invention and returns an insufficiency answer with closest validated evidence
+
+## 10.2.1 Backend validation
+- Citations must come from final evidence cards or validated linked evidence; broad DB existence alone is insufficient.
+- Open targets must resolve to real project-owned, requester-visible objects and be backed by validated citations.
+- Deleted provider messages, stale parse revisions, unaccepted proposals as current truth, and client-unsafe refs are dropped.
+- Client-safe mode blocks raw messages, threads, internal proposals, provider refs, connector metadata, internal decisions, and internal LiveDoc data.
 
 ## 10.3 Citation types
 Allowed citation types:

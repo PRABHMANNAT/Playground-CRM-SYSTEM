@@ -1163,6 +1163,7 @@ model SocratesMessage {
   sessionId      String                  @map("session_id") @db.Uuid
   role           SocratesMessageRole
   content        String
+  answerPayloadJson Json?                   @map("answer_payload_json")
   responseStatus SocratesResponseStatus? @map("response_status")
   createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   session        SocratesSession         @relation(fields: [sessionId], references: [id])

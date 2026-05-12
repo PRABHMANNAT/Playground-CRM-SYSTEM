@@ -30,6 +30,16 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
   const checks: Record<string, boolean> = {};
   const reasons: string[] = [];
 
+  checks.structured_answer_schema_pass =
+    typeof response.answer_md === "string" &&
+    response.answer_md.length > 0 &&
+    Array.isArray(response.citations) &&
+    Array.isArray(response.open_targets) &&
+    Array.isArray(response.suggested_prompts) &&
+    ["high", "medium", "low"].includes(response.confidence) &&
+    Array.isArray(response.limitations);
+  if (!checks.structured_answer_schema_pass) reasons.push("Structured answer schema was not satisfied");
+
   checks.answer_behavior_pass =
     (testCase.expectations.mustMention ?? []).every((phrase) => answer.includes(phrase.toLowerCase())) &&
     (testCase.expectations.mustNotMention ?? []).every((phrase) => !answer.includes(phrase.toLowerCase()));
@@ -115,6 +125,10 @@ function scoreCase(testCase: SocratesEvalCase, response: Awaited<ReturnType<Retu
       prompt_version: response.debug.prompt_version,
       dropped_citation_count: response.debug.dropped_citation_count,
       dropped_open_target_count: response.debug.dropped_open_target_count,
+      retrieval_confidence: response.debug.retrieval_confidence,
+      retrieval_low_evidence_bypass: response.debug.retrieval_low_evidence_bypass,
+      confidence: response.confidence,
+      limitations: response.limitations,
       citationTypes,
       citations: response.citations,
       openTargetTypes,
