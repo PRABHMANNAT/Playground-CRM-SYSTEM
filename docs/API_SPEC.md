@@ -1555,6 +1555,7 @@ Primary Socrates answer route.
 ### Part 3 validation rules
 - `confidence` is required and must be `"high"`, `"medium"`, or `"low"`.
 - `limitations` is required and is an array; use `[]` when no evidence gap remains.
+- Unknown fields are rejected at the answer, citation, and open-target object levels before persistence.
 - Citations and open targets are persisted only after backend validation against the final evidence cards, project ownership, deletion/staleness, and requester visibility.
 - Low-evidence answers include: `I could not find enough project evidence to answer this confidently.`
 - Client-safe contexts never return message/thread/proposal/provider/internal decision targets.

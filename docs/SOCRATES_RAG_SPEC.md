@@ -469,7 +469,7 @@ Every assistant response must validate before persistence.
 - `answer_md` is required
 - `citations[]`, `open_targets[]`, `suggested_prompts[]`, and `limitations[]` are always arrays
 - `confidence` is required and must be `high | medium | low`
-- Unknown answer fields are rejected before persistence
+- Unknown answer, citation, and open-target object fields are rejected before persistence
 - Malformed model output gets one repair attempt; if repair fails, Socrates persists a deterministic low-confidence degraded answer with backend-selected evidence only
 - Low-evidence retrieval bypasses model invention and returns an insufficiency answer with closest validated evidence
 

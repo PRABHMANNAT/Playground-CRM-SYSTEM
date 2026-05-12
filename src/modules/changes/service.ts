@@ -279,6 +279,15 @@ export class ChangeProposalService {
     });
 
     if (proposal.status === "accepted") {
+      if (!proposal.acceptedBrainVersionId) {
+        await this.enqueueAcceptedChangeApplication(projectId, proposalId);
+        await enqueueProjectDashboardRefreshByProjectId(
+          this.prisma,
+          this.jobs,
+          projectId,
+          "change_proposal_accepted_retry"
+        );
+      }
       return this.get(projectId, proposalId, actorUserId);
     }
 
@@ -381,6 +390,24 @@ export class ChangeProposalService {
       }
     });
 
+    await this.enqueueAcceptedChangeApplication(projectId, proposalId);
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "change_proposal_accepted",
+      entityType: "spec_change_proposal",
+      entityId: proposalId,
+      payload: {}
+    });
+
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "change_proposal_accepted");
+
+    return this.get(projectId, proposalId, actorUserId);
+  }
+
+  private async enqueueAcceptedChangeApplication(projectId: string, proposalId: string) {
     const jobKey = jobKeys.applyAcceptedChange(proposalId);
     await this.prisma.jobRun.upsert({
       where: {
@@ -405,20 +432,6 @@ export class ChangeProposalService {
     });
 
     await this.jobs.enqueue(JobNames.applyAcceptedChange, { projectId, proposalId }, jobKey);
-
-    await this.auditService.record({
-      orgId: project.orgId,
-      projectId,
-      actorUserId,
-      eventType: "change_proposal_accepted",
-      entityType: "spec_change_proposal",
-      entityId: proposalId,
-      payload: {}
-    });
-
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "change_proposal_accepted");
-
-    return this.get(projectId, proposalId, actorUserId);
   }
 
   async reject(projectId: string, proposalId: string, actorUserId: string) {

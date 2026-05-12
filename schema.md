@@ -1963,61 +1963,36 @@ interface SessionContext {
 
 ```typescript
 const citationSchema = z.object({
-  type: z.enum(["document_chunk", "brain_node", "document_section", "communication_message"]),
-  refId: z.string(),          // ID of the referenced entity
-  label: z.string(),          // Human-readable label for display
+  type: z.enum([
+    "live_doc_section",
+    "document_section",
+    "document_chunk",
+    "message",
+    "brain_node",
+    "product_brain",
+    "change_proposal",
+    "decision_record",
+    "dashboard_snapshot"
+  ]),
+  refId: z.string().min(1).max(200),
+  label: z.string(),
   pageNumber: z.number().int().positive().optional(),
-  confidence: z.number().min(0).max(1).optional(),
-  anchorId: z.string().optional()  // For document_section type
-});
+  confidence: z.number().min(0).max(1).optional()
+}).strict();
 ```
 
-### openTargetRefSchema (Zod — discriminated union)
+### openTargetRefSchema (Zod — strict union)
 
 ```typescript
-const openTargetRefSchema = z.discriminatedUnion("targetType", [
-  z.object({
-    targetType: z.literal("document_section"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("brain_node"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("spec_change_proposal"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("communication_thread"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("communication_message"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("document_version"),
-    refId: z.string(),
-    label: z.string(),
-    description: z.string().optional()
-  }),
-  z.object({
-    targetType: z.literal("external_url"),
-    refId: z.string(),          // The URL itself
-    label: z.string(),
-    description: z.string().optional()
-  })
+const openTargetRefSchema = z.union([
+  z.object({ targetType: z.literal("live_doc_section"), targetRef: z.object({ sectionKey: z.string().min(1).max(200) }).strict() }).strict(),
+  z.object({ targetType: z.literal("document_section"), targetRef: z.object({ documentId: z.string().uuid().optional(), documentVersionId: z.string().uuid().optional(), anchorId: z.string(), pageNumber: z.number().int().positive().optional() }).strict() }).strict(),
+  z.object({ targetType: z.literal("message"), targetRef: z.object({ messageId: z.string().uuid(), threadId: z.string().uuid().optional() }).strict() }).strict(),
+  z.object({ targetType: z.literal("thread"), targetRef: z.object({ threadId: z.string().uuid() }).strict() }).strict(),
+  z.object({ targetType: z.literal("brain_node"), targetRef: z.object({ nodeId: z.string().uuid(), artifactVersionId: z.string().uuid().optional() }).strict() }).strict(),
+  z.object({ targetType: z.literal("change_proposal"), targetRef: z.object({ proposalId: z.string().uuid() }).strict() }).strict(),
+  z.object({ targetType: z.literal("decision_record"), targetRef: z.object({ decisionId: z.string().uuid() }).strict() }).strict(),
+  z.object({ targetType: z.literal("dashboard_filter"), targetRef: z.object({ filter: z.string(), value: z.string().optional() }).strict() }).strict()
 ]);
 ```
 

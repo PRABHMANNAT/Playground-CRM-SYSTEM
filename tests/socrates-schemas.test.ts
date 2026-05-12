@@ -149,6 +149,40 @@ describe("answerSchema", () => {
     expect(() => answerSchema.parse({ ...validAnswer, unexpected: true })).toThrow();
   });
 
+  it("rejects unknown citation fields", () => {
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        citations: [
+          {
+            type: "product_brain",
+            refId: "22222222-2222-2222-2222-222222222222",
+            label: "Product Brain v3",
+            providerPermalink: "https://provider.example/internal"
+          }
+        ]
+      })
+    ).toThrow();
+  });
+
+  it("rejects unknown open target fields", () => {
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        open_targets: [
+          {
+            targetType: "document_section",
+            targetRef: {
+              anchorId: "feature_overview",
+              documentVersionId: "33333333-3333-3333-3333-333333333333",
+              internalRoute: "/v1/projects/internal/messages/msg-1"
+            }
+          }
+        ]
+      })
+    ).toThrow();
+  });
+
   it("rejects more than 5 suggested prompts", () => {
     expect(() =>
       answerSchema.parse({

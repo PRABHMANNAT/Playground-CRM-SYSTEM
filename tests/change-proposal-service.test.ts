@@ -213,6 +213,57 @@ describe("ChangeProposalService", () => {
     expect(brainService.generateProductBrain).not.toHaveBeenCalled();
   });
 
+  it("re-enqueues accepted-change application when retrying an accepted proposal without a brain version", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      specChangeProposal: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "proposal-retry",
+          projectId: "project-1",
+          proposalType: "requirement_change",
+          status: "accepted",
+          acceptedBrainVersionId: null,
+          sourceMessageCount: 1,
+          externalEvidenceRefsJson: [],
+          decisionRecordId: null,
+          links: [
+            { linkType: "document_section", linkRefId: "sec-1" },
+            { linkType: "brain_node", linkRefId: "node-1" },
+            { linkType: "message", linkRefId: "msg-1" }
+          ]
+        })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new ChangeProposalService(
+      prisma,
+      { enqueue } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      {} as any,
+      { record: vi.fn() } as any
+    );
+
+    await service.accept("project-1", "proposal-retry", "manager-1");
+
+    expect(prisma.jobRun.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { idempotencyKey: "apply-change:proposal-retry" }
+      })
+    );
+    expect(enqueue).toHaveBeenCalledWith(
+      "apply_accepted_change",
+      { projectId: "project-1", proposalId: "proposal-retry" },
+      "apply-change:proposal-retry"
+    );
+  });
+
   it("accepts an existing open decision candidate instead of creating a second decision record", async () => {
     const enqueue = vi.fn().mockResolvedValue(undefined);
     const tx = {

@@ -66,7 +66,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Evidence packing | `src/modules/socrates/evidence.ts` builds a compact final evidence pack, preserves selected-object evidence first, caps history, trims excerpts, enforces source diversity, and drops lower-ranked evidence when the context budget is exceeded. |
 | Prompt path | `SocratesService.streamAnswer` and `answerForEval` use Socrates-specific retrieval/rerank/history/output/citation budgets instead of hardcoded constants or generic retrieval limits. |
 | Citation/open-target safety | Persisted citations are capped after backend validation against the final evidence set. Open-targets are validated against accepted citations and project/client safety before persistence or eval response. |
-| Telemetry | Streaming answers emit audit payload fields for intent, page context, raw/reranked/final evidence counts, citation/open-target counts, dropped citation/open-target counts, estimated tokens, latencies, truncation reason, and model. No migration was added. |
+| Telemetry | Streaming answers emit audit payload fields for intent, page context, raw/reranked/final evidence counts, citation/open-target counts, dropped citation/open-target counts, estimated tokens, latencies, truncation reason, and model. Part 3 added the nullable `socrates_messages.answer_payload_json` migration for validated structured answer persistence. |
 | Evals | Socrates eval JSON and Markdown reports now expose token/budget telemetry. Unit tests cover context-budget truncation, selected-object preservation, and defensive token estimation. |
 
 ## Module Ownership Contracts

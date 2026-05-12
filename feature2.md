@@ -702,7 +702,7 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 - `content` (stream message) min 1 char, max 8000 chars
 
 ### AI output validation
-- `answerSchema` (Zod) validates the full Claude response before any persistence and rejects unknown fields.
+- `answerSchema` (Zod) validates the full Claude response before any persistence and rejects unknown answer, citation, and open-target object fields.
 - `answer_md` must be non-empty.
 - `citations[]`, `open_targets[]`, `suggested_prompts[]`, and `limitations[]` are required arrays.
 - Answer-level `confidence` is required as `high | medium | low`; citation-level confidence remains numeric 0–1.

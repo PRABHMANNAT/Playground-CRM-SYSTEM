@@ -175,6 +175,67 @@ describe("CitationValidationService", () => {
     expect(result.valid).toHaveLength(0);
     expect(result.dropped[0]?.reason).toBe("client_forbidden");
   });
+
+  it("drops stale document chunks after parse revision changes", async () => {
+    const prisma = prismaMock();
+    prisma.documentChunk.findFirst.mockResolvedValue({
+      id: chunkId,
+      projectId,
+      sectionId,
+      parseRevision: 1,
+      documentVersion: {
+        parseRevision: 2,
+        document: { visibility: "shared_with_client" },
+      },
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "document_chunk", refId: chunkId, label: "Old chunk" }],
+      evidenceCards: [
+        card({
+          sourceType: "document_chunk",
+          citationRef: { type: "document_chunk", id: chunkId, label: "Old chunk" },
+          trace: { documentChunkId: chunkId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "original_source",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
+  });
+
+  it("allows accepted proposal citations for current truth", async () => {
+    const prisma = prismaMock();
+    prisma.specChangeProposal.findFirst.mockResolvedValue({
+      id: proposalId,
+      projectId,
+      status: "accepted",
+      title: "Accepted change",
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "change_proposal", refId: proposalId, label: "Model label" }],
+      evidenceCards: [
+        card({
+          sourceType: "accepted_change",
+          title: "Backend accepted change",
+          citationRef: { type: "change_proposal", id: proposalId, label: "Backend accepted change" },
+          trace: { changeProposalId: proposalId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "current_truth",
+    });
+
+    expect(result.valid).toHaveLength(1);
+    expect(result.valid[0]?.label).toBe("Backend accepted change");
+  });
 });
 
 describe("OpenTargetValidationService", () => {
@@ -223,5 +284,20 @@ describe("OpenTargetValidationService", () => {
     expect(result.dropped.map((item) => item.reason)).toEqual(
       expect.arrayContaining(["client_forbidden", "invalid_dashboard_filter"])
     );
+  });
+
+  it("drops live doc targets that are not backed by a validated live doc citation", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      targets: [{ targetType: "live_doc_section", targetRef: { sectionKey: "overview" } }],
+      citations: [],
+      evidenceCards: [],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("not_backed_by_citation");
   });
 });
