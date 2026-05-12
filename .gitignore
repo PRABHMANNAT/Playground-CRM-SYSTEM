@@ -3,7 +3,7 @@ dist/
 .env
 .env.local
 .env.*.local
-storage/
+/storage/
 .vault/
 .DS_Store
 Thumbs.db
