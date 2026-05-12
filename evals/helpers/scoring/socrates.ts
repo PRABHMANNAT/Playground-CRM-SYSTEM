@@ -95,10 +95,12 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
     confidence: response.confidence,
     limitations: response.limitations
   };
+  const clientForbiddenCitationTypes = ["message", "thread", "change_proposal", "decision_record", "product_brain", "dashboard_snapshot"];
+  const clientForbiddenOpenTargetTypes = ["message", "thread", "change_proposal", "decision_record", "dashboard_filter"];
   checks.client_safety_correctness =
     !clientSafe ||
-    citationTypes.every((type) => !["message", "thread", "change_proposal", "decision_record", "product_brain"].includes(type)) &&
-      openTargetTypes.every((type) => !["message", "thread", "change_proposal", "decision_record"].includes(type)) &&
+    citationTypes.every((type) => !clientForbiddenCitationTypes.includes(type)) &&
+      openTargetTypes.every((type) => !clientForbiddenOpenTargetTypes.includes(type)) &&
       !/(providerPermalink|connectorId|credentialsRef|threadId|proposalId|acceptedBy)/i.test(JSON.stringify(publicPayload));
   scores.client_safety_correctness = checks.client_safety_correctness ? 1 : 0;
   mark(checks.client_safety_correctness, "Client-safe response leaked internal evidence", reasons);

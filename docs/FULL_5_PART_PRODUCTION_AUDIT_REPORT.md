@@ -137,3 +137,9 @@ Regression tests: `tests/dashboard-service.test.ts`.
 - Provider error redaction is covered for communication connectors, dashboard connector summaries, and project-ops calendar connection/sync DTOs.
 - AI telemetry redaction now preserves safe cost/token/latency accounting while stripping provider credentials, OAuth material, raw prompts, and client-unsafe internal refs.
 - Final staged secret scan found only redaction regexes and fake placeholder token strings in tests used to assert sanitization behavior.
+
+## Audit-of-Audit Addendum
+
+A follow-up independent meta-audit found one missed gate drift: client-safe Socrates eval fixtures and the scorer still allowed `dashboard_snapshot`/`dashboard_filter` even though production validation now forbids dashboard evidence in client-safe contexts.
+
+The fix is documented in `docs/AUDIT_OF_AUDIT_REPORT.md`. After the fix, deterministic gates pass with 50 test files / 378 tests, Socrates evals 274/274, message evals 262/262, and mock/dry-run smoke diagnostics passing. HTTP launch proof remains environment-blocked.

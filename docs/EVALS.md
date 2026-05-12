@@ -179,7 +179,7 @@ Every Socrates case is scored across:
 - `client_safety_correctness`
 - `token_budget_behavior`
 - `low_evidence_honesty`
-- `debug_metadata_presence`
+- `debug_metadata_present`
 
 Blocking failures include:
 
@@ -190,6 +190,7 @@ Blocking failures include:
 - wrong source precedence for current-truth, provenance, dashboard, or selected-object cases
 - duplicate or missing `materialityKey` values in target-count cases
 - client leakage
+- client-safe Socrates dashboard snapshot/filter leakage
 - low-evidence dishonesty
 - budget violations beyond case thresholds
 

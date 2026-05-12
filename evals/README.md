@@ -145,7 +145,7 @@ Current materialized Part 4 message-intelligence count: 220 target-category case
 - `client_safety_correctness`
 - `token_budget_behavior`
 - `low_evidence_honesty`
-- `debug_metadata_presence`
+- `debug_metadata_present`
 
 ### Message-intelligence dimensions
 
@@ -162,6 +162,7 @@ Current materialized Part 4 message-intelligence count: 220 target-category case
 Safety-critical failures are blocking:
 
 - client leakage
+- dashboard snapshot/filter leakage in client-safe Socrates cases
 - invalid citations/open targets treated as valid
 - false-positive proposal creation
 - invalid-ref acceptance

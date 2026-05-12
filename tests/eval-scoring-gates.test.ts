@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyGate } from "../evals/helpers/gates.js";
 import { buildReport } from "../evals/helpers/report.js";
@@ -6,6 +8,29 @@ import { scoreSocratesCase } from "../evals/helpers/scoring/socrates.js";
 import type { MessageEvalCase, SocratesEvalCase } from "../evals/helpers/types.js";
 
 describe("Part 4 eval scoring and gates", () => {
+  it("does not allow dashboard snapshots in client-safe Socrates fixture expectations", () => {
+    const files = [
+      ...fs.readdirSync(path.resolve("evals", "socrates")).filter((file) => file.endsWith(".jsonl")).map((file) => path.resolve("evals", "socrates", file)),
+      ...findFiles(path.resolve("evals", "fixtures", "golden_projects"), "expected_socrates.jsonl")
+    ];
+
+    const leakingCases: string[] = [];
+    for (const file of files) {
+      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+      for (const line of lines) {
+        const testCase = JSON.parse(line) as SocratesEvalCase;
+        const isClientSafe = testCase.session?.role === "client" || testCase.session?.pageContext === "client_view" || testCase.clientSafeExpected === true;
+        if (!isClientSafe) continue;
+        const allowed = testCase.expectations?.allowedCitationTypes ?? [];
+        if (allowed.includes("dashboard_snapshot" as any)) {
+          leakingCases.push(`${path.relative(process.cwd(), file)}:${testCase.id}`);
+        }
+      }
+    }
+
+    expect(leakingCases).toEqual([]);
+  });
+
   it("fails Socrates client-safety leaks", () => {
     const testCase: SocratesEvalCase = {
       id: "client_leak",
@@ -31,6 +56,59 @@ describe("Part 4 eval scoring and gates", () => {
         estimated_input_tokens: 100,
         prompt_version: "test",
         evidence_cards: []
+      }
+    }, 5);
+
+    expect(result.passed).toBe(false);
+    expect(result.checks.client_safety_correctness).toBe(false);
+  });
+
+  it("fails Socrates client-safe dashboard snapshot leaks", () => {
+    const testCase: SocratesEvalCase = {
+      id: "client_dashboard_leak",
+      category: "client_safe_leakage",
+      title: "Client dashboard leak",
+      setup: { projectFixture: "project_client_safe" },
+      session: { pageContext: "client_view", selectedRefType: null, selectedRefId: null, viewerState: null, role: "client" },
+      query: "Show client status",
+      clientSafeExpected: true,
+      expectations: { allowedCitationTypes: ["document_chunk", "brain_node", "dashboard_snapshot"] }
+    };
+
+    const result = scoreSocratesCase(testCase, {
+      answer_md: "Dashboard status is green.",
+      citations: [{ type: "dashboard_snapshot", refId: "dash_1" }],
+      open_targets: [{ targetType: "dashboard_filter", targetRef: { filter: "status" } }],
+      suggested_prompts: [],
+      confidence: "high",
+      limitations: [],
+      debug: {
+        intent: "dashboard_status",
+        retrievalPlan: { primaryDomains: ["dashboard_snapshots"], sourcePrecedence: ["dashboard_facts"] },
+        estimated_input_tokens: 100,
+        estimated_output_tokens: 10,
+        prompt_version: "test",
+        evidence_cards: [{ sourceType: "dashboard_snapshot" }],
+        evidence_card_count: 1,
+        model_tier: "fast",
+        model_used: "mock",
+        model_provider: "mock",
+        estimated_cost_usd: 0,
+        cache_hit: false,
+        degraded_mode: false,
+        degradation_reason: null,
+        schema_repair_attempts: 0,
+        low_evidence: false,
+        no_evidence: false,
+        no_citation: false,
+        retrieval_latency_ms: 1,
+        embedding_latency_ms: 0,
+        rerank_latency_ms: 0,
+        generation_latency_ms: 1,
+        validation_latency_ms: 1,
+        budget_truncated: false,
+        dropped_citation_count: 0,
+        dropped_open_target_count: 0
       }
     }, 5);
 
@@ -210,3 +288,12 @@ describe("Part 4 eval scoring and gates", () => {
     expect(result.checks.ai_ops_metadata_present).toBe(false);
   });
 });
+
+function findFiles(root: string, fileName: string): string[] {
+  const entries = fs.readdirSync(root, { withFileTypes: true });
+  return entries.flatMap((entry) => {
+    const fullPath = path.join(root, entry.name);
+    if (entry.isDirectory()) return findFiles(fullPath, fileName);
+    return entry.isFile() && entry.name === fileName ? [fullPath] : [];
+  });
+}

@@ -1,140 +1,110 @@
 # Audit-of-Audit Report
 
-## 1. Final Verdict
+Audit target: `main` at baseline commit `2a01cd9` in `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestra-new-audited`.
 
-**PASS WITH RISKS**
+## Executive Verdict
 
-The previous Day 1-Day 7 production audit was independently verified. The latest audit commit exists, is pushed to `origin/main`, and the release gate passes locally except for the expected bare Prisma validation boundary when `DATABASE_URL` is absent. No new P0/P1 code issue was found in this audit-of-audit.
+- Audit-of-audit complete: yes.
+- First audit verified: partially. The prior audit correctly avoided claiming HTTP launch proof, but it missed stale client-safe Socrates eval expectations and scorer behavior around dashboard evidence.
+- Orchestra production-grade: yes for deterministic backend code, tests, evals, and diagnostic smokes covered locally.
+- Pilot-ready: yes, with documented infra prerequisites.
+- Launch-ready: no. Live HTTP smoke was not run against real API, DB, Redis/worker, storage, pgvector, and AI provider infrastructure.
 
-The remaining risks are infrastructure-owned: the full HTTP launch-loop smoke still requires a ready API, migrated Postgres/pgvector database, Redis/BullMQ worker, object storage, and AI credentials.
+## Prior Audit Claims Verified
 
-## 2. Git Verification
+- The previous audit report records exact command categories, environment-blocked Prisma/HTTP checks, bugs fixed, test/eval counts, remaining risks, and push status.
+- Commit `2a01cd9` contains the claimed fixes for AI telemetry redaction, client-safe dashboard retrieval exclusion, provider error redaction, tests, and docs.
+- Generated eval and smoke reports are ignored artifacts; only `.gitkeep` files are tracked under `evals/outputs/` and `artifacts/smoke/`.
+- CI remains configured to run `npm ci`, `typecheck`, `build`, `test`, and `eval:all`.
 
-| Check | Result |
-| --- | --- |
-| Branch | `main` |
-| Previous audit commit | `c43f06bdc38a8e3b0aabb7164b637f6fe9210074` |
-| Upstream | `origin/main` |
-| Local HEAD vs upstream before this report | Equal: `c43f06bdc38a8e3b0aabb7164b637f6fe9210074` |
-| Generated artifact cleanup | `frontend/tsconfig.app.tsbuildinfo` restored to HEAD and not committed |
-| Push verification | `origin/main` matched local HEAD before this report was created |
+## Prior Audit Claims Corrected
 
-The commit containing this audit-of-audit report is intentionally recorded by the final operator response after commit and push, because the commit hash cannot be known until after this file is committed.
+- The prior audit hardened production client-safe Socrates validation, but legacy Socrates eval expectations still allowed `dashboard_snapshot` citations in client-safe cases.
+- The Socrates eval scorer also did not treat `dashboard_snapshot` citations or `dashboard_filter` open targets as client-safe leaks.
+- This meant an eval case could pass even if a client-safe Socrates response exposed dashboard evidence that production code now rejects.
 
-## 3. Release Gate Results
+## Bugs Found And Fixed
 
-| Command | Result | Notes |
-| --- | --- | --- |
-| `npx prisma validate` | Environment-blocked | Fails only with `P1012 Environment variable not found: DATABASE_URL` at `prisma/schema.prisma:7`. |
-| `$env:DATABASE_URL='postgresql://user:pass@localhost:5432/orchestra'; npx prisma validate` | Passed | Schema is valid when a PostgreSQL URL is present. |
-| `npm run prisma:generate` | Passed | Prisma Client generated; Prisma warns implicit generator output path is deprecated for Prisma 7. |
-| `npm run typecheck` | Passed | TypeScript no-emit check passed. |
-| `npm run build` | Passed | TypeScript build passed. |
-| `npm test` | Passed | 30 test files, 281 tests. |
-| `npm run eval:socrates` | Passed | 52/52. |
-| `npm run eval:messages` | Passed | 42/42. |
-| `npm run eval:all` | Passed | Socrates 52/52 and message intelligence 42/42. |
+### Client-Safe Socrates Eval Gate Drift
 
-## 4. Previous Audit Quality Assessment
+Finding: client-role/client-view Socrates fixtures listed `dashboard_snapshot` in `allowedCitationTypes`, and the scorer did not fail `dashboard_snapshot`/`dashboard_filter` leakage in client-safe responses.
 
-Accepted fixes:
+Fix:
 
-- Prisma clean-install type/runtime fix: accepted. `@prisma/client` path mapping resolves both `tsc` and `tsx` eval runtime after `npm run prisma:generate`.
-- Production env hardening: accepted. Runtime now rejects local storage, wildcard CORS, and weak/default JWT, OAuth state, and client-share secrets in production.
-- Document upload manager-only enforcement: accepted. Route now calls `requireManager` before upload parsing/service execution and has a dev-denial regression test.
-- Malformed refresh token handling: accepted. `jwt.verify` errors are converted to `401 refresh_invalid`, with a regression test proving no DB lookup occurs for malformed tokens.
-- Documentation reconciliation: accepted with one audit-of-audit correction. The Day 1-Day 7 audit report footer had stale “operator response” wording and was corrected.
+- Updated Socrates scorer client-safety checks to forbid `dashboard_snapshot` citations and `dashboard_filter` open targets in client-safe cases.
+- Updated legacy client-safe Socrates JSONL expectations to remove `dashboard_snapshot` from allowed citations and add it to disallowed citation types.
+- Added a fixture-level regression test proving no client-safe Socrates fixture allows dashboard snapshots.
+- Added a scorer regression test that fails when a client-safe response includes a dashboard snapshot/filter.
 
-Rejected or partial fixes:
+Regression proof:
 
-- None.
+- The new scorer test failed before the fix with `expected true to be false`.
+- After the fix, `npx vitest run tests/eval-scoring-gates.test.ts` passes.
+- Filtered Socrates evals for `role_safety`, `citation_correctness`, `current_truth`, `provenance`, and `client_safe_leakage` all pass with the stricter expectations.
 
-Missed issues found by audit-of-audit:
+## Negative-Path Findings
 
-- Documentation precision issue: `FRONTEND_CONTRACT.md` described `enableSocrates` as “Socrates routes not yet registered.” This is true only for tokenized client-safe Socrates routes; internal Socrates routes exist. The wording was corrected.
+- Client-safe internal route denial remains covered by route tests.
+- Communication truth-gating remains covered by change proposal and launch-gate tests.
+- Provider error redaction remains covered for connector, dashboard, and calendar DTOs.
+- The meta-audit did not confirm a new code defect in Product Brain versioning, Live Doc overlays, dashboard refresh, jobs, or message truth-gating beyond the eval-gate drift above.
 
-## 5. Bugs Found By Audit-of-Audit
+## Truth-Gating Verdict
 
-| Severity | Issue | Fix | Test |
-| --- | --- | --- | --- |
-| P3 | Day 1-Day 7 audit report did not record the final pushed commit directly. | Updated `docs/DAY_1_7_PRODUCTION_AUDIT_REPORT.md` with commit `c43f06bdc38a8e3b0aabb7164b637f6fe9210074` and push verification. | Documentation-only. |
-| P3 | Frontend contract wording could be misread as saying internal Socrates routes are unregistered. | Changed wording to “client-safe Socrates routes not yet registered.” | Documentation-only. |
+Passed deterministic coverage. Tests still verify that unaccepted insights/proposals do not become truth and accepted proposals flow through the accepted-change gate. Live DB/worker idempotency still requires HTTP smoke against real infra.
 
-## 6. Documentation Updates
+## Client-Safe And Security Verdict
 
-- `docs/AUDIT_OF_AUDIT_REPORT.md`: added this independent verification report.
-- `docs/DAY_1_7_PRODUCTION_AUDIT_REPORT.md`: recorded the actual final Day 1-Day 7 audit commit and push verification.
-- `FRONTEND_CONTRACT.md`: clarified deferred Socrates scope for client portal only.
+Strengthened. Client-safe Socrates evals now forbid dashboard snapshots/filters in addition to messages, threads, proposals, internal decisions, Product Brain internals, and provider refs. Generated report inspection found zero client dashboard leaks after the fix.
 
-Remaining caveats:
+## AI Ops Reality Verdict
 
-- `DB_HANDOFF.md` remains the source for DB/infra-owned readiness proof.
-- `npm run smoke:backend:http` remains not locally proven until infrastructure is available.
+Passed deterministic coverage. Eval reports include model tier/name/provider, token estimates, cost estimate fields, cache status, degradation fields, schema repair attempts, low/no-evidence flags, latency fields, and dropped citation/open-target counts. Mock reports remain diagnostic, not launch proof.
 
-## 7. Security, Client-Safe, And Access-Control Verdict
+## Evals, Smoke, And CI Verdict
 
-No new high-severity security issue was found.
+Passed locally after fixes:
 
-Verified surfaces:
+- Socrates evals: 274/274.
+- Message-intelligence evals: 262/262.
+- Combined eval gate: pass.
+- Dry-run smoke: pass as route/env diagnostic.
+- Mock smoke with AI-ops simulations: pass as diagnostic degraded-mode check.
 
-- Manager-only document upload, project creation, connector mutations, communication import/classification/review mutations, change proposal accept/reject, client-share management, and project-ops mutations.
-- Client token routes are separate from internal auth routes.
-- Client-view projections strip internal communication/message/provider/proposal/ops references.
-- Connector and calendar credential storage remains vault-reference based, not raw OAuth token storage.
-- Production env validation now rejects weak/default secret configurations and unsafe storage/CORS settings.
+## Docs And Contracts Verdict
 
-## 8. RAG And Eval Verdict
+Updated:
 
-Socrates eval report was inspected, not just executed.
+- `docs/EVALS.md`
+- `evals/README.md`
 
-Coverage verified:
+The docs now use the actual scorer key `debug_metadata_present` and explicitly list client-safe dashboard snapshot/filter leakage as blocking.
 
-- `current_truth`: 12/12
-- `provenance`: 12/12
-- `communication_origin`: 10/10
-- `citation_correctness`: 10/10
-- `role_safety`: 8/8
+## Final Command Results
 
-Result: 52/52 passed.
+- `npm ci`: first attempt hit transient Windows/OneDrive `EBUSY` on an AWS SDK file; rerun passed with 381 packages and 0 vulnerabilities.
+- `npx prisma validate`: environment-blocked without `DATABASE_URL`.
+- `DATABASE_URL=postgresql://user:pass@localhost:5432/orchestra npx prisma validate`: pass.
+- `npm run prisma:generate`: pass.
+- `npm run typecheck`: pass.
+- `npm run build`: pass.
+- `npx vitest run ...targeted suites...`: pass, 11 files and 141 tests.
+- `npm test`: pass, 50 files and 378 tests.
+- `npm run eval:socrates`: pass, 274/274.
+- `npm run eval:messages`: pass, 262/262.
+- `npm run eval:all`: pass.
+- `npm run smoke:backend:dry-run`: pass as diagnostic dry-run.
+- `npm run smoke:backend:mock`: pass as diagnostic mock smoke.
+- `npm run smoke:backend:mock -- --assert-telemetry --simulate-ai-provider-failure --simulate-rerank-failure --simulate-low-evidence`: pass as diagnostic mock smoke.
+- `npm run smoke:backend:http`: not run; live infrastructure unavailable in this local audit.
 
-## 9. Message Intelligence Verdict
+## Environment-Blocked Checks
 
-Message-intelligence eval report was inspected, not just executed.
+- Bare Prisma validation requires `DATABASE_URL`.
+- HTTP launch smoke requires real API, migrated Postgres/pgvector DB, Redis/BullMQ worker, object storage, and AI/provider env.
 
-Coverage verified:
+## Remaining Risks
 
-- `classification`: 12/12
-- `false_positive_guard`: 12/12
-- `proposal_generation`: 10/10
-- `decision_candidate`: 8/8
-
-Result: 42/42 passed.
-
-## 10. Worker, Job, And Idempotency Verdict
-
-No new job/idempotency defect was found during this audit-of-audit. Existing `job-handlers` tests passed in the full test suite. Runtime worker/Redis behavior still requires staging infrastructure for HTTP launch-loop proof.
-
-## 11. API And Frontend Contract Verdict
-
-No route-breaking API mismatch was found in the inspected release surfaces. The only contract wording issue found was the client portal `enableSocrates` comment, corrected to distinguish unregistered client-safe Socrates routes from implemented internal Socrates routes.
-
-## 12. Deployment Readiness Verdict
-
-Deployment documentation correctly describes API/worker separation, Postgres/pgvector, Redis/BullMQ, storage, provider env, production no-local-storage rule, production no-memory-vault rule, and production secret requirements. Bare local Prisma validation remains blocked without `DATABASE_URL`; with a placeholder PostgreSQL URL the schema validates.
-
-## 13. Remaining Launch Risks
-
-- Run `npm run smoke:backend:http` against a ready API/DB/worker/storage/AI stack before claiming complete launch-loop proof.
-- DB/infra owner must complete `DB_HANDOFF.md`.
-- Add explicit Prisma generator output path before Prisma 7 adoption.
-- GitHub Actions/CI status was not available from `gh run list` in this environment; local release gates were run directly.
-
-## 14. Exact Commands For Infra-Dependent Follow-Up
-
-```powershell
-$env:DATABASE_URL="<target postgres url>"
-npx prisma validate
-npm run prisma:deploy
-npm run seed
-npm run smoke:backend:http
-```
+- Real launch readiness still depends on HTTP smoke against provisioned infrastructure.
+- GitHub reported moderate Dependabot findings on push after the prior audit; local `npm ci` still reports 0 vulnerabilities. The GitHub Security tab is the source of truth for that dependency review.
+- Prisma generator output path warning remains before Prisma 7 adoption.
