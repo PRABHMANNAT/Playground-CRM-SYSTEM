@@ -680,6 +680,68 @@ describe("ClientViewService.getDocumentView", () => {
       })
     );
   });
+
+  it("returns viewer-openable document section targets from client document search", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      document: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          currentVersionId: "ver-current"
+        })
+      },
+      documentVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "ver-current",
+          documentId: "doc-1",
+          projectId: "project-1",
+          status: "ready",
+          parseRevision: 4
+        })
+      },
+      documentSection: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "section-1",
+            anchorId: "overview",
+            pageNumber: 2,
+            headingPath: ["Overview"],
+            orderIndex: 1,
+            normalizedText: "Auth requirements are current."
+          }
+        ])
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    const [result] = await service.searchDocument(rawToken, "doc-1", "auth");
+
+    expect(result).toMatchObject({
+      sectionId: "section-1",
+      anchorId: "overview",
+      pageNumber: 2,
+      openTarget: {
+        targetType: "document_section",
+        targetRef: {
+          documentId: "doc-1",
+          documentVersionId: "ver-current",
+          anchorId: "overview",
+          pageNumber: 2
+        }
+      }
+    });
+  });
 });
 
 describe("ClientViewService.getBrain", () => {
@@ -724,6 +786,168 @@ describe("ClientViewService.getBrain", () => {
     expect(json).not.toContain("private message body");
     expect(json).not.toContain("private decision");
     expect(result.summary.whatTheProductIs).toBe("A great product");
+  });
+});
+
+describe("ClientViewService.getGraph", () => {
+  it("derives client-safe graph nodes only from allowed current parsed shared document versions", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const allowedDocId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+    const otherDocId = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
+    const currentAllowedVersionId = "cccccccc-cccc-4ccc-cccc-cccccccccccc";
+    const oldAllowedVersionId = "dddddddd-dddd-4ddd-dddd-dddddddddddd";
+    const otherVersionId = "eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee";
+
+    shareRecord.configJson = {
+      ...defaultClientShareConfig,
+      allowedDocumentIds: [allowedDocId]
+    };
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      artifactVersion: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "graph-1",
+          projectId: "project-1",
+          artifactType: "brain_graph",
+          status: "accepted",
+          versionNumber: 2
+        })
+      },
+      brainNode: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "node-current-allowed",
+            nodeKey: "current",
+            nodeType: "module",
+            title: "Current allowed node",
+            summary: "Safe",
+            status: "active"
+          },
+          {
+            id: "node-old-allowed",
+            nodeKey: "old",
+            nodeType: "module",
+            title: "Old allowed node",
+            summary: "Stale",
+            status: "active"
+          },
+          {
+            id: "node-current-other",
+            nodeKey: "other",
+            nodeType: "module",
+            title: "Other shared node",
+            summary: "Not allowed",
+            status: "active"
+          }
+        ])
+      },
+      brainEdge: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      document: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const docs = [
+            {
+              id: allowedDocId,
+              currentVersionId: currentAllowedVersionId
+            },
+            {
+              id: otherDocId,
+              currentVersionId: otherVersionId
+            }
+          ];
+          return where?.id?.in ? docs.filter((doc) => where.id.in.includes(doc.id)) : docs;
+        })
+      },
+      documentVersion: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const versions = [
+            {
+              id: currentAllowedVersionId,
+              documentId: allowedDocId,
+              status: "ready",
+              parseRevision: 3,
+              document: { currentVersionId: currentAllowedVersionId }
+            },
+            {
+              id: oldAllowedVersionId,
+              documentId: allowedDocId,
+              status: "ready",
+              parseRevision: 2,
+              document: { currentVersionId: currentAllowedVersionId }
+            },
+            {
+              id: otherVersionId,
+              documentId: otherDocId,
+              status: "ready",
+              parseRevision: 1,
+              document: { currentVersionId: otherVersionId }
+            }
+          ];
+          if (where?.id?.in) {
+            return versions.filter((version) => where.id.in.includes(version.id));
+          }
+          if (where?.documentId?.in) {
+            return versions.filter((version) => where.documentId.in.includes(version.documentId));
+          }
+          return versions;
+        })
+      },
+      documentSection: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const sections = [
+            { id: "section-current-allowed", documentVersionId: currentAllowedVersionId },
+            { id: "section-old-allowed", documentVersionId: oldAllowedVersionId },
+            { id: "section-current-other", documentVersionId: otherVersionId }
+          ];
+          const versionIds = where.documentVersionId?.in ?? where.OR?.map((clause: any) => clause.documentVersionId) ?? [];
+          return sections
+            .filter((section) => versionIds.includes(section.documentVersionId))
+            .map(({ id }) => ({ id }));
+        })
+      },
+      brainSectionLink: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const links = [
+            { documentSectionId: "section-current-allowed", brainNodeId: "node-current-allowed" },
+            { documentSectionId: "section-old-allowed", brainNodeId: "node-old-allowed" },
+            { documentSectionId: "section-current-other", brainNodeId: "node-current-other" }
+          ];
+          return links
+            .filter((link) => where.documentSectionId.in.includes(link.documentSectionId))
+            .map(({ brainNodeId }) => ({ brainNodeId }));
+        })
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    const result = await service.getGraph(rawToken);
+
+    expect(result.nodes.map((node) => node.id)).toEqual(["node-current-allowed"]);
+    expect(prisma.document.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { in: [allowedDocId] },
+          visibility: "shared_with_client"
+        })
+      })
+    );
+    expect(prisma.documentVersion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { in: [currentAllowedVersionId] },
+          status: { in: ["ready", "partial"] }
+        })
+      })
+    );
   });
 });
 

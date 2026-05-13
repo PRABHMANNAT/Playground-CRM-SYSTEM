@@ -1083,6 +1083,7 @@ export class LiveDocService {
     const sourceMessages = await this.prisma.communicationMessage.findMany({
       where: {
         projectId,
+        isDeletedByProvider: false,
         id: {
           in: acceptedChanges.flatMap((proposal) =>
             proposal.links.filter((link) => link.linkType === "message").map((link) => link.linkRefId)

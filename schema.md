@@ -941,7 +941,7 @@ model ProjectClientShare {
   showGraph: boolean,                    // default true
   showDocuments: boolean,                // default true
   enableSocrates: boolean,               // default false
-  allowedDocumentIds: string[] | null,   // null = all shared_with_client docs
+  allowedDocumentIds: string[],          // [] = all shared_with_client docs
   showAcceptedChangeSummaries: boolean,  // default true
   showCommunicationEvidence: boolean     // default false
 }

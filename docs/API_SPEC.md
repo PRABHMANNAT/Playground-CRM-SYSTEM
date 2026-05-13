@@ -1656,6 +1656,8 @@ Read-only filtered Product Brain / flowchart.
 ## 12.4 GET /v1/client/:token/brain/graph
 Read-only filtered Brain Graph.
 
+Client-safe graph nodes are included only when linked to sections in `shared_with_client` documents allowed by the share's `allowedDocumentIds` config. Those sections must belong to each document's current `ready|partial` version and matching parse revision; historical shared versions do not make a brain node client-visible.
+
 ---
 
 ## 12.5 GET /v1/client/:token/documents
@@ -1680,6 +1682,8 @@ Client-safe document anchor lookup.
 
 ## 12.8 GET /v1/client/:token/documents/:documentId/search
 Client-safe document search scoped to shared documents/sections.
+
+Results include section identity, anchor/page metadata, excerpt text, and a backend-built `document_section` `openTarget` with `documentId`, current `documentVersionId`, `anchorId`, and `pageNumber` when known. The frontend must use the returned target instead of inventing navigation from raw ids.
 
 ---
 

@@ -172,6 +172,16 @@ export type ClientSafeSection = {
   acceptedChangeSummaries: string[];
 };
 
+export type ClientSafeDocumentSectionOpenTarget = {
+  targetType: "document_section";
+  targetRef: {
+    documentId: string;
+    documentVersionId: string;
+    anchorId: string;
+    pageNumber?: number;
+  };
+};
+
 export type ClientSafeViewerPayload = {
   document: ClientSafeDocumentListItem;
   sections: ClientSafeSection[];

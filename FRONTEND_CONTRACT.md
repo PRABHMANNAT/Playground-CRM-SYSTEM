@@ -1299,6 +1299,7 @@ if (config.showDocuments):
 }
 ```
 Note: `source_cluster` nodes are always excluded. `hiddenInternalNodeCount` can be displayed as "X internal nodes hidden."
+Client graph nodes are additionally limited to brain nodes supported by the share's allowed `shared_with_client` documents, and only from those documents' current `ready|partial` parsed versions with matching parse revisions. Historical shared versions and shared documents omitted by `allowedDocumentIds` do not make nodes visible.
 
 **Document list shape**:
 ```typescript
@@ -1328,6 +1329,7 @@ GET /v1/client/:token/documents/:documentId/anchors/:anchorId
 ```
 GET /v1/client/:token/documents/:documentId/search?q=:query
 ```
+Each search result includes an `openTarget` of type `document_section` with `documentId`, current `documentVersionId`, `anchorId`, and `pageNumber` when available. Use that backend-built target to open the viewer; do not reconstruct targets from raw ids.
 
 **Step 7 — Provenance** (if `showAcceptedChangeSummaries` is true and client wants to understand a change):
 ```
@@ -1360,7 +1362,7 @@ type ClientShareConfig = {
   showGraph: boolean           // default true
   showDocuments: boolean       // default true
   enableSocrates: boolean      // default false — client-safe Socrates routes not yet registered
-  allowedDocumentIds: string[] | null  // null = all shared_with_client docs
+  allowedDocumentIds: string[]         // [] = all shared_with_client docs
   showAcceptedChangeSummaries: boolean // default true
   showCommunicationEvidence: boolean   // default false
 }

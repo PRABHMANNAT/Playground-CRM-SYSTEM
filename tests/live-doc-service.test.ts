@@ -268,4 +268,60 @@ describe("LiveDocService", () => {
     );
     expect(section.overlayMarkers.find((marker: any) => marker.markerType === "pending_review_internal_only")?.visibility).toBe("internal");
   });
+
+  it("excludes provider-deleted source messages from generated live doc provenance refs", async () => {
+    prisma.documentSection.findMany.mockResolvedValue([]);
+    prisma.specChangeProposal.findMany.mockResolvedValue([
+      {
+        id: "proposal-1",
+        title: "Accepted reporting change",
+        links: [
+          { linkType: "message", linkRefId: "msg-active" },
+          { linkType: "message", linkRefId: "msg-deleted" }
+        ]
+      }
+    ]);
+    prisma.communicationMessage.findMany.mockImplementation(async ({ where }: any) => {
+      const messages = [
+        {
+          id: "msg-active",
+          senderLabel: "Client",
+          bodyText: "Please add weekly reporting.",
+          isDeletedByProvider: false
+        },
+        {
+          id: "msg-deleted",
+          senderLabel: "Client",
+          bodyText: "Deleted source request.",
+          isDeletedByProvider: true
+        }
+      ];
+      const scoped = messages.filter((message) => where.id.in.includes(message.id));
+      return where.isDeletedByProvider === false
+        ? scoped.filter((message) => message.isDeletedByProvider === false)
+        : scoped;
+    });
+
+    const sections = await (service as any).compileSections("project-1", {
+      ...productBrainPayload,
+      recentAcceptedChanges: [
+        {
+          proposalId: "proposal-1",
+          title: "Accepted reporting change",
+          summary: "Weekly reporting was accepted."
+        }
+      ]
+    });
+
+    const recentChanges = sections.find((section: any) => section.sectionKey === "recent-changes");
+    expect(recentChanges?.sourceRefs.filter((ref: any) => ref.refType === "message").map((ref: any) => ref.refId))
+      .toEqual(["msg-active"]);
+    expect(prisma.communicationMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          isDeletedByProvider: false
+        })
+      })
+    );
+  });
 });

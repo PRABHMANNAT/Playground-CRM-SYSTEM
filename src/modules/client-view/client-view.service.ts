@@ -168,7 +168,7 @@ export class ClientViewService {
     ]);
 
     // Reuse existing BrainService client-safe node id logic
-    const clientSafeNodeIds = await this.getClientSafeNodeIds(project.id, graphArtifact.id);
+    const clientSafeNodeIds = await this.getClientSafeNodeIds(project.id, graphArtifact.id, config);
 
     return projectGraphForClient(graphArtifact, nodes, edges, clientSafeNodeIds);
   }
@@ -282,7 +282,16 @@ export class ClientViewService {
       anchorId: section.anchorId,
       pageNumber: section.pageNumber,
       headingPath: section.headingPath,
-      excerpt: section.normalizedText.slice(0, 300)
+      excerpt: section.normalizedText.slice(0, 300),
+      openTarget: {
+        targetType: "document_section" as const,
+        targetRef: {
+          documentId: document.id,
+          documentVersionId: currentVersion.id,
+          anchorId: section.anchorId,
+          ...(section.pageNumber ? { pageNumber: section.pageNumber } : {})
+        }
+      }
     }));
   }
 
@@ -445,26 +454,49 @@ export class ClientViewService {
     return links.map((link) => link.proposal.summary);
   }
 
-  private async getClientSafeNodeIds(projectId: string, artifactVersionId: string): Promise<Set<string>> {
+  private async getClientSafeNodeIds(
+    projectId: string,
+    artifactVersionId: string,
+    config: ClientShareConfig
+  ): Promise<Set<string>> {
     // Nodes are client-safe if they are supported by at least one shared_with_client document section
-    const sharedDocVersionIds = await this.prisma.document
-      .findMany({ where: { projectId, visibility: "shared_with_client" }, select: { id: true } })
-      .then((docs) => docs.map((d) => d.id));
+    const documents = await this.prisma.document.findMany({
+      where: {
+        projectId,
+        visibility: "shared_with_client",
+        ...(config.allowedDocumentIds.length > 0 ? { id: { in: config.allowedDocumentIds } } : {})
+      },
+      select: { id: true, currentVersionId: true }
+    });
 
-    if (sharedDocVersionIds.length === 0) return new Set();
+    const currentVersionIds = documents
+      .map((document) => document.currentVersionId)
+      .filter((value): value is string => Boolean(value));
+
+    if (currentVersionIds.length === 0) return new Set();
 
     const sharedVersionIds = await this.prisma.documentVersion
       .findMany({
-        where: { documentId: { in: sharedDocVersionIds }, projectId },
-        select: { id: true }
+        where: {
+          id: { in: currentVersionIds },
+          projectId,
+          status: { in: ["ready", "partial"] }
+        },
+        select: { id: true, parseRevision: true }
       })
-      .then((versions) => versions.map((v) => v.id));
+      .then((versions) => versions.map((v) => ({ id: v.id, parseRevision: v.parseRevision })));
 
     if (sharedVersionIds.length === 0) return new Set();
 
     const sharedSectionIds = await this.prisma.documentSection
       .findMany({
-        where: { documentVersionId: { in: sharedVersionIds }, projectId },
+        where: {
+          projectId,
+          OR: sharedVersionIds.map((version) => ({
+            documentVersionId: version.id,
+            parseRevision: version.parseRevision
+          }))
+        },
         select: { id: true }
       })
       .then((sections) => new Set(sections.map((s) => s.id)));

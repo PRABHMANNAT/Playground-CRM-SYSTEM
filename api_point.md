@@ -1020,7 +1020,16 @@ All auth routes are prefixed `/v1/auth/`.
       "headingPath": ["Authentication", "Requirements"],
       "pageNumber": 3,
       "excerpt": "...The system must support SSO via...",
-      "score": 0.92
+      "score": 0.92,
+      "openTarget": {
+        "targetType": "document_section",
+        "targetRef": {
+          "documentId": "uuid",
+          "documentVersionId": "uuid",
+          "anchorId": "auth-requirements",
+          "pageNumber": 3
+        }
+      }
     }
   ],
   "meta": {
@@ -1033,7 +1042,7 @@ All auth routes are prefixed `/v1/auth/`.
 ```
 
 **Frontend integration notes:**
-- Use for in-document search UI. Results include `anchorId` — pass it to the viewer route to navigate to the section.
+- Use for in-document search UI. Results include a backend-built `document_section` `openTarget`; pass that target to the viewer instead of inventing navigation from raw ids.
 
 ---
 
@@ -3352,7 +3361,7 @@ All routes implemented in `src/modules/client-view/client-view.routes.ts`. Regis
   showGraph: boolean,                    // default true
   showDocuments: boolean,                // default true
   enableSocrates: boolean,               // default false (infrastructure ready, routes deferred)
-  allowedDocumentIds: string[] | null,   // null = all shared_with_client docs
+  allowedDocumentIds: string[],          // [] = all shared_with_client docs
   showAcceptedChangeSummaries: boolean,  // default true
   showCommunicationEvidence: boolean     // default false
 }
