@@ -1110,41 +1110,49 @@ enum AuditEventType {
 
 // Socrates page context for retrieval biasing
 enum PageContext {
-  dashboard
-  brain_viewer
-  document_viewer
-  socrates
-  changes
-  communications
+  dashboard_general
+  dashboard_project
+  brain_overview
+  brain_graph
+  doc_viewer
+  live_doc
+  client_view
 }
 
 // Object types that can be selected in Socrates
 enum SelectedRefType {
-  document_version
+  document
   document_section
+  live_doc_section
   brain_node
-  spec_change_proposal
-  communication_thread
-  communication_message
+  change_proposal
+  decision_record
+  dashboard_scope
 }
 
 // Citation source type
 enum CitationType {
-  document_chunk
-  brain_node
+  live_doc_section
   document_section
-  communication_message
+  document_chunk
+  message
+  brain_node
+  product_brain
+  change_proposal
+  decision_record
+  dashboard_snapshot
 }
 
 // Open target navigation types
 enum OpenTargetType {
+  live_doc_section
   document_section
+  message
+  thread
   brain_node
-  spec_change_proposal
-  communication_thread
-  communication_message
-  document_version
-  external_url
+  change_proposal
+  decision_record
+  dashboard_filter
 }
 
 // Job execution states
@@ -1487,15 +1495,13 @@ No body. Manager-only.
 }
 ```
 
-#### `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages`
+#### `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
 ```typescript
 {
   content: string   // min length 1
 }
 ```
-
-#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/stream`
-No body. Query params: none. Returns SSE stream.
+Returns SSE events `message_created`, `delta`, `done`, and `error`.
 
 #### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions`
 No body.
@@ -1958,13 +1964,13 @@ interface SessionContext {
 ### PageContext enum values
 
 ```
-"dashboard" | "brain_viewer" | "document_viewer" | "socrates" | "changes" | "communications"
+"dashboard_general" | "dashboard_project" | "brain_overview" | "brain_graph" | "doc_viewer" | "live_doc" | "client_view"
 ```
 
 ### SelectedRefType enum values
 
 ```
-"document_version" | "document_section" | "brain_node" | "spec_change_proposal" | "communication_thread" | "communication_message"
+"document" | "document_section" | "live_doc_section" | "brain_node" | "change_proposal" | "decision_record" | "dashboard_scope"
 ```
 
 ### Context constraints
@@ -1972,6 +1978,8 @@ interface SessionContext {
 - `selectedRefType` and `selectedRefId` must both be set or both be null/absent
 - On `PATCH /context`: if either is set to null, both must be null
 - Page context biases retrieval domain selection but does not restrict it completely
+- `document_section` refs and viewer anchors must resolve to the current `ready|partial` parsed document version
+- `brain_node` refs must belong to the latest accepted Brain Graph
 
 ---
 
@@ -2018,18 +2026,19 @@ const openTargetRefSchema = z.union([
 
 | targetType | Frontend action |
 |-----------|----------------|
+| `live_doc_section` | Open current accepted live doc section |
 | `document_section` | Navigate to viewer, scroll to `anchorId` |
+| `message` | Open message detail or thread and highlight message |
+| `thread` | Open communication thread |
 | `brain_node` | Open brain viewer, highlight node |
-| `spec_change_proposal` | Open changes panel, expand proposal |
-| `communication_thread` | Open thread in communications panel |
-| `communication_message` | Open thread, highlight specific message |
-| `document_version` | Open document version in viewer |
-| `external_url` | Open in new browser tab |
+| `change_proposal` | Open changes panel, expand proposal |
+| `decision_record` | Open decision detail surface |
+| `dashboard_filter` | Apply safe dashboard filter |
 
 ### Role visibility of citations
 
-- `manager` and `dev`: see all citation types including `communication_message`
-- `client`: communication message citations stripped from response
+- `manager` and `dev`: may receive all validated citation types, including internal messages and dashboard snapshots.
+- `client`: internal messages, live-doc internals, product-brain internals, change proposals, decisions, and dashboard snapshots are stripped before prompt construction/validation.
 
 ---
 

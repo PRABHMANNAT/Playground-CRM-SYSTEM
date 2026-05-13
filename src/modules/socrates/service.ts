@@ -1900,6 +1900,9 @@ export class SocratesService {
         if (!section) {
           throw new AppError(422, "Selected document section does not belong to the project", "invalid_selected_ref");
         }
+        if (!this.isCurrentParsedSection(section)) {
+          throw new AppError(422, "Selected document section is not on the current parsed document version", "invalid_selected_ref");
+        }
         if (isClientContext && section.documentVersion.document.visibility === "internal") {
           throw new AppError(403, "Client context cannot select internal document sections", "client_context_ref_forbidden");
         }
@@ -1911,6 +1914,13 @@ export class SocratesService {
         });
         if (!node) {
           throw new AppError(422, "Selected brain node does not belong to the project", "invalid_selected_ref");
+        }
+        const currentGraph = await this.prisma.artifactVersion.findFirst({
+          where: { projectId, artifactType: "brain_graph", status: "accepted" },
+          orderBy: { versionNumber: "desc" }
+        });
+        if (!currentGraph || node.artifactVersionId !== currentGraph.id) {
+          throw new AppError(422, "Selected brain node is not part of the current accepted graph", "invalid_selected_ref");
         }
         if (isClientContext) {
           const links = await this.prisma.brainSectionLink.findMany({
@@ -2017,7 +2027,7 @@ export class SocratesService {
         },
         orderBy: [{ parseRevision: "desc" }, { createdAt: "desc" }]
       });
-      const section = sections.find((candidate) => candidate.parseRevision === candidate.documentVersion.parseRevision);
+      const section = sections.find((candidate) => this.isCurrentParsedSection(candidate));
       if (!section) {
         throw new AppError(422, "Viewer state anchor does not resolve to a current section", "invalid_viewer_state");
       }
@@ -2043,5 +2053,31 @@ export class SocratesService {
         throw new AppError(422, "Viewer state live doc section does not resolve", "invalid_viewer_state");
       }
     }
+  }
+
+  private isCurrentParsedDocumentVersion(version: {
+    id: string;
+    status?: string;
+    parseRevision?: number | null;
+    document?: { currentVersionId?: string | null };
+  }) {
+    return (
+      (version.status === "ready" || version.status === "partial") &&
+      version.document?.currentVersionId === version.id
+    );
+  }
+
+  private isCurrentParsedSection(section: {
+    parseRevision?: number | null;
+    documentVersion?: {
+      id: string;
+      status?: string;
+      parseRevision?: number | null;
+      document?: { currentVersionId?: string | null };
+    };
+  }) {
+    const version = section.documentVersion;
+    if (!version) return false;
+    return section.parseRevision === version.parseRevision && this.isCurrentParsedDocumentVersion(version);
   }
 }

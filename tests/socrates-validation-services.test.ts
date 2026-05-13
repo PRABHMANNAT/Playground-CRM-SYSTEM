@@ -8,6 +8,8 @@ const chunkId = "22222222-2222-2222-2222-222222222222";
 const messageId = "33333333-3333-3333-3333-333333333333";
 const proposalId = "44444444-4444-4444-4444-444444444444";
 const snapshotId = "55555555-5555-5555-5555-555555555555";
+const oldVersionId = "77777777-7777-7777-7777-777777777777";
+const currentVersionId = "88888888-8888-8888-8888-888888888888";
 
 function card(overrides: Partial<EvidenceCard> = {}): EvidenceCard {
   return {
@@ -43,8 +45,10 @@ function prismaMock() {
         parseRevision: 1,
         anchorText: "Backend section label",
         documentVersion: {
+          id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+          status: "ready",
           parseRevision: 1,
-          document: { visibility: "shared_with_client" },
+          document: { currentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", visibility: "shared_with_client" },
         },
       }),
       findMany: vi.fn().mockResolvedValue([
@@ -55,8 +59,10 @@ function prismaMock() {
           documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
           parseRevision: 1,
           documentVersion: {
+            id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            status: "ready",
             parseRevision: 1,
-            document: { visibility: "shared_with_client" },
+            document: { currentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", visibility: "shared_with_client" },
           },
         },
       ]),
@@ -66,9 +72,13 @@ function prismaMock() {
         id: chunkId,
         projectId,
         sectionId,
+        documentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        parseRevision: 1,
         documentVersion: {
+          id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+          status: "ready",
           parseRevision: 1,
-          document: { visibility: "shared_with_client" },
+          document: { currentVersionId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", visibility: "shared_with_client" },
         },
       }),
     },
@@ -230,6 +240,69 @@ describe("CitationValidationService", () => {
     expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
   });
 
+  it("drops document-section citations from a superseded ready version", async () => {
+    const prisma = prismaMock();
+    prisma.documentSection.findFirst.mockResolvedValue({
+      id: sectionId,
+      projectId,
+      documentVersionId: oldVersionId,
+      parseRevision: 1,
+      documentVersion: {
+        id: oldVersionId,
+        status: "ready",
+        parseRevision: 1,
+        document: { currentVersionId, visibility: "shared_with_client" },
+      },
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "document_section", refId: sectionId, label: "Old section" }],
+      evidenceCards: [card()],
+      projectId,
+      isClientContext: false,
+      intent: "original_source",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
+  });
+
+  it("drops document-chunk citations from a non-current partial version", async () => {
+    const prisma = prismaMock();
+    prisma.documentChunk.findFirst.mockResolvedValue({
+      id: chunkId,
+      projectId,
+      sectionId,
+      documentVersionId: oldVersionId,
+      parseRevision: 3,
+      documentVersion: {
+        id: oldVersionId,
+        status: "partial",
+        parseRevision: 3,
+        document: { currentVersionId, visibility: "shared_with_client" },
+      },
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "document_chunk", refId: chunkId, label: "Old chunk" }],
+      evidenceCards: [
+        card({
+          sourceType: "document_chunk",
+          citationRef: { type: "document_chunk", id: chunkId, label: "Old chunk" },
+          trace: { documentChunkId: chunkId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "original_source",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
+  });
+
   it("allows accepted proposal citations for current truth", async () => {
     const prisma = prismaMock();
     prisma.specChangeProposal.findFirst.mockResolvedValue({
@@ -281,6 +354,45 @@ describe("OpenTargetValidationService", () => {
     });
 
     expect(result.valid).toHaveLength(1);
+  });
+
+  it("drops document-section targets that resolve to a superseded document version", async () => {
+    const prisma = prismaMock();
+    prisma.documentSection.findMany.mockResolvedValue([
+      {
+        id: sectionId,
+        projectId,
+        anchorId: "reporting",
+        documentVersionId: oldVersionId,
+        parseRevision: 1,
+        documentVersion: {
+          id: oldVersionId,
+          status: "ready",
+          parseRevision: 1,
+          document: { currentVersionId, visibility: "shared_with_client" },
+        },
+      },
+    ]);
+    const service = new OpenTargetValidationService(prisma as never);
+
+    const result = await service.validate({
+      targets: [
+        {
+          targetType: "document_section",
+          targetRef: {
+            anchorId: "reporting",
+            documentVersionId: oldVersionId,
+          },
+        },
+      ],
+      citations: [{ type: "document_section", refId: sectionId, label: "Old section" }],
+      evidenceCards: [card()],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
   });
 
   it("drops client message targets and client dashboard filters", async () => {

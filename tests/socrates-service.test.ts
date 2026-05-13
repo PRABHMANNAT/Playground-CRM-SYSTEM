@@ -101,6 +101,7 @@ function makeService(envOverrides: Partial<AppEnv> = {}) {
   const prismaBrainSectionLinkFindMany = vi.fn<AnyFn>();
   const prismaChangeProposalFindFirst = vi.fn<AnyFn>();
   const prismaDecisionRecordFindFirst = vi.fn<AnyFn>();
+  const prismaArtifactVersionFindFirst = vi.fn<AnyFn>();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const prisma: any = {
@@ -134,6 +135,7 @@ function makeService(envOverrides: Partial<AppEnv> = {}) {
     brainSectionLink: { findMany: prismaBrainSectionLinkFindMany },
     specChangeProposal: { findFirst: prismaChangeProposalFindFirst },
     decisionRecord: { findFirst: prismaDecisionRecordFindFirst },
+    artifactVersion: { findFirst: prismaArtifactVersionFindFirst },
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -177,6 +179,7 @@ function makeService(envOverrides: Partial<AppEnv> = {}) {
     prismaBrainSectionLinkFindMany,
     prismaChangeProposalFindFirst,
     prismaDecisionRecordFindFirst,
+    prismaArtifactVersionFindFirst,
     generationProvider,
   };
 }
@@ -203,10 +206,18 @@ describe("SocratesService.patchContext – suggestion invalidation", () => {
       prismaSessionUpdate,
       prismaSuggestionDeleteMany,
       prismaBrainNodeFindFirst,
+      prismaArtifactVersionFindFirst,
     } = makeService();
     const newRefId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
     prismaSessionFindFirst.mockResolvedValue(makeBaseSession());
-    prismaBrainNodeFindFirst.mockResolvedValue({ id: newRefId, projectId: PROJECT_ID });
+    prismaBrainNodeFindFirst.mockResolvedValue({ id: newRefId, projectId: PROJECT_ID, artifactVersionId: "current-graph" });
+    prismaArtifactVersionFindFirst.mockResolvedValue({
+      id: "current-graph",
+      projectId: PROJECT_ID,
+      artifactType: "brain_graph",
+      status: "accepted",
+      versionNumber: 2,
+    });
     prismaSessionUpdate.mockResolvedValue(
       makeBaseSession({ selectedRefType: "brain_node", selectedRefId: newRefId })
     );
@@ -234,8 +245,11 @@ describe("SocratesService.patchContext – suggestion invalidation", () => {
         id: "sec-1",
         parseRevision: 1,
         documentVersion: {
+          id: "current-version",
+          status: "ready",
           parseRevision: 1,
           document: {
+            currentVersionId: "current-version",
             visibility: "internal"
           }
         }
@@ -337,6 +351,93 @@ describe("SocratesService session ownership and selected-ref validation", () => 
       })
     ).rejects.toMatchObject({
       code: "invalid_selected_ref",
+      statusCode: 422,
+    });
+  });
+
+  it("rejects selected document sections from a superseded document version", async () => {
+    const { service, prismaDocumentSectionFindFirst } = makeService();
+    prismaDocumentSectionFindFirst.mockResolvedValue({
+      id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      projectId: PROJECT_ID,
+      documentVersionId: "old-version",
+      parseRevision: 4,
+      documentVersion: {
+        id: "old-version",
+        status: "ready",
+        parseRevision: 4,
+        document: {
+          currentVersionId: "current-version",
+          visibility: "internal",
+        },
+      },
+    });
+
+    await expect(
+      service.createSession(PROJECT_ID, USER_ID, {
+        pageContext: "doc_viewer",
+        selectedRefType: "document_section",
+        selectedRefId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      })
+    ).rejects.toMatchObject({
+      code: "invalid_selected_ref",
+      statusCode: 422,
+    });
+  });
+
+  it("rejects selected brain nodes outside the latest accepted graph", async () => {
+    const { service, prismaBrainNodeFindFirst, prismaArtifactVersionFindFirst } = makeService();
+    prismaBrainNodeFindFirst.mockResolvedValue({
+      id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      projectId: PROJECT_ID,
+      artifactVersionId: "old-graph",
+    });
+    prismaArtifactVersionFindFirst.mockResolvedValue({
+      id: "current-graph",
+      projectId: PROJECT_ID,
+      artifactType: "brain_graph",
+      status: "accepted",
+      versionNumber: 2,
+    });
+
+    await expect(
+      service.createSession(PROJECT_ID, USER_ID, {
+        pageContext: "brain_graph",
+        selectedRefType: "brain_node",
+        selectedRefId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      })
+    ).rejects.toMatchObject({
+      code: "invalid_selected_ref",
+      statusCode: 422,
+    });
+  });
+
+  it("rejects viewer anchors that resolve only to a superseded document version", async () => {
+    const { service, prismaDocumentSectionFindMany } = makeService();
+    prismaDocumentSectionFindMany.mockResolvedValue([
+      {
+        id: "section-old",
+        parseRevision: 2,
+        documentVersionId: "old-version",
+        documentVersion: {
+          id: "old-version",
+          status: "ready",
+          parseRevision: 2,
+          document: {
+            currentVersionId: "current-version",
+            visibility: "internal",
+          },
+        },
+      },
+    ]);
+
+    await expect(
+      service.createSession(PROJECT_ID, USER_ID, {
+        pageContext: "doc_viewer",
+        viewerState: { anchorId: "pricing" },
+      })
+    ).rejects.toMatchObject({
+      code: "invalid_viewer_state",
       statusCode: 422,
     });
   });

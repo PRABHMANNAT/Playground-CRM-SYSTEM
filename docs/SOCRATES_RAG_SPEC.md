@@ -87,7 +87,7 @@ Socrates retrieval is controlled by a deterministic `RetrievalPlan` built from l
 
 question -> classify intent -> build retrieval plan -> retrieve latest accepted Product Brain / Brain Graph where required -> expand graph/evidence links -> retrieve plan-approved source evidence -> rerank -> answer with validated citations/open-targets.
 
-The planner supports these intents: `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`, and `no_evidence_or_ambiguous`.
+The planner supports these intents: `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, and `explain_for_role`. Low/no-evidence handling is derived after retrieval confidence checks, not stored as a separate intent.
 
 Plan fields include primary/supporting/forbidden domains, source precedence, must/should include domains, evidence limits, accepted-truth/original-evidence requirements, selected-object boost, page-context boosts, role-safety flags, and a non-secret explanation.
 
@@ -480,7 +480,7 @@ Every assistant response must validate before persistence.
 ## 10.2.1 Backend validation
 - Citations must come from final evidence cards or validated linked evidence; broad DB existence alone is insufficient.
 - Open targets must resolve to real project-owned, requester-visible objects and be backed by validated citations.
-- Deleted provider messages, stale parse revisions, unaccepted proposals as current truth, and client-unsafe refs are dropped.
+- Deleted provider messages, stale parse revisions, non-current document versions, brain nodes outside the latest accepted graph, unaccepted proposals as current truth, and client-unsafe refs are dropped.
 - Client-safe mode blocks raw messages, threads, internal proposals, provider refs, connector metadata, internal decisions, and internal LiveDoc data.
 
 ## 10.3 Citation types

@@ -82,6 +82,30 @@ function backendLabel(card: EvidenceCard, fallback: string) {
   return (card.citationRef?.label ?? card.title ?? fallback).slice(0, 200);
 }
 
+function isCurrentParsedDocumentVersion(version: any) {
+  return (
+    version &&
+    (version.status === "ready" || version.status === "partial") &&
+    version.document?.currentVersionId === version.id
+  );
+}
+
+function isCurrentParsedSection(section: any) {
+  return (
+    section &&
+    section.parseRevision === section.documentVersion?.parseRevision &&
+    isCurrentParsedDocumentVersion(section.documentVersion)
+  );
+}
+
+function isCurrentParsedChunk(chunk: any) {
+  return (
+    chunk &&
+    chunk.parseRevision === chunk.documentVersion?.parseRevision &&
+    isCurrentParsedDocumentVersion(chunk.documentVersion)
+  );
+}
+
 export class CitationValidationService {
   constructor(private readonly prisma: any) {}
 
@@ -145,7 +169,7 @@ export class CitationValidationService {
           include: { documentVersion: { include: { document: true } } },
         });
         if (!section) return { valid: false, reason: "missing_or_deleted" };
-        if (section.parseRevision !== section.documentVersion.parseRevision) {
+        if (!isCurrentParsedSection(section)) {
           return { valid: false, reason: "stale_or_not_current" };
         }
         if (isClientContext && section.documentVersion.document.visibility !== "shared_with_client") {
@@ -159,7 +183,7 @@ export class CitationValidationService {
           include: { documentVersion: { include: { document: true } } },
         });
         if (!chunk) return { valid: false, reason: "missing_or_deleted" };
-        if (chunk.parseRevision != null && chunk.parseRevision !== chunk.documentVersion.parseRevision) {
+        if (!isCurrentParsedChunk(chunk)) {
           return { valid: false, reason: "stale_or_not_current" };
         }
         if (isClientContext && chunk.documentVersion.document.visibility !== "shared_with_client") {
@@ -281,8 +305,12 @@ export class OpenTargetValidationService {
           include: { documentVersion: { include: { document: true } } },
           orderBy: [{ parseRevision: "desc" }, { createdAt: "desc" }],
         });
-        const section = sections.find((candidate: any) => candidate.parseRevision === candidate.documentVersion.parseRevision);
-        if (!section) return { valid: false, reason: "missing_or_deleted" };
+        const section = sections.find(isCurrentParsedSection);
+        if (!section) {
+          return sections.length > 0
+            ? { valid: false, reason: "stale_or_not_current" }
+            : { valid: false, reason: "missing_or_deleted" };
+        }
         if (input.isClientContext && section.documentVersion.document.visibility !== "shared_with_client") {
           return { valid: false, reason: "client_forbidden" };
         }

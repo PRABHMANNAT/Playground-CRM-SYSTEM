@@ -98,7 +98,12 @@ function resolveSelectedRefId(testCase: SocratesEvalCase, world: ReturnType<type
   }
   if (testCase.session.selectedRefType === "brain_node") {
     const projectId = world.refs.resolveProjectId(testCase.setup.projectFixture);
-    const node = Array.from(world.store.brainNodes.values()).find((item: any) => item.projectId === projectId);
+    const latestGraph = Array.from(world.store.artifactVersions.values())
+      .filter((item: any) => item.projectId === projectId && item.artifactType === "brain_graph" && item.status === "accepted")
+      .sort((left: any, right: any) => right.versionNumber - left.versionNumber)[0];
+    const node = Array.from(world.store.brainNodes.values()).find(
+      (item: any) => item.projectId === projectId && item.artifactVersionId === latestGraph?.id
+    );
     return node?.id ?? null;
   }
   return null;

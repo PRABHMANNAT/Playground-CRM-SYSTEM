@@ -1564,6 +1564,8 @@ Primary Socrates answer route.
 - `limitations` is required and is an array; use `[]` when no evidence gap remains.
 - Unknown fields are rejected at the answer, citation, and open-target object levels before persistence.
 - Citations and open targets are persisted only after backend validation against the final evidence cards, project ownership, deletion/staleness, and requester visibility.
+- Document citations/open-targets must resolve to the current `ready|partial` document version with matching parse revision; stale ready versions are rejected even if the row still exists.
+- Brain-node selected refs, citations, and open-targets must belong to the latest accepted Brain Graph for the project.
 - Low-evidence answers include: `I could not find enough project evidence to answer this confidently.`
 - Client-safe contexts never return message/thread/proposal/provider/internal decision targets.
 

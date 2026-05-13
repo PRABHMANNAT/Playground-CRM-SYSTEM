@@ -237,6 +237,8 @@ Selected refs:
 - clearing them requires both to be `null`
 - `viewerState` can be updated independently
 - changing `pageContext` or `selectedRef*` invalidates cached suggestions server-side
+- selected document sections and viewer anchors must resolve to the document's current `ready|partial` parsed version
+- selected brain nodes must belong to the latest accepted Brain Graph; stale graph nodes are rejected
 
 Recommended frontend behavior:
 

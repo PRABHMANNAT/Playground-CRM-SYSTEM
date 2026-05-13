@@ -93,6 +93,7 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bheadcount\b/i,
       /\bworkload\b/i,
       /\bpressure\b/i,
+      /\bneed(s)? attention\b/i,
       /\bprogress (of|on|for)\b/i,
       /\bhow (are|is) (the|a) (project|team)\b/i,
     ],
@@ -123,7 +124,8 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
   {
     intent: "explain_for_role",
     patterns: [
-      /\bexplain (to|for) (a |the )?(client|stakeholder|manager|dev|engineer|non-tech)\b/i,
+      /\bexplain (to|for) (a |the )?(client|stakeholder|manager|dev|developer|engineer|engineering|non-tech)\b/i,
+      /\bexplain (this|it|that) for (a |the )?(client|stakeholder|manager|dev|developer|engineer|engineering|non-tech)\b/i,
       /\bsimpl(y|ify|ification)\b/i,
       /\bplain language\b/i,
       /\bhow should (i|we) explain\b/i,

@@ -1029,7 +1029,7 @@ Normalized citations attached to assistant messages.
 - `id` UUID PK
 - `assistant_message_id` UUID FK → socrates_messages.id
 - `project_id` UUID FK → projects.id
-- `citation_type` enum: `document_section | document_chunk | message | brain_node | change_proposal | decision_record`
+- `citation_type` enum: `live_doc_section | document_section | document_chunk | message | brain_node | product_brain | change_proposal | decision_record | dashboard_snapshot`
 - `ref_id` UUID
 - `label` text
 - `page_number` integer nullable
@@ -1055,10 +1055,15 @@ The persisted JSON contains `answer_md`, backend-validated `citations`, backend-
 ### Columns
 - `id` UUID PK
 - `assistant_message_id` UUID FK → socrates_messages.id
-- `target_type` enum: `document_section | message | brain_node | dashboard_filter | change_proposal | decision_record`
+- `target_type` enum: `live_doc_section | document_section | message | thread | brain_node | dashboard_filter | change_proposal | decision_record`
 - `target_payload_json` jsonb
 - `order_index` integer
 - `created_at` timestamptz
+
+### Validation notes
+- Document section/chunk citations and document-section open targets must resolve to the document's current `ready|partial` version and matching parse revision.
+- Brain-node citations/targets are valid only when they belong to the current accepted graph for the project.
+- Client-safe contexts strip internal citation/target classes before persistence.
 
 ---
 

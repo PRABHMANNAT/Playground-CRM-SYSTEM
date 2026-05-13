@@ -66,11 +66,13 @@ Feature 2 implements:
 
 Socrates now builds a `RetrievalPlan` before retrieval. The planner is deterministic and lexical-first; it does not call an LLM.
 
-Supported intents are `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`, and `no_evidence_or_ambiguous`.
+Supported intents are `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, and `explain_for_role`. Low/no-evidence handling is a retrieval-confidence decision after evidence packing, not a separate persisted intent.
 
 For current-truth questions, retrieval starts with the latest accepted Product Brain, accepted changes, accepted decisions, and the accepted Brain Graph neighborhood before it falls back to document/message evidence. For provenance and communication-origin questions, original document sections/chunks and original messages rank ahead of Product Brain summaries. For dashboard questions, the latest dashboard snapshot is the first-class evidence source.
 
 When a document section or brain node is selected, the selected object gets a hard boost. Brain Graph context expands to direct neighbor nodes, linked sections, accepted changes, decisions, and linked messages where internal access is allowed.
+
+Selected document sections and viewer anchors must resolve to the document's current `ready|partial` parsed version with matching parse revision. Selected brain nodes must belong to the latest accepted Brain Graph; stale nodes from superseded graphs are rejected before retrieval.
 
 Client-view retrieval is a hard projection: internal messages, threads, communication chunks, accepted change/proposal internals, internal decision metadata, connector metadata, and provider refs are forbidden before reranking and validation.
 
@@ -456,7 +458,7 @@ For brain node expansion: selected node's edge neighbors and section-linked node
 8. `doc_local` — this section/in this doc/page N
 9. `explain_for_role` — explain to client/plain language
 10. `current_truth` — what is/currently/latest
-11. `no_evidence_or_ambiguous` — narrow fallback for ambiguous queries
+Low/no-evidence and ambiguous cases are handled after retrieval confidence checks by returning a cautious degraded answer; they are not a separate classifier intent.
 
 **Key ordering constraint:** `comparison_or_diff` before `original_source` (prevents "original vs" false-positive). `original_source` before `communication_lookup` (prevents "which Slack message introduced" routing to generic slack lookup).
 
@@ -920,7 +922,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 | `document_chunks` | Primary vector retrieval source; requires `embedding` column populated by Feature 1 pipeline |
 | `document_sections` | Anchor lookup for open-target validation; neighbor-section expansion |
 | `artifact_versions` (`live_doc`) | Accepted live-doc sections are retrieved for `pageContext = live_doc` and cited/opened as `live_doc_section` |
-| `document_versions` | JOIN target in vector query; `status = 'ready'` filter |
+| `document_versions` | JOIN target in dense/lexical document retrieval; must be the parent document's `current_version_id`, have `status IN ('ready', 'partial')`, and match chunk/section parse revision |
 | `documents` | `visibility` filter for client-safe retrieval |
 | `artifact_versions` (brain_graph) | `SocratesService` queries latest `accepted` brain_graph artifact to scope brain node retrieval |
 | `artifact_versions` (product_brain) | `hybridRetrieve` can inject the latest accepted Product Brain as current-truth evidence |

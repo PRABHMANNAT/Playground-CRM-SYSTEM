@@ -29,21 +29,30 @@ describe("classifyIntent", () => {
   it("classifies dashboard queries as dashboard_status", () => {
     expect(classifyIntent("Summarize project status")).toBe("dashboard_status");
     expect(classifyIntent("Show workload pressure")).toBe("dashboard_status");
+    expect(classifyIntent("What projects need attention?")).toBe("dashboard_status");
   });
 
   it("classifies comparison queries as comparison_or_diff", () => {
     expect(classifyIntent("Compare the original and current requirement")).toBe("comparison_or_diff");
+    expect(classifyIntent("Compare original PRD vs current truth")).toBe("comparison_or_diff");
     expect(classifyIntent("What is different between version 1 and version 2?")).toBe("comparison_or_diff");
   });
 
   it("classifies brain structure queries as brain_local", () => {
     expect(classifyIntent("What does this module depend on?")).toBe("brain_local");
+    expect(classifyIntent("What depends on this node?")).toBe("brain_local");
     expect(classifyIntent("Show the brain graph architecture")).toBe("brain_local");
   });
 
   it("classifies communication queries as communication_lookup", () => {
     expect(classifyIntent("Find the Slack message from last week")).toBe("communication_lookup");
     expect(classifyIntent("What did someone say in the Gmail thread?")).toBe("communication_lookup");
+  });
+
+  it("classifies local document and role explanation questions", () => {
+    expect(classifyIntent("What does this section mean?")).toBe("doc_local");
+    expect(classifyIntent("Explain this for engineering")).toBe("explain_for_role");
+    expect(classifyIntent("Explain this for the client")).toBe("explain_for_role");
   });
 
   it("falls back to current_truth for generic questions", () => {

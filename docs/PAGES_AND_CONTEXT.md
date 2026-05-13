@@ -135,6 +135,8 @@ Allowed types:
 - `dashboard_scope`
 - `live_doc_section`
 
+Server validation rejects stale selections: `document_section` refs and `viewerState.anchorId` must resolve to the current `ready|partial` document version with matching parse revision, and `brain_node` refs must belong to the latest accepted Brain Graph.
+
 ### `viewerState`
 Optional state used especially on the Doc Viewer.
 
@@ -412,7 +414,7 @@ Prefer:
 1. client-safe current Product Brain
 2. shared docs/sections
 3. preview metadata
-4. client-safe accepted changes
+4. client-safe accepted truth summaries only; raw accepted-change/proposal/decision internals are not retrieved in client context
 
 ### Suggestion examples
 - Summarize current shared scope.
