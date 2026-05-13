@@ -69,6 +69,14 @@ Feature 3 includes:
 - server-side client-safe filtering
 - compatibility with Feature 2 citations and `document_section` open-targets
 
+Current-version safety rules:
+
+- Without an explicit `versionId`, the viewer opens the document's `currentVersionId` only when that version is `ready` or `partial`.
+- If the current version is `pending`, `processing`, or `failed`, the viewer returns `document_version_not_viewable`; it does not silently fall back to an older parsed version.
+- Citation highlights must resolve to the current parsed document version with matching `parseRevision`; stale citation/chunk highlights are rejected instead of moving the viewer onto historical evidence.
+- Client-token document view, anchor, search, and provenance routes use the same current `ready|partial` and `parseRevision` rule.
+- Provider-deleted communication messages are excluded from viewer message refs and provenance.
+
 ## 4. What Feature 3 is NOT
 
 Feature 3 is not:

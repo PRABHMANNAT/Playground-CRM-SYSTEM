@@ -431,15 +431,15 @@ export class DocumentService {
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     const document = await this.ensureAccessibleDocument(projectId, documentId, member.projectRole);
 
-    const preResolvedHighlight = opts.highlightCitationId
-      ? await this.resolveHighlightCandidate(projectId, document.id, opts.highlightCitationId, member.projectRole)
-      : null;
     const resolvedVersion = await this.resolveDocumentVersion(
       projectId,
       document,
-      opts.versionId ?? preResolvedHighlight?.versionId ?? undefined,
+      opts.versionId,
       true
     );
+    const preResolvedHighlight = opts.highlightCitationId
+      ? await this.resolveHighlightCandidate(projectId, document.id, opts.highlightCitationId, member.projectRole)
+      : null;
 
     const explicitTarget = await this.resolveExplicitTarget(projectId, document.id, resolvedVersion.id, opts);
     const highlight = await this.resolveHighlightForVersion(
@@ -1612,34 +1612,13 @@ export class DocumentService {
       return version;
     }
 
-    if (versionId) {
-      throw new AppError(
-        409,
-        "Requested document version is not ready for parsed viewing yet",
-        "document_version_not_viewable"
-      );
-    }
-
-    const fallbackVersion = await this.prisma.documentVersion.findFirst({
-      where: {
-        documentId: document.id,
-        projectId,
-        status: {
-          in: ["ready", "partial"]
-        }
-      },
-      orderBy: [{ processedAt: "desc" }, { createdAt: "desc" }]
-    });
-
-    if (!fallbackVersion) {
-      throw new AppError(
-        409,
-        "Document does not have a parsed version available for viewing yet",
-        "document_not_viewable"
-      );
-    }
-
-    return fallbackVersion;
+    throw new AppError(
+      409,
+      versionId
+        ? "Requested document version is not ready for parsed viewing yet"
+        : "Current document version is not ready for parsed viewing yet",
+      "document_version_not_viewable"
+    );
   }
 
   private async lookupProjectOrgId(projectId: string) {
@@ -1757,6 +1736,22 @@ export class DocumentService {
     citationId: string,
     projectRole: string
   ) {
+    const ensureCurrentViewableCitationVersion = (input: {
+      version: { id: string; status: string; parseRevision: number; document: { currentVersionId: string | null } };
+      parseRevision: number;
+    }) => {
+      const isParsed = input.version.status === "ready" || input.version.status === "partial";
+      const isCurrent = input.version.document.currentVersionId === input.version.id;
+      const parseRevisionMatches = input.parseRevision === input.version.parseRevision;
+      if (!isParsed || !isCurrent || !parseRevisionMatches) {
+        throw new AppError(
+          409,
+          "Highlighted citation is not on the current parsed document version",
+          "stale_viewer_highlight"
+        );
+      }
+    };
+
     const citation = await this.prisma.socratesCitation.findFirstOrThrow({
       where: {
         id: citationId,
@@ -1791,6 +1786,11 @@ export class DocumentService {
         throw new AppError(403, "Client access is not allowed for internal citations", "client_highlight_forbidden");
       }
 
+      ensureCurrentViewableCitationVersion({
+        version: section.documentVersion,
+        parseRevision: section.parseRevision
+      });
+
       return {
         citationId: citation.id,
         citationType: citation.citationType,
@@ -1822,6 +1822,11 @@ export class DocumentService {
       throw new AppError(403, "Client access is not allowed for internal citations", "client_highlight_forbidden");
     }
 
+    ensureCurrentViewableCitationVersion({
+      version: chunk.documentVersion,
+      parseRevision: chunk.parseRevision
+    });
+
     if (!chunk.sectionId) {
       throw new AppError(409, "Citation chunk is missing its parent section", "citation_chunk_missing_section");
     }
@@ -1829,7 +1834,9 @@ export class DocumentService {
     const section = await this.prisma.documentSection.findFirstOrThrow({
       where: {
         id: chunk.sectionId,
-        projectId
+        projectId,
+        documentVersionId: chunk.documentVersionId,
+        parseRevision: chunk.parseRevision
       }
     });
 
@@ -2091,6 +2098,7 @@ export class DocumentService {
         ? this.prisma.communicationMessage.findMany({
             where: {
               projectId,
+              isDeletedByProvider: false,
               id: {
                 in: messageIds
               }
@@ -2110,13 +2118,15 @@ export class DocumentService {
     ]);
 
     return [
-      ...messages.map((message) => ({
-        type: "message" as const,
-        id: message.id,
-        senderLabel: message.senderLabel,
-        sentAt: message.sentAt.toISOString(),
-        threadId: message.threadId
-      })),
+      ...messages
+        .filter((message) => !message.isDeletedByProvider)
+        .map((message) => ({
+          type: "message" as const,
+          id: message.id,
+          senderLabel: message.senderLabel,
+          sentAt: message.sentAt.toISOString(),
+          threadId: message.threadId
+        })),
       ...threads.map((thread) => ({
         type: "thread" as const,
         id: thread.id,

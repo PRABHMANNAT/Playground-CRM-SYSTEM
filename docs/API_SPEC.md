@@ -581,7 +581,9 @@ Live Doc Viewer payload.
 - paginated for large docs
 - supports opening exact anchors
 - includes change/decision overlays
-- must not silently fail when the current document version is still parsing if an older parsed version exists
+- must not silently fall back to an older parsed version when the current document version is `pending`, `processing`, or `failed`; the route returns `document_version_not_viewable`
+- `highlightCitationId` may only highlight citations on the same current parsed version and matching parse revision
+- provider-deleted communication messages are excluded from message refs in markers and provenance
 
 ---
 
@@ -591,11 +593,13 @@ Open one exact anchor/section.
 This is the endpoint Socrates open-target behavior should use when opening precise locations.
 
 The anchor lookup must be a direct indexed lookup scoped to the chosen/current version, not an in-memory scan of the current page window.
+Client-token anchor and provenance routes are additionally pinned to the shared document's current `ready|partial` version and matching parse revision.
 
 ---
 
 ## 7.6 GET /v1/projects/:projectId/documents/:documentId/search?q=...
 Section-first lexical search within one document version.
+Internal and client-token search both scope results to the selected/current parsed version and matching parse revision.
 
 ### Response should include
 - matching section ids

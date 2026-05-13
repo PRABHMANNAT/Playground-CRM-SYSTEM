@@ -1444,6 +1444,13 @@ It needs structured data for:
 - per-section related message ids
 - citation-friendly labels
 
+Current implementation constraints:
+- default viewer opens use the document's `current_version_id` only when that version is `ready` or `partial`
+- `pending`, `processing`, and `failed` current versions return `document_version_not_viewable`; older parsed versions are not shown as current evidence
+- `highlightCitationId` and `chunkId` navigation must resolve to the same current parsed version and matching parse revision
+- tokenized client document view/search/anchor/provenance routes enforce `shared_with_client`, configured `allowedDocumentIds`, current parsed version, and client-safe stripping
+- provider-deleted messages are excluded from linked message refs
+
 ### Why parsed view matters
 If you only return a signed PDF URL:
 - Socrates can cite it,

@@ -1,5 +1,9 @@
 # Orchestra Production Sprint Plan
 
+## Step 3: Live Doc Viewer / Evidence Surface
+
+Step 3 is implemented as an evidence-first viewer surface, not a generic file preview. Document viewer, anchor, search, provenance, client-token document routes, and Live Doc routes are backed by parsed sections, stable anchors, page metadata, accepted overlays, and backend-validated open targets. Default viewer/client document reads are pinned to the document's current `ready|partial` parsed version and matching parse revision; unviewable current versions return explicit errors instead of falling back to historical parsed versions. Citation highlights cannot move the viewer onto stale chunks, provider-deleted messages are excluded from provenance refs, and client-safe routes strip internal proposal/message/thread/provider/decision/user metadata.
+
 ## AI Layer Part 3: Structured Socrates Evidence Validation
 
 Part 3 is implemented as the structured answer and validation layer on top of Part 2 retrieval. Socrates answer payloads now validate against the required JSON contract, repair malformed model output once, degrade safely when repair fails, evaluate low retrieval confidence before answer synthesis, and persist the validated answer payload with backend-validated citations/open targets only. Live Doc provenance DTOs expose accepted, decision, superseded, pending-review, and conflict marker classes with client-safe stripping.

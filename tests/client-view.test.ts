@@ -525,6 +525,161 @@ describe("ClientViewService.getDocumentView", () => {
     await expect(service.getDocumentView(rawToken, "internal-doc-id"))
       .rejects.toMatchObject({ code: "client_document_not_shared", statusCode: 404 });
   });
+
+  it("rejects shared documents whose current version is not parsed/viewable", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      document: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          title: "Shared PRD",
+          kind: "prd",
+          currentVersionId: "ver-processing",
+          updatedAt: new Date("2026-01-01T00:00:00.000Z")
+        })
+      },
+      documentVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "ver-processing",
+          documentId: "doc-1",
+          projectId: "project-1",
+          status: "processing",
+          parseRevision: 2
+        })
+      },
+      documentSection: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    await expect(service.getDocumentView(rawToken, "doc-1")).rejects.toMatchObject({
+      code: "document_version_not_viewable",
+      statusCode: 409
+    });
+    expect(prisma.documentSection.findMany).not.toHaveBeenCalled();
+  });
+
+  it("pins client anchor lookup to the shared document current parsed version", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      document: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          currentVersionId: "ver-current"
+        }),
+        findUnique: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          currentVersionId: "ver-current"
+        })
+      },
+      documentVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "ver-current",
+          documentId: "doc-1",
+          projectId: "project-1",
+          status: "ready",
+          parseRevision: 3
+        })
+      },
+      documentSection: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    await expect(service.getAnchor(rawToken, "doc-1", "overview")).rejects.toMatchObject({
+      code: "anchor_not_found",
+      statusCode: 404
+    });
+    expect(prisma.documentSection.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          documentVersionId: "ver-current",
+          parseRevision: 3,
+          anchorId: "overview",
+          projectId: "project-1"
+        })
+      })
+    );
+  });
+
+  it("pins client document search to the current parsed version and parse revision", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      document: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          currentVersionId: "ver-current"
+        }),
+        findUnique: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          projectId: "project-1",
+          visibility: "shared_with_client",
+          currentVersionId: "ver-current"
+        })
+      },
+      documentVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "ver-current",
+          documentId: "doc-1",
+          projectId: "project-1",
+          status: "partial",
+          parseRevision: 4
+        })
+      },
+      documentSection: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    await service.searchDocument(rawToken, "doc-1", "auth");
+
+    expect(prisma.documentSection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          documentVersionId: "ver-current",
+          parseRevision: 4
+        })
+      })
+    );
+  });
 });
 
 describe("ClientViewService.getBrain", () => {

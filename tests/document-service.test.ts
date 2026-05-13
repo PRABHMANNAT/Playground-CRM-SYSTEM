@@ -172,6 +172,11 @@ describe("DocumentService", () => {
               specChangeProposalId: "proposal-1",
               linkType: "message",
               linkRefId: "msg-1"
+            },
+            {
+              specChangeProposalId: "proposal-1",
+              linkType: "message",
+              linkRefId: "msg-deleted"
             }
           ])
       },
@@ -182,6 +187,13 @@ describe("DocumentService", () => {
             senderLabel: "Client",
             sentAt: new Date("2026-01-02T00:00:00.000Z"),
             threadId: "thread-1"
+          },
+          {
+            id: "msg-deleted",
+            senderLabel: "Deleted Client",
+            sentAt: new Date("2026-01-03T00:00:00.000Z"),
+            threadId: "thread-1",
+            isDeletedByProvider: true
           }
         ])
       },
@@ -210,6 +222,14 @@ describe("DocumentService", () => {
       id: "msg-1",
       senderLabel: "Client"
     });
+    expect(section.linkedMessageRefs.map((ref: any) => ref.id)).not.toContain("msg-deleted");
+    expect(prisma.communicationMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          isDeletedByProvider: false
+        })
+      })
+    );
     expect(section.changeMarkers[0]).toMatchObject({
       changeProposalId: "proposal-1",
       status: "accepted"
@@ -765,7 +785,7 @@ describe("DocumentService", () => {
     );
   });
 
-  it("falls back to the latest parsed version when the current version is still pending", async () => {
+  it("rejects the current unviewable version instead of silently opening an older parsed version", async () => {
     const telemetry = { increment: vi.fn(), observeDuration: vi.fn() };
     const auditRecord = vi.fn().mockResolvedValue(undefined);
     const documentVersionFindFirstOrThrow = vi
@@ -849,28 +869,16 @@ describe("DocumentService", () => {
       telemetry as any
     );
 
-    const payload = await service.getViewerPayload("project-1", "doc-1", "user-1");
-
-    expect(payload.version.id).toBe("ver-ready");
-    expect(payload.sections[0].sectionId).toBe("sec-1");
-    expect(prisma.documentVersion.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          documentId: "doc-1",
-          status: { in: ["ready", "partial"] }
-        })
-      })
-    );
-    expect(telemetry.increment).toHaveBeenCalledWith(
+    await expect(service.getViewerPayload("project-1", "doc-1", "user-1")).rejects.toMatchObject({
+      code: "document_version_not_viewable",
+      statusCode: 409
+    });
+    expect(prisma.documentVersion.findFirst).not.toHaveBeenCalled();
+    expect(telemetry.increment).not.toHaveBeenCalledWith(
       "orchestra_viewer_requests_total",
       expect.objectContaining({ action: "open_document", project_role: "manager" })
     );
-    expect(auditRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        eventType: "open_document",
-        projectId: "project-1"
-      })
-    );
+    expect(auditRecord).not.toHaveBeenCalled();
   });
 
   it("rejects an explicit unviewable version instead of silently falling back", async () => {
@@ -919,6 +927,119 @@ describe("DocumentService", () => {
       statusCode: 409
     });
     expect(prisma.documentVersion.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("rejects highlight citations from stale non-current document versions", async () => {
+    const prisma = {
+      document: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "doc-1",
+          title: "Core PRD",
+          kind: "prd",
+          visibility: "internal",
+          currentVersionId: "ver-current",
+          projectId: "project-1",
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-01-04T00:00:00.000Z")
+        })
+      },
+      documentVersion: {
+        findFirstOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => ({
+          id: where.id,
+          documentId: "doc-1",
+          projectId: "project-1",
+          status: "ready",
+          parseRevision: where.id === "ver-current" ? 3 : 2,
+          parseConfidence: "0.900",
+          sourceLabel: where.id === "ver-current" ? "Current version" : "Old version",
+          createdAt: new Date("2026-01-04T00:00:00.000Z"),
+          processedAt: new Date("2026-01-04T01:00:00.000Z")
+        })),
+        findFirst: vi.fn()
+      },
+      socratesCitation: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "11111111-1111-1111-1111-111111111111",
+          projectId: "project-1",
+          citationType: "document_chunk",
+          refId: "chunk-old"
+        })
+      },
+      documentChunk: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "chunk-old",
+          projectId: "project-1",
+          documentVersionId: "ver-old",
+          parseRevision: 2,
+          sectionId: "sec-old",
+          documentVersion: {
+            id: "ver-old",
+            documentId: "doc-1",
+            projectId: "project-1",
+            status: "ready",
+            parseRevision: 2,
+            document: {
+              id: "doc-1",
+              visibility: "internal",
+              currentVersionId: "ver-current"
+            }
+          }
+        })
+      },
+      documentSection: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "sec-old",
+          projectId: "project-1",
+          documentVersionId: "ver-old",
+          parseRevision: 2,
+          anchorId: "old-anchor",
+          pageNumber: 1,
+          headingPath: ["Old"],
+          normalizedText: "Old text",
+          orderIndex: 0
+        }),
+        count: vi.fn().mockResolvedValue(1),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "sec-old",
+            projectId: "project-1",
+            documentVersionId: "ver-old",
+            parseRevision: 2,
+            anchorId: "old-anchor",
+            pageNumber: 1,
+            headingPath: ["Old"],
+            normalizedText: "Old text",
+            orderIndex: 0
+          }
+        ])
+      },
+      specChangeLink: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      }
+    } as any;
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      { enqueue: vi.fn() } as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.getViewerPayload("project-1", "doc-1", "user-1", {
+        highlightCitationId: "11111111-1111-1111-1111-111111111111"
+      })
+    ).rejects.toMatchObject({
+      code: "stale_viewer_highlight",
+      statusCode: 409
+    });
   });
 
   it("embeds contextual chunk content while keeping raw chunk content intact", async () => {

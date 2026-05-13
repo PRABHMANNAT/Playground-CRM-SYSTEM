@@ -366,6 +366,8 @@ Markers should communicate:
 
 ## 11.3 Viewer rule
 The viewer must never imply that the raw document itself was rewritten.
+Default viewer opens, citation highlights, chunk-to-section resolution, and client-token document routes must resolve against the document's current `ready|partial` parsed version and matching parse revision. If the current version is not viewable, the backend returns an explicit error instead of showing an older ready version as current truth evidence.
+Provider-deleted source messages must not appear in overlay/provenance message refs.
 
 ---
 

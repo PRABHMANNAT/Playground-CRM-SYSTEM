@@ -196,19 +196,7 @@ export class ClientViewService {
     }
 
     const document = await this.assertDocumentIsShared(documentId, project.id, config);
-
-    const currentVersion = document.currentVersionId
-      ? await this.prisma.documentVersion.findUnique({
-          where: { id: document.currentVersionId }
-        })
-      : await this.prisma.documentVersion.findFirst({
-          where: { documentId, projectId: project.id, status: "ready" },
-          orderBy: { createdAt: "desc" }
-        });
-
-    if (!currentVersion) {
-      throw new AppError(404, "Document version not available", "document_version_not_found");
-    }
+    const currentVersion = await this.resolveClientCurrentDocumentVersion(document, project.id);
 
     const sections = await this.prisma.documentSection.findMany({
       where: { documentVersionId: currentVersion.id, parseRevision: currentVersion.parseRevision },
@@ -244,22 +232,19 @@ export class ClientViewService {
       throw new AppError(403, "Documents not enabled for this share", "client_share_feature_disabled");
     }
 
-    await this.assertDocumentIsShared(documentId, project.id, config);
+    const document = await this.assertDocumentIsShared(documentId, project.id, config);
+    const currentVersion = await this.resolveClientCurrentDocumentVersion(document, project.id);
 
     const section = await this.prisma.documentSection.findFirst({
-      where: { anchorId, projectId: project.id },
-      orderBy: { createdAt: "desc" }
+      where: {
+        anchorId,
+        projectId: project.id,
+        documentVersionId: currentVersion.id,
+        parseRevision: currentVersion.parseRevision
+      }
     });
 
     if (!section) {
-      throw new AppError(404, "Anchor not found", "anchor_not_found");
-    }
-
-    // Verify the section belongs to the shared document
-    const version = await this.prisma.documentVersion.findUnique({
-      where: { id: section.documentVersionId }
-    });
-    if (!version || version.documentId !== documentId) {
       throw new AppError(404, "Anchor not found", "anchor_not_found");
     }
 
@@ -278,17 +263,14 @@ export class ClientViewService {
       throw new AppError(403, "Documents not enabled for this share", "client_share_feature_disabled");
     }
 
-    await this.assertDocumentIsShared(documentId, project.id, config);
-
-    const document = await this.prisma.document.findUnique({ where: { id: documentId } });
-    if (!document || !document.currentVersionId) {
-      throw new AppError(404, "Document not found", "document_not_found");
-    }
+    const document = await this.assertDocumentIsShared(documentId, project.id, config);
+    const currentVersion = await this.resolveClientCurrentDocumentVersion(document, project.id);
 
     const normalizedQ = q.toLowerCase();
     const sections = await this.prisma.documentSection.findMany({
       where: {
-        documentVersionId: document.currentVersionId,
+        documentVersionId: currentVersion.id,
+        parseRevision: currentVersion.parseRevision,
         normalizedText: { contains: normalizedQ }
       },
       orderBy: { orderIndex: "asc" },
@@ -312,20 +294,18 @@ export class ClientViewService {
       throw new AppError(403, "Documents not enabled for this share", "client_share_feature_disabled");
     }
 
-    await this.assertDocumentIsShared(documentId, project.id, config);
+    const document = await this.assertDocumentIsShared(documentId, project.id, config);
+    const currentVersion = await this.resolveClientCurrentDocumentVersion(document, project.id);
 
     const section = await this.prisma.documentSection.findFirst({
-      where: { anchorId, projectId: project.id },
-      orderBy: { createdAt: "desc" }
+      where: {
+        anchorId,
+        projectId: project.id,
+        documentVersionId: currentVersion.id,
+        parseRevision: currentVersion.parseRevision
+      }
     });
     if (!section) throw new AppError(404, "Section not found", "anchor_not_found");
-
-    const version = await this.prisma.documentVersion.findUnique({
-      where: { id: section.documentVersionId }
-    });
-    if (!version || version.documentId !== documentId) {
-      throw new AppError(404, "Section not found", "anchor_not_found");
-    }
 
     // Adjacent sections (±2) from same document version
     const adjacent = await this.prisma.documentSection.findMany({
@@ -416,6 +396,37 @@ export class ClientViewService {
     }
 
     return document;
+  }
+
+  private async resolveClientCurrentDocumentVersion(
+    document: { id: string; currentVersionId: string | null },
+    projectId: string
+  ) {
+    if (!document.currentVersionId) {
+      throw new AppError(404, "Document version not available", "document_version_not_found");
+    }
+
+    const currentVersion = await this.prisma.documentVersion.findUnique({
+      where: { id: document.currentVersionId }
+    });
+
+    if (
+      !currentVersion ||
+      currentVersion.documentId !== document.id ||
+      currentVersion.projectId !== projectId
+    ) {
+      throw new AppError(404, "Document version not available", "document_version_not_found");
+    }
+
+    if (currentVersion.status !== "ready" && currentVersion.status !== "partial") {
+      throw new AppError(
+        409,
+        "Current document version is not ready for parsed viewing yet",
+        "document_version_not_viewable"
+      );
+    }
+
+    return currentVersion;
   }
 
   private async getSectionAcceptedChangeSummaries(projectId: string, sectionId: string): Promise<string[]> {

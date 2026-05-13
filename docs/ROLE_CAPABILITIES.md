@@ -180,6 +180,8 @@ Client:
 ### Notes
 - Client document view must be safe by projection, not by hiding buttons.
 - If a doc or section is not explicitly shareable, the client route must reject it.
+- Client document view, anchor, search, and provenance are pinned to the shared document's current `ready|partial` parsed version and matching parse revision.
+- Client-safe viewer/provenance strips message ids, thread ids, provider refs, proposal ids, acceptedBy/internal users, internal decisions, comments, and ops metadata.
 - Live-doc saves do not change accepted truth directly. They create drafts/review artifacts only.
 
 ---

@@ -313,6 +313,10 @@ Backend guarantee:
 - open-targets are validated before persistence in Socrates
 - document-section targets are viewer-openable
 - client-safe filtering removes internal targets when applicable
+- document viewer targets default to the document's current `ready|partial` parsed version; explicit `versionId` can open a viewable historical parsed version, but Socrates citation highlights remain current-version-only
+- if the current version is still `pending`, `processing`, or `failed`, the viewer returns `document_version_not_viewable` instead of showing an older parsed version as current
+- client-token document view, anchor, search, and provenance calls are pinned to `shared_with_client` documents, `allowedDocumentIds` when configured, current `ready|partial` version, and matching parse revision
+- provider-deleted messages are not exposed in viewer/provenance message refs
 
 ---
 

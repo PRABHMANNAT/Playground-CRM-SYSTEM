@@ -1394,20 +1394,28 @@ title: string
 }
 ```
 
-#### `GET /v1/projects/:projectId/documents/:documentId/viewer`
+#### `GET /v1/projects/:projectId/documents/:documentId/view`
 ```typescript
-// Query params (mutually exclusive — only one allowed)
+// Query params (`anchorId`, `sectionId`, and `chunkId` are mutually exclusive)
 {
+  versionId?: string,
+  page?: number,
+  pageSize?: number,       // max 200
   anchorId?: string,
   sectionId?: string,
-  chunkId?: string
+  chunkId?: string,
+  highlightCitationId?: string
 }
 ```
+
+Default opens use `documents.current_version_id` only when that version is `ready|partial`.
+If the current version is `pending`, `processing`, or `failed`, the viewer returns `document_version_not_viewable` instead of falling back to an older parsed version.
+Citation highlights must resolve to the same current parsed version and matching `parse_revision`.
 
 #### `POST /v1/projects/:projectId/documents/:documentId/reprocess`
 No body. Manager-only.
 
-#### `GET /v1/projects/:projectId/documents/search`
+#### `GET /v1/projects/:projectId/documents/:documentId/search`
 ```typescript
 // Query params
 {
@@ -2331,26 +2339,37 @@ interface CommunicationSummary {
 
 ## 15. Viewer Payload Schemas
 
-### ViewerPayload (returned by `GET /documents/:id/viewer`)
+### ViewerPayload (returned by `GET /documents/:id/view`)
 
 ```typescript
 interface ViewerPayload {
   document: {
     id: string;
     title: string;
-    mimeType: string;
+    kind: string;
+    currentVersionId: string | null;
   };
   version: {
     id: string;
-    versionLabel: string;
+    sourceLabel: string | null;
     status: DocumentVersionStatus;
-    pageCount?: number;
-    wordCount?: number;
-    processedAt?: Date;
+    parseRevision: number;
+    isCurrent: boolean;
+    processedAt?: string | null;
   };
   sections: SectionReadModel[];
-  focusedSectionId?: string;   // if sectionId query param used
-  focusedAnchorId?: string;    // if anchorId query param used
+  selected: null | {
+    source: "anchor" | "section" | "chunk" | "citation";
+    documentId: string;
+    documentVersionId: string;
+    sectionId: string;
+    anchorId: string;
+    pageNumber: number | null;
+    chunkId: string | null;
+  };
+  highlight: HighlightReadModel | null;
+  viewerState: null | { documentId: string; documentVersionId: string; anchorId: string; pageNumber: number | null };
+  meta: { page: number; pageSize: number; totalCount: number; totalPages: number; hasMore: boolean };
 }
 ```
 
@@ -2358,21 +2377,18 @@ interface ViewerPayload {
 
 ```typescript
 interface SectionReadModel {
-  id: string;
-  title?: string;
-  headingLevel?: number;
-  bodyText: string;
-  pageStart?: number;
-  pageEnd?: number;
-  sectionIndex: number;
-  anchorId?: string;
-  wordCount?: number;
-  parentSectionId?: string;
-  childSectionIds: string[];
+  sectionId: string;
+  anchorId: string;
+  citationLabel: string;
+  pageNumber: number | null;
+  headingPath: string[];
+  orderIndex: number;
+  text: string;
   hasCurrentTruthOverlay: boolean;
   currentTruthSummary: string[] | null;
-  markers: ViewerChangeMarker[];
-  highlights: HighlightReadModel[];
+  changeMarkers: ViewerChangeMarker[];
+  linkedDecisionIds: string[];
+  linkedMessageRefs: MessageRef[];
 }
 ```
 
@@ -2380,11 +2396,17 @@ interface SectionReadModel {
 
 ```typescript
 interface ViewerChangeMarker {
-  proposalId: string;
-  proposalTitle: string;
-  proposalStatus: SpecChangeStatus;
-  relationship: SpecChangeLinkRelationship;  // "affected" | "source" | "context"
-  messageRef?: MessageRef;   // only for manager/dev; stripped for client
+  changeProposalId: string | null;
+  proposalType: string;
+  status: "accepted";
+  acceptedAt: string | null;
+  acceptedBy: string | null;
+  title: string;
+  summary: string;
+  decisionRecordId: string | null;
+  linkedBrainNodeIds: string[];
+  linkedThreadIds: string[];
+  linkedMessageRefs: MessageRef[];
 }
 ```
 
@@ -2392,10 +2414,15 @@ interface ViewerChangeMarker {
 
 ```typescript
 interface HighlightReadModel {
-  chunkId: string;
-  chunkIndex: number;
-  startOffset?: number;
-  endOffset?: number;
+  citationId: string;
+  citationType: "document_section" | "document_chunk";
+  refId: string;
+  sectionId: string;
+  anchorId: string;
+  pageNumber: number | null;
+  chunkId: string | null;
+  citationLabel: string;
+  openTarget: { targetType: "document_section"; targetRef: { documentId: string; documentVersionId: string; anchorId: string; pageNumber?: number | null } };
 }
 ```
 
@@ -2403,16 +2430,17 @@ interface HighlightReadModel {
 
 ```typescript
 interface MessageRef {
-  messageId: string;
-  fromEmail?: string;
-  fromName?: string;
-  subject?: string;
-  sentAt?: Date;
-  threadId: string;
+  type: "message" | "thread";
+  id: string;
+  senderLabel?: string;
+  subject?: string | null;
+  sentAt?: string;
+  lastMessageAt?: string | null;
+  threadId?: string | null;
 }
 ```
 
-**Client role stripping**: `messageRef` is removed from all `ViewerChangeMarker` objects when the requesting user has `workspaceRoleDefault === "client"`.
+**Client-safe stripping**: tokenized client document routes expose only shared documents and safe accepted-change summary text. They strip proposal ids, source message/thread ids, provider refs, acceptedBy/internal users, internal decisions, comments, and ops metadata.
 
 ---
 

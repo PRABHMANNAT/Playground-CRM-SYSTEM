@@ -833,6 +833,8 @@ All auth routes are prefixed `/v1/auth/`.
 | `highlightCitationId` | UUID | Optional. Highlight a specific citation |
 
 > **Constraint:** `anchorId`, `sectionId`, and `chunkId` are mutually exclusive — provide at most one.
+> Default opens require the document's current version to be `ready` or `partial`. If the current version is `pending`, `processing`, or `failed`, the backend returns `409 document_version_not_viewable` instead of falling back to an older parsed version.
+> `highlightCitationId` must resolve to the same current parsed version and matching parse revision.
 
 **Response:**
 
@@ -890,19 +892,14 @@ All auth routes are prefixed `/v1/auth/`.
         "currentTruthSummary": ["SSO is now required per accepted change"]
       }
     ],
-    "targetSection": {
+    "selected": {
       "source": "anchor",
-      "section": {
-        "id": "uuid",
-        "anchorId": "auth-requirements",
-        "pageNumber": 3,
-        "headingPath": ["Authentication", "Requirements"],
-        "orderIndex": 5,
-        "normalizedText": "The system must support..."
-      },
-      "chunkId": null,
-      "citationId": null,
-      "citationType": null
+      "documentId": "uuid",
+      "documentVersionId": "uuid",
+      "sectionId": "uuid",
+      "anchorId": "auth-requirements",
+      "pageNumber": 3,
+      "chunkId": null
     },
     "highlight": {
       "citationId": "uuid",
@@ -945,7 +942,8 @@ All auth routes are prefixed `/v1/auth/`.
 - When a user clicks a section in the doc, use `sectionId` or `anchorId` to scroll to it and pass those params to get the target context.
 - When Socrates returns a `document_section` open-target, use `anchorId` from the target ref as the `anchorId` query param.
 - When Socrates returns a citation with `highlightCitationId`, pass it as `highlightCitationId` to illuminate the cited chunk.
-- Poll document status from `GET .../documents/:documentId` before opening the viewer — don't open a `pending` or `failed` doc.
+- Poll document status from `GET .../documents/:documentId` before opening the viewer — don't open a `pending`, `processing`, or `failed` doc.
+- Provider-deleted messages are excluded from `linkedMessageRefs`.
 
 **Related surfaces:** `doc_viewer`
 
