@@ -133,7 +133,8 @@ async function retrieveDocumentChunks(
       ON ds.id = dc.section_id
      AND ds.parse_revision = dv.parse_revision
     WHERE dc.project_id = $1
-      AND dv.status = 'ready'
+      AND d.current_version_id = dv.id
+      AND dv.status IN ('ready', 'partial')
       AND dc.parse_revision = dv.parse_revision
       AND dc.embedding IS NOT NULL
       ${visibilityFilter}
@@ -253,7 +254,8 @@ async function retrieveDocumentLexicalChunks(
       ON ds.id = dc.section_id
      AND ds.parse_revision = dv.parse_revision
     WHERE dc.project_id = $1
-      AND dv.status = 'ready'
+      AND d.current_version_id = dv.id
+      AND dv.status IN ('ready', 'partial')
       AND dc.parse_revision = dv.parse_revision
       AND (${lexicalWhere})
       ${visibilityFilter}

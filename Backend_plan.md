@@ -1213,9 +1213,12 @@ All long-running or retry-sensitive work should go through `job_runs`.
 - jobs must emit audit events for meaningful lifecycle points
 
 ### Example idempotency key patterns
-- `parse_document_version:{documentVersionId}:{updatedAt}`
+- `parse:{documentVersionId}:{parseRevision}`
+- `chunk:{documentVersionId}:{parseRevision}`
+- `embed:{documentVersionId}:{parseRevision}`
+- `source-package:{projectId}:{currentSourceSignature}`
 - `sync_connector_messages:{connectorId}:{cursorHash}`
-- `apply_accepted_change:{changeProposalId}:{statusVersion}`
+- `change:apply:{changeProposalId}`
 - `refresh_dashboard_snapshot:{scope}:{projectId or orgId}:{timeBucket}`
 
 ---

@@ -109,7 +109,7 @@ Part 2 is implemented on top of the Part 1 planner. The runtime Socrates path is
 question -> deterministic intent/page routing -> Product Brain/graph/link traversal -> plan-approved dense + independent lexical retrieval -> deterministic or optional provider rerank -> evidence-card compression -> token budget -> cache-friendly prompt -> answer generation -> citation/open-target validation.
 
 Hybrid retrieval uses:
-- dense pgvector retrieval over contextual `document_chunks` and `communication_message_chunks`
+- dense pgvector retrieval over contextual `document_chunks` and `communication_message_chunks`; document chunk retrieval is restricted to each document's `current_version_id`, valid `ready|partial` versions, matching `parse_revision`, and project scope so stale historical ready chunks cannot answer as current source evidence
 - independent lexical retrieval over contextual/lexical content, exact terms, headings, titles, senders, subjects, anchors, and message bodies, so exact-term recall does not depend on vector recall
 - structured traversal through Product Brain refs, Brain Graph neighbors, section links, accepted changes, decisions, messages, and dashboard snapshots
 

@@ -14,6 +14,50 @@ const baseInput = {
 };
 
 describe("hybrid retrieval independent lexical branches", () => {
+  it("filters dense and lexical document retrieval to current parsed document versions", async () => {
+    const plan = buildRetrievalPlan({
+      intent: "original_source",
+      pageContext: "doc_viewer",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: false,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+
+    const prisma = {
+      artifactVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentSection: { findMany: vi.fn().mockResolvedValue([]) },
+      specChangeLink: { findMany: vi.fn().mockResolvedValue([]) },
+      specChangeProposal: { findMany: vi.fn().mockResolvedValue([]) },
+      decisionRecord: { findMany: vi.fn().mockResolvedValue([]) },
+      communicationMessage: { findMany: vi.fn().mockResolvedValue([]) },
+      dashboardSnapshot: { findFirst: vi.fn().mockResolvedValue(null) },
+      $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    } as any;
+
+    await hybridRetrieveDetailed(prisma, {} as any, "org-1", {
+      ...baseInput,
+      query: "Where is current onboarding evidence?",
+      intent: "original_source",
+      domains: domainsFromPlan(plan),
+      plan,
+    });
+
+    const sqlCalls = prisma.$queryRawUnsafe.mock.calls.map(([sql]: [string]) => sql.replace(/\s+/g, " "));
+    const denseSql = sqlCalls.find((sql: string) => sql.includes("FROM document_chunks dc") && sql.includes("ORDER BY dc.embedding"));
+    const lexicalSql = sqlCalls.find((sql: string) => sql.includes("FROM document_chunks dc") && sql.includes("ORDER BY dc.created_at DESC"));
+
+    for (const sql of [denseSql, lexicalSql]) {
+      expect(sql).toBeDefined();
+      expect(sql).toContain("dc.project_id = $1");
+      expect(sql).toContain("d.current_version_id = dv.id");
+      expect(sql).toContain("dv.status IN ('ready', 'partial')");
+      expect(sql).toContain("dc.parse_revision = dv.parse_revision");
+    }
+  });
+
   it("returns exact document lexical matches even when dense chunk retrieval misses", async () => {
     const plan = buildRetrievalPlan({
       intent: "original_source",

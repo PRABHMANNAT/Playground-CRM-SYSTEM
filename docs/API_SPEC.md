@@ -632,6 +632,7 @@ Trigger full current-truth rebuild.
 
 ### What rebuild means
 - regenerate Source Package if needed, using only each document’s current `ready|partial` version and that version’s current `parseRevision`
+- Socrates document retrieval uses the same current parsed source rule: document chunks must belong to the parent document's `currentVersionId`, the version must be `ready|partial`, and chunk `parseRevision` must match the version `parseRevision`.
 - regenerate Clarified Brief if needed
 - regenerate / recompute graph projection
 - rebuild current Product Brain artifact

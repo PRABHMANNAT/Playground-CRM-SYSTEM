@@ -123,6 +123,7 @@ Critical model semantics:
 - `document_versions` are source-evidence records. They are never replaced in place.
 - `document_versions.parse_revision` tracks reprocessing of the same uploaded bytes.
 - `document_sections` and `document_chunks` are versioned by `(document_version_id, parse_revision, ...)`.
+- Socrates/document retrieval only treats chunks as current source evidence when their `document_version_id` equals the parent document's `current_version_id`, the version is `ready|partial`, and the chunk `parse_revision` matches the version `parse_revision`.
 - reprocessing creates a new parse revision instead of deleting historical section/chunk evidence.
 - `artifact_versions` store immutable derived truth objects of type:
   - `source_package`

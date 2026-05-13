@@ -2097,9 +2097,9 @@ interface NormalizedAttachment {
 
 | Job Name | Trigger | Idempotency Key Pattern |
 |----------|---------|------------------------|
-| `parse_document` | Document upload/reprocess | `document:parse:{documentVersionId}` |
-| `chunk_document` | After parse | `document:chunk:{documentVersionId}` |
-| `embed_document_chunks` | After chunking | `document:embed:{documentVersionId}` |
+| `parse_document` | Document upload/reprocess | `parse:{documentVersionId}:{parseRevision}` |
+| `chunk_document` | After parse | `chunk:{documentVersionId}:{parseRevision}` |
+| `embed_document_chunks` | After chunking | `embed:{documentVersionId}:{parseRevision}` |
 | `generate_source_package` | After current `ready|partial` source docs | `source-package:{projectId}:{signature}` |
 | `generate_clarified_brief` | After source package | `brain:clarified-brief:{projectId}` |
 | `generate_brain_graph` | After clarified brief | `brain:graph:{projectId}` |

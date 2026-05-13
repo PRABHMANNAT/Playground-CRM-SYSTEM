@@ -268,6 +268,7 @@ Logical document records. One document may have many immutable versions.
 - `documents` are logical containers.
 - `document_versions` hold immutable source file payloads.
 - `current_version_id` is the logical current source version pointer. Product Brain source-package generation only considers that current version when it is `ready` or `partial`; older ready versions remain inspectable but are not treated as current source truth.
+- Socrates document retrieval follows the same invariant: dense and lexical document chunk retrieval join through the parent document and require `documents.current_version_id = document_versions.id`, `document_versions.status IN ('ready', 'partial')`, and matching chunk/version `parse_revision`.
 
 ---
 
