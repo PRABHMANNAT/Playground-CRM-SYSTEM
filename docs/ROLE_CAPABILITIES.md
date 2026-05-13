@@ -195,6 +195,7 @@ Client:
 | Open document targets | Yes | Yes | Shared-safe only |
 | Open internal message/change targets | Yes | Yes | No |
 | Ask about dashboard internals | Yes | Yes (project-scoped only) | No |
+| Use Socrates `dashboard_general` context | Yes | No | No |
 
 ### Notes
 - Client Socrates can exist, but only as a **client-safe mode**.

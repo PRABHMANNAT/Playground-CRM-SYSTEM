@@ -1521,7 +1521,7 @@ Primary Socrates answer route.
 ```
 
 ### Transport
-- SSE recommended for token streaming
+- SSE emits `message_created`, a validated answer `delta`, then `done`; provider token text is buffered until schema/citation/open-target validation
 - final persisted assistant message should be queryable afterward
 
 ### Final answer contract

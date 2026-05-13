@@ -106,6 +106,15 @@ function isCurrentParsedChunk(chunk: any) {
   );
 }
 
+async function isCurrentBrainNode(prisma: any, projectId: string, node: any) {
+  if (!node?.artifactVersionId) return false;
+  const graphArtifact = await prisma.artifactVersion.findFirst({
+    where: { projectId, artifactType: "brain_graph", status: "accepted" },
+    orderBy: { versionNumber: "desc" },
+  });
+  return graphArtifact?.id === node.artifactVersionId;
+}
+
 export class CitationValidationService {
   constructor(private readonly prisma: any) {}
 
@@ -200,6 +209,9 @@ export class CitationValidationService {
       case "brain_node": {
         const node = await this.prisma.brainNode.findFirst({ where: { id: citation.refId, projectId } });
         if (!node) return { valid: false, reason: "missing_or_deleted" };
+        if (!(await isCurrentBrainNode(this.prisma, projectId, node))) {
+          return { valid: false, reason: "stale_or_not_current" };
+        }
         if (!isClientContext) return { valid: true };
         const links = await this.prisma.brainSectionLink.findMany({
           where: { projectId, brainNodeId: node.id },
@@ -357,7 +369,10 @@ export class OpenTargetValidationService {
           return { valid: false, reason: "not_backed_by_citation" };
         }
         const node = await this.prisma.brainNode.findFirst({ where: { id: target.targetRef.nodeId, projectId: input.projectId } });
-        return node ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+        if (!node) return { valid: false, reason: "missing_or_deleted" };
+        return (await isCurrentBrainNode(this.prisma, input.projectId, node))
+          ? { valid: true }
+          : { valid: false, reason: "stale_or_not_current" };
       }
       case "change_proposal": {
         if (!this.hasCitation(input, "change_proposal", target.targetRef.proposalId)) {

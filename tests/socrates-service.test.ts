@@ -181,6 +181,7 @@ function makeService(envOverrides: Partial<AppEnv> = {}) {
     prismaDecisionRecordFindFirst,
     prismaArtifactVersionFindFirst,
     generationProvider,
+    projectService,
   };
 }
 
@@ -439,6 +440,35 @@ describe("SocratesService session ownership and selected-ref validation", () => 
     ).rejects.toMatchObject({
       code: "invalid_viewer_state",
       statusCode: 422,
+    });
+  });
+
+  it("rejects non-manager creation of general-dashboard Socrates context", async () => {
+    const { service, projectService } = makeService();
+    projectService.ensureProjectAccess.mockResolvedValue({ projectRole: "dev", isActive: true });
+
+    await expect(
+      service.createSession(PROJECT_ID, USER_ID, {
+        pageContext: "dashboard_general",
+      })
+    ).rejects.toMatchObject({
+      code: "socrates_dashboard_general_forbidden",
+      statusCode: 403,
+    });
+  });
+
+  it("rejects non-manager patching into general-dashboard Socrates context", async () => {
+    const { service, prismaSessionFindFirst, projectService } = makeService();
+    prismaSessionFindFirst.mockResolvedValue(makeBaseSession({ pageContext: "dashboard_project" }));
+    projectService.ensureProjectAccess.mockResolvedValue({ projectRole: "dev", isActive: true });
+
+    await expect(
+      service.patchContext(PROJECT_ID, SESSION_ID, USER_ID, {
+        pageContext: "dashboard_general",
+      })
+    ).rejects.toMatchObject({
+      code: "socrates_dashboard_general_forbidden",
+      statusCode: 403,
     });
   });
 });

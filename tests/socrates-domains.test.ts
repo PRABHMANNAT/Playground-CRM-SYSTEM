@@ -24,6 +24,14 @@ describe("selectDomains", () => {
     expect(domains.includeDocuments).toBe(true);
   });
 
+  it("client_view never enables internal dashboard snapshots even for dashboard intent", () => {
+    const domains = selectDomains("client_view", "dashboard_status");
+    expect(domains.includeDashboard).toBe(false);
+    expect(domains.includeChanges).toBe(false);
+    expect(domains.includeDecisions).toBe(false);
+    expect(domains.includeCommunications).toBe(false);
+  });
+
   it("brain_graph enables brain nodes + documents + changes", () => {
     const domains = selectDomains("brain_graph", "brain_local");
     expect(domains.includeBrainNodes).toBe(true);

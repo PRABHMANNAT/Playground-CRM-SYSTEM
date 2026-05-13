@@ -1832,12 +1832,16 @@ interface ProductBrain {
 
 ```typescript
 enum QueryIntent {
-  factual_lookup   = "factual_lookup",    // Find specific fact from docs
-  concept_explore  = "concept_explore",   // Understand a concept or area
-  change_trace     = "change_trace",      // Trace change history or decisions
-  dependency_map   = "dependency_map",    // Understand dependencies
-  status_check     = "status_check",      // Check current state
-  cross_reference  = "cross_reference"    // Connect related items
+  current_truth      = "current_truth",
+  original_source    = "original_source",
+  change_history     = "change_history",
+  decision_history   = "decision_history",
+  communication_lookup = "communication_lookup",
+  doc_local          = "doc_local",
+  brain_local        = "brain_local",
+  dashboard_status   = "dashboard_status",
+  comparison_or_diff = "comparison_or_diff",
+  explain_for_role   = "explain_for_role"
 }
 ```
 
@@ -1845,10 +1849,13 @@ enum QueryIntent {
 
 ```typescript
 interface RetrievalDomains {
-  documents: boolean;
-  brain: boolean;
-  communications: boolean;
-  changes: boolean;
+  includeDocuments: boolean;
+  includeBrainNodes: boolean;
+  includeProductBrain: boolean;
+  includeChanges: boolean;
+  includeDecisions: boolean;
+  includeDashboard: boolean;
+  includeCommunications: boolean;
 }
 ```
 

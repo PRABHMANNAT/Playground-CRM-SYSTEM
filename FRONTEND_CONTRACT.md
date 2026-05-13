@@ -640,7 +640,7 @@ Actual SSE events:
 | Event | Meaning |
 |---|---|
 | `message_created` | user and placeholder assistant messages persisted |
-| `delta` | streamed markdown token chunk |
+| `delta` | validated final answer markdown emitted before `done` |
 | `done` | final answer payload with citations/open-targets |
 | `error` | stream failed; assistant message marked failed |
 

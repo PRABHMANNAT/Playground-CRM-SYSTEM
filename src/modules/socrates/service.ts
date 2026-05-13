@@ -1842,6 +1842,9 @@ export class SocratesService {
       viewerState: z.infer<typeof createSessionBodySchema>["viewerState"] | null;
     }
   ) {
+    if (pageContext === "dashboard_general" && projectRole !== "manager") {
+      throw new AppError(403, "General-dashboard Socrates context requires manager access", "socrates_dashboard_general_forbidden");
+    }
     const isClientContext = projectRole === "client" || pageContext === "client_view";
     await this.assertSelectedRefValid(projectId, input.selectedRefType ?? null, input.selectedRefId ?? null, isClientContext);
     await this.assertViewerStateValid(projectId, input.viewerState ?? null, isClientContext);

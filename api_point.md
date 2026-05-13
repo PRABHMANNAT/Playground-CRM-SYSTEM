@@ -1463,9 +1463,9 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `selectedRefId` | UUID | Only with `selectedRefType` | Must be paired |
 | `viewerState` | object | No | Only used in `doc_viewer` context |
 
-**`pageContext` enum:** `"dashboard_general"` | `"dashboard_project"` | `"brain_overview"` | `"brain_graph"` | `"doc_viewer"` | `"client_view"`
+**`pageContext` enum:** `"dashboard_general"` | `"dashboard_project"` | `"brain_overview"` | `"brain_graph"` | `"doc_viewer"` | `"live_doc"` | `"client_view"`
 
-**`selectedRefType` enum:** `"document"` | `"document_section"` | `"brain_node"` | `"change_proposal"` | `"decision_record"` | `"dashboard_scope"`
+**`selectedRefType` enum:** `"document"` | `"document_section"` | `"live_doc_section"` | `"brain_node"` | `"change_proposal"` | `"decision_record"` | `"dashboard_scope"`
 
 **Validation:** `selectedRefType` and `selectedRefId` must **both be provided or both omitted**.
 
@@ -3101,10 +3101,10 @@ GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
 
 | Enum | Values |
 |---|---|
-| `pageContext` | `"dashboard_general"` \| `"dashboard_project"` \| `"brain_overview"` \| `"brain_graph"` \| `"doc_viewer"` \| `"client_view"` |
-| `selectedRefType` | `"document"` \| `"document_section"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_scope"` |
-| `citationType` | `"document_section"` \| `"document_chunk"` \| `"message"` \| `"brain_node"` \| `"product_brain"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_snapshot"` |
-| `openTargetType` | `"document_section"` \| `"message"` \| `"thread"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_filter"` |
+| `pageContext` | `"dashboard_general"` \| `"dashboard_project"` \| `"brain_overview"` \| `"brain_graph"` \| `"doc_viewer"` \| `"live_doc"` \| `"client_view"` |
+| `selectedRefType` | `"document"` \| `"document_section"` \| `"live_doc_section"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_scope"` |
+| `citationType` | `"live_doc_section"` \| `"document_section"` \| `"document_chunk"` \| `"message"` \| `"brain_node"` \| `"product_brain"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_snapshot"` |
+| `openTargetType` | `"live_doc_section"` \| `"document_section"` \| `"message"` \| `"thread"` \| `"brain_node"` \| `"change_proposal"` \| `"decision_record"` \| `"dashboard_filter"` |
 
 ### Auth / Roles
 

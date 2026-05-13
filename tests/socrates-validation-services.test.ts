@@ -8,6 +8,9 @@ const chunkId = "22222222-2222-2222-2222-222222222222";
 const messageId = "33333333-3333-3333-3333-333333333333";
 const proposalId = "44444444-4444-4444-4444-444444444444";
 const snapshotId = "55555555-5555-5555-5555-555555555555";
+const brainNodeId = "66666666-1111-1111-1111-666666666666";
+const currentGraphId = "66666666-2222-2222-2222-666666666666";
+const oldGraphId = "66666666-3333-3333-3333-666666666666";
 const oldVersionId = "77777777-7777-7777-7777-777777777777";
 const currentVersionId = "88888888-8888-8888-8888-888888888888";
 
@@ -331,6 +334,35 @@ describe("CitationValidationService", () => {
     expect(result.valid).toHaveLength(1);
     expect(result.valid[0]?.label).toBe("Backend accepted change");
   });
+
+  it("drops brain-node citations from a superseded graph version", async () => {
+    const prisma = prismaMock();
+    prisma.artifactVersion.findFirst.mockResolvedValue({ id: currentGraphId, projectId, artifactType: "brain_graph", status: "accepted" });
+    prisma.brainNode.findFirst.mockResolvedValue({
+      id: brainNodeId,
+      projectId,
+      artifactVersionId: oldGraphId,
+      title: "Old node",
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "brain_node", refId: brainNodeId, label: "Old node" }],
+      evidenceCards: [
+        card({
+          sourceType: "brain_node",
+          citationRef: { type: "brain_node", id: brainNodeId, label: "Old node" },
+          trace: { brainNodeId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "brain_local",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
+  });
 });
 
 describe("OpenTargetValidationService", () => {
@@ -474,5 +506,34 @@ describe("OpenTargetValidationService", () => {
 
     expect(result.valid).toHaveLength(0);
     expect(result.dropped[0]?.reason).toBe("not_backed_by_citation");
+  });
+
+  it("drops brain-node targets from a superseded graph version", async () => {
+    const prisma = prismaMock();
+    prisma.artifactVersion.findFirst.mockResolvedValue({ id: currentGraphId, projectId, artifactType: "brain_graph", status: "accepted" });
+    prisma.brainNode.findFirst.mockResolvedValue({
+      id: brainNodeId,
+      projectId,
+      artifactVersionId: oldGraphId,
+      title: "Old node",
+    });
+    const service = new OpenTargetValidationService(prisma as never);
+
+    const result = await service.validate({
+      targets: [{ targetType: "brain_node", targetRef: { nodeId: brainNodeId } }],
+      citations: [{ type: "brain_node", refId: brainNodeId, label: "Old node" }],
+      evidenceCards: [
+        card({
+          sourceType: "brain_node",
+          citationRef: { type: "brain_node", id: brainNodeId, label: "Old node" },
+          trace: { brainNodeId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
   });
 });

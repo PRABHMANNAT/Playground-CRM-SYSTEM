@@ -302,7 +302,7 @@ Content max length: 8000 chars.
 | Event | Payload |
 |-------|---------|
 | `message_created` | `{ userMessageId, assistantMessageId }` |
-| `delta` | `{ text }` — streaming token chunk |
+| `delta` | `{ text }` — validated final answer markdown emitted before `done` |
 | `done` | Full answer: `{ assistantMessageId, answer_md, citations, open_targets, suggested_prompts, confidence, limitations }` |
 | `error` | `{ code, message }` |
 
@@ -338,7 +338,7 @@ Seven canonical page contexts determine both retrieval domain selection and rera
 | `brain_graph` | Selected node + neighbors, linked sections, changes | Boost `brain_node` 2.0×, selected node 3.0× hard |
 | `doc_viewer` | Selected section + ±2 adjacent sections, linked changes/messages | Boost `document_chunk` 2.0×, selected section 3.0× hard, neighbors 1.5× |
 | `live_doc` | Accepted live-doc sections + accepted Product Brain + accepted changes/decisions | Boost `live_doc_section` 2.0×, selected live-doc section 3.0× hard |
-| `client_view` | Client-safe documents + shared-evidence brain nodes + dashboard only | Never expose `isInternalOnly=true` candidates |
+| `client_view` | Client-safe documents + shared-evidence brain nodes only | Dashboard snapshots, internal messages, proposal internals, decisions, connector metadata, and provider refs are forbidden until dedicated client-safe projections exist |
 
 Seven selected-ref types trigger specific behavior:
 - `document_section` → selected section hard boost + neighbor expansion
@@ -544,24 +544,23 @@ The system prompt reinforces this: rule 2 says "prefer current accepted truth fo
 Client                    Server (SocratesService.streamAnswer)
 ------                    -----------------------------------------
 POST .../messages/stream
-                          1. Guard: ANTHROPIC_API_KEY present?
-                          2. ensureSessionAccess + ensureProjectAccess
-                          3. Persist user SocratesMessage
-                          4. Create placeholder assistant message (responseStatus=streaming)
-                          5. writeHead(200, SSE headers)
-                          6. sendEvent("message_created", {...})
-                          7. Start CHR-RAG pipeline (intent/domains/embed/retrieve/rerank)
-                          8. Build prompt
-                          9. client.messages.stream(...)
-event: delta { text }  ←  10. stream.on("text") fires repeatedly
-                          11. await stream.finalMessage()
-                          12. Parse + validate answer JSON
-                          13. Validate open-targets
-                          14. $transaction: update msg to completed + persist citations/targets
-                          15. Update suggestion cache (non-blocking)
-                          16. Record audit event
-event: done {...}      ←  17. sendEvent("done", full answer)
-                          18. reply.raw.end()  [in finally block]
+                          1. ensureSessionAccess + ensureProjectAccess
+                          2. Persist user SocratesMessage
+                          3. Create placeholder assistant message (responseStatus=streaming)
+                          4. writeHead(200, SSE headers)
+                          5. sendEvent("message_created", {...})
+                          6. Start CHR-RAG pipeline (intent/domains/embed/retrieve/rerank)
+                          7. Build prompt
+                          8. If generation is unavailable but evidence exists, build evidence-only degraded output
+                          9. Otherwise call client.messages.stream(...) and buffer provider text until final validation
+                          10. Parse + validate answer JSON
+                          11. Validate citations and open-targets
+                          12. $transaction: update msg to completed + persist citations/targets
+event: delta { text }  ←  13. emit the validated final answer text
+                          14. Update suggestion cache (non-blocking)
+                          15. Record audit event and redacted AI telemetry
+event: done {...}      ←  16. sendEvent("done", full answer)
+                          17. reply.raw.end()  [in finally block]
 
 On error at any step:
                           - Update assistant message to responseStatus=failed
@@ -736,10 +735,12 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 - Internal Socrates routes require `internalAuthGuard` (Bearer JWT and client-workspace-role blocking)
 - `ensureSessionAccess`: session must belong to project; caller must be project member (or own the session)
 - `ensureProjectAccess`: caller must be active project member
+- `dashboard_general` Socrates context is manager-only because it can retrieve org-wide dashboard snapshots
 - Client-safe filtering is fully server-side — not gated by client-provided flags
 
-### API key guard
-- `streamAnswer` throws `503 ai_provider_not_configured` immediately if `ANTHROPIC_API_KEY` is absent, before any DB writes
+### Generation credential behavior
+- If `ANTHROPIC_API_KEY` is absent after retrieval succeeds, `streamAnswer` returns a schema-valid evidence-only degraded answer with low/appropriate confidence and backend-validated citations/open-targets.
+- Retrieval, citation validation, open-target validation, telemetry, and history status handling still run; missing generation credentials are not treated as HTTP launch proof.
 
 ---
 
@@ -749,9 +750,9 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 |---|---|
 | Claude returns malformed JSON | Retry once with stricter prompt. If still invalid, return deterministic fallback answer shape. |
 | Open-target ref not found in DB | Target silently dropped. Citation retained. |
-| All retrieval tasks fail | Empty candidate list → Claude told "No evidence retrieved. Acknowledge the gap clearly." |
-| Generation throws mid-stream | Assistant message marked `failed`. Error SSE event sent. `reply.raw.end()` called in `finally`. |
-| `ANTHROPIC_API_KEY` missing | 503 thrown before any DB writes. |
+| All retrieval tasks fail | Empty/failed evidence path returns a cautious low-evidence answer or retrieval error; it must not fabricate. |
+| Generation throws mid-stream | If degraded mode has safe evidence, return evidence-only degraded output; otherwise assistant message is marked `failed`, an error SSE event is sent, and `reply.raw.end()` runs in `finally`. |
+| `ANTHROPIC_API_KEY` missing | Retrieval still runs; if safe evidence exists, Socrates returns a schema-valid degraded evidence-only answer with backend-validated citations/open-targets. |
 | Session not found | 404 `session_not_found` |
 | Project access denied | 403 `project_access_denied` |
 | Invalid pageContext | 400 `validation_error` (Zod) |
@@ -832,7 +833,7 @@ Reports are emitted to `evals/outputs/` in JSON and Markdown form for local debu
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | Yes for streaming | — | Optional in schema but validated at runtime in `streamAnswer` |
+| `ANTHROPIC_API_KEY` | Required for model generation | — | If absent, Socrates can return evidence-only degraded answers after retrieval; this is not HTTP launch proof |
 | `ANTHROPIC_MODEL_REASONING` | Yes | `claude-3-7-sonnet-latest` | Claude model ID |
 | `OPENAI_API_KEY` | Yes for embeddings | — | Required for vector retrieval |
 | `OPENAI_EMBEDDING_MODEL` | Yes | `text-embedding-3-small` | Must match the dimension used for stored embeddings |
@@ -867,7 +868,7 @@ Reports are emitted to `evals/outputs/` in JSON and Markdown form for local debu
 Feature 2 was implemented as a set of new modules on top of the existing modular monolith:
 
 1. **Prisma schema extension** (`prisma/schema.prisma`): Added 7 new enums and 5 new models + `DashboardSnapshot`. Migration in `0002_socrates_and_dashboard`.
-2. **CHR-RAG pipeline** (`src/lib/retrieval/`): Four new files — `intent.ts`, `domains.ts`, `hybrid.ts`, `rerank.ts`. Extended `types.ts` with `isNeighborSection` flag.
+2. **CHR-RAG pipeline** (`src/lib/retrieval/`): Intent classification, deterministic retrieval planning, hybrid retrieval, reranking, evidence packing, and legacy domain selection. Extended `types.ts` with section/node neighbor and plan metadata.
 3. **Socrates module** (`src/modules/socrates/`): `schemas.ts`, `prompts.ts`, `service.ts`, `routes.ts`, `index.ts`.
 4. **Wiring**: `src/types/index.ts` extended with `socratesService`. `src/setup-context.ts` instantiates `SocratesService` and adds inline job handler. `src/app/build-app.ts` registers routes. `src/worker.ts` registers BullMQ handler. `src/lib/jobs/types.ts` adds `precomputeSocratesSuggestions`.
 
@@ -989,17 +990,17 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 Production audit completed against the implemented codebase.
 
 ### Bug fix applied
-**Missing streaming timeout**: `SocratesService.streamAnswer` now creates an `AbortController` before initiating the Anthropic stream and sets a 120-second `setTimeout` to call `abortController.abort()`. The signal is passed to the Anthropic SDK's `messages.stream` call as the second argument (`{ signal: abortController.signal }`). In the `finally` block, `clearTimeout` is always called to prevent timer leaks. If the stream is aborted, the existing error handler marks the assistant message `failed`, sends an SSE `error` event to the client, and closes the connection.
+**Streaming timeout**: `SocratesService.streamAnswer` creates an `AbortController` before initiating the Anthropic stream and sets a timeout to call `abortController.abort()`. The signal is passed to the Anthropic SDK's `messages.stream` call as the second argument (`{ signal: abortController.signal }`). In the `finally` block, `clearTimeout` is always called to prevent timer leaks. If the stream is aborted, Socrates either returns configured evidence-only degraded output when safe evidence exists or marks the assistant message `failed`, sends an SSE `error` event, and closes the connection.
 
 ### Confirmed implemented
-- 10 `QueryIntent` values: `product_overview`, `requirement_detail`, `change_history`, `decision_record`, `dependency_map`, `blocker_status`, `feature_scope`, `stakeholder_update`, `review_readiness`, `general`
+- 10 `QueryIntent` values: `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`
 - 7 `PageContext` values: `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `client_view`
-- CHR-RAG 6-layer pipeline: domain selection → hybrid retrieval → neighbor expansion → intent routing → reranking → prompt construction with injection defense
-- SSE streaming lifecycle: persist user msg → placeholder assistant msg → stream tokens → validate Zod schema → persist citations/open-targets → mark completed
+- CHR-RAG pipeline: intent classification → deterministic retrieval plan → plan-approved hybrid retrieval/graph/link expansion → reranking → evidence-card compression → prompt construction with injection defense
+- SSE lifecycle: persist user msg → placeholder assistant msg → retrieve/generate or evidence-only degrade → validate schema/citations/open-targets → persist transactionally → emit `delta` + `done`
 - Suggestion invalidation now happens at two points: embed completion (Feature 1 fix) and accepted artifact creation (brain pipeline end)
 
 ### Test coverage
-- 117 tests passing total (all features combined)
+- Covered by the full backend `npm test` suite plus Socrates evals; do not rely on this document for a static test count.
 
 ## Launch-Gate Loop — 2026-04-21
 

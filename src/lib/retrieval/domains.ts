@@ -42,7 +42,7 @@ export function selectDomains(pageContext: PageContext, intent: QueryIntent): Re
   if (!isClientContext && intent === "communication_lookup") {
     overrides.includeCommunications = true;
   }
-  if (intent === "dashboard_status") {
+  if (!isClientContext && intent === "dashboard_status") {
     overrides.includeDashboard = true;
   }
   if (intent === "brain_local") {
@@ -124,7 +124,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeProductBrain: false,
     includeChanges: false,
     includeDecisions: false,
-    includeDashboard: true,
+    includeDashboard: false,
     includeCommunications: false,
   },
 };

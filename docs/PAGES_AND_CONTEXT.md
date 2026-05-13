@@ -119,6 +119,7 @@ Important current implementation note:
 - the Socrates route layer is currently mounted under `/v1/projects/:projectId/...`
 - that means the frontend must still provide a real accessible `projectId` even when `pageContext = dashboard_general`
 - org-wide dashboard behavior is therefore page-scoped but still session-backed by the active accessible project
+- `dashboard_general` Socrates sessions are manager-only; dev users must use `dashboard_project` for project-scoped dashboard questions
 
 ### `pageContext`
 One of the canonical page enums.
