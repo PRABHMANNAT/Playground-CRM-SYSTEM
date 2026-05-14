@@ -2068,6 +2068,8 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `accountLabel` | string (1–200 chars) | Optional |
 | `config` | Record<string, unknown> | Optional. Provider-specific config |
 
+`config` is metadata-only. Payloads containing token/secret/credential/password keys, OAuth token query strings, or Bearer token values are rejected with `422 connector_config_contains_secret` before persistence.
+
 **Response:** Updated connector object.
 
 ---

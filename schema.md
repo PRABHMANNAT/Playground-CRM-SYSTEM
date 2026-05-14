@@ -1528,7 +1528,7 @@ No body. Returns provider readiness rows for `manual_import`, `slack`, `gmail`, 
 #### `GET /v1/projects/:projectId/connectors/:connectorId` — no body
 
 #### `PATCH /v1/projects/:projectId/connectors/:connectorId`
-Manager-only. Body: `{ accountLabel?: string, config?: Record<string, unknown> }`.
+Manager-only. Body: `{ accountLabel?: string, config?: Record<string, unknown> }`. `config` is metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected with `connector_config_contains_secret` before persistence.
 
 #### `POST /v1/projects/:projectId/connectors/:provider/connect`
 Manager-only. Starts OAuth/provider connect where supported and creates signed, expiring, one-time OAuth state for OAuth providers.

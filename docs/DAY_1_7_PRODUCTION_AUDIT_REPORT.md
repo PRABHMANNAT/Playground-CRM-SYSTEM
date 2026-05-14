@@ -1,5 +1,15 @@
 # Orchestra Day 1-Day 7 Production Audit Report
 
+## Current First-Five-Steps Audit Addendum — 2026-05-14
+
+The historical Day 1-Day 7 entries below are superseded for release-candidate status by `docs/RELEASE_CANDIDATE_REPORT.md` and `docs/FULL_5_PART_PRODUCTION_AUDIT_REPORT.md`.
+
+Current baseline: `main` at `0065db5`, clean working tree before this audit, remote `origin https://github.com/KarthikRamesh9149/orchestrav2.git`.
+
+Current local gates: `npm ci`, `npm audit --json`, dummy-URL `npx prisma validate`, `npm run prisma:generate`, `npm run typecheck`, `npm run build`, `npm test`, `npm run eval:socrates`, `npm run eval:messages`, `npm run eval:all`, `npm run smoke:backend:dry-run`, and `npm run smoke:backend:mock` pass. Plain `npx prisma validate` remains environment-blocked when `DATABASE_URL` is unset. `npm run smoke:backend:http` remains environment-blocked without real API/DB/worker/storage/AI/provider smoke env.
+
+Current audit fix: connector config persistence now rejects token/secret/credential/password keys and obvious OAuth/Bearer token values before Prisma persistence. This closes a credential-storage gap in the Step 5 connector update path.
+
 ## 1. Executive Verdict
 
 **PASS WITH RISKS**

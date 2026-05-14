@@ -106,6 +106,7 @@ Webhooks:
 - Never store raw provider tokens in Prisma rows.
 - `communication_connectors.credentials_ref` is a vault pointer only.
 - Connector API responses must never expose `credentialsRef`; list/detail/update/revoke routes return DTO-sanitized connector payloads.
+- Connector config patches are metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected before Prisma persistence.
 - Provider sync failure text is redacted before persistence to `communication_sync_runs.error_message`, `communication_connectors.last_error`, `job_runs.last_error`, and sync-failure audit payloads.
 - Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`.
 - `memory` mode is dev/test only.

@@ -787,6 +787,8 @@ Frontend rule:
 
 Connector payloads are intentionally credential-safe. The frontend must never expect `credentialsRef`, OAuth access tokens, refresh tokens, webhook secrets, provider request secrets, or vault metadata in connector list/detail/update/revoke/readiness responses.
 
+Connector update `config` is metadata-only. Do not send tokens, secrets, credential refs, passwords, OAuth query strings, or Bearer token values in `PATCH /v1/projects/:projectId/connectors/:connectorId`; the backend rejects those payloads with `422 connector_config_contains_secret`.
+
 Timeline filters for linked proposals, open decisions, blocker insights, and insight type are backend-resolved against a bounded candidate window before pagination. The frontend should treat `meta.nextCursor` as opaque and should not try to re-filter raw thread pages client-side to compensate for sparse matches.
 
 Connector list/detail/readiness responses include a derived `readiness` object:

@@ -171,6 +171,7 @@ export class ConnectorsService {
       provider === "manual_import" ? undefined : await this.createOAuthState(project.orgId, projectId, provider as CommunicationProvider, actorUserId);
 
     const adapterResult = await adapter.connect({ projectId, actorUserId, oauthState: stateToken });
+    assertConnectorConfigIsCredentialSafe(adapterResult.config ?? {});
 
     const connector = existing
       ? await this.prisma.communicationConnector.update({
@@ -258,6 +259,7 @@ export class ConnectorsService {
       code: query.code,
       redirectUri: this.resolveRedirectUri(provider)
     });
+    assertConnectorConfigIsCredentialSafe(callbackResult.configPatch ?? {});
 
     const connector = await this.upsertConnectedConnector({
       projectId: oauthState.projectId,
@@ -342,10 +344,7 @@ export class ConnectorsService {
         accountLabel: body.accountLabel ?? connector.accountLabel,
         configJson:
           body.config != null
-            ? ({
-                ...((connector.configJson as Record<string, unknown> | null) ?? {}),
-                ...body.config
-              } as Prisma.JsonObject)
+            ? (mergeCredentialSafeConnectorConfig(connector.configJson, body.config) as Prisma.JsonObject)
             : connector.configJson == null
               ? Prisma.JsonNull
               : (connector.configJson as Prisma.InputJsonValue)
@@ -587,6 +586,7 @@ export class ConnectorsService {
     const existing = await this.prisma.communicationConnector.findFirst({
       where: { projectId: input.projectId, provider: input.provider }
     });
+    assertConnectorConfigIsCredentialSafe(input.configPatch);
 
     return existing
       ? this.prisma.communicationConnector.update({
@@ -644,6 +644,46 @@ export class ConnectorsService {
       createdAt: connector.createdAt?.toISOString() ?? null,
       updatedAt: connector.updatedAt?.toISOString() ?? null
     };
+  }
+}
+
+const SECRET_CONFIG_KEY_PARTS = ["token", "secret", "credential", "password"];
+const SECRET_CONFIG_VALUE_PATTERNS = [
+  /xox[baprs]-[A-Za-z0-9-]+/i,
+  /\b(access_token|refresh_token|client_secret|webhook_secret)=/i,
+  /^Bearer\s+\S+/i
+];
+
+function mergeCredentialSafeConnectorConfig(existing: unknown, patch: Record<string, unknown>) {
+  assertConnectorConfigIsCredentialSafe(patch);
+  return {
+    ...((existing as Record<string, unknown> | null) ?? {}),
+    ...patch
+  };
+}
+
+function assertConnectorConfigIsCredentialSafe(value: unknown, path: string[] = []) {
+  if (Array.isArray(value)) {
+    value.forEach((child, index) => assertConnectorConfigIsCredentialSafe(child, [...path, String(index)]));
+    return;
+  }
+  if (!value || typeof value !== "object") {
+    if (typeof value === "string" && SECRET_CONFIG_VALUE_PATTERNS.some((pattern) => pattern.test(value))) {
+      throw new AppError(422, "Connector config must not contain credential material", "connector_config_contains_secret", {
+        path: path.join(".")
+      });
+    }
+    return;
+  }
+
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const normalizedKey = key.toLowerCase();
+    if (SECRET_CONFIG_KEY_PARTS.some((part) => normalizedKey.includes(part)) || normalizedKey === "credentialsref") {
+      throw new AppError(422, "Connector config must not contain credential material", "connector_config_contains_secret", {
+        path: [...path, key].join(".")
+      });
+    }
+    assertConnectorConfigIsCredentialSafe(child, [...path, key]);
   }
 }
 

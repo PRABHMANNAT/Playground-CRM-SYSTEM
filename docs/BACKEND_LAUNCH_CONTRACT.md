@@ -1,5 +1,11 @@
 # Backend Launch Contract
 
+## First Five Steps Production Audit Update — 2026-05-14
+
+The current release-candidate audit target is `main` at `0065db5`. The integrated Steps 1-5 loop passes local install, audit, Prisma dummy validation, generation, typecheck, build, test, eval, and dry-run/mock smoke gates. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
+
+The current audit also hardens Step 5 connector config persistence: connector metadata patches now reject token/secret/credential/password keys and obvious OAuth/Bearer token values before Prisma persistence. Provider credentials must continue to enter only through OAuth/provider adapters and `CredentialVault`.
+
 ## Part 4 AI Quality Gate
 
 Launch readiness now includes the deterministic eval gate in addition to tests and smoke. `npm run eval:all` must pass before a backend release candidate is considered valid. The gate enforces minimum case counts, blocking safety categories, citation/open-target scoring, source-precedence scoring, client-safe leakage denial, low-evidence honesty, token-budget checks, false-positive resistance, and invalid-ref handling.

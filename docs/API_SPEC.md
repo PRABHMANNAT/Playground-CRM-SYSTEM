@@ -955,6 +955,8 @@ Manager-only connector update.
 ### Notes
 - provider cannot be changed
 - C1 allows metadata/config updates only
+- `config` is credential-safe metadata only; keys containing token/secret/credential/password material or obvious OAuth/Bearer token values are rejected with `422 connector_config_contains_secret`
+- provider credentials must enter only through OAuth/provider adapters and `CredentialVault`, never through this patch route
 
 ---
 

@@ -884,6 +884,46 @@ describe("communication layer C3 providers", () => {
     expect(revoked).not.toHaveProperty("credentialsRef");
   });
 
+  it("rejects connector config patches that would persist credential material", async () => {
+    const env = createEnv();
+    const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };
+    const update = vi.fn(async () => undefined);
+    const prisma = {
+      communicationConnector: {
+        findFirstOrThrow: vi.fn(async () => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "slack",
+          accountLabel: "Slack",
+          status: "connected",
+          configJson: { channelIds: ["C123"] },
+          credentialsRef: "vault:slack:connector-1"
+        })),
+        update
+      }
+    } as any;
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      projectService as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      { getCredential: vi.fn(), revokeCredential: vi.fn(), putCredential: vi.fn() } as any,
+      new Map(),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(
+      service.update("project-1", "connector-1", "manager-1", {
+        config: { channelIds: ["C123"], nested: { refreshToken: "secret-refresh" } }
+      })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: "connector_config_contains_secret"
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("sanitizes connector list/detail/readiness and project job-run visibility", async () => {
     const env = createEnv();
     const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };

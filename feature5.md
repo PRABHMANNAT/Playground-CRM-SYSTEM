@@ -241,6 +241,7 @@ Intelligence/review:
 - `CredentialVault` is the only storage path for live provider credentials
 - development/test may use `memory` mode
 - production requires `encrypted_file` mode
+- connector update config is metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected before Prisma persistence
 - OAuth state is HMAC-signed, one-time-use, and expires quickly
 - Slack webhook verification uses signed raw-body validation
 - Gmail is currently implemented with safe polling/manual sync instead of push notifications
