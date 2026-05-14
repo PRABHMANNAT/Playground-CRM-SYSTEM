@@ -1430,18 +1430,15 @@ Reject proposal without mutating current truth.
 
 ---
 
-## 9.5 GET /v1/projects/:projectId/decisions
-List decision records.
+## 9.5 Standalone decision routes
 
----
+Standalone decision routes are **not implemented in the current route layer** and are deferred:
 
-## 9.6 GET /v1/projects/:projectId/decisions/:decisionId
-Return one decision + provenance.
+- `GET /v1/projects/:projectId/decisions`
+- `GET /v1/projects/:projectId/decisions/:decisionId`
+- `POST /v1/projects/:projectId/decisions/:decisionId/accept`
 
----
-
-## 9.7 POST /v1/projects/:projectId/decisions/:decisionId/accept
-Optional if decisions are separated from proposals in UI.
+Accepted decisions may still appear as linked/provenance/current-truth data inside Product Brain, dashboards, viewer, Live Doc, Socrates, communication review, and change-proposal DTOs. Frontend implementations should use those active surfaces until a standalone decision route group is added.
 
 ---
 
@@ -1747,7 +1744,7 @@ Recommended internal groups:
 - `/v1/projects/:projectId/brain/graph/current`
 - `/v1/projects/:projectId/brain/versions`
 - `/v1/projects/:projectId/change-proposals`
-- `/v1/projects/:projectId/decisions`
+- accepted decision data embedded in Product Brain/change-proposal/dashboard/viewer/Live Doc/Socrates DTOs
 
 ## 15.3 Live Doc Viewer depends on
 - `/v1/projects/:projectId/documents/:documentId/view`
