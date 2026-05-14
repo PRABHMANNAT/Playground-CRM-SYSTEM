@@ -40,6 +40,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - `C3`: production-safe credential vault, Slack OAuth/sync/webhooks, and Gmail OAuth/polling sync
 - `C4`: Outlook + Microsoft Teams connectors, WhatsApp Business inbound/webhook support, sync locking, retry/backoff, observability, and dashboard communication summary integration
 - `Day 4 hardening`: conservative communication truth policy, no fallback ref hydration, same-body insight history preservation, all thread source-message links, and dashboard refresh on review-pressure changes
+- `Day 5 hardening`: heuristic classifier fallbacks now require lexical grounding before nominating resolver candidate refs, and filtered communication timelines scan a bounded candidate window so proposal/decision/blocker filters do not under-return sparse matches.
 
 ## What the current implementation covers
 
@@ -295,7 +296,7 @@ The repo now includes coverage for:
 - attachment metadata
 - message indexing and classification enqueue
 - message insight classification thresholds
-- no auto-hydration of affected refs
+- no blind auto-hydration of affected refs; fallback nominations require lexical grounding and backend validation
 - same-body/same-thread-state insight history preservation
 - blocker insight no-proposal behavior
 - dedupe/supersession against existing proposals
@@ -314,6 +315,7 @@ The repo now includes coverage for:
 - runtime connector lock handling
 - provider rate-limit retry/backoff
 - route-level callback/webhook contracts
+- filtered timeline pagination for sparse proposal/decision/blocker/insight filters
 
 ## Automated evaluation harness
 

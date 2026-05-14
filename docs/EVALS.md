@@ -343,3 +343,5 @@ Socrates eval reports now gate on AI ops metadata in addition to answer/citation
 Message-intelligence eval reports now gate on classifier model, model tier, token and cost estimates, latency, schema repair attempts, invalid affected-ref drop counts, truth-policy backend decisions, classifier fallback status, proposal/decision creation, and duplicate/supersession outcomes.
 
 `npm run eval:all` remains blocking and fails if either suite is missing mandatory AI ops fields, citation/open-target checks regress, client-safe leakage is detected, false-positive cases create proposals, or invalid refs are accepted.
+
+Message-intelligence fallbacks are intentionally conservative: fallback classifiers may identify an insight type, but they must not blindly auto-hydrate affected document sections or Product Brain nodes from resolver candidates. Fallback-nominated refs require lexical grounding against the message/thread text, and without backend-validated affected refs the truth policy blocks proposal/decision creation and records the blocked reason in telemetry.

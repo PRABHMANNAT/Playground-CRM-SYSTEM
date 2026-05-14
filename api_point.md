@@ -804,7 +804,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** Get a single document's metadata.
 
-**Auth:** Bearer token, project member
+**Auth:** Bearer token, manager/dev project member. Client project roles and tokenized client routes cannot access internal communication evidence.
 
 **Path params:** `projectId` (UUID), `documentId` (UUID)
 
@@ -2306,6 +2306,8 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `search` | string (trimmed, min 1) | Full-text search in message bodies |
 | `cursor` | string | Cursor for pagination |
 | `limit` | integer (1–100) | Default 25 |
+
+Secondary evidence filters (`insightType`, `hasChangeProposal`, `hasOpenDecision`, `hasBlocker`) are resolved backend-side against a bounded candidate window before the page is returned. Treat `nextCursor` as opaque and do not re-filter raw thread pages in the client.
 
 **Response:**
 

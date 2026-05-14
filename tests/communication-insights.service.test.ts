@@ -378,6 +378,85 @@ describe("Communication layer C2 message insights", () => {
       expect.anything()
     );
   });
+
+  it("does not auto-hydrate affected refs from message fallback candidates", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      messageInsight: {
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({ id: "insight-fallback", ...create })),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "insight-fallback",
+          messageId: "message-fallback",
+          threadId: "thread-fallback",
+          provider: "manual_import",
+          insightType: "requirement_change",
+          status: "detected",
+          summary: "Message suggests a requirement change.",
+          confidence: 0.45,
+          generatedProposalId: null,
+          generatedDecisionId: null,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          message: { senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Please add weekly reporting" },
+          thread: { subject: "Reporting" }
+        })
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new MessageInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async ({ fallback }: any) => fallback())
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildMessageContext: vi.fn().mockResolvedValue({
+          target: { id: "message-fallback", connectorId: "connector-1", provider: "manual_import", bodyHash: "hash-fallback", bodyText: "Please add weekly reporting" },
+          thread: { id: "thread-fallback", subject: "Reporting" },
+          threadMessages: [{ id: "message-fallback", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Please add weekly reporting" }],
+          threadStateHash: "thread-state-fallback",
+          acceptedProductBrainSummary: "Current reporting is monthly.",
+          candidateSections: [{ id: "sec-fallback", label: "Billing", excerpt: "Invoice export settings" }],
+          candidateBrainNodes: [{ id: "node-fallback", title: "Invoices", summary: "Billing workflow" }],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.classifyMessage("project-1", "message-fallback", null);
+
+    expect(prisma.messageInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          insightType: "requirement_change",
+          shouldCreateProposal: false,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          modelJson: expect.objectContaining({
+            truthPolicy: expect.objectContaining({
+              blockedReasons: expect.arrayContaining(["missing_required_affected_refs"])
+            })
+          })
+        })
+      })
+    );
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue).toHaveBeenCalledWith(
+      "classify_thread_insight",
+      expect.objectContaining({ threadId: "thread-fallback" }),
+      expect.stringContaining("classify-thread:thread-fallback:")
+    );
+  });
 });
 
 describe("Communication layer C2 thread insights", () => {
@@ -436,6 +515,74 @@ describe("Communication layer C2 thread insights", () => {
 
     expect(result.summary).toBe("Original thread classification");
     expect(prisma.threadInsight.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not auto-hydrate affected refs from thread fallback candidates", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      threadInsight: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({ id: "thread-insight-fallback", ...create }))
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new ThreadInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async ({ fallback }: any) => fallback())
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildThreadContext: vi.fn().mockResolvedValue({
+          thread: { id: "thread-fallback", connectorId: "connector-1", provider: "manual_import", subject: "Decision" },
+          threadMessages: [
+            { id: "message-a", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "We decided to use weekly reporting." },
+            { id: "message-b", senderLabel: "PM", sentAt: new Date("2026-04-20T00:01:00.000Z"), bodyText: "Confirmed." }
+          ],
+          threadStateHash: "thread-state-fallback",
+          acceptedProductBrainSummary: "Current reporting is monthly.",
+          candidateSections: [{ id: "sec-fallback", label: "Billing", excerpt: "Invoice export settings" }],
+          candidateBrainNodes: [{ id: "node-fallback", title: "Invoices", summary: "Billing workflow" }],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.classifyThread("project-1", "thread-fallback", null);
+
+    expect(prisma.threadInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          insightType: "decision",
+          shouldCreateProposal: false,
+          shouldCreateDecision: false,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          sourceMessageIdsJson: ["message-a", "message-b"],
+          modelJson: expect.objectContaining({
+            truthPolicy: expect.objectContaining({
+              blockedReasons: expect.arrayContaining(["missing_required_affected_refs"])
+            })
+          })
+        })
+      })
+    );
+    expect(enqueue).not.toHaveBeenCalledWith(
+      "generate_change_proposal_from_insight",
+      expect.anything(),
+      expect.anything()
+    );
   });
 });
 

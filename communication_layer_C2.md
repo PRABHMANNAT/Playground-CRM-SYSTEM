@@ -325,6 +325,8 @@ The fallback is deterministic and keyword-based. It recognizes:
 
 It defaults to `info` if nothing truth-affecting is clear.
 
+Fallback affected refs are conservative. The fallback path may nominate refs only when candidate section/node text has lexical overlap with the message or thread text; it must not blindly copy the first resolver candidates into a truth-affecting output.
+
 ---
 
 ## 7. Confidence and validation rules
@@ -346,7 +348,7 @@ Validation happens after model output:
 
 - document section refs not in the candidate section set are dropped
 - brain node refs not in the candidate node set are dropped
-- missing refs are never auto-hydrated from the candidate set
+- missing refs are never blindly auto-hydrated from the candidate set; fallback nominations require lexical grounding and still pass through backend validation
 
 ## 7.2 Confidence degradation
 

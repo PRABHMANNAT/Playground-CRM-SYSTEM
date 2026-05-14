@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MessageIngestionService } from "../src/modules/communications/message-ingestion.service.js";
 import { MessageIndexingService } from "../src/modules/communications/message-indexing.service.js";
+import { TimelineService } from "../src/modules/communications/timeline.service.js";
 import { stableBodyHash } from "../src/lib/communications/idempotency.js";
 
 describe("Communication layer C1 services", () => {
@@ -262,5 +263,65 @@ describe("Communication layer C1 services", () => {
       expect.objectContaining({ projectId: "project-1", messageId: "msg-1" }),
       expect.stringContaining("classify-message:msg-1:")
     );
+  });
+
+  it("keeps filtered timelines from under-returning when matches fall outside the first page", async () => {
+    const threads = Array.from({ length: 5 }, (_, index) => ({
+      id: `thread-${index + 1}`,
+      connectorId: "connector-1",
+      provider: "manual_import",
+      providerThreadId: `provider-thread-${index + 1}`,
+      subject: `Thread ${index + 1}`,
+      participantsJson: [],
+      startedAt: new Date("2026-04-19T10:00:00.000Z"),
+      lastMessageAt: new Date(Date.UTC(2026, 3, 19, 10, 5 - index)),
+      connector: { accountLabel: "Manual import" },
+      messages: [
+        {
+          id: `message-${index + 1}`,
+          senderLabel: "Client",
+          sentAt: new Date(Date.UTC(2026, 3, 19, 10, 5 - index)),
+          bodyText: `Message ${index + 1}`
+        }
+      ]
+    }));
+
+    const prisma = {
+      communicationThread: {
+        findMany: vi.fn().mockResolvedValue(threads)
+      },
+      specChangeLink: {
+        groupBy: vi.fn().mockResolvedValue([
+          { linkRefId: "thread-4", _count: { _all: 1 } },
+          { linkRefId: "thread-5", _count: { _all: 1 } }
+        ])
+      },
+      specChangeProposal: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      messageInsight: {
+        groupBy: vi.fn().mockResolvedValue([])
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      }
+    } as any;
+    const service = new TimelineService(
+      prisma,
+      { ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    const result = await service.getTimeline("project-1", "manager-1", {
+      hasChangeProposal: true,
+      limit: 2
+    });
+
+    expect(prisma.communicationThread.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 41
+      })
+    );
+    expect(result.items.map((item) => item.threadId)).toEqual(["thread-4", "thread-5"]);
   });
 });

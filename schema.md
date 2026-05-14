@@ -1519,87 +1519,137 @@ No body.
 
 ### Communications Routes
 
-#### `POST /v1/projects/:projectId/communications/connectors`
+#### `GET /v1/projects/:projectId/connectors`
+Query: `provider?`, `status?`. Manager/dev read; client role denied by communication read guard. Connector DTOs never include `credentialsRef`, OAuth tokens, webhook secrets, or vault internals.
+
+#### `GET /v1/projects/:projectId/connectors/readiness`
+No body. Returns provider readiness rows for `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, and `whatsapp_business` with non-secret `state`, `canConnect`, `canSync`, `reasons`, `missingConfig`, and `deferredFeatures`.
+
+#### `GET /v1/projects/:projectId/connectors/:connectorId` — no body
+
+#### `PATCH /v1/projects/:projectId/connectors/:connectorId`
+Manager-only. Body: `{ accountLabel?: string, config?: Record<string, unknown> }`.
+
+#### `POST /v1/projects/:projectId/connectors/:provider/connect`
+Manager-only. Starts OAuth/provider connect where supported and creates signed, expiring, one-time OAuth state for OAuth providers.
+
+#### `POST /v1/projects/:projectId/connectors/:connectorId/sync`
+Manager-only. Body: `{ syncType?: "manual" | "webhook" | "backfill" | "incremental" }`.
+
+#### `POST /v1/projects/:projectId/connectors/:connectorId/revoke`
+Manager-only. Revokes the connector, invalidates vault credentials where available, and blocks future sync.
+
+#### `GET /v1/projects/:projectId/connectors/:connectorId/sync-runs`
+Query: `limit?`.
+
+#### `GET /v1/projects/:projectId/job-runs`
+Manager-only. Query: `status?`, `jobType?`, `limit?`. Returns sanitized job status metadata only; payload bodies and credential/debug material are not returned.
+
+#### `POST /v1/projects/:projectId/communications/import`
 ```typescript
 {
-  provider: CommunicationProvider,   // enum
-  accountLabel: string,              // min 1, max 200
-  syncMode?: "manual" | "webhook" | "polling"  // default "manual"
-}
-```
-
-#### `GET /v1/projects/:projectId/communications/connectors` — no body
-
-#### `GET /v1/projects/:projectId/communications/connectors/:connectorId` — no body
-
-#### `DELETE /v1/projects/:projectId/communications/connectors/:connectorId` — no body
-
-#### `POST /v1/projects/:projectId/communications/connectors/:connectorId/sync` — no body
-
-#### `POST /v1/projects/:projectId/communications/connectors/:connectorId/import`
-```typescript
-{
-  accountLabel: string,    // max 200
-  messages: Array<{        // min 1 item
-    providerMessageId?: string,
-    fromEmail?: string,
-    fromName?: string,
-    toEmails?: string[],
-    ccEmails?: string[],
-    subject?: string,
-    bodyText?: string,
-    bodyHtml?: string,
-    sentAt?: string,       // ISO datetime
+  provider?: "manual_import",
+  accountLabel?: string,
+  thread: {
+    providerThreadId: string,
+    subject?: string | null,
+    participants?: Array<{ label: string, externalRef?: string | null, email?: string | null }>,
+    startedAt?: string | null,
+    threadUrl?: string | null,
+    rawMetadata?: Record<string, unknown> | null
+  },
+  messages: Array<{
+    providerMessageId: string,
+    senderLabel: string,
+    senderExternalRef?: string | null,
+    senderEmail?: string | null,
+    sentAt: string,
+    bodyText: string,
+    bodyHtml?: string | null,
+    messageType: "user" | "system" | "bot" | "file_share" | "note" | "other",
+    providerPermalink?: string | null,
+    replyToProviderMessageId?: string | null,
+    rawMetadata?: Record<string, unknown> | null,
     attachments?: Array<{
-      filename: string,
-      mimeType: string,
-      sizeBytes?: number,
-      storageKey?: string
+      providerAttachmentId?: string | null,
+      filename?: string | null,
+      mimeType?: string | null,
+      fileSize?: number | null,
+      providerUrl?: string | null,
+      rawMetadata?: Record<string, unknown> | null
     }>
   }>
 }
 ```
+Manager-only. Creates/reuses the `manual_import` connector, upserts threads/messages idempotently, creates revisions on body changes, stores attachment metadata, enqueues indexing/classification, and refreshes Dashboard pressure. It never marks imported messages as truth.
 
-#### `GET /v1/projects/:projectId/communications/threads`
+#### `GET /v1/projects/:projectId/threads`
 ```typescript
 // Query params
 {
   cursor?: string,
-  limit?: number,          // default 20, max 100
+  limit?: number,          // default 25, max 100
   provider?: CommunicationProvider
+  updatedSince?: string,
+  search?: string
 }
 ```
 
-#### `GET /v1/projects/:projectId/communications/threads/:threadId` — no body
+#### `GET /v1/projects/:projectId/threads/:threadId` — no body
 
-#### `GET /v1/projects/:projectId/communications/threads/:threadId/messages`
-```typescript
-// Query params
-{
-  cursor?: string,
-  limit?: number           // default 20, max 100
-}
-```
+#### `GET /v1/projects/:projectId/messages/:messageId` — no body
 
 #### `GET /v1/projects/:projectId/communications/timeline`
 ```typescript
 // Query params
 {
   cursor?: string,
-  limit?: number           // default 20, max 100
+  limit?: number,          // default 25, max 100
+  provider?: CommunicationProvider,
+  insightType?: MessageInsightType,
+  hasChangeProposal?: "true" | "false",
+  hasOpenDecision?: "true" | "false",
+  hasBlocker?: "true" | "false",
+  dateFrom?: string,
+  dateTo?: string,
+  search?: string
 }
 ```
+Secondary evidence filters scan a bounded candidate window beyond the requested page size before paging to avoid hiding sparse matches behind unrelated recent threads.
 
-#### `GET /v1/projects/:projectId/communications/threads/:threadId/insights` — no body
+#### `GET /v1/projects/:projectId/message-insights`
+Query: `status?`, `insightType?`, `threadId?`, `messageId?`, `provider?`, `minConfidence?`, `hasProposal?`, `cursor?`, `limit?`.
 
-#### `GET /v1/projects/:projectId/communications/messages/:messageId/insights` — no body
+#### `GET /v1/projects/:projectId/message-insights/:insightId` — no body
+
+#### `POST /v1/projects/:projectId/message-insights/:insightId/ignore`
+Manager-only.
+
+#### `POST /v1/projects/:projectId/message-insights/:insightId/create-proposal`
+Manager-only. Creates a needs-review proposal only when backend truth policy has validated affected refs.
+
+#### `POST /v1/projects/:projectId/messages/:messageId/classify`
+Manager-only.
+
+#### `POST /v1/projects/:projectId/threads/:threadId/classify`
+Manager-only.
+
+#### `GET /v1/projects/:projectId/communication-review`
+Manager/dev read; client role denied.
 
 #### OAuth / Webhook (public routes)
 
 ```
-GET /v1/projects/:projectId/communications/connectors/:connectorId/oauth/authorize
-GET /v1/oauth/callback
-POST /v1/webhooks/:provider
+GET /v1/oauth/slack/callback
+GET /v1/oauth/google/callback
+GET /v1/oauth/microsoft/callback
+POST /v1/webhooks/slack
+GET /v1/webhooks/outlook
+POST /v1/webhooks/outlook
+GET /v1/webhooks/teams
+POST /v1/webhooks/teams
+GET /v1/webhooks/whatsapp-business
+POST /v1/webhooks/whatsapp-business
 ```
 
 OAuth callback and webhook routes do not require JWT auth.

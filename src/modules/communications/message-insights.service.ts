@@ -62,12 +62,56 @@ type ValidatedRefs = {
 
 type CandidateRef = {
   id: string;
+  label?: string;
+  excerpt?: string;
+  title?: string;
+  summary?: string;
 };
 
-function fallbackAffectedRefs(candidateSections: CandidateRef[], candidateBrainNodes: CandidateRef[]) {
+const FALLBACK_REF_STOPWORDS = new Set(["need", "must", "should", "please", "with", "from", "that", "this", "will", "would"]);
+
+function tokenizeFallbackRefText(value: string) {
+  return Array.from(
+    new Set(
+      value
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length >= 4 && !FALLBACK_REF_STOPWORDS.has(token))
+    )
+  );
+}
+
+function groundedFallbackRefs(sourceText: string, candidates: CandidateRef[]) {
+  const sourceTokens = new Set(tokenizeFallbackRefText(sourceText));
+  if (sourceTokens.size === 0) return [];
+
+  return candidates
+    .map((candidate) => {
+      const candidateText = [
+        candidate.label,
+        candidate.excerpt,
+        candidate.title,
+        candidate.summary
+      ].filter(Boolean).join(" ");
+      const overlap = tokenizeFallbackRefText(candidateText).filter((token) => sourceTokens.has(token)).length;
+      return {
+        id: candidate.id,
+        confidence: Math.min(0.88, 0.72 + overlap * 0.04),
+        overlap
+      };
+    })
+    .filter((candidate) => candidate.overlap > 0)
+    .sort((left, right) => right.overlap - left.overlap || right.confidence - left.confidence)
+    .slice(0, 2)
+    .map(({ id, confidence }) => ({ id, confidence }));
+}
+
+function fallbackAffectedRefs(sourceText: string, candidateSections: CandidateRef[], candidateBrainNodes: CandidateRef[]) {
   return {
-    sections: candidateSections.slice(0, 2).map((item) => ({ id: item.id, confidence: 0.82 })),
-    nodes: candidateBrainNodes.slice(0, 2).map((item) => ({ id: item.id, confidence: 0.82 }))
+    sections: groundedFallbackRefs(sourceText, candidateSections),
+    nodes: groundedFallbackRefs(sourceText, candidateBrainNodes)
   };
 }
 
@@ -690,7 +734,7 @@ export class MessageInsightsService {
     candidateBrainNodes: CandidateRef[] = []
   ): CommunicationInsightOutput {
     const text = normalizeText(bodyText);
-    const refs = fallbackAffectedRefs(candidateSections, candidateBrainNodes);
+    const refs = fallbackAffectedRefs(bodyText, candidateSections, candidateBrainNodes);
     const isAmbiguousExploration = containsAny(text, [
       "maybe later",
       "maybe we could",

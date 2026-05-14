@@ -298,6 +298,7 @@ export class TimelineService {
     includeAttention: boolean
   ) {
     const cursor = decodeCursor<CursorShape>(query.cursor);
+    const candidateTake = this.resolveThreadCandidateTake(query);
     const threads = await this.prisma.communicationThread.findMany({
       where: {
         projectId,
@@ -335,7 +336,7 @@ export class TimelineService {
           : {})
       },
       orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
-      take: query.limit + 1,
+      take: candidateTake,
       include: {
         connector: true,
         messages: {
@@ -420,13 +421,19 @@ export class TimelineService {
       filteredThreads = filteredThreads.filter((thread) => (insightCountByThreadId.get(thread.id) ?? 0) > 0);
     }
 
-    const hasMore = filteredThreads.length > query.limit;
+    const hasMore = filteredThreads.length > query.limit || threads.length === candidateTake;
     const pageItems = filteredThreads.slice(0, query.limit);
+    const cursorSource =
+      filteredThreads.length > query.limit
+        ? pageItems[pageItems.length - 1]
+        : threads.length === candidateTake
+          ? threads[threads.length - 1]
+          : null;
     const nextCursor =
-      hasMore && pageItems.length > 0
+      hasMore && cursorSource
         ? encodeCursor({
-            lastMessageAt: pageItems[pageItems.length - 1].lastMessageAt?.toISOString() ?? new Date(0).toISOString(),
-            id: pageItems[pageItems.length - 1].id
+            lastMessageAt: cursorSource.lastMessageAt?.toISOString() ?? new Date(0).toISOString(),
+            id: cursorSource.id
           })
         : null;
 
@@ -468,6 +475,25 @@ export class TimelineService {
         hasMore
       }
     };
+  }
+
+  private resolveThreadCandidateTake(query: {
+    insightType?: string;
+    hasChangeProposal?: boolean;
+    hasOpenDecision?: boolean;
+    hasBlocker?: boolean;
+    limit: number;
+  }) {
+    const hasPostFetchFilter =
+      query.insightType !== undefined ||
+      query.hasChangeProposal !== undefined ||
+      query.hasOpenDecision !== undefined ||
+      query.hasBlocker !== undefined;
+    if (!hasPostFetchFilter) {
+      return query.limit + 1;
+    }
+
+    return Math.min(Math.max(query.limit * 20 + 1, query.limit + 1), 500);
   }
 
   private mapProposalLinks(

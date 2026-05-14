@@ -1234,6 +1234,8 @@ Manager/dev-only project communication timeline.
 - thread open-targets
 - attention hints when linked proposals exist
 
+Filtered timelines remain cursor-paginated and project-scoped. Filters that depend on secondary evidence (`insightType`, `hasChangeProposal`, `hasOpenDecision`, `hasBlocker`) scan a bounded candidate window beyond the requested page size before returning the page, so sparse matches are not hidden by unrelated recent threads.
+
 ---
 
 ## 8.10 GET /v1/projects/:projectId/threads
