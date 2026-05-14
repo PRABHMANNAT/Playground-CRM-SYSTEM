@@ -4,7 +4,7 @@
 
 **PASS WITH RISKS**
 
-The first five Orchestra backend steps pass local code gates, deterministic tests, Socrates/message evals, and dry-run/mock launch-loop smoke. This is not full launch proof: `npm run smoke:backend:http` was environment-blocked because real API, Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials were not configured in this shell.
+The first five Orchestra backend steps pass local code gates, deterministic tests, Socrates/message evals, and dry-run/mock launch-loop diagnostics. This is not full launch proof: `npm run smoke:backend:http` was environment-blocked because real API, Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials were not configured in this shell.
 
 ## Audit Baseline
 
@@ -31,8 +31,8 @@ The first five Orchestra backend steps pass local code gates, deterministic test
 | `npm run eval:socrates` | Passed | 274/274. |
 | `npm run eval:messages` | Passed | 262/262. |
 | `npm run eval:all` | Passed | Socrates 274/274 and message-intelligence 262/262. |
-| `npm run smoke:backend:dry-run` | Passed | Route/env launch-loop diagnostic passed. |
-| `npm run smoke:backend:mock` | Passed | Mock/degraded launch-loop smoke passed. |
+| `npm run smoke:backend:dry-run` | Diagnostic passed | Route/env launch-loop diagnostic passed; not launch proof. |
+| `npm run smoke:backend:mock` | Mock diagnostic passed | Mock/degraded launch-loop smoke passed; not launch proof. |
 | `npm run smoke:backend:http` | Environment-blocked | Not run; real infra/env unavailable. |
 
 ## Findings And Fixes
@@ -61,6 +61,7 @@ The first five Orchestra backend steps pass local code gates, deterministic test
 
 - `npx prisma validate` without env is DB-blocked by missing `DATABASE_URL`; dummy PostgreSQL validate passed.
 - `npm run smoke:backend:http` is blocked until real API, DB/pgvector, Redis/worker, storage, AI provider, auth, and smoke credentials are configured.
+- Dry-run and mock smoke artifacts must not be cited as launch proof. Only `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, real created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof establishes the HTTP launch loop.
 - Live provider OAuth/webhook/sync proof remains blocked until provider apps/secrets/webhook URLs are configured.
 
 ## Remaining Risks

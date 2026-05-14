@@ -4,9 +4,9 @@ This directory contains the Day 6 backend smoke harness for proving the Orchestr
 
 ## Commands
 
-- `npm run smoke:backend:dry-run` prints required env vars, route sequence, assertions, and report paths without making HTTP requests.
-- `npm run smoke:backend:mock` validates fixtures, route-shape coverage, SSE parsing, redaction, and report writing. It is diagnostic only.
-- `npm run smoke:backend:http` runs the real HTTP launch loop against `SMOKE_BASE_URL`.
+- `npm run smoke:backend:dry-run` prints required env vars, route sequence, assertions, and report paths without making HTTP requests. It writes a diagnostic-only report.
+- `npm run smoke:backend:mock` validates fixtures, route-shape coverage, SSE parsing, redaction, and report writing. It is mock-only and is not launch proof.
+- `npm run smoke:backend:http` runs the real HTTP launch loop against `SMOKE_BASE_URL`. This is the only mode that can produce backend launch-loop proof.
 - `npm run smoke:backend` defaults to HTTP mode.
 
 ## What HTTP Mode Proves
@@ -23,12 +23,20 @@ The current auth model does not expose public same-org user invitation. For memb
 
 Set `SMOKE_EXPECT_AI=false` only for degraded diagnostics. A degraded run is not launch proof.
 
+An HTTP report is launch proof only when all of these fields are present in the JSON/Markdown report: `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero `executedHttpRequests`, real created IDs (`projectId`, `documentId`, `messageId`, `proposalId`), `brainVersionBefore`, `brainVersionAfter`, Socrates citation/open-target proof, dashboard freshness/pressure proof, and client leak-denial proof.
+
 ## Reports
 
-The script writes:
+The script writes mode-specific reports:
 
-- `artifacts/smoke/backend-launch-loop-report.json`
-- `artifacts/smoke/backend-launch-loop-report.md`
+- `artifacts/smoke/backend-launch-loop-dry-run-report.json`
+- `artifacts/smoke/backend-launch-loop-dry-run-report.md`
+- `artifacts/smoke/backend-launch-loop-mock-report.json`
+- `artifacts/smoke/backend-launch-loop-mock-report.md`
+- `artifacts/smoke/backend-launch-loop-http-report.json`
+- `artifacts/smoke/backend-launch-loop-http-report.md`
+
+Do not cite stale generic `backend-launch-loop-report.*` files as launch proof. Generated reports are ignored by Git; keep `artifacts/smoke/.gitkeep` tracked.
 
 Reports redact access tokens, refresh tokens, raw client share tokens, authorization headers, OAuth state, credential refs, API keys, provider tokens, and secret-like fields.
 

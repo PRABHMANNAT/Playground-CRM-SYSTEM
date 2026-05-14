@@ -26,7 +26,13 @@ Defaults are documented in `.env.example`. `SMOKE_EXPECT_WORKER=true` means pars
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
 
-The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
+The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, missing dashboard freshness/pressure proof, missing Product Brain version increments, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
+
+Smoke reports are mode-specific:
+
+- `artifacts/smoke/backend-launch-loop-dry-run-report.*` is diagnostic only.
+- `artifacts/smoke/backend-launch-loop-mock-report.*` is mock-only diagnostic output.
+- `artifacts/smoke/backend-launch-loop-http-report.*` is launch proof only when `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and executed HTTP requests plus created IDs/version/citation/dashboard/client-leak proof are present.
 
 ## Socrates CHR-RAG Part 2 environment
 

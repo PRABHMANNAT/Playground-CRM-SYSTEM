@@ -8,7 +8,7 @@ Audit timestamp: `2026-05-14T20:20:40+10:00`.
 
 - First five Orchestra steps audit complete: yes.
 - Overall verdict: pass with risks.
-- Code-level gates, evals, and dry-run/mock launch-loop smokes pass locally.
+- Code-level gates, evals, and dry-run/mock launch-loop diagnostics pass locally. These diagnostics are not HTTP launch proof.
 - Full launch readiness is not claimed because live HTTP/provider smoke was environment-blocked in this shell.
 
 ## Baseline Repository State
@@ -36,7 +36,7 @@ Audit timestamp: `2026-05-14T20:20:40+10:00`.
 | `npm run eval:messages` | Passed | 262/262. |
 | `npm run eval:all` | Passed | Socrates 274/274 and message intelligence 262/262. |
 | `npm run smoke:backend:dry-run` | Passed | Diagnostic route/env dry run passed. |
-| `npm run smoke:backend:mock` | Passed | Mock launch loop passed in degraded/mock mode and emitted `artifacts\smoke\backend-launch-loop-report.md`. |
+| `npm run smoke:backend:mock` | Mock diagnostic passed | Mock launch loop passed in mock-only mode and emits `artifacts\smoke\backend-launch-loop-mock-report.md`; not launch proof. |
 | `npm run smoke:backend:http` | Environment-blocked | Not run because real API/DB/Redis/worker/storage/AI/provider smoke env was not configured. |
 
 ## Bugs Found And Fixed

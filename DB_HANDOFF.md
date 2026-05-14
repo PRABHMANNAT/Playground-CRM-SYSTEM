@@ -27,6 +27,8 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 21. Backup/restore smoke is complete.
 22. A fresh DB can run `npm run smoke:backend:http` successfully.
 
+Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
+
 ## Expected Commands
 
 ```powershell

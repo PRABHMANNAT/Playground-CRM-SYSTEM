@@ -2,7 +2,9 @@
 
 ## First Five Steps Production Audit Update — 2026-05-14
 
-The current release-candidate audit target is `main` at `0065db5`. The integrated Steps 1-5 loop passes local install, audit, Prisma dummy validation, generation, typecheck, build, test, eval, and dry-run/mock smoke gates. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
+The current release-candidate audit target is `main` at `0065db5`. The integrated Steps 1-5 loop passes local install, audit, Prisma dummy validation, generation, typecheck, build, test, eval, and dry-run/mock smoke diagnostic gates. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
+
+Dry-run and mock smoke reports are not launch proof. The only acceptable backend launch-loop artifact is `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, real created IDs, Product Brain version increment, Socrates citations/open targets, dashboard freshness/pressure proof, and client leak-denial proof.
 
 The current audit also hardens Step 5 connector config persistence: connector metadata patches now reject token/secret/credential/password keys and obvious OAuth/Bearer token values before Prisma persistence. Provider credentials must continue to enter only through OAuth/provider adapters and `CredentialVault`.
 
@@ -575,7 +577,7 @@ npm run seed
 Backend launch readiness now requires the normal release gates plus AI ops evidence:
 
 - `npm run eval:all` must pass with AI ops report fields present.
-- `npm run smoke:backend:mock -- --assert-telemetry` must prove smoke report redaction and telemetry shape.
+- `npm run smoke:backend:mock -- --assert-telemetry` must validate smoke report redaction and telemetry shape; it is not launch proof.
 - `npm run smoke:backend:mock -- --assert-telemetry --simulate-ai-provider-failure --simulate-rerank-failure --simulate-low-evidence` must validate a strict degraded Socrates payload shape, validated citation/open-target preservation, and AI ops latency/model/cost fields.
 - HTTP smoke is launch proof only when live API, DB, Redis/worker, storage, pgvector, and provider infrastructure are available.
 - Production must configure explicit non-placeholder Socrates model tiers, non-zero model/embedding prices, fallback enabled, evidence-only degraded mode enabled, and Redis-backed rate/concurrency/cost limits.

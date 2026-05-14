@@ -9,10 +9,12 @@ import {
   buildDryRunText,
   buildMarkdownReport,
   collectForbiddenClientFields,
+  finalizeReport,
   loadFixtures,
   parseArgs,
   parseBoolean,
   parseSse,
+  reportPathsForMode,
   requireAllowedStatus,
   requireSocratesDonePayload,
   requireStringPath,
@@ -139,10 +141,16 @@ describe("backend launch-loop smoke helpers", () => {
       const report = {
         runId: "run-1",
         mode: "mock" as const,
+        proofLevel: "mock" as const,
         baseUrl: "http://localhost",
         startedAt: "2026-05-11T00:00:00.000Z",
         finishedAt: "2026-05-11T00:00:01.000Z",
         status: "degraded" as const,
+        launchLoopProven: false,
+        canBeUsedForLaunchProof: false,
+        executedHttpRequests: 0,
+        plannedRoutesCount: 49,
+        executedRoutesCount: 0,
         env: { accessToken: "secret", normal: "visible" },
         steps: [
           {
@@ -158,10 +166,14 @@ describe("backend launch-loop smoke helpers", () => {
             failures: []
           }
         ],
+        created: { rawToken: "secret" },
         createdEntityIds: { rawToken: "secret" },
         routeCoverage: [],
+        assertions: ["mock: asserted"],
+        proof: {},
         degradedDependencies: ["mock only"],
         failures: [],
+        environmentBlockers: [],
         rerunCommand: "npm run smoke:backend:mock"
       };
 
@@ -188,12 +200,38 @@ describe("backend launch-loop smoke helpers", () => {
       const markdown = await readFile(config.reportMarkdownPath, "utf8");
       expect(json).not.toContain("secret");
       expect(markdown).toContain("mock only");
+      expect(markdown).toContain("Can be used for launch proof: NO");
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
 
-  it("mock mode completes as degraded without proving DB/API integration", async () => {
+  it("dry-run report is diagnostic only and not launch proof", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "orchestra-smoke-dry-run-"));
+    try {
+      const report = await runSmoke({
+        ...buildConfig({}, { dryRun: true, json: false, verbose: false }),
+        reportJsonPath: path.join(tempDir, "dry-run-report.json"),
+        reportMarkdownPath: path.join(tempDir, "dry-run-report.md")
+      });
+      const markdown = buildMarkdownReport(report);
+
+      expect(report.mode).toBe("dry-run");
+      expect(report.status).toBe("diagnostic");
+      expect(report.proofLevel).toBe("diagnostic");
+      expect(report.launchLoopProven).toBe(false);
+      expect(report.canBeUsedForLaunchProof).toBe(false);
+      expect(report.executedRoutesCount).toBe(0);
+      expect(report.executedHttpRequests).toBe(0);
+      expect(markdown).toContain("This report did not prove the real HTTP launch loop");
+      expect(markdown).toMatch(/- Mode: dry-run\r?\n- Status: diagnostic/);
+      expect(markdown).not.toContain("Mode: http");
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("mock mode completes as mock-only without proving DB/API integration", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "orchestra-smoke-mock-"));
     try {
       const report = await runSmoke({
@@ -202,10 +240,112 @@ describe("backend launch-loop smoke helpers", () => {
         reportMarkdownPath: path.join(tempDir, "report.md")
       });
 
-      expect(report.status).toBe("degraded");
+      expect(report.mode).toBe("mock");
+      expect(report.status).toBe("mock_passed");
+      expect(report.proofLevel).toBe("mock");
+      expect(report.launchLoopProven).toBe(false);
+      expect(report.canBeUsedForLaunchProof).toBe(false);
+      expect(report.executedHttpRequests).toBe(0);
       expect(report.degradedDependencies.join(" ")).toContain("DB/API integration was not proven");
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  function makeHttpReport(overrides: Partial<ReturnType<typeof finalizeReport>> = {}) {
+    return finalizeReport({
+      runId: "run-http",
+      mode: "http",
+      proofLevel: "http",
+      baseUrl: "http://localhost",
+      startedAt: "2026-05-11T00:00:00.000Z",
+      finishedAt: "2026-05-11T00:00:01.000Z",
+      status: "passed",
+      launchLoopProven: false,
+      canBeUsedForLaunchProof: false,
+      executedHttpRequests: 2,
+      plannedRoutesCount: 49,
+      executedRoutesCount: 2,
+      env: {},
+      steps: [],
+      created: {
+        projectId: "project-1",
+        documentId: "document-1",
+        messageId: "message-1",
+        proposalId: "proposal-1",
+        brainVersionBefore: "1",
+        brainVersionAfter: "2"
+      },
+      createdEntityIds: {},
+      routeCoverage: [
+        { method: "GET", path: "/health", statusCode: 200, ok: true },
+        { method: "POST", path: "/v1/projects", statusCode: 200, ok: true }
+      ],
+      assertions: [],
+      proof: {
+        socratesCurrentTruthCitations: 1,
+        socratesCurrentTruthOpenTargets: 1,
+        socratesProvenanceCitations: 1,
+        socratesProvenanceOpenTargets: 1,
+        dashboardFreshnessVerified: true,
+        dashboardPressureVerified: true,
+        clientLeakChecksPassed: true
+      },
+      degradedDependencies: [],
+      failures: [],
+      environmentBlockers: [],
+      rerunCommand: "npm run smoke:backend:http",
+      ...overrides
+    });
+  }
+
+  it("HTTP report cannot pass with zero executed routes or requests", () => {
+    const report = makeHttpReport({ routeCoverage: [], executedRoutesCount: 0, executedHttpRequests: 0 });
+
+    expect(report.status).toBe("failed");
+    expect(report.launchLoopProven).toBe(false);
+    expect(report.canBeUsedForLaunchProof).toBe(false);
+    expect(report.failures.join(" ")).toContain("executed HTTP requests");
+  });
+
+  it("HTTP report cannot pass without created IDs and Product Brain version increment", () => {
+    const report = makeHttpReport({
+      created: { projectId: "project-1", brainVersionBefore: "2", brainVersionAfter: "2" }
+    });
+
+    expect(report.status).toBe("failed");
+    expect(report.launchLoopProven).toBe(false);
+    expect(report.failures.join(" ")).toContain("created.documentId");
+    expect(report.failures.join(" ")).toContain("Product Brain version increment");
+  });
+
+  it("HTTP report cannot pass without Socrates citations and open targets", () => {
+    const report = makeHttpReport({
+      proof: {
+        dashboardFreshnessVerified: true,
+        dashboardPressureVerified: true,
+        clientLeakChecksPassed: true
+      }
+    });
+
+    expect(report.status).toBe("failed");
+    expect(report.launchLoopProven).toBe(false);
+    expect(report.failures.join(" ")).toContain("Socrates current-truth citations/openTargets");
+    expect(report.failures.join(" ")).toContain("Socrates provenance citations/openTargets");
+  });
+
+  it("HTTP report can pass only with complete semantic proof", () => {
+    const report = makeHttpReport();
+
+    expect(report.status).toBe("passed");
+    expect(report.proofLevel).toBe("http");
+    expect(report.launchLoopProven).toBe(true);
+    expect(report.canBeUsedForLaunchProof).toBe(true);
+  });
+
+  it("report paths are mode-specific", () => {
+    expect(path.basename(reportPathsForMode("dry-run").markdown)).toBe("backend-launch-loop-dry-run-report.md");
+    expect(path.basename(reportPathsForMode("mock").markdown)).toBe("backend-launch-loop-mock-report.md");
+    expect(path.basename(reportPathsForMode("http").markdown)).toBe("backend-launch-loop-http-report.md");
   });
 });

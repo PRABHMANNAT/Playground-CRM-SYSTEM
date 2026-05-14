@@ -4,8 +4,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildEvidenceOnlyDegradedAnswer } from "../../src/lib/ai-ops/ai-degradation.js";
 import { answerSchema } from "../../src/modules/socrates/schemas.js";
 
-type SmokeMode = "http" | "mock";
-type SmokeStatus = "passed" | "failed" | "degraded";
+type SmokeMode = "dry-run" | "http" | "mock";
+type CliSmokeMode = "http" | "mock";
+type SmokeProofLevel = "diagnostic" | "mock" | "http";
+type SmokeStatus = "not_executed" | "diagnostic" | "mock_passed" | "passed" | "failed" | "degraded";
 type PathSegment = string | number;
 
 interface SmokeConfig {
@@ -40,7 +42,7 @@ interface SmokeConfig {
 }
 
 interface SmokeArgs {
-  mode?: SmokeMode;
+  mode?: CliSmokeMode;
   dryRun: boolean;
   json: boolean;
   verbose: boolean;
@@ -75,16 +77,26 @@ interface StepResult {
 interface SmokeReport {
   runId: string;
   mode: SmokeMode;
+  proofLevel: SmokeProofLevel;
   baseUrl: string;
   startedAt: string;
   finishedAt: string;
   status: SmokeStatus;
+  launchLoopProven: boolean;
+  canBeUsedForLaunchProof: boolean;
+  executedHttpRequests: number;
+  plannedRoutesCount: number;
+  executedRoutesCount: number;
   env: Record<string, unknown>;
   steps: StepResult[];
+  created: Record<string, string>;
   createdEntityIds: Record<string, string>;
   routeCoverage: RouteCall[];
+  assertions: string[];
+  proof: Record<string, unknown>;
   degradedDependencies: string[];
   failures: string[];
+  environmentBlockers: string[];
   rerunCommand: string;
 }
 
@@ -215,9 +227,10 @@ export function parseBoolean(value: string | undefined, fallback: boolean): bool
 }
 
 export function buildConfig(env: NodeJS.ProcessEnv = process.env, args: SmokeArgs = parseArgs(process.argv.slice(2))): SmokeConfig {
-  const mode = args.mode ?? "http";
+  const mode: SmokeMode = args.dryRun ? "dry-run" : args.mode ?? "http";
   const baseUrl = env.SMOKE_BASE_URL?.replace(/\/+$/, "") ?? "http://127.0.0.1:3000";
   const keepData = args.keepData ?? parseBoolean(env.SMOKE_KEEP_DATA, false);
+  const reportPaths = reportPathsForMode(mode);
   return {
     mode,
     dryRun: args.dryRun,
@@ -248,8 +261,16 @@ export function buildConfig(env: NodeJS.ProcessEnv = process.env, args: SmokeArg
     simulateLowEvidence: Boolean(args.simulateLowEvidence),
     assertTelemetry: Boolean(args.assertTelemetry),
     redactReports: Boolean(args.redactReports),
-    reportJsonPath: path.resolve(repoRoot, "artifacts/smoke/backend-launch-loop-report.json"),
-    reportMarkdownPath: path.resolve(repoRoot, "artifacts/smoke/backend-launch-loop-report.md")
+    reportJsonPath: reportPaths.json,
+    reportMarkdownPath: reportPaths.markdown
+  };
+}
+
+export function reportPathsForMode(mode: SmokeMode) {
+  const stem = `backend-launch-loop-${mode}-report`;
+  return {
+    json: path.resolve(repoRoot, `artifacts/smoke/${stem}.json`),
+    markdown: path.resolve(repoRoot, `artifacts/smoke/${stem}.md`)
   };
 }
 
@@ -311,19 +332,36 @@ export function buildMarkdownReport(report: SmokeReport): string {
   const routeRows = report.routeCoverage
     .map((route) => `| ${route.method} | ${route.path} | ${route.statusCode ?? "-"} | ${route.ok ?? "-"} |`)
     .join("\n");
+  const proofWarning = report.canBeUsedForLaunchProof
+    ? "This report executed real launch-loop API calls and passed all critical semantic proof checks."
+    : "This report did not prove the real HTTP launch loop and must not be used as launch proof.";
+  const createdRows = Object.entries(redact(report.created) as Record<string, unknown>)
+    .map(([key, value]) => `- ${key}: \`${String(value)}\``)
+    .join("\n");
   return `# Backend Launch-Loop Smoke Report
 
 ## Executive Result
-- Status: ${report.status}
 - Mode: ${report.mode}
+- Status: ${report.status}
+- Proof level: ${report.proofLevel}
+- Launch loop proven: ${report.launchLoopProven ? "YES" : "NO"}
+- Can be used for launch proof: ${report.canBeUsedForLaunchProof ? "YES" : "NO"}
+- Executed HTTP requests: ${report.executedHttpRequests}
+- Executed routes: ${report.executedRoutesCount}
+- Planned routes: ${report.plannedRoutesCount}
 - Base URL: ${report.baseUrl}
 - Started: ${report.startedAt}
 - Finished: ${report.finishedAt}
 - Rerun: \`${report.rerunCommand}\`
 
+${proofWarning}
+
 ## Launch-Loop Proof Summary
-- Created IDs: \`${JSON.stringify(redact(report.createdEntityIds))}\`
+- Created IDs:
+${createdRows || "- none"}
+- Proof: \`${JSON.stringify(redact(report.proof))}\`
 - Degraded dependencies: ${report.degradedDependencies.length ? report.degradedDependencies.join("; ") : "none"}
+- Environment blockers: ${report.environmentBlockers.length ? report.environmentBlockers.join("; ") : "none"}
 - Failures: ${report.failures.length ? report.failures.join("; ") : "none"}
 
 ## Step Table
@@ -339,6 +377,109 @@ ${routeRows || "| - | - | - | - |"}
 ## DB / Worker / AI Dependency Notes
 HTTP mode proves the real launch loop only when API, DB, Redis/BullMQ worker, object storage, pgvector, and configured AI providers are available. Mock and dry-run modes are diagnostic only and must not be treated as launch proof.
 `;
+}
+
+function requiredHttpProofFailures(report: SmokeReport): string[] {
+  const failures: string[] = [];
+  const created = report.created;
+  const requiredCreated = ["projectId", "documentId", "messageId", "proposalId", "brainVersionBefore", "brainVersionAfter"];
+  for (const key of requiredCreated) {
+    if (!created[key]) failures.push(`HTTP proof missing created.${key}`);
+  }
+
+  const before = Number(created.brainVersionBefore);
+  const after = Number(created.brainVersionAfter);
+  if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) {
+    failures.push("HTTP proof missing Product Brain version increment");
+  }
+
+  const proof = report.proof;
+  const currentTruthCitations = Number(proof.socratesCurrentTruthCitations ?? 0);
+  const currentTruthOpenTargets = Number(proof.socratesCurrentTruthOpenTargets ?? 0);
+  const provenanceCitations = Number(proof.socratesProvenanceCitations ?? 0);
+  const provenanceOpenTargets = Number(proof.socratesProvenanceOpenTargets ?? 0);
+  if (currentTruthCitations <= 0 || currentTruthOpenTargets <= 0) {
+    failures.push("HTTP proof missing Socrates current-truth citations/openTargets");
+  }
+  if (provenanceCitations <= 0 || provenanceOpenTargets <= 0) {
+    failures.push("HTTP proof missing Socrates provenance citations/openTargets");
+  }
+  if (proof.dashboardFreshnessVerified !== true || proof.dashboardPressureVerified !== true) {
+    failures.push("HTTP proof missing dashboard freshness/pressure verification");
+  }
+  if (proof.clientLeakChecksPassed !== true) {
+    failures.push("HTTP proof missing client leak-denial verification");
+  }
+  return failures;
+}
+
+export function finalizeReport(input: SmokeReport): SmokeReport {
+  const report: SmokeReport = {
+    ...input,
+    created: { ...input.created },
+    createdEntityIds: { ...input.createdEntityIds },
+    routeCoverage: [...input.routeCoverage],
+    assertions: [...input.assertions],
+    proof: { ...input.proof },
+    degradedDependencies: [...new Set(input.degradedDependencies)],
+    failures: [...input.failures],
+    environmentBlockers: [...input.environmentBlockers]
+  };
+  report.plannedRoutesCount = ROUTE_PLAN.length;
+  report.executedRoutesCount = report.routeCoverage.length;
+  report.executedHttpRequests = report.routeCoverage.length;
+
+  if (report.mode === "dry-run") {
+    report.proofLevel = "diagnostic";
+    report.status = report.failures.length > 0 ? "failed" : "diagnostic";
+    report.launchLoopProven = false;
+    report.canBeUsedForLaunchProof = false;
+    report.executedRoutesCount = 0;
+    report.executedHttpRequests = 0;
+    return report;
+  }
+
+  if (report.mode === "mock") {
+    report.proofLevel = "mock";
+    report.status = report.failures.length > 0 ? "failed" : "mock_passed";
+    report.launchLoopProven = false;
+    report.canBeUsedForLaunchProof = false;
+    report.executedRoutesCount = 0;
+    report.executedHttpRequests = 0;
+    return report;
+  }
+
+  report.proofLevel = "http";
+  const hasRealHttpExecution = report.executedHttpRequests > 0 && report.executedRoutesCount > 0;
+  const missingProof = requiredHttpProofFailures(report);
+  if (!hasRealHttpExecution) missingProof.unshift("HTTP proof missing executed HTTP requests/routes");
+
+  if (report.failures.length > 0) {
+    report.status = "failed";
+    report.launchLoopProven = false;
+    report.canBeUsedForLaunchProof = false;
+    return report;
+  }
+
+  if (missingProof.length > 0) {
+    report.failures = [...report.failures, ...missingProof];
+    report.status = report.status === "degraded" || report.degradedDependencies.length > 0 ? "degraded" : "failed";
+    report.launchLoopProven = false;
+    report.canBeUsedForLaunchProof = false;
+    return report;
+  }
+
+  if (report.status === "degraded" || report.degradedDependencies.length > 0) {
+    report.status = "degraded";
+    report.launchLoopProven = false;
+    report.canBeUsedForLaunchProof = false;
+    return report;
+  }
+
+  report.status = "passed";
+  report.launchLoopProven = true;
+  report.canBeUsedForLaunchProof = true;
+  return report;
 }
 
 export async function loadFixtures(config: SmokeConfig) {
@@ -361,6 +502,7 @@ class SmokeRunner {
   private readonly createdIds: Record<string, string> = {};
   private readonly routeCoverage: RouteCall[] = [];
   private readonly degradedDependencies: string[] = [];
+  private readonly proofValues: Record<string, unknown> = {};
 
   constructor(private readonly config: SmokeConfig) {}
 
@@ -466,24 +608,45 @@ class SmokeRunner {
     if (typeof value === "string" && value.length > 0) this.createdIds[key] = value;
   }
 
+  proof(key: string, value: unknown) {
+    this.proofValues[key] = value;
+  }
+
   async report(startedAt: string): Promise<SmokeReport> {
     const finishedAt = new Date().toISOString();
     const status = aggregateStatus(this.steps);
-    const report: SmokeReport = {
+    const failures = this.steps.flatMap((step) => step.failures.map((failure) => `${step.name}: ${failure}`));
+    const degradedDependencies = [...new Set(this.degradedDependencies)];
+    const report = finalizeReport({
       runId: this.createdIds.runId ?? `smoke-${Date.now()}`,
       mode: this.config.mode,
+      proofLevel: this.config.mode === "http" ? "http" : this.config.mode === "mock" ? "mock" : "diagnostic",
       baseUrl: this.config.baseUrl,
       startedAt,
       finishedAt,
       status,
+      launchLoopProven: false,
+      canBeUsedForLaunchProof: false,
+      executedHttpRequests: this.routeCoverage.length,
+      plannedRoutesCount: ROUTE_PLAN.length,
+      executedRoutesCount: this.routeCoverage.length,
       env: buildEnvSummary(this.config),
       steps: this.steps,
+      created: this.createdIds,
       createdEntityIds: this.createdIds,
       routeCoverage: this.routeCoverage,
-      degradedDependencies: [...new Set(this.degradedDependencies)],
-      failures: this.steps.flatMap((step) => step.failures.map((failure) => `${step.name}: ${failure}`)),
-      rerunCommand: this.config.mode === "http" ? "npm run smoke:backend:http" : "npm run smoke:backend:mock"
-    };
+      assertions: this.steps.flatMap((step) => step.assertions.map((assertion) => `${step.name}: ${assertion}`)),
+      proof: this.proofValues,
+      degradedDependencies,
+      failures,
+      environmentBlockers: this.config.mode === "http" ? degradedDependencies : [],
+      rerunCommand:
+        this.config.mode === "http"
+          ? "npm run smoke:backend:http"
+          : this.config.mode === "mock"
+            ? "npm run smoke:backend:mock"
+            : "npm run smoke:backend:dry-run"
+    });
     await writeReport(this.config, report);
     return report;
   }
@@ -518,9 +681,10 @@ function buildEnvSummary(config: SmokeConfig): Record<string, unknown> {
 }
 
 export async function writeReport(config: SmokeConfig, report: SmokeReport) {
+  const finalized = finalizeReport(report);
   await mkdir(path.dirname(config.reportJsonPath), { recursive: true });
-  await writeFile(config.reportJsonPath, `${JSON.stringify(redact(report), null, 2)}\n`);
-  await writeFile(config.reportMarkdownPath, buildMarkdownReport(report));
+  await writeFile(config.reportJsonPath, `${JSON.stringify(redact(finalized), null, 2)}\n`);
+  await writeFile(config.reportMarkdownPath, buildMarkdownReport(finalized));
 }
 
 function dataOf(response: HttpResponse): unknown {
@@ -774,7 +938,10 @@ async function signupOrLogin(runner: SmokeRunner, step: StepResult, config: Smok
 export function buildDryRunText(config: SmokeConfig): string {
   return `Backend launch-loop smoke dry run
 
-Mode default: http
+Mode: dry-run
+Proof level: diagnostic only
+Launch loop proven: NO
+Can be used for launch proof: NO
 Base URL: ${config.baseUrl}
 Report JSON: ${config.reportJsonPath}
 Report Markdown: ${config.reportMarkdownPath}
@@ -794,6 +961,8 @@ Expected hard blockers in HTTP mode:
 - client/internal leak check fails
 - AI ops telemetry missing when --assert-telemetry is enabled
 - degraded evidence-only Socrates response missing when simulated provider failure is enabled
+
+Dry-run performs no HTTP API calls and is not launch proof.
 `;
 }
 
@@ -1061,6 +1230,7 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       (response) => typeof optionalStringPath(dataOf(response), ["currentBrain", "artifactId"]) === "string"
     );
     brainVersionBefore = requireNumberPath(dataOf(current), ["currentBrain", "versionNumber"], "current Product Brain");
+    runner.id("brainVersionBefore", String(brainVersionBefore));
     runner.assert(step, brainVersionBefore > 0, "current Product Brain version exists");
     const versions = await runner.request(step, "GET", `/v1/projects/${projectId}/brain/versions`, undefined, { token: managerToken });
     runner.assert(step, requireArrayPath(dataOf(versions), [], "brain versions").length > 0, "brain versions includes at least one version");
@@ -1225,10 +1395,11 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     await runner.request(step, "GET", `/v1/projects/${projectId}/socrates/sessions/${sessionId}/suggestions`, undefined, {
       token: managerToken
     });
-    for (const content of [
-      "What is the current reporting requirement for managers?",
-      "Where did the reporting requirement originally come from and what changed it?"
-    ]) {
+    const socratesQuestions = [
+      { proofPrefix: "socratesCurrentTruth", content: "What is the current reporting requirement for managers?" },
+      { proofPrefix: "socratesProvenance", content: "Where did the reporting requirement originally come from and what changed it?" }
+    ];
+    for (const { proofPrefix, content } of socratesQuestions) {
       const streamed = await runner.request(
         step,
         "POST",
@@ -1243,7 +1414,11 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       const events = parseSse(streamed.text);
       runner.assert(step, events.some((event) => event.event === "message_created"), "SSE includes message_created");
       try {
-        requireSocratesDonePayload(events, `Socrates answer for "${content}"`);
+        const payload = requireSocratesDonePayload(events, `Socrates answer for "${content}"`);
+        const citations = requireArrayPath(payload, ["citations"], `Socrates answer for "${content}" citations`);
+        const openTargets = requireArrayPath(payload, ["open_targets"], `Socrates answer for "${content}" open targets`);
+        runner.proof(`${proofPrefix}Citations`, citations.length);
+        runner.proof(`${proofPrefix}OpenTargets`, openTargets.length);
       } catch (error) {
         if (config.expectAi) throw error;
         runner.degrade(step, `Socrates answer was not fully grounded; SMOKE_EXPECT_AI=false (${error instanceof Error ? error.message : String(error)})`);
@@ -1268,6 +1443,8 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     requireRecordPath(dashboardPayload, ["brain"], "project dashboard brain");
     requireRecordPath(dashboardPayload, ["changes"], "project dashboard changes");
     requireRecordPath(dashboardPayload, ["communication"], "project dashboard communication");
+    runner.proof("dashboardFreshnessVerified", true);
+    runner.proof("dashboardPressureVerified", true);
     const teamSummary = await runner.request(step, "GET", `/v1/projects/${projectId}/team-summary`, undefined, { token: managerToken });
     requireRecordPath(dataOf(teamSummary), ["members"], "team summary");
     const general = await runner.request(step, "GET", "/v1/dashboard/general?forceRefresh=true", undefined, { token: managerToken });
@@ -1328,13 +1505,14 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
       const method = internalPath.endsWith("/accept") ? "POST" : "GET";
       await runner.request(step, method, internalPath, undefined, { token: clientToken, expectStatuses: [403, 404] });
     }
+    runner.proof("clientLeakChecksPassed", true);
   });
 
   return runner.report(startedAt);
 }
 
 export async function runSmoke(config = buildConfig()): Promise<SmokeReport> {
-  if (config.dryRun) return runDryRun(config);
+  if (config.dryRun || config.mode === "dry-run") return runDryRun(config);
   if (config.mode === "mock") return runMock(config);
   return runHttp(config);
 }

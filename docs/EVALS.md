@@ -325,6 +325,8 @@ npm run smoke:backend:dry-run
 npm run smoke:backend:mock
 ```
 
+These two smoke commands are diagnostics only. Dry-run reports use `proofLevel=diagnostic`; mock reports use `proofLevel=mock`; both must have `launchLoopProven=false` and `canBeUsedForLaunchProof=false`. Backend launch-loop proof requires `npm run smoke:backend:http` against real API/DB/worker/storage/AI infrastructure and a `backend-launch-loop-http-report.*` artifact with `mode=http`, `status=passed`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
+
 ## Debugging failures
 
 When a case fails:

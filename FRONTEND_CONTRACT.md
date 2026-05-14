@@ -16,13 +16,14 @@ Part 4 adds no frontend wire-shape changes. It release-gates the existing Socrat
 
 ## Backend launch-loop smoke
 
-Frontend integration should use the Day 6 smoke report as a backend readiness artifact.
+Frontend integration should use the Day 6 HTTP smoke report as a backend readiness artifact.
 
 - Run `npm run smoke:backend:http` against the target API after DB/worker/storage/AI are ready.
-- Read `artifacts/smoke/backend-launch-loop-report.md` for route coverage and degraded dependency notes.
+- Read `artifacts/smoke/backend-launch-loop-http-report.md` for route coverage and proof notes.
+- Accept it as launch proof only when the report says `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, and `canBeUsedForLaunchProof=true`.
 - The smoke verifies the frontend-critical surfaces: project switcher routes, member role gates, document viewer/search/provenance, Product Brain/current graph, communication timeline/review flow, Socrates SSE event names, dashboards, and client-safe tokenized views.
 - Client-safe assertions confirm server-side filtering of internal communication messages, connector metadata, provider refs, raw proposal internals, and ops internals.
-- Treat `smoke:backend:mock` and degraded HTTP runs as diagnostics, not integration readiness.
+- Treat `smoke:backend:dry-run`, `smoke:backend:mock`, stale generic `backend-launch-loop-report.*` files, and degraded HTTP runs as diagnostics, not integration readiness.
 - The frontend must not compensate for internal communication/proposal/provider fields; the HTTP smoke fails if those fields appear in client-safe responses.
 ## 1. Purpose
 
