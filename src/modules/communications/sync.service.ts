@@ -12,6 +12,7 @@ import { AuditService } from "../audit/service.js";
 import type { CommunicationProviderAdapter } from "./providers/provider.interface.js";
 import { MessageIngestionService } from "./message-ingestion.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
+import { errorMessageForPersistence } from "./redaction.js";
 
 export class SyncService {
   constructor(
@@ -340,19 +341,20 @@ export class SyncService {
       });
       await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_completed");
     } catch (error) {
+      const persistedErrorMessage = errorMessageForPersistence(error, "Unknown communication sync error");
       await this.prisma.communicationSyncRun.update({
         where: { id: input.syncRunId },
         data: {
           status: "failed",
           finishedAt: new Date(),
-          errorMessage: error instanceof Error ? error.message : "Unknown communication sync error"
+          errorMessage: persistedErrorMessage
         }
       });
       await this.prisma.communicationConnector.update({
         where: { id: connector.id },
         data: {
           status: "error",
-          lastError: error instanceof Error ? error.message : "Unknown communication sync error"
+          lastError: persistedErrorMessage
         }
       });
       if (input.idempotencyKey) {
@@ -361,7 +363,7 @@ export class SyncService {
           data: {
             status: "failed",
             finishedAt: new Date(),
-            lastError: error instanceof Error ? error.message : "Unknown communication sync error"
+            lastError: persistedErrorMessage
           }
         });
       }
@@ -380,7 +382,7 @@ export class SyncService {
         payload: {
           connectorId: connector.id,
           provider: connector.provider,
-          errorMessage: error instanceof Error ? error.message : "Unknown communication sync error"
+          errorMessage: persistedErrorMessage
         }
       });
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;

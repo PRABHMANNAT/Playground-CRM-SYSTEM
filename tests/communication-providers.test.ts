@@ -1213,6 +1213,89 @@ describe("communication layer C3 providers", () => {
     });
   });
 
+  it("redacts provider secrets before persisting sync failures", async () => {
+    const env = createEnv();
+    const vault = new CredentialVault(env);
+    await vault.putCredential({
+      provider: "slack",
+      connectorId: "connector-1",
+      credential: { accessToken: "xoxb-test" }
+    });
+
+    const prisma = {
+      communicationConnector: {
+        findFirstOrThrow: vi.fn(async () => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "slack",
+          status: "connected",
+          credentialsRef: "vault:slack:connector-1",
+          providerCursorJson: {}
+        })),
+        update: vi.fn(async () => undefined)
+      },
+      communicationSyncRun: {
+        findFirst: vi.fn(async () => null),
+        update: vi.fn(async () => undefined)
+      },
+      project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined),
+        update: vi.fn(async () => undefined)
+      }
+    } as any;
+    const audit = { record: vi.fn(async () => undefined) };
+    const sync = new SyncService(
+      prisma,
+      env,
+      {} as any,
+      audit as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      vault,
+      new Map([
+        [
+          "slack",
+          {
+            provider: "slack",
+            sync: vi.fn(async () => {
+              throw new Error("Bearer xoxb-provider-secret failed access_token=xoxb-access refresh_token=refresh-secret client_secret=client-secret");
+            })
+          } as any
+        ]
+      ]),
+      { ingestNormalizedBatch: vi.fn(async () => undefined) } as any,
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(
+      sync.runSyncJob({
+        connectorId: "connector-1",
+        projectId: "project-1",
+        syncType: "incremental",
+        syncRunId: "sync-1",
+        idempotencyKey: "sync:connector-1"
+      })
+    ).rejects.toThrow("xoxb-provider-secret");
+
+    const persisted = JSON.stringify([
+      prisma.communicationSyncRun.update.mock.calls,
+      prisma.communicationConnector.update.mock.calls,
+      prisma.jobRun.update.mock.calls,
+      audit.record.mock.calls
+    ]);
+    expect(persisted).not.toContain("xoxb-provider-secret");
+    expect(persisted).not.toContain("xoxb-access");
+    expect(persisted).not.toContain("refresh-secret");
+    expect(persisted).not.toContain("client-secret");
+    expect(persisted).toContain("Bearer [redacted]");
+    expect(persisted).toContain("access_token=[redacted]");
+    expect(persisted).toContain("refresh_token=[redacted]");
+    expect(persisted).toContain("client_secret=[redacted]");
+  });
+
   it("does not advance connector cursor when batch persistence fails", async () => {
     const env = createEnv();
     const vault = new CredentialVault(env);

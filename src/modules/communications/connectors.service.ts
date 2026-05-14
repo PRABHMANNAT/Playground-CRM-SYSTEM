@@ -13,6 +13,7 @@ import type { JobDispatcher } from "../../lib/jobs/types.js";
 import type { SyncService } from "./sync.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { getProviderReadiness } from "./provider-readiness.js";
+import { sanitizeCommunicationErrorMessage } from "./redaction.js";
 
 const ALL_PROVIDERS: CommunicationProvider[] = [
   "manual_import",
@@ -67,7 +68,7 @@ export class ConnectorsService {
       accountLabel: connector.accountLabel,
       status: connector.status,
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: sanitizeErrorMessage(connector.lastError),
+      lastError: sanitizeCommunicationErrorMessage(connector.lastError),
       createdAt: connector.createdAt.toISOString(),
       updatedAt: connector.updatedAt.toISOString(),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
@@ -106,7 +107,7 @@ export class ConnectorsService {
       config: sanitizeConnectorConfig(connector.configJson),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: sanitizeErrorMessage(connector.lastError),
+      lastError: sanitizeCommunicationErrorMessage(connector.lastError),
       createdAt: connector.createdAt.toISOString(),
       updatedAt: connector.updatedAt.toISOString(),
       counts: {
@@ -120,7 +121,7 @@ export class ConnectorsService {
         status: run.status,
         startedAt: run.startedAt?.toISOString() ?? null,
         finishedAt: run.finishedAt?.toISOString() ?? null,
-        errorMessage: sanitizeErrorMessage(run.errorMessage),
+        errorMessage: sanitizeCommunicationErrorMessage(run.errorMessage),
         summary: run.summaryJson
       }))
     };
@@ -425,7 +426,7 @@ export class ConnectorsService {
       scheduledAt: run.scheduledAt.toISOString(),
       startedAt: run.startedAt?.toISOString() ?? null,
       finishedAt: run.finishedAt?.toISOString() ?? null,
-      lastError: sanitizeErrorMessage(run.lastError),
+      lastError: sanitizeCommunicationErrorMessage(run.lastError),
       createdAt: run.createdAt.toISOString(),
       updatedAt: (run.finishedAt ?? run.startedAt ?? run.createdAt).toISOString()
     }));
@@ -639,7 +640,7 @@ export class ConnectorsService {
       config: sanitizeConnectorConfig(connector.configJson),
       readiness: getProviderReadiness(this.env, connector.provider, connector),
       lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
-      lastError: sanitizeErrorMessage(connector.lastError ?? null),
+      lastError: sanitizeCommunicationErrorMessage(connector.lastError ?? null),
       createdAt: connector.createdAt?.toISOString() ?? null,
       updatedAt: connector.updatedAt?.toISOString() ?? null
     };
@@ -669,15 +670,4 @@ function sanitizeConnectorConfig(value: unknown): unknown {
     sanitized[key] = sanitizeConnectorConfig(child);
   }
   return sanitized;
-}
-
-function sanitizeErrorMessage(message: string | null) {
-  if (!message) {
-    return null;
-  }
-  return message
-    .replace(/(xox[baprs]-)[A-Za-z0-9-]+/g, "$1[redacted]")
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
-    .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
 }

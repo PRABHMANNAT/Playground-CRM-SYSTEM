@@ -41,6 +41,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - `C4`: Outlook + Microsoft Teams connectors, WhatsApp Business inbound/webhook support, sync locking, retry/backoff, observability, and dashboard communication summary integration
 - `Day 4 hardening`: conservative communication truth policy, no fallback ref hydration, same-body insight history preservation, all thread source-message links, and dashboard refresh on review-pressure changes
 - `Day 5 hardening`: heuristic classifier fallbacks now require lexical grounding before nominating resolver candidate refs, and filtered communication timelines scan a bounded candidate window so proposal/decision/blocker filters do not under-return sparse matches.
+- `Second-pass audit hardening`: fallback grounding now ignores generic product/action tokens such as client/user/settings/update/change before nominating affected refs, and provider sync failure strings are redacted before they are persisted to sync runs, connector `lastError`, job runs, or audit payloads.
 
 ## What the current implementation covers
 
@@ -296,7 +297,7 @@ The repo now includes coverage for:
 - attachment metadata
 - message indexing and classification enqueue
 - message insight classification thresholds
-- no blind auto-hydration of affected refs; fallback nominations require lexical grounding and backend validation
+- no blind auto-hydration of affected refs; fallback nominations require lexical grounding, generic-token filtering, and backend validation
 - same-body/same-thread-state insight history preservation
 - blocker insight no-proposal behavior
 - dedupe/supersession against existing proposals

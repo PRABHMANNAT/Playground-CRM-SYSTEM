@@ -54,7 +54,34 @@ type CandidateRef = {
   summary?: string;
 };
 
-const FALLBACK_REF_STOPWORDS = new Set(["need", "must", "should", "please", "with", "from", "that", "this", "will", "would"]);
+const FALLBACK_REF_STOPWORDS = new Set([
+  "need",
+  "must",
+  "should",
+  "please",
+  "with",
+  "from",
+  "that",
+  "this",
+  "will",
+  "would",
+  "add",
+  "change",
+  "update",
+  "client",
+  "customer",
+  "user",
+  "users",
+  "manager",
+  "setting",
+  "settings",
+  "account",
+  "accounts",
+  "portal",
+  "project",
+  "product",
+  "feature"
+]);
 
 function tokenizeFallbackRefText(value: string) {
   return Array.from(

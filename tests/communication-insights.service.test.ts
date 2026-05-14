@@ -457,6 +457,78 @@ describe("Communication layer C2 message insights", () => {
       expect.stringContaining("classify-thread:thread-fallback:")
     );
   });
+
+  it("does not ground message fallback refs from generic product-token overlap", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      messageInsight: {
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({ id: "insight-generic", ...create })),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
+          id: "insight-generic",
+          messageId: "message-generic",
+          threadId: "thread-generic",
+          provider: "manual_import",
+          insightType: "requirement_change",
+          status: "detected",
+          summary: "Message suggests a requirement change.",
+          confidence: 0.45,
+          generatedProposalId: null,
+          generatedDecisionId: null,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] },
+          message: { senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Please update the client settings." },
+          thread: { subject: "Client settings" }
+        })
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new MessageInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async ({ fallback }: any) => fallback())
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildMessageContext: vi.fn().mockResolvedValue({
+          target: { id: "message-generic", connectorId: "connector-1", provider: "manual_import", bodyHash: "hash-generic", bodyText: "Please update the client settings." },
+          thread: { id: "thread-generic", subject: "Client settings" },
+          threadMessages: [{ id: "message-generic", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "Please update the client settings." }],
+          threadStateHash: "thread-state-generic",
+          acceptedProductBrainSummary: "Current truth.",
+          candidateSections: [{ id: "sec-client", label: "Client portal", excerpt: "Client user settings" }],
+          candidateBrainNodes: [{ id: "node-client", title: "Client users", summary: "Client account settings" }],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.classifyMessage("project-1", "message-generic", null);
+
+    expect(prisma.messageInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          shouldCreateProposal: false,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] }
+        })
+      })
+    );
+    expect(enqueue).not.toHaveBeenCalledWith(
+      "generate_change_proposal_from_insight",
+      expect.anything(),
+      expect.anything()
+    );
+  });
 });
 
 describe("Communication layer C2 thread insights", () => {
@@ -575,6 +647,66 @@ describe("Communication layer C2 thread insights", () => {
               blockedReasons: expect.arrayContaining(["missing_required_affected_refs"])
             })
           })
+        })
+      })
+    );
+    expect(enqueue).not.toHaveBeenCalledWith(
+      "generate_change_proposal_from_insight",
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it("does not ground thread fallback refs from generic product-token overlap", async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      threadInsight: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({ id: "thread-insight-generic", ...create }))
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      }
+    } as any;
+
+    const service = new ThreadInsightsService(
+      prisma,
+      {
+        generateObject: vi.fn(async ({ fallback }: any) => fallback())
+      } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        buildThreadContext: vi.fn().mockResolvedValue({
+          thread: { id: "thread-generic", connectorId: "connector-1", provider: "manual_import", subject: "Decision" },
+          threadMessages: [
+            { id: "message-a", senderLabel: "Client", sentAt: new Date("2026-04-20T00:00:00.000Z"), bodyText: "We decided to update the client settings." }
+          ],
+          threadStateHash: "thread-state-generic",
+          acceptedProductBrainSummary: "Current truth.",
+          candidateSections: [{ id: "sec-client", label: "Client portal", excerpt: "Client user settings" }],
+          candidateBrainNodes: [{ id: "node-client", title: "Client users", summary: "Client account settings" }],
+          acceptedChanges: [],
+          acceptedDecisions: [],
+          unresolvedProposals: []
+        })
+      } as any,
+      {} as any,
+      { increment: vi.fn() } as any
+    );
+
+    await service.classifyThread("project-1", "thread-generic", null);
+
+    expect(prisma.threadInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          shouldCreateProposal: false,
+          shouldCreateDecision: false,
+          affectedRefsJson: { documentSectionIds: [], brainNodeIds: [] }
         })
       })
     );

@@ -106,6 +106,7 @@ Webhooks:
 - Never store raw provider tokens in Prisma rows.
 - `communication_connectors.credentials_ref` is a vault pointer only.
 - Connector API responses must never expose `credentialsRef`; list/detail/update/revoke routes return DTO-sanitized connector payloads.
+- Provider sync failure text is redacted before persistence to `communication_sync_runs.error_message`, `communication_connectors.last_error`, `job_runs.last_error`, and sync-failure audit payloads.
 - Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`.
 - `memory` mode is dev/test only.
 
@@ -155,8 +156,8 @@ Manual import is the pilot fallback and should be exercised before live provider
 ## Troubleshooting
 
 ### Connector stuck in `error`
-- Inspect `lastError` on connector detail.
-- Inspect `communication_sync_runs` for recent failures.
+- Inspect the sanitized `lastError` on connector detail.
+- Inspect sanitized `communication_sync_runs.error_message` for recent failures.
 - Re-run manual sync after fixing provider config.
 
 ### Provider cannot connect
