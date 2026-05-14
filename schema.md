@@ -1,186 +1,538 @@
-# Orchestra — Schema Source of Truth
+# Orchestra Schema Source of Truth
 
-**Version**: Extracted from code, not docs. All types reflect actual runtime shapes.
-**Repo**: `orchestra-new-audited`
-**Generated from**: `prisma/schema.prisma`, `src/modules/*/schemas.ts`, `src/lib/`, `src/types/`, `src/config/env.ts`, `src/worker.ts`
+Generated: 2026-05-14
 
-## Retrieval runtime types
+Git commit: 6ca2ff2
 
-Brain-Centric CHR-RAG Part 2 adds runtime-only retrieval metadata; it does not add a Prisma migration. Existing `document_chunks` and `communication_message_chunks` contextual/lexical content and embedding columns remain the indexing source for dense and lexical retrieval.
+This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
-Runtime `RetrievalCandidate` objects now carry optional component scores and trace fields: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, citationRef, dashboardSnapshotId, retrievalStage, whySelected, and existing artifact/node/edge/section/chunk/message/thread/change/decision IDs.
+Source files used:
 
-Evidence cards are prompt-only objects with capped excerpts, why-selected rationale, confidence, citationRef, openTarget, and trace IDs. They are not stored in Prisma.
+- `docs/EVALS.md`
+- `docs/SOCRATES_RAG_SPEC.md`
+- `evals/README.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/accepted_proposals.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/brain_graph.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/communications.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/decisions.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/fixture.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/prd.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/product_brain.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/rejected_proposals.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/srs.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/supporting_docs.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/viewer_sections.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/accepted_proposals.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/brain_graph.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/communications.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/decisions.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/fixture.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/prd.md`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/product_brain.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/rejected_proposals.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/srs.md`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/supporting_docs.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/viewer_sections.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/accepted_proposals.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/brain_graph.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/communications.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/decisions.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/fixture.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/prd.md`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/product_brain.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/rejected_proposals.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/srs.md`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/supporting_docs.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/viewer_sections.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/accepted_proposals.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/brain_graph.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/communications.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/decisions.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/fixture.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/prd.md`
+- `evals/fixtures/golden_projects/marketplace_mvp/product_brain.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/rejected_proposals.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/srs.md`
+- `evals/fixtures/golden_projects/marketplace_mvp/supporting_docs.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/viewer_sections.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/accepted_proposals.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/brain_graph.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/communications.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/decisions.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/fixture.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/prd.md`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/product_brain.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/rejected_proposals.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/srs.md`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/supporting_docs.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/viewer_sections.json`
+- `evals/helpers/case-bank.ts`
+- `evals/helpers/fixture-world.ts`
+- `evals/helpers/gates.ts`
+- `evals/helpers/io.ts`
+- `evals/helpers/report.ts`
+- `evals/helpers/schemas.ts`
+- `evals/helpers/scoring/messages.ts`
+- `evals/helpers/scoring/socrates.ts`
+- `evals/helpers/types.ts`
+- `prisma/migrations/0001_init/migration.sql`
+- `prisma/migrations/0002_socrates_and_dashboard/migration.sql`
+- `prisma/migrations/0003_socrates_perf_indexes/migration.sql`
+- `prisma/migrations/0004_socrates_hardening/migration.sql`
+- `prisma/migrations/0005_communication_embeddings/migration.sql`
+- `prisma/migrations/0006_live_doc_viewer_read_model_indexes/migration.sql`
+- `prisma/migrations/0007_dashboard_snapshot_project_index/migration.sql`
+- `prisma/migrations/0008_communication_layer_c1/migration.sql`
+- `prisma/migrations/0009_communication_layer_c2/migration.sql`
+- `prisma/migrations/0010_client_portal/migration.sql`
+- `prisma/migrations/0011_live_doc_surface/migration.sql`
+- `prisma/migrations/0012_feature7_project_ops/migration.sql`
+- `prisma/migrations/0013_feature8_project_ops_automation/migration.sql`
+- `prisma/migrations/0014_part3_socrates_answer_payload/migration.sql`
+- `prisma/schema.prisma`
+- `src/app/build-app.ts`
+- `src/config/env.ts`
+- `src/lib/ai-ops/ai-ops-schemas.ts`
+- `src/lib/communications/credential-vault.ts`
+- `src/lib/communications/html-to-text.ts`
+- `src/lib/communications/idempotency.ts`
+- `src/lib/communications/message-contextualize.ts`
+- `src/lib/communications/microsoft-graph.ts`
+- `src/lib/communications/oauth-state.ts`
+- `src/lib/communications/provider-http.ts`
+- `src/lib/communications/provider-normalized-types.ts`
+- `src/lib/communications/provider-types.ts`
+- `src/lib/communications/sync-cursors.ts`
+- `src/lib/communications/webhook-verification.ts`
+- `src/lib/jobs/handlers.ts`
+- `src/lib/jobs/keys.ts`
+- `src/lib/jobs/policy.ts`
+- `src/lib/jobs/queue.ts`
+- `src/lib/jobs/types.ts`
+- `src/lib/retrieval/brain-evidence.ts`
+- `src/lib/retrieval/chunking.ts`
+- `src/lib/retrieval/cohere-reranker.ts`
+- `src/lib/retrieval/contextualize.ts`
+- `src/lib/retrieval/domains.ts`
+- `src/lib/retrieval/evidence-pack.ts`
+- `src/lib/retrieval/graph-expansion.ts`
+- `src/lib/retrieval/hard-query.ts`
+- `src/lib/retrieval/hybrid.ts`
+- `src/lib/retrieval/intent.ts`
+- `src/lib/retrieval/lexical.ts`
+- `src/lib/retrieval/llm-reranker.ts`
+- `src/lib/retrieval/planner.ts`
+- `src/lib/retrieval/rerank-provider.ts`
+- `src/lib/retrieval/rerank.ts`
+- `src/lib/retrieval/types.ts`
+- `src/lib/retrieval/vector.ts`
+- `src/modules/auth/routes.ts`
+- `src/modules/brain/routes.ts`
+- `src/modules/brain/schemas.ts`
+- `src/modules/changes/routes.ts`
+- `src/modules/changes/schemas.ts`
+- `src/modules/client-view/client-view.routes.ts`
+- `src/modules/client-view/client-view.schemas.ts`
+- `src/modules/communications/authz.ts`
+- `src/modules/communications/communication-proposals.service.ts`
+- `src/modules/communications/communication-truth-policy.ts`
+- `src/modules/communications/communications.routes.ts`
+- `src/modules/communications/communications.service.ts`
+- `src/modules/communications/connectors.service.ts`
+- `src/modules/communications/impact-resolver.service.ts`
+- `src/modules/communications/insight-classifier.prompt.ts`
+- `src/modules/communications/message-indexing.service.ts`
+- `src/modules/communications/message-ingestion.service.ts`
+- `src/modules/communications/message-insights.service.ts`
+- `src/modules/communications/message-normalizer.service.ts`
+- `src/modules/communications/provider-readiness.ts`
+- `src/modules/communications/providers/gmail.provider.ts`
+- `src/modules/communications/providers/manual.provider.ts`
+- `src/modules/communications/providers/outlook.provider.ts`
+- `src/modules/communications/providers/provider.interface.ts`
+- `src/modules/communications/providers/slack.provider.ts`
+- `src/modules/communications/providers/teams.provider.ts`
+- `src/modules/communications/providers/whatsapp-business.provider.ts`
+- `src/modules/communications/redaction.ts`
+- `src/modules/communications/schemas.ts`
+- `src/modules/communications/sync.service.ts`
+- `src/modules/communications/thread-insights.service.ts`
+- `src/modules/communications/timeline.service.ts`
+- `src/modules/dashboard/routes.ts`
+- `src/modules/dashboard/schemas.ts`
+- `src/modules/documents/routes.ts`
+- `src/modules/documents/schemas.ts`
+- `src/modules/live-doc/routes.ts`
+- `src/modules/live-doc/schemas.ts`
+- `src/modules/project-ops/authz.ts`
+- `src/modules/project-ops/calendar-connections.service.ts`
+- `src/modules/project-ops/cost-entries.service.ts`
+- `src/modules/project-ops/read-models.ts`
+- `src/modules/project-ops/recurring.service.ts`
+- `src/modules/project-ops/rollups.service.ts`
+- `src/modules/project-ops/routes.ts`
+- `src/modules/project-ops/schemas.ts`
+- `src/modules/project-ops/service.ts`
+- `src/modules/projects/routes.ts`
+- `src/modules/socrates/answer-finalizer.ts`
+- `src/modules/socrates/evidence.ts`
+- `src/modules/socrates/index.ts`
+- `src/modules/socrates/prompts.ts`
+- `src/modules/socrates/retrieval-confidence.ts`
+- `src/modules/socrates/routes.ts`
+- `src/modules/socrates/schemas.ts`
+- `src/modules/socrates/service.ts`
+- `src/modules/socrates/validation.ts`
 
-## Eval runtime schemas
 
-Part 4 adds strict runtime schemas for eval infrastructure only; no Prisma migration is required. `evals/helpers/schemas.ts` defines Zod schemas for:
+## 1. Database Schema Source Of Truth
 
-- Socrates eval cases
-- message-intelligence eval cases
-- token-budget expectations
-- required/forbidden citation and open-target refs
-- golden project fixture manifests
+Primary source: `prisma/schema.prisma`.
 
-Unknown eval fields fail fast during load. Part 4 target-count cases also carry `materialityKey`, and the runtime gate rejects missing or duplicate materiality keys. The runtime gate enforces materialized category minimums and structured report summaries, but these are eval-time contracts rather than persisted database schema.
+Prisma model count: 47
 
----
+Prisma enum count: 52
 
-## Runtime Retrieval Plan Types
+Migration count: 14
 
-AI Layer Part 1 adds runtime TypeScript retrieval types only; no Prisma migration is required. `RetrievalPlan` contains intent, page context, selected ref, primary/supporting/forbidden domains, source precedence, must/should include domains, candidate limits, accepted-truth/original-evidence/graph/dashboard requirements, selected-object boosts, page boosts, role-safety flags, and a non-secret explanation.
+All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `schema.md` are not runtime source of truth.
 
-Retrieval domains include Product Brain, accepted changes, decisions, brain nodes/edges, document sections/chunks, communication messages/threads/chunks, dashboard snapshots, live-doc sections, and client-safe brain/document projections. Client-safe plans forbid dashboard snapshots, internal communications, proposal/change internals, decision metadata, connector metadata, and provider refs until a dedicated client-safe dashboard projection exists.
+### Prisma camelCase vs database snake_case
 
-Retrieval candidates are runtime evidence objects, not database rows. Candidate factories attach traceability metadata where available: artifact version, brain node/edge, document section/chunk, message/thread, accepted change, decision record, source precedence, evidence role, client visibility, and an existing open-target shape. Client-view Product Brain candidates are built from the server-side client-safe projection and strip message, proposal, decision, connector, and provider refs before reranking/citation validation.
+Prisma code uses camelCase model fields. The physical Postgres schema uses mapped snake_case columns through `@map` and mapped table names through `@@map`. Frontend consumers should use API response names, not raw database columns. DB owners should use the mapped table and column names shown below and in the migrations.
 
-## Table of Contents
 
-1. [Database Models (Prisma)](#1-database-models-prisma)
-2. [Prisma Enums](#2-prisma-enums)
-3. [Database Indexes and Constraints](#3-database-indexes-and-constraints)
-4. [Migration History](#4-migration-history)
-5. [API Request/Response Schemas (Zod)](#5-api-requestresponse-schemas-zod)
-6. [Response Envelope](#6-response-envelope)
-7. [Auth / JWT Schema](#7-auth--jwt-schema)
-8. [AI Output Schemas](#8-ai-output-schemas)
-9. [RAG / Retrieval Schemas](#9-rag--retrieval-schemas)
-10. [Session and Context Schemas](#10-session-and-context-schemas)
-11. [Citation and Open-Target Schemas](#11-citation-and-open-target-schemas)
-12. [Provider-Normalized Communication Types](#12-provider-normalized-communication-types)
-13. [Job / Worker Payload Schemas](#13-job--worker-payload-schemas)
-14. [Dashboard Snapshot Schemas](#14-dashboard-snapshot-schemas)
-15. [Viewer Payload Schemas](#15-viewer-payload-schemas)
-16. [Audit Event Schemas](#16-audit-event-schemas)
-17. [Credential Vault Schema](#17-credential-vault-schema)
-18. [OAuth State Schema](#18-oauth-state-schema)
-19. [Provider Adapter Interface Types](#19-provider-adapter-interface-types)
-20. [State Machines](#20-state-machines)
-21. [Env / Config Schema](#21-env--config-schema)
-22. [Cross-Schema Invariants](#22-cross-schema-invariants)
+## 2. Prisma Models
 
----
+Each model below includes the exact Prisma block plus generated field metadata. Relation rows are included because Prisma relation fields are part of the runtime data model even when they do not map to a physical column.
 
-## 1. Database Models (Prisma)
 
 ### Organization
 
+DB table: `organizations`
+
+Primary key: `id`
+
 ```prisma
 model Organization {
-  id        String   @id @default(cuid())
+  id        String    @id @default(uuid()) @db.Uuid
   name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  slug      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users             User[]
+  projects          Project[]
+  tokens            RefreshToken[]
+  audits            AuditEvent[]
+  dashboardSnapshots DashboardSnapshot[]
+  oauthStates       OAuthState[]
+  clientShares      ProjectClientShare[]
+  projectEvents          ProjectEvent[]
+  projectDeadlines       ProjectDeadline[]
+  projectFinancials      ProjectFinancialSummary[]
+  projectSubscriptions   ProjectSubscription[]
+  projectEventSeries     ProjectEventSeries[]
+  calendarConnections    ProjectCalendarConnection[]
+  calendarSyncRuns       ProjectCalendarSyncRun[]
+  projectCostEntries     ProjectCostEntry[]
 
-  users    User[]
-  projects Project[]
+  @@map("organizations")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| name | name | String | no | no | - | - | - | - |
+| slug | slug | String | no | no | - | - | - | @unique |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| users | users | User[] | no | yes | - | - | User | - |
+| projects | projects | Project[] | no | yes | - | - | Project | - |
+| tokens | tokens | RefreshToken[] | no | yes | - | - | RefreshToken | - |
+| audits | audits | AuditEvent[] | no | yes | - | - | AuditEvent | - |
+| dashboardSnapshots | dashboardSnapshots | DashboardSnapshot[] | no | yes | - | - | DashboardSnapshot | - |
+| oauthStates | oauthStates | OAuthState[] | no | yes | - | - | OAuthState | - |
+| clientShares | clientShares | ProjectClientShare[] | no | yes | - | - | ProjectClientShare | - |
+| projectEvents | projectEvents | ProjectEvent[] | no | yes | - | - | ProjectEvent | - |
+| projectDeadlines | projectDeadlines | ProjectDeadline[] | no | yes | - | - | ProjectDeadline | - |
+| projectFinancials | projectFinancials | ProjectFinancialSummary[] | no | yes | - | - | ProjectFinancialSummary | - |
+| projectSubscriptions | projectSubscriptions | ProjectSubscription[] | no | yes | - | - | ProjectSubscription | - |
+| projectEventSeries | projectEventSeries | ProjectEventSeries[] | no | yes | - | - | ProjectEventSeries | - |
+| calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
+| calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
+| projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+
+Constraints and mappings:
+
+- `@@map("organizations")`
+
 
 ### User
 
+DB table: `users`
+
+Primary key: `id`
+
 ```prisma
 model User {
-  id                   String    @id @default(cuid())
-  orgId                String
+  id                   String                @id @default(uuid()) @db.Uuid
+  orgId                String                @map("org_id") @db.Uuid
   email                String
-  passwordHash         String
-  displayName          String
-  workspaceRoleDefault String    @default("dev")   // "manager" | "dev" | "client"
-  globalRole           String    @default("member") // "admin" | "member"
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-  lastLoginAt          DateTime?
-
-  org            Organization     @relation(fields: [orgId], references: [id])
-  refreshTokens  RefreshToken[]
-  projectMembers ProjectMember[]
-  oauthStates    OAuthState[]
+  passwordHash         String?               @map("password_hash")
+  displayName          String                @map("display_name")
+  jobTitle             String?               @map("job_title")
+  globalRole           GlobalRole            @map("global_role")
+  workspaceRoleDefault WorkspaceRoleDefault  @map("workspace_role_default")
+  isActive             Boolean               @default(true) @map("is_active")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization          @relation(fields: [orgId], references: [id])
+  refreshTokens        RefreshToken[]
+  createdProjects      Project[]             @relation("created_projects")
+  memberships          ProjectMember[]
+  uploadedDocuments    Document[]            @relation("uploaded_documents")
+  uploadedVersions     DocumentVersion[]     @relation("uploaded_versions")
+  artifacts            ArtifactVersion[]     @relation("created_artifacts")
+  acceptedProposals    SpecChangeProposal[]  @relation("accepted_proposals")
+  acceptedDecisions    DecisionRecord[]      @relation("accepted_decisions")
+  audits               AuditEvent[]
+  socrateSessions      SocratesSession[]     @relation("socrates_sessions")
+  createdConnectors    CommunicationConnector[] @relation("created_connectors")
+  oauthStates          OAuthState[]          @relation("oauth_actor")
+  createdClientShares  ProjectClientShare[]  @relation("client_share_creator")
+  liveDocDrafts        LiveDocSectionDraft[] @relation("live_doc_draft_creator")
+  liveDocComments      LiveDocComment[]      @relation("live_doc_comment_author")
+  liveDocRevisions     LiveDocSectionRevision[] @relation("live_doc_revision_actor")
+  createdProjectEvents       ProjectEvent[]            @relation("created_project_events")
+  createdProjectDeadlines    ProjectDeadline[]         @relation("created_project_deadlines")
+  updatedProjectFinancials   ProjectFinancialSummary[] @relation("updated_project_financials")
+  createdProjectSubscriptions ProjectSubscription[]   @relation("created_project_subscriptions")
+  createdEventSeries         ProjectEventSeries[]      @relation("created_event_series")
+  createdCalendarConnections ProjectCalendarConnection[] @relation("created_calendar_connections")
+  createdCostEntries         ProjectCostEntry[]        @relation("created_cost_entries")
 
   @@unique([orgId, email])
+  @@map("users")
 }
 ```
 
-**Key constraint**: `[orgId, email]` unique — email is scoped to org, not globally unique.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| email | email | String | no | no | - | - | - | - |
+| passwordHash | password_hash | String? | yes | no | - | - | - | @map("password_hash") |
+| displayName | display_name | String | no | no | - | - | - | @map("display_name") |
+| jobTitle | job_title | String? | yes | no | - | - | - | @map("job_title") |
+| globalRole | global_role | GlobalRole | no | no | - | - | - | @map("global_role") |
+| workspaceRoleDefault | workspace_role_default | WorkspaceRoleDefault | no | no | - | - | - | @map("workspace_role_default") |
+| isActive | is_active | Boolean | no | no | @default(true) @map("is_active") | - | - | @default(true) @map("is_active") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| refreshTokens | refreshTokens | RefreshToken[] | no | yes | - | - | RefreshToken | - |
+| createdProjects | createdProjects | Project[] | no | yes | - | - | @relation("created_projects") | @relation("created_projects") |
+| memberships | memberships | ProjectMember[] | no | yes | - | - | ProjectMember | - |
+| uploadedDocuments | uploadedDocuments | Document[] | no | yes | - | - | @relation("uploaded_documents") | @relation("uploaded_documents") |
+| uploadedVersions | uploadedVersions | DocumentVersion[] | no | yes | - | - | @relation("uploaded_versions") | @relation("uploaded_versions") |
+| artifacts | artifacts | ArtifactVersion[] | no | yes | - | - | @relation("created_artifacts") | @relation("created_artifacts") |
+| acceptedProposals | acceptedProposals | SpecChangeProposal[] | no | yes | - | - | @relation("accepted_proposals") | @relation("accepted_proposals") |
+| acceptedDecisions | acceptedDecisions | DecisionRecord[] | no | yes | - | - | @relation("accepted_decisions") | @relation("accepted_decisions") |
+| audits | audits | AuditEvent[] | no | yes | - | - | AuditEvent | - |
+| socrateSessions | socrateSessions | SocratesSession[] | no | yes | - | - | @relation("socrates_sessions") | @relation("socrates_sessions") |
+| createdConnectors | createdConnectors | CommunicationConnector[] | no | yes | - | - | @relation("created_connectors") | @relation("created_connectors") |
+| oauthStates | oauthStates | OAuthState[] | no | yes | - | - | @relation("oauth_actor") | @relation("oauth_actor") |
+| createdClientShares | createdClientShares | ProjectClientShare[] | no | yes | - | - | @relation("client_share_creator") | @relation("client_share_creator") |
+| liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | @relation("live_doc_draft_creator") | @relation("live_doc_draft_creator") |
+| liveDocComments | liveDocComments | LiveDocComment[] | no | yes | - | - | @relation("live_doc_comment_author") | @relation("live_doc_comment_author") |
+| liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | @relation("live_doc_revision_actor") | @relation("live_doc_revision_actor") |
+| createdProjectEvents | createdProjectEvents | ProjectEvent[] | no | yes | - | - | @relation("created_project_events") | @relation("created_project_events") |
+| createdProjectDeadlines | createdProjectDeadlines | ProjectDeadline[] | no | yes | - | - | @relation("created_project_deadlines") | @relation("created_project_deadlines") |
+| updatedProjectFinancials | updatedProjectFinancials | ProjectFinancialSummary[] | no | yes | - | - | @relation("updated_project_financials") | @relation("updated_project_financials") |
+| createdProjectSubscriptions | createdProjectSubscriptions | ProjectSubscription[] | no | yes | - | - | @relation("created_project_subscriptions") | @relation("created_project_subscriptions") |
+| createdEventSeries | createdEventSeries | ProjectEventSeries[] | no | yes | - | - | @relation("created_event_series") | @relation("created_event_series") |
+| createdCalendarConnections | createdCalendarConnections | ProjectCalendarConnection[] | no | yes | - | - | @relation("created_calendar_connections") | @relation("created_calendar_connections") |
+| createdCostEntries | createdCostEntries | ProjectCostEntry[] | no | yes | - | - | @relation("created_cost_entries") | @relation("created_cost_entries") |
 
----
+Constraints and mappings:
 
-### Feature 7 note
+- `@@unique([orgId, email])`
+- `@@map("users")`
 
-The runtime schema now also includes project-ops models and enums for:
-
-- `ProjectEvent`
-- `ProjectDeadline`
-- `ProjectFinancialSummary`
-- `ProjectSubscription`
-- `ProjectEventType`
-- `ProjectEventSource`
-- `DeadlineStatus`
-- `BillingType`
-- `SubscriptionStatus`
-
-These power dashboard-adjacent operational reads only. They are intentionally not part of the Product Brain truth artifact chain.
-
-Feature 7 request validation also enforces:
-
-- strict 3-letter uppercase currency codes
-- non-negative 2-decimal money values
-- bounded chronological date ranges for list/calendar reads
-- non-empty update payloads for partial updates
 
 ### RefreshToken
 
+DB table: `refresh_tokens`
+
+Primary key: `id`
+
 ```prisma
 model RefreshToken {
-  id        String   @id @default(cuid())
-  userId    String
-  tokenHash String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-  revokedAt DateTime?
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  orgId      String       @map("org_id") @db.Uuid
+  tokenHash  String       @unique @map("token_hash")
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User         @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [orgId], references: [id])
 
-  user User @relation(fields: [userId], references: [id])
+  @@map("refresh_tokens")
 }
 ```
 
-**Note**: Refresh tokens are stored hashed. The raw token is never persisted.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| userId | user_id | String | no | no | - | @db.Uuid | - | @map("user_id") @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| tokenHash | token_hash | String | no | no | - | - | - | @unique @map("token_hash") |
+| expiresAt | expires_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("expires_at") @db.Timestamptz(6) |
+| revokedAt | revoked_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("revoked_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| user | user | User | no | no | - | - | @relation(fields: [userId], references: [id]) | @relation(fields: [userId], references: [id]) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@map("refresh_tokens")`
+
 
 ### Project
 
+DB table: `projects`
+
+Primary key: `id`
+
 ```prisma
 model Project {
-  id          String    @id @default(cuid())
-  orgId       String
-  name        String
-  description String?
-  status      String    @default("active") // "active" | "archived"
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  archivedAt  DateTime?
-
-  org                   Organization           @relation(fields: [orgId], references: [id])
-  members               ProjectMember[]
-  documents             Document[]
-  artifactVersions      ArtifactVersion[]
-  specChangeProposals   SpecChangeProposal[]
-  decisionRecords       DecisionRecord[]
-  communicationThreads  CommunicationThread[]
+  id            String            @id @default(uuid()) @db.Uuid
+  orgId         String            @map("org_id") @db.Uuid
+  name          String
+  slug          String
+  description   String?
+  status        ProjectStatus
+  previewUrl    String?           @map("preview_url")
+  createdBy     String            @map("created_by") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization  Organization      @relation(fields: [orgId], references: [id])
+  creator       User              @relation("created_projects", fields: [createdBy], references: [id])
+  members       ProjectMember[]
+  documents     Document[]
+  documentVersions DocumentVersion[]
+  documentSections DocumentSection[]
+  documentChunks DocumentChunk[]
+  artifacts     ArtifactVersion[]
+  brainNodes    BrainNode[]
+  brainEdges    BrainEdge[]
+  brainSectionLinks BrainSectionLink[]
+  changeProposals SpecChangeProposal[]
+  changeLinks   SpecChangeLink[]
+  decisions     DecisionRecord[]
+  auditEvents   AuditEvent[]
   communicationConnectors CommunicationConnector[]
-  socratesSessions      SocratesSession[]
-  dashboardSnapshots    DashboardSnapshot[]
-  messageInsights       MessageInsight[]
-  threadInsights        ThreadInsight[]
-  jobRuns               JobRun[]
+  communicationSyncRuns   CommunicationSyncRun[]
+  oauthStates             OAuthState[]
+  webhookEvents           ProviderWebhookEvent[]
+  threads            CommunicationThread[]
+  messages           CommunicationMessage[]
+  messageRevisions   CommunicationMessageRevision[]
+  attachments        CommunicationAttachment[]
+  messageChunks      CommunicationMessageChunk[]
+  messageInsights    MessageInsight[]
+  threadInsights     ThreadInsight[]
+  socrateSessions    SocratesSession[]
+  dashboardSnapshots DashboardSnapshot[]
+  clientShares       ProjectClientShare[]
+  liveDocDrafts      LiveDocSectionDraft[]
+  liveDocComments    LiveDocComment[]
+  liveDocRevisions   LiveDocSectionRevision[]
+  projectEvents        ProjectEvent[]
+  projectDeadlines     ProjectDeadline[]
+  projectFinancials    ProjectFinancialSummary[]
+  projectSubscriptions ProjectSubscription[]
+  projectEventSeries   ProjectEventSeries[]
+  calendarConnections  ProjectCalendarConnection[]
+  calendarSyncRuns     ProjectCalendarSyncRun[]
+  projectCostEntries   ProjectCostEntry[]
+
+  @@unique([orgId, slug])
+  @@map("projects")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| name | name | String | no | no | - | - | - | - |
+| slug | slug | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| status | status | ProjectStatus | no | no | - | - | - | - |
+| previewUrl | preview_url | String? | yes | no | - | - | - | @map("preview_url") |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_projects", fields: [createdBy], references: [id]) | @relation("created_projects", fields: [createdBy], references: [id]) |
+| members | members | ProjectMember[] | no | yes | - | - | ProjectMember | - |
+| documents | documents | Document[] | no | yes | - | - | Document | - |
+| documentVersions | documentVersions | DocumentVersion[] | no | yes | - | - | DocumentVersion | - |
+| documentSections | documentSections | DocumentSection[] | no | yes | - | - | DocumentSection | - |
+| documentChunks | documentChunks | DocumentChunk[] | no | yes | - | - | DocumentChunk | - |
+| artifacts | artifacts | ArtifactVersion[] | no | yes | - | - | ArtifactVersion | - |
+| brainNodes | brainNodes | BrainNode[] | no | yes | - | - | BrainNode | - |
+| brainEdges | brainEdges | BrainEdge[] | no | yes | - | - | BrainEdge | - |
+| brainSectionLinks | brainSectionLinks | BrainSectionLink[] | no | yes | - | - | BrainSectionLink | - |
+| changeProposals | changeProposals | SpecChangeProposal[] | no | yes | - | - | SpecChangeProposal | - |
+| changeLinks | changeLinks | SpecChangeLink[] | no | yes | - | - | SpecChangeLink | - |
+| decisions | decisions | DecisionRecord[] | no | yes | - | - | DecisionRecord | - |
+| auditEvents | auditEvents | AuditEvent[] | no | yes | - | - | AuditEvent | - |
+| communicationConnectors | communicationConnectors | CommunicationConnector[] | no | yes | - | - | CommunicationConnector | - |
+| communicationSyncRuns | communicationSyncRuns | CommunicationSyncRun[] | no | yes | - | - | CommunicationSyncRun | - |
+| oauthStates | oauthStates | OAuthState[] | no | yes | - | - | OAuthState | - |
+| webhookEvents | webhookEvents | ProviderWebhookEvent[] | no | yes | - | - | ProviderWebhookEvent | - |
+| threads | threads | CommunicationThread[] | no | yes | - | - | CommunicationThread | - |
+| messages | messages | CommunicationMessage[] | no | yes | - | - | CommunicationMessage | - |
+| messageRevisions | messageRevisions | CommunicationMessageRevision[] | no | yes | - | - | CommunicationMessageRevision | - |
+| attachments | attachments | CommunicationAttachment[] | no | yes | - | - | CommunicationAttachment | - |
+| messageChunks | messageChunks | CommunicationMessageChunk[] | no | yes | - | - | CommunicationMessageChunk | - |
+| messageInsights | messageInsights | MessageInsight[] | no | yes | - | - | MessageInsight | - |
+| threadInsights | threadInsights | ThreadInsight[] | no | yes | - | - | ThreadInsight | - |
+| socrateSessions | socrateSessions | SocratesSession[] | no | yes | - | - | SocratesSession | - |
+| dashboardSnapshots | dashboardSnapshots | DashboardSnapshot[] | no | yes | - | - | DashboardSnapshot | - |
+| clientShares | clientShares | ProjectClientShare[] | no | yes | - | - | ProjectClientShare | - |
+| liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | LiveDocSectionDraft | - |
+| liveDocComments | liveDocComments | LiveDocComment[] | no | yes | - | - | LiveDocComment | - |
+| liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | LiveDocSectionRevision | - |
+| projectEvents | projectEvents | ProjectEvent[] | no | yes | - | - | ProjectEvent | - |
+| projectDeadlines | projectDeadlines | ProjectDeadline[] | no | yes | - | - | ProjectDeadline | - |
+| projectFinancials | projectFinancials | ProjectFinancialSummary[] | no | yes | - | - | ProjectFinancialSummary | - |
+| projectSubscriptions | projectSubscriptions | ProjectSubscription[] | no | yes | - | - | ProjectSubscription | - |
+| projectEventSeries | projectEventSeries | ProjectEventSeries[] | no | yes | - | - | ProjectEventSeries | - |
+| calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
+| calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
+| projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+
+Constraints and mappings:
+
+- `@@unique([orgId, slug])`
+- `@@map("projects")`
+
 
 ### ProjectMember
+
+DB table: `project_members`
+
+Primary key: `id`
 
 ```prisma
 model ProjectMember {
@@ -194,717 +546,2443 @@ model ProjectMember {
   isActive            Boolean     @default(true) @map("is_active")
   joinedAt            DateTime    @default(now()) @map("joined_at") @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  project Project @relation(fields: [projectId], references: [id])
-  user    User    @relation(fields: [userId], references: [id])
+  project             Project     @relation(fields: [projectId], references: [id])
+  user                User        @relation(fields: [userId], references: [id])
 
   @@unique([projectId, userId])
   @@map("project_members")
 }
 ```
 
-**Note**: `projectRole` is project-scoped. Membership mutations use `ProjectService.ensureProjectManager`, not only the workspace-level `requireManager` helper.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| userId | user_id | String | no | no | - | @db.Uuid | - | @map("user_id") @db.Uuid |
+| projectRole | project_role | ProjectRole | no | no | - | - | - | @map("project_role") |
+| roleInProject | role_in_project | String? | yes | no | - | - | - | @map("role_in_project") |
+| allocationPercent | allocation_percent | Int? | yes | no | - | - | - | @map("allocation_percent") |
+| weeklyCapacityHours | weekly_capacity_hours | Int? | yes | no | - | - | - | @map("weekly_capacity_hours") |
+| isActive | is_active | Boolean | no | no | @default(true) @map("is_active") | - | - | @default(true) @map("is_active") |
+| joinedAt | joined_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("joined_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| user | user | User | no | no | - | - | @relation(fields: [userId], references: [id]) | @relation(fields: [userId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@unique([projectId, userId])`
+- `@@map("project_members")`
+
 
 ### Document
 
+DB table: `documents`
+
+Primary key: `id`
+
 ```prisma
 model Document {
-  id        String   @id @default(cuid())
-  projectId String
-  title     String
-  mimeType  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String              @id @default(uuid()) @db.Uuid
+  projectId        String              @map("project_id") @db.Uuid
+  kind             DocumentKind
+  title            String
+  currentVersionId String?             @map("current_version_id") @db.Uuid
+  uploadedBy       String              @map("uploaded_by") @db.Uuid
+  visibility       DocumentVisibility
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project          Project             @relation(fields: [projectId], references: [id])
+  uploader         User                @relation("uploaded_documents", fields: [uploadedBy], references: [id])
+  versions         DocumentVersion[]
 
-  project  Project           @relation(fields: [projectId], references: [id])
-  versions DocumentVersion[]
+  @@map("documents")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| kind | kind | DocumentKind | no | no | - | - | - | - |
+| title | title | String | no | no | - | - | - | - |
+| currentVersionId | current_version_id | String? | yes | no | - | @db.Uuid | - | @map("current_version_id") @db.Uuid |
+| uploadedBy | uploaded_by | String | no | no | - | @db.Uuid | - | @map("uploaded_by") @db.Uuid |
+| visibility | visibility | DocumentVisibility | no | no | - | - | - | - |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| uploader | uploader | User | no | no | - | - | @relation("uploaded_documents", fields: [uploadedBy], references: [id]) | @relation("uploaded_documents", fields: [uploadedBy], references: [id]) |
+| versions | versions | DocumentVersion[] | no | yes | - | - | DocumentVersion | - |
+
+Constraints and mappings:
+
+- `@@map("documents")`
+
 
 ### DocumentVersion
 
+DB table: `document_versions`
+
+Primary key: `id`
+
 ```prisma
 model DocumentVersion {
-  id           String    @id @default(cuid())
-  documentId   String
-  projectId    String
-  versionLabel String
-  status       String    @default("processing") // DocumentVersionStatus enum values
-  storageKey   String    // S3 object key
-  rawText      String?   @db.Text
-  pageCount    Int?
-  wordCount    Int?
-  uploadedAt   DateTime  @default(now())
-  processedAt  DateTime?
-  failedAt     DateTime?
+  id               String                @id @default(uuid()) @db.Uuid
+  documentId       String                @map("document_id") @db.Uuid
+  projectId        String                @map("project_id") @db.Uuid
+  fileKey          String                @map("file_key")
+  checksumSha256   String                @map("checksum_sha256")
+  mimeType         String                @map("mime_type")
+  fileSize         BigInt                @map("file_size")
+  status           DocumentVersionStatus
+  parseRevision    Int                   @default(1) @map("parse_revision")
+  parseConfidence  Decimal?              @map("parse_confidence") @db.Decimal(4, 3)
+  sourceLabel      String?               @map("source_label")
+  parseWarningJson Json?                 @map("parse_warning_json")
+  uploadedBy       String                @map("uploaded_by") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  processedAt      DateTime?             @map("processed_at") @db.Timestamptz(6)
+  document         Document              @relation(fields: [documentId], references: [id])
+  project          Project               @relation(fields: [projectId], references: [id])
+  uploader         User                  @relation("uploaded_versions", fields: [uploadedBy], references: [id])
+  sections         DocumentSection[]
+  chunks           DocumentChunk[]
 
-  document  Document          @relation(fields: [documentId], references: [id])
-  sections  DocumentSection[]
-  chunks    DocumentChunk[]
+  @@unique([documentId, checksumSha256])
+  @@index([documentId, createdAt(sort: Desc)])
+  @@index([projectId, status, processedAt(sort: Desc)])
+  @@map("document_versions")
 }
 ```
 
-**Current implementation note**: the canonical Prisma model uses immutable `fileKey`, `checksumSha256`, `mimeType`, `fileSize`, `status`, and `parseRevision` fields on `DocumentVersion`; source bytes are stored through the storage driver and are not rewritten by parse/reprocess jobs.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| documentId | document_id | String | no | no | - | @db.Uuid | - | @map("document_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| fileKey | file_key | String | no | no | - | - | - | @map("file_key") |
+| checksumSha256 | checksum_sha256 | String | no | no | - | - | - | @map("checksum_sha256") |
+| mimeType | mime_type | String | no | no | - | - | - | @map("mime_type") |
+| fileSize | file_size | BigInt | no | no | - | - | - | @map("file_size") |
+| status | status | DocumentVersionStatus | no | no | - | - | - | - |
+| parseRevision | parse_revision | Int | no | no | @default(1) @map("parse_revision") | - | - | @default(1) @map("parse_revision") |
+| parseConfidence | parse_confidence | Decimal? | yes | no | - | @db.Decimal(4, 3) | - | @map("parse_confidence") @db.Decimal(4, 3) |
+| sourceLabel | source_label | String? | yes | no | - | - | - | @map("source_label") |
+| parseWarningJson | parse_warning_json | Json? | yes | no | - | - | - | @map("parse_warning_json") |
+| uploadedBy | uploaded_by | String | no | no | - | @db.Uuid | - | @map("uploaded_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| processedAt | processed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("processed_at") @db.Timestamptz(6) |
+| document | document | Document | no | no | - | - | @relation(fields: [documentId], references: [id]) | @relation(fields: [documentId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| uploader | uploader | User | no | no | - | - | @relation("uploaded_versions", fields: [uploadedBy], references: [id]) | @relation("uploaded_versions", fields: [uploadedBy], references: [id]) |
+| sections | sections | DocumentSection[] | no | yes | - | - | DocumentSection | - |
+| chunks | chunks | DocumentChunk[] | no | yes | - | - | DocumentChunk | - |
 
-**Immutability invariant**: source file keys/checksums and uploaded bytes are never mutated after upload. Source evidence is immutable.
+Constraints and mappings:
 
-**Current-source invariant**: Source Package generation reads only each logical document’s `currentVersionId` when that version is `ready` or `partial`. Historical ready versions remain inspectable but are excluded from current Product Brain source generation.
+- `@@unique([documentId, checksumSha256])`
+- `@@index([documentId, createdAt(sort: Desc)])`
+- `@@index([projectId, status, processedAt(sort: Desc)])`
+- `@@map("document_versions")`
 
----
 
 ### DocumentSection
 
+DB table: `document_sections`
+
+Primary key: `id`
+
 ```prisma
 model DocumentSection {
-  id                String  @id @default(cuid())
-  documentVersionId String
-  projectId         String
-  parentSectionId   String?
-  title             String?
-  headingLevel      Int?
-  bodyText          String  @db.Text
-  pageStart         Int?
-  pageEnd           Int?
-  sectionIndex      Int
-  anchorId          String?
-  wordCount         Int?
+  id                String      @id @default(uuid()) @db.Uuid
+  documentVersionId String      @map("document_version_id") @db.Uuid
+  projectId         String      @map("project_id") @db.Uuid
+  parseRevision     Int         @default(1) @map("parse_revision")
+  sectionKey        String      @map("section_key")
+  headingPath       String[]    @map("heading_path")
+  pageNumber        Int?        @map("page_number")
+  pageStart         Int?        @map("page_start")
+  pageEnd           Int?        @map("page_end")
+  anchorId          String      @map("anchor_id")
+  anchorText        String?     @map("anchor_text")
+  normalizedText    String      @map("normalized_text")
+  charStart         Int?        @map("char_start")
+  charEnd           Int?        @map("char_end")
+  orderIndex        Int         @map("order_index")
+  metadataJson      Json?       @map("metadata_json")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  project           Project     @relation(fields: [projectId], references: [id])
+  chunks            DocumentChunk[]
+  brainLinks        BrainSectionLink[]
 
-  documentVersion DocumentVersion   @relation(fields: [documentVersionId], references: [id])
-  parentSection   DocumentSection?  @relation("SectionHierarchy", fields: [parentSectionId], references: [id])
-  childSections   DocumentSection[] @relation("SectionHierarchy")
-  chunks          DocumentChunk[]
-  brainSectionLinks BrainSectionLink[]
-  specChangeLinks SpecChangeLink[]
+  @@unique([documentVersionId, parseRevision, anchorId])
+  @@unique([documentVersionId, parseRevision, sectionKey])
+  @@index([projectId, anchorId])
+  @@index([documentVersionId, parseRevision, orderIndex])
+  @@index([projectId, pageNumber, orderIndex])
+  @@map("document_sections")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| documentVersionId | document_version_id | String | no | no | - | @db.Uuid | - | @map("document_version_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| parseRevision | parse_revision | Int | no | no | @default(1) @map("parse_revision") | - | - | @default(1) @map("parse_revision") |
+| sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
+| headingPath | heading_path | String[] | no | yes | - | - | - | @map("heading_path") |
+| pageNumber | page_number | Int? | yes | no | - | - | - | @map("page_number") |
+| pageStart | page_start | Int? | yes | no | - | - | - | @map("page_start") |
+| pageEnd | page_end | Int? | yes | no | - | - | - | @map("page_end") |
+| anchorId | anchor_id | String | no | no | - | - | - | @map("anchor_id") |
+| anchorText | anchor_text | String? | yes | no | - | - | - | @map("anchor_text") |
+| normalizedText | normalized_text | String | no | no | - | - | - | @map("normalized_text") |
+| charStart | char_start | Int? | yes | no | - | - | - | @map("char_start") |
+| charEnd | char_end | Int? | yes | no | - | - | - | @map("char_end") |
+| orderIndex | order_index | Int | no | no | - | - | - | @map("order_index") |
+| metadataJson | metadata_json | Json? | yes | no | - | - | - | @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| documentVersion | documentVersion | DocumentVersion | no | no | - | - | @relation(fields: [documentVersionId], references: [id]) | @relation(fields: [documentVersionId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| chunks | chunks | DocumentChunk[] | no | yes | - | - | DocumentChunk | - |
+| brainLinks | brainLinks | BrainSectionLink[] | no | yes | - | - | BrainSectionLink | - |
+
+Constraints and mappings:
+
+- `@@unique([documentVersionId, parseRevision, anchorId])`
+- `@@unique([documentVersionId, parseRevision, sectionKey])`
+- `@@index([projectId, anchorId])`
+- `@@index([documentVersionId, parseRevision, orderIndex])`
+- `@@index([projectId, pageNumber, orderIndex])`
+- `@@map("document_sections")`
+
 
 ### DocumentChunk
 
+DB table: `document_chunks`
+
+Primary key: `id`
+
 ```prisma
 model DocumentChunk {
-  id                String   @id @default(cuid())
-  documentVersionId String
-  documentSectionId String?
-  projectId         String
-  chunkIndex        Int
-  rawText           String   @db.Text
-  contextualText    String   @db.Text
+  id                String                    @id @default(uuid()) @db.Uuid
+  documentVersionId String                    @map("document_version_id") @db.Uuid
+  sectionId         String?                   @map("section_id") @db.Uuid
+  projectId         String                    @map("project_id") @db.Uuid
+  parseRevision     Int                       @default(1) @map("parse_revision")
+  chunkIndex        Int                       @map("chunk_index")
+  content           String
+  contextualContent String?                   @map("contextual_content")
+  lexicalContent    String                    @map("lexical_content")
   embedding         Unsupported("vector(1536)")?
-  pageNumber        Int?
-  tokenCount        Int?
-  createdAt         DateTime @default(now())
+  tokenCount        Int                       @map("token_count")
+  pageNumber        Int?                      @map("page_number")
+  metadataJson      Json?                     @map("metadata_json")
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  documentVersion   DocumentVersion           @relation(fields: [documentVersionId], references: [id])
+  section           DocumentSection?          @relation(fields: [sectionId], references: [id])
+  project           Project                   @relation(fields: [projectId], references: [id])
 
-  documentVersion DocumentVersion  @relation(fields: [documentVersionId], references: [id])
-  documentSection DocumentSection? @relation(fields: [documentSectionId], references: [id])
+  @@unique([documentVersionId, parseRevision, chunkIndex])
+  @@index([projectId, sectionId])
+  @@index([documentVersionId, parseRevision, sectionId])
+  @@map("document_chunks")
 }
 ```
 
-**Vector column**: `embedding vector(1536)` — pgvector, OpenAI `text-embedding-3-small` / compatible 1536-dim model.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| documentVersionId | document_version_id | String | no | no | - | @db.Uuid | - | @map("document_version_id") @db.Uuid |
+| sectionId | section_id | String? | yes | no | - | @db.Uuid | - | @map("section_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| parseRevision | parse_revision | Int | no | no | @default(1) @map("parse_revision") | - | - | @default(1) @map("parse_revision") |
+| chunkIndex | chunk_index | Int | no | no | - | - | - | @map("chunk_index") |
+| content | content | String | no | no | - | - | - | - |
+| contextualContent | contextual_content | String? | yes | no | - | - | - | @map("contextual_content") |
+| lexicalContent | lexical_content | String | no | no | - | - | - | @map("lexical_content") |
+| embedding | embedding | Unsupported("vector(1536)")? | yes | no | - | - | - | - |
+| tokenCount | token_count | Int | no | no | - | - | - | @map("token_count") |
+| pageNumber | page_number | Int? | yes | no | - | - | - | @map("page_number") |
+| metadataJson | metadata_json | Json? | yes | no | - | - | - | @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| documentVersion | documentVersion | DocumentVersion | no | no | - | - | @relation(fields: [documentVersionId], references: [id]) | @relation(fields: [documentVersionId], references: [id]) |
+| section | section | DocumentSection? | yes | no | - | - | @relation(fields: [sectionId], references: [id]) | @relation(fields: [sectionId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 
-**Current implementation note**: document sections/chunks are keyed by `documentVersionId + parseRevision`; chunks store raw `content`, `contextualContent`, and `lexicalContent`. Viewer/source surfaces render raw content, while embeddings and lexical retrieval use contextual/lexical content.
+Constraints and mappings:
 
----
+- `@@unique([documentVersionId, parseRevision, chunkIndex])`
+- `@@index([projectId, sectionId])`
+- `@@index([documentVersionId, parseRevision, sectionId])`
+- `@@map("document_chunks")`
+
 
 ### ArtifactVersion
 
+DB table: `artifact_versions`
+
+Primary key: `id`
+
 ```prisma
 model ArtifactVersion {
-  id             String    @id @default(cuid())
-  projectId      String
-  artifactType   String    // ArtifactType enum values
-  status         String    @default("draft") // ArtifactStatus enum values
-  versionNumber  Int
-  payload        Json
-  supersededById String?
-  acceptedAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              String         @id @default(uuid()) @db.Uuid
+  projectId       String         @map("project_id") @db.Uuid
+  artifactType    ArtifactType   @map("artifact_type")
+  versionNumber   Int            @map("version_number")
+  parentVersionId String?        @map("parent_version_id") @db.Uuid
+  status          ArtifactStatus
+  sourceRefsJson  Json?          @map("source_refs_json")
+  payloadJson     Json           @map("payload_json")
+  changeSummary   String?        @map("change_summary")
+  createdBy       String?        @map("created_by") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?      @map("accepted_at") @db.Timestamptz(6)
+  project         Project        @relation(fields: [projectId], references: [id])
+  creator         User?          @relation("created_artifacts", fields: [createdBy], references: [id])
+  parentVersion   ArtifactVersion? @relation("artifact_parent", fields: [parentVersionId], references: [id])
+  childVersions   ArtifactVersion[] @relation("artifact_parent")
+  brainNodes      BrainNode[]
+  brainEdges      BrainEdge[]
+  brainSectionLinks BrainSectionLink[]
+  acceptedProposals SpecChangeProposal[] @relation("accepted_brain_versions")
+  liveDocDrafts     LiveDocSectionDraft[]
+  liveDocRevisions  LiveDocSectionRevision[]
 
-  project            Project              @relation(fields: [projectId], references: [id])
-  supersededBy       ArtifactVersion?     @relation("ArtifactSupersession", fields: [supersededById], references: [id])
-  supersedes         ArtifactVersion[]    @relation("ArtifactSupersession")
-  brainNodes         BrainNode[]
-  brainEdges         BrainEdge[]
-  specChangeProposals SpecChangeProposal[] @relation("AcceptedBrainVersion")
+  @@unique([projectId, artifactType, versionNumber])
+  @@map("artifact_versions")
 }
 ```
 
-**Versioning invariant**: When a new accepted brain is created, the previous `ArtifactVersion` is updated to set `supersededById`. Only one `status="accepted"` brain artifact per project at any time.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| artifactType | artifact_type | ArtifactType | no | no | - | - | - | @map("artifact_type") |
+| versionNumber | version_number | Int | no | no | - | - | - | @map("version_number") |
+| parentVersionId | parent_version_id | String? | yes | no | - | @db.Uuid | - | @map("parent_version_id") @db.Uuid |
+| status | status | ArtifactStatus | no | no | - | - | - | - |
+| sourceRefsJson | source_refs_json | Json? | yes | no | - | - | - | @map("source_refs_json") |
+| payloadJson | payload_json | Json | no | no | - | - | - | @map("payload_json") |
+| changeSummary | change_summary | String? | yes | no | - | - | - | @map("change_summary") |
+| createdBy | created_by | String? | yes | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| acceptedAt | accepted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("accepted_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User? | yes | no | - | - | @relation("created_artifacts", fields: [createdBy], references: [id]) | @relation("created_artifacts", fields: [createdBy], references: [id]) |
+| parentVersion | parentVersion | ArtifactVersion? | yes | no | - | - | @relation("artifact_parent", fields: [parentVersionId], references: [id]) | @relation("artifact_parent", fields: [parentVersionId], references: [id]) |
+| childVersions | childVersions | ArtifactVersion[] | no | yes | - | - | @relation("artifact_parent") | @relation("artifact_parent") |
+| brainNodes | brainNodes | BrainNode[] | no | yes | - | - | BrainNode | - |
+| brainEdges | brainEdges | BrainEdge[] | no | yes | - | - | BrainEdge | - |
+| brainSectionLinks | brainSectionLinks | BrainSectionLink[] | no | yes | - | - | BrainSectionLink | - |
+| acceptedProposals | acceptedProposals | SpecChangeProposal[] | no | yes | - | - | @relation("accepted_brain_versions") | @relation("accepted_brain_versions") |
+| liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | LiveDocSectionDraft | - |
+| liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | LiveDocSectionRevision | - |
 
----
+Constraints and mappings:
+
+- `@@unique([projectId, artifactType, versionNumber])`
+- `@@map("artifact_versions")`
+
 
 ### BrainNode
 
+DB table: `brain_nodes`
+
+Primary key: `id`
+
 ```prisma
 model BrainNode {
-  id               String  @id @default(cuid())
-  artifactVersionId String
-  projectId        String
-  nodeKey          String
-  nodeType         String  // BrainNodeType enum values
-  label            String
-  summary          String? @db.Text
-  payload          Json?
-  pageStart        Int?
-  pageEnd          Int?
-
-  artifactVersion  ArtifactVersion  @relation(fields: [artifactVersionId], references: [id])
-  outgoingEdges    BrainEdge[]      @relation("EdgeSource")
-  incomingEdges    BrainEdge[]      @relation("EdgeTarget")
-  sectionLinks     BrainSectionLink[]
-  specChangeLinks  SpecChangeLink[]
+  id                String            @id @default(uuid()) @db.Uuid
+  artifactVersionId String            @map("artifact_version_id") @db.Uuid
+  projectId         String            @map("project_id") @db.Uuid
+  nodeKey           String            @map("node_key")
+  nodeType          BrainNodeType     @map("node_type")
+  title             String
+  summary           String
+  status            BrainNodeStatus
+  priority          BrainNodePriority?
+  metadataJson      Json?             @map("metadata_json")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  artifactVersion   ArtifactVersion   @relation(fields: [artifactVersionId], references: [id])
+  project           Project           @relation(fields: [projectId], references: [id])
+  fromEdges         BrainEdge[]       @relation("brain_edge_from")
+  toEdges           BrainEdge[]       @relation("brain_edge_to")
+  sectionLinks      BrainSectionLink[]
 
   @@unique([artifactVersionId, nodeKey])
+  @@map("brain_nodes")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| nodeKey | node_key | String | no | no | - | - | - | @map("node_key") |
+| nodeType | node_type | BrainNodeType | no | no | - | - | - | @map("node_type") |
+| title | title | String | no | no | - | - | - | - |
+| summary | summary | String | no | no | - | - | - | - |
+| status | status | BrainNodeStatus | no | no | - | - | - | - |
+| priority | priority | BrainNodePriority? | yes | no | - | - | - | - |
+| metadataJson | metadata_json | Json? | yes | no | - | - | - | @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| fromEdges | fromEdges | BrainEdge[] | no | yes | - | - | @relation("brain_edge_from") | @relation("brain_edge_from") |
+| toEdges | toEdges | BrainEdge[] | no | yes | - | - | @relation("brain_edge_to") | @relation("brain_edge_to") |
+| sectionLinks | sectionLinks | BrainSectionLink[] | no | yes | - | - | BrainSectionLink | - |
+
+Constraints and mappings:
+
+- `@@unique([artifactVersionId, nodeKey])`
+- `@@map("brain_nodes")`
+
 
 ### BrainEdge
 
+DB table: `brain_edges`
+
+Primary key: `id`
+
 ```prisma
 model BrainEdge {
-  id               String @id @default(cuid())
-  artifactVersionId String
-  projectId        String
-  sourceNodeId     String
-  targetNodeId     String
-  edgeType         String // BrainEdgeType enum values
-  label            String?
-  weight           Float  @default(1.0)
+  id                String          @id @default(uuid()) @db.Uuid
+  artifactVersionId String          @map("artifact_version_id") @db.Uuid
+  projectId         String          @map("project_id") @db.Uuid
+  fromNodeId        String          @map("from_node_id") @db.Uuid
+  toNodeId          String          @map("to_node_id") @db.Uuid
+  edgeType          BrainEdgeType   @map("edge_type")
+  weight            Decimal?        @db.Decimal(5, 2)
+  metadataJson      Json?           @map("metadata_json")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  artifactVersion   ArtifactVersion @relation(fields: [artifactVersionId], references: [id])
+  project           Project         @relation(fields: [projectId], references: [id])
+  fromNode          BrainNode       @relation("brain_edge_from", fields: [fromNodeId], references: [id])
+  toNode            BrainNode       @relation("brain_edge_to", fields: [toNodeId], references: [id])
 
-  artifactVersion ArtifactVersion @relation(fields: [artifactVersionId], references: [id])
-  sourceNode      BrainNode       @relation("EdgeSource", fields: [sourceNodeId], references: [id])
-  targetNode      BrainNode       @relation("EdgeTarget", fields: [targetNodeId], references: [id])
+  @@unique([artifactVersionId, fromNodeId, toNodeId, edgeType])
+  @@map("brain_edges")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| fromNodeId | from_node_id | String | no | no | - | @db.Uuid | - | @map("from_node_id") @db.Uuid |
+| toNodeId | to_node_id | String | no | no | - | @db.Uuid | - | @map("to_node_id") @db.Uuid |
+| edgeType | edge_type | BrainEdgeType | no | no | - | - | - | @map("edge_type") |
+| weight | weight | Decimal? | yes | no | - | @db.Decimal(5, 2) | - | @db.Decimal(5, 2) |
+| metadataJson | metadata_json | Json? | yes | no | - | - | - | @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| fromNode | fromNode | BrainNode | no | no | - | - | @relation("brain_edge_from", fields: [fromNodeId], references: [id]) | @relation("brain_edge_from", fields: [fromNodeId], references: [id]) |
+| toNode | toNode | BrainNode | no | no | - | - | @relation("brain_edge_to", fields: [toNodeId], references: [id]) | @relation("brain_edge_to", fields: [toNodeId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([artifactVersionId, fromNodeId, toNodeId, edgeType])`
+- `@@map("brain_edges")`
+
 
 ### BrainSectionLink
 
+DB table: `brain_section_links`
+
+Primary key: `id`
+
 ```prisma
 model BrainSectionLink {
-  id          String @id @default(cuid())
-  brainNodeId String
-  sectionId   String
-  projectId   String
-  linkStrength Float @default(1.0)
+  id               String                    @id @default(uuid()) @db.Uuid
+  projectId        String                    @map("project_id") @db.Uuid
+  artifactVersionId String                   @map("artifact_version_id") @db.Uuid
+  brainNodeId      String                    @map("brain_node_id") @db.Uuid
+  documentSectionId String                   @map("document_section_id") @db.Uuid
+  relationship     BrainSectionRelationship
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  project          Project                   @relation(fields: [projectId], references: [id])
+  artifactVersion  ArtifactVersion           @relation(fields: [artifactVersionId], references: [id])
+  brainNode        BrainNode                 @relation(fields: [brainNodeId], references: [id])
+  documentSection  DocumentSection           @relation(fields: [documentSectionId], references: [id])
 
-  brainNode BrainNode       @relation(fields: [brainNodeId], references: [id])
-  section   DocumentSection @relation(fields: [sectionId], references: [id])
-
-  @@unique([brainNodeId, sectionId])
+  @@unique([artifactVersionId, brainNodeId, documentSectionId, relationship])
+  @@map("brain_section_links")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| brainNodeId | brain_node_id | String | no | no | - | @db.Uuid | - | @map("brain_node_id") @db.Uuid |
+| documentSectionId | document_section_id | String | no | no | - | @db.Uuid | - | @map("document_section_id") @db.Uuid |
+| relationship | relationship | BrainSectionRelationship | no | no | - | - | - | - |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| brainNode | brainNode | BrainNode | no | no | - | - | @relation(fields: [brainNodeId], references: [id]) | @relation(fields: [brainNodeId], references: [id]) |
+| documentSection | documentSection | DocumentSection | no | no | - | - | @relation(fields: [documentSectionId], references: [id]) | @relation(fields: [documentSectionId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([artifactVersionId, brainNodeId, documentSectionId, relationship])`
+- `@@map("brain_section_links")`
+
 
 ### SpecChangeProposal
 
+DB table: `spec_change_proposals`
+
+Primary key: `id`
+
 ```prisma
 model SpecChangeProposal {
-  id                   String    @id @default(cuid())
-  projectId            String
-  title                String
-  summary              String    @db.Text
-  status               String    @default("needs_review") // SpecChangeStatus enum values
-  proposedById         String?
-  reviewedById         String?
-  acceptedBy           String?
-  rejectedBy           String?
-  acceptedAt           DateTime?
-  rejectedAt           DateTime?
-  rejectionReason      String?   @db.Text
-  sourceMessageCount   Int       @default(0)
-  acceptedBrainVersionId String?
-  externalEvidenceRefs Json?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                     String          @id @default(uuid()) @db.Uuid
+  projectId              String          @map("project_id") @db.Uuid
+  title                  String
+  summary                String
+  proposalType           ProposalType    @map("proposal_type")
+  status                 ProposalStatus
+  sourceMessageCount     Int             @default(0) @map("source_message_count")
+  oldUnderstandingJson   Json?           @map("old_understanding_json")
+  newUnderstandingJson   Json?           @map("new_understanding_json")
+  impactSummaryJson      Json?           @map("impact_summary_json")
+  externalEvidenceRefsJson Json?         @map("external_evidence_refs_json")
+  acceptedBrainVersionId String?         @map("accepted_brain_version_id") @db.Uuid
+  decisionRecordId       String?         @map("decision_record_id") @db.Uuid
+  acceptedBy             String?         @map("accepted_by") @db.Uuid
+  acceptedAt             DateTime?       @map("accepted_at") @db.Timestamptz(6)
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project                Project         @relation(fields: [projectId], references: [id])
+  acceptedBrainVersion   ArtifactVersion? @relation("accepted_brain_versions", fields: [acceptedBrainVersionId], references: [id])
+  decisionRecord         DecisionRecord? @relation(fields: [decisionRecordId], references: [id])
+  accepter               User?           @relation("accepted_proposals", fields: [acceptedBy], references: [id])
+  links                  SpecChangeLink[]
+  generatedFromMessageInsights MessageInsight[] @relation("generated_message_insights")
+  generatedFromThreadInsights  ThreadInsight[]  @relation("generated_thread_insights")
+  liveDocDrafts          LiveDocSectionDraft[]  @relation("live_doc_linked_proposal")
+  liveDocRevisions       LiveDocSectionRevision[] @relation("live_doc_revision_proposal")
 
-  project             Project          @relation(fields: [projectId], references: [id])
-  acceptedBrainVersion ArtifactVersion? @relation("AcceptedBrainVersion", fields: [acceptedBrainVersionId], references: [id])
-  links               SpecChangeLink[]
+  @@map("spec_change_proposals")
 }
 ```
 
-**Acceptance invariant**: `accept()` validates:
-1. `sourceMessageCount > 0`
-2. At least one link with `linkType="document_section"`
-3. At least one link with `linkType="brain_node"`
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| summary | summary | String | no | no | - | - | - | - |
+| proposalType | proposal_type | ProposalType | no | no | - | - | - | @map("proposal_type") |
+| status | status | ProposalStatus | no | no | - | - | - | - |
+| sourceMessageCount | source_message_count | Int | no | no | @default(0) @map("source_message_count") | - | - | @default(0) @map("source_message_count") |
+| oldUnderstandingJson | old_understanding_json | Json? | yes | no | - | - | - | @map("old_understanding_json") |
+| newUnderstandingJson | new_understanding_json | Json? | yes | no | - | - | - | @map("new_understanding_json") |
+| impactSummaryJson | impact_summary_json | Json? | yes | no | - | - | - | @map("impact_summary_json") |
+| externalEvidenceRefsJson | external_evidence_refs_json | Json? | yes | no | - | - | - | @map("external_evidence_refs_json") |
+| acceptedBrainVersionId | accepted_brain_version_id | String? | yes | no | - | @db.Uuid | - | @map("accepted_brain_version_id") @db.Uuid |
+| decisionRecordId | decision_record_id | String? | yes | no | - | @db.Uuid | - | @map("decision_record_id") @db.Uuid |
+| acceptedBy | accepted_by | String? | yes | no | - | @db.Uuid | - | @map("accepted_by") @db.Uuid |
+| acceptedAt | accepted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("accepted_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| acceptedBrainVersion | acceptedBrainVersion | ArtifactVersion? | yes | no | - | - | @relation("accepted_brain_versions", fields: [acceptedBrainVersionId], references: [id]) | @relation("accepted_brain_versions", fields: [acceptedBrainVersionId], references: [id]) |
+| decisionRecord | decisionRecord | DecisionRecord? | yes | no | - | - | @relation(fields: [decisionRecordId], references: [id]) | @relation(fields: [decisionRecordId], references: [id]) |
+| accepter | accepter | User? | yes | no | - | - | @relation("accepted_proposals", fields: [acceptedBy], references: [id]) | @relation("accepted_proposals", fields: [acceptedBy], references: [id]) |
+| links | links | SpecChangeLink[] | no | yes | - | - | SpecChangeLink | - |
+| generatedFromMessageInsights | generatedFromMessageInsights | MessageInsight[] | no | yes | - | - | @relation("generated_message_insights") | @relation("generated_message_insights") |
+| generatedFromThreadInsights | generatedFromThreadInsights | ThreadInsight[] | no | yes | - | - | @relation("generated_thread_insights") | @relation("generated_thread_insights") |
+| liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | @relation("live_doc_linked_proposal") | @relation("live_doc_linked_proposal") |
+| liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | @relation("live_doc_revision_proposal") | @relation("live_doc_revision_proposal") |
 
----
+Constraints and mappings:
+
+- `@@map("spec_change_proposals")`
+
 
 ### SpecChangeLink
 
+DB table: `spec_change_links`
+
+Primary key: `id`
+
 ```prisma
 model SpecChangeLink {
-  id                 String  @id @default(cuid())
-  proposalId         String
-  projectId          String
-  linkType           String  // SpecChangeLinkType enum values
-  relationship       String  // SpecChangeLinkRelationship enum values
-  documentSectionId  String?
-  brainNodeId        String?
-  messageId          String?
-  externalRef        String?
+  id                   String             @id @default(uuid()) @db.Uuid
+  specChangeProposalId String             @map("spec_change_proposal_id") @db.Uuid
+  projectId            String             @map("project_id") @db.Uuid
+  linkType             ChangeLinkType     @map("link_type")
+  linkRefId            String             @map("link_ref_id")
+  relationship         ChangeRelationship
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  proposal             SpecChangeProposal @relation(fields: [specChangeProposalId], references: [id])
+  project              Project            @relation(fields: [projectId], references: [id])
 
-  proposal        SpecChangeProposal @relation(fields: [proposalId], references: [id])
-  documentSection DocumentSection?   @relation(fields: [documentSectionId], references: [id])
-  brainNode       BrainNode?         @relation(fields: [brainNodeId], references: [id])
-  message         CommunicationMessage? @relation(fields: [messageId], references: [id])
+  @@unique([specChangeProposalId, linkType, linkRefId, relationship])
+  @@index([projectId, linkType, linkRefId])
+  @@map("spec_change_links")
 }
 ```
 
-**Link types**: `"message"` | `"thread"` | `"document_section"` | `"brain_node"`
-**Relationship types**: `"source"` | `"affected"` | `"context"`
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| specChangeProposalId | spec_change_proposal_id | String | no | no | - | @db.Uuid | - | @map("spec_change_proposal_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| linkType | link_type | ChangeLinkType | no | no | - | - | - | @map("link_type") |
+| linkRefId | link_ref_id | String | no | no | - | - | - | @map("link_ref_id") |
+| relationship | relationship | ChangeRelationship | no | no | - | - | - | - |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| proposal | proposal | SpecChangeProposal | no | no | - | - | @relation(fields: [specChangeProposalId], references: [id]) | @relation(fields: [specChangeProposalId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@unique([specChangeProposalId, linkType, linkRefId, relationship])`
+- `@@index([projectId, linkType, linkRefId])`
+- `@@map("spec_change_links")`
+
 
 ### DecisionRecord
 
+DB table: `decision_records`
+
+Primary key: `id`
+
 ```prisma
 model DecisionRecord {
-  id          String   @id @default(cuid())
-  projectId   String
-  title       String
-  body        String   @db.Text
-  status      String   @default("open") // DecisionStatus enum values
-  decidedById String?
-  decidedAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String         @id @default(uuid()) @db.Uuid
+  projectId     String         @map("project_id") @db.Uuid
+  title         String
+  statement     String
+  status        DecisionStatus
+  sourceSummary String?        @map("source_summary")
+  acceptedBy    String?        @map("accepted_by") @db.Uuid
+  acceptedAt    DateTime?      @map("accepted_at") @db.Timestamptz(6)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project       Project        @relation(fields: [projectId], references: [id])
+  accepter      User?          @relation("accepted_decisions", fields: [acceptedBy], references: [id])
+  proposals     SpecChangeProposal[]
+  generatedFromMessageInsights MessageInsight[] @relation("generated_message_insights")
+  generatedFromThreadInsights  ThreadInsight[]  @relation("generated_thread_insights")
 
-  project Project @relation(fields: [projectId], references: [id])
+  @@map("decision_records")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| statement | statement | String | no | no | - | - | - | - |
+| status | status | DecisionStatus | no | no | - | - | - | - |
+| sourceSummary | source_summary | String? | yes | no | - | - | - | @map("source_summary") |
+| acceptedBy | accepted_by | String? | yes | no | - | @db.Uuid | - | @map("accepted_by") @db.Uuid |
+| acceptedAt | accepted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("accepted_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| accepter | accepter | User? | yes | no | - | - | @relation("accepted_decisions", fields: [acceptedBy], references: [id]) | @relation("accepted_decisions", fields: [acceptedBy], references: [id]) |
+| proposals | proposals | SpecChangeProposal[] | no | yes | - | - | SpecChangeProposal | - |
+| generatedFromMessageInsights | generatedFromMessageInsights | MessageInsight[] | no | yes | - | - | @relation("generated_message_insights") | @relation("generated_message_insights") |
+| generatedFromThreadInsights | generatedFromThreadInsights | ThreadInsight[] | no | yes | - | - | @relation("generated_thread_insights") | @relation("generated_thread_insights") |
 
-### CommunicationConnector
+Constraints and mappings:
 
-```prisma
-model CommunicationConnector {
-  id              String    @id @default(cuid())
-  projectId       String
-  orgId           String
-  provider        String    // CommunicationProvider enum values
-  accountLabel    String
-  status          String    @default("pending") // ConnectorStatus enum values
-  syncMode        String    @default("manual")  // ConnectorSyncMode enum values
-  lastSyncAt      DateTime?
-  lastSyncError   String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  credentialRef   String?   // CredentialVault key (not the credential itself)
+- `@@map("decision_records")`
 
-  project Project               @relation(fields: [projectId], references: [id])
-  threads CommunicationThread[]
-  syncRuns CommunicationSyncRun[]
-}
-```
-
----
 
 ### CommunicationThread
 
+DB table: `communication_threads`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationThread {
-  id                String    @id @default(cuid())
-  projectId         String
-  connectorId       String
-  providerThreadId  String
+  id                String                  @id @default(uuid()) @db.Uuid
+  projectId         String                  @map("project_id") @db.Uuid
+  connectorId       String                  @map("connector_id") @db.Uuid
+  provider          CommunicationProvider
+  providerThreadId  String                  @map("provider_thread_id")
   subject           String?
-  participantEmails Json?     // string[]
-  threadType        String    @default("email") // ThreadType enum values
-  messageCount      Int       @default(0)
-  firstMessageAt    DateTime?
-  lastMessageAt     DateTime?
-  threadStateHash   String?
-  isDeletedByProvider Boolean @default(false)
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  project   Project                @relation(fields: [projectId], references: [id])
-  connector CommunicationConnector @relation(fields: [connectorId], references: [id])
-  messages  CommunicationMessage[]
-  insights  ThreadInsight[]
+  normalizedSubject String?                 @map("normalized_subject")
+  participantsJson  Json                    @map("participants_json")
+  threadUrl         String?                 @map("thread_url")
+  rawMetadataJson   Json?                   @map("raw_metadata_json")
+  startedAt         DateTime?               @map("started_at") @db.Timestamptz(6)
+  lastMessageAt     DateTime?               @map("last_message_at") @db.Timestamptz(6)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project           Project                 @relation(fields: [projectId], references: [id])
+  connector         CommunicationConnector  @relation(fields: [connectorId], references: [id])
+  messages          CommunicationMessage[]
+  chunks            CommunicationMessageChunk[]
+  messageInsights   MessageInsight[]
+  threadInsights    ThreadInsight[]
 
   @@unique([connectorId, providerThreadId])
+  @@index([projectId, provider, lastMessageAt(sort: Desc)])
+  @@index([connectorId, lastMessageAt(sort: Desc)])
+  @@map("communication_threads")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| providerThreadId | provider_thread_id | String | no | no | - | - | - | @map("provider_thread_id") |
+| subject | subject | String? | yes | no | - | - | - | - |
+| normalizedSubject | normalized_subject | String? | yes | no | - | - | - | @map("normalized_subject") |
+| participantsJson | participants_json | Json | no | no | - | - | - | @map("participants_json") |
+| threadUrl | thread_url | String? | yes | no | - | - | - | @map("thread_url") |
+| rawMetadataJson | raw_metadata_json | Json? | yes | no | - | - | - | @map("raw_metadata_json") |
+| startedAt | started_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("started_at") @db.Timestamptz(6) |
+| lastMessageAt | last_message_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_message_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| messages | messages | CommunicationMessage[] | no | yes | - | - | CommunicationMessage | - |
+| chunks | chunks | CommunicationMessageChunk[] | no | yes | - | - | CommunicationMessageChunk | - |
+| messageInsights | messageInsights | MessageInsight[] | no | yes | - | - | MessageInsight | - |
+| threadInsights | threadInsights | ThreadInsight[] | no | yes | - | - | ThreadInsight | - |
+
+Constraints and mappings:
+
+- `@@unique([connectorId, providerThreadId])`
+- `@@index([projectId, provider, lastMessageAt(sort: Desc)])`
+- `@@index([connectorId, lastMessageAt(sort: Desc)])`
+- `@@map("communication_threads")`
+
 
 ### CommunicationMessage
 
+DB table: `communication_messages`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationMessage {
-  id                  String    @id @default(cuid())
-  projectId           String
-  threadId            String
-  connectorId         String
-  providerMessageId   String?
-  fromEmail           String?
-  fromName            String?
-  toEmails            Json?     // string[]
-  ccEmails            Json?     // string[]
-  subject             String?
-  bodyText            String?   @db.Text
-  bodyHtml            String?   @db.Text
-  bodyHash            String?
-  sentAt              DateTime?
-  receivedAt          DateTime?
-  importedAt          DateTime  @default(now())
-  isDeletedByProvider Boolean   @default(false)
-  revisionCount       Int       @default(0)
+  id                String                     @id @default(uuid()) @db.Uuid
+  projectId         String                     @map("project_id") @db.Uuid
+  connectorId       String                     @map("connector_id") @db.Uuid
+  threadId          String                     @map("thread_id") @db.Uuid
+  provider          CommunicationProvider
+  providerMessageId String                     @map("provider_message_id")
+  providerPermalink String?                    @map("provider_permalink")
+  senderLabel       String                     @map("sender_label")
+  senderExternalRef String?                    @map("sender_external_ref")
+  senderEmail       String?                    @map("sender_email")
+  sentAt            DateTime                   @map("sent_at") @db.Timestamptz(6)
+  bodyText          String                     @map("body_text")
+  bodyHtml          String?                    @map("body_html")
+  bodyHash          String                     @map("body_hash")
+  messageType       CommunicationMessageType @map("message_type")
+  isEdited          Boolean                  @default(false) @map("is_edited")
+  isDeletedByProvider Boolean                @default(false) @map("is_deleted_by_provider")
+  replyToMessageId  String?                  @map("reply_to_message_id") @db.Uuid
+  rawMetadataJson   Json?                    @map("raw_metadata_json")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  project           Project                  @relation(fields: [projectId], references: [id])
+  connector         CommunicationConnector   @relation(fields: [connectorId], references: [id])
+  thread            CommunicationThread      @relation(fields: [threadId], references: [id])
+  replyTo           CommunicationMessage?    @relation("message_reply", fields: [replyToMessageId], references: [id])
+  replies           CommunicationMessage[]   @relation("message_reply")
+  revisions         CommunicationMessageRevision[]
+  attachments       CommunicationAttachment[]
+  chunks            CommunicationMessageChunk[]
+  insights          MessageInsight[]
 
-  thread      CommunicationThread         @relation(fields: [threadId], references: [id])
-  revisions   CommunicationMessageRevision[]
-  attachments CommunicationAttachment[]
-  chunks      CommunicationMessageChunk[]
-  insights    MessageInsight[]
-  changeLinks SpecChangeLink[]
+  @@unique([connectorId, providerMessageId])
+  @@index([projectId, provider, sentAt(sort: Desc)])
+  @@index([threadId, sentAt(sort: Desc)])
+  @@map("communication_messages")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| threadId | thread_id | String | no | no | - | @db.Uuid | - | @map("thread_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| providerMessageId | provider_message_id | String | no | no | - | - | - | @map("provider_message_id") |
+| providerPermalink | provider_permalink | String? | yes | no | - | - | - | @map("provider_permalink") |
+| senderLabel | sender_label | String | no | no | - | - | - | @map("sender_label") |
+| senderExternalRef | sender_external_ref | String? | yes | no | - | - | - | @map("sender_external_ref") |
+| senderEmail | sender_email | String? | yes | no | - | - | - | @map("sender_email") |
+| sentAt | sent_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("sent_at") @db.Timestamptz(6) |
+| bodyText | body_text | String | no | no | - | - | - | @map("body_text") |
+| bodyHtml | body_html | String? | yes | no | - | - | - | @map("body_html") |
+| bodyHash | body_hash | String | no | no | - | - | - | @map("body_hash") |
+| messageType | message_type | CommunicationMessageType | no | no | - | - | - | @map("message_type") |
+| isEdited | is_edited | Boolean | no | no | @default(false) @map("is_edited") | - | - | @default(false) @map("is_edited") |
+| isDeletedByProvider | is_deleted_by_provider | Boolean | no | no | @default(false) @map("is_deleted_by_provider") | - | - | @default(false) @map("is_deleted_by_provider") |
+| replyToMessageId | reply_to_message_id | String? | yes | no | - | @db.Uuid | - | @map("reply_to_message_id") @db.Uuid |
+| rawMetadataJson | raw_metadata_json | Json? | yes | no | - | - | - | @map("raw_metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| thread | thread | CommunicationThread | no | no | - | - | @relation(fields: [threadId], references: [id]) | @relation(fields: [threadId], references: [id]) |
+| replyTo | replyTo | CommunicationMessage? | yes | no | - | - | @relation("message_reply", fields: [replyToMessageId], references: [id]) | @relation("message_reply", fields: [replyToMessageId], references: [id]) |
+| replies | replies | CommunicationMessage[] | no | yes | - | - | @relation("message_reply") | @relation("message_reply") |
+| revisions | revisions | CommunicationMessageRevision[] | no | yes | - | - | CommunicationMessageRevision | - |
+| attachments | attachments | CommunicationAttachment[] | no | yes | - | - | CommunicationAttachment | - |
+| chunks | chunks | CommunicationMessageChunk[] | no | yes | - | - | CommunicationMessageChunk | - |
+| insights | insights | MessageInsight[] | no | yes | - | - | MessageInsight | - |
+
+Constraints and mappings:
+
+- `@@unique([connectorId, providerMessageId])`
+- `@@index([projectId, provider, sentAt(sort: Desc)])`
+- `@@index([threadId, sentAt(sort: Desc)])`
+- `@@map("communication_messages")`
+
 
 ### CommunicationMessageRevision
 
+DB table: `communication_message_revisions`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationMessageRevision {
-  id          String   @id @default(cuid())
-  messageId   String
-  bodyText    String?  @db.Text
-  bodyHtml    String?  @db.Text
-  bodyHash    String
-  revisedAt   DateTime @default(now())
+  id             String                 @id @default(uuid()) @db.Uuid
+  messageId      String                 @map("message_id") @db.Uuid
+  projectId      String                 @map("project_id") @db.Uuid
+  connectorId    String                 @map("connector_id") @db.Uuid
+  provider       CommunicationProvider
+  revisionIndex  Int                    @map("revision_index")
+  bodyText       String                 @map("body_text")
+  bodyHtml       String?                @map("body_html")
+  bodyHash       String                 @map("body_hash")
+  rawMetadataJson Json?                 @map("raw_metadata_json")
+  editedAt       DateTime?              @map("edited_at") @db.Timestamptz(6)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  message        CommunicationMessage   @relation(fields: [messageId], references: [id])
+  project        Project                @relation(fields: [projectId], references: [id])
+  connector      CommunicationConnector @relation(fields: [connectorId], references: [id])
 
-  message CommunicationMessage @relation(fields: [messageId], references: [id])
+  @@unique([messageId, revisionIndex])
+  @@index([projectId, provider, createdAt(sort: Desc)])
+  @@index([messageId, createdAt(sort: Desc)])
+  @@map("communication_message_revisions")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| messageId | message_id | String | no | no | - | @db.Uuid | - | @map("message_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| revisionIndex | revision_index | Int | no | no | - | - | - | @map("revision_index") |
+| bodyText | body_text | String | no | no | - | - | - | @map("body_text") |
+| bodyHtml | body_html | String? | yes | no | - | - | - | @map("body_html") |
+| bodyHash | body_hash | String | no | no | - | - | - | @map("body_hash") |
+| rawMetadataJson | raw_metadata_json | Json? | yes | no | - | - | - | @map("raw_metadata_json") |
+| editedAt | edited_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("edited_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| message | message | CommunicationMessage | no | no | - | - | @relation(fields: [messageId], references: [id]) | @relation(fields: [messageId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([messageId, revisionIndex])`
+- `@@index([projectId, provider, createdAt(sort: Desc)])`
+- `@@index([messageId, createdAt(sort: Desc)])`
+- `@@map("communication_message_revisions")`
+
 
 ### CommunicationAttachment
 
+DB table: `communication_attachments`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationAttachment {
-  id          String   @id @default(cuid())
-  messageId   String
-  filename    String
-  mimeType    String
-  sizeBytes   Int?
-  storageKey  String?
-  createdAt   DateTime @default(now())
+  id                String                 @id @default(uuid()) @db.Uuid
+  messageId         String                 @map("message_id") @db.Uuid
+  projectId         String                 @map("project_id") @db.Uuid
+  connectorId       String                 @map("connector_id") @db.Uuid
+  provider          CommunicationProvider
+  providerAttachmentId String?             @map("provider_attachment_id")
+  filename          String?
+  mimeType          String?                @map("mime_type")
+  fileSize          BigInt?                @map("file_size")
+  providerUrl       String?                @map("provider_url")
+  storageStatus     AttachmentStorageStatus @default(metadata_only) @map("storage_status")
+  fileKey           String?                @map("file_key")
+  extractionText    String?                @map("extraction_text")
+  rawMetadataJson   Json?                  @map("raw_metadata_json")
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  message           CommunicationMessage   @relation(fields: [messageId], references: [id])
+  project           Project                @relation(fields: [projectId], references: [id])
+  connector         CommunicationConnector @relation(fields: [connectorId], references: [id])
 
-  message CommunicationMessage @relation(fields: [messageId], references: [id])
+  @@unique([messageId, providerAttachmentId])
+  @@index([projectId, provider, createdAt(sort: Desc)])
+  @@index([messageId])
+  @@map("communication_attachments")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| messageId | message_id | String | no | no | - | @db.Uuid | - | @map("message_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| providerAttachmentId | provider_attachment_id | String? | yes | no | - | - | - | @map("provider_attachment_id") |
+| filename | filename | String? | yes | no | - | - | - | - |
+| mimeType | mime_type | String? | yes | no | - | - | - | @map("mime_type") |
+| fileSize | file_size | BigInt? | yes | no | - | - | - | @map("file_size") |
+| providerUrl | provider_url | String? | yes | no | - | - | - | @map("provider_url") |
+| storageStatus | storage_status | AttachmentStorageStatus | no | no | @default(metadata_only) @map("storage_status") | - | - | @default(metadata_only) @map("storage_status") |
+| fileKey | file_key | String? | yes | no | - | - | - | @map("file_key") |
+| extractionText | extraction_text | String? | yes | no | - | - | - | @map("extraction_text") |
+| rawMetadataJson | raw_metadata_json | Json? | yes | no | - | - | - | @map("raw_metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| message | message | CommunicationMessage | no | no | - | - | @relation(fields: [messageId], references: [id]) | @relation(fields: [messageId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([messageId, providerAttachmentId])`
+- `@@index([projectId, provider, createdAt(sort: Desc)])`
+- `@@index([messageId])`
+- `@@map("communication_attachments")`
+
 
 ### CommunicationMessageChunk
 
+DB table: `communication_message_chunks`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationMessageChunk {
-  id            String   @id @default(cuid())
-  messageId     String
-  projectId     String
-  connectorId   String
-  chunkIndex    Int
-  rawText       String   @db.Text
-  contextualText String  @db.Text
-  embedding     Unsupported("vector(1536)")?
-  tokenCount    Int?
-  createdAt     DateTime @default(now())
+  id                String                  @id @default(uuid()) @db.Uuid
+  messageId         String                  @map("message_id") @db.Uuid
+  threadId          String                  @map("thread_id") @db.Uuid
+  projectId         String                  @map("project_id") @db.Uuid
+  connectorId       String                  @map("connector_id") @db.Uuid
+  provider          CommunicationProvider
+  chunkIndex        Int                     @map("chunk_index")
+  content           String
+  contextualContent String?                 @map("contextual_content")
+  lexicalContent    String                  @map("lexical_content")
+  embedding         Unsupported("vector(1536)")?
+  tokenCount        Int                     @map("token_count")
+  metadataJson      Json?                   @map("metadata_json")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  message           CommunicationMessage    @relation(fields: [messageId], references: [id])
+  thread            CommunicationThread     @relation(fields: [threadId], references: [id])
+  project           Project                 @relation(fields: [projectId], references: [id])
+  connector         CommunicationConnector  @relation(fields: [connectorId], references: [id])
 
-  message CommunicationMessage @relation(fields: [messageId], references: [id])
+  @@unique([messageId, chunkIndex])
+  @@index([projectId, provider, threadId])
+  @@index([messageId])
+  @@map("communication_message_chunks")
 }
 ```
 
-**Vector column**: `embedding vector(1536)` — same pgvector schema as DocumentChunk.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| messageId | message_id | String | no | no | - | @db.Uuid | - | @map("message_id") @db.Uuid |
+| threadId | thread_id | String | no | no | - | @db.Uuid | - | @map("thread_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| chunkIndex | chunk_index | Int | no | no | - | - | - | @map("chunk_index") |
+| content | content | String | no | no | - | - | - | - |
+| contextualContent | contextual_content | String? | yes | no | - | - | - | @map("contextual_content") |
+| lexicalContent | lexical_content | String | no | no | - | - | - | @map("lexical_content") |
+| embedding | embedding | Unsupported("vector(1536)")? | yes | no | - | - | - | - |
+| tokenCount | token_count | Int | no | no | - | - | - | @map("token_count") |
+| metadataJson | metadata_json | Json? | yes | no | - | - | - | @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| message | message | CommunicationMessage | no | no | - | - | @relation(fields: [messageId], references: [id]) | @relation(fields: [messageId], references: [id]) |
+| thread | thread | CommunicationThread | no | no | - | - | @relation(fields: [threadId], references: [id]) | @relation(fields: [threadId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@unique([messageId, chunkIndex])`
+- `@@index([projectId, provider, threadId])`
+- `@@index([messageId])`
+- `@@map("communication_message_chunks")`
+
+
+### CommunicationConnector
+
+DB table: `communication_connectors`
+
+Primary key: `id`
+
+```prisma
+model CommunicationConnector {
+  id                String                       @id @default(uuid()) @db.Uuid
+  projectId         String                       @map("project_id") @db.Uuid
+  provider          CommunicationProvider
+  accountLabel      String                       @map("account_label")
+  status            CommunicationConnectorStatus
+  credentialsRef    String?                      @map("credentials_ref")
+  configJson        Json?                        @map("config_json")
+  providerCursorJson Json?                       @map("provider_cursor_json")
+  lastSyncedAt      DateTime?                    @map("last_synced_at") @db.Timestamptz(6)
+  lastError         String?                      @map("last_error")
+  createdBy         String                       @map("created_by") @db.Uuid
+  createdAt         DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project           Project                      @relation(fields: [projectId], references: [id])
+  creator           User                         @relation("created_connectors", fields: [createdBy], references: [id])
+  syncRuns          CommunicationSyncRun[]
+  threads           CommunicationThread[]
+  messages          CommunicationMessage[]
+  messageRevisions  CommunicationMessageRevision[]
+  attachments       CommunicationAttachment[]
+  messageChunks     CommunicationMessageChunk[]
+  webhookEvents     ProviderWebhookEvent[]
+  messageInsights   MessageInsight[]
+  threadInsights    ThreadInsight[]
+
+  @@unique([projectId, provider])
+  @@index([projectId, status])
+  @@map("communication_connectors")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| accountLabel | account_label | String | no | no | - | - | - | @map("account_label") |
+| status | status | CommunicationConnectorStatus | no | no | - | - | - | - |
+| credentialsRef | credentials_ref | String? | yes | no | - | - | - | @map("credentials_ref") |
+| configJson | config_json | Json? | yes | no | - | - | - | @map("config_json") |
+| providerCursorJson | provider_cursor_json | Json? | yes | no | - | - | - | @map("provider_cursor_json") |
+| lastSyncedAt | last_synced_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_synced_at") @db.Timestamptz(6) |
+| lastError | last_error | String? | yes | no | - | - | - | @map("last_error") |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_connectors", fields: [createdBy], references: [id]) | @relation("created_connectors", fields: [createdBy], references: [id]) |
+| syncRuns | syncRuns | CommunicationSyncRun[] | no | yes | - | - | CommunicationSyncRun | - |
+| threads | threads | CommunicationThread[] | no | yes | - | - | CommunicationThread | - |
+| messages | messages | CommunicationMessage[] | no | yes | - | - | CommunicationMessage | - |
+| messageRevisions | messageRevisions | CommunicationMessageRevision[] | no | yes | - | - | CommunicationMessageRevision | - |
+| attachments | attachments | CommunicationAttachment[] | no | yes | - | - | CommunicationAttachment | - |
+| messageChunks | messageChunks | CommunicationMessageChunk[] | no | yes | - | - | CommunicationMessageChunk | - |
+| webhookEvents | webhookEvents | ProviderWebhookEvent[] | no | yes | - | - | ProviderWebhookEvent | - |
+| messageInsights | messageInsights | MessageInsight[] | no | yes | - | - | MessageInsight | - |
+| threadInsights | threadInsights | ThreadInsight[] | no | yes | - | - | ThreadInsight | - |
+
+Constraints and mappings:
+
+- `@@unique([projectId, provider])`
+- `@@index([projectId, status])`
+- `@@map("communication_connectors")`
+
 
 ### CommunicationSyncRun
 
+DB table: `communication_sync_runs`
+
+Primary key: `id`
+
 ```prisma
 model CommunicationSyncRun {
-  id            String    @id @default(cuid())
-  connectorId   String
-  projectId     String
-  status        String    @default("running") // SyncRunStatus enum values
-  triggeredBy   String    @default("manual")
-  startedAt     DateTime  @default(now())
-  completedAt   DateTime?
-  errorMessage  String?
-  threadsFound  Int?
-  messagesFound Int?
+  id               String                   @id @default(uuid()) @db.Uuid
+  connectorId      String                   @map("connector_id") @db.Uuid
+  projectId        String                   @map("project_id") @db.Uuid
+  provider         CommunicationProvider
+  syncType         CommunicationSyncType    @map("sync_type")
+  status           CommunicationSyncStatus
+  cursorBeforeJson Json?                    @map("cursor_before_json")
+  cursorAfterJson  Json?                    @map("cursor_after_json")
+  summaryJson      Json?                    @map("summary_json")
+  errorMessage     String?                  @map("error_message")
+  startedAt        DateTime?                @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime?                @map("finished_at") @db.Timestamptz(6)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  connector        CommunicationConnector   @relation(fields: [connectorId], references: [id])
+  project          Project                  @relation(fields: [projectId], references: [id])
 
-  connector CommunicationConnector @relation(fields: [connectorId], references: [id])
+  @@index([connectorId, createdAt(sort: Desc)])
+  @@index([projectId, status])
+  @@map("communication_sync_runs")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| syncType | sync_type | CommunicationSyncType | no | no | - | - | - | @map("sync_type") |
+| status | status | CommunicationSyncStatus | no | no | - | - | - | - |
+| cursorBeforeJson | cursor_before_json | Json? | yes | no | - | - | - | @map("cursor_before_json") |
+| cursorAfterJson | cursor_after_json | Json? | yes | no | - | - | - | @map("cursor_after_json") |
+| summaryJson | summary_json | Json? | yes | no | - | - | - | @map("summary_json") |
+| errorMessage | error_message | String? | yes | no | - | - | - | @map("error_message") |
+| startedAt | started_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([connectorId, createdAt(sort: Desc)])`
+- `@@index([projectId, status])`
+- `@@map("communication_sync_runs")`
+
 
 ### OAuthState
 
+DB table: `oauth_states`
+
+Primary key: `id`
+
 ```prisma
 model OAuthState {
-  id          String   @id @default(cuid())
-  userId      String
-  projectId   String
-  provider    String
-  stateToken  String   @unique
-  expiresAt   DateTime
-  used        Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id            String                 @id @default(uuid()) @db.Uuid
+  orgId         String                 @map("org_id") @db.Uuid
+  projectId     String                 @map("project_id") @db.Uuid
+  provider      CommunicationProvider
+  actorUserId   String                 @map("actor_user_id") @db.Uuid
+  nonceHash     String                 @unique @map("nonce_hash")
+  redirectAfter String?                @map("redirect_after")
+  expiresAt     DateTime               @map("expires_at") @db.Timestamptz(6)
+  usedAt        DateTime?              @map("used_at") @db.Timestamptz(6)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization  Organization           @relation(fields: [orgId], references: [id])
+  project       Project                @relation(fields: [projectId], references: [id])
+  actor         User                   @relation("oauth_actor", fields: [actorUserId], references: [id])
 
-  user User @relation(fields: [userId], references: [id])
+  @@index([projectId, provider])
+  @@index([expiresAt])
+  @@map("oauth_states")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| actorUserId | actor_user_id | String | no | no | - | @db.Uuid | - | @map("actor_user_id") @db.Uuid |
+| nonceHash | nonce_hash | String | no | no | - | - | - | @unique @map("nonce_hash") |
+| redirectAfter | redirect_after | String? | yes | no | - | - | - | @map("redirect_after") |
+| expiresAt | expires_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("expires_at") @db.Timestamptz(6) |
+| usedAt | used_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("used_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| actor | actor | User | no | no | - | - | @relation("oauth_actor", fields: [actorUserId], references: [id]) | @relation("oauth_actor", fields: [actorUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, provider])`
+- `@@index([expiresAt])`
+- `@@map("oauth_states")`
+
 
 ### ProviderWebhookEvent
 
+DB table: `provider_webhook_events`
+
+Primary key: `id`
+
 ```prisma
 model ProviderWebhookEvent {
-  id            String   @id @default(cuid())
-  connectorId   String?
-  provider      String
-  eventType     String
-  payloadJson   Json
-  processedAt   DateTime?
-  errorMessage  String?
-  receivedAt    DateTime @default(now())
+  id             String                 @id @default(uuid()) @db.Uuid
+  provider       CommunicationProvider
+  providerEventId String                @map("provider_event_id")
+  connectorId    String?                @map("connector_id") @db.Uuid
+  projectId      String?                @map("project_id") @db.Uuid
+  eventType      String                 @map("event_type")
+  rawPayloadHash String                 @map("raw_payload_hash")
+  status         WebhookEventStatus
+  receivedAt     DateTime               @map("received_at") @db.Timestamptz(6)
+  processedAt    DateTime?              @map("processed_at") @db.Timestamptz(6)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  connector      CommunicationConnector? @relation(fields: [connectorId], references: [id])
+  project        Project?               @relation(fields: [projectId], references: [id])
+
+  @@unique([provider, providerEventId])
+  @@index([provider, receivedAt(sort: Desc)])
+  @@index([projectId, status])
+  @@map("provider_webhook_events")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| providerEventId | provider_event_id | String | no | no | - | - | - | @map("provider_event_id") |
+| connectorId | connector_id | String? | yes | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| projectId | project_id | String? | yes | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| eventType | event_type | String | no | no | - | - | - | @map("event_type") |
+| rawPayloadHash | raw_payload_hash | String | no | no | - | - | - | @map("raw_payload_hash") |
+| status | status | WebhookEventStatus | no | no | - | - | - | - |
+| receivedAt | received_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("received_at") @db.Timestamptz(6) |
+| processedAt | processed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("processed_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| connector | connector | CommunicationConnector? | yes | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| project | project | Project? | yes | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([provider, providerEventId])`
+- `@@index([provider, receivedAt(sort: Desc)])`
+- `@@index([projectId, status])`
+- `@@map("provider_webhook_events")`
+
 
 ### MessageInsight
 
+DB table: `message_insights`
+
+Primary key: `id`
+
 ```prisma
 model MessageInsight {
-  id               String   @id @default(cuid())
-  projectId        String
-  messageId        String
-  insightType      String   // InsightType enum values
-  confidence       Float
-  summary          String   @db.Text
-  affectedRefsJson Json?    // { documentSectionIds: string[], brainNodeIds: string[] }
-  shouldCreateProposal Boolean @default(false)
-  bodyHash         String
-  classifiedAt     DateTime @default(now())
-
-  message  CommunicationMessage @relation(fields: [messageId], references: [id])
-  project  Project              @relation(fields: [projectId], references: [id])
+  id                   String                 @id @default(uuid()) @db.Uuid
+  projectId            String                 @map("project_id") @db.Uuid
+  connectorId          String                 @map("connector_id") @db.Uuid
+  provider             CommunicationProvider
+  messageId            String                 @map("message_id") @db.Uuid
+  threadId             String                 @map("thread_id") @db.Uuid
+  bodyHash             String                 @map("body_hash")
+  insightType          MessageInsightType     @map("insight_type")
+  status               MessageInsightStatus   @default(detected)
+  summary              String
+  confidence           Decimal                @db.Decimal(4, 3)
+  shouldCreateProposal Boolean                @default(false) @map("should_create_proposal")
+  shouldCreateDecision Boolean                @default(false) @map("should_create_decision")
+  proposalType         ProposalType?          @map("proposal_type")
+  affectedRefsJson     Json?                  @map("affected_refs_json")
+  evidenceJson         Json?                  @map("evidence_json")
+  oldUnderstandingJson Json?                  @map("old_understanding_json")
+  newUnderstandingJson Json?                  @map("new_understanding_json")
+  decisionStatement    String?                @map("decision_statement")
+  impactSummaryJson    Json?                  @map("impact_summary_json")
+  uncertaintyJson      Json?                  @map("uncertainty_json")
+  modelJson            Json?                  @map("model_json")
+  generatedProposalId  String?                @map("generated_proposal_id") @db.Uuid
+  generatedDecisionId  String?                @map("generated_decision_id") @db.Uuid
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project              Project                @relation(fields: [projectId], references: [id])
+  connector            CommunicationConnector @relation(fields: [connectorId], references: [id])
+  message              CommunicationMessage   @relation(fields: [messageId], references: [id])
+  thread               CommunicationThread    @relation(fields: [threadId], references: [id])
+  generatedProposal    SpecChangeProposal?    @relation("generated_message_insights", fields: [generatedProposalId], references: [id])
+  generatedDecision    DecisionRecord?        @relation("generated_message_insights", fields: [generatedDecisionId], references: [id])
 
   @@unique([messageId, bodyHash])
+  @@index([projectId, insightType, status])
+  @@index([projectId, status, createdAt(sort: Desc)])
+  @@index([threadId, createdAt(sort: Desc)])
+  @@map("message_insights")
 }
 ```
 
-**Key field**: `affectedRefsJson` contains backend-validated refs nominated from `ImpactResolverService` candidates. Invalid classifier refs are dropped and reduce confidence. Communication-generated requirement/clarification/contradiction/decision/approval proposals require at least one validated `documentSectionId` and one validated `brainNodeId`; no-ref global decision candidates are deferred until the schema can represent a safe global truth target.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| messageId | message_id | String | no | no | - | @db.Uuid | - | @map("message_id") @db.Uuid |
+| threadId | thread_id | String | no | no | - | @db.Uuid | - | @map("thread_id") @db.Uuid |
+| bodyHash | body_hash | String | no | no | - | - | - | @map("body_hash") |
+| insightType | insight_type | MessageInsightType | no | no | - | - | - | @map("insight_type") |
+| status | status | MessageInsightStatus | no | no | @default(detected) | - | - | @default(detected) |
+| summary | summary | String | no | no | - | - | - | - |
+| confidence | confidence | Decimal | no | no | - | @db.Decimal(4, 3) | - | @db.Decimal(4, 3) |
+| shouldCreateProposal | should_create_proposal | Boolean | no | no | @default(false) @map("should_create_proposal") | - | - | @default(false) @map("should_create_proposal") |
+| shouldCreateDecision | should_create_decision | Boolean | no | no | @default(false) @map("should_create_decision") | - | - | @default(false) @map("should_create_decision") |
+| proposalType | proposal_type | ProposalType? | yes | no | - | - | - | @map("proposal_type") |
+| affectedRefsJson | affected_refs_json | Json? | yes | no | - | - | - | @map("affected_refs_json") |
+| evidenceJson | evidence_json | Json? | yes | no | - | - | - | @map("evidence_json") |
+| oldUnderstandingJson | old_understanding_json | Json? | yes | no | - | - | - | @map("old_understanding_json") |
+| newUnderstandingJson | new_understanding_json | Json? | yes | no | - | - | - | @map("new_understanding_json") |
+| decisionStatement | decision_statement | String? | yes | no | - | - | - | @map("decision_statement") |
+| impactSummaryJson | impact_summary_json | Json? | yes | no | - | - | - | @map("impact_summary_json") |
+| uncertaintyJson | uncertainty_json | Json? | yes | no | - | - | - | @map("uncertainty_json") |
+| modelJson | model_json | Json? | yes | no | - | - | - | @map("model_json") |
+| generatedProposalId | generated_proposal_id | String? | yes | no | - | @db.Uuid | - | @map("generated_proposal_id") @db.Uuid |
+| generatedDecisionId | generated_decision_id | String? | yes | no | - | @db.Uuid | - | @map("generated_decision_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| message | message | CommunicationMessage | no | no | - | - | @relation(fields: [messageId], references: [id]) | @relation(fields: [messageId], references: [id]) |
+| thread | thread | CommunicationThread | no | no | - | - | @relation(fields: [threadId], references: [id]) | @relation(fields: [threadId], references: [id]) |
+| generatedProposal | generatedProposal | SpecChangeProposal? | yes | no | - | - | @relation("generated_message_insights", fields: [generatedProposalId], references: [id]) | @relation("generated_message_insights", fields: [generatedProposalId], references: [id]) |
+| generatedDecision | generatedDecision | DecisionRecord? | yes | no | - | - | @relation("generated_message_insights", fields: [generatedDecisionId], references: [id]) | @relation("generated_message_insights", fields: [generatedDecisionId], references: [id]) |
 
-**Idempotency invariant**: `(messageId, bodyHash)` is append-preserving. Re-running classification for the same hash returns the existing insight instead of overwriting it; an edited message receives a new body hash and a new insight row.
+Constraints and mappings:
 
----
+- `@@unique([messageId, bodyHash])`
+- `@@index([projectId, insightType, status])`
+- `@@index([projectId, status, createdAt(sort: Desc)])`
+- `@@index([threadId, createdAt(sort: Desc)])`
+- `@@map("message_insights")`
+
 
 ### ThreadInsight
 
+DB table: `thread_insights`
+
+Primary key: `id`
+
 ```prisma
 model ThreadInsight {
-  id              String   @id @default(cuid())
-  projectId       String
-  threadId        String
-  insightType     String   // InsightType enum values
-  confidence      Float
-  summary         String   @db.Text
-  threadStateHash String
-  classifiedAt    DateTime @default(now())
-
-  thread  CommunicationThread @relation(fields: [threadId], references: [id])
-  project Project             @relation(fields: [projectId], references: [id])
+  id                   String                 @id @default(uuid()) @db.Uuid
+  projectId            String                 @map("project_id") @db.Uuid
+  connectorId          String                 @map("connector_id") @db.Uuid
+  provider             CommunicationProvider
+  threadId             String                 @map("thread_id") @db.Uuid
+  threadStateHash      String                 @map("thread_state_hash")
+  insightType          MessageInsightType     @map("insight_type")
+  status               MessageInsightStatus   @default(detected)
+  summary              String
+  confidence           Decimal                @db.Decimal(4, 3)
+  shouldCreateProposal Boolean                @default(false) @map("should_create_proposal")
+  shouldCreateDecision Boolean                @default(false) @map("should_create_decision")
+  proposalType         ProposalType?          @map("proposal_type")
+  sourceMessageIdsJson Json                   @map("source_message_ids_json")
+  affectedRefsJson     Json?                  @map("affected_refs_json")
+  evidenceJson         Json?                  @map("evidence_json")
+  oldUnderstandingJson Json?                  @map("old_understanding_json")
+  newUnderstandingJson Json?                  @map("new_understanding_json")
+  decisionStatement    String?                @map("decision_statement")
+  impactSummaryJson    Json?                  @map("impact_summary_json")
+  uncertaintyJson      Json?                  @map("uncertainty_json")
+  modelJson            Json?                  @map("model_json")
+  generatedProposalId  String?                @map("generated_proposal_id") @db.Uuid
+  generatedDecisionId  String?                @map("generated_decision_id") @db.Uuid
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project              Project                @relation(fields: [projectId], references: [id])
+  connector            CommunicationConnector @relation(fields: [connectorId], references: [id])
+  thread               CommunicationThread    @relation(fields: [threadId], references: [id])
+  generatedProposal    SpecChangeProposal?    @relation("generated_thread_insights", fields: [generatedProposalId], references: [id])
+  generatedDecision    DecisionRecord?        @relation("generated_thread_insights", fields: [generatedDecisionId], references: [id])
 
   @@unique([threadId, threadStateHash])
+  @@index([projectId, insightType, status])
+  @@index([projectId, status, createdAt(sort: Desc)])
+  @@index([threadId, createdAt(sort: Desc)])
+  @@map("thread_insights")
 }
 ```
 
-**Idempotency invariant**: `(threadId, threadStateHash)` is append-preserving. Re-running classification for the same thread snapshot returns the existing insight. Thread-derived proposals link all source messages captured in the thread insight, not only the first message.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| connectorId | connector_id | String | no | no | - | @db.Uuid | - | @map("connector_id") @db.Uuid |
+| provider | provider | CommunicationProvider | no | no | - | - | - | - |
+| threadId | thread_id | String | no | no | - | @db.Uuid | - | @map("thread_id") @db.Uuid |
+| threadStateHash | thread_state_hash | String | no | no | - | - | - | @map("thread_state_hash") |
+| insightType | insight_type | MessageInsightType | no | no | - | - | - | @map("insight_type") |
+| status | status | MessageInsightStatus | no | no | @default(detected) | - | - | @default(detected) |
+| summary | summary | String | no | no | - | - | - | - |
+| confidence | confidence | Decimal | no | no | - | @db.Decimal(4, 3) | - | @db.Decimal(4, 3) |
+| shouldCreateProposal | should_create_proposal | Boolean | no | no | @default(false) @map("should_create_proposal") | - | - | @default(false) @map("should_create_proposal") |
+| shouldCreateDecision | should_create_decision | Boolean | no | no | @default(false) @map("should_create_decision") | - | - | @default(false) @map("should_create_decision") |
+| proposalType | proposal_type | ProposalType? | yes | no | - | - | - | @map("proposal_type") |
+| sourceMessageIdsJson | source_message_ids_json | Json | no | no | - | - | - | @map("source_message_ids_json") |
+| affectedRefsJson | affected_refs_json | Json? | yes | no | - | - | - | @map("affected_refs_json") |
+| evidenceJson | evidence_json | Json? | yes | no | - | - | - | @map("evidence_json") |
+| oldUnderstandingJson | old_understanding_json | Json? | yes | no | - | - | - | @map("old_understanding_json") |
+| newUnderstandingJson | new_understanding_json | Json? | yes | no | - | - | - | @map("new_understanding_json") |
+| decisionStatement | decision_statement | String? | yes | no | - | - | - | @map("decision_statement") |
+| impactSummaryJson | impact_summary_json | Json? | yes | no | - | - | - | @map("impact_summary_json") |
+| uncertaintyJson | uncertainty_json | Json? | yes | no | - | - | - | @map("uncertainty_json") |
+| modelJson | model_json | Json? | yes | no | - | - | - | @map("model_json") |
+| generatedProposalId | generated_proposal_id | String? | yes | no | - | @db.Uuid | - | @map("generated_proposal_id") @db.Uuid |
+| generatedDecisionId | generated_decision_id | String? | yes | no | - | @db.Uuid | - | @map("generated_decision_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| connector | connector | CommunicationConnector | no | no | - | - | @relation(fields: [connectorId], references: [id]) | @relation(fields: [connectorId], references: [id]) |
+| thread | thread | CommunicationThread | no | no | - | - | @relation(fields: [threadId], references: [id]) | @relation(fields: [threadId], references: [id]) |
+| generatedProposal | generatedProposal | SpecChangeProposal? | yes | no | - | - | @relation("generated_thread_insights", fields: [generatedProposalId], references: [id]) | @relation("generated_thread_insights", fields: [generatedProposalId], references: [id]) |
+| generatedDecision | generatedDecision | DecisionRecord? | yes | no | - | - | @relation("generated_thread_insights", fields: [generatedDecisionId], references: [id]) | @relation("generated_thread_insights", fields: [generatedDecisionId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@unique([threadId, threadStateHash])`
+- `@@index([projectId, insightType, status])`
+- `@@index([projectId, status, createdAt(sort: Desc)])`
+- `@@index([threadId, createdAt(sort: Desc)])`
+- `@@map("thread_insights")`
+
 
 ### AuditEvent
 
+DB table: `audit_events`
+
+Primary key: `id`
+
 ```prisma
 model AuditEvent {
-  id         String   @id @default(cuid())
-  projectId  String?
-  orgId      String?
-  actorId    String?
-  eventType  String   // AuditEventType enum values
-  entityType String?
-  entityId   String?
-  payload    Json?
-  occurredAt DateTime @default(now())
+  id          String      @id @default(uuid()) @db.Uuid
+  projectId   String?     @map("project_id") @db.Uuid
+  orgId       String      @map("org_id") @db.Uuid
+  actorUserId String?     @map("actor_user_id") @db.Uuid
+  eventType   String      @map("event_type")
+  entityType  String      @map("entity_type")
+  entityId    String?     @map("entity_id")
+  payloadJson Json        @map("payload_json")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  project     Project?    @relation(fields: [projectId], references: [id])
+  organization Organization @relation(fields: [orgId], references: [id])
+  actor       User?       @relation(fields: [actorUserId], references: [id])
+
+  @@map("audit_events")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String? | yes | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| actorUserId | actor_user_id | String? | yes | no | - | @db.Uuid | - | @map("actor_user_id") @db.Uuid |
+| eventType | event_type | String | no | no | - | - | - | @map("event_type") |
+| entityType | entity_type | String | no | no | - | - | - | @map("entity_type") |
+| entityId | entity_id | String? | yes | no | - | - | - | @map("entity_id") |
+| payloadJson | payload_json | Json | no | no | - | - | - | @map("payload_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| project | project | Project? | yes | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| actor | actor | User? | yes | no | - | - | @relation(fields: [actorUserId], references: [id]) | @relation(fields: [actorUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@map("audit_events")`
+
 
 ### SocratesSession
 
+DB table: `socrates_sessions`
+
+Primary key: `id`
+
 ```prisma
 model SocratesSession {
-  id               String   @id @default(cuid())
-  projectId        String
-  userId           String
-  pageContext      String?  // PageContext enum values
-  selectedRefType  String?  // SelectedRefType enum values
-  selectedRefId    String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id              String                   @id @default(uuid()) @db.Uuid
+  projectId       String                   @map("project_id") @db.Uuid
+  userId          String                   @map("user_id") @db.Uuid
+  pageContext     SocratesPageContext       @map("page_context")
+  selectedRefType SocratesSelectedRefType? @map("selected_ref_type")
+  selectedRefId   String?                  @map("selected_ref_id") @db.Uuid
+  viewerStateJson Json?                    @map("viewer_state_json")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project         Project                  @relation(fields: [projectId], references: [id])
+  user            User                     @relation("socrates_sessions", fields: [userId], references: [id])
+  messages        SocratesMessage[]
+  suggestions     SocratesSuggestion[]
 
-  project  Project          @relation(fields: [projectId], references: [id])
-  messages SocratesMessage[]
-  suggestions SocratesSuggestion[]
+  @@index([projectId, pageContext])
+  @@map("socrates_sessions")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| userId | user_id | String | no | no | - | @db.Uuid | - | @map("user_id") @db.Uuid |
+| pageContext | page_context | SocratesPageContext | no | no | - | - | - | @map("page_context") |
+| selectedRefType | selected_ref_type | SocratesSelectedRefType? | yes | no | - | - | - | @map("selected_ref_type") |
+| selectedRefId | selected_ref_id | String? | yes | no | - | @db.Uuid | - | @map("selected_ref_id") @db.Uuid |
+| viewerStateJson | viewer_state_json | Json? | yes | no | - | - | - | @map("viewer_state_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| user | user | User | no | no | - | - | @relation("socrates_sessions", fields: [userId], references: [id]) | @relation("socrates_sessions", fields: [userId], references: [id]) |
+| messages | messages | SocratesMessage[] | no | yes | - | - | SocratesMessage | - |
+| suggestions | suggestions | SocratesSuggestion[] | no | yes | - | - | SocratesSuggestion | - |
+
+Constraints and mappings:
+
+- `@@index([projectId, pageContext])`
+- `@@map("socrates_sessions")`
+
 
 ### SocratesMessage
 
+DB table: `socrates_messages`
+
+Primary key: `id`
+
 ```prisma
 model SocratesMessage {
-  id                String   @id @default(uuid())
-  sessionId         String
-  role              String   // "user" | "assistant"
-  content           String   @db.Text
-  answerPayloadJson Json?    // strict AnswerSchema persisted after validation
-  responseStatus    String?  // "streaming" | "completed" | "failed"
-  createdAt         DateTime @default(now())
+  id             String                  @id @default(uuid()) @db.Uuid
+  sessionId      String                  @map("session_id") @db.Uuid
+  role           SocratesMessageRole
+  content        String
+  answerPayloadJson Json?                   @map("answer_payload_json")
+  responseStatus SocratesResponseStatus? @map("response_status")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  session        SocratesSession         @relation(fields: [sessionId], references: [id])
+  citations      SocratesCitation[]
+  openTargets    SocratesOpenTarget[]
 
-  session   SocratesSession    @relation(fields: [sessionId], references: [id])
-  citations SocratesCitation[]
-  openTargets SocratesOpenTarget[]
+  @@index([sessionId])
+  @@index([sessionId, createdAt(sort: Desc)])
+  @@map("socrates_messages")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| sessionId | session_id | String | no | no | - | @db.Uuid | - | @map("session_id") @db.Uuid |
+| role | role | SocratesMessageRole | no | no | - | - | - | - |
+| content | content | String | no | no | - | - | - | - |
+| answerPayloadJson | answer_payload_json | Json? | yes | no | - | - | - | @map("answer_payload_json") |
+| responseStatus | response_status | SocratesResponseStatus? | yes | no | - | - | - | @map("response_status") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| session | session | SocratesSession | no | no | - | - | @relation(fields: [sessionId], references: [id]) | @relation(fields: [sessionId], references: [id]) |
+| citations | citations | SocratesCitation[] | no | yes | - | - | SocratesCitation | - |
+| openTargets | openTargets | SocratesOpenTarget[] | no | yes | - | - | SocratesOpenTarget | - |
+
+Constraints and mappings:
+
+- `@@index([sessionId])`
+- `@@index([sessionId, createdAt(sort: Desc)])`
+- `@@map("socrates_messages")`
+
 
 ### SocratesCitation
 
+DB table: `socrates_citations`
+
+Primary key: `id`
+
 ```prisma
 model SocratesCitation {
-  id         String  @id @default(cuid())
-  messageId  String
-  sessionId  String
-  projectId  String
-  type       String  // CitationType enum values
-  refId      String
-  label      String
-  pageNumber Int?
-  confidence Float?
-  anchorId   String?
+  id                 String               @id @default(uuid()) @db.Uuid
+  assistantMessageId String               @map("assistant_message_id") @db.Uuid
+  projectId          String               @map("project_id") @db.Uuid
+  citationType       SocratesCitationType @map("citation_type")
+  refId              String               @map("ref_id") @db.Uuid
+  label              String
+  pageNumber         Int?                 @map("page_number")
+  confidence         Decimal?             @db.Decimal(4, 3)
+  orderIndex         Int                  @map("order_index")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  assistantMessage   SocratesMessage      @relation(fields: [assistantMessageId], references: [id])
 
-  message SocratesMessage @relation(fields: [messageId], references: [id])
+  @@index([assistantMessageId])
+  @@index([projectId, citationType, refId])
+  @@map("socrates_citations")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| assistantMessageId | assistant_message_id | String | no | no | - | @db.Uuid | - | @map("assistant_message_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| citationType | citation_type | SocratesCitationType | no | no | - | - | - | @map("citation_type") |
+| refId | ref_id | String | no | no | - | @db.Uuid | - | @map("ref_id") @db.Uuid |
+| label | label | String | no | no | - | - | - | - |
+| pageNumber | page_number | Int? | yes | no | - | - | - | @map("page_number") |
+| confidence | confidence | Decimal? | yes | no | - | @db.Decimal(4, 3) | - | @db.Decimal(4, 3) |
+| orderIndex | order_index | Int | no | no | - | - | - | @map("order_index") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| assistantMessage | assistantMessage | SocratesMessage | no | no | - | - | @relation(fields: [assistantMessageId], references: [id]) | @relation(fields: [assistantMessageId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([assistantMessageId])`
+- `@@index([projectId, citationType, refId])`
+- `@@map("socrates_citations")`
+
 
 ### SocratesOpenTarget
 
+DB table: `socrates_open_targets`
+
+Primary key: `id`
+
 ```prisma
 model SocratesOpenTarget {
-  id          String @id @default(cuid())
-  messageId   String
-  sessionId   String
-  projectId   String
-  targetType  String // OpenTargetType enum values
-  refId       String
-  label       String
-  description String? @db.Text
+  id                 String                 @id @default(uuid()) @db.Uuid
+  assistantMessageId String                 @map("assistant_message_id") @db.Uuid
+  targetType         SocratesOpenTargetType @map("target_type")
+  targetPayloadJson  Json                   @map("target_payload_json")
+  orderIndex         Int                    @map("order_index")
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  assistantMessage   SocratesMessage        @relation(fields: [assistantMessageId], references: [id])
 
-  message SocratesMessage @relation(fields: [messageId], references: [id])
+  @@index([assistantMessageId])
+  @@map("socrates_open_targets")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| assistantMessageId | assistant_message_id | String | no | no | - | @db.Uuid | - | @map("assistant_message_id") @db.Uuid |
+| targetType | target_type | SocratesOpenTargetType | no | no | - | - | - | @map("target_type") |
+| targetPayloadJson | target_payload_json | Json | no | no | - | - | - | @map("target_payload_json") |
+| orderIndex | order_index | Int | no | no | - | - | - | @map("order_index") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| assistantMessage | assistantMessage | SocratesMessage | no | no | - | - | @relation(fields: [assistantMessageId], references: [id]) | @relation(fields: [assistantMessageId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([assistantMessageId])`
+- `@@map("socrates_open_targets")`
+
 
 ### SocratesSuggestion
 
+DB table: `socrates_suggestions`
+
+Primary key: `id`
+
 ```prisma
 model SocratesSuggestion {
-  id          String   @id @default(cuid())
-  sessionId   String
-  projectId   String
-  pageContext String?
-  promptText  String   @db.Text
-  usedAt      DateTime?
-  createdAt   DateTime @default(now())
+  id              String          @id @default(uuid()) @db.Uuid
+  sessionId       String          @map("session_id") @db.Uuid
+  pageContext     SocratesPageContext @map("page_context")
+  suggestionsJson Json            @map("suggestions_json")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt       DateTime?       @map("expires_at") @db.Timestamptz(6)
+  session         SocratesSession @relation(fields: [sessionId], references: [id])
 
-  session SocratesSession @relation(fields: [sessionId], references: [id])
+  @@index([sessionId, pageContext])
+  @@index([sessionId, pageContext, expiresAt(sort: Desc)])
+  @@map("socrates_suggestions")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| sessionId | session_id | String | no | no | - | @db.Uuid | - | @map("session_id") @db.Uuid |
+| pageContext | page_context | SocratesPageContext | no | no | - | - | - | @map("page_context") |
+| suggestionsJson | suggestions_json | Json | no | no | - | - | - | @map("suggestions_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| expiresAt | expires_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("expires_at") @db.Timestamptz(6) |
+| session | session | SocratesSession | no | no | - | - | @relation(fields: [sessionId], references: [id]) | @relation(fields: [sessionId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([sessionId, pageContext])`
+- `@@index([sessionId, pageContext, expiresAt(sort: Desc)])`
+- `@@map("socrates_suggestions")`
+
 
 ### DashboardSnapshot
 
+DB table: `dashboard_snapshots`
+
+Primary key: `id`
+
 ```prisma
 model DashboardSnapshot {
-  id          String                 @id @default(uuid())
-  projectId   String?                // null for general dashboard
-  orgId       String
-  scope       DashboardSnapshotScope // "general" | "project"
-  payloadJson Json
-  computedAt  DateTime
+  id          String                 @id @default(uuid()) @db.Uuid
+  projectId   String?                @map("project_id") @db.Uuid
+  orgId       String                 @map("org_id") @db.Uuid
+  scope       DashboardSnapshotScope
+  payloadJson Json                   @map("payload_json")
+  computedAt  DateTime               @map("computed_at") @db.Timestamptz(6)
+  organization Organization          @relation(fields: [orgId], references: [id])
+  project     Project?               @relation(fields: [projectId], references: [id])
 
-  organization Organization @relation(fields: [orgId], references: [id])
-  project Project? @relation(fields: [projectId], references: [id])
+  @@index([orgId, scope, computedAt(sort: Desc)])
+  @@index([projectId, scope, computedAt(sort: Desc)])
+  @@map("dashboard_snapshots")
 }
 ```
 
-**Cache TTL**: `SNAPSHOT_STALE_MS = 5 * 60 * 1000` (5 minutes). Snapshot is stale when `now - computedAt > SNAPSHOT_STALE_MS`.
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String? | yes | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| scope | scope | DashboardSnapshotScope | no | no | - | - | - | - |
+| payloadJson | payload_json | Json | no | no | - | - | - | @map("payload_json") |
+| computedAt | computed_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("computed_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project? | yes | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 
----
+Constraints and mappings:
+
+- `@@index([orgId, scope, computedAt(sort: Desc)])`
+- `@@index([projectId, scope, computedAt(sort: Desc)])`
+- `@@map("dashboard_snapshots")`
+
+
+### ProjectEvent
+
+DB table: `project_events`
+
+Primary key: `id`
+
+```prisma
+model ProjectEvent {
+  id                      String             @id @default(uuid()) @db.Uuid
+  orgId                   String             @map("org_id") @db.Uuid
+  projectId               String             @map("project_id") @db.Uuid
+  title                   String
+  description             String?
+  eventType               ProjectEventType   @map("event_type")
+  source                  ProjectEventSource @default(manual)
+  startsAt                DateTime           @map("starts_at") @db.Timestamptz(6)
+  endsAt                  DateTime?          @map("ends_at") @db.Timestamptz(6)
+  timezone                String?
+  createdBy               String             @map("created_by") @db.Uuid
+  linkedRefType           String?            @map("linked_ref_type")
+  linkedRefId             String?            @map("linked_ref_id")
+  isAllDay                Boolean            @default(false) @map("is_all_day")
+  seriesId                String?            @map("series_id") @db.Uuid
+  isGeneratedOccurrence   Boolean            @default(false) @map("is_generated_occurrence")
+  externalCalendarRef     String?            @map("external_calendar_ref")
+  providerCalendarId      String?            @map("provider_calendar_id")
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization            Organization       @relation(fields: [orgId], references: [id])
+  project                 Project            @relation(fields: [projectId], references: [id])
+  creator                 User               @relation("created_project_events", fields: [createdBy], references: [id])
+  series                  ProjectEventSeries? @relation(fields: [seriesId], references: [id])
+
+  @@index([projectId, startsAt(sort: Asc)])
+  @@index([orgId, startsAt(sort: Asc)])
+  @@index([projectId, eventType, startsAt(sort: Asc)])
+  @@index([seriesId])
+  @@map("project_events")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| eventType | event_type | ProjectEventType | no | no | - | - | - | @map("event_type") |
+| source | source | ProjectEventSource | no | no | @default(manual) | - | - | @default(manual) |
+| startsAt | starts_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("starts_at") @db.Timestamptz(6) |
+| endsAt | ends_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("ends_at") @db.Timestamptz(6) |
+| timezone | timezone | String? | yes | no | - | - | - | - |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| linkedRefType | linked_ref_type | String? | yes | no | - | - | - | @map("linked_ref_type") |
+| linkedRefId | linked_ref_id | String? | yes | no | - | - | - | @map("linked_ref_id") |
+| isAllDay | is_all_day | Boolean | no | no | @default(false) @map("is_all_day") | - | - | @default(false) @map("is_all_day") |
+| seriesId | series_id | String? | yes | no | - | @db.Uuid | - | @map("series_id") @db.Uuid |
+| isGeneratedOccurrence | is_generated_occurrence | Boolean | no | no | @default(false) @map("is_generated_occurrence") | - | - | @default(false) @map("is_generated_occurrence") |
+| externalCalendarRef | external_calendar_ref | String? | yes | no | - | - | - | @map("external_calendar_ref") |
+| providerCalendarId | provider_calendar_id | String? | yes | no | - | - | - | @map("provider_calendar_id") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_project_events", fields: [createdBy], references: [id]) | @relation("created_project_events", fields: [createdBy], references: [id]) |
+| series | series | ProjectEventSeries? | yes | no | - | - | @relation(fields: [seriesId], references: [id]) | @relation(fields: [seriesId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, startsAt(sort: Asc)])`
+- `@@index([orgId, startsAt(sort: Asc)])`
+- `@@index([projectId, eventType, startsAt(sort: Asc)])`
+- `@@index([seriesId])`
+- `@@map("project_events")`
+
+
+### ProjectEventSeries
+
+DB table: `project_event_series`
+
+Primary key: `id`
+
+```prisma
+model ProjectEventSeries {
+  id              String                   @id @default(uuid()) @db.Uuid
+  orgId           String                   @map("org_id") @db.Uuid
+  projectId       String                   @map("project_id") @db.Uuid
+  title           String
+  description     String?
+  eventType       ProjectEventType         @map("event_type")
+  timezone        String
+  isAllDay        Boolean                  @default(false) @map("is_all_day")
+  frequency       EventRecurrenceFrequency
+  interval        Int                      @default(1)
+  byWeekdayJson   Json?                    @map("by_weekday_json")
+  dayOfMonth      Int?                     @map("day_of_month")
+  startDate       DateTime                 @map("start_date") @db.Timestamptz(6)
+  endDate         DateTime?                @map("end_date") @db.Timestamptz(6)
+  maxOccurrences  Int?                     @map("max_occurrences")
+  status          EventRecurrenceStatus    @default(active)
+  source          ProjectEventSource       @default(manual)
+  createdBy       String                   @map("created_by") @db.Uuid
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization             @relation(fields: [orgId], references: [id])
+  project         Project                  @relation(fields: [projectId], references: [id])
+  creator         User                     @relation("created_event_series", fields: [createdBy], references: [id])
+  occurrences     ProjectEvent[]
+
+  @@index([projectId, status])
+  @@index([projectId, startDate(sort: Asc)])
+  @@index([orgId, startDate(sort: Asc)])
+  @@map("project_event_series")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| eventType | event_type | ProjectEventType | no | no | - | - | - | @map("event_type") |
+| timezone | timezone | String | no | no | - | - | - | - |
+| isAllDay | is_all_day | Boolean | no | no | @default(false) @map("is_all_day") | - | - | @default(false) @map("is_all_day") |
+| frequency | frequency | EventRecurrenceFrequency | no | no | - | - | - | - |
+| interval | interval | Int | no | no | @default(1) | - | - | @default(1) |
+| byWeekdayJson | by_weekday_json | Json? | yes | no | - | - | - | @map("by_weekday_json") |
+| dayOfMonth | day_of_month | Int? | yes | no | - | - | - | @map("day_of_month") |
+| startDate | start_date | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("start_date") @db.Timestamptz(6) |
+| endDate | end_date | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("end_date") @db.Timestamptz(6) |
+| maxOccurrences | max_occurrences | Int? | yes | no | - | - | - | @map("max_occurrences") |
+| status | status | EventRecurrenceStatus | no | no | @default(active) | - | - | @default(active) |
+| source | source | ProjectEventSource | no | no | @default(manual) | - | - | @default(manual) |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_event_series", fields: [createdBy], references: [id]) | @relation("created_event_series", fields: [createdBy], references: [id]) |
+| occurrences | occurrences | ProjectEvent[] | no | yes | - | - | ProjectEvent | - |
+
+Constraints and mappings:
+
+- `@@index([projectId, status])`
+- `@@index([projectId, startDate(sort: Asc)])`
+- `@@index([orgId, startDate(sort: Asc)])`
+- `@@map("project_event_series")`
+
+
+### ProjectCalendarConnection
+
+DB table: `project_calendar_connections`
+
+Primary key: `id`
+
+```prisma
+model ProjectCalendarConnection {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  orgId               String                   @map("org_id") @db.Uuid
+  projectId           String                   @map("project_id") @db.Uuid
+  provider            ProjectCalendarProvider
+  accountLabel        String                   @map("account_label")
+  status              CalendarConnectionStatus @default(pending_auth)
+  credentialsRef      String?                  @map("credentials_ref")
+  configJson          Json?                    @map("config_json")
+  providerCursorJson  Json?                    @map("provider_cursor_json")
+  lastSyncedAt        DateTime?                @map("last_synced_at") @db.Timestamptz(6)
+  lastError           String?                  @map("last_error")
+  createdBy           String                   @map("created_by") @db.Uuid
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization             @relation(fields: [orgId], references: [id])
+  project             Project                  @relation(fields: [projectId], references: [id])
+  creator             User                     @relation("created_calendar_connections", fields: [createdBy], references: [id])
+  syncRuns            ProjectCalendarSyncRun[]
+
+  @@index([projectId, provider])
+  @@index([projectId, status])
+  @@map("project_calendar_connections")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | ProjectCalendarProvider | no | no | - | - | - | - |
+| accountLabel | account_label | String | no | no | - | - | - | @map("account_label") |
+| status | status | CalendarConnectionStatus | no | no | @default(pending_auth) | - | - | @default(pending_auth) |
+| credentialsRef | credentials_ref | String? | yes | no | - | - | - | @map("credentials_ref") |
+| configJson | config_json | Json? | yes | no | - | - | - | @map("config_json") |
+| providerCursorJson | provider_cursor_json | Json? | yes | no | - | - | - | @map("provider_cursor_json") |
+| lastSyncedAt | last_synced_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_synced_at") @db.Timestamptz(6) |
+| lastError | last_error | String? | yes | no | - | - | - | @map("last_error") |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_calendar_connections", fields: [createdBy], references: [id]) | @relation("created_calendar_connections", fields: [createdBy], references: [id]) |
+| syncRuns | syncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
+
+Constraints and mappings:
+
+- `@@index([projectId, provider])`
+- `@@index([projectId, status])`
+- `@@map("project_calendar_connections")`
+
+
+### ProjectCalendarSyncRun
+
+DB table: `project_calendar_sync_runs`
+
+Primary key: `id`
+
+```prisma
+model ProjectCalendarSyncRun {
+  id                String                    @id @default(uuid()) @db.Uuid
+  connectionId      String                    @map("connection_id") @db.Uuid
+  orgId             String                    @map("org_id") @db.Uuid
+  projectId         String                    @map("project_id") @db.Uuid
+  provider          ProjectCalendarProvider
+  syncType          CalendarSyncType          @map("sync_type")
+  status            CalendarSyncStatus        @default(queued)
+  cursorBeforeJson  Json?                     @map("cursor_before_json")
+  cursorAfterJson   Json?                     @map("cursor_after_json")
+  summaryJson       Json?                     @map("summary_json")
+  errorMessage      String?                   @map("error_message")
+  startedAt         DateTime?                 @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime?                 @map("finished_at") @db.Timestamptz(6)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  connection        ProjectCalendarConnection @relation(fields: [connectionId], references: [id])
+  organization      Organization             @relation(fields: [orgId], references: [id])
+  project           Project                  @relation(fields: [projectId], references: [id])
+
+  @@index([connectionId, createdAt(sort: Desc)])
+  @@index([projectId, status])
+  @@map("project_calendar_sync_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| connectionId | connection_id | String | no | no | - | @db.Uuid | - | @map("connection_id") @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | ProjectCalendarProvider | no | no | - | - | - | - |
+| syncType | sync_type | CalendarSyncType | no | no | - | - | - | @map("sync_type") |
+| status | status | CalendarSyncStatus | no | no | @default(queued) | - | - | @default(queued) |
+| cursorBeforeJson | cursor_before_json | Json? | yes | no | - | - | - | @map("cursor_before_json") |
+| cursorAfterJson | cursor_after_json | Json? | yes | no | - | - | - | @map("cursor_after_json") |
+| summaryJson | summary_json | Json? | yes | no | - | - | - | @map("summary_json") |
+| errorMessage | error_message | String? | yes | no | - | - | - | @map("error_message") |
+| startedAt | started_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| connection | connection | ProjectCalendarConnection | no | no | - | - | @relation(fields: [connectionId], references: [id]) | @relation(fields: [connectionId], references: [id]) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([connectionId, createdAt(sort: Desc)])`
+- `@@index([projectId, status])`
+- `@@map("project_calendar_sync_runs")`
+
+
+### ProjectCostEntry
+
+DB table: `project_cost_entries`
+
+Primary key: `id`
+
+```prisma
+model ProjectCostEntry {
+  id          String            @id @default(uuid()) @db.Uuid
+  orgId       String            @map("org_id") @db.Uuid
+  projectId   String            @map("project_id") @db.Uuid
+  category    CostEntryCategory
+  title       String
+  description String?
+  amount      Decimal           @db.Decimal(12, 2)
+  currency    String            @default("USD")
+  occurredAt  DateTime          @map("occurred_at") @db.Timestamptz(6)
+  source      String            @default("manual")
+  createdBy   String            @map("created_by") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization Organization     @relation(fields: [orgId], references: [id])
+  project     Project           @relation(fields: [projectId], references: [id])
+  creator     User              @relation("created_cost_entries", fields: [createdBy], references: [id])
+
+  @@index([projectId, occurredAt(sort: Desc)])
+  @@index([projectId, category, occurredAt(sort: Desc)])
+  @@index([orgId, occurredAt(sort: Desc)])
+  @@map("project_cost_entries")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| category | category | CostEntryCategory | no | no | - | - | - | - |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| amount | amount | Decimal | no | no | - | @db.Decimal(12, 2) | - | @db.Decimal(12, 2) |
+| currency | currency | String | no | no | @default("USD") | - | - | @default("USD") |
+| occurredAt | occurred_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("occurred_at") @db.Timestamptz(6) |
+| source | source | String | no | no | @default("manual") | - | - | @default("manual") |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_cost_entries", fields: [createdBy], references: [id]) | @relation("created_cost_entries", fields: [createdBy], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, occurredAt(sort: Desc)])`
+- `@@index([projectId, category, occurredAt(sort: Desc)])`
+- `@@index([orgId, occurredAt(sort: Desc)])`
+- `@@map("project_cost_entries")`
+
+
+### ProjectDeadline
+
+DB table: `project_deadlines`
+
+Primary key: `id`
+
+```prisma
+model ProjectDeadline {
+  id          String         @id @default(uuid()) @db.Uuid
+  orgId       String         @map("org_id") @db.Uuid
+  projectId   String         @map("project_id") @db.Uuid
+  title       String
+  description String?
+  dueAt       DateTime       @map("due_at") @db.Timestamptz(6)
+  status      DeadlineStatus
+  linkedRefType String?      @map("linked_ref_type")
+  linkedRefId String?        @map("linked_ref_id")
+  createdBy   String         @map("created_by") @db.Uuid
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization Organization  @relation(fields: [orgId], references: [id])
+  project     Project        @relation(fields: [projectId], references: [id])
+  creator     User           @relation("created_project_deadlines", fields: [createdBy], references: [id])
+
+  @@index([projectId, dueAt(sort: Asc)])
+  @@index([orgId, dueAt(sort: Asc)])
+  @@index([projectId, status, dueAt(sort: Asc)])
+  @@map("project_deadlines")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| dueAt | due_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("due_at") @db.Timestamptz(6) |
+| status | status | DeadlineStatus | no | no | - | - | - | - |
+| linkedRefType | linked_ref_type | String? | yes | no | - | - | - | @map("linked_ref_type") |
+| linkedRefId | linked_ref_id | String? | yes | no | - | - | - | @map("linked_ref_id") |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| completedAt | completed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("completed_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_project_deadlines", fields: [createdBy], references: [id]) | @relation("created_project_deadlines", fields: [createdBy], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, dueAt(sort: Asc)])`
+- `@@index([orgId, dueAt(sort: Asc)])`
+- `@@index([projectId, status, dueAt(sort: Asc)])`
+- `@@map("project_deadlines")`
+
+
+### ProjectFinancialSummary
+
+DB table: `project_financial_summaries`
+
+Primary key: `id`
+
+```prisma
+model ProjectFinancialSummary {
+  id           String        @id @default(uuid()) @db.Uuid
+  orgId        String        @map("org_id") @db.Uuid
+  projectId    String        @unique @map("project_id") @db.Uuid
+  currency     String        @default("USD")
+  budgetAmount Decimal?      @map("budget_amount") @db.Decimal(12, 2)
+  spentAmount  Decimal       @default(0) @map("spent_amount") @db.Decimal(12, 2)
+  notes        String?
+  updatedBy    String        @map("updated_by") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization Organization  @relation(fields: [orgId], references: [id])
+  project      Project       @relation(fields: [projectId], references: [id])
+  updater      User          @relation("updated_project_financials", fields: [updatedBy], references: [id])
+
+  @@index([orgId, projectId])
+  @@map("project_financial_summaries")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @unique @map("project_id") @db.Uuid |
+| currency | currency | String | no | no | @default("USD") | - | - | @default("USD") |
+| budgetAmount | budget_amount | Decimal? | yes | no | - | @db.Decimal(12, 2) | - | @map("budget_amount") @db.Decimal(12, 2) |
+| spentAmount | spent_amount | Decimal | no | no | @default(0) @map("spent_amount") | @db.Decimal(12, 2) | - | @default(0) @map("spent_amount") @db.Decimal(12, 2) |
+| notes | notes | String? | yes | no | - | - | - | - |
+| updatedBy | updated_by | String | no | no | - | @db.Uuid | - | @map("updated_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| updater | updater | User | no | no | - | - | @relation("updated_project_financials", fields: [updatedBy], references: [id]) | @relation("updated_project_financials", fields: [updatedBy], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId])`
+- `@@map("project_financial_summaries")`
+
+
+### ProjectSubscription
+
+DB table: `project_subscriptions`
+
+Primary key: `id`
+
+```prisma
+model ProjectSubscription {
+  id          String             @id @default(uuid()) @db.Uuid
+  orgId       String             @map("org_id") @db.Uuid
+  projectId   String             @map("project_id") @db.Uuid
+  name        String
+  category    String
+  cost        Decimal            @db.Decimal(12, 2)
+  billingType BillingType        @map("billing_type")
+  status      SubscriptionStatus
+  provider    String?
+  externalRef String?            @map("external_ref")
+  renewsAt    DateTime?          @map("renews_at") @db.Timestamptz(6)
+  createdBy   String             @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization Organization      @relation(fields: [orgId], references: [id])
+  project     Project            @relation(fields: [projectId], references: [id])
+  creator     User               @relation("created_project_subscriptions", fields: [createdBy], references: [id])
+
+  @@index([projectId, status])
+  @@index([projectId, billingType])
+  @@index([projectId, name])
+  @@map("project_subscriptions")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| name | name | String | no | no | - | - | - | - |
+| category | category | String | no | no | - | - | - | - |
+| cost | cost | Decimal | no | no | - | @db.Decimal(12, 2) | - | @db.Decimal(12, 2) |
+| billingType | billing_type | BillingType | no | no | - | - | - | @map("billing_type") |
+| status | status | SubscriptionStatus | no | no | - | - | - | - |
+| provider | provider | String? | yes | no | - | - | - | - |
+| externalRef | external_ref | String? | yes | no | - | - | - | @map("external_ref") |
+| renewsAt | renews_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("renews_at") @db.Timestamptz(6) |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("created_project_subscriptions", fields: [createdBy], references: [id]) | @relation("created_project_subscriptions", fields: [createdBy], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, status])`
+- `@@index([projectId, billingType])`
+- `@@index([projectId, name])`
+- `@@map("project_subscriptions")`
+
+
+### LiveDocSectionDraft
+
+DB table: `live_doc_section_drafts`
+
+Primary key: `id`
+
+```prisma
+model LiveDocSectionDraft {
+  id              String              @id @default(uuid()) @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  artifactVersionId String            @map("artifact_version_id") @db.Uuid
+  sectionKey      String              @map("section_key")
+  sectionLabel    String              @map("section_label")
+  baseContent     String              @map("base_content")
+  proposedContent String              @map("proposed_content")
+  status          LiveDocDraftStatus
+  createdBy       String              @map("created_by") @db.Uuid
+  linkedProposalId String?            @map("linked_proposal_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project         Project             @relation(fields: [projectId], references: [id])
+  artifactVersion ArtifactVersion     @relation(fields: [artifactVersionId], references: [id])
+  creator         User                @relation("live_doc_draft_creator", fields: [createdBy], references: [id])
+  linkedProposal  SpecChangeProposal? @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id])
+  comments        LiveDocComment[]
+  revisions       LiveDocSectionRevision[]
+
+  @@unique([projectId, sectionKey])
+  @@index([projectId, status, updatedAt(sort: Desc)])
+  @@index([artifactVersionId, sectionKey])
+  @@map("live_doc_section_drafts")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
+| sectionLabel | section_label | String | no | no | - | - | - | @map("section_label") |
+| baseContent | base_content | String | no | no | - | - | - | @map("base_content") |
+| proposedContent | proposed_content | String | no | no | - | - | - | @map("proposed_content") |
+| status | status | LiveDocDraftStatus | no | no | - | - | - | - |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| linkedProposalId | linked_proposal_id | String? | yes | no | - | @db.Uuid | - | @map("linked_proposal_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("live_doc_draft_creator", fields: [createdBy], references: [id]) | @relation("live_doc_draft_creator", fields: [createdBy], references: [id]) |
+| linkedProposal | linkedProposal | SpecChangeProposal? | yes | no | - | - | @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id]) | @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id]) |
+| comments | comments | LiveDocComment[] | no | yes | - | - | LiveDocComment | - |
+| revisions | revisions | LiveDocSectionRevision[] | no | yes | - | - | LiveDocSectionRevision | - |
+
+Constraints and mappings:
+
+- `@@unique([projectId, sectionKey])`
+- `@@index([projectId, status, updatedAt(sort: Desc)])`
+- `@@index([artifactVersionId, sectionKey])`
+- `@@map("live_doc_section_drafts")`
+
+
+### LiveDocComment
+
+DB table: `live_doc_comments`
+
+Primary key: `id`
+
+```prisma
+model LiveDocComment {
+  id           String             @id @default(uuid()) @db.Uuid
+  projectId    String             @map("project_id") @db.Uuid
+  sectionKey   String             @map("section_key")
+  draftId      String?            @map("draft_id") @db.Uuid
+  commentType  LiveDocCommentType @map("comment_type")
+  bodyText     String             @map("body_text")
+  authorUserId String?            @map("author_user_id") @db.Uuid
+  sourceLabel  String?            @map("source_label")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      Project            @relation(fields: [projectId], references: [id])
+  draft        LiveDocSectionDraft? @relation(fields: [draftId], references: [id])
+  author       User?              @relation("live_doc_comment_author", fields: [authorUserId], references: [id])
+
+  @@index([projectId, sectionKey, createdAt(sort: Desc)])
+  @@index([draftId, createdAt(sort: Desc)])
+  @@map("live_doc_comments")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
+| draftId | draft_id | String? | yes | no | - | @db.Uuid | - | @map("draft_id") @db.Uuid |
+| commentType | comment_type | LiveDocCommentType | no | no | - | - | - | @map("comment_type") |
+| bodyText | body_text | String | no | no | - | - | - | @map("body_text") |
+| authorUserId | author_user_id | String? | yes | no | - | @db.Uuid | - | @map("author_user_id") @db.Uuid |
+| sourceLabel | source_label | String? | yes | no | - | - | - | @map("source_label") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| draft | draft | LiveDocSectionDraft? | yes | no | - | - | @relation(fields: [draftId], references: [id]) | @relation(fields: [draftId], references: [id]) |
+| author | author | User? | yes | no | - | - | @relation("live_doc_comment_author", fields: [authorUserId], references: [id]) | @relation("live_doc_comment_author", fields: [authorUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, sectionKey, createdAt(sort: Desc)])`
+- `@@index([draftId, createdAt(sort: Desc)])`
+- `@@map("live_doc_comments")`
+
+
+### LiveDocSectionRevision
+
+DB table: `live_doc_section_revisions`
+
+Primary key: `id`
+
+```prisma
+model LiveDocSectionRevision {
+  id              String                    @id @default(uuid()) @db.Uuid
+  projectId       String                    @map("project_id") @db.Uuid
+  sectionKey      String                    @map("section_key")
+  artifactVersionId String?                 @map("artifact_version_id") @db.Uuid
+  draftId         String?                   @map("draft_id") @db.Uuid
+  proposalId      String?                   @map("proposal_id") @db.Uuid
+  actorUserId     String?                   @map("actor_user_id") @db.Uuid
+  eventType       LiveDocRevisionEventType  @map("event_type")
+  previousContent String?                   @map("previous_content")
+  nextContent     String?                   @map("next_content")
+  changeSummary   String?                   @map("change_summary")
+  eventKey        String?                   @unique @map("event_key")
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  project         Project                   @relation(fields: [projectId], references: [id])
+  artifactVersion ArtifactVersion?          @relation(fields: [artifactVersionId], references: [id])
+  draft           LiveDocSectionDraft?      @relation(fields: [draftId], references: [id])
+  proposal        SpecChangeProposal?       @relation("live_doc_revision_proposal", fields: [proposalId], references: [id])
+  actor           User?                     @relation("live_doc_revision_actor", fields: [actorUserId], references: [id])
+
+  @@index([projectId, sectionKey, createdAt(sort: Desc)])
+  @@index([proposalId, createdAt(sort: Desc)])
+  @@index([draftId, createdAt(sort: Desc)])
+  @@map("live_doc_section_revisions")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
+| artifactVersionId | artifact_version_id | String? | yes | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| draftId | draft_id | String? | yes | no | - | @db.Uuid | - | @map("draft_id") @db.Uuid |
+| proposalId | proposal_id | String? | yes | no | - | @db.Uuid | - | @map("proposal_id") @db.Uuid |
+| actorUserId | actor_user_id | String? | yes | no | - | @db.Uuid | - | @map("actor_user_id") @db.Uuid |
+| eventType | event_type | LiveDocRevisionEventType | no | no | - | - | - | @map("event_type") |
+| previousContent | previous_content | String? | yes | no | - | - | - | @map("previous_content") |
+| nextContent | next_content | String? | yes | no | - | - | - | @map("next_content") |
+| changeSummary | change_summary | String? | yes | no | - | - | - | @map("change_summary") |
+| eventKey | event_key | String? | yes | no | - | - | - | @unique @map("event_key") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| artifactVersion | artifactVersion | ArtifactVersion? | yes | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| draft | draft | LiveDocSectionDraft? | yes | no | - | - | @relation(fields: [draftId], references: [id]) | @relation(fields: [draftId], references: [id]) |
+| proposal | proposal | SpecChangeProposal? | yes | no | - | - | @relation("live_doc_revision_proposal", fields: [proposalId], references: [id]) | @relation("live_doc_revision_proposal", fields: [proposalId], references: [id]) |
+| actor | actor | User? | yes | no | - | - | @relation("live_doc_revision_actor", fields: [actorUserId], references: [id]) | @relation("live_doc_revision_actor", fields: [actorUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, sectionKey, createdAt(sort: Desc)])`
+- `@@index([proposalId, createdAt(sort: Desc)])`
+- `@@index([draftId, createdAt(sort: Desc)])`
+- `@@map("live_doc_section_revisions")`
+
 
 ### JobRun
 
+DB table: `job_runs`
+
+Primary key: `id`
+
 ```prisma
 model JobRun {
-  id             String    @id @default(cuid())
-  projectId      String?
-  jobName        String
-  idempotencyKey String    @unique
-  status         String    @default("pending") // JobRunStatus enum values
-  payload        Json?
-  result         Json?
-  errorMessage   String?
-  attempt        Int       @default(1)
-  startedAt      DateTime?
-  completedAt    DateTime?
-  failedAt       DateTime?
-  createdAt      DateTime  @default(now())
+  id             String       @id @default(uuid()) @db.Uuid
+  jobType        String       @map("job_type")
+  status         JobRunStatus
+  idempotencyKey String?      @unique @map("idempotency_key")
+  payloadJson    Json?        @map("payload_json")
+  attemptCount   Int          @default(0) @map("attempt_count")
+  scheduledAt    DateTime     @default(now()) @map("scheduled_at") @db.Timestamptz(6)
+  startedAt      DateTime?    @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?    @map("finished_at") @db.Timestamptz(6)
+  lastError      String?      @map("last_error")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  project Project? @relation(fields: [projectId], references: [id])
+  @@map("job_runs")
 }
 ```
 
----
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| jobType | job_type | String | no | no | - | - | - | @map("job_type") |
+| status | status | JobRunStatus | no | no | - | - | - | - |
+| idempotencyKey | idempotency_key | String? | yes | no | - | - | - | @unique @map("idempotency_key") |
+| payloadJson | payload_json | Json? | yes | no | - | - | - | @map("payload_json") |
+| attemptCount | attempt_count | Int | no | no | @default(0) @map("attempt_count") | - | - | @default(0) @map("attempt_count") |
+| scheduledAt | scheduled_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("scheduled_at") @db.Timestamptz(6) |
+| startedAt | started_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| lastError | last_error | String? | yes | no | - | - | - | @map("last_error") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+
+Constraints and mappings:
+
+- `@@map("job_runs")`
+
 
 ### ProjectClientShare
+
+DB table: `project_client_shares`
+
+Primary key: `id`
 
 ```prisma
 model ProjectClientShare {
@@ -923,10 +3001,9 @@ model ProjectClientShare {
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   lastAccessedAt DateTime?         @map("last_accessed_at") @db.Timestamptz(6)
   configJson     Json?             @map("config_json")
-
-  project      Project      @relation(fields: [projectId], references: [id])
-  organization Organization @relation(fields: [orgId], references: [id])
-  creator      User         @relation("client_share_creator", fields: [createdBy], references: [id])
+  project        Project           @relation(fields: [projectId], references: [id])
+  organization   Organization      @relation(fields: [orgId], references: [id])
+  creator        User              @relation("client_share_creator", fields: [createdBy], references: [id])
 
   @@index([projectId, status])
   @@index([orgId, status])
@@ -935,105 +3012,315 @@ model ProjectClientShare {
 }
 ```
 
-**`configJson` shape** (`ClientShareConfig`):
-```typescript
-{
-  showBrain: boolean,                    // default true
-  showGraph: boolean,                    // default true
-  showDocuments: boolean,                // default true
-  enableSocrates: boolean,               // default false
-  allowedDocumentIds: string[],          // [] = all shared_with_client docs
-  showAcceptedChangeSummaries: boolean,  // default true
-  showCommunicationEvidence: boolean     // default false
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| name | name | String | no | no | - | - | - | - |
+| tokenHash | token_hash | String | no | no | - | - | - | @unique @map("token_hash") |
+| tokenPrefix | token_prefix | String | no | no | - | - | - | @map("token_prefix") |
+| status | status | ClientShareStatus | no | no | @default(active) | - | - | @default(active) |
+| expiresAt | expires_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("expires_at") @db.Timestamptz(6) |
+| revokedAt | revoked_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("revoked_at") @db.Timestamptz(6) |
+| revokedBy | revoked_by | String? | yes | no | - | @db.Uuid | - | @map("revoked_by") @db.Uuid |
+| createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| lastAccessedAt | last_accessed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_accessed_at") @db.Timestamptz(6) |
+| configJson | config_json | Json? | yes | no | - | - | - | @map("config_json") |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| creator | creator | User | no | no | - | - | @relation("client_share_creator", fields: [createdBy], references: [id]) | @relation("client_share_creator", fields: [createdBy], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId, status])`
+- `@@index([orgId, status])`
+- `@@index([expiresAt])`
+- `@@map("project_client_shares")`
+
+
+## 3. Prisma Enums
+
+Every enum block below is copied exactly from `prisma/schema.prisma`.
+
+
+### GlobalRole
+
+Values: `owner`, `admin`, `member`
+
+```prisma
+enum GlobalRole {
+  owner
+  admin
+  member
 }
 ```
 
-**Security**: `tokenHash` is HMAC-SHA256 keyed on `CLIENT_SHARE_TOKEN_SECRET`. Raw token is returned only at create/rotate time and never stored. `tokenPrefix` stores first 11 chars (e.g. `cs_xKzW4p`) for UI display.
 
----
+### WorkspaceRoleDefault
 
-## 2. Prisma Enums
+Values: `manager`, `dev`, `client`
 
 ```prisma
-// Document processing status
+enum WorkspaceRoleDefault {
+  manager
+  dev
+  client
+}
+```
+
+
+### ProjectStatus
+
+Values: `active`, `paused`, `archived`
+
+```prisma
+enum ProjectStatus {
+  active
+  paused
+  archived
+}
+```
+
+
+### ProjectRole
+
+Values: `manager`, `dev`, `client`
+
+```prisma
+enum ProjectRole {
+  manager
+  dev
+  client
+}
+```
+
+
+### DocumentKind
+
+Values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`
+
+```prisma
+enum DocumentKind {
+  prd
+  srs
+  meeting_note
+  call_note
+  reference
+  internal_note
+  other
+}
+```
+
+
+### DocumentVisibility
+
+Values: `internal`, `shared_with_client`
+
+```prisma
+enum DocumentVisibility {
+  internal
+  shared_with_client
+}
+```
+
+
+### DocumentVersionStatus
+
+Values: `pending`, `processing`, `ready`, `partial`, `failed`
+
+```prisma
 enum DocumentVersionStatus {
+  pending
   processing
   ready
+  partial
   failed
 }
+```
 
-// Artifact types (ProductBrain is the versioned output)
+
+### ArtifactType
+
+Values: `source_package`, `clarified_brief`, `brain_graph`, `product_brain`, `live_doc`, `dashboard_snapshot`
+
+```prisma
 enum ArtifactType {
   source_package
   clarified_brief
   brain_graph
   product_brain
+  live_doc
+  dashboard_snapshot
 }
+```
 
-// Artifact lifecycle states
+
+### ArtifactStatus
+
+Values: `draft`, `accepted`, `superseded`, `failed`
+
+```prisma
 enum ArtifactStatus {
   draft
   accepted
   superseded
+  failed
 }
+```
 
-// Brain node semantic types
+
+### BrainNodeType
+
+Values: `module`, `flow`, `constraint`, `integration`, `decision`, `unknown`, `source_cluster`
+
+```prisma
 enum BrainNodeType {
-  feature
-  requirement
-  constraint
-  assumption
-  decision
-  risk
-  actor
-  system
-  integration
-  flow
-  goal
   module
+  flow
+  constraint
+  integration
+  decision
+  unknown
+  source_cluster
 }
+```
 
-// Brain edge relationship types
+
+### BrainNodeStatus
+
+Values: `active`, `unresolved`, `changed`, `deprecated`
+
+```prisma
+enum BrainNodeStatus {
+  active
+  unresolved
+  changed
+  deprecated
+}
+```
+
+
+### BrainNodePriority
+
+Values: `high`, `medium`, `low`
+
+```prisma
+enum BrainNodePriority {
+  high
+  medium
+  low
+}
+```
+
+
+### BrainEdgeType
+
+Values: `depends_on`, `relates_to`, `changed_by`, `supported_by`, `references`
+
+```prisma
 enum BrainEdgeType {
   depends_on
-  related_to
-  conflicts_with
-  implements
-  extends
-  triggers
-  blocks
+  relates_to
+  changed_by
+  supported_by
+  references
 }
+```
 
-// Change proposal lifecycle
-enum SpecChangeStatus {
+
+### BrainSectionRelationship
+
+Values: `supports`, `defines`, `changes`, `clarifies`, `contradicts`
+
+```prisma
+enum BrainSectionRelationship {
+  supports
+  defines
+  changes
+  clarifies
+  contradicts
+}
+```
+
+
+### ProposalType
+
+Values: `requirement_change`, `decision_change`, `clarification`, `contradiction_resolution`
+
+```prisma
+enum ProposalType {
+  requirement_change
+  decision_change
+  clarification
+  contradiction_resolution
+}
+```
+
+
+### ProposalStatus
+
+Values: `detected`, `needs_review`, `accepted`, `rejected`, `superseded`
+
+```prisma
+enum ProposalStatus {
+  detected
   needs_review
   accepted
   rejected
+  superseded
 }
+```
 
-// Spec change link categories
-enum SpecChangeLinkType {
+
+### ChangeLinkType
+
+Values: `message`, `thread`, `document_section`, `brain_node`
+
+```prisma
+enum ChangeLinkType {
   message
   thread
   document_section
   brain_node
 }
+```
 
-// How the linked entity relates to the change
-enum SpecChangeLinkRelationship {
+
+### ChangeRelationship
+
+Values: `source`, `affected`, `evidence`
+
+```prisma
+enum ChangeRelationship {
   source
   affected
-  context
+  evidence
 }
+```
 
-// Decision record states
+
+### DecisionStatus
+
+Values: `open`, `accepted`, `rejected`, `superseded`
+
+```prisma
 enum DecisionStatus {
   open
-  decided
+  accepted
+  rejected
   superseded
 }
+```
 
-// Communication providers
+
+### CommunicationProvider
+
+Values: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`
+
+```prisma
 enum CommunicationProvider {
   manual_import
   slack
@@ -1042,44 +3329,105 @@ enum CommunicationProvider {
   microsoft_teams
   whatsapp_business
 }
+```
 
-// Connector lifecycle states
-enum ConnectorStatus {
+
+### CommunicationConnectorStatus
+
+Values: `pending_auth`, `connected`, `syncing`, `error`, `revoked`
+
+```prisma
+enum CommunicationConnectorStatus {
   pending_auth
   connected
   syncing
   error
   revoked
 }
+```
 
-// How the connector is synced
-enum ConnectorSyncMode {
+
+### CommunicationSyncType
+
+Values: `manual`, `webhook`, `backfill`, `incremental`
+
+```prisma
+enum CommunicationSyncType {
   manual
   webhook
-  polling
+  backfill
+  incremental
 }
+```
 
-// Communication thread categories
-enum ThreadType {
-  email
-  slack_channel
-  slack_dm
-  teams_channel
-  teams_chat
-  manual
-}
 
-// Sync run outcomes
-enum SyncRunStatus {
+### CommunicationSyncStatus
+
+Values: `queued`, `running`, `completed`, `partial`, `failed`
+
+```prisma
+enum CommunicationSyncStatus {
   queued
   running
   completed
   partial
   failed
 }
+```
 
-// Message and thread insight categories
-enum InsightType {
+
+### CommunicationMessageType
+
+Values: `user`, `system`, `bot`, `file_share`, `note`, `other`
+
+```prisma
+enum CommunicationMessageType {
+  user
+  system
+  bot
+  file_share
+  note
+  other
+}
+```
+
+
+### AttachmentStorageStatus
+
+Values: `metadata_only`, `stored`, `extraction_pending`, `extracted`, `failed`
+
+```prisma
+enum AttachmentStorageStatus {
+  metadata_only
+  stored
+  extraction_pending
+  extracted
+  failed
+}
+```
+
+
+### WebhookEventStatus
+
+Values: `received`, `ignored_duplicate`, `queued`, `processed`, `failed`
+
+```prisma
+enum WebhookEventStatus {
+  received
+  ignored_duplicate
+  queued
+  processed
+  failed
+}
+```
+
+
+### MessageInsightType
+
+Values: `info`, `clarification`, `decision`, `requirement_change`, `contradiction`, `blocker`, `action_needed`, `risk`, `approval`
+
+```prisma
+enum MessageInsightType {
   info
   clarification
   decision
@@ -1090,27 +3438,45 @@ enum InsightType {
   risk
   approval
 }
+```
 
-// Audit trail event types
-enum AuditEventType {
-  document_uploaded
-  document_processed
-  document_failed
-  brain_generated
-  brain_accepted
-  change_proposed
-  change_accepted
-  change_rejected
-  message_ingested
-  message_classified
-  connector_created
-  connector_synced
-  session_created
-  answer_generated
+
+### MessageInsightStatus
+
+Values: `detected`, `ignored`, `converted_to_proposal`, `converted_to_decision`, `superseded`
+
+```prisma
+enum MessageInsightStatus {
+  detected
+  ignored
+  converted_to_proposal
+  converted_to_decision
+  superseded
 }
+```
 
-// Socrates page context for retrieval biasing
-enum PageContext {
+
+### JobRunStatus
+
+Values: `pending`, `running`, `completed`, `failed`, `dead`
+
+```prisma
+enum JobRunStatus {
+  pending
+  running
+  completed
+  failed
+  dead
+}
+```
+
+
+### SocratesPageContext
+
+Values: `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `client_view`
+
+```prisma
+enum SocratesPageContext {
   dashboard_general
   dashboard_project
   brain_overview
@@ -1119,9 +3485,15 @@ enum PageContext {
   live_doc
   client_view
 }
+```
 
-// Object types that can be selected in Socrates
-enum SelectedRefType {
+
+### SocratesSelectedRefType
+
+Values: `document`, `document_section`, `live_doc_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`
+
+```prisma
+enum SocratesSelectedRefType {
   document
   document_section
   live_doc_section
@@ -1130,9 +3502,40 @@ enum SelectedRefType {
   decision_record
   dashboard_scope
 }
+```
 
-// Citation source type
-enum CitationType {
+
+### SocratesMessageRole
+
+Values: `user`, `assistant`
+
+```prisma
+enum SocratesMessageRole {
+  user
+  assistant
+}
+```
+
+
+### SocratesResponseStatus
+
+Values: `streaming`, `completed`, `failed`
+
+```prisma
+enum SocratesResponseStatus {
+  streaming
+  completed
+  failed
+}
+```
+
+
+### SocratesCitationType
+
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`
+
+```prisma
+enum SocratesCitationType {
   live_doc_section
   document_section
   document_chunk
@@ -1143,9 +3546,15 @@ enum CitationType {
   decision_record
   dashboard_snapshot
 }
+```
 
-// Open target navigation types
-enum OpenTargetType {
+
+### SocratesOpenTargetType
+
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`
+
+```prisma
+enum SocratesOpenTargetType {
   live_doc_section
   document_section
   message
@@ -1155,16 +3564,242 @@ enum OpenTargetType {
   decision_record
   dashboard_filter
 }
+```
 
-// Job execution states
-enum JobRunStatus {
-  pending
+
+### DashboardSnapshotScope
+
+Values: `general`, `project`
+
+```prisma
+enum DashboardSnapshotScope {
+  general
+  project
+}
+```
+
+
+### ProjectEventType
+
+Values: `standup`, `review`, `client`, `meeting`, `milestone`, `demo`, `other`
+
+```prisma
+enum ProjectEventType {
+  standup
+  review
+  client
+  meeting
+  milestone
+  demo
+  other
+}
+```
+
+
+### ProjectEventSource
+
+Values: `manual`, `imported`, `generated`
+
+```prisma
+enum ProjectEventSource {
+  manual
+  imported
+  generated
+}
+```
+
+
+### DeadlineStatus
+
+Values: `on_track`, `at_risk`, `critical`, `completed`
+
+```prisma
+enum DeadlineStatus {
+  on_track
+  at_risk
+  critical
+  completed
+}
+```
+
+
+### BillingType
+
+Values: `monthly`, `annual`, `per_transaction`, `one_time`, `usage_based`
+
+```prisma
+enum BillingType {
+  monthly
+  annual
+  per_transaction
+  one_time
+  usage_based
+}
+```
+
+
+### SubscriptionStatus
+
+Values: `active`, `paused`, `cancelled`
+
+```prisma
+enum SubscriptionStatus {
+  active
+  paused
+  cancelled
+}
+```
+
+
+### EventRecurrenceFrequency
+
+Values: `daily`, `weekly`, `monthly`, `yearly`
+
+```prisma
+enum EventRecurrenceFrequency {
+  daily
+  weekly
+  monthly
+  yearly
+}
+```
+
+
+### EventRecurrenceStatus
+
+Values: `active`, `paused`, `ended`
+
+```prisma
+enum EventRecurrenceStatus {
+  active
+  paused
+  ended
+}
+```
+
+
+### ProjectCalendarProvider
+
+Values: `google_calendar`, `outlook_calendar`
+
+```prisma
+enum ProjectCalendarProvider {
+  google_calendar
+  outlook_calendar
+}
+```
+
+
+### CalendarConnectionStatus
+
+Values: `pending_auth`, `connected`, `syncing`, `error`, `revoked`
+
+```prisma
+enum CalendarConnectionStatus {
+  pending_auth
+  connected
+  syncing
+  error
+  revoked
+}
+```
+
+
+### CalendarSyncType
+
+Values: `manual`, `backfill`, `incremental`
+
+```prisma
+enum CalendarSyncType {
+  manual
+  backfill
+  incremental
+}
+```
+
+
+### CalendarSyncStatus
+
+Values: `queued`, `running`, `completed`, `partial`, `failed`
+
+```prisma
+enum CalendarSyncStatus {
+  queued
   running
   completed
+  partial
   failed
 }
+```
 
-// Client share lifecycle states
+
+### CostEntryCategory
+
+Values: `infrastructure`, `software`, `contractor`, `tools`, `cloud`, `communication`, `design`, `misc`
+
+```prisma
+enum CostEntryCategory {
+  infrastructure
+  software
+  contractor
+  tools
+  cloud
+  communication
+  design
+  misc
+}
+```
+
+
+### LiveDocDraftStatus
+
+Values: `draft`, `needs_review`, `accepted`, `rejected`, `superseded`, `withdrawn`
+
+```prisma
+enum LiveDocDraftStatus {
+  draft
+  needs_review
+  accepted
+  rejected
+  superseded
+  withdrawn
+}
+```
+
+
+### LiveDocCommentType
+
+Values: `review`, `system`
+
+```prisma
+enum LiveDocCommentType {
+  review
+  system
+}
+```
+
+
+### LiveDocRevisionEventType
+
+Values: `draft_created`, `draft_updated`, `proposal_created`, `proposal_accepted`, `proposal_rejected`, `published_refresh`
+
+```prisma
+enum LiveDocRevisionEventType {
+  draft_created
+  draft_updated
+  proposal_created
+  proposal_accepted
+  proposal_rejected
+  published_refresh
+}
+```
+
+
+### ClientShareStatus
+
+Values: `active`, `revoked`, `expired`
+
+```prisma
 enum ClientShareStatus {
   active
   revoked
@@ -1172,1903 +3807,1216 @@ enum ClientShareStatus {
 }
 ```
 
----
-
-## 3. Database Indexes and Constraints
-
-### Unique Constraints
-
-| Model | Unique Fields | Notes |
-|-------|--------------|-------|
-| User | `[orgId, email]` | Email scoped to org |
-| ProjectMember | `[projectId, userId]` | No duplicate members |
-| BrainNode | `[artifactVersionId, nodeKey]` | Node key unique per brain version |
-| BrainSectionLink | `[brainNodeId, sectionId]` | No duplicate section links |
-| CommunicationThread | `[connectorId, providerThreadId]` | Provider thread deduplication |
-| MessageInsight | `[messageId, bodyHash]` | Re-classify only if body changed |
-| ThreadInsight | `[threadId, threadStateHash]` | Re-classify only if thread changed |
-| OAuthState | `stateToken` | OAuth CSRF protection |
-| RefreshToken | `tokenHash` | Token uniqueness |
-| JobRun | `idempotencyKey` | Job deduplication |
-
-### pgvector Indexes
-
-Both vector columns use cosine similarity index for HNSW queries:
-
-```sql
--- DocumentChunk
-CREATE INDEX idx_document_chunk_embedding ON "DocumentChunk"
-  USING hnsw (embedding vector_cosine_ops);
-
--- CommunicationMessageChunk
-CREATE INDEX idx_comm_chunk_embedding ON "CommunicationMessageChunk"
-  USING hnsw (embedding vector_cosine_ops);
-```
-
-### Notable Composite Indexes
-
-```sql
--- Project-scoped message queries
-CREATE INDEX idx_message_project_received ON "CommunicationMessage" (projectId, receivedAt DESC);
-
--- Project-scoped chunk retrieval
-CREATE INDEX idx_doc_chunk_project ON "DocumentChunk" (projectId, documentVersionId);
-CREATE INDEX idx_comm_chunk_project ON "CommunicationMessageChunk" (projectId, connectorId);
-
--- Proposal status filtering
-CREATE INDEX idx_proposal_project_status ON "SpecChangeProposal" (projectId, status);
-```
-
----
-
-## 4. Migration History
-
-| Migration | Description |
-|-----------|-------------|
-| `0001_init` | Base schema: Organization, User, Project, ProjectMember, RefreshToken, Document, DocumentVersion |
-| `0002_brain` | ArtifactVersion, BrainNode, BrainEdge, BrainSectionLink, DocumentSection, DocumentChunk + pgvector extension |
-| `0003_spec_changes` | SpecChangeProposal, SpecChangeLink, DecisionRecord, AuditEvent |
-| `0004_socrates` | SocratesSession, SocratesMessage, SocratesCitation, SocratesOpenTarget, SocratesSuggestion |
-| `0005_dashboard` | DashboardSnapshot |
-| `0006_jobs` | JobRun |
-| `0007_communication_layer_c1` | CommunicationConnector, CommunicationThread, CommunicationMessage, CommunicationAttachment, CommunicationMessageRevision |
-| `0008_communication_layer_c2a` | CommunicationMessageChunk + pgvector index; OAuthState, ProviderWebhookEvent, CommunicationSyncRun |
-| `0009_communication_layer_c2` | MessageInsight, ThreadInsight; `isDeletedByProvider` on Thread and Message; `credentialRef` on Connector; `sourceMessageCount` + `acceptedBrainVersionId` on SpecChangeProposal |
-| `0010_client_portal` | `ClientShareStatus` enum, `ProjectClientShare` model; back-relations on Organization, Project, User |
-
-**Total**: 10 migrations. No pending migrations as of Feature 6 commit.
-
----
-
-## 5. API Request/Response Schemas (Zod)
-
-### Auth Routes
-
-#### `POST /v1/auth/signup`
-```typescript
-{
-  email: string,         // valid email
-  password: string,      // min length 8
-  displayName: string,   // min length 1
-  orgName: string        // min length 1
-}
-```
-
-#### `POST /v1/auth/login`
-```typescript
-{
-  email: string,         // valid email
-  password: string       // min length 1
-}
-```
-
-**Response**:
-```typescript
-{
-  data: {
-    accessToken: string,
-    refreshToken: string,
-    user: {
-      id: string,
-      email: string,
-      displayName: string,
-      workspaceRoleDefault: string,
-      globalRole: string
-    }
-  }
-}
-```
-
-#### `POST /v1/auth/refresh`
-```typescript
-{
-  refreshToken: string   // min length 1
-}
-```
-
-#### `POST /v1/auth/logout`
-```typescript
-{
-  refreshToken: string   // min length 1
-}
-```
-
----
-
-### Project Routes
-
-#### `POST /v1/projects`
-```typescript
-{
-  name: string,           // min length 1
-  description?: string
-}
-```
-
-#### `GET /v1/projects` — no body, returns project list
-
-#### `GET /v1/projects/:projectId` — no body
-
-#### `GET /v1/projects/:projectId/members` — no body
-
-Response member user objects are DTOs selected by the backend:
-
-```typescript
-{
-  id: string;
-  projectId: string;
-  userId: string;
-  projectRole: "manager" | "dev" | "client";
-  roleInProject: string | null;
-  allocationPercent: number | null;
-  weeklyCapacityHours: number | null;
-  isActive: boolean;
-  joinedAt: Date;
-  updatedAt: Date;
-  user: {
-    id: string;
-    email: string;
-    displayName: string;
-    jobTitle: string | null;
-    isActive: boolean;
-  } | null;
-}
-```
-
-The response never includes `passwordHash`, `globalRole`, `workspaceRoleDefault`, refresh-token rows, or other internal auth fields.
-
-#### `POST /v1/projects/:projectId/members`
-```typescript
-{
-  email: string, // valid email; existing same-org active user
-  projectRole: "manager" | "dev" | "client",
-  roleInProject?: string | null, // min 1, max 120 when present
-  allocationPercent?: number | null, // integer 0..100
-  weeklyCapacityHours?: number | null // integer 0..168
-}
-```
-
-#### `PATCH /v1/projects/:projectId/members/:memberId`
-```typescript
-{
-  projectRole?: "manager" | "dev" | "client",
-  roleInProject?: string | null, // min 1, max 120 when present
-  allocationPercent?: number | null, // integer 0..100
-  weeklyCapacityHours?: number | null, // integer 0..168
-  isActive?: boolean
-}
-```
-
-At least one field is required. The final active project manager cannot be deactivated or demoted.
-
----
-
-### Document Routes
-
-#### `POST /v1/projects/:projectId/documents`
-Two accepted content-types:
-
-**Multipart upload**:
-```
-Content-Type: multipart/form-data
-file: binary (≤100MB)
-title: string
-```
-
-**JSON URL ingestion**:
-```typescript
-{
-  title: string,          // min length 1
-  storageKey: string,     // S3 key
-  mimeType: string,
-  versionLabel?: string
-}
-```
-
-#### `GET /v1/projects/:projectId/documents`
-```typescript
-// Query params
-{
-  page?: number,          // default 1
-  pageSize?: number,      // default 20, max 100
-  status?: "processing" | "ready" | "failed"
-}
-```
-
-#### `GET /v1/projects/:projectId/documents/:documentId/view`
-```typescript
-// Query params (`anchorId`, `sectionId`, and `chunkId` are mutually exclusive)
-{
-  versionId?: string,
-  page?: number,
-  pageSize?: number,       // max 200
-  anchorId?: string,
-  sectionId?: string,
-  chunkId?: string,
-  highlightCitationId?: string
-}
-```
-
-Default opens use `documents.current_version_id` only when that version is `ready|partial`.
-If the current version is `pending`, `processing`, or `failed`, the viewer returns `document_version_not_viewable` instead of falling back to an older parsed version.
-Citation highlights must resolve to the same current parsed version and matching `parse_revision`.
-
-#### `POST /v1/projects/:projectId/documents/:documentId/reprocess`
-No body. Manager-only.
-
-#### `GET /v1/projects/:projectId/documents/:documentId/search`
-```typescript
-// Query params
-{
-  q: string,              // min length 1
-  limit?: number          // default 20, max 50
-}
-```
-
----
-
-### Brain Routes
-
-#### `GET /v1/projects/:projectId/brain` — no body
-
-#### `GET /v1/projects/:projectId/brain/graph` — no body
-
-#### `GET /v1/projects/:projectId/brain/nodes/:nodeId` — no body
-
-#### `POST /v1/projects/:projectId/brain/rebuild`
-No body. Manager-only.
-
----
-
-### Change Proposal Routes
-
-#### `GET /v1/projects/:projectId/changes`
-```typescript
-// Query params
-{
-  status?: "needs_review" | "accepted" | "rejected",
-  page?: number,
-  pageSize?: number
-}
-```
-
-#### `POST /v1/projects/:projectId/changes`
-```typescript
-{
-  title: string,                              // min length 1
-  summary: string,                            // min length 1
-  affectedDocumentSectionIds: string[],       // min 1 item
-  affectedBrainNodeIds: string[],             // min 1 item
-  communicationMessageIds?: string[],
-  externalEvidenceRefs?: string[]
-  // Invariant: communicationMessageIds OR externalEvidenceRefs must be non-empty
-}
-```
-
-#### `GET /v1/projects/:projectId/changes/:proposalId` — no body
-
-#### `POST /v1/projects/:projectId/changes/:proposalId/accept`
-```typescript
-{
-  reviewNotes?: string
-}
-```
-
-#### `POST /v1/projects/:projectId/changes/:proposalId/reject`
-```typescript
-{
-  reason: string   // min length 1
-}
-```
-
----
-
-### Socrates Routes
-
-#### `POST /v1/projects/:projectId/socrates/sessions`
-```typescript
-{
-  pageContext?: PageContext,     // enum
-  selectedRefType?: SelectedRefType,  // enum; must be paired with selectedRefId
-  selectedRefId?: string        // must be paired with selectedRefType
-  // Invariant: selectedRefType and selectedRefId must both be set or both absent
-}
-```
-
-#### `PATCH /v1/projects/:projectId/socrates/sessions/:sessionId/context`
-```typescript
-{
-  pageContext?: PageContext | null,
-  selectedRefType?: SelectedRefType | null,  // must be null if selectedRefId is null
-  selectedRefId?: string | null             // must be null if selectedRefType is null
-}
-```
-
-#### `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
-```typescript
-{
-  content: string   // min length 1
-}
-```
-Returns SSE events `message_created`, `delta`, `done`, and `error`.
-
-#### `GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions`
-No body.
-
----
-
-### Communications Routes
-
-#### `GET /v1/projects/:projectId/connectors`
-Query: `provider?`, `status?`. Manager/dev read; client role denied by communication read guard. Connector DTOs never include `credentialsRef`, OAuth tokens, webhook secrets, or vault internals.
-
-#### `GET /v1/projects/:projectId/connectors/readiness`
-No body. Returns provider readiness rows for `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, and `whatsapp_business` with non-secret `state`, `canConnect`, `canSync`, `reasons`, `missingConfig`, and `deferredFeatures`.
-
-#### `GET /v1/projects/:projectId/connectors/:connectorId` — no body
-
-#### `PATCH /v1/projects/:projectId/connectors/:connectorId`
-Manager-only. Body: `{ accountLabel?: string, config?: Record<string, unknown> }`. `config` is metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected with `connector_config_contains_secret` before persistence.
-
-#### `POST /v1/projects/:projectId/connectors/:provider/connect`
-Manager-only. Starts OAuth/provider connect where supported and creates signed, expiring, one-time OAuth state for OAuth providers.
-
-#### `POST /v1/projects/:projectId/connectors/:connectorId/sync`
-Manager-only. Body: `{ syncType?: "manual" | "webhook" | "backfill" | "incremental" }`.
-
-#### `POST /v1/projects/:projectId/connectors/:connectorId/revoke`
-Manager-only. Revokes the connector, invalidates vault credentials where available, and blocks future sync.
-
-#### `GET /v1/projects/:projectId/connectors/:connectorId/sync-runs`
-Query: `limit?`.
-
-#### `GET /v1/projects/:projectId/job-runs`
-Manager-only. Query: `status?`, `jobType?`, `limit?`. Returns sanitized job status metadata only; payload bodies and credential/debug material are not returned.
-
-#### `POST /v1/projects/:projectId/communications/import`
-```typescript
-{
-  provider?: "manual_import",
-  accountLabel?: string,
-  thread: {
-    providerThreadId: string,
-    subject?: string | null,
-    participants?: Array<{ label: string, externalRef?: string | null, email?: string | null }>,
-    startedAt?: string | null,
-    threadUrl?: string | null,
-    rawMetadata?: Record<string, unknown> | null
-  },
-  messages: Array<{
-    providerMessageId: string,
-    senderLabel: string,
-    senderExternalRef?: string | null,
-    senderEmail?: string | null,
-    sentAt: string,
-    bodyText: string,
-    bodyHtml?: string | null,
-    messageType: "user" | "system" | "bot" | "file_share" | "note" | "other",
-    providerPermalink?: string | null,
-    replyToProviderMessageId?: string | null,
-    rawMetadata?: Record<string, unknown> | null,
-    attachments?: Array<{
-      providerAttachmentId?: string | null,
-      filename?: string | null,
-      mimeType?: string | null,
-      fileSize?: number | null,
-      providerUrl?: string | null,
-      rawMetadata?: Record<string, unknown> | null
-    }>
-  }>
-}
-```
-Manager-only. Creates/reuses the `manual_import` connector, upserts threads/messages idempotently, creates revisions on body changes, stores attachment metadata, enqueues indexing/classification, and refreshes Dashboard pressure. It never marks imported messages as truth.
-
-#### `GET /v1/projects/:projectId/threads`
-```typescript
-// Query params
-{
-  cursor?: string,
-  limit?: number,          // default 25, max 100
-  provider?: CommunicationProvider
-  updatedSince?: string,
-  search?: string
-}
-```
-
-#### `GET /v1/projects/:projectId/threads/:threadId` — no body
-
-#### `GET /v1/projects/:projectId/messages/:messageId` — no body
-
-#### `GET /v1/projects/:projectId/communications/timeline`
-```typescript
-// Query params
-{
-  cursor?: string,
-  limit?: number,          // default 25, max 100
-  provider?: CommunicationProvider,
-  insightType?: MessageInsightType,
-  hasChangeProposal?: "true" | "false",
-  hasOpenDecision?: "true" | "false",
-  hasBlocker?: "true" | "false",
-  dateFrom?: string,
-  dateTo?: string,
-  search?: string
-}
-```
-Secondary evidence filters scan a bounded candidate window beyond the requested page size before paging to avoid hiding sparse matches behind unrelated recent threads.
-
-#### `GET /v1/projects/:projectId/message-insights`
-Query: `status?`, `insightType?`, `threadId?`, `messageId?`, `provider?`, `minConfidence?`, `hasProposal?`, `cursor?`, `limit?`.
-
-#### `GET /v1/projects/:projectId/message-insights/:insightId` — no body
-
-#### `POST /v1/projects/:projectId/message-insights/:insightId/ignore`
-Manager-only.
-
-#### `POST /v1/projects/:projectId/message-insights/:insightId/create-proposal`
-Manager-only. Creates a needs-review proposal only when backend truth policy has validated affected refs.
-
-#### `POST /v1/projects/:projectId/messages/:messageId/classify`
-Manager-only.
-
-#### `POST /v1/projects/:projectId/threads/:threadId/classify`
-Manager-only.
-
-#### `GET /v1/projects/:projectId/communication-review`
-Manager/dev read; client role denied.
-
-#### OAuth / Webhook (public routes)
-
-```
-GET /v1/oauth/slack/callback
-GET /v1/oauth/google/callback
-GET /v1/oauth/microsoft/callback
-POST /v1/webhooks/slack
-GET /v1/webhooks/outlook
-POST /v1/webhooks/outlook
-GET /v1/webhooks/teams
-POST /v1/webhooks/teams
-GET /v1/webhooks/whatsapp-business
-POST /v1/webhooks/whatsapp-business
-```
-
-OAuth callback and webhook routes do not require JWT auth.
-Webhooks use provider-specific signature verification.
-Webhook body size limit: 1MB (separate multipart instance).
-
----
-
-### Dashboard Routes
-
-#### `GET /v1/dashboard/general`
-No body. Manager-only. Returns `GeneralDashboardPayload`.
-
-#### `GET /v1/projects/:projectId/dashboard`
-No body. Returns `ProjectDashboardPayload`. Manager and assigned-dev project members can read it; explicit `forceRefresh=true` is manager-only.
-
-#### `POST /v1/projects/:projectId/dashboard/refresh`
-No body. Manager-only. Forces an inline project dashboard snapshot rebuild.
-
----
-
-## 6. Response Envelope
-
-All API responses use a standard envelope:
-
-```typescript
-// Success
-{
-  data: T,                 // payload type varies by route
-  meta: {
-    page?: number,
-    pageSize?: number,
-    total?: number,
-    cursor?: string,       // cursor-paginated routes
-    nextCursor?: string
-  } | null,
-  error: null
-}
-
-// Error
-{
-  data: null,
-  meta: null,
-  error: {
-    code: string,          // e.g. "validation_error", "not_found", "forbidden", "internal_error"
-    message: string,
-    details: unknown | null
-  }
-}
-```
-
-### Standard Error Codes
-
-| Code | HTTP Status | Source |
-|------|------------|--------|
-| `validation_error` | 400 | ZodError in request body/query |
-| `unauthorized` | 401 | Missing or invalid JWT |
-| `forbidden` | 403 | Insufficient role |
-| `not_found` | 404 | Resource not found |
-| `conflict` | 409 | Duplicate resource |
-| `internal_error` | 500 | Unhandled exception |
-
----
-
-## 7. Auth / JWT Schema
-
-### Access Token Payload (JwtUser)
-
-```typescript
-interface JwtUser {
-  userId: string;
-  orgId: string;
-  workspaceRoleDefault: "manager" | "dev" | "client";
-  globalRole: "admin" | "member";
-}
-```
-
-**Issuer**: Fastify JWT with `JWT_ACCESS_SECRET`
-**TTL**: `JWT_ACCESS_TTL` env var (default: `"15m"`)
-
-### Refresh Token
-
-- Raw token: UUID or random bytes (generated server-side)
-- Stored: SHA-256 hash in `RefreshToken.tokenHash`
-- TTL: `JWT_REFRESH_TTL` env var (default: `"7d"`)
-- One-time use: revoked after successful refresh
-
-### Auth Guards
-
-```typescript
-// Checks JWT validity, assigns request.authUser
-authGuard(handler)
-
-// Checks JWT validity and blocks workspaceRoleDefault === "client" for internal product routes
-internalAuthGuard(handler)
-
-// Checks workspaceRoleDefault === "manager"
-requireManager(request)
-
-// Checks workspaceRoleDefault in provided list
-requireWorkspaceRole(request, ["manager", "dev"])
-requireWorkspaceRole(request, ["manager", "dev", "client"])
-```
-
-**Important**: Internal product routes use `internalAuthGuard`; tokenized `/v1/client/:token/*` routes are the only client-facing projection surface. Some route helpers check `workspaceRoleDefault` from JWT, but project-scoped access and membership mutation authority are enforced by `ProjectMember.projectRole` through `ProjectService.ensureProjectAccess` and `ProjectService.ensureProjectManager`.
-
----
-
-## 8. AI Output Schemas
-
-### AnswerSchema (Socrates — Zod validated)
-
-```typescript
-const AnswerSchema = z.object({
-  answer_md: z.string(),              // Markdown-formatted answer
-  citations: z.array(citationSchema),
-  open_targets: z.array(openTargetRefSchema),
-  suggested_prompts: z.array(z.string()),
-  confidence: z.enum(["high", "medium", "low"]),
-  limitations: z.array(z.string())
-}).strict();
-```
-
-### CommunicationInsightOutput (AI classifier output)
-
-```typescript
-interface CommunicationInsightOutput {
-  insightType: InsightType;           // "info" | "clarification" | "decision" | "requirement_change" | "contradiction" | "blocker" | "action_needed" | "risk" | "approval"
-  confidence: number;                 // 0.0 – 1.0
-  summary: string;
-  shouldCreateProposal: boolean;      // advisory only; backend communication truth policy is authoritative
-  affectedRefs: {
-    documentSectionIds: string[];
-    brainNodeIds: string[];
-  };
-}
-```
-
-Classifier output may only nominate affected refs from the resolver candidate set. The backend drops invalid refs, degrades confidence, and blocks proposal creation when required document-section and brain-node refs are missing.
-
-### SourcePackage (ProductBrain pipeline stage 1)
-
-```typescript
-interface SourcePackage {
-  projectId: string;
-  documentVersionIds: string[];
-  sections: Array<{
-    sectionId: string;
-    title: string;
-    summary: string;
-    pageStart?: number;
-    pageEnd?: number;
-  }>;
-  keyTerms: string[];
-  stakeholders: string[];
-  rawWordCount: number;
-}
-```
-
-### ClarifiedBrief (ProductBrain pipeline stage 2)
-
-```typescript
-interface ClarifiedBrief {
-  projectId: string;
-  goalStatement: string;
-  successCriteria: string[];
-  constraints: string[];
-  assumptions: string[];
-  openQuestions: string[];
-  outOfScope: string[];
-  actors: string[];
-}
-```
-
-### BrainGraph (ProductBrain pipeline stage 3)
-
-```typescript
-interface BrainGraph {
-  projectId: string;
-  nodes: Array<{
-    nodeKey: string;
-    nodeType: BrainNodeType;
-    label: string;
-    summary: string;
-    payload?: Record<string, unknown>;
-    pageStart?: number;
-    pageEnd?: number;
-    linkedSectionIds?: string[];
-  }>;
-  edges: Array<{
-    sourceNodeKey: string;
-    targetNodeKey: string;
-    edgeType: BrainEdgeType;
-    label?: string;
-    weight?: number;
-  }>;
-}
-```
-
-### ProductBrain (ProductBrain pipeline stage 4 / final artifact)
-
-```typescript
-interface ProductBrain {
-  projectId: string;
-  versionNumber: number;
-  executiveSummary: string;
-  productGoal: string;
-  keyFeatures: string[];
-  technicalConstraints: string[];
-  openRisks: string[];
-  decisionLog: Array<{
-    topic: string;
-    decision: string;
-    rationale: string;
-  }>;
-  graphRef: string;               // artifactVersionId of the BrainGraph artifact
-  sourceSectionCount: number;
-  acceptedChangeCount: number;
-}
-```
-
----
-
-## 9. RAG / Retrieval Schemas
-
-### QueryIntent (enum)
-
-```typescript
-enum QueryIntent {
-  current_truth      = "current_truth",
-  original_source    = "original_source",
-  change_history     = "change_history",
-  decision_history   = "decision_history",
-  communication_lookup = "communication_lookup",
-  doc_local          = "doc_local",
-  brain_local        = "brain_local",
-  dashboard_status   = "dashboard_status",
-  comparison_or_diff = "comparison_or_diff",
-  explain_for_role   = "explain_for_role"
-}
-```
-
-### RetrievalDomains
-
-```typescript
-interface RetrievalDomains {
-  includeDocuments: boolean;
-  includeBrainNodes: boolean;
-  includeProductBrain: boolean;
-  includeChanges: boolean;
-  includeDecisions: boolean;
-  includeDashboard: boolean;
-  includeCommunications: boolean;
-}
-```
-
-### HybridRetrievalInput
-
-```typescript
-interface HybridRetrievalInput {
-  query: string;
-  projectId: string;
-  intent: QueryIntent;
-  domains: RetrievalDomains;
-  pageContext?: PageContext;
-  selectedRefType?: SelectedRefType;
-  selectedRefId?: string;
-  topK?: number;                        // default 20
-  includeCommunications?: boolean;
-}
-```
-
-### RetrievalCandidate
-
-```typescript
-interface RetrievalCandidate {
-  id: string;                           // evidence object id
-  sourceType:
-    | "product_brain"
-    | "brain_node"
-    | "document_chunk"
-    | "communication_message"
-    | "change_proposal"
-    | "decision_record"
-    | "dashboard_snapshot"
-    | "live_doc_section";
-  domain?: RetrievalDomain;
-  projectId: string;
-  rawText: string;
-  contextualText: string;
-  sourcePrecedence?: SourcePrecedence;
-  evidenceRole?:
-    | "accepted_truth"
-    | "source_evidence"
-    | "communication_evidence"
-    | "accepted_change"
-    | "accepted_decision"
-    | "dashboard_fact"
-    | "client_safe_projection";
-  vectorScore?: number;                 // cosine similarity
-  lexicalScore?: number;                // BM25 or similar
-  finalScore: number;                   // after reranking
-  artifactVersionId?: string;
-  brainNodeId?: string;
-  brainEdgeId?: string;
-  documentVersionId?: string;
-  documentSectionId?: string;
-  documentChunkId?: string;
-  messageId?: string;
-  threadId?: string;
-  changeProposalId?: string;
-  decisionRecordId?: string;
-  linkedSectionIds?: string[];
-  linkedMessageIds?: string[];
-  linkedChangeProposalIds?: string[];
-  decisionRecordIds?: string[];
-  pageNumber?: number;
-  anchorId?: string;
-  containerId?: string;
-  nodeKey?: string;
-  isSelectedSection?: boolean;
-  isNeighborSection?: boolean;
-  isSelectedNode?: boolean;
-  isGraphNeighbor?: boolean;
-  isLinkedEvidence?: boolean;
-  isClientSafe?: boolean;
-  isInternalOnly?: boolean;
-  openTarget?: OpenTarget;
-}
-```
-
-### ChunkResult
-
-```typescript
-interface ChunkResult {
-  chunkId: string;
-  text: string;
-  score: number;
-  sectionId?: string;
-  pageNumber?: number;
-  sourceType: "document" | "communication";
-}
-```
-
----
-
-## 10. Session and Context Schemas
-
-### SocratesSession state
-
-```typescript
-interface SessionContext {
-  sessionId: string;
-  projectId: string;
-  userId: string;
-  pageContext: PageContext | null;
-  selectedRefType: SelectedRefType | null;
-  selectedRefId: string | null;
-  messageHistory: Array<{
-    role: "user" | "assistant";
-    contentMd: string;
-  }>;
-}
-```
-
-### PageContext enum values
-
-```
-"dashboard_general" | "dashboard_project" | "brain_overview" | "brain_graph" | "doc_viewer" | "live_doc" | "client_view"
-```
-
-### SelectedRefType enum values
-
-```
-"document" | "document_section" | "live_doc_section" | "brain_node" | "change_proposal" | "decision_record" | "dashboard_scope"
-```
-
-### Context constraints
-
-- `selectedRefType` and `selectedRefId` must both be set or both be null/absent
-- On `PATCH /context`: if either is set to null, both must be null
-- Page context biases retrieval domain selection but does not restrict it completely
-- `document_section` refs and viewer anchors must resolve to the current `ready|partial` parsed document version
-- `brain_node` refs must belong to the latest accepted Brain Graph
-
----
-
-## 11. Citation and Open-Target Schemas
-
-### citationSchema (Zod)
-
-```typescript
-const citationSchema = z.object({
-  type: z.enum([
-    "live_doc_section",
-    "document_section",
-    "document_chunk",
-    "message",
-    "brain_node",
-    "product_brain",
-    "change_proposal",
-    "decision_record",
-    "dashboard_snapshot"
-  ]),
-  refId: z.string().min(1).max(200),
-  label: z.string(),
-  pageNumber: z.number().int().positive().optional(),
-  confidence: z.number().min(0).max(1).optional()
-}).strict();
-```
-
-### openTargetRefSchema (Zod — strict union)
-
-```typescript
-const openTargetRefSchema = z.union([
-  z.object({ targetType: z.literal("live_doc_section"), targetRef: z.object({ sectionKey: z.string().min(1).max(200) }).strict() }).strict(),
-  z.object({ targetType: z.literal("document_section"), targetRef: z.object({ documentId: z.string().uuid().optional(), documentVersionId: z.string().uuid().optional(), anchorId: z.string(), pageNumber: z.number().int().positive().optional() }).strict() }).strict(),
-  z.object({ targetType: z.literal("message"), targetRef: z.object({ messageId: z.string().uuid(), threadId: z.string().uuid().optional() }).strict() }).strict(),
-  z.object({ targetType: z.literal("thread"), targetRef: z.object({ threadId: z.string().uuid() }).strict() }).strict(),
-  z.object({ targetType: z.literal("brain_node"), targetRef: z.object({ nodeId: z.string().uuid(), artifactVersionId: z.string().uuid().optional() }).strict() }).strict(),
-  z.object({ targetType: z.literal("change_proposal"), targetRef: z.object({ proposalId: z.string().uuid() }).strict() }).strict(),
-  z.object({ targetType: z.literal("decision_record"), targetRef: z.object({ decisionId: z.string().uuid() }).strict() }).strict(),
-  z.object({ targetType: z.literal("dashboard_filter"), targetRef: z.object({ filter: z.string(), value: z.string().optional() }).strict() }).strict()
-]);
-```
-
-### Open-target navigation contract
-
-| targetType | Frontend action |
-|-----------|----------------|
-| `live_doc_section` | Open current accepted live doc section |
-| `document_section` | Navigate to viewer, scroll to `anchorId` |
-| `message` | Open message detail or thread and highlight message |
-| `thread` | Open communication thread |
-| `brain_node` | Open brain viewer, highlight node |
-| `change_proposal` | Open changes panel, expand proposal |
-| `decision_record` | Open decision detail surface |
-| `dashboard_filter` | Apply safe dashboard filter |
-
-### Role visibility of citations
-
-- `manager` and `dev`: may receive all validated citation types, including internal messages and dashboard snapshots.
-- `client`: internal messages, live-doc internals, product-brain internals, change proposals, decisions, and dashboard snapshots are stripped before prompt construction/validation.
-
----
-
-## 12. Provider-Normalized Communication Types
-
-### NormalizedCommunicationBatch
-
-```typescript
-interface NormalizedCommunicationBatch {
-  connectorId: string;
-  projectId: string;
-  provider: CommunicationProvider;
-  threads: NormalizedThread[];
-  fetchedAt: Date;
-}
-```
-
-### NormalizedThread
-
-```typescript
-interface NormalizedThread {
-  providerThreadId: string;
-  subject?: string;
-  threadType: ThreadType;
-  participantEmails?: string[];
-  firstMessageAt?: Date;
-  lastMessageAt?: Date;
-  messages: NormalizedMessage[];
-}
-```
-
-### NormalizedMessage
-
-```typescript
-interface NormalizedMessage {
-  providerMessageId?: string;
-  fromEmail?: string;
-  fromName?: string;
-  toEmails?: string[];
-  ccEmails?: string[];
-  subject?: string;
-  bodyText?: string;
-  bodyHtml?: string;
-  sentAt?: Date;
-  attachments?: NormalizedAttachment[];
-}
-```
-
-### NormalizedAttachment
-
-```typescript
-interface NormalizedAttachment {
-  filename: string;
-  mimeType: string;
-  sizeBytes?: number;
-  storageKey?: string;
-}
-```
-
----
-
-## 13. Job / Worker Payload Schemas
-
-### Job Names (16 total)
-
-| Job Name | Trigger | Idempotency Key Pattern |
-|----------|---------|------------------------|
-| `parse_document` | Document upload/reprocess | `parse:{documentVersionId}:{parseRevision}` |
-| `chunk_document` | After parse | `chunk:{documentVersionId}:{parseRevision}` |
-| `embed_document_chunks` | After chunking | `embed:{documentVersionId}:{parseRevision}` |
-| `generate_source_package` | After current `ready|partial` source docs | `source-package:{projectId}:{signature}` |
-| `generate_clarified_brief` | After source package | `brain:clarified-brief:{projectId}` |
-| `generate_brain_graph` | After clarified brief | `brain:graph:{projectId}` |
-| `generate_product_brain` | After brain graph | `brain:product:{projectId}` |
-| `generate_live_doc` | After accepted truth changes | `live-doc:{projectId}` |
-| `apply_accepted_change` | After proposal accepted | `change:apply:{proposalId}` |
-| `sync_communication_connector` | Manual/webhook/backfill sync | `communication:sync:{connectorId}:{syncType}` |
-| `ingest_communication_batch` | Deferred batch ingestion | `communication:ingest:{projectId}:{batchHash}` |
-| `index_communication_message` | After message ingestion | `communication:index-message:{messageId}:{bodyHash}` |
-| `classify_message_insight` | After indexing | `communication:classify-message:{messageId}:{bodyHash}` |
-| `classify_thread_insight` | After thread update | `communication:classify-thread:{threadId}:{threadStateHash}` |
-| `generate_change_proposal_from_insight` | Manager review/proposal creation | `communication:proposal:{insightId}` |
-| `precompute_socrates_suggestions` | Session/context/truth changes | `socrates:suggestions:{sessionId}:{contextHash}` |
-| `refresh_dashboard_snapshot` | Dashboard-affecting events | `dashboard:{scope}:{projectIdOrOrgId}:{reason}:{YYYY-MM-DDTHH:mm}` |
-| `sync_calendar_connection` | Feature 8 calendar sync | `project-ops:calendar-sync:{connectionId}` |
-
-`materialize_recurring_events` is not a job in the current runtime contract; recurrence materialization is synchronous Feature 8 service behavior.
-
-### Job Payload Types
-
-```typescript
-interface ParseDocumentPayload {
-  documentVersionId: string;
-  projectId: string;
-}
-
-interface ChunkDocumentPayload {
-  documentVersionId: string;
-  projectId: string;
-}
-
-interface GenerateSourcePackagePayload {
-  projectId: string;
-  documentVersionIds: string[];
-  triggeredBy?: string;
-}
-
-interface GenerateBrainPayload {
-  projectId: string;
-  artifactVersionId: string;
-}
-
-interface IndexCommunicationMessagesPayload {
-  connectorId: string;
-  projectId: string;
-  messageIds: string[];
-}
-
-interface ClassifyMessagePayload {
-  messageId: string;
-  projectId: string;
-  bodyHash: string;
-}
-
-interface ApplyAcceptedChangePayload {
-  proposalId: string;
-  projectId: string;
-  acceptedBy: string;
-}
-
-interface SyncConnectorPayload {
-  connectorId: string;
-  projectId: string;
-  syncRunId: string;
-  syncType: "manual" | "webhook" | "backfill" | "incremental";
-}
-
-interface ProcessWebhookEventPayload {
-  webhookEventId: string;
-  provider: string;
-}
-```
-
-### Job Execution Contract
-
-- All jobs are idempotent — re-enqueueing with the same key is a no-op
-- Jobs check `JobRun.status` on start; skip if already `"completed"`
-- Failed jobs set `status="failed"` with `errorMessage`; can be retried with new `JobRun` record
-- BullMQ queue prefix: `QUEUE_PREFIX` env var
-- Worker concurrency: `WORKER_CONCURRENCY` env var, default `5`
-- Default attempts/backoff: `JOB_DEFAULT_ATTEMPTS`, `JOB_DEFAULT_BACKOFF_MS`
-- `NODE_ENV=production` with `QUEUE_MODE=inline` is invalid and fails startup
-- `GET /v1/projects/:projectId/job-runs` returns sanitized job status only and excludes `payload_json`
-
----
-
-## 14. Dashboard Snapshot Schemas
-
-### GeneralDashboardPayload
-
-```typescript
-interface GeneralDashboardPayload {
-  org: {
-    id: string;
-    name: string;
-  };
-  projects: ProjectCard[];
-  team: TeamSummary;
-  generatedAt: string;   // ISO datetime
-}
-```
-
-### ProjectCard
-
-```typescript
-interface ProjectCard {
-  projectId: string;
-  name: string;
-  status: string;
-  brain: {
-    hasAcceptedBrain: boolean;
-    freshnessState: "current" | "stale" | "missing";
-    lastAcceptedAt?: string;
-    pendingChangesCount: number;
-  };
-  activity: {
-    messagesLast7Days: number;
-    acceptedChangesLast30Days: number;
-  };
-}
-```
-
-### ProjectDashboardPayload
-
-```typescript
-interface ProjectDashboardPayload {
-  projectId: string;
-  name: string;
-  team: TeamSummary;
-  brain: BrainSummary;
-  changes: ChangeSummary;
-  decisions: DecisionSummary;
-  communications: CommunicationSummary;
-  generatedAt: string;
-}
-```
-
-### TeamSummary
-
-```typescript
-interface TeamSummary {
-  totalMembers: number;
-  byRole: {
-    manager: number;
-    dev: number;
-    client: number;
-  };
-}
-```
-
-### BrainSummary
-
-```typescript
-interface BrainSummary {
-  hasAcceptedBrain: boolean;
-  versionNumber?: number;
-  acceptedAt?: string;
-  freshnessState: "current" | "stale" | "missing";
-  nodeCount?: number;
-  edgeCount?: number;
-  daysSinceAccepted?: number;
-}
-```
-
-**Freshness threshold**: `BRAIN_STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000` (14 days).
-State is `"stale"` if `daysSinceAccepted > 14`. `"missing"` if no accepted brain.
-
-### ChangeSummary
-
-```typescript
-interface ChangeSummary {
-  needsReviewCount: number;
-  acceptedRecentCount: number;   // accepted in last 30 days
-  rejectedRecentCount: number;
-  changePressure: "low" | "medium" | "high";
-}
-```
-
-**Pressure thresholds**: `low` = 0–2 pending, `medium` = 3–7, `high` = 8+.
-
-### DecisionSummary
-
-```typescript
-interface DecisionSummary {
-  openCount: number;
-  decidedCount: number;
-}
-```
-
-### CommunicationSummary
-
-```typescript
-interface CommunicationSummary {
-  connectorCount: number;
-  totalThreads: number;
-  totalMessages: number;
-  messagesLast7Days: number;
-  pendingInsightsCount: number;
-}
-```
-
-### Snapshot cache behavior
-
-- Snapshot is valid if `now - DashboardSnapshot.computedAt <= 5 minutes`
-- `forceRefresh: true` bypasses cache and generates a fresh snapshot; on project dashboard reads this is manager-only
-- Dashboard-affecting writes enqueue `refresh_dashboard_snapshot` jobs with a per-scope/target/reason/minute idempotency key
-- If rebuild fails and an older snapshot exists, the older snapshot is returned with fallback telemetry; if no older snapshot exists, the request fails with a controlled error
-- `refresh_dashboard_snapshot` payload validation requires `projectId` for project snapshots and forbids `projectId` for general snapshots
-
----
-
-## 15. Viewer Payload Schemas
-
-### ViewerPayload (returned by `GET /documents/:id/view`)
-
-```typescript
-interface ViewerPayload {
-  document: {
-    id: string;
-    title: string;
-    kind: string;
-    currentVersionId: string | null;
-  };
-  version: {
-    id: string;
-    sourceLabel: string | null;
-    status: DocumentVersionStatus;
-    parseRevision: number;
-    isCurrent: boolean;
-    processedAt?: string | null;
-  };
-  sections: SectionReadModel[];
-  selected: null | {
-    source: "anchor" | "section" | "chunk" | "citation";
-    documentId: string;
-    documentVersionId: string;
-    sectionId: string;
-    anchorId: string;
-    pageNumber: number | null;
-    chunkId: string | null;
-  };
-  highlight: HighlightReadModel | null;
-  viewerState: null | { documentId: string; documentVersionId: string; anchorId: string; pageNumber: number | null };
-  meta: { page: number; pageSize: number; totalCount: number; totalPages: number; hasMore: boolean };
-}
-```
-
-### SectionReadModel
-
-```typescript
-interface SectionReadModel {
-  sectionId: string;
-  anchorId: string;
-  citationLabel: string;
-  pageNumber: number | null;
-  headingPath: string[];
-  orderIndex: number;
-  text: string;
-  hasCurrentTruthOverlay: boolean;
-  currentTruthSummary: string[] | null;
-  changeMarkers: ViewerChangeMarker[];
-  linkedDecisionIds: string[];
-  linkedMessageRefs: MessageRef[];
-}
-```
-
-### ViewerChangeMarker
-
-```typescript
-interface ViewerChangeMarker {
-  changeProposalId: string | null;
-  proposalType: string;
-  status: "accepted";
-  acceptedAt: string | null;
-  acceptedBy: string | null;
-  title: string;
-  summary: string;
-  decisionRecordId: string | null;
-  linkedBrainNodeIds: string[];
-  linkedThreadIds: string[];
-  linkedMessageRefs: MessageRef[];
-}
-```
-
-### HighlightReadModel
-
-```typescript
-interface HighlightReadModel {
-  citationId: string;
-  citationType: "document_section" | "document_chunk";
-  refId: string;
-  sectionId: string;
-  anchorId: string;
-  pageNumber: number | null;
-  chunkId: string | null;
-  citationLabel: string;
-  openTarget: { targetType: "document_section"; targetRef: { documentId: string; documentVersionId: string; anchorId: string; pageNumber?: number | null } };
-}
-```
-
-### MessageRef
-
-```typescript
-interface MessageRef {
-  type: "message" | "thread";
-  id: string;
-  senderLabel?: string;
-  subject?: string | null;
-  sentAt?: string;
-  lastMessageAt?: string | null;
-  threadId?: string | null;
-}
-```
-
-**Client-safe stripping**: tokenized client document routes expose only shared documents and safe accepted-change summary text. They strip proposal ids, source message/thread ids, provider refs, acceptedBy/internal users, internal decisions, comments, and ops metadata.
-
----
-
-## 16. Audit Event Schemas
-
-### AuditEvent record
-
-```typescript
-interface AuditEventRecord {
-  id: string;
-  projectId?: string;
-  orgId?: string;
-  actorId?: string;
-  eventType: AuditEventType;
-  entityType?: string;
-  entityId?: string;
-  payload?: Record<string, unknown>;
-  occurredAt: Date;
-}
-```
-
-### Event type payloads
-
-```typescript
-// document_uploaded
-{ documentId: string, documentVersionId: string, title: string, mimeType: string }
-
-// document_processed
-{ documentVersionId: string, sectionCount: number, chunkCount: number }
-
-// document_failed
-{ documentVersionId: string, errorMessage: string }
-
-// brain_generated
-{ artifactVersionId: string, artifactType: ArtifactType, versionNumber: number }
-
-// brain_accepted
-{ artifactVersionId: string, versionNumber: number, supersededVersionId?: string }
-
-// change_proposed
-{ proposalId: string, title: string, sourceMessageCount: number }
-
-// change_accepted
-{ proposalId: string, acceptedBy: string, newBrainVersionId: string }
-
-// change_rejected
-{ proposalId: string, rejectedBy: string, reason: string }
-
-// message_ingested
-{ messageId: string, connectorId: string, threadId: string }
-
-// message_classified
-{ messageId: string, insightType: InsightType, confidence: number, shouldCreateProposal: boolean }
-
-// connector_created
-{ connectorId: string, provider: CommunicationProvider, syncMode: ConnectorSyncMode }
-
-// connector_synced
-{ connectorId: string, syncRunId: string, threadsFound: number, messagesFound: number }
-
-// session_created
-{ sessionId: string, pageContext?: PageContext }
-
-// answer_generated
-{ messageId: string, sessionId: string, citationCount: number, openTargetCount: number }
-```
-
----
-
-## 17. Credential Vault Schema
-
-OAuth tokens and connector credentials are stored encrypted, never in Prisma rows.
-
-### StoredEnvelope (AES-256-GCM encrypted)
-
-```typescript
-interface StoredEnvelope {
-  version: 1;
-  algorithm: "aes-256-gcm";
-  iv: string;           // base64, 12 bytes nonce
-  authTag: string;      // base64, 16 bytes GCM auth tag
-  ciphertext: string;   // base64 encrypted payload
-}
-```
-
-### Credential payload (decrypted content)
-
-```typescript
-interface StoredCredential {
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt?: number;    // Unix timestamp ms
-  scope?: string;
-  providerAccountId?: string;
-  providerEmail?: string;
-  raw?: Record<string, unknown>;  // provider-specific extras
-}
-```
-
-### Storage reference
-
-- `CommunicationConnector.credentialRef` — a lookup key (e.g. `"cred:{connectorId}"`) for the vault
-- Vault backed by configured `CONNECTOR_CREDENTIAL_VAULT_MODE`; current modes are `memory` for dev/test and `encrypted_file` for production.
-- Encryption key material is derived from `CONNECTOR_OAUTH_STATE_SECRET`.
-- Connector DTOs and readiness DTOs never return `credentialsRef`, raw tokens, webhook secrets, or vault internals.
-
----
-
-## 18. OAuth State Schema
-
-### OAuthState (database record)
-
-```typescript
-interface OAuthStateRecord {
-  id: string;
-  userId: string;
-  projectId: string;
-  provider: string;
-  stateToken: string;   // HMAC-SHA256 signed, URL-safe base64
-  expiresAt: Date;      // typically 10 minutes from creation
-  used: boolean;
-  createdAt: Date;
-}
-```
-
-### State token composition
-
-```
-stateToken = base64url(HMAC-SHA256(
-  key=OAUTH_STATE_SECRET,
-  data="{id}:{userId}:{projectId}:{provider}:{nonce}"
-))
-```
-
-### OAuth flow
-
-```
-1. POST /v1/projects/:projectId/connectors/:provider/connect checks provider readiness
-2. Backend creates signed one-time OAuth state for OAuth providers
-3. Provider redirects to `/v1/oauth/slack/callback`, `/v1/oauth/google/callback`, or `/v1/oauth/microsoft/callback`
-4. Callback verifies and consumes state
-5. Exchanges code → stores encrypted credential via CredentialVault
-6. Updates connector status to `connected` and enqueues initial backfill where applicable
-```
-
----
-
-## 19. Provider Adapter Interface Types
-
-All communication providers implement a common adapter interface.
-
-### ProviderAdapter
-
-```typescript
-interface ProviderAdapter {
-  provider: CommunicationProvider;
-  getAuthorizationUrl(params: {
-    connectorId: string;
-    stateToken: string;
-    redirectUri: string;
-  }): string;
-  handleCallback(params: {
-    code: string;
-    stateToken: string;
-    redirectUri: string;
-  }): Promise<ProviderCallbackResult>;
-  sync(params: {
-    connectorId: string;
-    credential: StoredCredential;
-    lastSyncAt?: Date;
-  }): Promise<ProviderSyncResult>;
-  verifyWebhook(params: {
-    headers: Record<string, string>;
-    body: Buffer;
-    credential?: StoredCredential;
-  }): Promise<ProviderWebhookVerificationResult>;
-}
-```
-
-### ProviderCallbackResult
-
-```typescript
-interface ProviderCallbackResult {
-  credential: StoredCredential;
-  providerAccountId: string;
-  providerEmail?: string;
-}
-```
-
-### ProviderSyncResult
-
-```typescript
-interface ProviderSyncResult {
-  batch: NormalizedCommunicationBatch;
-  syncedAt: Date;
-  hasMore: boolean;
-  nextCursor?: string;
-}
-```
-
-### ProviderWebhookVerificationResult
-
-```typescript
-interface ProviderWebhookVerificationResult {
-  valid: boolean;
-  eventType?: string;
-  providerEventId?: string;
-  affectedThreadIds?: string[];
-  affectedMessageIds?: string[];
-}
-```
-
-### Provider implementations
-
-| Provider | Auth method | Sync method | Webhook support |
-|----------|------------|-------------|-----------------|
-| `manual_import` | None | manual import only | N/A |
-| `outlook` | OAuth2 (Microsoft) | Graph API | Graph subscriptions |
-| `slack` | OAuth2 (Slack) | Web API | Event subscriptions |
-| `gmail` | OAuth2 (Google) | Gmail API polling/manual sync | Push/watch deferred |
-| `microsoft_teams` | OAuth2 (Microsoft) | Graph API | Change notifications |
-| `whatsapp_business` | Webhook verify token/signature | webhook-first inbound only | WhatsApp Business inbound |
-
----
-
-## 20. State Machines
-
-### DocumentVersion Status
-
-```
-processing → ready       (after chunking + embedding complete)
-processing → failed      (on any processing error)
-failed     → processing  (on reprocess trigger, manager-only)
-ready      → (terminal)  (immutable once ready)
-```
-
-### ArtifactVersion Status
-
-```
-draft      → accepted    (createAcceptedArtifact(); sets acceptedAt, supersedes prior)
-accepted   → superseded  (when a newer version is accepted; supersededById set)
-draft      → (discarded) (not tracked as a state; record may be GC'd)
-```
-
-**Invariant**: Only one artifact per `(projectId, artifactType)` can have `status="accepted"` at any time.
-
-### SpecChangeProposal Status
-
-```
-needs_review → accepted  (manager-only accept())
-needs_review → rejected  (manager-only reject())
-accepted     → (terminal)
-rejected     → (terminal)
-```
-
-**On accept**: enqueues `apply_accepted_change` → `applyAcceptedProposal()` → generates new brain version.
-
-### CommunicationConnector Status
-
-```
-pending_auth → connected  (after successful OAuth callback)
-connected    → syncing    (while a sync is running)
-syncing      → connected  (after successful sync)
-connected    → error      (after sync failure)
-error        → connected  (after successful re-auth/sync)
-connected    → revoked    (after revoke; evidence is preserved)
-```
-
-### CommunicationSyncRun Status
-
-```
-queued  → running       (worker begins)
-running → completed     (sync finished successfully)
-running → partial       (provider skipped/locked/degraded but visible)
-running → failed        (sync error; errorMessage set)
-```
-
----
-
-## 21. Env / Config Schema
-
-All env vars are validated at startup via `src/config/env.ts`. Application will not start if required vars are missing.
-
-### Required
-
-| Variable | Type | Description |
-|----------|------|-------------|
-| `DATABASE_URL` | string | PostgreSQL connection string with pgvector |
-| `JWT_ACCESS_SECRET` | string | JWT signing secret; 32+ chars and non-placeholder required in production |
-| `JWT_REFRESH_SECRET` | string | Refresh token signing secret; 32+ chars and non-placeholder required in production |
-| `OPENAI_API_KEY` | string | OpenAI API key for embeddings and LLM |
-| `S3_BUCKET` | string | S3 bucket for document storage |
-| `S3_REGION` | string | AWS region |
-| `S3_ACCESS_KEY_ID` | string | AWS access key |
-| `S3_SECRET_ACCESS_KEY` | string | AWS secret key |
-| `CONNECTOR_OAUTH_STATE_SECRET` | string | HMAC secret for connector OAuth state and encrypted connector credential vault key material |
-
-### Optional with defaults
-
-| Variable | Type | Default | Description |
-|----------|------|---------|-------------|
-| `PORT` | number | `3000` | HTTP server port |
-| `HOST` | string | `"0.0.0.0"` | Bind address |
-| `NODE_ENV` | string | `"development"` | Environment |
-| `LOG_LEVEL` | string | `"info"` | Pino log level |
-| `CORS_ALLOWED_ORIGINS` | string | `"http://localhost:3001"` | Comma-separated origins |
-| `JWT_ACCESS_TTL` | string | `"15m"` | Access token TTL (ms-style string) |
-| `JWT_REFRESH_TTL` | string | `"7d"` | Refresh token TTL |
-| `REDIS_URL` | string | `"redis://localhost:6379"` | Redis connection for BullMQ |
-| `QUEUE_MODE` | string | `"inline"` | `inline` for local/test or `bullmq` for production workers |
-| `QUEUE_PREFIX` | string | `"orchestra"` | BullMQ queue prefix |
-| `WORKER_CONCURRENCY` | number | `5` | Worker process concurrency |
-| `JOB_DEFAULT_ATTEMPTS` | number | `3` | Default BullMQ attempts |
-| `JOB_DEFAULT_BACKOFF_MS` | number | `1000` | Default exponential backoff delay |
-| `OPENAI_EMBEDDING_MODEL` | string | `"text-embedding-3-small"` | Embedding model |
-| `OPENAI_CHAT_MODEL` | string | `"gpt-4o"` | Chat/completion model |
-| `EMBEDDING_DIMENSIONS` | number | `1536` | Vector dimensions |
-| `S3_ENDPOINT` | string | undefined | S3-compatible endpoint (MinIO etc.) |
-| `S3_FORCE_PATH_STYLE` | boolean | `false` | Force S3 path-style URLs |
-| `METRICS_TOKEN` | string | undefined | If set, secures /metrics endpoint |
-| `CONNECTOR_CREDENTIAL_VAULT_MODE` | string | `"memory"` | `memory` for dev/test, `encrypted_file` for production |
-| `CONNECTOR_OAUTH_STATE_SECRET` | string | derived dev fallback | OAuth state signing and encrypted credential vault key source |
-| `BRAIN_STALE_DAYS` | number | `14` | Days before brain is considered stale |
-| `DASHBOARD_SNAPSHOT_TTL_MS` | number | `300000` | Snapshot TTL in milliseconds |
-| `MAX_UPLOAD_SIZE_MB` | number | `100` | Max file upload size |
-| `WEBHOOK_BODY_LIMIT_MB` | number | `1` | Max webhook payload size |
-| `SLACK_REDIRECT_URI` | string | undefined | Slack OAuth callback URL |
-| `GOOGLE_REDIRECT_URI` | string | undefined | Gmail OAuth callback URL |
-| `MICROSOFT_REDIRECT_URI` | string | undefined | Microsoft OAuth callback URL |
-| `MICROSOFT_TENANT_ID` | string | `"common"` | Microsoft tenant id |
-| `GOOGLE_CLIENT_ID` | string | undefined | Gmail OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | string | undefined | Gmail OAuth client secret |
-| `MICROSOFT_CLIENT_ID` | string | undefined | Outlook/Teams OAuth client ID |
-| `MICROSOFT_CLIENT_SECRET` | string | undefined | Outlook/Teams OAuth client secret |
-| `SLACK_CLIENT_ID` | string | undefined | Slack OAuth client ID |
-| `SLACK_CLIENT_SECRET` | string | undefined | Slack OAuth client secret |
-| `SLACK_SIGNING_SECRET` | string | undefined | Slack webhook signature verification |
-| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | string | undefined | WhatsApp challenge verification |
-| `WHATSAPP_APP_SECRET` | string | undefined | WhatsApp webhook signature verification |
-| `WHATSAPP_READINESS_MODE` | string | `"disabled"` | WhatsApp inbound readiness gate |
-| `CLIENT_SHARE_TOKEN_SECRET` | string | `"change_me_client_share_secret"` | HMAC key for client share token hashing; 32+ chars and non-placeholder required in production |
-
----
-
-## 22. Cross-Schema Invariants
-
-These rules span multiple schema layers and must hold at all times.
-
-### Immutability
-
-| What | Never mutate |
-|------|-------------|
-| `DocumentVersion.rawText` | Source document text is immutable after upload |
-| `DocumentVersion.storageKey` | S3 object is never overwritten |
-| `CommunicationMessage.bodyText` + `bodyHtml` | Original message body immutable; revisions tracked in `CommunicationMessageRevision` |
-| `MessageInsight` and `ThreadInsight` | Deduped by body/state hash; a new hash = new record, not mutation |
-
-### Provenance linking
-
-Every `SpecChangeProposal` must have:
-- At least 1 `SpecChangeLink` with `linkType="document_section"` and `relationship="affected"`
-- At least 1 `SpecChangeLink` with `linkType="brain_node"` and `relationship="affected"`
-- `sourceMessageCount > 0` (set from count of `linkType="message"` links)
-
-### Brain versioning
-
-- Only one `ArtifactVersion` with `artifactType="product_brain"` and `status="accepted"` per `projectId`
-- When a new brain is accepted, the old record's `supersededById` is set atomically
-- `SpecChangeProposal.acceptedBrainVersionId` is set after `applyAcceptedProposal()` completes
-
-### Vector dimensions
-
-- Both `DocumentChunk.embedding` and `CommunicationMessageChunk.embedding` are `vector(1536)`
-- Changing `EMBEDDING_DIMENSIONS` env var requires re-indexing all chunks; the schema column dimension is fixed at migration time
-
-### Cursor pagination
-
-Communications routes (threads, messages, timeline) use opaque string cursors:
-- Cursor encodes a `receivedAt` or `lastMessageAt` timestamp
-- `limit` max is 100 on all cursor-paginated routes
-- Response includes `nextCursor: string | null`
-
-### Offset pagination
-
-Document routes use `page` + `pageSize`:
-- `pageSize` max is 100
-- Response `meta` includes `{ page, pageSize, total }`
-
-### Role enforcement matrix
-
-| Resource | Manager | Dev | Client |
-|----------|---------|-----|--------|
-| Read project | ✓ | ✓ | ✓ |
-| Manage project members | ✓ | ✗ | ✗ |
-| Upload document | ✓ | ✓ | ✗ |
-| Reprocess document | ✓ | ✗ | ✗ |
-| View brain | ✓ | ✓ | ✓ |
-| Rebuild brain | ✓ | ✗ | ✗ |
-| View proposals | ✓ | ✓ | ✗ |
-| Create proposal | ✓ | ✗ | ✗ |
-| Accept/reject proposal | ✓ | ✗ | ✗ |
-| View dashboard (general) | ✓ | ✗ | ✗ |
-| View project dashboard | ✓ | ✓ | ✗ |
-| View comms threads/messages | ✓ | ✓ | ✗ |
-| Create connector | ✓ | ✗ | ✗ |
-| Manual import | ✓ | ✓ | ✗ |
-| Viewer message citations | ✓ | ✓ | ✗ |
-| Socrates comm citations | ✓ | ✓ | ✗ |
-| Manage client shares | ✓ | ✗ | ✗ |
-| Access via client token | — | — | token-only |
-
-**Note**: Internal route helpers may use `workspaceRoleDefault`, but project-scoped service methods use `ProjectMember.projectRole` for access. Client token routes use no JWT — access is gated solely on the bearer token in the URL path.
-
----
-
-## Feature 8 schema additions (migration 0013)
-
-### New enums
-
-```prisma
-enum EventRecurrenceFrequency { daily weekly monthly yearly }
-enum EventRecurrenceStatus { active paused ended }
-enum ProjectCalendarProvider { google_calendar outlook_calendar }
-enum CalendarConnectionStatus { pending_auth connected syncing error revoked }
-enum CalendarSyncType { manual backfill incremental }
-enum CalendarSyncStatus { queued running completed partial failed }
-enum CostEntryCategory { infrastructure software contractor tools cloud communication design misc }
-```
-
-### ProjectEvent extensions
-
-```prisma
-model ProjectEvent {
-  // ... existing fields ...
-  seriesId               String?  @map("series_id") @db.Uuid
-  isGeneratedOccurrence  Boolean  @default(false) @map("is_generated_occurrence")
-  externalCalendarRef    String?  @map("external_calendar_ref")
-  providerCalendarId     String?  @map("provider_calendar_id")
-  series                 ProjectEventSeries? @relation(fields: [seriesId], references: [id])
-  @@index([seriesId])
-}
-```
-
-### ProjectEventSeries
-
-```prisma
-model ProjectEventSeries {
-  id             String                   @id @default(uuid()) @db.Uuid
-  orgId          String                   @map("org_id") @db.Uuid
-  projectId      String                   @map("project_id") @db.Uuid
-  title          String
-  description    String?
-  eventType      ProjectEventType         @map("event_type")
-  timezone       String
-  isAllDay       Boolean                  @default(false) @map("is_all_day")
-  frequency      EventRecurrenceFrequency
-  interval       Int                      @default(1)
-  byWeekdayJson  Json?                    @map("by_weekday_json")
-  dayOfMonth     Int?                     @map("day_of_month")
-  startDate      DateTime                 @map("start_date") @db.Timestamptz(6)
-  endDate        DateTime?                @map("end_date") @db.Timestamptz(6)
-  maxOccurrences Int?                     @map("max_occurrences")
-  status         EventRecurrenceStatus    @default(active)
-  source         ProjectEventSource       @default(manual)
-  createdBy      String                   @map("created_by") @db.Uuid
-  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
-  org            Organization             @relation(...)
-  project        Project                  @relation(...)
-  occurrences    ProjectEvent[]
-  @@index([projectId, status])
-  @@index([orgId, startDate])
-  @@map("project_event_series")
-}
-```
-
-### ProjectCalendarConnection
-
-```prisma
-model ProjectCalendarConnection {
-  id               String                  @id @default(uuid()) @db.Uuid
-  orgId            String                  @map("org_id") @db.Uuid
-  projectId        String                  @map("project_id") @db.Uuid
-  provider         ProjectCalendarProvider
-  accountLabel     String                  @map("account_label")
-  status           CalendarConnectionStatus @default(pending_auth)
-  credentialsRef   String?                 @map("credentials_ref")  // vault reference only
-  configJson       Json?                   @map("config_json")      // OAuth nonce/metadata only; no raw tokens
-  providerCursorJson Json?                 @map("provider_cursor_json")  // incremental sync cursor
-  lastSyncedAt     DateTime?               @map("last_synced_at") @db.Timestamptz(6)
-  lastError        String?                 @map("last_error")
-  createdBy        String                  @map("created_by") @db.Uuid
-  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  syncRuns         ProjectCalendarSyncRun[]
-  @@index([projectId, provider])
-  @@index([projectId, status])
-  @@map("project_calendar_connections")
-}
-```
-
-### ProjectCalendarSyncRun
-
-```prisma
-model ProjectCalendarSyncRun {
-  id              String               @id @default(uuid()) @db.Uuid
-  connectionId    String               @map("connection_id") @db.Uuid
-  orgId           String               @map("org_id") @db.Uuid
-  projectId       String               @map("project_id") @db.Uuid
-  provider        ProjectCalendarProvider
-  syncType        CalendarSyncType     @map("sync_type")
-  status          CalendarSyncStatus   @default(queued)
-  cursorBeforeJson Json?               @map("cursor_before_json")
-  cursorAfterJson Json?                @map("cursor_after_json")
-  summaryJson     Json?                @map("summary_json")
-  errorMessage    String?              @map("error_message")
-  startedAt       DateTime?            @map("started_at") @db.Timestamptz(6)
-  finishedAt      DateTime?            @map("finished_at") @db.Timestamptz(6)
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  connection      ProjectCalendarConnection @relation(...)
-  @@index([connectionId, createdAt(sort: Desc)])
-  @@index([projectId, status])
-  @@map("project_calendar_sync_runs")
-}
-```
-
-### ProjectCostEntry
-
-```prisma
-model ProjectCostEntry {
-  id          String            @id @default(uuid()) @db.Uuid
-  orgId       String            @map("org_id") @db.Uuid
-  projectId   String            @map("project_id") @db.Uuid
-  category    CostEntryCategory
-  title       String
-  description String?
-  amount      Decimal           @db.Decimal(12, 2)
-  currency    String            @db.Char(3)
-  occurredAt  DateTime          @map("occurred_at") @db.Timestamptz(6)
-  source      String            @default("manual")
-  createdBy   String            @map("created_by") @db.Uuid
-  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  org         Organization      @relation(...)
-  project     Project           @relation(...)
-  CHECK constraint: amount >= 0
-  @@index([projectId, occurredAt(sort: Desc)])
-  @@index([projectId, category, occurredAt(sort: Desc)])
-  @@index([orgId, occurredAt(sort: Desc)])
-  @@map("project_cost_entries")
-}
-```
-
-### Feature 8 role matrix additions
-
-| Resource | Manager | Dev | Client |
-|----------|---------|-----|--------|
-| Recurring series CRUD | ✓ | Read | ✗ |
-| Calendar connections (initiate/revoke) | ✓ | Read | ✗ |
-| Calendar sync trigger | ✓ | ✗ | ✗ |
-| Cost entries CRUD | ✓ | Read | ✗ |
-| Financial breakdown | ✓ | ✓ | ✗ |
-| Renewals | ✓ | ✓ | ✗ |
-| Ops summary | ✓ | ✓ | ✗ |
-
----
-
-## Runtime env schema additions: Socrates budgets
-
-`src/config/env.ts` defines Socrates-specific budget controls in addition to generic retrieval config:
-
-| Env var | Default | Validation | Purpose |
-| --- | ---: | --- | --- |
-| `SOCRATES_MAX_CONTEXT_TOKENS` | `12000` | integer `1000..100000` | Estimated total prompt budget for Socrates answer generation. |
-| `SOCRATES_MAX_HISTORY_TURNS` | `8` | integer `0..50` | Recent conversation turns included in prompts. |
-| `SOCRATES_RETRIEVAL_TOP_K` | `32` | integer `1..100` | Broad retrieval candidate count before reranking. |
-| `SOCRATES_RERANK_TOP_K` | `8` | integer `1..25` | Final reranked candidates considered by evidence packing. |
-| `SOCRATES_MAX_CITATIONS` | `6` | integer `1..20` | Persisted citation cap after backend validation. |
-| `SOCRATES_MAX_OUTPUT_TOKENS` | `1800` | integer `256..8000` | Anthropic streaming answer output cap. |
-| `SOCRATES_MAX_OPEN_TARGETS` | `6` | integer `0..20` | Returned/persisted open-target cap after backend validation. |
-| `SOCRATES_MAX_SAME_SOURCE_CITATIONS` | `2` | integer `1..10` | Same citation-source cap before final persistence. |
-| `SOCRATES_MAX_DAILY_COST_PER_PROJECT` / `SOCRATES_MAX_DAILY_COST_PER_USER` | `0` | number >= 0 | Optional daily estimated-cost budget. `0` disables the budget. |
-| `SOCRATES_RERANK_PROVIDER` / `SOCRATES_RERANK_MODEL` / `SOCRATES_ENABLE_RERANKER` | `none` / `rerank-v3.5` / `auto` | enums/strings | Socrates-specific provider reranker controls; legacy `RERANK_*` is fallback compatibility only. |
-
-These variables do not change Prisma schema or route DTOs.
-
----
-
-*End of schema.md — extracted from code, not docs.*
-# Part 5 AI Ops Schema Notes
-
-No Prisma migration is added for Part 5. Redacted AI telemetry is persisted through the existing `AuditEvent` path using event types `socrates_ai_telemetry` and `message_intelligence_ai_telemetry`; message/thread insight rows also store compact `modelJson.aiOps` summaries for eval/report inspection.
-
-Production config validation rejects placeholder Socrates model names and zero model/embedding prices. Redis-backed limit counters are used in production when `REDIS_URL` is available; the in-memory limiter is restricted to test/local single-process use.
+
+## 4. Database Table And Column Mapping
+
+| Prisma model | DB table | Mapped field count | Relation field count |
+| --- | --- | --- | --- |
+| Organization | organizations | 2 | 15 |
+| User | users | 9 | 24 |
+| RefreshToken | refresh_tokens | 6 | 2 |
+| Project | projects | 5 | 40 |
+| ProjectMember | project_members | 9 | 2 |
+| Document | documents | 5 | 3 |
+| DocumentVersion | document_versions | 13 | 5 |
+| DocumentSection | document_sections | 16 | 4 |
+| DocumentChunk | document_chunks | 11 | 3 |
+| ArtifactVersion | artifact_versions | 10 | 10 |
+| BrainNode | brain_nodes | 6 | 5 |
+| BrainEdge | brain_edges | 7 | 4 |
+| BrainSectionLink | brain_section_links | 5 | 4 |
+| SpecChangeProposal | spec_change_proposals | 13 | 9 |
+| SpecChangeLink | spec_change_links | 5 | 2 |
+| DecisionRecord | decision_records | 6 | 5 |
+| CommunicationThread | communication_threads | 11 | 6 |
+| CommunicationMessage | communication_messages | 18 | 9 |
+| CommunicationMessageRevision | communication_message_revisions | 10 | 3 |
+| CommunicationAttachment | communication_attachments | 12 | 3 |
+| CommunicationMessageChunk | communication_message_chunks | 10 | 4 |
+| CommunicationConnector | communication_connectors | 10 | 11 |
+| CommunicationSyncRun | communication_sync_runs | 10 | 2 |
+| OAuthState | oauth_states | 8 | 3 |
+| ProviderWebhookEvent | provider_webhook_events | 8 | 2 |
+| MessageInsight | message_insights | 21 | 6 |
+| ThreadInsight | thread_insights | 21 | 5 |
+| AuditEvent | audit_events | 8 | 3 |
+| SocratesSession | socrates_sessions | 8 | 4 |
+| SocratesMessage | socrates_messages | 4 | 3 |
+| SocratesCitation | socrates_citations | 7 | 1 |
+| SocratesOpenTarget | socrates_open_targets | 5 | 1 |
+| SocratesSuggestion | socrates_suggestions | 5 | 1 |
+| DashboardSnapshot | dashboard_snapshots | 4 | 2 |
+| ProjectEvent | project_events | 15 | 4 |
+| ProjectEventSeries | project_event_series | 12 | 4 |
+| ProjectCalendarConnection | project_calendar_connections | 11 | 4 |
+| ProjectCalendarSyncRun | project_calendar_sync_runs | 11 | 3 |
+| ProjectCostEntry | project_cost_entries | 6 | 3 |
+| ProjectDeadline | project_deadlines | 9 | 3 |
+| ProjectFinancialSummary | project_financial_summaries | 7 | 3 |
+| ProjectSubscription | project_subscriptions | 8 | 3 |
+| LiveDocSectionDraft | live_doc_section_drafts | 10 | 6 |
+| LiveDocComment | live_doc_comments | 9 | 3 |
+| LiveDocSectionRevision | live_doc_section_revisions | 12 | 5 |
+| JobRun | job_runs | 9 | 0 |
+| ProjectClientShare | project_client_shares | 12 | 3 |
+
+
+## 5. Database Indexes, Uniques, FKs, Cascade Behavior
+
+Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@@id` lines. Relation fields with `@relation(... onDelete: ...)` define cascade or set-null behavior where present.
+
+| Model | Constraint or mapping |
+| --- | --- |
+| Organization | @@map("organizations") |
+| User | @@unique([orgId, email]) |
+| User | @@map("users") |
+| RefreshToken | @@map("refresh_tokens") |
+| Project | @@unique([orgId, slug]) |
+| Project | @@map("projects") |
+| ProjectMember | @@unique([projectId, userId]) |
+| ProjectMember | @@map("project_members") |
+| Document | @@map("documents") |
+| DocumentVersion | @@unique([documentId, checksumSha256]) |
+| DocumentVersion | @@index([documentId, createdAt(sort: Desc)]) |
+| DocumentVersion | @@index([projectId, status, processedAt(sort: Desc)]) |
+| DocumentVersion | @@map("document_versions") |
+| DocumentSection | @@unique([documentVersionId, parseRevision, anchorId]) |
+| DocumentSection | @@unique([documentVersionId, parseRevision, sectionKey]) |
+| DocumentSection | @@index([projectId, anchorId]) |
+| DocumentSection | @@index([documentVersionId, parseRevision, orderIndex]) |
+| DocumentSection | @@index([projectId, pageNumber, orderIndex]) |
+| DocumentSection | @@map("document_sections") |
+| DocumentChunk | @@unique([documentVersionId, parseRevision, chunkIndex]) |
+| DocumentChunk | @@index([projectId, sectionId]) |
+| DocumentChunk | @@index([documentVersionId, parseRevision, sectionId]) |
+| DocumentChunk | @@map("document_chunks") |
+| ArtifactVersion | @@unique([projectId, artifactType, versionNumber]) |
+| ArtifactVersion | @@map("artifact_versions") |
+| BrainNode | @@unique([artifactVersionId, nodeKey]) |
+| BrainNode | @@map("brain_nodes") |
+| BrainEdge | @@unique([artifactVersionId, fromNodeId, toNodeId, edgeType]) |
+| BrainEdge | @@map("brain_edges") |
+| BrainSectionLink | @@unique([artifactVersionId, brainNodeId, documentSectionId, relationship]) |
+| BrainSectionLink | @@map("brain_section_links") |
+| SpecChangeProposal | @@map("spec_change_proposals") |
+| SpecChangeLink | @@unique([specChangeProposalId, linkType, linkRefId, relationship]) |
+| SpecChangeLink | @@index([projectId, linkType, linkRefId]) |
+| SpecChangeLink | @@map("spec_change_links") |
+| DecisionRecord | @@map("decision_records") |
+| CommunicationThread | @@unique([connectorId, providerThreadId]) |
+| CommunicationThread | @@index([projectId, provider, lastMessageAt(sort: Desc)]) |
+| CommunicationThread | @@index([connectorId, lastMessageAt(sort: Desc)]) |
+| CommunicationThread | @@map("communication_threads") |
+| CommunicationMessage | @@unique([connectorId, providerMessageId]) |
+| CommunicationMessage | @@index([projectId, provider, sentAt(sort: Desc)]) |
+| CommunicationMessage | @@index([threadId, sentAt(sort: Desc)]) |
+| CommunicationMessage | @@map("communication_messages") |
+| CommunicationMessageRevision | @@unique([messageId, revisionIndex]) |
+| CommunicationMessageRevision | @@index([projectId, provider, createdAt(sort: Desc)]) |
+| CommunicationMessageRevision | @@index([messageId, createdAt(sort: Desc)]) |
+| CommunicationMessageRevision | @@map("communication_message_revisions") |
+| CommunicationAttachment | @@unique([messageId, providerAttachmentId]) |
+| CommunicationAttachment | @@index([projectId, provider, createdAt(sort: Desc)]) |
+| CommunicationAttachment | @@index([messageId]) |
+| CommunicationAttachment | @@map("communication_attachments") |
+| CommunicationMessageChunk | @@unique([messageId, chunkIndex]) |
+| CommunicationMessageChunk | @@index([projectId, provider, threadId]) |
+| CommunicationMessageChunk | @@index([messageId]) |
+| CommunicationMessageChunk | @@map("communication_message_chunks") |
+| CommunicationConnector | @@unique([projectId, provider]) |
+| CommunicationConnector | @@index([projectId, status]) |
+| CommunicationConnector | @@map("communication_connectors") |
+| CommunicationSyncRun | @@index([connectorId, createdAt(sort: Desc)]) |
+| CommunicationSyncRun | @@index([projectId, status]) |
+| CommunicationSyncRun | @@map("communication_sync_runs") |
+| OAuthState | @@index([projectId, provider]) |
+| OAuthState | @@index([expiresAt]) |
+| OAuthState | @@map("oauth_states") |
+| ProviderWebhookEvent | @@unique([provider, providerEventId]) |
+| ProviderWebhookEvent | @@index([provider, receivedAt(sort: Desc)]) |
+| ProviderWebhookEvent | @@index([projectId, status]) |
+| ProviderWebhookEvent | @@map("provider_webhook_events") |
+| MessageInsight | @@unique([messageId, bodyHash]) |
+| MessageInsight | @@index([projectId, insightType, status]) |
+| MessageInsight | @@index([projectId, status, createdAt(sort: Desc)]) |
+| MessageInsight | @@index([threadId, createdAt(sort: Desc)]) |
+| MessageInsight | @@map("message_insights") |
+| ThreadInsight | @@unique([threadId, threadStateHash]) |
+| ThreadInsight | @@index([projectId, insightType, status]) |
+| ThreadInsight | @@index([projectId, status, createdAt(sort: Desc)]) |
+| ThreadInsight | @@index([threadId, createdAt(sort: Desc)]) |
+| ThreadInsight | @@map("thread_insights") |
+| AuditEvent | @@map("audit_events") |
+| SocratesSession | @@index([projectId, pageContext]) |
+| SocratesSession | @@map("socrates_sessions") |
+| SocratesMessage | @@index([sessionId]) |
+| SocratesMessage | @@index([sessionId, createdAt(sort: Desc)]) |
+| SocratesMessage | @@map("socrates_messages") |
+| SocratesCitation | @@index([assistantMessageId]) |
+| SocratesCitation | @@index([projectId, citationType, refId]) |
+| SocratesCitation | @@map("socrates_citations") |
+| SocratesOpenTarget | @@index([assistantMessageId]) |
+| SocratesOpenTarget | @@map("socrates_open_targets") |
+| SocratesSuggestion | @@index([sessionId, pageContext]) |
+| SocratesSuggestion | @@index([sessionId, pageContext, expiresAt(sort: Desc)]) |
+| SocratesSuggestion | @@map("socrates_suggestions") |
+| DashboardSnapshot | @@index([orgId, scope, computedAt(sort: Desc)]) |
+| DashboardSnapshot | @@index([projectId, scope, computedAt(sort: Desc)]) |
+| DashboardSnapshot | @@map("dashboard_snapshots") |
+| ProjectEvent | @@index([projectId, startsAt(sort: Asc)]) |
+| ProjectEvent | @@index([orgId, startsAt(sort: Asc)]) |
+| ProjectEvent | @@index([projectId, eventType, startsAt(sort: Asc)]) |
+| ProjectEvent | @@index([seriesId]) |
+| ProjectEvent | @@map("project_events") |
+| ProjectEventSeries | @@index([projectId, status]) |
+| ProjectEventSeries | @@index([projectId, startDate(sort: Asc)]) |
+| ProjectEventSeries | @@index([orgId, startDate(sort: Asc)]) |
+| ProjectEventSeries | @@map("project_event_series") |
+| ProjectCalendarConnection | @@index([projectId, provider]) |
+| ProjectCalendarConnection | @@index([projectId, status]) |
+| ProjectCalendarConnection | @@map("project_calendar_connections") |
+| ProjectCalendarSyncRun | @@index([connectionId, createdAt(sort: Desc)]) |
+| ProjectCalendarSyncRun | @@index([projectId, status]) |
+| ProjectCalendarSyncRun | @@map("project_calendar_sync_runs") |
+| ProjectCostEntry | @@index([projectId, occurredAt(sort: Desc)]) |
+| ProjectCostEntry | @@index([projectId, category, occurredAt(sort: Desc)]) |
+| ProjectCostEntry | @@index([orgId, occurredAt(sort: Desc)]) |
+| ProjectCostEntry | @@map("project_cost_entries") |
+| ProjectDeadline | @@index([projectId, dueAt(sort: Asc)]) |
+| ProjectDeadline | @@index([orgId, dueAt(sort: Asc)]) |
+| ProjectDeadline | @@index([projectId, status, dueAt(sort: Asc)]) |
+| ProjectDeadline | @@map("project_deadlines") |
+| ProjectFinancialSummary | @@index([orgId, projectId]) |
+| ProjectFinancialSummary | @@map("project_financial_summaries") |
+| ProjectSubscription | @@index([projectId, status]) |
+| ProjectSubscription | @@index([projectId, billingType]) |
+| ProjectSubscription | @@index([projectId, name]) |
+| ProjectSubscription | @@map("project_subscriptions") |
+| LiveDocSectionDraft | @@unique([projectId, sectionKey]) |
+| LiveDocSectionDraft | @@index([projectId, status, updatedAt(sort: Desc)]) |
+| LiveDocSectionDraft | @@index([artifactVersionId, sectionKey]) |
+| LiveDocSectionDraft | @@map("live_doc_section_drafts") |
+| LiveDocComment | @@index([projectId, sectionKey, createdAt(sort: Desc)]) |
+| LiveDocComment | @@index([draftId, createdAt(sort: Desc)]) |
+| LiveDocComment | @@map("live_doc_comments") |
+| LiveDocSectionRevision | @@index([projectId, sectionKey, createdAt(sort: Desc)]) |
+| LiveDocSectionRevision | @@index([proposalId, createdAt(sort: Desc)]) |
+| LiveDocSectionRevision | @@index([draftId, createdAt(sort: Desc)]) |
+| LiveDocSectionRevision | @@map("live_doc_section_revisions") |
+| JobRun | @@map("job_runs") |
+| ProjectClientShare | @@index([projectId, status]) |
+| ProjectClientShare | @@index([orgId, status]) |
+| ProjectClientShare | @@index([expiresAt]) |
+| ProjectClientShare | @@map("project_client_shares") |
+
+
+## 6. Migration History
+
+| Migration | SQL file | Bytes |
+| --- | --- | --- |
+| 0001_init | prisma/migrations/0001_init/migration.sql | 25594 |
+| 0002_socrates_and_dashboard | prisma/migrations/0002_socrates_and_dashboard/migration.sql | 4618 |
+| 0003_socrates_perf_indexes | prisma/migrations/0003_socrates_perf_indexes/migration.sql | 500 |
+| 0004_socrates_hardening | prisma/migrations/0004_socrates_hardening/migration.sql | 865 |
+| 0005_communication_embeddings | prisma/migrations/0005_communication_embeddings/migration.sql | 1596 |
+| 0006_live_doc_viewer_read_model_indexes | prisma/migrations/0006_live_doc_viewer_read_model_indexes/migration.sql | 1602 |
+| 0007_dashboard_snapshot_project_index | prisma/migrations/0007_dashboard_snapshot_project_index/migration.sql | 138 |
+| 0008_communication_layer_c1 | prisma/migrations/0008_communication_layer_c1/migration.sql | 15662 |
+| 0009_communication_layer_c2 | prisma/migrations/0009_communication_layer_c2/migration.sql | 6018 |
+| 0010_client_portal | prisma/migrations/0010_client_portal/migration.sql | 1840 |
+| 0011_live_doc_surface | prisma/migrations/0011_live_doc_surface/migration.sql | 6244 |
+| 0012_feature7_project_ops | prisma/migrations/0012_feature7_project_ops/migration.sql | 6296 |
+| 0013_feature8_project_ops_automation | prisma/migrations/0013_feature8_project_ops_automation/migration.sql | 9282 |
+| 0014_part3_socrates_answer_payload | prisma/migrations/0014_part3_socrates_answer_payload/migration.sql | 72 |
+
+
+## 7. API Request/Response Schemas
+
+API request validation is defined by exported Zod schemas in module `schemas.ts` files and inline route schemas. Response DTOs are often shaped in service methods; those are listed as service-shaped DTO sources and are inferred from code rather than generated Zod response schemas.
+
+### Route inventory
+
+| File | Method | Path | Auth/role detection |
+| --- | --- | --- | --- |
+| src/app/build-app.ts | GET | /health | public or route-local validation |
+| src/app/build-app.ts | GET | /metrics | public or route-local validation |
+| src/modules/auth/routes.ts | POST | /login | public or route-local validation |
+| src/modules/auth/routes.ts | POST | /logout | public or route-local validation |
+| src/modules/auth/routes.ts | GET | /me | public or route-local validation |
+| src/modules/auth/routes.ts | POST | /refresh | public or route-local validation |
+| src/modules/auth/routes.ts | POST | /signup | public or route-local validation |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/current | public or route-local validation |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/graph/current | public or route-local validation |
+| src/modules/brain/routes.ts | POST | /projects/:projectId/brain/rebuild | public or route-local validationrequireManager |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/versions | public or route-local validation |
+| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals | public or route-local validationrequireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals | public or route-local validationrequireManager |
+| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals/:proposalId | public or route-local validationrequireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/accept | public or route-local validationrequireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/reject | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/bootstrap | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/brain | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/brain/graph | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/anchors/:anchorId | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/anchors/:anchorId/provenance | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/search | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/view | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /client/:token/project-summary | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares/:shareId | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | PATCH | /projects/:projectId/client-shares/:shareId | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/revoke | tokenized client share |
+| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/rotate-token | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /oauth/google/callback | OAuth callback/state verification |
+| src/modules/communications/communications.routes.ts | GET | /oauth/microsoft/callback | OAuth callback/state verification |
+| src/modules/communications/communications.routes.ts | GET | /oauth/slack/callback | OAuth callback/state verification |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communication-review | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/communications/import | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communications/timeline | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | PATCH | /projects/:projectId/connectors/:connectorId | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/revoke | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/sync | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId/sync-runs | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:provider/connect | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/readiness | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/job-runs | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights/:insightId | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/create-proposal | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/ignore | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/messages/:messageId | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/messages/:messageId/classify | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads/:threadId | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /webhooks/outlook | provider webhook verification |
+| src/modules/communications/communications.routes.ts | POST | /webhooks/slack | provider webhook verification |
+| src/modules/communications/communications.routes.ts | POST | /webhooks/teams | provider webhook verification |
+| src/modules/communications/communications.routes.ts | GET | /webhooks/whatsapp-business | provider webhook verification |
+| src/modules/communications/communications.routes.ts | POST | /webhooks/whatsapp-business | provider webhook verification |
+| src/modules/dashboard/routes.ts | GET | /dashboard/general | public or route-local validationrequireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard | public or route-local validationrequireManager |
+| src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/refresh | public or route-local validationrequireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/team-summary | public or route-local validationrequireManager |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents | public or route-local validation |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId | public or route-local validation |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId | public or route-local validation |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId/provenance | public or route-local validationrequireManager |
+| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/:documentId/reprocess | public or route-local validationrequireManager |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/search | public or route-local validation |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/view | public or route-local validation |
+| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | public or route-local validationrequireManager |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/comments | public or route-local validation |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | public or route-local validation |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/current | public or route-local validation |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/diagrams/generate | public or route-local validation |
+| src/modules/live-doc/routes.ts | PATCH | /projects/:projectId/live-doc/sections/:sectionKey | public or route-local validation |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/history | public or route-local validation |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/provenance | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /calendar | public or route-local validationrequireManager |
+| src/modules/project-ops/routes.ts | GET | /oauth/google-calendar/callback | OAuth callback/state verification |
+| src/modules/project-ops/routes.ts | GET | /oauth/outlook-calendar/callback | OAuth callback/state verification |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections/:connectionId | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/revoke | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/sync | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections/:connectionId/sync-runs | OAuth callback/state verification |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:provider/connect | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/cost-entries | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/deadlines | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials | public or route-local validation |
+| src/modules/project-ops/routes.ts | PUT | /projects/:projectId/financials | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials/breakdown | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meeting-series | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meetings | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings/:meetingId | public or route-local validation |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meetings/:meetingId | public or route-local validation |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meetings/:meetingId | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/ops-summary | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/subscriptions | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | public or route-local validation |
+| src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
+| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validation |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validation |
+| src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validation |
+| src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | public or route-local validation |
+| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions | public or route-local validation |
+| src/modules/socrates/routes.ts | PATCH | /projects/:projectId/socrates/sessions/:sessionId/context | public or route-local validation |
+| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/messages | public or route-local validation |
+| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions/:sessionId/messages/stream | public or route-local validation |
+| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/suggestions | public or route-local validation |
+
+### Exported Zod schemas
+
+| File | Schema |
+| --- | --- |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiModelTierSchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiModelTaskSchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | degradationReasonSchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiCostEstimateSchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiCacheTelemetrySchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiLatencyBreakdownSchema |
+| src/lib/ai-ops/ai-ops-schemas.ts | aiLimitCodeSchema |
+| src/modules/brain/schemas.ts | evidenceRefSchema |
+| src/modules/brain/schemas.ts | sourcePackageSchema |
+| src/modules/brain/schemas.ts | clarifiedBriefSchema |
+| src/modules/brain/schemas.ts | brainGraphNodeSchema |
+| src/modules/brain/schemas.ts | brainGraphEdgeSchema |
+| src/modules/brain/schemas.ts | brainGraphSchema |
+| src/modules/brain/schemas.ts | productBrainSchema |
+| src/modules/changes/schemas.ts | proposalParamsSchema |
+| src/modules/changes/schemas.ts | createProposalSchema |
+| src/modules/client-view/client-view.schemas.ts | clientShareConfigSchema |
+| src/modules/client-view/client-view.schemas.ts | createClientShareBodySchema |
+| src/modules/client-view/client-view.schemas.ts | updateClientShareBodySchema |
+| src/modules/client-view/client-view.schemas.ts | managerShareParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | managerShareIdParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientTokenParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientDocumentParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientAnchorParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientDocumentSearchQuerySchema |
+| src/modules/client-view/client-view.schemas.ts | clientSessionParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientCreateSessionBodySchema |
+| src/modules/client-view/client-view.schemas.ts | clientStreamBodySchema |
+| src/modules/communications/insight-classifier.prompt.ts | insightRefSchema |
+| src/modules/communications/insight-classifier.prompt.ts | communicationInsightOutputSchema |
+| src/modules/communications/schemas.ts | communicationProviderSchema |
+| src/modules/communications/schemas.ts | connectorStatusSchema |
+| src/modules/communications/schemas.ts | syncTypeSchema |
+| src/modules/communications/schemas.ts | syncStatusSchema |
+| src/modules/communications/schemas.ts | jobRunStatusSchema |
+| src/modules/communications/schemas.ts | communicationMessageTypeSchema |
+| src/modules/communications/schemas.ts | messageInsightTypeSchema |
+| src/modules/communications/schemas.ts | messageInsightStatusSchema |
+| src/modules/communications/schemas.ts | projectParamsSchema |
+| src/modules/communications/schemas.ts | connectorParamsSchema |
+| src/modules/communications/schemas.ts | providerConnectParamsSchema |
+| src/modules/communications/schemas.ts | oauthCallbackQuerySchema |
+| src/modules/communications/schemas.ts | webhookChallengeQuerySchema |
+| src/modules/communications/schemas.ts | threadParamsSchema |
+| src/modules/communications/schemas.ts | messageParamsSchema |
+| src/modules/communications/schemas.ts | messageInsightParamsSchema |
+| src/modules/communications/schemas.ts | connectorPatchBodySchema |
+| src/modules/communications/schemas.ts | connectorListQuerySchema |
+| src/modules/communications/schemas.ts | syncQuerySchema |
+| src/modules/communications/schemas.ts | jobRunQuerySchema |
+| src/modules/communications/schemas.ts | connectorSyncBodySchema |
+| src/modules/communications/schemas.ts | participantSchema |
+| src/modules/communications/schemas.ts | attachmentSchema |
+| src/modules/communications/schemas.ts | manualImportThreadSchema |
+| src/modules/communications/schemas.ts | manualImportMessageSchema |
+| src/modules/communications/schemas.ts | manualImportBodySchema |
+| src/modules/communications/schemas.ts | timelineQuerySchema |
+| src/modules/communications/schemas.ts | threadListQuerySchema |
+| src/modules/communications/schemas.ts | messageInsightListQuerySchema |
+| src/modules/dashboard/schemas.ts | projectParamsSchema |
+| src/modules/dashboard/schemas.ts | generalDashboardQuerySchema |
+| src/modules/dashboard/schemas.ts | projectDashboardQuerySchema |
+| src/modules/documents/schemas.ts | pastedTextUploadSchema |
+| src/modules/documents/schemas.ts | multipartUploadMetadataSchema |
+| src/modules/documents/schemas.ts | documentParamsSchema |
+| src/modules/documents/schemas.ts | anchorParamsSchema |
+| src/modules/documents/schemas.ts | paginationQuerySchema |
+| src/modules/documents/schemas.ts | viewerQuerySchema |
+| src/modules/documents/schemas.ts | anchorQuerySchema |
+| src/modules/documents/schemas.ts | documentSearchQuerySchema |
+| src/modules/live-doc/schemas.ts | projectParamsSchema |
+| src/modules/live-doc/schemas.ts | sectionParamsSchema |
+| src/modules/live-doc/schemas.ts | liveDocCurrentQuerySchema |
+| src/modules/live-doc/schemas.ts | patchSectionBodySchema |
+| src/modules/live-doc/schemas.ts | listCommentsQuerySchema |
+| src/modules/live-doc/schemas.ts | createCommentBodySchema |
+| src/modules/live-doc/schemas.ts | generateDiagramBodySchema |
+| src/modules/live-doc/schemas.ts | liveDocSourceRefSchema |
+| src/modules/live-doc/schemas.ts | liveDocSectionArtifactSchema |
+| src/modules/live-doc/schemas.ts | liveDocArtifactSchema |
+| src/modules/project-ops/schemas.ts | projectParamsSchema |
+| src/modules/project-ops/schemas.ts | meetingParamsSchema |
+| src/modules/project-ops/schemas.ts | deadlineParamsSchema |
+| src/modules/project-ops/schemas.ts | subscriptionParamsSchema |
+| src/modules/project-ops/schemas.ts | projectOpsListQuerySchema |
+| src/modules/project-ops/schemas.ts | calendarQuerySchema |
+| src/modules/project-ops/schemas.ts | createMeetingSchema |
+| src/modules/project-ops/schemas.ts | updateMeetingSchema |
+| src/modules/project-ops/schemas.ts | createDeadlineSchema |
+| src/modules/project-ops/schemas.ts | updateDeadlineSchema |
+| src/modules/project-ops/schemas.ts | updateFinancialSummarySchema |
+| src/modules/project-ops/schemas.ts | createSubscriptionSchema |
+| src/modules/project-ops/schemas.ts | updateSubscriptionSchema |
+| src/modules/project-ops/schemas.ts | seriesParamsSchema |
+| src/modules/project-ops/schemas.ts | createSeriesSchema |
+| src/modules/project-ops/schemas.ts | updateSeriesSchema |
+| src/modules/project-ops/schemas.ts | calendarProviderParamsSchema |
+| src/modules/project-ops/schemas.ts | connectionParamsSchema |
+| src/modules/project-ops/schemas.ts | syncRunsQuerySchema |
+| src/modules/project-ops/schemas.ts | costEntryParamsSchema |
+| src/modules/project-ops/schemas.ts | createCostEntrySchema |
+| src/modules/project-ops/schemas.ts | updateCostEntrySchema |
+| src/modules/project-ops/schemas.ts | costEntryListQuerySchema |
+| src/modules/project-ops/schemas.ts | financialBreakdownQuerySchema |
+| src/modules/project-ops/schemas.ts | renewalsQuerySchema |
+| src/modules/socrates/schemas.ts | pageContextEnum |
+| src/modules/socrates/schemas.ts | selectedRefTypeEnum |
+| src/modules/socrates/schemas.ts | viewerStateSchema |
+| src/modules/socrates/schemas.ts | createSessionBodySchema |
+| src/modules/socrates/schemas.ts | patchContextBodySchema |
+| src/modules/socrates/schemas.ts | sessionParamsSchema |
+| src/modules/socrates/schemas.ts | projectParamsSchema |
+| src/modules/socrates/schemas.ts | streamMessageBodySchema |
+| src/modules/socrates/schemas.ts | citationSchema |
+| src/modules/socrates/schemas.ts | openTargetRefSchema |
+| src/modules/socrates/schemas.ts | answerSchema |
+
+### Inline Zod schemas
+
+| File | Schema | Notes |
+| --- | --- | --- |
+| src/modules/auth/routes.ts | signupSchema | inline route/service schema |
+| src/modules/auth/routes.ts | loginSchema | inline route/service schema |
+| src/modules/auth/routes.ts | refreshSchema | inline route/service schema |
+| src/modules/brain/routes.ts | projectParamsSchema | inline route/service schema |
+| src/modules/projects/routes.ts | createProjectSchema | inline route/service schema |
+| src/modules/projects/routes.ts | projectParamsSchema | inline route/service schema |
+| src/modules/projects/routes.ts | projectRoleSchema | inline route/service schema |
+| src/modules/projects/routes.ts | addProjectMemberSchema | inline route/service schema |
+| src/modules/socrates/service.ts | suggestionsOutputSchema | inline route/service schema |
+
+### Service-shaped DTO sources
+
+| Module/source | File |
+| --- | --- |
+| audit | src/modules/audit/service.ts |
+| auth | src/modules/auth/service.ts |
+| brain | src/modules/brain/service.ts |
+| changes | src/modules/changes/service.ts |
+| client-view | src/modules/client-view/client-shares.service.ts |
+| client-view | src/modules/client-view/client-view.service.ts |
+| communications | src/modules/communications/communication-proposals.service.ts |
+| communications | src/modules/communications/communications.service.ts |
+| communications | src/modules/communications/connectors.service.ts |
+| communications | src/modules/communications/impact-resolver.service.ts |
+| communications | src/modules/communications/message-indexing.service.ts |
+| communications | src/modules/communications/message-ingestion.service.ts |
+| communications | src/modules/communications/message-insights.service.ts |
+| communications | src/modules/communications/message-normalizer.service.ts |
+| communications | src/modules/communications/sync.service.ts |
+| communications | src/modules/communications/thread-insights.service.ts |
+| communications | src/modules/communications/timeline.service.ts |
+| dashboard | src/modules/dashboard/service.ts |
+| documents | src/modules/documents/service.ts |
+| live-doc | src/modules/live-doc/service.ts |
+| project-ops | src/modules/project-ops/calendar-connections.service.ts |
+| project-ops | src/modules/project-ops/cost-entries.service.ts |
+| project-ops | src/modules/project-ops/recurring.service.ts |
+| project-ops | src/modules/project-ops/rollups.service.ts |
+| project-ops | src/modules/project-ops/service.ts |
+| projects | src/modules/projects/service.ts |
+| socrates | src/modules/socrates/service.ts |
+
+
+## 8. Auth And JWT Schemas
+
+Source files: `src/modules/auth/routes.ts`, `src/modules/auth/service.ts`, `src/app/auth.ts`, and `src/config/env.ts`.
+
+Runtime facts:
+
+- Signup, login, refresh, logout, and current-user routes are implemented under the auth route module.
+- JWT secrets and TTLs come from `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, and `JWT_REFRESH_TTL`.
+- Production rejects weak/default JWT secrets in `src/config/env.ts`.
+- Internal routes use `internalAuthGuard`; manager-only mutations additionally call manager/project access checks in route/service code.
+
+
+## 9. Project/Member Schemas
+
+Database models: `Organization`, `User`, `RefreshToken`, `Project`, and `ProjectMember`.
+
+Route and validation sources: `src/modules/projects/routes.ts`.
+
+Runtime invariants:
+
+- Projects belong to an organization through mapped UUID foreign keys.
+- Project roles are `manager`, `dev`, and `client` at the route validation layer.
+- Project reads and mutations must pass project/org membership checks in service code.
+
+
+## 10. Document/Viewer/Live-Doc Schemas
+
+Database models: `Document`, `DocumentVersion`, `DocumentSection`, `DocumentChunk`, `DocumentProcessingRun`, `LiveDocSectionDraft`, `LiveDocComment`, and `LiveDocSectionRevision`.
+
+Validation and DTO sources:
+
+| Module/source | File |
+| --- | --- |
+| documents | src/modules/documents/schemas.ts |
+| documents | src/modules/documents/service.ts |
+| live-doc | src/modules/live-doc/schemas.ts |
+| live-doc | src/modules/live-doc/service.ts |
+
+Runtime invariants:
+
+- Uploaded source documents and parsed document versions are source evidence.
+- Viewer payloads are section/anchor based.
+- Live Doc drafts and comments are separate from accepted Product Brain truth.
+- Accepted overlays are derived from accepted changes and do not rewrite source document sections.
+
+
+## 11. Product Brain/Artifact/Graph Schemas
+
+Database models: `ArtifactVersion`, `BrainNode`, `BrainEdge`, and `BrainSectionLink`.
+
+Validation sources:
+
+| File | Schema |
+| --- | --- |
+| src/modules/brain/schemas.ts | evidenceRefSchema |
+| src/modules/brain/schemas.ts | sourcePackageSchema |
+| src/modules/brain/schemas.ts | clarifiedBriefSchema |
+| src/modules/brain/schemas.ts | brainGraphNodeSchema |
+| src/modules/brain/schemas.ts | brainGraphEdgeSchema |
+| src/modules/brain/schemas.ts | brainGraphSchema |
+| src/modules/brain/schemas.ts | productBrainSchema |
+
+Runtime invariants:
+
+- Source Package, Clarified Brief, Brain Graph, and Product Brain are artifact versions.
+- Exactly one current accepted Product Brain per project is enforced by service behavior and database indexes.
+- Brain nodes and section links retain source evidence through UUID references.
+
+
+## 12. Change Proposal / Decision Schemas
+
+Database models: `SpecChangeProposal`, `SpecChangeLink`, and `DecisionRecord`.
+
+Validation sources:
+
+| File | Schema |
+| --- | --- |
+| src/modules/changes/schemas.ts | proposalParamsSchema |
+| src/modules/changes/schemas.ts | createProposalSchema |
+
+Runtime invariants:
+
+- A needs-review proposal is not accepted truth.
+- Only manager acceptance applies truth changes.
+- Accepted proposals create newer Product Brain versions and populate accepted brain version linkage.
+- Proposal links preserve affected document sections, affected brain nodes, source messages, and source threads when applicable.
+
+
+## 13. Communication Connector/Provider Schemas
+
+Database models: `CommunicationConnector`, `CommunicationSyncRun`, `OAuthState`, and `ProviderWebhookEvent`.
+
+Provider type exports:
+
+| File | Export |
+| --- | --- |
+| src/lib/communications/provider-normalized-types.ts | NormalizedParticipant |
+| src/lib/communications/provider-normalized-types.ts | NormalizedAttachment |
+| src/lib/communications/provider-normalized-types.ts | NormalizedThread |
+| src/lib/communications/provider-normalized-types.ts | NormalizedMessage |
+| src/lib/communications/provider-normalized-types.ts | NormalizedCommunicationBatch |
+| src/lib/communications/provider-types.ts | communicationProviders |
+| src/lib/communications/provider-types.ts | CommunicationProviderName |
+| src/lib/communications/provider-types.ts | implementedCommunicationProviders |
+
+Communication validation schemas:
+
+| File | Schema |
+| --- | --- |
+| src/modules/communications/insight-classifier.prompt.ts | insightRefSchema |
+| src/modules/communications/insight-classifier.prompt.ts | communicationInsightOutputSchema |
+| src/modules/communications/schemas.ts | communicationProviderSchema |
+| src/modules/communications/schemas.ts | connectorStatusSchema |
+| src/modules/communications/schemas.ts | syncTypeSchema |
+| src/modules/communications/schemas.ts | syncStatusSchema |
+| src/modules/communications/schemas.ts | jobRunStatusSchema |
+| src/modules/communications/schemas.ts | communicationMessageTypeSchema |
+| src/modules/communications/schemas.ts | messageInsightTypeSchema |
+| src/modules/communications/schemas.ts | messageInsightStatusSchema |
+| src/modules/communications/schemas.ts | projectParamsSchema |
+| src/modules/communications/schemas.ts | connectorParamsSchema |
+| src/modules/communications/schemas.ts | providerConnectParamsSchema |
+| src/modules/communications/schemas.ts | oauthCallbackQuerySchema |
+| src/modules/communications/schemas.ts | webhookChallengeQuerySchema |
+| src/modules/communications/schemas.ts | threadParamsSchema |
+| src/modules/communications/schemas.ts | messageParamsSchema |
+| src/modules/communications/schemas.ts | messageInsightParamsSchema |
+| src/modules/communications/schemas.ts | connectorPatchBodySchema |
+| src/modules/communications/schemas.ts | connectorListQuerySchema |
+| src/modules/communications/schemas.ts | syncQuerySchema |
+| src/modules/communications/schemas.ts | jobRunQuerySchema |
+| src/modules/communications/schemas.ts | connectorSyncBodySchema |
+| src/modules/communications/schemas.ts | participantSchema |
+| src/modules/communications/schemas.ts | attachmentSchema |
+| src/modules/communications/schemas.ts | manualImportThreadSchema |
+| src/modules/communications/schemas.ts | manualImportMessageSchema |
+| src/modules/communications/schemas.ts | manualImportBodySchema |
+| src/modules/communications/schemas.ts | timelineQuerySchema |
+| src/modules/communications/schemas.ts | threadListQuerySchema |
+| src/modules/communications/schemas.ts | messageInsightListQuerySchema |
+
+Runtime facts:
+
+- Providers are defined by the Prisma `CommunicationProvider` enum and module Zod schemas: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, and `whatsapp_business`.
+- Connector statuses are `pending_auth`, `connected`, `syncing`, `error`, and `revoked`.
+- Provider readiness DTOs expose state, missing configuration names, and deferred capabilities only; they must not expose secret values.
+- Raw OAuth tokens are credential-vault material. Prisma connector rows store internal vault references only, and API DTOs strip those references.
+
+
+## 14. Message/Thread/Insight Schemas
+
+Database models: `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, and `ThreadInsight`.
+
+Runtime invariants:
+
+- Raw messages are source evidence, not truth.
+- Provider edits create revisions before current body updates.
+- Provider deletes soft-mark evidence with provider-delete fields; accepted provenance remains inspectable.
+- Message chunks carry project/thread/message/provider metadata for retrieval.
+- Message and thread insights are review signals only.
+- Insight statuses are detected, ignored, converted_to_proposal, converted_to_decision, and superseded.
+
+
+## 15. Socrates Session/Message/Answer Schemas
+
+Database models: `SocratesSession`, `SocratesMessage`, `SocratesCitation`, `SocratesOpenTarget`, and `SocratesSuggestion`.
+
+Validation schemas:
+
+| File | Schema |
+| --- | --- |
+| src/modules/socrates/schemas.ts | pageContextEnum |
+| src/modules/socrates/schemas.ts | selectedRefTypeEnum |
+| src/modules/socrates/schemas.ts | viewerStateSchema |
+| src/modules/socrates/schemas.ts | createSessionBodySchema |
+| src/modules/socrates/schemas.ts | patchContextBodySchema |
+| src/modules/socrates/schemas.ts | sessionParamsSchema |
+| src/modules/socrates/schemas.ts | projectParamsSchema |
+| src/modules/socrates/schemas.ts | streamMessageBodySchema |
+| src/modules/socrates/schemas.ts | citationSchema |
+| src/modules/socrates/schemas.ts | openTargetRefSchema |
+| src/modules/socrates/schemas.ts | answerSchema |
+
+Runtime invariants:
+
+- Socrates sessions and messages are project/user scoped.
+- Answer generation uses strict answer, citation, and open-target schemas from `src/modules/socrates/schemas.ts`.
+- Socrates explains and navigates evidence; it is not a source of truth.
+
+
+## 16. Citation/Open-Target Schemas
+
+Source: `src/modules/socrates/schemas.ts`.
+
+Current citation types and open target unions are defined by `citationSchema` and `openTargetRefSchema`. Backend validation drops hallucinated citations and open targets that do not resolve to project-scoped evidence. Client contexts block internal communication, change, and decision targets.
+
+
+## 17. RAG/Retrieval/Evidence Schemas
+
+Sources:
+
+- `src/modules/socrates/answer-finalizer.ts`
+- `src/modules/socrates/evidence.ts`
+- `src/modules/socrates/index.ts`
+- `src/modules/socrates/prompts.ts`
+- `src/modules/socrates/retrieval-confidence.ts`
+- `src/modules/socrates/routes.ts`
+- `src/modules/socrates/schemas.ts`
+- `src/modules/socrates/service.ts`
+- `src/modules/socrates/validation.ts`
+- `src/lib/retrieval/brain-evidence.ts`
+- `src/lib/retrieval/chunking.ts`
+- `src/lib/retrieval/cohere-reranker.ts`
+- `src/lib/retrieval/contextualize.ts`
+- `src/lib/retrieval/domains.ts`
+- `src/lib/retrieval/evidence-pack.ts`
+- `src/lib/retrieval/graph-expansion.ts`
+- `src/lib/retrieval/hard-query.ts`
+- `src/lib/retrieval/hybrid.ts`
+- `src/lib/retrieval/intent.ts`
+- `src/lib/retrieval/lexical.ts`
+- `src/lib/retrieval/llm-reranker.ts`
+- `src/lib/retrieval/planner.ts`
+- `src/lib/retrieval/rerank-provider.ts`
+- `src/lib/retrieval/rerank.ts`
+- `src/lib/retrieval/types.ts`
+- `src/lib/retrieval/vector.ts`
+
+Eval sources:
+
+- `evals/README.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/accepted_proposals.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/brain_graph.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/communications.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/decisions.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/fixture.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/prd.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/product_brain.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/rejected_proposals.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/srs.md`
+- `evals/fixtures/golden_projects/ai_chatbot_product/supporting_docs.json`
+- `evals/fixtures/golden_projects/ai_chatbot_product/viewer_sections.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/accepted_proposals.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/brain_graph.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/communications.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/decisions.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/fixture.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/prd.md`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/product_brain.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/rejected_proposals.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/srs.md`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/supporting_docs.json`
+- `evals/fixtures/golden_projects/fintech_onboarding_app/viewer_sections.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/accepted_proposals.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/brain_graph.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/communications.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/decisions.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/fixture.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/prd.md`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/product_brain.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/rejected_proposals.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/srs.md`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/supporting_docs.json`
+- `evals/fixtures/golden_projects/logistics_dispatch_app/viewer_sections.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/accepted_proposals.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/brain_graph.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/communications.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/decisions.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/fixture.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/prd.md`
+- `evals/fixtures/golden_projects/marketplace_mvp/product_brain.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/rejected_proposals.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/srs.md`
+- `evals/fixtures/golden_projects/marketplace_mvp/supporting_docs.json`
+- `evals/fixtures/golden_projects/marketplace_mvp/viewer_sections.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/accepted_proposals.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/brain_graph.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/communications.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/decisions.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/fixture.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/prd.md`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/product_brain.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/rejected_proposals.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/srs.md`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/supporting_docs.json`
+- `evals/fixtures/golden_projects/saas_admin_dashboard/viewer_sections.json`
+- `evals/helpers/case-bank.ts`
+- `evals/helpers/fixture-world.ts`
+- `evals/helpers/gates.ts`
+- `evals/helpers/io.ts`
+- `evals/helpers/report.ts`
+- `evals/helpers/schemas.ts`
+- `evals/helpers/scoring/messages.ts`
+- `evals/helpers/scoring/socrates.ts`
+- `evals/helpers/types.ts`
+
+Exported eval schemas:
+
+| File | Schema |
+| --- | --- |
+| evals/helpers/schemas.ts | projectFixtureKeySchema |
+| evals/helpers/schemas.ts | socratesEvalCategorySchema |
+| evals/helpers/schemas.ts | messageEvalCategorySchema |
+| evals/helpers/schemas.ts | tokenBudgetExpectationSchema |
+| evals/helpers/schemas.ts | socratesEvalCaseSchema |
+| evals/helpers/schemas.ts | messageEvalCaseSchema |
+| evals/helpers/schemas.ts | goldenProjectFixtureSchema |
+
+Runtime invariants:
+
+- Retrieval candidates are project/org scoped.
+- Current-truth questions prioritize accepted Product Brain, accepted changes, and accepted decisions.
+- Provenance/origin questions can retrieve original document sections and internal communication messages where role-safe.
+- Deleted provider messages are excluded from normal retrieval unless explicitly needed for history/provenance behavior.
+- Same-source citation caps and context budgets are controlled by `SOCRATES_*` env variables.
+
+
+## 18. Dashboard Snapshot Schemas
+
+Database model: `DashboardSnapshot`.
+
+Validation schemas:
+
+| File | Schema |
+| --- | --- |
+| src/modules/dashboard/schemas.ts | projectParamsSchema |
+| src/modules/dashboard/schemas.ts | generalDashboardQuerySchema |
+| src/modules/dashboard/schemas.ts | projectDashboardQuerySchema |
+
+Runtime invariants:
+
+- Dashboard is a snapshot-backed read model.
+- General dashboard is manager-only; project dashboard is manager plus assigned dev.
+- Dashboard shows freshness and review pressure; it does not mutate Product Brain, documents, proposals, decisions, or communication truth.
+
+
+## 19. Client Portal/Share Schemas
+
+Database model: `ProjectClientShare`.
+
+Route source: `src/modules/client-view/client-view.routes.ts`.
+
+Runtime invariants:
+
+- Client access is tokenized and does not use internal JWT routes.
+- Client-safe projections strip raw communication bodies, message IDs, thread IDs, provider references, connector metadata, job payloads, proposal internals, internal decisions, and ops internals.
+
+
+## 20. Feature 7 Project-Ops Schemas
+
+Database models include project events, deadlines, financial summaries, and subscriptions where present in the Prisma model section.
+
+Validation and DTO sources:
+
+| Module/source | File |
+| --- | --- |
+| project-ops | src/modules/project-ops/authz.ts |
+| project-ops | src/modules/project-ops/calendar-connections.service.ts |
+| project-ops | src/modules/project-ops/cost-entries.service.ts |
+| project-ops | src/modules/project-ops/read-models.ts |
+| project-ops | src/modules/project-ops/recurring.service.ts |
+| project-ops | src/modules/project-ops/rollups.service.ts |
+| project-ops | src/modules/project-ops/routes.ts |
+| project-ops | src/modules/project-ops/schemas.ts |
+| project-ops | src/modules/project-ops/service.ts |
+
+Runtime boundary:
+
+- Project ops is supporting context for dashboard/Socrates/client summaries.
+- It must not dominate Dashboard or become finance/accounting/HR truth.
+
+
+## 21. Feature 8 Automation/Calendar/Cost Schemas
+
+Feature 8 runtime sources are under `src/modules/project-ops` and the `sync_calendar_connection` job. Active database models and enums are listed exactly in the Prisma sections above. `materialize_recurring_events` is absent from `JobNames`; do not treat it as an active runtime job unless the code adds it.
+
+
+## 22. Job/Worker Payload Schemas
+
+Job sources: `src/lib/jobs/types.ts`, `src/lib/jobs/handlers.ts`, `src/lib/jobs/keys.ts`, `src/lib/jobs/policy.ts`, `src/setup-context.ts`, and `src/worker.ts`.
+
+Implemented jobs from `JobNames`:
+
+| Job name | Const key |
+| --- | --- |
+| parse_document | parseDocument |
+| chunk_document | chunkDocument |
+| embed_document_chunks | embedDocumentChunks |
+| generate_source_package | generateSourcePackage |
+| generate_clarified_brief | generateClarifiedBrief |
+| generate_brain_graph | generateBrainGraph |
+| generate_product_brain | generateProductBrain |
+| generate_live_doc | generateLiveDoc |
+| apply_accepted_change | applyAcceptedChange |
+| precompute_socrates_suggestions | precomputeSocratesSuggestions |
+| refresh_dashboard_snapshot | refreshDashboardSnapshot |
+| sync_communication_connector | syncCommunicationConnector |
+| ingest_communication_batch | ingestCommunicationBatch |
+| index_communication_message | indexCommunicationMessage |
+| classify_message_insight | classifyMessageInsight |
+| classify_thread_insight | classifyThreadInsight |
+| generate_change_proposal_from_insight | generateChangeProposalFromInsight |
+| sync_calendar_connection | syncCalendarConnection |
+
+Payload schemas from `src/lib/jobs/handlers.ts`:
+
+| Job | Payload schema | Shape |
+| --- | --- | --- |
+| parse_document | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
+| chunk_document | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
+| embed_document_chunks | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
+| generate_source_package | projectPayloadSchema | { projectId: uuid/string } |
+| generate_clarified_brief | projectPayloadSchema | { projectId: uuid/string } |
+| generate_brain_graph | projectPayloadSchema | { projectId: uuid/string } |
+| generate_product_brain | projectPayloadSchema | { projectId: uuid/string } |
+| generate_live_doc | liveDocPayloadSchema | { projectId: uuid/string, actorUserId?: uuid/string, proposalId?: uuid/string, reason?: string } |
+| apply_accepted_change | acceptedChangePayloadSchema | { projectId: uuid/string, proposalId: uuid/string } |
+| precompute_socrates_suggestions | socratesSuggestionPayloadSchema | { projectId: uuid/string, sessionId: uuid/string } |
+| refresh_dashboard_snapshot | dashboardPayloadSchema | { scope: general\|project, orgId: uuid/string, projectId?: uuid/string, reason?: string, idempotencyKey?: string } |
+| sync_communication_connector | connectorSyncPayloadSchema | { connectorId, projectId, syncType, syncRunId, idempotencyKey? } |
+| ingest_communication_batch | ingestBatchPayloadSchema | { projectId, connectorId, provider, syncRunId?, threads: unknown[], messages: unknown[] } |
+| index_communication_message | messagePayloadSchema | { messageId, idempotencyKey? } |
+| classify_message_insight | messageClassificationPayloadSchema | { messageId, projectId, idempotencyKey? } |
+| classify_thread_insight | threadClassificationPayloadSchema | { threadId, projectId, idempotencyKey? } |
+| generate_change_proposal_from_insight | proposalFromInsightPayloadSchema | { projectId, insightId? xor threadInsightId? } |
+| sync_calendar_connection | calendarSyncPayloadSchema | { connectionId, projectId, syncType, syncRunId, idempotencyKey? } |
+
+Runtime invariants:
+
+- Handlers parse payloads with Zod before side effects.
+- Idempotency keys are generated in `src/lib/jobs/keys.ts`.
+- Retry/backoff defaults come from `src/lib/jobs/policy.ts` and env config.
+- Worker and inline paths use the shared handler factory.
+- Job failures are visible through persisted `JobRun` records.
+
+
+## 23. Env/Config Schema
+
+Source: `src/config/env.ts`.
+
+| Variable | Zod expression | Default | Required | Sensitive |
+| --- | --- | --- | --- | --- |
+| NODE_ENV | z.enum(["development", "test", "production"]).default("development") | "development" | no | no |
+| PORT | z.coerce.number().int().positive().default(3000) | 3000 | no | no |
+| HOST | z.string().default("0.0.0.0") | "0.0.0.0" | no | no |
+| LOG_LEVEL | z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info") | "info" | no | no |
+| APP_BASE_URL | z.string().url() | - | yes | no |
+| CORS_ALLOWED_ORIGINS | z.string().default("http://localhost:3001") | "http://localhost:3001" | no | no |
+| DATABASE_URL | z.string().min(1) | - | yes | yes |
+| DIRECT_URL | z.string().optional() | - | no | yes |
+| REDIS_URL | z.string().default("redis://localhost:6379") | "redis://localhost:6379" | no | yes |
+| QUEUE_MODE | z.enum(["bullmq", "inline"]).default("bullmq") | "bullmq" | no | no |
+| QUEUE_PREFIX | z.string().default("orchestra") | "orchestra" | no | no |
+| WORKER_CONCURRENCY | z.coerce.number().int().min(1).max(50).default(5) | 5 | no | no |
+| JOB_DEFAULT_ATTEMPTS | z.coerce.number().int().min(1).max(10).default(3) | 3 | no | no |
+| JOB_DEFAULT_BACKOFF_MS | z.coerce.number().int().min(50).max(60_000).default(1_000) | 1_000 | no | no |
+| STORAGE_DRIVER | z.enum(["local", "s3"]).default("local") | "local" | no | no |
+| STORAGE_LOCAL_ROOT | z.string().default("./storage") | "./storage" | no | no |
+| SIGNED_URL_TTL_SECONDS | z.coerce.number().int().positive().default(3600) | 3600 | no | no |
+| S3_BUCKET | z.string().optional() | - | no | no |
+| S3_REGION | z.string().optional() | - | no | no |
+| S3_ENDPOINT | z.string().optional() | - | no | no |
+| S3_ACCESS_KEY_ID | z.string().optional() | - | no | yes |
+| S3_SECRET_ACCESS_KEY | z.string().optional() | - | no | yes |
+| JWT_ACCESS_SECRET | z.string().min(16) | - | yes | yes |
+| JWT_REFRESH_SECRET | z.string().min(16) | - | yes | yes |
+| JWT_ACCESS_TTL | z.string().default("15m") | "15m" | no | no |
+| JWT_REFRESH_TTL | z.string().default("30d") | "30d" | no | no |
+| PASSWORD_HASH_COST | z.coerce.number().int().min(8).max(15).default(12) | 12 | no | yes |
+| ANTHROPIC_API_KEY | z.string().optional() | - | no | yes |
+| ANTHROPIC_MODEL_REASONING | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | yes |
+| OPENAI_API_KEY | z.string().optional() | - | no | yes |
+| OPENAI_EMBEDDING_MODEL | z.string().default("text-embedding-3-small") | "text-embedding-3-small" | no | yes |
+| OPENAI_TRANSCRIPTION_MODEL | z.string().default("gpt-4o-mini-transcribe") | "gpt-4o-mini-transcribe" | no | yes |
+| SOCRATES_MODEL_FAST | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_MODEL_HIGH_QUALITY | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
+| SOCRATES_MODEL_FALLBACK | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_CLASSIFIER_MODEL | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_SUMMARY_MODEL | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_MODEL_STRATEGY | z.enum(["auto", "fast", "high_quality"]).default("auto") | "auto" | no | no |
+| SOCRATES_ENABLE_RERANKER | z.enum(["auto", "true", "false"]).default("auto") | "auto" | no | no |
+| SOCRATES_ENABLE_MODEL_FALLBACK | z | - | yes | no |
+| SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE | z | - | yes | no |
+| SOCRATES_MODEL_FAST_INPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_EMBEDDING_COST_PER_1M | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_RERANK_COST_PER_1K | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SLACK_CLIENT_ID | z.string().optional() | - | no | no |
+| SLACK_CLIENT_SECRET | z.string().optional() | - | no | yes |
+| SLACK_SIGNING_SECRET | z.string().optional() | - | no | yes |
+| SLACK_REDIRECT_URI | z.string().url().optional() | - | no | no |
+| GOOGLE_CLIENT_ID | z.string().optional() | - | no | no |
+| GOOGLE_CLIENT_SECRET | z.string().optional() | - | no | yes |
+| GOOGLE_REDIRECT_URI | z.string().url().optional() | - | no | no |
+| GOOGLE_PUBSUB_TOPIC | z.string().optional() | - | no | no |
+| MICROSOFT_CLIENT_ID | z.string().optional() | - | no | no |
+| MICROSOFT_CLIENT_SECRET | z.string().optional() | - | no | yes |
+| MICROSOFT_REDIRECT_URI | z.string().url().optional() | - | no | no |
+| MICROSOFT_TENANT_ID | z.string().default("common") | "common" | no | no |
+| WHATSAPP_WEBHOOK_VERIFY_TOKEN | z.string().optional() | - | no | yes |
+| WHATSAPP_APP_SECRET | z.string().optional() | - | no | yes |
+| WHATSAPP_READINESS_MODE | z.enum(["disabled", "webhook_inbound"]).default("disabled") | "disabled" | no | no |
+| CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file"]).default("encrypted_file") | "encrypted_file" | no | no |
+| CONNECTOR_OAUTH_STATE_SECRET | z.string().min(16).default("change_me_connector_state_secret") | "change_me_connector_state_secret" | no | yes |
+| CONNECTOR_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(500).default(100) | 100 | no | no |
+| CONNECTOR_SYNC_MAX_BACKFILL_DAYS | z.coerce.number().int().min(1).max(365).default(30) | 30 | no | no |
+| RETRIEVAL_TOP_K | z.coerce.number().int().positive().default(8) | 8 | no | no |
+| RETRIEVAL_MIN_SCORE | z.coerce.number().default(0.2) | 0.2 | no | no |
+| RETRIEVAL_USE_HYBRID | z | - | yes | no |
+| RETRIEVAL_DOC_WEIGHT | z.coerce.number().default(1) | 1 | no | no |
+| RETRIEVAL_COMM_WEIGHT | z.coerce.number().default(0.8) | 0.8 | no | no |
+| RETRIEVAL_ACCEPTED_TRUTH_BOOST | z.coerce.number().default(1.2) | 1.2 | no | no |
+| RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("none") | "none" | no | no |
+| COHERE_API_KEY | z.string().optional() | - | no | yes |
+| COHERE_RERANK_MODEL | z.string().default("rerank-v3.5") | "rerank-v3.5" | no | yes |
+| RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
+| RERANK_TOP_K | z.coerce.number().int().min(1).max(25).default(8) | 8 | no | no |
+| RERANK_MIN_SCORE | z.coerce.number().min(0).max(1).default(0) | 0 | no | no |
+| LLM_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(50).default(12) | 12 | no | no |
+| LLM_RERANK_ENABLED_FOR_INTENTS | z.string().default("no_evidence_or_ambiguous,comparison_or_diff,explain_for_role") | "no_evidence_or_ambiguous,comparison_or_diff,explain_for_role" | no | no |
+| RERANK_FAIL_OPEN_TO_DETERMINISTIC | z | - | yes | no |
+| SOCRATES_RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("none") | "none" | no | no |
+| SOCRATES_RERANK_MODEL | z.string().default("rerank-v3.5") | "rerank-v3.5" | no | no |
+| SOCRATES_RERANK_MIN_CANDIDATES | z.coerce.number().int().min(1).max(100).default(4) | 4 | no | no |
+| SOCRATES_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
+| SOCRATES_RERANK_TIMEOUT_MS | z.coerce.number().int().min(100).max(120_000).default(10_000) | 10_000 | no | no |
+| SOCRATES_RERANK_MAX_COST_PER_QUERY | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MAX_CONTEXT_TOKENS | z.coerce.number().int().min(1000).max(100000).default(12000) | 12000 | no | yes |
+| SOCRATES_MAX_HISTORY_TURNS | z.coerce.number().int().min(0).max(50).default(8) | 8 | no | no |
+| SOCRATES_RETRIEVAL_TOP_K | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
+| SOCRATES_RERANK_TOP_K | z.coerce.number().int().min(1).max(25).default(8) | 8 | no | no |
+| SOCRATES_MAX_RETRIEVAL_CANDIDATES | z.coerce.number().int().min(1).max(250).default(64) | 64 | no | no |
+| SOCRATES_MAX_RERANK_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
+| SOCRATES_MAX_EVIDENCE_ITEMS | z.coerce.number().int().min(1).max(25).default(10) | 10 | no | no |
+| SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS | z.coerce.number().int().min(120).max(2000).default(900) | 900 | no | no |
+| SOCRATES_MAX_SAME_SOURCE_ITEMS | z.coerce.number().int().min(1).max(10).default(2) | 2 | no | no |
+| SOCRATES_DASHBOARD_EVIDENCE_LIMIT | z.coerce.number().int().min(1).max(10).default(5) | 5 | no | no |
+| SOCRATES_CURRENT_TRUTH_EVIDENCE_LIMIT | z.coerce.number().int().min(1).max(12).default(8) | 8 | no | no |
+| SOCRATES_PROVENANCE_EVIDENCE_LIMIT | z.coerce.number().int().min(1).max(15).default(10) | 10 | no | no |
+| SOCRATES_HISTORY_EVIDENCE_LIMIT | z.coerce.number().int().min(1).max(15).default(12) | 12 | no | no |
+| SOCRATES_DIFF_EVIDENCE_LIMIT | z.coerce.number().int().min(1).max(15).default(12) | 12 | no | no |
+| SOCRATES_MAX_CITATIONS | z.coerce.number().int().min(1).max(20).default(6) | 6 | no | no |
+| SOCRATES_MAX_OPEN_TARGETS | z.coerce.number().int().min(0).max(20).default(6) | 6 | no | no |
+| SOCRATES_MAX_SAME_SOURCE_CITATIONS | z.coerce.number().int().min(1).max(10).default(2) | 2 | no | no |
+| SOCRATES_MAX_REPAIR_ATTEMPTS | z.coerce.number().int().min(0).max(3).default(1) | 1 | no | no |
+| SOCRATES_MAX_OUTPUT_TOKENS | z.coerce.number().int().min(256).max(8000).default(1800) | 1800 | no | yes |
+| SOCRATES_MAX_ANSWER_CHARS | z.coerce.number().int().min(256).max(50000).default(8000) | 8000 | no | no |
+| SOCRATES_GENERATION_TIMEOUT_MS | z.coerce.number().int().min(1000).max(300000).default(120000) | 120000 | no | no |
+| SOCRATES_RETRIEVAL_TIMEOUT_MS | z.coerce.number().int().min(1000).max(120000).default(30000) | 30000 | no | no |
+| SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW | z.coerce.number().int().min(1).max(10000).default(120) | 120 | no | no |
+| SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW | z.coerce.number().int().min(1).max(100000).default(1000) | 1000 | no | no |
+| SOCRATES_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER | z.coerce.number().int().min(1).max(100).default(3) | 3 | no | no |
+| SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT | z.coerce.number().int().min(1).max(500).default(20) | 20 | no | no |
+| SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT | z.coerce.number().int().min(1).max(10000).default(500) | 500 | no | no |
+| SOCRATES_MAX_DAILY_COST_PER_PROJECT | z.coerce.number().min(0).default(0) | 0 | no | no |
+| SOCRATES_MAX_DAILY_COST_PER_USER | z.coerce.number().min(0).default(0) | 0 | no | no |
+| METRICS_TOKEN | z.string().optional() | - | no | yes |
+| CLIENT_SHARE_TOKEN_SECRET | z.string().min(16).default("change_me_client_share_secret") | "change_me_client_share_secret" | no | yes |
+
+Production fail-fast rules implemented in `src/config/env.ts` include:
+
+- `QUEUE_MODE=inline` is rejected in production.
+- `STORAGE_DRIVER=local` is rejected in production.
+- Wildcard CORS origins are rejected in production.
+- Weak/default JWT, connector OAuth state, and client share token secrets are rejected in production.
+- `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file` is required in production.
+- Placeholder Socrates model names and zero-cost production AI telemetry are rejected.
+
+
+## 24. Credential Vault Schema
+
+Sources: `src/lib/communications/credential-vault.ts`, `src/modules/communications/connectors.service.ts`, and `src/config/env.ts`.
+
+Runtime invariants:
+
+- Provider OAuth credentials are vault data, not API DTO data.
+- Prisma rows may persist an internal credential reference, but connector DTOs must strip it.
+- Production requires encrypted-file credential vault mode by env validation.
+
+
+## 25. OAuth State/Webhook Schemas
+
+Sources: `src/lib/communications/oauth-state.ts`, `src/modules/communications/communications.routes.ts`, and provider webhook services.
+
+Runtime invariants:
+
+- OAuth state is signed, expiring, provider-bound, project-bound, actor-bound, and one-time-use.
+- Slack and WhatsApp webhooks verify signatures/tokens where configured.
+- Provider webhook events are deduped through `ProviderWebhookEvent`.
+- Webhook route body limits are declared in route definitions.
+
+
+## 26. Provider Adapter Normalized Types
+
+Provider-normalized source files:
+
+- `src/modules/communications/provider-readiness.ts`
+- `src/modules/communications/providers/gmail.provider.ts`
+- `src/modules/communications/providers/manual.provider.ts`
+- `src/modules/communications/providers/outlook.provider.ts`
+- `src/modules/communications/providers/provider.interface.ts`
+- `src/modules/communications/providers/slack.provider.ts`
+- `src/modules/communications/providers/teams.provider.ts`
+- `src/modules/communications/providers/whatsapp-business.provider.ts`
+- `src/lib/communications/provider-http.ts`
+- `src/lib/communications/provider-normalized-types.ts`
+- `src/lib/communications/provider-types.ts`
+
+Adapters normalize provider-specific Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business, and manual import payloads into connector/thread/message/attachment evidence consumed by ingestion services.
+
+
+## 27. State Machines
+
+State machines are defined by Prisma enums and module Zod enums:
+
+- Document processing: `ProcessingStatus` and document version status fields.
+- Artifact generation: `ArtifactType` and `ArtifactStatus`.
+- Change proposals: `SpecChangeStatus`.
+- Decisions: `DecisionStatus`.
+- Connectors: `CommunicationConnectorStatus`.
+- Sync runs: `CommunicationSyncStatus`.
+- Message/thread insights: `MessageInsightStatus` and `ThreadInsightStatus`.
+- Socrates messages: response/status fields on `SocratesMessage`.
+- Client shares: `ClientShareStatus`.
+- Jobs: `JobRunStatus`.
+- Calendar/project ops: Feature 8 enums listed in the Prisma enum section.
+
+
+## 28. Cross-Schema Invariants
+
+- Original source documents are immutable source evidence.
+- Original communication messages are preserved through current rows plus revision history.
+- Insight is not truth.
+- Thread insight is not truth.
+- Needs-review proposal is not truth.
+- Accepted proposal is a reviewed current-truth update and creates a new Product Brain version.
+- Accepted changes preserve source messages/threads, affected document sections, affected brain nodes, old/new understanding, and approval metadata where available.
+- Product Brain current truth is versioned; old versions remain inspectable.
+- Viewer overlays are derived from accepted changes, not source document mutation.
+- Socrates citations and open targets must resolve to backend-valid evidence.
+- Client-safe routes must not expose internal communication/provider/proposal/ops fields.
+- Provider credentials are never returned as raw tokens.
+- Dashboard is a read model, not a truth source.
+
+
+## 29. Frontend Integration-Critical DTOs
+
+Frontend teams should treat route responses and frontend contract docs as DTO sources, not physical DB columns. Critical DTO families are shaped in these files:
+
+| Surface | Primary sources |
+| --- | --- |
+| Auth/session | src/modules/auth/routes.ts; src/app/auth.ts |
+| Projects/members | src/modules/projects/routes.ts; src/modules/projects/service.ts |
+| Documents/viewer | src/modules/documents/routes.ts; src/modules/documents/service.ts |
+| Brain/graph | src/modules/brain/routes.ts; src/modules/brain/service.ts |
+| Changes/decisions | src/modules/changes/routes.ts; src/modules/changes/service.ts |
+| Live Doc | src/modules/live-doc/routes.ts; src/modules/live-doc/service.ts |
+| Socrates | src/modules/socrates/routes.ts; src/modules/socrates/schemas.ts; src/modules/socrates/service.ts |
+| Dashboard | src/modules/dashboard/routes.ts; src/modules/dashboard/service.ts |
+| Communications | src/modules/communications/communications.routes.ts; src/modules/communications/schemas.ts |
+| Client portal | src/modules/client-view/client-view.routes.ts; src/modules/client-view/client-view.service.ts |
+| Project ops/Feature 8 | src/modules/project-ops/routes.ts; src/modules/project-ops/service.ts |
+
+
+## 30. DB Handoff Checklist References
+
+DB handoff owners should verify:
+
+- `prisma/schema.prisma` is the primary schema.
+- Migration SQL under `prisma/migrations` is applied in order.
+- UUID and mapped snake_case table/column names match this document.
+- pgvector/extension requirements are confirmed from migrations before provisioning.
+- Credential vault files and environment secrets are not database seed data.
+- API/frontend teams consume DTOs, not raw table rows.

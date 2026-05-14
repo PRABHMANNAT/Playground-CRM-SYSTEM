@@ -363,16 +363,10 @@ CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
 CONNECTOR_SYNC_BATCH_SIZE=100
 CONNECTOR_SYNC_MAX_BACKFILL_DAYS=30
 
-# Feature 8: Calendar integrations (optional — leave blank to disable)
-GOOGLE_CALENDAR_CLIENT_ID=
-GOOGLE_CALENDAR_CLIENT_SECRET=
-# Redirect: APP_BASE_URL + /v1/oauth/google-calendar/callback
-
-OUTLOOK_CALENDAR_CLIENT_ID=
-OUTLOOK_CALENDAR_CLIENT_SECRET=
-# Redirect: APP_BASE_URL + /v1/oauth/outlook-calendar/callback
-
-OAUTH_STATE_SECRET=replace_with_32_plus_byte_random_secret
+# Feature 8: Calendar integrations use the shared Google/Microsoft OAuth envs above.
+# Redirects: APP_BASE_URL + /v1/oauth/google-calendar/callback and
+# APP_BASE_URL + /v1/oauth/outlook-calendar/callback.
+# Calendar state signing uses CONNECTOR_OAUTH_STATE_SECRET.
 
 RETRIEVAL_TOP_K=8
 RETRIEVAL_MIN_SCORE=0.2

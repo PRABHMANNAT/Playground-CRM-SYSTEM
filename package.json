@@ -16,6 +16,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
+    "docs:generate:schema": "tsx scripts/docs/generate-schema-md.ts",
     "eval:socrates": "tsx scripts/run-socrates-evals.ts",
     "eval:messages": "tsx scripts/run-message-intelligence-evals.ts",
     "eval:all": "tsx scripts/run-all-evals.ts",
