@@ -15,7 +15,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run prisma:generate
+      - run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://user:pass@localhost:5432/orchestra
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
       - run: npm run eval:all
+      - run: npm run smoke:backend:dry-run
+      - run: npm run smoke:backend:mock
