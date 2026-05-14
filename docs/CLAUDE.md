@@ -40,19 +40,20 @@ Use this priority order:
 1. `docs/PROJECT_README.md`
 2. `docs/README.md`
 3. `docs/FRONTEND_DB_LAUNCH_GUIDE.md`
-4. `PRODUCT_OVERVIEW.md`
-5. `FEATURES.md`
-6. `schema.md`
-7. `DATA_MODEL.md`
-8. `API_SPEC.md`
-9. `FRONTEND_CONTRACT.md`
-10. `api_point.md`
-11. `auth.md`
-12. `SOCRATES_RAG_SPEC.md`
-13. `PAGES_AND_CONTEXT.md`
-14. `ROLE_CAPABILITIES.md`
-15. `SPEC_UPDATE_RULES.md`
-16. `ENV_AND_DEPLOYMENT.md`
+4. `docs/FRONTEND_HANDOFF.md`
+5. `docs/PRODUCT_OVERVIEW.md`
+6. `docs/FEATURES.md`
+7. `docs/schema.md`
+8. `docs/DATA_MODEL.md`
+9. `docs/API_SPEC.md`
+10. `docs/FRONTEND_CONTRACT.md`
+11. `docs/api_point.md`
+12. `docs/auth.md`
+13. `docs/SOCRATES_RAG_SPEC.md`
+14. `docs/PAGES_AND_CONTEXT.md`
+15. `docs/ROLE_CAPABILITIES.md`
+16. `docs/SPEC_UPDATE_RULES.md`
+17. `docs/ENV_AND_DEPLOYMENT.md`
 
 If code conflicts with docs, do **not** silently choose one.
 First determine whether:
@@ -97,7 +98,9 @@ Every substantive answer must be grounded and navigable.
 ### 3.5 Page context is first-class
 Socrates behavior must depend on page context and selected object context.
 
-### 3.6 The frontend stays minimal because the backend is strong
+### 3.6 Frontend source is external until rebuilt properly
+The active repo is backend/API/contracts only. Do not recreate or depend on the removed mock frontend. Frontend work must use `docs/FRONTEND_HANDOFF.md`, `docs/FRONTEND_CONTRACT.md`, `docs/API_SPEC.md`, and `docs/api_point.md`.
+
 Do not push complexity into the UI contract just because it is easier than modeling the backend correctly.
 
 These rules are repeatedly reinforced across the current docs. fileciteturn38file7 fileciteturn38file12 fileciteturn38file15 fileciteturn38file17

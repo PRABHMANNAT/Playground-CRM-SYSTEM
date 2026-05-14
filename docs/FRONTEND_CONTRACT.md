@@ -1,5 +1,7 @@
 # Orchestra Frontend Contract
 
+This is a backend/API handoff contract, not proof that production frontend source exists in this repository. The previous mock React/Vite frontend was removed from the active backend repo. The frontend owner must build the real app from this contract, [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [API_SPEC.md](API_SPEC.md), and [api_point.md](api_point.md).
+
 ## Socrates Retrieval Behavior
 
 No route, SSE event, citation, or open-target wire shape changes are required for AI Layer Part 1. The backend now uses Product Brain as the retrieval spine before answering:
@@ -164,27 +166,27 @@ Recommended frontend behavior:
 
 ## 4. Route / Page Inventory
 
-This table maps implemented backend surfaces to frontend pages.
+This table maps implemented backend surfaces to the frontend pages the external production frontend must build.
 
-| Frontend page/surface | Backend support | Implemented status |
+| Frontend page/surface | Backend support | Frontend requirement |
 |---|---|---|
-| Login | auth routes | implemented |
-| Signup | auth routes | implemented |
-| General Dashboard | dashboard routes | implemented |
-| Project Dashboard | dashboard + team-summary | implemented |
-| Product Brain Overview | brain + change proposals | implemented |
-| Brain Graph | brain graph route | implemented |
-| Live Doc | live-doc routes + proposal-backed draft flow | implemented |
-| Live Doc Viewer | documents/viewer/search/provenance | implemented |
-| Socrates panel | session/suggestion/SSE/history | implemented |
-| Communication Timeline | timeline/thread/message routes | implemented |
-| Thread detail | thread route | implemented |
-| Message detail | message evidence route | implemented |
-| Communication Review Queue | communication-review + insight routes | implemented |
-| Connector Management | connector routes + OAuth callbacks | implemented |
-| Client view | tokenized `/v1/client/:token/*` backend routes exist; frontend integration is separate from the internal shell | backend implemented / frontend partial |
+| Login | auth routes | build against backend auth |
+| Signup | auth routes | build against backend auth |
+| General Dashboard | dashboard routes | build against backend dashboard DTOs |
+| Project Dashboard | dashboard + team-summary | build against backend dashboard DTOs |
+| Product Brain Overview | brain + change proposals | build against backend current-truth DTOs |
+| Brain Graph | brain graph route | build with backend node/edge IDs |
+| Live Doc | live-doc routes + proposal-backed draft flow | build without bypassing proposal acceptance |
+| Live Doc Viewer | documents/viewer/search/provenance | build with backend anchors/open targets |
+| Socrates panel | session/suggestion/SSE/history | build with real SSE and backend-validated targets |
+| Communication Timeline | timeline/thread/message routes | build as internal evidence surface |
+| Thread detail | thread route | build as internal evidence surface |
+| Message detail | message evidence route | build as internal evidence surface |
+| Communication Review Queue | communication-review + insight routes | build as manager-governed review surface |
+| Connector Management | connector routes + OAuth callbacks | build as manager-only connector surface |
+| Client view | tokenized `/v1/client/:token/*` backend routes exist; frontend integration is separate from the internal shell | build using tokenized client-safe routes only |
 
-Current integrated frontend route map:
+Recommended route map for the external production frontend:
 
 | Suggested path | Backing data |
 |---|---|
@@ -199,10 +201,7 @@ Current integrated frontend route map:
 | `/projects/:projectId/requests` | current requests/review placeholder |
 | `/settings` | shell-mounted settings |
 
-Note:
-
-- the current frontend route layer does not yet expose dedicated pages for communication timeline, thread detail, message detail, communication review, or connector management
-- those backend surfaces exist and remain the next frontend integration slices
+Note: the removed mock frontend route layer is not a launch artifact. The real frontend should implement the internal and client-safe surfaces from the backend contracts instead of reusing archived mock code.
 
 ---
 
@@ -255,9 +254,9 @@ Recommended frontend behavior:
 | click doc section | `selectedRefType=document_section`, `selectedRefId=sectionId`, `viewerState.anchorId=...` |
 | open thread detail | keep current page context unless you want a dedicated doc-viewer/source-reading bias |
 
-Current frontend implementation detail:
+Frontend implementation guidance:
 
-- session cache key is `${projectId}:${pageContext}`
+- use a session cache key such as `${projectId}:${pageContext}`
 - `dashboard_general` still uses the active accessible `projectId` when creating the session because the current backend Socrates route layer is project-scoped
 - selection changes are patched from:
   - project dashboard
@@ -905,20 +904,21 @@ Upload form fields:
 
 ---
 
-## 12A. Phase 5 — Document List + Upload Integration (IMPLEMENTED)
+## 12A. Document List + Upload Frontend Contract
 
-**Status**: Implemented as of 2026-04-24. The `ProjectMemoryPage` (`/projects/:projectId/memory`) is fully wired to real backend routes. Mock document list and mock upload behavior have been removed.
+**Status**: Backend routes are implemented. Production frontend source is not included in this repo and must be built externally from this contract.
 
-### Implemented files
+### Required frontend API functions
 
-| File | Change |
+| Function | Backend route |
 |---|---|
-| `src/lib/http.ts` | Added `apiUploadFetch()` — multipart upload without Content-Type header override |
-| `src/lib/api/documents.ts` | NEW — real API functions: `apiListDocuments`, `apiGetDocument`, `apiUploadDocument`, `apiReprocessDocument`, `apiRebuildBrain` |
-| `src/lib/types.ts` | Updated `Doc` interface to match backend `DocumentItem` shape; added `DocumentKind`, `DocumentParseStatus`, `DocumentVisibility`, `DocumentVersionSummary` |
-| `src/lib/api.ts` | Replaced `getDocs()` (was mock) and `uploadDoc()` (was mock) with real implementations via `api/documents.ts` |
-| `src/lib/mockData.ts` | Updated `mockDocs` shape to match new `Doc` type; no longer used by real page path |
-| `src/pages/ProjectDocsPage.tsx` | Full rewrite — real list, real multipart upload, polling, CTAs, role states |
+| `listDocuments(projectId)` | `GET /v1/projects/:projectId/documents` |
+| `getDocument(projectId, documentId)` | `GET /v1/projects/:projectId/documents/:documentId` |
+| `uploadDocument(projectId, formData)` | `POST /v1/projects/:projectId/documents/upload` multipart |
+| `reprocessDocument(projectId, documentId)` | `POST /v1/projects/:projectId/documents/:documentId/reprocess` manager-only |
+| `rebuildBrain(projectId)` | `POST /v1/projects/:projectId/brain/rebuild` manager-only |
+
+The frontend must send multipart uploads without overriding the browser-generated `Content-Type` boundary. The UI type for documents must match the backend `DocumentItem` shape from `docs/API_SPEC.md` and `docs/schema.md`.
 
 ### Backend document kind enum mapping
 
@@ -1132,14 +1132,12 @@ Drift found during this pass:
 - older docs mentioned missing member mutation routes; backend now implements add/update/reactivate/deactivate membership flows
 - actual implemented page contexts are the six values in `src/modules/socrates/schemas.ts`
 - client token routes now exist (Feature 6)
-- Phase 5 (document list + upload): frontend fully wired 2026-04-24; mock removed; see Section 12A
+- Document list + upload backend routes are implemented; production frontend source is external and must implement Section 12A.
 
 Phase 5 implementation drift corrected:
-- Backend document `kind` enum (`prd|srs|meeting_note|call_note|reference|internal_note|other`) is different from the old frontend `Doc.type` (`prd|srs|spec|transcript|audio|image|change|decision`) — frontend types.ts updated to match backend
-- Old `mockDocs` shape (name/type/size/pages/excerpt) replaced with backend-aligned shape
-- Upload modal now uses backend kind enum for the kind selector
-- `getDocs` and `uploadDoc` in `lib/api.ts` now call real backend; mock behavior removed
-- `apiUploadFetch` added to `lib/http.ts` to handle multipart without overriding Content-Type
+- Backend document `kind` enum is `prd|srs|meeting_note|call_note|reference|internal_note|other`; the frontend must use this enum and must not reuse old mock document types.
+- Document upload must use real multipart requests and backend polling; mock document rows are not an acceptable production path.
+- The previous mock frontend source was removed from the active backend repo to avoid stale integration.
 
 ---
 
