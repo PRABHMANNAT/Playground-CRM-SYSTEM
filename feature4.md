@@ -445,7 +445,7 @@ Derived readiness states:
 - `watch`: there are failed docs but at least one ready/partial doc exists
 - `ready`: no failures and nothing in flight
 
-`latestProcessedAt` is the max `processedAt` of effective document versions.
+`latestProcessedAt` is the max `processedAt` of effective ready/partial document versions. Failed, pending, or processing versions do not advance the freshness clock.
 
 ## 15. Role filtering / authorization model
 
@@ -753,6 +753,7 @@ Full adversarial production audit completed against the implemented codebase. Fe
 | Document status → ready | reason: `"document_ready"` |
 | Document status → partial | reason: `"document_partial"` |
 | Document reprocessed | reason: `"document_reprocessed"` |
+| Communication sync failed | reason: `"communication_sync_failed"` |
 | Project/member created or updated | enqueues project and general dashboard refresh |
 
 ### Migrations (7 total)
@@ -764,13 +765,12 @@ Full adversarial production audit completed against the implemented codebase. Fe
 ### Snapshot architecture confirmed
 - **Staleness threshold**: 5 minutes (`SNAPSHOT_STALE_MS = 5 * 60 * 1000`)
 - **Idempotency key**: `refreshDashboardSnapshot(scope, targetId, "reason:YYYY-MM-DDTHH:mm")` — collapses duplicate refreshes for same scope/target/reason within the same minute bucket
-- **Worker validation**: `refresh_dashboard_snapshot` preserves the queued idempotency key through payload validation and rejects project refresh jobs when `projectId` does not belong to `orgId`
-- **Fallback behavior**: If rebuild fails and a stale snapshot exists, returns the stale snapshot with telemetry increment `"orchestra_dashboard_snapshot_fallback_total"`
+- **Worker validation**: `refresh_dashboard_snapshot` preserves the queued idempotency key through payload validation, rejects project refresh jobs without `projectId`, rejects general refresh jobs with `projectId`, and rejects project refresh jobs when `projectId` does not belong to `orgId`
+- **Fallback behavior**: If rebuild fails and a stale snapshot exists, returns the stale snapshot with telemetry increment `"orchestra_dashboard_snapshot_fallback_total"`; if no fallback exists, the service returns controlled `dashboard_snapshot_unavailable`
 - **Deduplication on persist**: If new payload JSON matches the latest snapshot (by `JSON.stringify`), updates `computedAt` instead of creating a duplicate row
 
 ### Test coverage
-- 15 test files, 119+ tests passing after this audit (117 passing before; 2 new dashboard tests added)
-- Dashboard tests cover: snapshot building, attention scoring, staleness/cache, client access denial, job lifecycle, null allocation propagation (new), blocked brain movement label (new)
+- Dashboard tests cover: snapshot building, attention scoring, staleness/cache, client access denial, job lifecycle, null allocation propagation, blocked brain movement label, ready/partial-only `latestProcessedAt`, controlled no-fallback errors, refresh job scope validation, and communication-sync-failure refresh.
 
 ### Known limitations (confirmed intentional)
 - No cron-based refresh fallback — staleness-based inline rebuild (5-min TTL) plus write-triggered refresh is the intentional model

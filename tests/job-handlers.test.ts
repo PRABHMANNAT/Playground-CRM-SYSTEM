@@ -128,6 +128,35 @@ describe("createJobHandlers", () => {
     });
   });
 
+  it("rejects malformed dashboard refresh scope payloads before dispatch", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+
+    await expect(
+      handlers[JobNames.refreshDashboardSnapshot]?.({
+        scope: "general",
+        orgId: "org-1",
+        projectId: "project-1",
+        reason: "bad_general_payload"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "job_payload_invalid"
+    });
+    await expect(
+      handlers[JobNames.refreshDashboardSnapshot]?.({
+        scope: "project",
+        orgId: "org-1",
+        reason: "missing_project"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "job_payload_invalid"
+    });
+
+    expect(context.services.dashboardService.refreshSnapshotJob).not.toHaveBeenCalled();
+  });
+
   it("maps Day 5 jobs to retry and concurrency policy metadata", () => {
     const env = {
       NODE_ENV: "test",

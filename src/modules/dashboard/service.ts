@@ -421,6 +421,9 @@ export class DashboardService {
 
     try {
       if (input.scope === "general") {
+        if (input.projectId) {
+          throw new AppError(400, "General dashboard refresh must not include projectId", "dashboard_general_project_id_forbidden");
+        }
         const result = await this.buildAndPersistGeneralSnapshot(input.orgId);
         await this.finishRefreshJob(idempotencyKey);
         return result;
@@ -464,7 +467,11 @@ export class DashboardService {
       return await this.buildAndPersistGeneralSnapshot(orgId);
     } catch (error) {
       if (!latest) {
-        throw error;
+        throw new AppError(
+          503,
+          "Dashboard snapshot rebuild failed and no fallback snapshot is available",
+          "dashboard_snapshot_unavailable"
+        );
       }
 
       this.telemetry.increment("orchestra_dashboard_snapshot_fallback_total", { scope: "general" });
@@ -497,7 +504,11 @@ export class DashboardService {
       return await this.buildAndPersistProjectSnapshot(projectId);
     } catch (error) {
       if (!latest) {
-        throw error;
+        throw new AppError(
+          503,
+          "Dashboard snapshot rebuild failed and no fallback snapshot is available",
+          "dashboard_snapshot_unavailable"
+        );
       }
 
       this.telemetry.increment("orchestra_dashboard_snapshot_fallback_total", { scope: "project" });
@@ -992,7 +1003,7 @@ export class DashboardService {
       const status = currentVersion?.status ?? "pending";
       counts[status] += 1;
 
-      if (currentVersion?.processedAt) {
+      if ((status === "ready" || status === "partial") && currentVersion?.processedAt) {
         const iso = currentVersion.processedAt.toISOString();
         if (!latestProcessedAt || iso > latestProcessedAt) {
           latestProcessedAt = iso;

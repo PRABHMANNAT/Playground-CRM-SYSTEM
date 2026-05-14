@@ -895,4 +895,122 @@ describe("DashboardService", () => {
     expect(JSON.stringify(payload.communication)).not.toContain("dashboard.secret.token");
     expect(payload.communication.connectorStatuses[0]?.lastError).toBe("Bearer [redacted] failed");
   });
+
+  it("excludes failed processed versions from document latestProcessedAt", async () => {
+    const readyProcessedAt = new Date("2026-04-20T09:00:00.000Z");
+    const failedProcessedAt = new Date("2026-04-22T09:00:00.000Z");
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [
+            {
+              id: "doc-ready",
+              title: "Ready PRD",
+              currentVersionId: "ver-ready",
+              versions: [{ id: "ver-ready", status: "ready", createdAt: readyProcessedAt, processedAt: readyProcessedAt }]
+            },
+            {
+              id: "doc-failed",
+              title: "Failed PRD",
+              currentVersionId: "ver-failed",
+              versions: [{ id: "ver-failed", status: "failed", createdAt: failedProcessedAt, processedAt: failedProcessedAt }]
+            }
+          ],
+          changeProposals: [],
+          decisions: [],
+          artifacts: [],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async ({ data }) => ({
+          id: "snap-doc-readiness",
+          computedAt: new Date(),
+          payloadJson: data.payloadJson
+        })),
+        update: vi.fn()
+      }
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+
+    expect(payload.documents.readinessState).toBe("watch");
+    expect(payload.documents.latestProcessedAt).toBe(readyProcessedAt.toISOString());
+  });
+
+  it("returns a controlled error when rebuild fails and no fallback snapshot exists", async () => {
+    const prisma = {
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "manager-1" })
+      },
+      organization: {
+        findUniqueOrThrow: vi.fn().mockRejectedValue(new Error("database offline"))
+      }
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      { ensureProjectAccess: vi.fn(), ensureProjectManager: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.getGeneralDashboard({ orgId: "org-1", actorUserId: "manager-1" })
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      code: "dashboard_snapshot_unavailable"
+    });
+  });
+
+  it("rejects general dashboard refresh jobs that carry a projectId", async () => {
+    const jobRunUpsert = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      jobRun: { upsert: jobRunUpsert }
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      { ensureProjectAccess: vi.fn(), ensureProjectManager: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.refreshSnapshotJob({
+        scope: "general",
+        orgId: "org-1",
+        projectId: "project-1",
+        idempotencyKey: "dashboard:general:org-1:test"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "dashboard_general_project_id_forbidden"
+    });
+    expect(jobRunUpsert.mock.calls.at(-1)![0].update.status).toBe("failed");
+  });
 });

@@ -802,7 +802,11 @@ describe("communication layer C3 providers", () => {
     const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };
     const prisma = {
       project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
         findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined)
       },
       communicationConnector: {
         findFirstOrThrow: vi
@@ -1167,6 +1171,7 @@ describe("communication layer C3 providers", () => {
         update: vi.fn(async () => undefined)
       },
       project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
         findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
       },
       jobRun: {
@@ -1175,12 +1180,13 @@ describe("communication layer C3 providers", () => {
       }
     } as any;
 
+    const jobs = { enqueue: vi.fn(async () => undefined) };
     const sync = new SyncService(
       prisma,
       env,
       {} as any,
       { record: vi.fn(async () => undefined) } as any,
-      { enqueue: vi.fn(async () => undefined) } as any,
+      jobs as any,
       vault,
       new Map([["slack", adapter as any]]),
       {
@@ -1233,6 +1239,7 @@ describe("communication layer C3 providers", () => {
         update: vi.fn(async () => undefined)
       },
       project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
         findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
       },
       jobRun: {
@@ -1240,12 +1247,13 @@ describe("communication layer C3 providers", () => {
         update: vi.fn(async () => undefined)
       }
     } as any;
+    const jobs = { enqueue: vi.fn(async () => undefined) };
     const sync = new SyncService(
       prisma,
       env,
       {} as any,
       { record: vi.fn(async () => undefined) } as any,
-      { enqueue: vi.fn(async () => undefined) } as any,
+      jobs as any,
       vault,
       new Map([
         [
@@ -1288,6 +1296,16 @@ describe("communication layer C3 providers", () => {
           lastError: "database write failed"
         })
       })
+    );
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      "refresh_dashboard_snapshot",
+      expect.objectContaining({
+        scope: "project",
+        orgId: "org-1",
+        projectId: "project-1",
+        reason: "communication_sync_failed"
+      }),
+      expect.stringContaining("dashboard:project:project-1:")
     );
   });
 });

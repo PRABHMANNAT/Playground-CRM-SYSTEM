@@ -1791,7 +1791,7 @@ export class SocratesService {
             id: citation.refId,
             OR: [
               { projectId },
-              { projectId: null, scope: "general" }
+              { projectId: null, scope: "general", organization: { projects: { some: { id: projectId } } } }
             ]
           }
         }));

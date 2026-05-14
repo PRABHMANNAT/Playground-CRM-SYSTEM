@@ -2320,6 +2320,7 @@ interface CommunicationSummary {
 - `forceRefresh: true` bypasses cache and generates a fresh snapshot; on project dashboard reads this is manager-only
 - Dashboard-affecting writes enqueue `refresh_dashboard_snapshot` jobs with a per-scope/target/reason/minute idempotency key
 - If rebuild fails and an older snapshot exists, the older snapshot is returned with fallback telemetry; if no older snapshot exists, the request fails with a controlled error
+- `refresh_dashboard_snapshot` payload validation requires `projectId` for project snapshots and forbids `projectId` for general snapshots
 
 ---
 

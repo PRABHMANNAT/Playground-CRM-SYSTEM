@@ -237,9 +237,35 @@ describe("CitationValidationService", () => {
     expect(prisma.dashboardSnapshot.findFirst).toHaveBeenCalledWith({
       where: {
         id: snapshotId,
-        OR: [{ projectId }, { projectId: null, scope: "general" }],
+        OR: [
+          { projectId },
+          { projectId: null, scope: "general", organization: { projects: { some: { id: projectId } } } },
+        ],
       },
     });
+  });
+
+  it("drops general dashboard snapshot citations that are not in the active project org", async () => {
+    const prisma = prismaMock();
+    prisma.dashboardSnapshot.findFirst.mockResolvedValue(null);
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "Wrong org dashboard" }],
+      evidenceCards: [
+        card({
+          sourceType: "dashboard_snapshot",
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "Wrong org dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "dashboard_status",
+    });
+
+    expect(result.valid).toHaveLength(0);
+    expect(result.dropped[0]?.reason).toBe("missing_or_deleted");
   });
 
 

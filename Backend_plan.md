@@ -1219,7 +1219,7 @@ All long-running or retry-sensitive work should go through `job_runs`.
 - `source-package:{projectId}:{currentSourceSignature}`
 - `sync_connector_messages:{connectorId}:{cursorHash}`
 - `change:apply:{changeProposalId}`
-- `dashboard:{scope}:{projectIdOrOrgId}:{reason}:{YYYY-MM-DDTHH:mm}`
+- `dashboard:{scope}:{projectIdOrOrgId}:{reason}:{YYYY-MM-DDTHH:mm}`; project refresh payloads require `projectId`, while general refresh payloads use `projectId = null`
 
 ---
 

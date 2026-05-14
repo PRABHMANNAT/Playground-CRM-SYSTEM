@@ -37,12 +37,29 @@ const socratesSuggestionPayloadSchema = z.object({
   sessionId: idSchema
 });
 
-const dashboardPayloadSchema = optionalIdempotencySchema.extend({
-  scope: z.enum(["general", "project"]),
-  orgId: idSchema,
-  projectId: idSchema.optional().nullable(),
-  reason: z.string().min(1).optional()
-});
+const dashboardPayloadSchema = optionalIdempotencySchema
+  .extend({
+    scope: z.enum(["general", "project"]),
+    orgId: idSchema,
+    projectId: idSchema.optional().nullable(),
+    reason: z.string().min(1).optional()
+  })
+  .superRefine((value, context) => {
+    if (value.scope === "project" && !value.projectId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["projectId"],
+        message: "Project dashboard refresh requires projectId"
+      });
+    }
+    if (value.scope === "general" && value.projectId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["projectId"],
+        message: "General dashboard refresh must not include projectId"
+      });
+    }
+  });
 
 const connectorSyncPayloadSchema = optionalIdempotencySchema.extend({
   connectorId: idSchema,

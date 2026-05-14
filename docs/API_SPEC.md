@@ -1616,6 +1616,7 @@ Return project dashboard snapshot.
 - clients do not have a public dashboard route yet
 - stale or missing snapshots rebuild inline
 - if inline rebuild fails and an older snapshot exists, the older snapshot is returned instead of failing hard
+- if inline rebuild fails and no older snapshot exists, the service returns controlled `dashboard_snapshot_unavailable`
 
 ---
 
@@ -1704,7 +1705,7 @@ Token stream for Socrates.
 Project-scoped server-sent events for:
 - document processing state
 - dashboard snapshot invalidation
-- connector sync completion
+- connector sync completion or failure
 - change acceptance notifications
 - suggestion cache invalidation
 

@@ -513,6 +513,7 @@ The backend must validate that:
 - target exists
 - target belongs to the project
 - target is visible to the requester
+- dashboard snapshot citations are scoped to the active project or to a general snapshot whose organization owns the active project
 
 Never let the frontend invent open-targets without backend validation.
 

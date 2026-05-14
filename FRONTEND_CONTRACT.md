@@ -813,7 +813,7 @@ Backend behavior already implemented:
 - proposal acceptance enqueues dashboard refresh
 - proposal rejection enqueues dashboard refresh
 - document upload enqueues dashboard refresh
-- connector import/revoke/sync flows enqueue dashboard refresh
+- connector import/revoke/sync success and sync failure flows enqueue dashboard refresh
 
 Frontend contract:
 
@@ -847,6 +847,7 @@ Refresh these queries after:
 | connector revoke success | connectors, readiness, project dashboard |
 | sync triggered | connectors detail, sync-runs, job-runs |
 | sync completed | timeline, threads, message detail if open, review queue, project dashboard, job-runs |
+| sync failed | connectors detail, sync-runs, job-runs, project dashboard |
 | classify message/thread | review queue, message/thread detail |
 | ignore insight | review queue, insight lists |
 | create proposal from insight | review queue, proposals list, thread/message detail |

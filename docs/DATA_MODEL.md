@@ -1103,6 +1103,7 @@ Precomputed dashboard payloads.
 
 ### Notes
 - Snapshots should be cheap to read and safe to invalidate/recompute.
+- General dashboard snapshots are stored with `project_id = null`; project dashboard snapshots require the owning `project_id` and matching `org_id`.
 
 ---
 
@@ -1190,6 +1191,7 @@ Async job control plane.
 - job payloads are stored for worker dispatch and failure visibility.
 - manager-facing `GET /v1/projects/:projectId/job-runs` returns sanitized status only and excludes `payload_json`.
 - BullMQ enqueue uses stable idempotency keys where provided, default attempts/backoff, and worker concurrency from env.
+- `refresh_dashboard_snapshot` job payloads require `scope`, `orgId`, and a `projectId` only for `scope = project`; general-scope payloads with `projectId` are rejected.
 - `materialize_recurring_events` is not a current job; recurrence materialization remains synchronous Feature 8 service behavior.
 
 ---

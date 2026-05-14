@@ -3224,7 +3224,7 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 
 - Snapshots are cached for **5 minutes** (`SNAPSHOT_STALE_MS = 5 * 60 * 1000`).
 - Use `forceRefresh=true` only after significant events (proposal accept, document upload, connector sync).
-- The project dashboard snapshot is invalidated automatically after connector import, revoke, and proposal acceptance.
+- The project dashboard snapshot is invalidated automatically after connector import, revoke, sync success/failure, and proposal acceptance.
 
 ### Brain freshness thresholds
 

@@ -397,6 +397,7 @@ export class SyncService {
         provider: connector.provider,
         sync_type: input.syncType
       });
+      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_failed");
       throw error;
     }
   }
