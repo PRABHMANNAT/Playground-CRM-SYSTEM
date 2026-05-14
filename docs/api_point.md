@@ -564,7 +564,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** Get a single project's details.
 
-**Auth:** Bearer token, project manager
+**Auth:** Bearer token, manager/dev project member
 
 **Path params:**
 
@@ -584,7 +584,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** List all members of a project.
 
-**Auth:** Bearer token, project manager
+**Auth:** Bearer token, manager/dev project member
 
 **Path params:**
 
@@ -760,7 +760,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Purpose:** List all documents in a project.
 
-**Auth:** Bearer token, project manager
+**Auth:** Bearer token, manager/dev project member
 
 **Path params:** `projectId` (UUID)
 
