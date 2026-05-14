@@ -2,7 +2,7 @@
 
 Generated: 2026-05-14
 
-Git commit: e54a32b
+Git commit: fc5b75d
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -10,67 +10,7 @@ Source files used:
 
 - `docs/EVALS.md`
 - `docs/SOCRATES_RAG_SPEC.md`
-- `evals/README.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/accepted_proposals.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/brain_graph.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/communications.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/decisions.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/fixture.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/prd.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/product_brain.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/rejected_proposals.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/srs.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/supporting_docs.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/viewer_sections.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/accepted_proposals.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/brain_graph.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/communications.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/decisions.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/fixture.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/prd.md`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/product_brain.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/rejected_proposals.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/srs.md`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/supporting_docs.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/viewer_sections.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/accepted_proposals.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/brain_graph.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/communications.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/decisions.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/fixture.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/prd.md`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/product_brain.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/rejected_proposals.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/srs.md`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/supporting_docs.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/viewer_sections.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/accepted_proposals.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/brain_graph.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/communications.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/decisions.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/fixture.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/prd.md`
-- `evals/fixtures/golden_projects/marketplace_mvp/product_brain.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/rejected_proposals.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/srs.md`
-- `evals/fixtures/golden_projects/marketplace_mvp/supporting_docs.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/viewer_sections.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/accepted_proposals.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/brain_graph.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/communications.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/decisions.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/fixture.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/prd.md`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/product_brain.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/rejected_proposals.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/srs.md`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/supporting_docs.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/viewer_sections.json`
+- `docs/evals/README.md`
 - `evals/helpers/case-bank.ts`
 - `evals/helpers/fixture-world.ts`
 - `evals/helpers/gates.ts`
@@ -200,7 +140,7 @@ Prisma enum count: 52
 
 Migration count: 14
 
-All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `schema.md` are not runtime source of truth.
+All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
 ### Prisma camelCase vs database snake_case
 
@@ -4566,67 +4506,6 @@ Sources:
 
 Eval sources:
 
-- `evals/README.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/accepted_proposals.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/brain_graph.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/communications.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/decisions.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/fixture.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/prd.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/product_brain.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/rejected_proposals.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/srs.md`
-- `evals/fixtures/golden_projects/ai_chatbot_product/supporting_docs.json`
-- `evals/fixtures/golden_projects/ai_chatbot_product/viewer_sections.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/accepted_proposals.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/brain_graph.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/communications.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/decisions.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/fixture.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/prd.md`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/product_brain.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/rejected_proposals.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/srs.md`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/supporting_docs.json`
-- `evals/fixtures/golden_projects/fintech_onboarding_app/viewer_sections.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/accepted_proposals.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/brain_graph.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/communications.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/decisions.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/fixture.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/prd.md`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/product_brain.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/rejected_proposals.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/srs.md`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/supporting_docs.json`
-- `evals/fixtures/golden_projects/logistics_dispatch_app/viewer_sections.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/accepted_proposals.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/brain_graph.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/communications.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/decisions.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/fixture.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/prd.md`
-- `evals/fixtures/golden_projects/marketplace_mvp/product_brain.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/rejected_proposals.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/srs.md`
-- `evals/fixtures/golden_projects/marketplace_mvp/supporting_docs.json`
-- `evals/fixtures/golden_projects/marketplace_mvp/viewer_sections.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/accepted_proposals.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/brain_graph.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/communications.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/decisions.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/fixture.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/prd.md`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/product_brain.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/rejected_proposals.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/srs.md`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/supporting_docs.json`
-- `evals/fixtures/golden_projects/saas_admin_dashboard/viewer_sections.json`
 - `evals/helpers/case-bank.ts`
 - `evals/helpers/fixture-world.ts`
 - `evals/helpers/gates.ts`
@@ -4636,6 +4515,7 @@ Eval sources:
 - `evals/helpers/scoring/messages.ts`
 - `evals/helpers/scoring/socrates.ts`
 - `evals/helpers/types.ts`
+- `docs/evals/README.md`
 
 Exported eval schemas:
 

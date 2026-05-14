@@ -348,13 +348,13 @@ Implemented message-intelligence eval categories and case counts:
 - `invalid_ref` — 20 materialized Part 4 cases
 - legacy `classification`, `false_positive_guard`, `proposal_generation`, and `decision_candidate` JSONL cases still run as extra regressions
 
-Current total: 262 message-intelligence cases. Target-count cases are committed under `evals/fixtures/golden_projects/*/expected_message_intelligence.jsonl` and must carry unique `materialityKey` values.
+Current total: 262 message-intelligence cases. Target-count cases are committed under `docs/fixtures/evals/golden_projects/*/expected_message_intelligence.jsonl` and must carry unique `materialityKey` values.
 
 The runner writes JSON and Markdown reports to `evals/outputs/`.
 
 ## Current documentation references
 
-The active communication-layer contract is documented here and in `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, `docs/ROLE_CAPABILITIES.md`, and generated `schema.md`. Historical C1-C4 build notes were removed from the active tree so launch owners do not confuse implementation history with the current runtime contract.
+The active communication-layer contract is documented here and in `COMMUNICATION_CONNECTORS_RUNBOOK.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md`, `ROLE_CAPABILITIES.md`, and generated `schema.md`. Historical C1-C4 build notes were removed from the active tree so launch owners do not confuse implementation history with the current runtime contract.
 
 ## Audit Notes — 2026-04-21
 

@@ -9,20 +9,20 @@ Historical plans, duplicate implementation reports, and stale audit reports have
 Use this order for launch onboarding:
 
 1. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - practical setup, integration, and launch checklist.
-2. [Root README](../README.md) - repo overview, commands, and owner map.
-3. [Frontend Contract](../FRONTEND_CONTRACT.md) - screen-by-screen integration contract.
-4. [API Specification](API_SPEC.md) and [API Endpoint Guide](../api_point.md) - route-level API behavior.
-5. [Auth Runtime Contract](../auth.md) - JWTs, refresh tokens, roles, and client shares.
-6. [Schema Source of Truth](../schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](../DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
+2. [Root README](PROJECT_README.md) - repo overview, commands, and owner map.
+3. [Frontend Contract](FRONTEND_CONTRACT.md) - screen-by-screen integration contract.
+4. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
+5. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
+6. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
 7. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
-8. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](../scripts/smoke/README.md) - release gates and smoke proof rules.
+8. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
 
 ## Frontend Team Docs
 
-- [FRONTEND_CONTRACT.md](../FRONTEND_CONTRACT.md) is the primary page integration contract.
+- [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) is the primary page integration contract.
 - [API_SPEC.md](API_SPEC.md) defines route groups, role requirements, request/response expectations, and smoke coverage.
-- [api_point.md](../api_point.md) gives practical endpoint examples and auth request flows.
-- [auth.md](../auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
+- [api_point.md](api_point.md) gives practical endpoint examples and auth request flows.
+- [auth.md](auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) is the permission matrix for manager, dev, and client behavior.
 
@@ -35,9 +35,9 @@ Frontend rules that must not be worked around client-side:
 
 ## Database Team Docs
 
-- [schema.md](../schema.md) is generated from runtime sources and is the schema source of truth for Prisma models, enums, mappings, routes, jobs, env, and invariants.
+- [schema.md](schema.md) is generated from runtime sources and is the schema source of truth for Prisma models, enums, mappings, routes, jobs, env, and invariants.
 - [DATA_MODEL.md](DATA_MODEL.md) explains product-level data modeling and source-evidence/current-truth separation.
-- [DB_HANDOFF.md](../DB_HANDOFF.md) gives launch proof SQL and DB owner checklist.
+- [DB_HANDOFF.md](DB_HANDOFF.md) gives launch proof SQL and DB owner checklist.
 - [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md) defines required infrastructure and environment variables.
 
 Database rules that must not be bypassed:
@@ -53,7 +53,7 @@ Database rules that must not be bypassed:
 
 - [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md) defines what must be true before launch.
 - [EVALS.md](EVALS.md) defines Socrates and message-intelligence evals.
-- [scripts/smoke/README.md](../scripts/smoke/README.md) defines dry-run, mock, and HTTP smoke modes.
+- [smoke/README.md](smoke/README.md) defines dry-run, mock, and HTTP smoke modes.
 
 Release proof rules:
 
@@ -64,9 +64,9 @@ Release proof rules:
 
 ## Product And Feature Docs
 
-- [PRODUCT_OVERVIEW.md](../PRODUCT_OVERVIEW.md) explains the current Orchestra product.
-- [FEATURES.md](../FEATURES.md) summarizes active features.
-- [feature1.md](../feature1.md) through [feature8.md](../feature8.md) provide feature-level product behavior.
+- [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md) explains the current Orchestra product.
+- [FEATURES.md](FEATURES.md) summarizes active features.
+- [feature1.md](feature1.md) through [feature8.md](feature8.md) provide feature-level product behavior.
 - [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md) is the operational runbook for Step 5 communication connectors.
 - [SOCRATES_RAG_SPEC.md](SOCRATES_RAG_SPEC.md) is the Socrates/RAG contract.
 - [SPEC_UPDATE_RULES.md](SPEC_UPDATE_RULES.md) defines truth-gated spec update behavior.
@@ -78,7 +78,7 @@ Feature docs are product references, not the source of database or route truth. 
 
 - Keep this index current whenever adding or removing Markdown files.
 - Do not reintroduce historical audit reports into the active handoff path.
-- Do not add duplicate frontend auth docs under `frontend/`; use root [auth.md](../auth.md).
+- Do not add duplicate frontend auth docs under `frontend/`; use root [auth.md](auth.md).
 - Do not add duplicate RAG docs at repo root; use [SOCRATES_RAG_SPEC.md](SOCRATES_RAG_SPEC.md).
-- Regenerate [schema.md](../schema.md) with `npm run docs:generate:schema` after schema, route, job, env, provider, or AI contract changes.
+- Regenerate [schema.md](schema.md) with `npm run docs:generate:schema` after schema, route, job, env, provider, or AI contract changes.
 - Generated smoke/eval artifacts should stay ignored unless a repo policy explicitly says otherwise.

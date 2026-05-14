@@ -62,7 +62,7 @@ export function getMessageGateMinimums() {
   return MESSAGE_TARGETS;
 }
 
-export async function loadGoldenProjectFixtures(rootDir = path.resolve("evals", "fixtures", "golden_projects")) {
+export async function loadGoldenProjectFixtures(rootDir = path.resolve("docs", "fixtures", "evals", "golden_projects")) {
   const entries = await readdir(rootDir, { withFileTypes: true });
   const fixtures: GoldenProject[] = [];
   for (const entry of entries) {

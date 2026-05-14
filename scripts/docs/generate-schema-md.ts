@@ -302,9 +302,13 @@ const jobFiles = walk("src/lib/jobs").filter((file) => file.endsWith(".ts"));
 const socratesFiles = [...walk("src/modules/socrates"), ...walk("src/lib/retrieval")].filter((file) => file.endsWith(".ts"));
 const communicationFiles = [...walk("src/modules/communications"), ...walk("src/lib/communications")].filter((file) => file.endsWith(".ts"));
 const feature8Files = walk("src/modules/project-ops").filter((file) => file.endsWith(".ts"));
-const evalFiles = walk("evals").filter(
-  (file) => !file.startsWith("evals/outputs/") && (file.endsWith(".ts") || file.endsWith(".json") || file.endsWith(".md"))
-);
+const evalFiles = [
+  ...walk("evals").filter(
+    (file) => !file.startsWith("evals/outputs/") && (file.endsWith(".ts") || file.endsWith(".json"))
+  ),
+  ...walk("docs/evals").filter((file) => file.endsWith(".md")),
+  ...walk("docs/fixtures/evals").filter((file) => file.endsWith(".json") || file.endsWith(".md") || file.endsWith(".jsonl"))
+];
 const routeRows = extractRoutes(routeFiles);
 const exportedSchemaRows = extractExportedSchemas(schemaFiles);
 const inlineSchemaRows = extractInlineSchemas(routeFiles.concat(serviceFiles));
@@ -354,7 +358,7 @@ Prisma enum count: ${enums.length}
 
 Migration count: ${migrations.length}
 
-All primary identifiers in the current Prisma schema are UUID-based where model IDs use \`@default(uuid()) @db.Uuid\`. Older non-UUID examples formerly in \`schema.md\` are not runtime source of truth.
+All primary identifiers in the current Prisma schema are UUID-based where model IDs use \`@default(uuid()) @db.Uuid\`. Older non-UUID examples formerly in \`docs/schema.md\` are not runtime source of truth.
 
 ### Prisma camelCase vs database snake_case
 
@@ -807,6 +811,6 @@ DB handoff owners should verify:
 - API/frontend teams consume DTOs, not raw table rows.
 `);
 
-writeFileSync(path.join(repoRoot, "schema.md"), `${sections.join("\n\n").trimEnd()}\n`, "utf8");
+writeFileSync(path.join(repoRoot, "docs/schema.md"), `${sections.join("\n\n").trimEnd()}\n`, "utf8");
 
-console.log(`Generated schema.md from ${models.length} models, ${enums.length} enums, ${migrations.length} migrations, ${routeRows.length} routes.`);
+console.log(`Generated docs/schema.md from ${models.length} models, ${enums.length} enums, ${migrations.length} migrations, ${routeRows.length} routes.`);

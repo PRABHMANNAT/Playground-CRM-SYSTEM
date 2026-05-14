@@ -2,7 +2,7 @@
 
 This file defines how Claude Code should behave when working on **Orchestra**.
 
-This is an agent-only instruction file. It is not a frontend, database, or launch handoff document. Human integration owners should start with `README.md`, `docs/README.md`, and `docs/FRONTEND_DB_LAUNCH_GUIDE.md`.
+This is an agent-only instruction file. It is not a frontend, database, or launch handoff document. Human integration owners should start with `docs/PROJECT_README.md`, `docs/README.md`, and `docs/FRONTEND_DB_LAUNCH_GUIDE.md`.
 
 It is adapted from the same core ideas popularized in the `CLAUDE.md` pattern: think before coding, prefer simplicity, make surgical changes, and work against verifiable goals. The rules below are specific to this product and repository.
 
@@ -37,22 +37,22 @@ Before coding, read the smallest set of docs necessary for the task.
 
 Use this priority order:
 
-1. `README.md`
+1. `docs/PROJECT_README.md`
 2. `docs/README.md`
 3. `docs/FRONTEND_DB_LAUNCH_GUIDE.md`
 4. `PRODUCT_OVERVIEW.md`
 5. `FEATURES.md`
 6. `schema.md`
-7. `docs/DATA_MODEL.md`
-8. `docs/API_SPEC.md`
+7. `DATA_MODEL.md`
+8. `API_SPEC.md`
 9. `FRONTEND_CONTRACT.md`
 10. `api_point.md`
 11. `auth.md`
-12. `docs/SOCRATES_RAG_SPEC.md`
-13. `docs/PAGES_AND_CONTEXT.md`
-14. `docs/ROLE_CAPABILITIES.md`
-15. `docs/SPEC_UPDATE_RULES.md`
-16. `docs/ENV_AND_DEPLOYMENT.md`
+12. `SOCRATES_RAG_SPEC.md`
+13. `PAGES_AND_CONTEXT.md`
+14. `ROLE_CAPABILITIES.md`
+15. `SPEC_UPDATE_RULES.md`
+16. `ENV_AND_DEPLOYMENT.md`
 
 If code conflicts with docs, do **not** silently choose one.
 First determine whether:

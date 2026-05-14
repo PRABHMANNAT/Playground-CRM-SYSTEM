@@ -9,13 +9,13 @@ This repository is the backend source of truth for frontend integration, databas
 
 Read these files in order when onboarding a frontend, database, QA, or deployment owner:
 
-1. [Documentation Index](docs/README.md) - the canonical map of maintained docs.
-2. [Frontend and DB Launch Guide](docs/FRONTEND_DB_LAUNCH_GUIDE.md) - end-to-end setup and launch handoff.
+1. [Documentation Index](README.md) - the canonical map of maintained docs.
+2. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - end-to-end setup and launch handoff.
 3. [Frontend Contract](FRONTEND_CONTRACT.md) - page-by-page frontend integration behavior.
-4. [API Specification](docs/API_SPEC.md) and [API Endpoint Guide](api_point.md) - route contracts and examples.
-5. [Schema Source of Truth](schema.md), [Data Model](docs/DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, PostgreSQL, pgvector, migrations, and DB proof.
-6. [Environment and Deployment](docs/ENV_AND_DEPLOYMENT.md) - runtime topology and environment variables.
-7. [Backend Launch Contract](docs/BACKEND_LAUNCH_CONTRACT.md) and [Smoke Harness README](scripts/smoke/README.md) - launch proof rules.
+4. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route contracts and examples.
+5. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, PostgreSQL, pgvector, migrations, and DB proof.
+6. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology and environment variables.
+7. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md) and [Smoke Harness README](smoke/README.md) - launch proof rules.
 
 Historical plans, duplicate communication-layer build notes, and stale audit reports have been removed from the active tree so the team does not confuse old status with current runtime contracts. Git history remains the archive.
 
@@ -102,9 +102,9 @@ npx prisma validate
 
 ## Launch Ownership
 
-- Frontend owner: use [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [docs/API_SPEC.md](docs/API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).
-- Database owner: use [schema.md](schema.md), [docs/DATA_MODEL.md](docs/DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [docs/ENV_AND_DEPLOYMENT.md](docs/ENV_AND_DEPLOYMENT.md).
-- QA/release owner: use [docs/EVALS.md](docs/EVALS.md), [docs/BACKEND_LAUNCH_CONTRACT.md](docs/BACKEND_LAUNCH_CONTRACT.md), and [scripts/smoke/README.md](scripts/smoke/README.md).
-- Connector/security owner: use [docs/COMMUNICATION_CONNECTORS_RUNBOOK.md](docs/COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [docs/ROLE_CAPABILITIES.md](docs/ROLE_CAPABILITIES.md).
+- Frontend owner: use [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).
+- Database owner: use [schema.md](schema.md), [DATA_MODEL.md](DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
+- QA/release owner: use [EVALS.md](EVALS.md), [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md), and [smoke/README.md](smoke/README.md).
+- Connector/security owner: use [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md).
 
 If two docs disagree, treat code, Prisma schema, route schemas, and generated `schema.md` as authoritative. Then update the stale doc in the same change.

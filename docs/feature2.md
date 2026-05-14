@@ -821,7 +821,7 @@ Implemented Socrates eval categories and case counts:
 - `bad_ambiguous_no_evidence` — 20 materialized Part 4 cases
 - legacy `citation_correctness` and `role_safety` JSONL cases still run as extra regressions
 
-Current total: 274 Socrates cases. Target-count cases are committed under `evals/fixtures/golden_projects/*/expected_socrates.jsonl` and must carry unique `materialityKey` values.
+Current total: 274 Socrates cases. Target-count cases are committed under `docs/fixtures/evals/golden_projects/*/expected_socrates.jsonl` and must carry unique `materialityKey` values.
 
 Reports are emitted to `evals/outputs/` in JSON and Markdown form for local debugging and CI artifacts.
 

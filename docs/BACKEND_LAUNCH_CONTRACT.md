@@ -107,7 +107,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Signup/login/logout-style auth events through `AuditService` where implemented |
 | Cross-feature side effects | Establishes org/user identity and default role for every internal module |
 | Tests covering it | `tests/routes.test.ts` and auth-dependent route tests |
-| Docs covering it | `auth.md`, `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `auth.md`, `API_SPEC.md`, `ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Route schemas are inline rather than in a module schema file; acceptable for Day 1, but Day 2 should audit refresh-token rotation and production cookie/header policy. |
 
 ### `projects`
@@ -130,7 +130,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Project creation |
 | Cross-feature side effects | Project access is the shared gate for documents, brain, dashboard, Socrates, communications, client shares, and project ops |
 | Tests covering it | `tests/routes.test.ts`, downstream service tests |
-| Docs covering it | `docs/API_SPEC.md`, `docs/ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `API_SPEC.md`, `ROLE_CAPABILITIES.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Project-level access is service-owned and heavily reused. Day 2 should verify every route calls project access through the canonical service path. |
 
 ### `memberships`
@@ -153,7 +153,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | `project_member_added`, `project_member_updated`, `project_member_deactivated`, `project_member_reactivated`, plus project creation for initial manager membership. |
 | Cross-feature side effects | Membership checks gate internal access to documents, brain, dashboard, Socrates, communications, client shares, and project ops. |
 | Tests covering it | `tests/project-service.test.ts`, `tests/routes.test.ts`, and downstream authz tests. |
-| Docs covering it | `docs/ROLE_CAPABILITIES.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, this contract. |
+| Docs covering it | `ROLE_CAPABILITIES.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md`, this contract. |
 | Known risks/gaps | Membership is conceptual rather than a standalone module, by design for this hardening pass. If membership behavior grows beyond add/update/list/access checks, extract a `MembershipService`. |
 
 ### `documents`
@@ -176,7 +176,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Upload, reprocess, parse/index lifecycle events where implemented |
 | Cross-feature side effects | Successful embedding queues Product Brain source package generation; viewer/provenance feeds Socrates, Live Doc, Client Portal, and communication-origin answers |
 | Tests covering it | `tests/document-service.test.ts`, `tests/chunking.test.ts`, `tests/routes.test.ts` |
-| Docs covering it | `feature1.md`, `feature3.md`, `docs/API_SPEC.md`, `docs/DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `feature1.md`, `feature3.md`, `API_SPEC.md`, `DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Multipart route necessarily contains upload parsing and buffer materialization inline. This is acceptable but should receive file-size/storage failure smoke tests in Day 6. |
 
 ### `brain`
@@ -199,7 +199,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Brain rebuild/generation lifecycle |
 | Cross-feature side effects | Product Brain generation queues Live Doc generation; current truth feeds Socrates, Dashboard, Client Portal, and change application |
 | Tests covering it | `tests/brain-service.test.ts`, Socrates evals |
-| Docs covering it | `feature1.md`, `docs/API_SPEC.md`, `docs/DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `feature1.md`, `API_SPEC.md`, `DATA_MODEL.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | The generation chain is service-owned and idempotency-keyed. Product Brain generation now sends compact, truncated artifact context to the model instead of unbounded source/graph/change dumps while preserving full stored artifacts for signatures and fallback generation. Day 5 should verify worker/inline handler parity for every generation job. |
 
 ### `changes`
@@ -222,7 +222,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Proposal create/accept/reject/apply |
 | Cross-feature side effects | Accepted proposals update Product Brain/current truth, regenerate Live Doc, affect viewer overlays, Socrates retrieval, and dashboard snapshots |
 | Tests covering it | `tests/change-proposal-service.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts` |
-| Docs covering it | `feature1.md`, `feature2.md`, `feature3.md`, `feature5.md`, `docs/API_SPEC.md` |
+| Docs covering it | `feature1.md`, `feature2.md`, `feature3.md`, `feature5.md`, `API_SPEC.md` |
 | Known risks/gaps | This is the highest-integrity truth gate. Day 4 should re-audit every communication-derived proposal path against this service. |
 
 ### `live-doc`
@@ -245,7 +245,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Live Doc draft/comment/refresh events |
 | Cross-feature side effects | Draft edits can create proposals; accepted proposals refresh Live Doc; Socrates `live_doc` context cites Live Doc sections |
 | Tests covering it | `tests/live-doc-service.test.ts`, Socrates evals |
-| Docs covering it | `feature3.md`, `feature2.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `feature3.md`, `feature2.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Diagram generation is intentionally ephemeral. Day 3 should verify citation/open-target behavior for Live Doc sections after frontend integration. |
 
 ### `socrates`
@@ -268,7 +268,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Session/message events where implemented |
 | Cross-feature side effects | Reads from accepted truth, original docs/messages, Live Doc, dashboard context; must not mutate truth |
 | Tests covering it | `tests/socrates-*.test.ts`, `tests/socrates-routes.test.ts`, `evals/socrates/*` |
-| Docs covering it | `feature2.md`, `docs/SOCRATES_RAG_SPEC.md`, `docs/PAGES_AND_CONTEXT.md`, `docs/EVALS.md` |
+| Docs covering it | `feature2.md`, `SOCRATES_RAG_SPEC.md`, `PAGES_AND_CONTEXT.md`, `EVALS.md` |
 | Known risks/gaps | SSE route intentionally bypasses JSON envelope. Day 3 should stress disconnect/retry behavior and ensure no internal-only citations leak to client contexts. |
 
 ### `dashboard`
@@ -291,7 +291,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Dashboard refresh events where implemented |
 | Cross-feature side effects | Receives refresh requests from documents, brain, changes, communications, Live Doc, Feature 7, and Feature 8 |
 | Tests covering it | `tests/dashboard-service.test.ts`, project-ops tests |
-| Docs covering it | `feature4.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `feature4.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Day 6 should run launch-loop smoke with multiple producers refreshing dashboard to confirm no refresh storm or stale snapshot behavior. |
 
 ### `communications`
@@ -314,7 +314,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Connector lifecycle, sync, timeline access, indexing, classification, proposal conversion |
 | Cross-feature side effects | Insight proposals feed `changes` only after backend truth-policy eligibility; ignored insights and proposal lifecycle changes refresh dashboard review pressure; accepted proposals update Product Brain/Live Doc/Dashboard/Socrates; message evidence feeds viewer/provenance |
 | Tests covering it | `tests/communications-service.test.ts`, `tests/communication-providers.test.ts`, `tests/communication-insights.service.test.ts`, `tests/communications-schemas.test.ts`, `tests/launch_gate_communication_truth.e2e.test.ts`, message evals |
-| Docs covering it | `feature5.md`, `communication_layer*.md`, `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md` |
+| Docs covering it | `feature5.md`, `communication_layer*.md`, `COMMUNICATION_CONNECTORS_RUNBOOK.md`, `API_SPEC.md` |
 | Known risks/gaps | Day 4 policy hardening is implemented: classifier refs are candidate-bound, same-body/state classifications do not overwrite history, review-only insight types do not auto-promote, and thread-derived proposals preserve all source messages. Day 5 adds provider readiness, credential-safe connector DTOs, deterministic manual-import attachment ids, sync cursor safety tests, manager-only sanitized project job-runs, job policy attempts/backoff, and production inline-mode rejection. `ingest_communication_batch` has a shared handler but no visible producer and remains intentionally future/deferred until a batch producer is added. |
 
 ### `client-view`
@@ -337,7 +337,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Share create/update/rotate/revoke/resolve events where implemented |
 | Cross-feature side effects | Reads accepted Product Brain/docs through client-safe filters; must not expose communications/project ops/internal dashboard |
 | Tests covering it | `tests/client-view.test.ts`, `tests/routes.test.ts` |
-| Docs covering it | `feature6.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md` |
+| Docs covering it | `feature6.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Public token routes intentionally do not use JWT auth. They resolve only by hashed share token and must stay projection-filtered. |
 
 ### `project-ops`
@@ -360,7 +360,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Project ops CRUD, recurrence, calendar connection/sync, cost-entry events |
 | Cross-feature side effects | Dashboard refresh and operational context; no Product Brain truth mutation and no client exposure by default |
 | Tests covering it | `tests/project-ops.service.test.ts`, `tests/feature8-project-ops.test.ts`, `tests/dashboard-service.test.ts` |
-| Docs covering it | `feature7.md`, `feature8.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, `docs/ROLE_CAPABILITIES.md` |
+| Docs covering it | `feature7.md`, `feature8.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md`, `ROLE_CAPABILITIES.md` |
 | Known risks/gaps | `materialiseOccurrences` is synchronous and not represented by a formal worker job. This is acceptable at current scale but should be reviewed on Day 5 if recurrence volume grows. |
 
 ### `audit`
@@ -383,7 +383,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | N/A; it writes events for other modules |
 | Cross-feature side effects | Shared observability and accountability surface |
 | Tests covering it | Indirect through service tests |
-| Docs covering it | `docs/DATA_MODEL.md`, feature docs |
+| Docs covering it | `DATA_MODEL.md`, feature docs |
 | Known risks/gaps | No audit-read/admin API is launch-required. Day 7 should verify sensitive payloads do not store secrets. |
 
 ### `jobs/workers`
@@ -406,7 +406,7 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Audit events emitted | Worker telemetry logs/metrics; service-specific audit events |
 | Cross-feature side effects | Async backbone for documents, brain, Live Doc, changes, dashboard, communications, and calendar sync |
 | Tests covering it | Indirect through inline mode service tests |
-| Docs covering it | `docs/ENV_AND_DEPLOYMENT.md`, this document |
+| Docs covering it | `ENV_AND_DEPLOYMENT.md`, this document |
 | Known risks/gaps | Handler maps now share `createJobHandlers`. `src/lib/jobs/policy.ts` centralizes attempts/backoff/heavy-job metadata and production rejects `QUEUE_MODE=inline`. `ingest_communication_batch` has a handler but still lacks an active producer; it is documented as future/deferred rather than removed. |
 
 ## Route Thinness Findings

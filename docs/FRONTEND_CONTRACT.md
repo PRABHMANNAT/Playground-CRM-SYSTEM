@@ -35,7 +35,7 @@ It is not just an API list. It documents how the frontend should wire the produc
 - route/input schemas in `src/modules/**/schemas.ts`
 - service behavior in `src/modules/**/service.ts`
 - auth enforcement in `src/app/auth.ts`
-- shell/page assumptions in `README.md` and `docs/PAGES_AND_CONTEXT.md`
+- shell/page assumptions in `PROJECT_README.md` and `PAGES_AND_CONTEXT.md`
 - current product docs (`feature1.md` through `feature5.md`)
 
 Use this file when building the frontend shell, the page data layer, the Socrates panel integration, viewer navigation, communication review surfaces, and cache invalidation behavior.
@@ -1432,7 +1432,7 @@ Primary docs cross-checked:
 
 - `api_point.md`
 - `schema.md`
-- `README.md`
+- `PROJECT_README.md`
 - `feature1.md`
 - `feature2.md`
 - `feature3.md`
@@ -1441,10 +1441,10 @@ Primary docs cross-checked:
 - `feature6.md`
 - `feature7.md`
 - `feature5.md`
-- `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`
-- `docs/API_SPEC.md`
-- `docs/PAGES_AND_CONTEXT.md`
-- `docs/ROLE_CAPABILITIES.md`
+- `COMMUNICATION_CONNECTORS_RUNBOOK.md`
+- `API_SPEC.md`
+- `PAGES_AND_CONTEXT.md`
+- `ROLE_CAPABILITIES.md`
 
 ---
 

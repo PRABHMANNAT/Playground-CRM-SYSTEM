@@ -41,30 +41,30 @@ Hard product rules:
 
 Frontend owners should use:
 
-- [FRONTEND_CONTRACT.md](../FRONTEND_CONTRACT.md) for screen-by-screen behavior.
+- [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) for screen-by-screen behavior.
 - [API_SPEC.md](API_SPEC.md) for route groups and role rules.
-- [api_point.md](../api_point.md) for practical endpoint examples.
-- [auth.md](../auth.md) for JWT, refresh token, and client-share behavior.
+- [api_point.md](api_point.md) for practical endpoint examples.
+- [auth.md](auth.md) for JWT, refresh token, and client-share behavior.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) for manager/dev/client permissions.
 
 Database owners should use:
 
-- [schema.md](../schema.md) for generated Prisma/runtime schema source of truth.
+- [schema.md](schema.md) for generated Prisma/runtime schema source of truth.
 - [DATA_MODEL.md](DATA_MODEL.md) for model intent and invariants.
-- [DB_HANDOFF.md](../DB_HANDOFF.md) for DB proof SQL and launch checklist.
+- [DB_HANDOFF.md](DB_HANDOFF.md) for DB proof SQL and launch checklist.
 - [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md) for infrastructure and environment variables.
 
 QA/release owners should use:
 
 - [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md).
 - [EVALS.md](EVALS.md).
-- [scripts/smoke/README.md](../scripts/smoke/README.md).
+- [smoke/README.md](smoke/README.md).
 
 If docs disagree, the order of authority is:
 
 1. Runtime code and route handlers.
 2. `prisma/schema.prisma` and migrations.
-3. Generated [schema.md](../schema.md).
+3. Generated [schema.md](schema.md).
 4. API/Zod schemas in `src/modules/**/schemas.ts` and route files.
 5. Canonical docs listed above.
 6. Feature docs.
@@ -185,7 +185,7 @@ Database owner must prove:
 - Backup/restore smoke has been completed.
 - Real HTTP smoke passes after restore.
 
-Use [DB_HANDOFF.md](../DB_HANDOFF.md) for exact SQL.
+Use [DB_HANDOFF.md](DB_HANDOFF.md) for exact SQL.
 
 ## 5. Production Environment Rules
 
@@ -251,7 +251,7 @@ Token handling:
 
 ## 7. Frontend Page Integration Map
 
-Use [FRONTEND_CONTRACT.md](../FRONTEND_CONTRACT.md) for full wire behavior. This is the launch wiring summary.
+Use [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) for full wire behavior. This is the launch wiring summary.
 
 Dashboard:
 

@@ -42,7 +42,7 @@ It validates more than answer text. The gate scores:
 
 ## Fixture model
 
-Golden project fixtures live under `evals/fixtures/golden_projects/`:
+Golden project fixtures live under `docs/fixtures/evals/golden_projects/`:
 
 - `marketplace_mvp`
 - `saas_admin_dashboard`

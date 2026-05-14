@@ -11,7 +11,7 @@ describe("Part 4 eval scoring and gates", () => {
   it("does not allow dashboard snapshots in client-safe Socrates fixture expectations", () => {
     const files = [
       ...fs.readdirSync(path.resolve("evals", "socrates")).filter((file) => file.endsWith(".jsonl")).map((file) => path.resolve("evals", "socrates", file)),
-      ...findFiles(path.resolve("evals", "fixtures", "golden_projects"), "expected_socrates.jsonl")
+      ...findFiles(path.resolve("docs", "fixtures", "evals", "golden_projects"), "expected_socrates.jsonl")
     ];
 
     const leakingCases: string[] = [];

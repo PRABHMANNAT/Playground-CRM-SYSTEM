@@ -19,7 +19,7 @@ Part 4 turns the harness into a release gate with:
 
 ```text
 evals/
-  README.md
+  docs/PROJECT_README.md
   fixtures/
     golden_projects/
       marketplace_mvp/
@@ -70,7 +70,7 @@ Supported runner flags:
 
 ## Golden fixtures
 
-Five synthetic golden project fixtures are loaded from `evals/fixtures/golden_projects/`:
+Five synthetic golden project fixtures are loaded from `docs/fixtures/evals/golden_projects/`:
 
 - `marketplace_mvp`
 - `saas_admin_dashboard`

@@ -42,5 +42,5 @@ Reports redact access tokens, refresh tokens, raw client share tokens, authoriza
 
 ## Fixtures
 
-- `fixtures/launch-loop-prd.md` is uploaded as pasted Markdown through `/v1/projects/:projectId/documents/upload`.
+- `docs/fixtures/smoke/launch-loop-prd.md` is uploaded as pasted Markdown through `/v1/projects/:projectId/documents/upload`.
 - `fixtures/manual-import-requirement-change.json` is imported through `/v1/projects/:projectId/communications/import`.

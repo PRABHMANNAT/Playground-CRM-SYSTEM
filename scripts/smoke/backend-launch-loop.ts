@@ -248,7 +248,7 @@ export function buildConfig(env: NodeJS.ProcessEnv = process.env, args: SmokeArg
     projectName: env.SMOKE_PROJECT_NAME ?? `Launch Loop ${new Date().toISOString().slice(0, 19)}`,
     timeoutMs: Number(env.SMOKE_TIMEOUT_MS ?? 120000),
     pollIntervalMs: Number(env.SMOKE_POLL_INTERVAL_MS ?? 2500),
-    documentPath: path.resolve(repoRoot, env.SMOKE_DOCUMENT_PATH ?? "scripts/smoke/fixtures/launch-loop-prd.md"),
+    documentPath: path.resolve(repoRoot, env.SMOKE_DOCUMENT_PATH ?? "docs/fixtures/smoke/launch-loop-prd.md"),
     manualImportPath: path.resolve(
       repoRoot,
       env.SMOKE_MANUAL_IMPORT_PATH ?? "scripts/smoke/fixtures/manual-import-requirement-change.json"
