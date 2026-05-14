@@ -2,7 +2,7 @@
 
 Generated: 2026-05-14
 
-Git commit: 6ca2ff2
+Git commit: e54a32b
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 

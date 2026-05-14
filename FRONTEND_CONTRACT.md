@@ -1440,7 +1440,8 @@ Primary docs cross-checked:
 - `feature5.md`
 - `feature6.md`
 - `feature7.md`
-- `communication_layer.md`
+- `feature5.md`
+- `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`
 - `docs/API_SPEC.md`
 - `docs/PAGES_AND_CONTEXT.md`
 - `docs/ROLE_CAPABILITIES.md`

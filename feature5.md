@@ -352,12 +352,9 @@ Current total: 262 message-intelligence cases. Target-count cases are committed 
 
 The runner writes JSON and Markdown reports to `evals/outputs/`.
 
-## Rebuild reference
+## Current documentation references
 
-- `communication_layer_C1.md` documents the foundation build
-- `communication_layer_C2.md` documents the intelligence/review build
-- `communication_layer_C3.md` documents Slack/Gmail production connector work
-- `communication_layer_C4.md` documents Outlook/Teams/WhatsApp and hardening work
+The active communication-layer contract is documented here and in `docs/COMMUNICATION_CONNECTORS_RUNBOOK.md`, `docs/API_SPEC.md`, `FRONTEND_CONTRACT.md`, `docs/ROLE_CAPABILITIES.md`, and generated `schema.md`. Historical C1-C4 build notes were removed from the active tree so launch owners do not confuse implementation history with the current runtime contract.
 
 ## Audit Notes — 2026-04-21
 

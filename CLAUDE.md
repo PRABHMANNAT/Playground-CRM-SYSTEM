@@ -2,7 +2,9 @@
 
 This file defines how Claude Code should behave when working on **Orchestra**.
 
-It is adapted from the same core ideas popularized in the Karpathy-inspired `CLAUDE.md` pattern — think before coding, prefer simplicity, make surgical changes, and work against verifiable goals — but rewritten to match **this specific product, repo, and backend build**. The reference repo frames those four principles as the main guardrails for reducing common LLM coding mistakes. citeturn281048view0turn118445view0
+This is an agent-only instruction file. It is not a frontend, database, or launch handoff document. Human integration owners should start with `README.md`, `docs/README.md`, and `docs/FRONTEND_DB_LAUNCH_GUIDE.md`.
+
+It is adapted from the same core ideas popularized in the `CLAUDE.md` pattern: think before coding, prefer simplicity, make surgical changes, and work against verifiable goals. The rules below are specific to this product and repository.
 
 This file is **project-specific** and should override generic agent habits.
 
@@ -14,14 +16,18 @@ Orchestra is a **PRD-aware, AI-centric product brain** for client-facing softwar
 
 This repository is **not** building the old Orchestra with prototype generation, board sync, delivery control tower, or developer-surveillance features.
 
-The active product surfaces are only:
+The active product surfaces are:
 
 1. **Product Brain**
 2. **Socrates**
-3. **Live Doc Viewer**
+3. **Live Doc Viewer / Live Doc**
 4. **Dashboard**
+5. **Communication Layer**
+6. **Client Portal**
+7. **Project Ops**
+8. **Calendar/cost automation where implemented**
 
-These four surfaces and their supporting backend systems are the only active scope unless the user explicitly changes product direction. The authoritative product docs state this clearly. fileciteturn38file7 fileciteturn38file8 fileciteturn38file9
+These surfaces and their supporting backend systems are the active scope unless the user explicitly changes product direction.
 
 ---
 
@@ -32,19 +38,21 @@ Before coding, read the smallest set of docs necessary for the task.
 Use this priority order:
 
 1. `README.md`
-2. `PRODUCT_OVERVIEW.md`
-3. `MVP_SCOPE.md`
-4. `FEATURES.md`
-5. `BUILD_PLAN.md`
-6. `Backend_plan.md`
+2. `docs/README.md`
+3. `docs/FRONTEND_DB_LAUNCH_GUIDE.md`
+4. `PRODUCT_OVERVIEW.md`
+5. `FEATURES.md`
+6. `schema.md`
 7. `docs/DATA_MODEL.md`
 8. `docs/API_SPEC.md`
-9. `docs/SOCRATES_RAG_SPEC.md`
-10. `docs/PAGES_AND_CONTEXT.md`
-11. `docs/ROLE_CAPABILITIES.md`
-12. `docs/SPEC_UPDATE_RULES.md`
-13. `docs/ENV_AND_DEPLOYMENT.md`
-14. `docs/rag.md`
+9. `FRONTEND_CONTRACT.md`
+10. `api_point.md`
+11. `auth.md`
+12. `docs/SOCRATES_RAG_SPEC.md`
+13. `docs/PAGES_AND_CONTEXT.md`
+14. `docs/ROLE_CAPABILITIES.md`
+15. `docs/SPEC_UPDATE_RULES.md`
+16. `docs/ENV_AND_DEPLOYMENT.md`
 
 If code conflicts with docs, do **not** silently choose one.
 First determine whether:
