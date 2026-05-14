@@ -6,12 +6,12 @@ Feature 1 is **Product Brain**. Its job is to turn immutable project source mate
 This implementation is backend-first. It covers document intake, parsing, sectioning, chunking, embeddings, structured artifact generation, versioned truth updates, accepted change integration, and viewer-facing provenance payloads.
 
 ## 2. Product role of Feature 1 in Orchestra
-Feature 1 is the core truth engine for the current Orchestra product. It supports the four active product surfaces, but only implements the backend for the first one directly:
+Feature 1 is the core truth engine for the current Orchestra product. It creates the source evidence, retrieval, provenance, and current-truth foundations consumed by the downstream product surfaces:
 
 - Product Brain: fully implemented in this repo
-- Socrates: only the retrieval-ready foundation is implemented now
+- Socrates: Feature 1 provides the retrieval/current-truth foundation; the current Socrates implementation is documented in [feature2.md](feature2.md)
 - Live Doc Viewer: backend payloads are implemented now
-- Dashboard: not implemented, but the data model and audit trail support it later
+- Dashboard: Feature 1 provides source/truth state; the current snapshot-backed Dashboard implementation is documented in [feature4.md](feature4.md)
 
 Feature 1 establishes the system rules that everything else must follow:
 
@@ -407,7 +407,7 @@ Important behavior:
 - message refs are derived from proposal-level message/thread links
 
 ## 17. Retrieval-ready RAG foundation used in Feature 1
-Implemented now for Feature 2 to build on later:
+Implemented by Feature 1 and consumed by the current Feature 2 Socrates retrieval path:
 
 - section extraction
 - chunk extraction
@@ -609,8 +609,8 @@ Supporting libs:
 - `src/lib/storage/*`
 - `src/lib/ai/*`
 
-## 27. How Feature 2 (Socrates) will build on Feature 1
-Feature 2 should build on:
+## 27. How Feature 2 (Socrates) builds on Feature 1
+Feature 2 builds on:
 
 - `document_sections`
 - `document_chunks`
@@ -622,7 +622,7 @@ Feature 2 should build on:
 - `communication_messages`
 - `communication_message_chunks`
 
-Socrates can use these to:
+Socrates uses these to:
 
 - retrieve from current accepted truth first
 - cite exact source sections and messages
@@ -630,11 +630,7 @@ Socrates can use these to:
 - reason over structural graph nodes instead of flat text only
 
 ## 28. Known limitations / intentionally deferred items
-- No full Socrates answer orchestration yet
-- No retrieval query API yet
-- No connector ingestion pipeline for Slack/Gmail/WhatsApp yet
-- No full client-facing derived product surface beyond the current client-safe brain/graph filtering
-- No Dashboard routes yet
+- At Feature 1 time, Socrates, Dashboard, communication connectors, and client portal projections were downstream surfaces. In the current repo, Socrates is implemented in [feature2.md](feature2.md), Dashboard is implemented in [feature4.md](feature4.md), communication connectors are implemented in [feature5.md](feature5.md), and client portal projections are implemented in [feature6.md](feature6.md).
 - No artifact diff API yet
 - No real Postgres-backed end-to-end integration harness in tests yet; current tests are service and route contract level
 - No separate parse-run table; parse revisioning is attached to `document_versions`
