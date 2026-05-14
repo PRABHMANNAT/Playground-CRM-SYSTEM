@@ -1098,8 +1098,8 @@ Precomputed dashboard payloads.
 - `computed_at` timestamptz
 
 ### Constraints
-- unique `(org_id, scope, project_id)` where appropriate if keeping only the latest snapshot
-- or allow history and keep latest via query/index
+- the current implementation keeps snapshot history and reads latest by `(org_id, scope, project_id, computed_at desc)`
+- if a rebuild produces an identical payload to the latest row, that latest row is updated instead of creating a duplicate
 
 ### Notes
 - Snapshots should be cheap to read and safe to invalidate/recompute.

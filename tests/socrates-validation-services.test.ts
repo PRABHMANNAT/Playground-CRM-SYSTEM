@@ -210,6 +210,38 @@ describe("CitationValidationService", () => {
     expect(result.dropped[0]?.reason).toBe("client_forbidden");
   });
 
+  it("keeps retrieved general dashboard snapshot citations with null projectId", async () => {
+    const prisma = prismaMock();
+    prisma.dashboardSnapshot.findFirst.mockResolvedValue({
+      id: snapshotId,
+      projectId: null,
+      scope: "general",
+    });
+    const service = new CitationValidationService(prisma as never);
+
+    const result = await service.validate({
+      citations: [{ type: "dashboard_snapshot", refId: snapshotId, label: "General dashboard" }],
+      evidenceCards: [
+        card({
+          sourceType: "dashboard_snapshot",
+          citationRef: { type: "dashboard_snapshot", id: snapshotId, label: "General dashboard" },
+          trace: { dashboardSnapshotId: snapshotId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "dashboard_status",
+    });
+
+    expect(result.valid).toHaveLength(1);
+    expect(prisma.dashboardSnapshot.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: snapshotId,
+        OR: [{ projectId }, { projectId: null, scope: "general" }],
+      },
+    });
+  });
+
 
   it("drops stale document chunks after parse revision changes", async () => {
     const prisma = prismaMock();

@@ -414,7 +414,7 @@ Frontend notes:
 | Error state | 403 for non-managers; retry panel for transient failure |
 | Role restrictions | manager only |
 | Cache invalidation | invalidate after accepted changes, brain rebuilds, connector sync/import/revoke if the org summary is shown |
-| Mutation flows | none on page except nav; optional refresh button uses `forceRefresh=true` on read route |
+| Mutation flows | none on page except nav; manager-only refresh button may use `forceRefresh=true` on read route |
 | Polling/refresh | no polling by default; manual refresh only or refetch on focus every ~5 min if desired |
 
 Required data contract:
@@ -440,7 +440,7 @@ Socrates contract:
 | Error state | 403 for non-members; stale snapshot fallback is server-handled |
 | Role restrictions | manager + assigned dev only |
 | Cache invalidation | invalidate on document upload/reprocess, accepted/rejected change, brain rebuild, connector sync/import/revoke, message insight proposal creation or ignored insight if communication counts/review pressure are shown |
-| Mutation flows | `POST /v1/projects/:projectId/dashboard/refresh` manager-only |
+| Mutation flows | `POST /v1/projects/:projectId/dashboard/refresh` manager-only; `GET ...?forceRefresh=true` is also manager-only |
 | Polling/refresh | no constant polling; refetch on mutation success and optionally refetch on window focus every 5 min |
 
 Important backend behavior:

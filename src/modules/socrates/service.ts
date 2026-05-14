@@ -1786,7 +1786,15 @@ export class SocratesService {
       case "decision_record":
         return !isClientContext && Boolean(await this.prisma.decisionRecord.findFirst({ where: { id: citation.refId, projectId } }));
       case "dashboard_snapshot":
-        return Boolean(await this.prisma.dashboardSnapshot.findFirst({ where: { id: citation.refId, projectId } }));
+        return Boolean(await this.prisma.dashboardSnapshot.findFirst({
+          where: {
+            id: citation.refId,
+            OR: [
+              { projectId },
+              { projectId: null, scope: "general" }
+            ]
+          }
+        }));
       default:
         return false;
     }

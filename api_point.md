@@ -149,7 +149,7 @@ The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enf
 | `POST/accept/reject change-proposals` | Yes | No | No |
 | `/v1/projects/:id/socrates/*` | Yes | Yes | No |
 | `GET /v1/dashboard/general` | Yes | No | No |
-| `GET /v1/projects/:id/dashboard` | Yes | Yes (project member) | No |
+| `GET /v1/projects/:id/dashboard` | Yes | Yes (assigned project member, no force refresh) | No |
 | `POST .../dashboard/refresh` | Yes | No | No |
 | `GET /v1/projects/:id/connectors*` | Yes | Yes (read) | No |
 | connector update/connect/sync/revoke | Yes | No | No |
@@ -1669,7 +1669,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 | Param | Type | Default | Notes |
 |---|---|---|---|
-| `forceRefresh` | boolean | `false` | Bypass snapshot cache (max 5 min stale) |
+| `forceRefresh` | boolean | `false` | Bypass snapshot cache (max 5 min stale); manager-only |
 
 **Response:**
 
@@ -1805,7 +1805,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 - `"blocked"` — no documents processed yet
 
 **Frontend integration notes:**
-- Snapshot is cached for 5 minutes. Use `forceRefresh=true` only after significant actions (accept proposal, upload doc).
+- Snapshot is cached for 5 minutes. Managers may use `forceRefresh=true` after significant actions (accept proposal, upload doc); assigned devs use the normal read path and server stale-on-read rebuild.
 - Use `attention.label` to triage which projects to show first.
 - `quickLinks.docViewerState` can be used directly to initialise a Socrates session when navigating to a project.
 
@@ -1817,7 +1817,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 **Purpose:** Get the project-specific dashboard.
 
-**Auth:** Bearer token, project member (manager or dev)
+**Auth:** Bearer token, project member (manager or assigned dev). `forceRefresh=true` is manager-only.
 
 **Path params:** `projectId` (UUID)
 
@@ -1980,14 +1980,14 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 ```json
 {
-  "data": { "refreshed": true, "computedAt": "2026-04-21T12:05:00.000Z" },
+  "data": { "queued": false, "scope": "project", "snapshotId": "uuid", "computedAt": "2026-04-21T12:05:00.000Z" },
   "meta": null,
   "error": null
 }
 ```
 
 **Frontend integration notes:**
-- Use this sparingly — prefer `forceRefresh=true` on the GET route.
+- Use this sparingly. Explicit forced refresh is manager-only; assigned devs should use normal reads and server stale-on-read rebuild.
 - Useful after bulk imports, connector sync, or proposal acceptance.
 
 ---

@@ -22,6 +22,7 @@ describe("DashboardService", () => {
         })
       },
       user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
         findMany: vi.fn().mockResolvedValue([
           { id: "user-1", displayName: "Manager", workspaceRoleDefault: "manager" },
           { id: "user-2", displayName: "Dev", workspaceRoleDefault: "dev" }
@@ -145,6 +146,67 @@ describe("DashboardService", () => {
     });
   });
 
+  it("requires managers for service-level general dashboard access and explicit project force refresh", async () => {
+    const freshSnapshot = {
+      id: "snap-project-force",
+      computedAt: new Date(),
+      payloadJson: {
+        scope: "project",
+        computedAt: new Date().toISOString(),
+        project: { id: "project-1", orgId: "org-1", name: "Apollo", slug: "apollo", status: "active", description: null, previewUrl: null, memberCount: 1, documentCount: 0 },
+        teamSummary: { headcount: 1, roleBreakdown: { dev: 1 }, members: [], workload: { label: "healthy", overloadedCount: 0, watchCount: 0, unknownCount: 0 } },
+        documents: { totalCount: 0, readinessState: "empty", counts: { pending: 0, processing: 0, ready: 0, partial: 0, failed: 0 }, latestProcessedAt: null, documents: [] },
+        brain: { freshnessState: "blocked", latestVersionId: null, latestVersionNumber: null, acceptedAt: null, latestAcceptedChangeAt: null, latestAcceptedDecisionAt: null },
+        changes: { pendingCount: 0, acceptedRecentCount: 0, latestAcceptedAt: null, pendingSummaries: [], recentAccepted: [] },
+        decisions: { openCount: 0, latestAcceptedAt: null, openItems: [] },
+        communication: { connectedProviders: [], providerCount: 0, lastSyncedAt: null, insightCount: 0, needsReviewCount: 0, blockerCount: 0, contradictionCount: 0, connectorStatuses: [] },
+        attention: { score: 0, label: "healthy", reasons: [] },
+        quickLinks: { dashboardPath: "", brainPath: "", documentsPath: "", docViewerPath: null, docViewerState: null, brainViewerState: { pageContext: "brain_overview", selectedRefType: "dashboard_scope", selectedRefId: "project-1" } },
+        recentActivity: { latestAcceptedChangeAt: null, latestDecisionAt: null, latestDocumentProcessedAt: null }
+      }
+    };
+    const prisma = {
+      user: {
+        findFirst: vi.fn().mockResolvedValueOnce(null)
+      },
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(freshSnapshot)
+      }
+    } as any;
+    const projectService = {
+      ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "dev" }),
+      ensureProjectManager: vi.fn()
+    };
+
+    const service = new DashboardService(
+      prisma,
+      projectService as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.getGeneralDashboard({ orgId: "org-1", actorUserId: "dev-1" })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "manager_access_required"
+    });
+
+    await expect(
+      service.getProjectDashboard("project-1", "dev-1", { forceRefresh: true })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "manager_access_required"
+    });
+
+    await expect(service.getProjectDashboard("project-1", "dev-1")).resolves.toMatchObject({
+      project: { id: "project-1" }
+    });
+  });
+
   it("computes project attention from stale brain, pending changes, and processing docs", async () => {
     const snapshotCreate = vi.fn(async ({ data }) => ({
       id: "snap-project-2",
@@ -218,6 +280,79 @@ describe("DashboardService", () => {
     expect(payload.documents.readinessState).toBe("processing");
     expect(payload.teamSummary.workload.label).toBe("watch");
     expect(payload.quickLinks.brainViewerState.pageContext).toBe("brain_overview");
+  });
+
+  it("marks brain stale from accepted changes or decisions newer than the accepted brain", async () => {
+    const olderAccepted = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    const newerAccepted = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const snapshotCreate = vi.fn(async ({ data }) => ({
+      id: "snap-project-stale-accepted",
+      computedAt: new Date(),
+      payloadJson: data.payloadJson
+    }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [
+            {
+              id: "doc-1",
+              title: "PRD",
+              currentVersionId: "ver-1",
+              versions: [{ id: "ver-1", status: "ready", createdAt: olderAccepted, processedAt: olderAccepted }]
+            }
+          ],
+          changeProposals: [
+            { id: "proposal-old", title: "Old accepted", summary: null, status: "accepted", acceptedAt: olderAccepted },
+            { id: "proposal-new", title: "New accepted", summary: null, status: "accepted", acceptedAt: newerAccepted }
+          ],
+          decisions: [
+            { id: "decision-new", title: "New decision", status: "accepted", acceptedAt: newerAccepted }
+          ],
+          artifacts: [
+            {
+              id: "brain-1",
+              versionNumber: 1,
+              acceptedAt: olderAccepted,
+              createdAt: olderAccepted
+            }
+          ],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: snapshotCreate,
+        update: vi.fn()
+      }
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+
+    expect(payload.brain.freshnessState).toBe("stale");
+    expect(payload.changes.latestAcceptedAt).toBe(newerAccepted.toISOString());
+    expect(payload.decisions.latestAcceptedAt).toBe(newerAccepted.toISOString());
+    expect(payload.recentActivity.latestAcceptedChangeAt).toBe(newerAccepted.toISOString());
+    expect(payload.recentActivity.latestDecisionAt).toBe(newerAccepted.toISOString());
   });
 
   it("includes project ops summaries without polluting core dashboard behavior", async () => {
@@ -363,6 +498,7 @@ describe("DashboardService", () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "org-1", name: "Acme", slug: "acme" })
       },
       user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
         findMany: vi.fn().mockResolvedValue([])
       },
       project: {
@@ -387,6 +523,38 @@ describe("DashboardService", () => {
     expect(jobRunUpsert.mock.calls.at(-1)![0].update.status).toBe("completed");
   });
 
+  it("rejects project dashboard refresh jobs whose orgId does not own the project", async () => {
+    const jobRunUpsert = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      jobRun: {
+        upsert: jobRunUpsert
+      },
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-real" })
+      }
+    } as any;
+
+    const service = new DashboardService(
+      prisma,
+      { ensureProjectAccess: vi.fn(), ensureProjectManager: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.refreshSnapshotJob({
+        scope: "project",
+        orgId: "org-wrong",
+        projectId: "project-1",
+        idempotencyKey: "dashboard:project:project-1:test"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "dashboard_project_org_mismatch"
+    });
+    expect(jobRunUpsert.mock.calls.at(-1)![0].update.status).toBe("failed");
+  });
+
   it("builds the general dashboard from active projects only", async () => {
     const prisma = {
       dashboardSnapshot: {
@@ -406,6 +574,7 @@ describe("DashboardService", () => {
         })
       },
       user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
         findMany: vi.fn().mockResolvedValue([])
       },
       project: {
@@ -464,6 +633,9 @@ describe("DashboardService", () => {
       dashboardSnapshot: {
         findFirst: vi.fn().mockResolvedValue(staleSnapshot)
       },
+      user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" })
+      },
       organization: {
         findUniqueOrThrow: vi.fn().mockRejectedValue(new Error("db down"))
       }
@@ -503,6 +675,7 @@ describe("DashboardService", () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "org-1", name: "Acme", slug: "acme" })
       },
       user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
         findMany: vi.fn().mockResolvedValue([
           { id: "user-1", displayName: "Dev A", workspaceRoleDefault: "dev" }
         ])
@@ -595,6 +768,7 @@ describe("DashboardService", () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "org-1", name: "Acme", slug: "acme" })
       },
       user: {
+        findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
         findMany: vi.fn().mockResolvedValue([
           { id: "user-1", displayName: "Manager", workspaceRoleDefault: "manager" }
         ])

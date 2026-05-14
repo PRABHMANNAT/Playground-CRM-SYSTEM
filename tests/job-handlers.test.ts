@@ -106,6 +106,28 @@ describe("createJobHandlers", () => {
     );
   });
 
+  it("preserves dashboard refresh idempotency keys through payload validation", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+    const idempotencyKey = "dashboard:project:project-1:accepted_change:2026-05-14T12:04";
+
+    await handlers[JobNames.refreshDashboardSnapshot]?.({
+      scope: "project",
+      orgId: "org-1",
+      projectId: "project-1",
+      reason: "accepted_change",
+      idempotencyKey
+    });
+
+    expect(context.services.dashboardService.refreshSnapshotJob).toHaveBeenCalledWith({
+      scope: "project",
+      orgId: "org-1",
+      projectId: "project-1",
+      reason: "accepted_change",
+      idempotencyKey
+    });
+  });
+
   it("maps Day 5 jobs to retry and concurrency policy metadata", () => {
     const env = {
       NODE_ENV: "test",

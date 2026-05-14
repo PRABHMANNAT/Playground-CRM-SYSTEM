@@ -853,7 +853,7 @@ cron or event trigger
 → invalidate dashboard cache
 ```
 
-### Why event + cron
+### Why event-triggered refresh + stale-on-read
 - cron gives a stable freshness floor
 - events allow quicker refresh after meaningful actions
 
@@ -1219,7 +1219,7 @@ All long-running or retry-sensitive work should go through `job_runs`.
 - `source-package:{projectId}:{currentSourceSignature}`
 - `sync_connector_messages:{connectorId}:{cursorHash}`
 - `change:apply:{changeProposalId}`
-- `refresh_dashboard_snapshot:{scope}:{projectId or orgId}:{timeBucket}`
+- `dashboard:{scope}:{projectIdOrOrgId}:{reason}:{YYYY-MM-DDTHH:mm}`
 
 ---
 

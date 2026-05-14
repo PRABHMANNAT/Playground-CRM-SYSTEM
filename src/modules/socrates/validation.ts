@@ -247,7 +247,15 @@ export class CitationValidationService {
         return { valid: true };
       }
       case "dashboard_snapshot": {
-        const snapshot = await this.prisma.dashboardSnapshot.findFirst({ where: { id: citation.refId, projectId } });
+        const snapshot = await this.prisma.dashboardSnapshot.findFirst({
+          where: {
+            id: citation.refId,
+            OR: [
+              { projectId },
+              { projectId: null, scope: "general" },
+            ],
+          },
+        });
         return snapshot ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }

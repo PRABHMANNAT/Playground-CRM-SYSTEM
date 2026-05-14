@@ -612,6 +612,8 @@ describe("route contracts", () => {
       { method: "POST", url: `/v1/projects/${projectId}/socrates/sessions`, payload: { pageContext: "brain_overview" } },
       { method: "GET", url: `/v1/projects/${projectId}/communications/timeline` },
       { method: "GET", url: `/v1/projects/${projectId}/live-doc/current` },
+      { method: "GET", url: "/v1/dashboard/general" },
+      { method: "GET", url: `/v1/projects/${projectId}/dashboard` },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -622,6 +624,8 @@ describe("route contracts", () => {
     vi.mocked(context.services.socratesService.createSession).mockClear();
     vi.mocked(context.services.communicationsService.timeline.getTimeline).mockClear();
     vi.mocked(context.services.liveDocService.getCurrent).mockClear();
+    vi.mocked(context.services.dashboardService.getGeneralDashboard).mockClear();
+    vi.mocked(context.services.dashboardService.getProjectDashboard).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -648,6 +652,8 @@ describe("route contracts", () => {
     expect(context.services.socratesService.createSession).not.toHaveBeenCalled();
     expect(context.services.communicationsService.timeline.getTimeline).not.toHaveBeenCalled();
     expect(context.services.liveDocService.getCurrent).not.toHaveBeenCalled();
+    expect(context.services.dashboardService.getGeneralDashboard).not.toHaveBeenCalled();
+    expect(context.services.dashboardService.getProjectDashboard).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -926,13 +932,38 @@ describe("route contracts", () => {
   it("serves project dashboard and team summary", async () => {
     const dashboardResponse = await app.inject({
       method: "GET",
-      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/dashboard?forceRefresh=true",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/dashboard",
       headers: {
         authorization: `Bearer ${createToken("dev")}`
       }
     });
 
     expect(dashboardResponse.statusCode).toBe(200);
+    expect(context.services.dashboardService.getProjectDashboard).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "user-1",
+      { forceRefresh: false }
+    );
+
+    const devForceResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/dashboard?forceRefresh=true",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(devForceResponse.statusCode).toBe(403);
+
+    const managerForceResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/dashboard?forceRefresh=true",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(managerForceResponse.statusCode).toBe(200);
     expect(context.services.dashboardService.getProjectDashboard).toHaveBeenCalledWith(
       "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
       "user-1",

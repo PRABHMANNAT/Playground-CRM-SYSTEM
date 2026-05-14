@@ -193,7 +193,7 @@ Query:
 
 - `forceRefresh?: boolean`
 
-Behavior mirrors `general`, but is project-scoped.
+Behavior mirrors `general`, but is project-scoped. Assigned devs may read the project dashboard and may receive a normal stale-on-read rebuild, but `forceRefresh=true` is manager-only.
 
 ### `GET /v1/projects/:projectId/team-summary`
 Manager or assigned dev only.
@@ -577,12 +577,14 @@ There is no separate cron-based fallback job in the current implementation. Stal
 ## 22. Validation and security rules
 - all routes require auth
 - general dashboard requires manager role
-- project dashboard requires project membership
+- project dashboard requires manager or assigned dev project membership
 - clients are blocked from dashboard routes
 - route inputs are validated with Zod:
   - `projectId` must be UUID
   - `forceRefresh` is boolean-coerced
+- explicit `forceRefresh=true` is manager-only
 - snapshot refresh job requires `projectId` for project scope
+- project refresh jobs reject `orgId` / `projectId` mismatches
 - org/project scoping is always enforced server-side
 
 ## 23. Error handling and edge cases
@@ -629,6 +631,8 @@ Current tests cover:
 - manager-only refresh route
 - team-summary route
 - refresh job lifecycle
+- service-level manager checks for general dashboard and forced project refresh
+- refresh job idempotency-key preservation and project/org mismatch rejection
 
 Primary files:
 
@@ -714,8 +718,8 @@ The service persists snapshots directly into `dashboard_snapshots`, uses `job_ru
 ## 28. Known limitations / intentionally deferred items
 - no client-safe dashboard route yet
 - no chart-heavy analytics
-- no calendar/scheduling engine
-- no project financials
+- no full calendar/scheduling engine
+- no full finance/accounting system
 - no scheduled background recompute loop beyond mutation-triggered refresh + stale-on-read rebuild
 - no infra-backed end-to-end staging validation in this repo
 
@@ -749,7 +753,7 @@ Full adversarial production audit completed against the implemented codebase. Fe
 | Document status → ready | reason: `"document_ready"` |
 | Document status → partial | reason: `"document_partial"` |
 | Document reprocessed | reason: `"document_reprocessed"` |
-| Project created | enqueues general dashboard refresh |
+| Project/member created or updated | enqueues project and general dashboard refresh |
 
 ### Migrations (7 total)
 | Migration | Relevant to Dashboard |
@@ -760,6 +764,7 @@ Full adversarial production audit completed against the implemented codebase. Fe
 ### Snapshot architecture confirmed
 - **Staleness threshold**: 5 minutes (`SNAPSHOT_STALE_MS = 5 * 60 * 1000`)
 - **Idempotency key**: `refreshDashboardSnapshot(scope, targetId, "reason:YYYY-MM-DDTHH:mm")` — collapses duplicate refreshes for same scope/target/reason within the same minute bucket
+- **Worker validation**: `refresh_dashboard_snapshot` preserves the queued idempotency key through payload validation and rejects project refresh jobs when `projectId` does not belong to `orgId`
 - **Fallback behavior**: If rebuild fails and a stale snapshot exists, returns the stale snapshot with telemetry increment `"orchestra_dashboard_snapshot_fallback_total"`
 - **Deduplication on persist**: If new payload JSON matches the latest snapshot (by `JSON.stringify`), updates `computedAt` instead of creating a duplicate row
 
@@ -773,7 +778,7 @@ Full adversarial production audit completed against the implemented codebase. Fe
 - Org allocation summary capped at 8 members for general dashboard UX brevity
 - `payloadJson` typed as generic `Json` in Prisma schema — type safety enforced only at service layer; no runtime Zod validation on read
 - Hard-coded thresholds (80% watch, 7-day recent window, 14-day brain stale) — intentional, documented in feature4.md §12
-- No member deactivation dashboard refresh trigger — headcount stays stale until next 5-min rebuild or write-triggered refresh
+- No cron-based refresh fallback — staleness-based inline rebuild (5-min TTL) plus write-triggered refresh is the intentional model
 
 ## Launch-Gate Loop — 2026-04-21
 

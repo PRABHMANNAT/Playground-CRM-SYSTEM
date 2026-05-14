@@ -37,7 +37,7 @@ const socratesSuggestionPayloadSchema = z.object({
   sessionId: idSchema
 });
 
-const dashboardPayloadSchema = z.object({
+const dashboardPayloadSchema = optionalIdempotencySchema.extend({
   scope: z.enum(["general", "project"]),
   orgId: idSchema,
   projectId: idSchema.optional().nullable(),

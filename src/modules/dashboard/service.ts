@@ -319,6 +319,7 @@ export class DashboardService {
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
     const startedAt = process.hrtime.bigint();
+    await this.ensureOrgManager(input.orgId, input.actorUserId);
     const payload = await this.getOrBuildGeneralSnapshot(input.orgId, input.forceRefresh ?? false);
 
     await this.auditService.record({
@@ -338,6 +339,9 @@ export class DashboardService {
     const startedAt = process.hrtime.bigint();
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     this.assertProjectDashboardRole(member.projectRole);
+    if (options.forceRefresh && member.projectRole !== "manager") {
+      throw new AppError(403, "Manager access required", "manager_access_required");
+    }
 
     const payload = await this.getOrBuildProjectSnapshot(projectId, options.forceRefresh ?? false);
 
@@ -423,6 +427,16 @@ export class DashboardService {
       }
       if (!input.projectId) {
         throw new AppError(400, "Project dashboard refresh requires projectId", "dashboard_project_id_required");
+      }
+      const project = await this.prisma.project.findUnique({
+        where: { id: input.projectId },
+        select: { orgId: true }
+      });
+      if (!project) {
+        throw new AppError(404, "Project not found", "project_not_found");
+      }
+      if (project.orgId !== input.orgId) {
+        throw new AppError(403, "Dashboard refresh project/org mismatch", "dashboard_project_org_mismatch");
       }
       const result = await this.buildAndPersistProjectSnapshot(input.projectId);
       await this.finishRefreshJob(idempotencyKey);
@@ -1069,17 +1083,17 @@ export class DashboardService {
   ): ChangeSummary {
     const pending = proposals.filter((proposal) => proposal.status === "needs_review");
     const accepted = proposals.filter((proposal) => proposal.status === "accepted");
-    const recentAccepted = accepted.filter((proposal) => {
-      if (!proposal.acceptedAt) {
-        return false;
-      }
-      return Date.now() - proposal.acceptedAt.getTime() <= 7 * 24 * 60 * 60 * 1000;
+    const acceptedByAcceptedAt = accepted
+      .filter((proposal) => proposal.acceptedAt)
+      .sort((left, right) => right.acceptedAt!.getTime() - left.acceptedAt!.getTime());
+    const recentAccepted = acceptedByAcceptedAt.filter((proposal) => {
+      return Date.now() - proposal.acceptedAt!.getTime() <= 7 * 24 * 60 * 60 * 1000;
     });
 
     return {
       pendingCount: pending.length,
       acceptedRecentCount: recentAccepted.length,
-      latestAcceptedAt: accepted[0]?.acceptedAt?.toISOString() ?? null,
+      latestAcceptedAt: acceptedByAcceptedAt[0]?.acceptedAt?.toISOString() ?? null,
       pendingSummaries: pending.slice(0, 5).map((proposal) => ({
         proposalId: proposal.id,
         title: proposal.title,
@@ -1103,7 +1117,9 @@ export class DashboardService {
     }>
   ): DecisionSummary {
     const open = decisions.filter((decision) => decision.status === "open");
-    const accepted = decisions.filter((decision) => decision.status === "accepted");
+    const accepted = decisions
+      .filter((decision) => decision.status === "accepted" && decision.acceptedAt)
+      .sort((left, right) => right.acceptedAt!.getTime() - left.acceptedAt!.getTime());
 
     return {
       openCount: open.length,
@@ -1319,6 +1335,21 @@ export class DashboardService {
   private assertProjectDashboardRole(projectRole: ProjectRole) {
     if (projectRole === "client") {
       throw new AppError(403, "Client dashboard access is not available", "client_dashboard_access_forbidden");
+    }
+  }
+
+  private async ensureOrgManager(orgId: string, actorUserId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: actorUserId,
+        orgId,
+        isActive: true,
+        workspaceRoleDefault: "manager"
+      },
+      select: { id: true }
+    });
+    if (!user) {
+      throw new AppError(403, "Manager access required", "manager_access_required");
     }
   }
 

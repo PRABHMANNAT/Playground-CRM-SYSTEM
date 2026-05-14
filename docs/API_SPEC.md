@@ -1608,10 +1608,11 @@ Return project dashboard snapshot.
 - latest brain version summary
 - accepted/pending change pressure
 - quick navigation references
-- optional `forceRefresh=true` query for inline rebuild of the project snapshot
+- optional `forceRefresh=true` query for manager-triggered inline rebuild of the project snapshot
 
 ### Current implementation notes
 - manager and assigned dev only
+- assigned devs may read project dashboards, but explicit `forceRefresh=true` is manager-only
 - clients do not have a public dashboard route yet
 - stale or missing snapshots rebuild inline
 - if inline rebuild fails and an older snapshot exists, the older snapshot is returned instead of failing hard

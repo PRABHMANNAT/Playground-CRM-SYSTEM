@@ -864,18 +864,19 @@ model SocratesSuggestion {
 
 ```prisma
 model DashboardSnapshot {
-  id           String   @id @default(cuid())
-  projectId    String?  // null for general dashboard
-  snapshotType String   // "general" | "project"
-  payload      Json
-  createdAt    DateTime @default(now())
-  expiresAt    DateTime
+  id          String                 @id @default(uuid())
+  projectId   String?                // null for general dashboard
+  orgId       String
+  scope       DashboardSnapshotScope // "general" | "project"
+  payloadJson Json
+  computedAt  DateTime
 
+  organization Organization @relation(fields: [orgId], references: [id])
   project Project? @relation(fields: [projectId], references: [id])
 }
 ```
 
-**Cache TTL**: `SNAPSHOT_STALE_MS = 5 * 60 * 1000` (5 minutes). Snapshot is stale when `expiresAt < now()`.
+**Cache TTL**: `SNAPSHOT_STALE_MS = 5 * 60 * 1000` (5 minutes). Snapshot is stale when `now - computedAt > SNAPSHOT_STALE_MS`.
 
 ---
 
@@ -1613,22 +1614,10 @@ Webhook body size limit: 1MB (separate multipart instance).
 No body. Manager-only. Returns `GeneralDashboardPayload`.
 
 #### `GET /v1/projects/:projectId/dashboard`
-No body. Returns `ProjectDashboardPayload`.
-
-#### `POST /v1/dashboard/general/refresh`
-```typescript
-{
-  forceRefresh?: boolean   // default false
-}
-```
-Manager-only.
+No body. Returns `ProjectDashboardPayload`. Manager and assigned-dev project members can read it; explicit `forceRefresh=true` is manager-only.
 
 #### `POST /v1/projects/:projectId/dashboard/refresh`
-```typescript
-{
-  forceRefresh?: boolean   // default false
-}
-```
+No body. Manager-only. Forces an inline project dashboard snapshot rebuild.
 
 ---
 
@@ -2137,7 +2126,7 @@ interface NormalizedAttachment {
 | `classify_thread_insight` | After thread update | `communication:classify-thread:{threadId}:{threadStateHash}` |
 | `generate_change_proposal_from_insight` | Manager review/proposal creation | `communication:proposal:{insightId}` |
 | `precompute_socrates_suggestions` | Session/context/truth changes | `socrates:suggestions:{sessionId}:{contextHash}` |
-| `refresh_dashboard_snapshot` | Dashboard-affecting events | `dashboard:refresh:{scope}:{projectIdOrOrgId}` |
+| `refresh_dashboard_snapshot` | Dashboard-affecting events | `dashboard:{scope}:{projectIdOrOrgId}:{reason}:{YYYY-MM-DDTHH:mm}` |
 | `sync_calendar_connection` | Feature 8 calendar sync | `project-ops:calendar-sync:{connectionId}` |
 
 `materialize_recurring_events` is not a job in the current runtime contract; recurrence materialization is synchronous Feature 8 service behavior.
@@ -2327,13 +2316,10 @@ interface CommunicationSummary {
 
 ### Snapshot cache behavior
 
-- Snapshot is valid if `DashboardSnapshot.expiresAt > now()`
-- TTL: 5 minutes from creation
-- `forceRefresh: true` bypasses cache and generates a fresh snapshot
-- Snapshot is invalidated (new snapshot forced) after:
-  - `change_accepted` audit event
-  - `brain_generated` audit event
-  - Document upload completion
+- Snapshot is valid if `now - DashboardSnapshot.computedAt <= 5 minutes`
+- `forceRefresh: true` bypasses cache and generates a fresh snapshot; on project dashboard reads this is manager-only
+- Dashboard-affecting writes enqueue `refresh_dashboard_snapshot` jobs with a per-scope/target/reason/minute idempotency key
+- If rebuild fails and an older snapshot exists, the older snapshot is returned with fallback telemetry; if no older snapshot exists, the request fails with a controlled error
 
 ---
 
@@ -2843,7 +2829,7 @@ Document routes use `page` + `pageSize`:
 | Create proposal | ✓ | ✗ | ✗ |
 | Accept/reject proposal | ✓ | ✗ | ✗ |
 | View dashboard (general) | ✓ | ✗ | ✗ |
-| View project dashboard | ✓ | ✓ | ✓ |
+| View project dashboard | ✓ | ✓ | ✗ |
 | View comms threads/messages | ✓ | ✓ | ✗ |
 | Create connector | ✓ | ✗ | ✗ |
 | Manual import | ✓ | ✓ | ✗ |
