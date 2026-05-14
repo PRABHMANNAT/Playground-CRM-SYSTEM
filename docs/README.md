@@ -10,7 +10,7 @@ Use this order for launch onboarding:
 
 1. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - practical setup, integration, and launch checklist.
 2. [Root README](PROJECT_README.md) - repo overview, commands, and owner map.
-3. [Frontend Contract](FRONTEND_CONTRACT.md) - screen-by-screen integration contract.
+3. [Frontend Handoff](FRONTEND_HANDOFF.md) and [Frontend Contract](FRONTEND_CONTRACT.md) - frontend ownership boundary and screen-by-screen integration contract.
 4. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
 5. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
 6. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
@@ -19,6 +19,7 @@ Use this order for launch onboarding:
 
 ## Frontend Team Docs
 
+- [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) states that the old mock frontend source was removed and the real frontend must be built from backend contracts.
 - [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) is the primary page integration contract.
 - [API_SPEC.md](API_SPEC.md) defines route groups, role requirements, request/response expectations, and smoke coverage.
 - [api_point.md](api_point.md) gives practical endpoint examples and auth request flows.
@@ -29,6 +30,7 @@ Use this order for launch onboarding:
 Frontend rules that must not be worked around client-side:
 
 - Internal JWT routes are not for clients.
+- This repository does not currently include production frontend source. It keeps backend code plus frontend/API contracts.
 - Tokenized `/v1/client/:token/*` routes are the only client portal routes.
 - Client-safe projections must not expose raw communication bodies, message IDs, thread IDs, connector metadata, provider refs, raw proposal internals, internal decisions, or ops internals.
 - Socrates citations and open targets are validated server-side; the frontend should render only the targets returned by the backend.
@@ -78,7 +80,7 @@ Feature docs are product references, not the source of database or route truth. 
 
 - Keep this index current whenever adding or removing Markdown files.
 - Do not reintroduce historical audit reports into the active handoff path.
-- Do not add duplicate frontend auth docs under `frontend/`; use root [auth.md](auth.md).
+- Do not add duplicate frontend auth docs under a reintroduced `frontend/`; use [auth.md](auth.md).
 - Do not add duplicate RAG docs at repo root; use [SOCRATES_RAG_SPEC.md](SOCRATES_RAG_SPEC.md).
 - Regenerate [schema.md](schema.md) with `npm run docs:generate:schema` after schema, route, job, env, provider, or AI contract changes.
 - Generated smoke/eval artifacts should stay ignored unless a repo policy explicitly says otherwise.

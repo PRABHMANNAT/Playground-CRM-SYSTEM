@@ -1,6 +1,10 @@
 node_modules/
 dist/
 *.tsbuildinfo
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/*.tsbuildinfo
 frontend/**/*.tsbuildinfo
 .env
 .env.local

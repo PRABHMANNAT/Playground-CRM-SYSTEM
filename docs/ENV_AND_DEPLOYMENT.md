@@ -66,6 +66,8 @@ This document defines the **runtime, environment, and deployment model** for the
 
 It is written for backend engineers, DevOps, and coding agents.
 
+This repository currently deploys the backend/API/worker surface only. Production frontend source is owned separately and must be built from the contracts in `docs/FRONTEND_HANDOFF.md`, `docs/FRONTEND_CONTRACT.md`, `docs/API_SPEC.md`, and `docs/api_point.md`.
+
 The current Orchestra backend is expected to support:
 - Product Brain
 - Socrates

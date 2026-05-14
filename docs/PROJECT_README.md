@@ -5,6 +5,12 @@ Orchestra is a Product Brain backend for client-facing software teams. It turns 
 
 This repository is the backend source of truth for frontend integration, database setup, worker operation, smoke tests, and launch-readiness checks.
 
+## Frontend Source Policy
+
+Frontend source is intentionally not included in this backend repo right now. The previous mock React/Vite frontend was removed from the active tree to avoid stale integration and fake launch progress.
+
+The frontend owner should build the real production frontend from [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), and [api_point.md](api_point.md). Backend client-safe routes and `src/modules/client-view/**` remain part of this repository.
+
 ## Start Here
 
 Read these files in order when onboarding a frontend, database, QA, or deployment owner:
@@ -102,7 +108,7 @@ npx prisma validate
 
 ## Launch Ownership
 
-- Frontend owner: use [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).
+- Frontend owner: use [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).
 - Database owner: use [schema.md](schema.md), [DATA_MODEL.md](DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - QA/release owner: use [EVALS.md](EVALS.md), [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md), and [smoke/README.md](smoke/README.md).
 - Connector/security owner: use [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md).

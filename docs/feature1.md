@@ -688,21 +688,21 @@ Feature 1 integration confirmed:
 - Original document sections remain immutable throughout
 
 
-## Phase 5 Frontend Integration — Document List + Upload — 2026-04-24
+## Frontend Handoff — Document List + Upload
 
-The frontend document list and upload surface (`ProjectMemoryPage`) is now fully wired to the real Feature 1 backend routes. Mock document data and mock upload behavior have been removed from the real page path.
+Feature 1 backend document routes are implemented. Production frontend source is intentionally not included in this backend repo; the previous mock frontend was removed from the active tree. The frontend owner must build the document list and upload surface from the backend route contracts below.
 
-### What was integrated
+### Required route integration
 
-| Route | Frontend caller |
+| Route | Frontend responsibility |
 |---|---|
-| `GET /v1/projects/:projectId/documents` | `apiListDocuments()` in `lib/api/documents.ts` |
-| `POST /v1/projects/:projectId/documents/upload` (multipart) | `apiUploadDocument()` using `apiUploadFetch()` |
-| `GET /v1/projects/:projectId/documents/:documentId` | `apiGetDocument()` — used for post-upload polling |
-| `POST /v1/projects/:projectId/documents/:documentId/reprocess` | `apiReprocessDocument()` — manager-only retry CTA |
-| `POST /v1/projects/:projectId/brain/rebuild` | `apiRebuildBrain()` — post-upload brain rebuild CTA |
+| `GET /v1/projects/:projectId/documents` | list project documents with backend parse/index state |
+| `POST /v1/projects/:projectId/documents/upload` multipart | upload manager-selected files or pasted text with backend `kind` enum |
+| `GET /v1/projects/:projectId/documents/:documentId` | poll post-upload status until `ready`, `partial`, or `failed` |
+| `POST /v1/projects/:projectId/documents/:documentId/reprocess` | manager-only retry CTA for failed/partial parse states |
+| `POST /v1/projects/:projectId/brain/rebuild` | manager-only rebuild CTA after source evidence changes |
 
-### Upload-to-ready lifecycle (frontend)
+### Upload-to-ready lifecycle
 
 1. Manager selects file + kind → `FormData` sent as multipart → backend returns `{ documentId, documentVersionId, status: "pending" }`
 2. Optimistic row inserted immediately; real record fetched once to replace it
@@ -711,11 +711,9 @@ The frontend document list and upload surface (`ProjectMemoryPage`) is now fully
 5. On `ready|partial` + manager: REBUILD BRAIN CTA queues new brain pipeline
 6. On `failed` + manager: RETRY PARSE CTA calls reprocess route
 
-### Frontend artifact versions
+### Frontend contract requirements
 
-| File | Purpose |
-|---|---|
-| `src/lib/api/documents.ts` | All document + brain-rebuild API functions |
-| `src/lib/http.ts` | `apiUploadFetch()` — multipart without Content-Type override |
-| `src/lib/types.ts` | `Doc` type updated to match backend `DocumentItem` shape |
-| `src/pages/ProjectDocsPage.tsx` | Full production implementation replacing mock-based page |
+- Do not override the browser-generated multipart `Content-Type` boundary.
+- Use backend document `kind` values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`.
+- Use backend parse status values exactly as returned by the API.
+- Do not use mock document rows or local-only upload simulation in production paths.

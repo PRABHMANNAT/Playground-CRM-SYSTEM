@@ -35,7 +35,7 @@ Repo safety snapshot:
 | Audit run timestamp | `2026-05-11 10:14:43 +10:00 Day 5 connector/worker reliability hardening` |
 | Audited base commit | `18f77ff Audit Day 4 communication truth gating` |
 | Remote | `origin https://github.com/KarthikRamesh9149/orchestrav2.git` |
-| Pre-existing dirty state | `frontend/tsconfig.app.tsbuildinfo` only; intentionally left untouched |
+| Pre-existing dirty state | Historical Day 1 note superseded: the mock frontend source and generated frontend artifacts have since been removed from the active backend repo. |
 | Backend scripts | `dev`, `worker`, `build`, `typecheck`, `test`, `prisma:generate`, `prisma:migrate`, `prisma:deploy`, `seed`, `eval:socrates`, `eval:messages`, `eval:all` |
 
 Baseline command results:

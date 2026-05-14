@@ -2,6 +2,8 @@
 
 This guide is the operational handoff for the frontend and database teams. It explains how to connect the frontend to the backend, provision the database, run the worker, verify the product loop, and know which documents are authoritative.
 
+Frontend source is intentionally not included in this backend repo. The previous mock frontend was removed from the active tree; the production frontend owner must build against the contracts linked below.
+
 Use this file first. Then open the linked contract docs for exact route and schema details.
 
 ## 1. System Overview
@@ -41,6 +43,7 @@ Hard product rules:
 
 Frontend owners should use:
 
+- [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) for the repository boundary and frontend rebuild rules.
 - [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) for screen-by-screen behavior.
 - [API_SPEC.md](API_SPEC.md) for route groups and role rules.
 - [api_point.md](api_point.md) for practical endpoint examples.
