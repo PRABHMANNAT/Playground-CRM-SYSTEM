@@ -2,7 +2,7 @@
 
 ## First Five Steps Production Audit Update — 2026-05-14
 
-The current release-candidate audit target is `main` at `0065db5`. The integrated Steps 1-5 loop passes local install, audit, Prisma dummy validation, generation, typecheck, build, test, eval, and dry-run/mock smoke diagnostic gates. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
+The current release-candidate audit target is the current `main` branch after the README/env/smoke/docs cleanup series. The latest fully gated local and CI-confirmed runtime commit before this doc-polish update is `8534b51 Add Prisma and smoke diagnostics to CI`. The integrated Steps 1-5 loop passes local install, audit, Prisma dummy validation, generation, typecheck, build, test, eval, and dry-run/mock smoke diagnostic gates. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
 
 Dry-run and mock smoke reports are not launch proof. The only acceptable backend launch-loop artifact is `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, real created IDs, Product Brain version increment, Socrates citations/open targets, dashboard freshness/pressure proof, and client leak-denial proof.
 
