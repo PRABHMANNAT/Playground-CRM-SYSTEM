@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-14
+Generated: 2026-05-15
 
-Git commit: fc5b75d
+Git commit: e21764b
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -11,6 +11,76 @@ Source files used:
 - `docs/EVALS.md`
 - `docs/SOCRATES_RAG_SPEC.md`
 - `docs/evals/README.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/communications.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/decisions.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/fixture.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/prd.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/product_brain.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/srs.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/communications.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/decisions.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/fixture.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/prd.md`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/product_brain.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/srs.md`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/communications.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/decisions.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/fixture.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/prd.md`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/product_brain.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/srs.md`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/communications.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/decisions.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/fixture.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/prd.md`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/product_brain.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/srs.md`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/communications.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/decisions.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/fixture.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/prd.md`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/product_brain.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/srs.md`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/viewer_sections.json`
 - `evals/helpers/case-bank.ts`
 - `evals/helpers/fixture-world.ts`
 - `evals/helpers/gates.ts`
@@ -34,6 +104,7 @@ Source files used:
 - `prisma/migrations/0012_feature7_project_ops/migration.sql`
 - `prisma/migrations/0013_feature8_project_ops_automation/migration.sql`
 - `prisma/migrations/0014_part3_socrates_answer_payload/migration.sql`
+- `prisma/migrations/0015_fireflies_ai_provider/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -91,6 +162,7 @@ Source files used:
 - `src/modules/communications/message-insights.service.ts`
 - `src/modules/communications/message-normalizer.service.ts`
 - `src/modules/communications/provider-readiness.ts`
+- `src/modules/communications/providers/fireflies.provider.ts`
 - `src/modules/communications/providers/gmail.provider.ts`
 - `src/modules/communications/providers/manual.provider.ts`
 - `src/modules/communications/providers/outlook.provider.ts`
@@ -138,7 +210,7 @@ Prisma model count: 47
 
 Prisma enum count: 52
 
-Migration count: 14
+Migration count: 15
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -3258,7 +3330,7 @@ enum DecisionStatus {
 
 ### CommunicationProvider
 
-Values: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`
+Values: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, `fireflies_ai`
 
 ```prisma
 enum CommunicationProvider {
@@ -3268,6 +3340,7 @@ enum CommunicationProvider {
   outlook
   microsoft_teams
   whatsapp_business
+  fireflies_ai
 }
 ```
 
@@ -3968,6 +4041,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0012_feature7_project_ops | prisma/migrations/0012_feature7_project_ops/migration.sql | 6296 |
 | 0013_feature8_project_ops_automation | prisma/migrations/0013_feature8_project_ops_automation/migration.sql | 9282 |
 | 0014_part3_socrates_answer_payload | prisma/migrations/0014_part3_socrates_answer_payload/migration.sql | 72 |
+| 0015_fireflies_ai_provider | prisma/migrations/0015_fireflies_ai_provider/migration.sql | 75 |
 
 
 ## 7. API Request/Response Schemas
@@ -4033,6 +4107,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads/:threadId | public or route-local validation |
 | src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /webhooks/fireflies | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/outlook | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/slack | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/teams | provider webhook verification |
@@ -4168,6 +4243,10 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/communications/schemas.ts | manualImportThreadSchema |
 | src/modules/communications/schemas.ts | manualImportMessageSchema |
 | src/modules/communications/schemas.ts | manualImportBodySchema |
+| src/modules/communications/schemas.ts | firefliesParticipantSchema |
+| src/modules/communications/schemas.ts | firefliesTranscriptSegmentSchema |
+| src/modules/communications/schemas.ts | firefliesTranscriptImportBodySchema |
+| src/modules/communications/schemas.ts | communicationImportBodySchema |
 | src/modules/communications/schemas.ts | timelineQuerySchema |
 | src/modules/communications/schemas.ts | threadListQuerySchema |
 | src/modules/communications/schemas.ts | messageInsightListQuerySchema |
@@ -4413,6 +4492,10 @@ Communication validation schemas:
 | src/modules/communications/schemas.ts | manualImportThreadSchema |
 | src/modules/communications/schemas.ts | manualImportMessageSchema |
 | src/modules/communications/schemas.ts | manualImportBodySchema |
+| src/modules/communications/schemas.ts | firefliesParticipantSchema |
+| src/modules/communications/schemas.ts | firefliesTranscriptSegmentSchema |
+| src/modules/communications/schemas.ts | firefliesTranscriptImportBodySchema |
+| src/modules/communications/schemas.ts | communicationImportBodySchema |
 | src/modules/communications/schemas.ts | timelineQuerySchema |
 | src/modules/communications/schemas.ts | threadListQuerySchema |
 | src/modules/communications/schemas.ts | messageInsightListQuerySchema |
@@ -4516,6 +4599,76 @@ Eval sources:
 - `evals/helpers/scoring/socrates.ts`
 - `evals/helpers/types.ts`
 - `docs/evals/README.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/communications.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/decisions.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/fixture.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/prd.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/product_brain.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/srs.md`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/ai_chatbot_product/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/communications.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/decisions.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/fixture.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/prd.md`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/product_brain.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/srs.md`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/fintech_onboarding_app/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/communications.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/decisions.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/fixture.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/prd.md`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/product_brain.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/srs.md`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/logistics_dispatch_app/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/communications.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/decisions.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/fixture.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/prd.md`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/product_brain.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/srs.md`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/marketplace_mvp/viewer_sections.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/accepted_proposals.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/brain_graph.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/communications.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/dashboard_snapshot.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/decisions.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/expected_message_intelligence.jsonl`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/expected_socrates.jsonl`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/fixture.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/prd.md`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/product_brain.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/rejected_proposals.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/srs.md`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/supporting_docs.json`
+- `docs/fixtures/evals/golden_projects/saas_admin_dashboard/viewer_sections.json`
 
 Exported eval schemas:
 
@@ -4727,6 +4880,15 @@ Source: `src/config/env.ts`.
 | WHATSAPP_WEBHOOK_VERIFY_TOKEN | z.string().optional() | - | no | yes |
 | WHATSAPP_APP_SECRET | z.string().optional() | - | no | yes |
 | WHATSAPP_READINESS_MODE | z.enum(["disabled", "webhook_inbound"]).default("disabled") | "disabled" | no | no |
+| FIREFLIES_READINESS_MODE | z | - | yes | no |
+| FIREFLIES_API_BASE_URL | z.string().url().default("https://api.fireflies.ai/graphql") | "https://api.fireflies.ai/graphql" | no | no |
+| FIREFLIES_API_KEY | z.string().optional() | - | no | yes |
+| FIREFLIES_WEBHOOK_SECRET | z.string().optional() | - | no | yes |
+| FIREFLIES_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(50).default(50) | 50 | no | no |
+| FIREFLIES_SYNC_MAX_BACKFILL_DAYS | z.coerce.number().int().min(1).max(365).default(30) | 30 | no | no |
+| FIREFLIES_SYNC_TIMEOUT_MS | z.coerce.number().int().min(1000).max(120_000).default(30_000) | 30_000 | no | no |
+| FIREFLIES_ALLOW_RECORDING_URLS | z | - | yes | no |
+| FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS | z | - | yes | no |
 | CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file"]).default("encrypted_file") | "encrypted_file" | no | no |
 | CONNECTOR_OAUTH_STATE_SECRET | z.string().min(16).default("change_me_connector_state_secret") | "change_me_connector_state_secret" | no | yes |
 | CONNECTOR_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(500).default(100) | 100 | no | no |
@@ -4823,6 +4985,7 @@ Runtime invariants:
 Provider-normalized source files:
 
 - `src/modules/communications/provider-readiness.ts`
+- `src/modules/communications/providers/fireflies.provider.ts`
 - `src/modules/communications/providers/gmail.provider.ts`
 - `src/modules/communications/providers/manual.provider.ts`
 - `src/modules/communications/providers/outlook.provider.ts`

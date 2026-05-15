@@ -1323,7 +1323,7 @@ export class SocratesService {
     const preferred = [...preferredByIntent[intent]];
     const normalizedQuery = userContent.toLowerCase();
     if (intent === "original_source") {
-      const prefersCommunication = /\b(slack|gmail|email|message|thread|conversation)\b/i.test(normalizedQuery);
+      const prefersCommunication = /\b(slack|gmail|email|fireflies|transcript|meeting|message|thread|conversation)\b/i.test(normalizedQuery);
       const prefersDocuments = /\b(original|initial|first)\s+(prd|doc|document|brief|spec)\b/i.test(normalizedQuery);
       if (prefersCommunication && !prefersDocuments) {
         preferred.sort((left, right) => {
@@ -1410,7 +1410,7 @@ export class SocratesService {
       preferred.unshift("document_section", "document_chunk");
     }
     const explicitlyAsksOriginalDocument = /\b(original|initial|first)\s+(prd|doc|document|brief|spec)\b/i.test(normalizedQuery);
-    if (!explicitlyAsksOriginalDocument && /\b(slack|gmail|email|message|thread|conversation|communication|customer)\b/i.test(normalizedQuery)) {
+    if (!explicitlyAsksOriginalDocument && /\b(slack|gmail|email|fireflies|transcript|meeting|message|thread|conversation|communication|customer)\b/i.test(normalizedQuery)) {
       preferred.unshift("communication_message", "message", "message_chunk");
     }
     const sortedCards = [...evidenceCards]

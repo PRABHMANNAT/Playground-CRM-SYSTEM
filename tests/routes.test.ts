@@ -339,7 +339,7 @@ function createContext() {
           provider: "manual_import",
           connectorId: "connector-1",
           connectorStatus: "connected",
-          readiness: { state: "enabled", canConnect: true, canSync: false, reasons: [], missingConfig: [], deferredFeatures: [] }
+          readiness: { state: "enabled", canConnect: true, canSync: false, canManualImport: true, canWebhook: false, reasons: [], missingConfig: [], deferredFeatures: [] }
         },
         {
           provider: "slack",
@@ -349,6 +349,8 @@ function createContext() {
             state: "readiness_gated",
             canConnect: false,
             canSync: false,
+            canManualImport: false,
+            canWebhook: false,
             reasons: ["slack_configuration_incomplete"],
             missingConfig: ["SLACK_CLIENT_ID"],
             deferredFeatures: []
@@ -459,6 +461,38 @@ function createContext() {
       createdMessageCount: 1,
       updatedRevisionCount: 0,
       indexed: true
+    })),
+    importProviderBatch: vi.fn(async () => ({
+      connectorId: "connector-1",
+      threadId: "thread-1",
+      messageIds: ["msg-1"],
+      createdMessageCount: 1,
+      updatedRevisionCount: 0,
+      indexed: true
+    })),
+    getAdapter: vi.fn((provider: string) => ({
+      normalizeImport: vi.fn(async (input: any) => ({
+        projectId: "",
+        connectorId: "",
+        provider,
+        syncRunId: null,
+        threads:
+          provider === "manual_import"
+            ? [{ providerThreadId: input.thread.providerThreadId, participants: input.thread.participants ?? [] }]
+            : [{ providerThreadId: `fireflies:transcript:${input.meeting.providerTranscriptId}`, participants: [] }],
+        messages:
+          provider === "manual_import"
+            ? input.messages
+            : [
+                {
+                  providerMessageId: `fireflies:transcript:${input.meeting.providerTranscriptId}:full`,
+                  senderLabel: "Fireflies.ai transcript",
+                  sentAt: input.meeting.startedAt,
+                  bodyText: input.segments.map((segment: any) => segment.text).join("\n"),
+                  messageType: "note"
+                }
+              ]
+      }))
     }))
   };
 
@@ -1387,7 +1421,36 @@ describe("route contracts", () => {
     });
 
     expect(importResponse.statusCode).toBe(200);
-    expect(context.services.communicationsService.importManualBatch).toHaveBeenCalled();
+    expect(context.services.communicationsService.importProviderBatch).toHaveBeenCalled();
+
+    const firefliesImportResponse = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/communications/import",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        provider: "fireflies_ai",
+        accountLabel: "Fireflies",
+        meeting: {
+          providerTranscriptId: "ff-1",
+          title: "Client Kickoff",
+          startedAt: "2026-05-12T10:00:00.000Z",
+          participants: [{ name: "Sarah Client", email: "sarah@example.com" }]
+        },
+        segments: [
+          {
+            speakerName: "Sarah Client",
+            startMs: 724000,
+            endMs: 741000,
+            text: "Let's change reporting from monthly to weekly."
+          }
+        ]
+      }
+    });
+
+    expect(firefliesImportResponse.statusCode).toBe(200);
+    expect(context.services.communicationsService.getAdapter).toHaveBeenCalledWith("fireflies_ai");
 
     const timelineResponse = await app.inject({
       method: "GET",
@@ -1465,7 +1528,7 @@ describe("route contracts", () => {
           thread: { providerThreadId: "thread-1", participants: [{ label: "Client" }] },
           messages: [{ providerMessageId: "msg-1", senderLabel: "Client", sentAt: "2026-04-19T10:01:00.000Z", bodyText: "Need SSO", messageType: "user" }]
         },
-        service: () => context.services.communicationsService.importManualBatch
+        service: () => context.services.communicationsService.importProviderBatch
       },
       {
         method: "POST",
@@ -1613,6 +1676,20 @@ describe("route contracts", () => {
       "whatsapp_business",
       expect.objectContaining({
         body: expect.objectContaining({ entry: [] })
+      })
+    );
+
+    const firefliesWebhook = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/fireflies",
+      payload: { event: "meeting.transcribed", meeting_id: "ff-1", timestamp: 1710876543210 }
+    });
+
+    expect(firefliesWebhook.statusCode).toBe(200);
+    expect(context.services.communicationsService.connectors.handleWebhook).toHaveBeenCalledWith(
+      "fireflies_ai",
+      expect.objectContaining({
+        body: expect.objectContaining({ meeting_id: "ff-1" })
       })
     );
   });

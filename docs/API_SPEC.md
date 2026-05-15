@@ -970,12 +970,14 @@ Manager-only provider connect/init route.
 - `outlook` → starts Microsoft OAuth and returns a Microsoft OAuth URL
 - `microsoft_teams` → starts Microsoft OAuth and returns a Microsoft OAuth URL
 - `whatsapp_business` → readiness-gated inbound webhook setup flow
+- `fireflies_ai` → connects an env-provisioned Fireflies API-key connector when live API mode is enabled, or a manual transcript-import connector when `FIREFLIES_READINESS_MODE=manual_only`
 
 ### Behavior
 - `manual_import` returns a connected connector immediately
 - `slack`, `gmail`, `outlook`, and `microsoft_teams` return `pending_auth` plus a provider OAuth URL only when provider readiness is enabled
 - `whatsapp_business` returns an inbound webhook setup response only when its readiness gate is satisfied
-- disabled or readiness-gated providers return `communication_provider_not_ready` with non-secret reasons and missing config names
+- `fireflies_ai` never accepts raw API keys in the request body; the server stores env-provisioned API credentials through `CredentialVault` when API mode is enabled
+- disabled providers return `communication_provider_not_ready` with non-secret reasons and missing config names; Fireflies `manual_only` is readiness-gated for live API sync but still connectable for manual transcript import
 
 ---
 
@@ -1065,6 +1067,23 @@ WhatsApp Business inbound webhook endpoint.
 - normalizes inbound messages into provider-agnostic thread/message batches
 - ignores status-only events as user-message evidence
 - enqueues indexing/classification through the standard communication ingestion flow
+
+---
+
+## 8.4I POST /v1/webhooks/fireflies
+Unauthenticated Fireflies.ai webhook endpoint protected by provider signature verification.
+
+### Behavior
+- verifies the `X-Hub-Signature` HMAC-SHA256 signature with `FIREFLIES_WEBHOOK_SECRET`
+- accepts Fireflies V2 `meeting.transcribed` and `meeting.summarized` events, plus legacy `Transcription completed`
+- dedupes events through `provider_webhook_events`
+- enqueues targeted `sync_communication_connector` work for Fireflies connectors
+- does not ingest transcript bodies inline and does not log webhook secrets or raw transcript content
+- ignores status/noise events that are not completed transcript evidence
+
+### Notes
+- This route is not a frontend route.
+- A valid webhook proves only event delivery. Launch proof still requires the normal backend HTTP smoke contract, and Fireflies live sync requires configured API credentials.
 
 ---
 
@@ -1159,10 +1178,10 @@ Manager-only project job-run visibility.
 ---
 
 ## 8.8 POST /v1/projects/:projectId/communications/import
-Manager-only manual import route.
+Manager-only communication import route.
 
 ### Purpose
-Imports normalized communication evidence without OAuth/provider APIs.
+Imports normalized communication evidence without requiring an external provider API. It supports the existing `manual_import` shape and the Fireflies.ai completed-transcript shape.
 
 ### Body
 ```json
@@ -1201,6 +1220,55 @@ Imports normalized communication evidence without OAuth/provider APIs.
   ]
 }
 ```
+
+### Fireflies.ai completed transcript body
+```json
+{
+  "provider": "fireflies_ai",
+  "accountLabel": "Fireflies transcript import",
+  "meeting": {
+    "providerTranscriptId": "ff_transcript_123",
+    "title": "Client Kickoff Call",
+    "startedAt": "2026-05-12T10:00:00.000Z",
+    "endedAt": "2026-05-12T11:00:00.000Z",
+    "durationSeconds": 3600,
+    "participants": [
+      {
+        "name": "Sarah Client",
+        "email": "sarah@example.com",
+        "role": "client"
+      }
+    ],
+    "sourceUrl": "https://app.fireflies.ai/view/...",
+    "recordingUrl": "https://...",
+    "calendarEventId": "calendar-event-id"
+  },
+  "summary": "AI-generated Fireflies summary. Stored as not-truth metadata only.",
+  "actionItems": [
+    {
+      "text": "Confirm weekly reporting cadence.",
+      "assignee": "Sarah Client"
+    }
+  ],
+  "segments": [
+    {
+      "speakerName": "Sarah Client",
+      "speakerEmail": "sarah@example.com",
+      "startMs": 724000,
+      "endMs": 741000,
+      "text": "Let's change reporting from monthly to weekly."
+    }
+  ]
+}
+```
+
+### Fireflies normalization
+- one `CommunicationThread` is created per transcript using provider thread id `fireflies:transcript:<providerTranscriptId>`
+- one full transcript `CommunicationMessage` is created using provider message id `fireflies:transcript:<providerTranscriptId>:full`
+- each transcript segment becomes a timestamped `communication_message_chunk` during indexing with speaker, timestamp, transcript id, and meeting-title metadata
+- Fireflies summary/action items are stored under `rawMetadataJson.fireflies.aiGenerated` with `notTruth=true`; they are never accepted Product Brain truth by themselves
+- provider/recording URLs are suppressed by default unless explicitly allowed with Fireflies env flags, and client-safe routes must never expose them
+- import is idempotent by connector, provider thread id, and provider message id; changed transcript body creates a message revision
 
 ### Behavior
 - creates or reuses the project's `manual_import` connector

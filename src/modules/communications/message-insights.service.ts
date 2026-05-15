@@ -961,7 +961,7 @@ export class MessageInsightsService {
       };
     }
 
-    if (containsAny(text, ["require", "need", "must", "should", "please add", "remove", "update", "switch"])) {
+    if (containsAny(text, ["require", "need", "must", "should", "please add", "remove", "update", "switch", "change reporting", "change requirement"])) {
       return {
         insightType: "requirement_change",
         summary: "Message suggests a requirement change.",

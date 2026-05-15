@@ -42,7 +42,7 @@ type FixtureMessageDefinition = {
   senderEmail?: string | null;
   sentAt: string;
   bodyText: string;
-  provider?: "manual_import" | "slack" | "gmail";
+  provider?: "manual_import" | "slack" | "gmail" | "fireflies_ai";
   messageType?: "user" | "system" | "bot" | "file_share" | "note" | "other";
 };
 
@@ -193,6 +193,22 @@ export const MESSAGE_FIXTURES: Record<string, FixtureMessageDefinition> = {
     sentAt: "2026-04-21T09:48:00.000Z",
     bodyText: "It would be nice to explore SMS alerts sometime.",
     provider: "slack"
+  },
+  mi_fireflies_maybe_reporting: {
+    projectFixture: "project_alpha",
+    threadSubject: "Client Kickoff",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-05-12T10:12:04.000Z",
+    bodyText: "[00:12:04] Sarah Client: Maybe later we could explore weekly reporting, but let's not decide today.",
+    provider: "fireflies_ai"
+  },
+  mi_fireflies_weekly_reporting_approved: {
+    projectFixture: "project_alpha",
+    threadSubject: "Client Kickoff",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-05-12T10:14:04.000Z",
+    bodyText: "[00:14:04] Sarah Client: Final decision: change reporting from monthly to weekly for managers.",
+    provider: "fireflies_ai"
   },
   mi_req_remove_direct_assignment: {
     projectFixture: "project_alpha",

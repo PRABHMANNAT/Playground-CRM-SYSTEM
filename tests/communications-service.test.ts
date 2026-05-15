@@ -265,6 +265,87 @@ describe("Communication layer C1 services", () => {
     );
   });
 
+  it("indexes Fireflies transcript messages as timestamped speaker-segment chunks", async () => {
+    const prisma = {
+      communicationMessage: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "msg-fireflies",
+          projectId: "project-1",
+          connectorId: "connector-1",
+          provider: "fireflies_ai",
+          threadId: "thread-1",
+          senderLabel: "Fireflies.ai transcript",
+          senderEmail: null,
+          sentAt: new Date("2026-05-12T10:00:00.000Z"),
+          bodyText: "[00:12:04] Sarah Client: Let's change reporting from monthly to weekly.",
+          bodyHtml: null,
+          bodyHash: stableBodyHash("[00:12:04] Sarah Client: Let's change reporting from monthly to weekly.", null),
+          rawMetadataJson: {
+            fireflies: {
+              segments: [
+                {
+                  speakerName: "Sarah Client",
+                  speakerEmail: "sarah@example.com",
+                  speakerId: "speaker-1",
+                  startMs: 724000,
+                  endMs: 741000,
+                  segmentIndex: 0,
+                  transcriptId: "ff-1",
+                  meetingTitle: "Client Kickoff",
+                  text: "Let's change reporting from monthly to weekly."
+                }
+              ]
+            }
+          },
+          thread: {
+            subject: "Client Kickoff",
+            participantsJson: [{ label: "Sarah Client" }]
+          },
+          connector: { id: "connector-1", provider: "fireflies_ai" },
+          attachments: [],
+          project: { orgId: "org-1" }
+        }),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      communicationMessageChunk: {
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue(undefined),
+        create: vi.fn().mockResolvedValue({ id: "chunk-fireflies-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(1)
+    } as any;
+    const service = new MessageIndexingService(
+      prisma,
+      { embedText: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    await service.runIndexJob({ messageId: "msg-fireflies", idempotencyKey: "index-message:msg-fireflies:test" });
+
+    expect(prisma.communicationMessageChunk.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          provider: "fireflies_ai",
+          chunkIndex: 0,
+          content: "Let's change reporting from monthly to weekly.",
+          metadataJson: expect.objectContaining({
+            meetingTitle: "Client Kickoff",
+            speakerName: "Sarah Client",
+            startMs: 724000,
+            endMs: 741000,
+            timestampLabel: "00:12:04-00:12:21",
+            transcriptId: "ff-1"
+          })
+        })
+      })
+    );
+  });
+
   it("keeps filtered timelines from under-returning when matches fall outside the first page", async () => {
     const threads = Array.from({ length: 5 }, (_, index) => ({
       id: `thread-${index + 1}`,

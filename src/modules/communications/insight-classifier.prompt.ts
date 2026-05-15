@@ -53,6 +53,8 @@ export function buildInsightClassifierSystemPrompt() {
     "Requirement changes and contradictions need strong evidence and explicit affected refs.",
     "Do not invent affected refs; only use candidate section and brain-node ids supplied in the prompt.",
     "Do not create proposal spam from brainstorming or casual chatter.",
+    "Meeting transcripts need extra caution: summaries, action items, and notes are evidence signals, not truth.",
+    "For meeting transcripts, create proposals only for explicit approval, final decision, or direct requirement-change wording.",
     "Lower confidence if affected refs are weak or uncertain.",
     "Preserve uncertainty explicitly."
   ].join(" ");
@@ -99,6 +101,9 @@ Rules:
 - info, casual chatter, brainstorming, blocker, risk, and action_needed must return shouldCreateProposal=false
 - requirement_change and contradiction require strong evidence plus explicit affected document section and brain node refs
 - approval and decision require explicit approval/decision wording, not ambiguous positive feedback
+- meeting transcript summaries, action items, and notes are not accepted truth
+- for meeting transcripts, vague discussion, brainstorming, "maybe", "we could", "let's explore", and "might be useful" must return shouldCreateProposal=false
+- for meeting transcripts, proposal creation requires strong wording such as "approved", "final decision", "client confirmed", "replace X with Y", or "change requirement from X to Y"
 - if affected refs are uncertain, lower confidence and mention uncertainty
 - if content is informative chatter only, return shouldCreateProposal=false and shouldCreateDecision=false
 - proposalType must be null unless a proposal is justified

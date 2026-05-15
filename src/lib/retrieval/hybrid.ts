@@ -685,6 +685,7 @@ async function retrieveMessages(
 
   const chunks = await prisma.$queryRawUnsafe<
     Array<{
+      id: string;
       message_id: string;
       thread_id: string;
       content: string;
@@ -692,17 +693,22 @@ async function retrieveMessages(
       lexical_content: string;
       sender_label: string;
       subject: string | null;
+      provider: string;
+      metadata_json: unknown;
       vec_dist: number | null;
     }>
   >(
     `
     SELECT
+      cmc.id,
       cmc.message_id,
       cmc.thread_id,
       cmc.content,
       cmc.contextual_content,
       cmc.lexical_content,
       cm.sender_label,
+      cm.provider,
+      cmc.metadata_json,
       ct.subject,
       (cmc.embedding <=> $2::vector) AS vec_dist
     FROM communication_message_chunks cmc
@@ -724,13 +730,14 @@ async function retrieveMessages(
       const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? ""].join(" ");
       const lex = lexicalScore(query, lexicalContent);
       const vecSim = vectorDistanceToSimilarity(chunk.vec_dist, 0.4);
+      const label = communicationChunkLabel(chunk);
       return {
         id: chunk.message_id,
         sourceType: "communication_message" as const,
         domain: "communication_message_chunks" as const,
         content: chunk.content,
         contextualContent: chunk.contextual_content ?? undefined,
-        label: `${chunk.sender_label} (${chunk.subject ?? "thread"})`,
+        label,
         containerId: chunk.thread_id,
         messageId: chunk.message_id,
         threadId: chunk.thread_id,
@@ -738,9 +745,9 @@ async function retrieveMessages(
         evidenceRole: "source_evidence" as const,
         openTarget: {
           targetType: "message",
-          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id },
+          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id, highlightChunkId: chunk.id },
         },
-        citationRef: { type: "message", id: chunk.message_id, label: `${chunk.sender_label} (${chunk.subject ?? "thread"})` },
+        citationRef: { type: "message", id: chunk.message_id, label },
         vectorScore: vecSim,
         lexicalScore: lex,
         recencyScore: 0.5,
@@ -807,6 +814,7 @@ async function retrieveMessageLexicalChunks(
   const limitParam = patterns.length + 2;
   const chunks = await prisma.$queryRawUnsafe<
     Array<{
+      id: string;
       message_id: string;
       thread_id: string;
       content: string;
@@ -814,16 +822,21 @@ async function retrieveMessageLexicalChunks(
       lexical_content: string;
       sender_label: string;
       subject: string | null;
+      provider: string;
+      metadata_json: unknown;
     }>
   >(
     `
     SELECT
+      cmc.id,
       cmc.message_id,
       cmc.thread_id,
       cmc.content,
       cmc.contextual_content,
       cmc.lexical_content,
       cm.sender_label,
+      cm.provider,
+      cmc.metadata_json,
       ct.subject
     FROM communication_message_chunks cmc
     JOIN communication_messages cm ON cm.id = cmc.message_id
@@ -843,13 +856,14 @@ async function retrieveMessageLexicalChunks(
     .map((chunk) => {
       const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? "", chunk.content, chunk.subject ?? ""].join(" ");
       const lex = lexicalScore(query, lexicalContent);
+      const label = communicationChunkLabel(chunk);
       return {
         id: chunk.message_id,
         sourceType: "communication_message" as const,
         domain: "communication_message_chunks" as const,
         content: chunk.content,
         contextualContent: chunk.contextual_content ?? undefined,
-        label: `${chunk.sender_label} (${chunk.subject ?? "thread"})`,
+        label,
         containerId: chunk.thread_id,
         messageId: chunk.message_id,
         threadId: chunk.thread_id,
@@ -857,9 +871,9 @@ async function retrieveMessageLexicalChunks(
         evidenceRole: "source_evidence" as const,
         openTarget: {
           targetType: "message",
-          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id },
+          targetRef: { messageId: chunk.message_id, threadId: chunk.thread_id, highlightChunkId: chunk.id },
         },
-        citationRef: { type: "message", id: chunk.message_id, label: `${chunk.sender_label} (${chunk.subject ?? "thread"})` },
+        citationRef: { type: "message", id: chunk.message_id, label },
         vectorScore: 0,
         lexicalScore: lex,
         recencyScore: 0.5,
@@ -872,6 +886,75 @@ async function retrieveMessageLexicalChunks(
       };
     })
     .filter((candidate) => (candidate.lexicalScore ?? 0) > 0);
+}
+
+function communicationChunkLabel(chunk: {
+  provider: string;
+  sender_label: string;
+  subject: string | null;
+  metadata_json: unknown;
+}) {
+  if (chunk.provider !== "fireflies_ai" || !chunk.metadata_json || typeof chunk.metadata_json !== "object") {
+    return `${chunk.sender_label} (${chunk.subject ?? "thread"})`;
+  }
+
+  const metadata = chunk.metadata_json as Record<string, unknown>;
+  const meetingTitle = typeof metadata.meetingTitle === "string" ? metadata.meetingTitle : chunk.subject ?? "Fireflies meeting";
+  const speakerName = typeof metadata.speakerName === "string" ? metadata.speakerName : chunk.sender_label;
+  const timestampLabel = typeof metadata.timestampLabel === "string" ? metadata.timestampLabel : null;
+  return timestampLabel
+    ? `${meetingTitle} - ${speakerName} - ${timestampLabel}`
+    : `${meetingTitle} - ${speakerName}`;
+}
+
+type FirefliesRetrievalSegment = {
+  text: string;
+  speakerName: string | null;
+  speakerEmail: string | null;
+  speakerId: string | null;
+  startMs: number;
+  endMs: number | null;
+  segmentIndex: number;
+  transcriptId: string;
+  meetingTitle: string;
+};
+
+function extractFirefliesRetrievalSegments(rawMetadata: unknown): FirefliesRetrievalSegment[] {
+  if (!rawMetadata || typeof rawMetadata !== "object") return [];
+  const fireflies = (rawMetadata as { fireflies?: unknown }).fireflies;
+  if (!fireflies || typeof fireflies !== "object") return [];
+  const segments = (fireflies as { segments?: unknown }).segments;
+  if (!Array.isArray(segments)) return [];
+  return segments
+    .map((segment): FirefliesRetrievalSegment | null => {
+      if (!segment || typeof segment !== "object") return null;
+      const item = segment as Record<string, unknown>;
+      if (typeof item.text !== "string" || item.text.trim().length === 0) return null;
+      return {
+        text: item.text,
+        speakerName: typeof item.speakerName === "string" ? item.speakerName : null,
+        speakerEmail: typeof item.speakerEmail === "string" ? item.speakerEmail : null,
+        speakerId: typeof item.speakerId === "string" ? item.speakerId : null,
+        startMs: typeof item.startMs === "number" ? item.startMs : 0,
+        endMs: typeof item.endMs === "number" ? item.endMs : null,
+        segmentIndex: typeof item.segmentIndex === "number" ? item.segmentIndex : 0,
+        transcriptId: typeof item.transcriptId === "string" ? item.transcriptId : "",
+        meetingTitle: typeof item.meetingTitle === "string" ? item.meetingTitle : "Fireflies meeting"
+      };
+    })
+    .filter((segment): segment is FirefliesRetrievalSegment => Boolean(segment));
+}
+
+function formatFirefliesRetrievalTimestampRange(startMs: number, endMs: number | null) {
+  return `${formatFirefliesRetrievalMs(startMs)}-${formatFirefliesRetrievalMs(endMs ?? startMs)}`;
+}
+
+function formatFirefliesRetrievalMs(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
 async function ensureCommunicationChunksIndexed(
@@ -888,6 +971,7 @@ async function ensureCommunicationChunksIndexed(
     sentAt: Date;
     bodyText: string;
     bodyHtml?: string | null;
+    rawMetadataJson?: unknown;
     thread: { subject: string | null; participantsJson?: unknown };
     attachments?: Array<{ filename: string | null }>;
   }>
@@ -915,15 +999,27 @@ async function ensureCommunicationChunksIndexed(
       continue;
     }
 
-    const chunks = chunkText({
-      content: normalizedBody,
-      documentTitle: message.thread.subject ?? `Thread ${message.threadId}`,
-      kind: "communication_message",
-      headingPath: [message.senderLabel],
-      pageNumber: null,
-      chunkSize: 220,
-      overlapSize: 40
-    });
+    const firefliesSegments = message.provider === "fireflies_ai" ? extractFirefliesRetrievalSegments(message.rawMetadataJson) : [];
+    const chunks =
+      firefliesSegments.length > 0
+        ? firefliesSegments.map((segment, index) => ({
+            chunkIndex: index,
+            content: segment.text,
+            tokenCount: Math.max(1, Math.ceil(segment.text.length / 4)),
+            metadata: {
+              ...segment,
+              timestampLabel: formatFirefliesRetrievalTimestampRange(segment.startMs, segment.endMs)
+            }
+          }))
+        : chunkText({
+            content: normalizedBody,
+            documentTitle: message.thread.subject ?? `Thread ${message.threadId}`,
+            kind: "communication_message",
+            headingPath: [message.senderLabel],
+            pageNumber: null,
+            chunkSize: 220,
+            overlapSize: 40
+          }).map((chunk) => ({ ...chunk, metadata: null }));
 
     for (const chunk of chunks) {
       try {
@@ -934,18 +1030,27 @@ async function ensureCommunicationChunksIndexed(
           normalizedBody,
           `${message.thread.subject ?? ""}|${attachmentNames.join(",")}`
         );
-        const contextualContent = buildMessageContextualRetrievalText({
-          bodyText: chunk.content,
-          provider: message.provider,
-          threadSubject: message.thread.subject,
-          senderLabel: message.senderLabel,
-          senderEmail: message.senderEmail,
-          sentAt: message.sentAt,
-          projectId: message.projectId,
-          messageId: message.id,
-          threadId: message.threadId,
-          attachmentNames
-        });
+        const contextualContent =
+          message.provider === "fireflies_ai" && chunk.metadata
+            ? [
+                "Fireflies.ai meeting transcript segment",
+                `Meeting: ${chunk.metadata.meetingTitle}`,
+                `Speaker: ${chunk.metadata.speakerName ?? "Unknown speaker"}`,
+                `Timestamp: ${chunk.metadata.timestampLabel}`,
+                chunk.content
+              ].join("\n")
+            : buildMessageContextualRetrievalText({
+                bodyText: chunk.content,
+                provider: message.provider,
+                threadSubject: message.thread.subject,
+                senderLabel: message.senderLabel,
+                senderEmail: message.senderEmail,
+                sentAt: message.sentAt,
+                projectId: message.projectId,
+                messageId: message.id,
+                threadId: message.threadId,
+                attachmentNames
+              });
         const created = await prisma.communicationMessageChunk.create({
           data: {
             messageId: message.id,
@@ -964,11 +1069,13 @@ async function ensureCommunicationChunksIndexed(
               attachmentNames
             }),
             tokenCount: chunk.tokenCount,
-            metadataJson: {
-              senderLabel: message.senderLabel,
-              subject: message.thread.subject,
-              contentSignature
-            }
+            metadataJson: chunk.metadata
+              ? { ...chunk.metadata, contentSignature }
+              : {
+                  senderLabel: message.senderLabel,
+                  subject: message.thread.subject,
+                  contentSignature
+                }
           }
         });
 

@@ -294,6 +294,7 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 - connector sync batch size
 - connector max backfill days
 - WhatsApp Business webhook verify token / app secret / readiness mode
+- Fireflies.ai readiness mode, API base URL, API key, webhook secret, sync limits, timeout, and URL-retention flags
 - provider webhook verification tokens if relevant
 
 ## 5.9 Rate limiting and security
@@ -365,6 +366,16 @@ MICROSOFT_TENANT_ID=common
 WHATSAPP_WEBHOOK_VERIFY_TOKEN=...
 WHATSAPP_APP_SECRET=
 WHATSAPP_READINESS_MODE=webhook_inbound
+
+FIREFLIES_READINESS_MODE=manual_only
+FIREFLIES_API_BASE_URL=https://api.fireflies.ai/graphql
+FIREFLIES_API_KEY=
+FIREFLIES_WEBHOOK_SECRET=
+FIREFLIES_SYNC_BATCH_SIZE=50
+FIREFLIES_SYNC_MAX_BACKFILL_DAYS=30
+FIREFLIES_SYNC_TIMEOUT_MS=30000
+FIREFLIES_ALLOW_RECORDING_URLS=false
+FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false
 
 CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file
 CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
@@ -460,6 +471,12 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
   - optional `WHATSAPP_APP_SECRET` for signature verification
   - `WHATSAPP_READINESS_MODE=webhook_inbound` to enable inbound ingestion
+- Fireflies.ai completed transcript ingestion:
+  - `FIREFLIES_READINESS_MODE=manual_only` enables manager manual transcript import without live provider credentials
+  - `FIREFLIES_READINESS_MODE=api` or `api_and_webhook` requires `FIREFLIES_API_KEY`
+  - `FIREFLIES_READINESS_MODE=webhook` or `api_and_webhook` requires `FIREFLIES_WEBHOOK_SECRET`
+  - `FIREFLIES_API_BASE_URL` defaults to `https://api.fireflies.ai/graphql`
+  - `FIREFLIES_ALLOW_RECORDING_URLS=false` and `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false` should remain the production default unless an internal retention review approves storing provider links
 - OAuth callback state is one-time-use and expires quickly
 - webhook handlers must verify provider signatures/timestamps and queue heavy work
 - Gmail is currently implemented with robust polling/manual sync fallback; push/watch wiring is intentionally deferred

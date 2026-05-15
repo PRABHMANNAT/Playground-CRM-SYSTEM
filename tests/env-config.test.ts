@@ -91,4 +91,15 @@ describe("production environment safety", () => {
       CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file"
     });
   });
+
+  it("requires Fireflies secrets only when live API or webhook modes are enabled", () => {
+    applyBaseProductionEnv({ FIREFLIES_READINESS_MODE: "manual_only" });
+    expect(getEnv()).toMatchObject({ FIREFLIES_READINESS_MODE: "manual_only" });
+
+    applyBaseProductionEnv({ FIREFLIES_READINESS_MODE: "api", FIREFLIES_API_KEY: "" });
+    expectEnvIssue("FIREFLIES_API_KEY");
+
+    applyBaseProductionEnv({ FIREFLIES_READINESS_MODE: "webhook", FIREFLIES_WEBHOOK_SECRET: "" });
+    expectEnvIssue("FIREFLIES_WEBHOOK_SECRET");
+  });
 });

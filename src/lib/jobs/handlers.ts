@@ -65,13 +65,14 @@ const connectorSyncPayloadSchema = optionalIdempotencySchema.extend({
   connectorId: idSchema,
   projectId: idSchema,
   syncType: z.enum(["manual", "webhook", "backfill", "incremental"]),
-  syncRunId: idSchema
+  syncRunId: idSchema,
+  webhookPayload: z.record(z.string(), z.unknown()).optional()
 });
 
 const ingestBatchPayloadSchema = z.object({
   projectId: idSchema,
   connectorId: idSchema,
-  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"]),
+  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business", "fireflies_ai"]),
   syncRunId: idSchema.optional().nullable(),
   threads: z.array(z.unknown()),
   messages: z.array(z.unknown())

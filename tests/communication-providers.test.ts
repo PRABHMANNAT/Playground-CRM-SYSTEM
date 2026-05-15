@@ -9,6 +9,7 @@ import { GmailProvider } from "../src/modules/communications/providers/gmail.pro
 import { OutlookProvider } from "../src/modules/communications/providers/outlook.provider.js";
 import { TeamsProvider } from "../src/modules/communications/providers/teams.provider.js";
 import { WhatsAppBusinessProvider } from "../src/modules/communications/providers/whatsapp-business.provider.js";
+import { FirefliesProvider, verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
 import { ConnectorsService } from "../src/modules/communications/connectors.service.js";
 import { SyncService } from "../src/modules/communications/sync.service.js";
 import { MessageIngestionService } from "../src/modules/communications/message-ingestion.service.js";
@@ -61,6 +62,15 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     WHATSAPP_WEBHOOK_VERIFY_TOKEN: "whatsapp-verify-token",
     WHATSAPP_APP_SECRET: "whatsapp-app-secret",
     WHATSAPP_READINESS_MODE: "webhook_inbound",
+    FIREFLIES_READINESS_MODE: "manual_only",
+    FIREFLIES_API_BASE_URL: "https://api.fireflies.ai/graphql",
+    FIREFLIES_API_KEY: undefined,
+    FIREFLIES_WEBHOOK_SECRET: undefined,
+    FIREFLIES_SYNC_BATCH_SIZE: 50,
+    FIREFLIES_SYNC_MAX_BACKFILL_DAYS: 30,
+    FIREFLIES_SYNC_TIMEOUT_MS: 30_000,
+    FIREFLIES_ALLOW_RECORDING_URLS: false,
+    FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS: false,
     CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
     CONNECTOR_OAUTH_STATE_SECRET: "test-connector-oauth-state-secret",
     CONNECTOR_SYNC_BATCH_SIZE: 100,
@@ -100,7 +110,9 @@ describe("communication layer C3 providers", () => {
       MICROSOFT_CLIENT_SECRET: undefined,
       MICROSOFT_REDIRECT_URI: undefined,
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: undefined,
-      WHATSAPP_READINESS_MODE: "disabled"
+      WHATSAPP_READINESS_MODE: "disabled",
+      FIREFLIES_READINESS_MODE: "api",
+      FIREFLIES_API_KEY: undefined
     });
 
     expect(getProviderReadiness(missingEnv, "manual_import")).toMatchObject({
@@ -126,6 +138,12 @@ describe("communication layer C3 providers", () => {
       state: "disabled",
       canConnect: false
     });
+    expect(getProviderReadiness(missingEnv, "fireflies_ai")).toMatchObject({
+      state: "readiness_gated",
+      canManualImport: true,
+      canSync: false,
+      missingConfig: expect.arrayContaining(["FIREFLIES_API_KEY"])
+    });
 
     const whatsappReady = getProviderReadiness(createEnv(), "whatsapp_business");
     expect(JSON.stringify(whatsappReady)).not.toContain("whatsapp-app-secret");
@@ -133,6 +151,15 @@ describe("communication layer C3 providers", () => {
       state: "enabled",
       canSync: false,
       deferredFeatures: expect.arrayContaining(["whatsapp_manual_sync_noop"])
+    });
+
+    const firefliesManual = getProviderReadiness(createEnv(), "fireflies_ai");
+    expect(JSON.stringify(firefliesManual)).not.toContain("fireflies-api-key");
+    expect(firefliesManual).toMatchObject({
+      state: "readiness_gated",
+      canConnect: true,
+      canManualImport: true,
+      canSync: false
     });
   });
 
@@ -1430,5 +1457,146 @@ describe("communication layer C3 providers", () => {
       }),
       expect.stringContaining("dashboard:project:project-1:")
     );
+  });
+
+  it("normalizes Fireflies transcript imports without exposing provider URLs by default", async () => {
+    const provider = new FirefliesProvider(createEnv());
+
+    const batch = await provider.normalizeImport({
+      provider: "fireflies_ai",
+      meeting: {
+        providerTranscriptId: "ff-1",
+        title: "Client Kickoff",
+        startedAt: "2026-05-12T10:00:00.000Z",
+        participants: [{ name: "Sarah Client", email: "sarah@example.com" }],
+        sourceUrl: "https://app.fireflies.ai/view/ff-1",
+        recordingUrl: "https://download.fireflies.ai/audio/ff-1"
+      },
+      summary: "Weekly reporting was discussed.",
+      actionItems: ["Confirm reporting cadence"],
+      segments: [
+        {
+          speakerName: "Sarah Client",
+          speakerEmail: "sarah@example.com",
+          startMs: 724000,
+          endMs: 741000,
+          text: "Let's change reporting from monthly to weekly."
+        }
+      ]
+    });
+
+    expect(batch.provider).toBe("fireflies_ai");
+    expect(batch.threads[0]).toMatchObject({
+      providerThreadId: "fireflies:transcript:ff-1",
+      threadUrl: null
+    });
+    expect(batch.messages[0]).toMatchObject({
+      providerMessageId: "fireflies:transcript:ff-1:full",
+      providerPermalink: null,
+      messageType: "note"
+    });
+    expect(JSON.stringify(batch.messages[0].rawMetadata)).toContain("notTruth");
+    expect(JSON.stringify(batch.messages[0].rawMetadata)).toContain("hasSuppressedRecordingUrl");
+    expect(batch.messages[0].attachments).toHaveLength(0);
+  });
+
+  it("verifies Fireflies HMAC signatures and maps webhook events to connector sync payloads", async () => {
+    const env = createEnv({
+      FIREFLIES_READINESS_MODE: "api_and_webhook",
+      FIREFLIES_WEBHOOK_SECRET: "fireflies-webhook-secret",
+      FIREFLIES_API_KEY: "fireflies-api-key"
+    });
+    const provider = new FirefliesProvider(env);
+    const body = { event: "meeting.transcribed", timestamp: 1710876543210, meeting_id: "ff-1" };
+    const rawBody = JSON.stringify(body);
+    const signature = `sha256=${createHmac("sha256", env.FIREFLIES_WEBHOOK_SECRET).update(rawBody).digest("hex")}`;
+
+    expect(verifyFirefliesSignature(rawBody, signature, env.FIREFLIES_WEBHOOK_SECRET)).toBe(true);
+
+    const result = await provider.verifyWebhook({
+      headers: { "x-hub-signature": signature },
+      rawBody,
+      body,
+      connectors: [{ id: "connector-1" } as any]
+    });
+
+    expect(result).toMatchObject({
+      providerEventId: "fireflies:meeting.transcribed:ff-1:1710876543210",
+      eventType: "meeting.transcribed",
+      connectorIds: ["connector-1"],
+      jobPayload: { meetingId: "ff-1" }
+    });
+
+    await expect(
+      provider.verifyWebhook({
+        headers: { "x-hub-signature": "sha256=bad" },
+        rawBody,
+        body,
+        connectors: []
+      })
+    ).rejects.toMatchObject({ statusCode: 401, code: "fireflies_webhook_signature_invalid" });
+  });
+
+  it("syncs Fireflies transcripts through GraphQL with cursor metadata", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              transcripts: [{ id: "ff-1", title: "Client Kickoff", dateString: "2026-05-12T10:00:00.000Z" }]
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              transcript: {
+                id: "ff-1",
+                title: "Client Kickoff",
+                dateString: "2026-05-12T10:00:00.000Z",
+                duration: 60,
+                participants: ["sarah@example.com"],
+                sentences: [
+                  {
+                    index: 0,
+                    speaker_name: "Sarah Client",
+                    text: "We approved weekly reporting.",
+                    start_time: "00:12:04",
+                    end_time: "00:12:21"
+                  }
+                ],
+                summary: { action_items: "Follow up" }
+              }
+            }
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      );
+    const provider = new FirefliesProvider(
+      createEnv({ FIREFLIES_READINESS_MODE: "api", FIREFLIES_API_KEY: "fireflies-api-key" }),
+      fetchMock as any
+    );
+
+    const result = await provider.sync({
+      projectId: "project-1",
+      connector: { id: "connector-1", providerCursorJson: null } as any,
+      credential: { apiKey: "fireflies-api-key" },
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    } as any);
+
+    expect(result.batches?.[0]?.messages[0]?.providerMessageId).toBe("fireflies:transcript:ff-1:full");
+    expect(result.cursorAfter).toMatchObject({
+      lastSeenTranscriptIds: ["ff-1"],
+      providerLimitations: {
+        updatedAtUnavailable: true,
+        deleteFeedUnavailable: true
+      }
+    });
   });
 });

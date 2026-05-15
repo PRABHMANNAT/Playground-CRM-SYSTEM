@@ -11,6 +11,7 @@ export interface ProviderConnectResult {
   redirectUrl?: string;
   accountLabel?: string;
   config?: Record<string, unknown>;
+  credential?: Record<string, unknown> | null;
 }
 
 export interface ProviderCallbackResult {

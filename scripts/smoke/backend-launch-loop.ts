@@ -163,6 +163,8 @@ export const ROUTE_PLAN = [
   "GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId",
   "GET /v1/projects/:projectId/documents/:documentId/anchors/:anchorId/provenance",
   "POST /v1/projects/:projectId/communications/import",
+  "POST /v1/projects/:projectId/communications/import (fireflies_ai transcript diagnostic)",
+  "POST /v1/webhooks/fireflies (verified provider webhook diagnostic)",
   "GET /v1/projects/:projectId/communications/timeline",
   "GET /v1/projects/:projectId/threads",
   "GET /v1/projects/:projectId/threads/:threadId",
@@ -961,6 +963,7 @@ Expected hard blockers in HTTP mode:
 - client/internal leak check fails
 - AI ops telemetry missing when --assert-telemetry is enabled
 - degraded evidence-only Socrates response missing when simulated provider failure is enabled
+- Fireflies live API credentials are not required for this launch-loop smoke; dry-run/mock only prove Fireflies route-plan diagnostics
 
 Dry-run performs no HTTP API calls and is not launch proof.
 `;
@@ -988,6 +991,8 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
   });
   await runner.step("validate route sequence and redaction", async (step) => {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("socrates")), "Socrates routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");
     runner.degrade(step, "mock mode validates route shape and reporting only; DB/API integration was not proven");
   });

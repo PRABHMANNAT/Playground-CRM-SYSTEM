@@ -4,7 +4,8 @@ export const communicationProviders = [
   "gmail",
   "outlook",
   "microsoft_teams",
-  "whatsapp_business"
+  "whatsapp_business",
+  "fireflies_ai"
 ] as const;
 
 export type CommunicationProviderName = (typeof communicationProviders)[number];
@@ -15,7 +16,8 @@ export const implementedCommunicationProviders = [
   "gmail",
   "outlook",
   "microsoft_teams",
-  "whatsapp_business"
+  "whatsapp_business",
+  "fireflies_ai"
 ] as const;
 
 export function isImplementedCommunicationProvider(provider: CommunicationProviderName) {

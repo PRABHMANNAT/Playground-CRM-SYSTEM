@@ -2209,7 +2209,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 #### `POST /v1/projects/:projectId/communications/import`
 
-**Purpose:** Manually import a normalized thread and messages from any external source.
+**Purpose:** Import communication evidence from a normalized manual payload or a completed Fireflies.ai transcript payload.
 
 **Auth:** Bearer token, project manager
 
@@ -2250,6 +2250,39 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 }
 ```
 
+**Fireflies.ai transcript request body:**
+
+```json
+{
+  "provider": "fireflies_ai",
+  "accountLabel": "Fireflies",
+  "meeting": {
+    "providerTranscriptId": "ff_transcript_123",
+    "title": "Client Kickoff Call",
+    "startedAt": "2026-05-12T10:00:00.000Z",
+    "endedAt": "2026-05-12T11:00:00.000Z",
+    "durationSeconds": 3600,
+    "participants": [
+      { "name": "Sarah Client", "email": "sarah@example.com", "role": "client" }
+    ],
+    "sourceUrl": "https://app.fireflies.ai/view/...",
+    "recordingUrl": "https://...",
+    "calendarEventId": "calendar-event-id"
+  },
+  "summary": "Stored as AI-generated not-truth metadata only.",
+  "actionItems": [{ "text": "Confirm weekly reporting cadence.", "assignee": "Sarah Client" }],
+  "segments": [
+    {
+      "speakerName": "Sarah Client",
+      "speakerEmail": "sarah@example.com",
+      "startMs": 724000,
+      "endMs": 741000,
+      "text": "Let's change reporting from monthly to weekly."
+    }
+  ]
+}
+```
+
 **`messageType` enum:** `"user"` | `"system"` | `"bot"` | `"file_share"` | `"note"` | `"other"`
 
 **Attachment shape:**
@@ -2280,9 +2313,12 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 ```
 
 **Frontend integration notes:**
-- Use this for paste-in call notes, meeting transcripts, or any communication not from a connected provider.
+- Use `manual_import` for paste-in call notes, meeting transcripts, or any communication not from a connected provider.
+- Use `fireflies_ai` when importing completed Fireflies transcripts with timestamped speaker segments.
 - After import, the indexing and classification jobs run automatically.
-- Upserts by `providerThreadId` and `providerMessageId` — safe to call multiple times with the same IDs (idempotent).
+- Upserts by provider thread id and provider message id are idempotent.
+- Fireflies summaries/action items are evidence metadata only, not Product Brain truth.
+- Fireflies raw transcript chunks, speaker identities, provider transcript ids, provider URLs, and recording URLs must not be shown in client-safe views.
 
 ---
 
@@ -2688,6 +2724,18 @@ Body size limit: **1 MB** for all webhook endpoints.
 #### `POST /v1/webhooks/whatsapp-business`
 
 **Purpose:** Receive WhatsApp Business inbound messages (signature verified via `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured).
+
+---
+
+#### `POST /v1/webhooks/fireflies`
+
+**Purpose:** Receive Fireflies.ai completed-transcript webhook notifications.
+
+**Auth:** Public route with Fireflies `X-Hub-Signature` HMAC-SHA256 verification using `FIREFLIES_WEBHOOK_SECRET`.
+
+**Behavior:** Accepts completed transcript event types, dedupes provider events, enqueues targeted Fireflies connector sync, and never ingests raw transcript bodies inline.
+
+**Frontend note:** This is not a browser route and is not launch proof by itself.
 
 ---
 
@@ -3202,6 +3250,7 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 | Provider | Status | Notes |
 |---|---|---|
 | `manual_import` | Full | Fully live |
+| `fireflies_ai` | Manual import + gated live API/webhook | Completed transcript import is live; GraphQL sync/webhook require `FIREFLIES_*` env readiness |
 | `slack` | Full | OAuth + sync + webhooks |
 | `gmail` | Polling only | Push/watch webhook delivery deferred |
 | `outlook` | Full | OAuth + sync + webhooks |

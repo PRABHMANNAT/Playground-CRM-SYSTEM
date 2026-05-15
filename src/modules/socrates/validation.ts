@@ -351,7 +351,18 @@ export class OpenTargetValidationService {
         const message = await this.prisma.communicationMessage.findFirst({
           where: { id: target.targetRef.messageId, projectId: input.projectId, isDeletedByProvider: false },
         });
-        return message ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+        if (!message) return { valid: false, reason: "missing_or_deleted" };
+        if (target.targetRef.highlightChunkId) {
+          const chunk = await this.prisma.communicationMessageChunk.findFirst({
+            where: {
+              id: target.targetRef.highlightChunkId,
+              messageId: message.id,
+              projectId: input.projectId,
+            },
+          });
+          return chunk ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+        }
+        return { valid: true };
       }
       case "thread": {
         const messageCitationIds = input.citations

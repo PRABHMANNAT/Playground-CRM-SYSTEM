@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { manualImportBodySchema, messageInsightListQuerySchema, timelineQuerySchema } from "../src/modules/communications/schemas.js";
+import {
+  communicationImportBodySchema,
+  manualImportBodySchema,
+  messageInsightListQuerySchema,
+  timelineQuerySchema
+} from "../src/modules/communications/schemas.js";
 
 describe("communication layer schemas", () => {
   it("accepts the C1 manual import payload shape", () => {
@@ -38,6 +43,35 @@ describe("communication layer schemas", () => {
     expect(parsed.provider).toBe("manual_import");
     expect(parsed.hasChangeProposal).toBe(true);
     expect(parsed.limit).toBe(10);
+  });
+
+  it("accepts Fireflies transcript import payloads through the shared import schema", () => {
+    const parsed = communicationImportBodySchema.parse({
+      provider: "fireflies_ai",
+      accountLabel: "Fireflies",
+      meeting: {
+        providerTranscriptId: "ff-transcript-1",
+        title: "Client Kickoff",
+        startedAt: "2026-05-12T10:00:00.000Z",
+        participants: [{ name: "Sarah Client", email: "sarah@example.com", role: "client" }],
+        sourceUrl: "https://app.fireflies.ai/view/ff-transcript-1"
+      },
+      summary: "AI-generated summary, not truth.",
+      actionItems: ["Follow up on reporting cadence"],
+      segments: [
+        {
+          speakerName: "Sarah Client",
+          speakerEmail: "sarah@example.com",
+          startMs: 724000,
+          endMs: 741000,
+          text: "Let's change reporting from monthly to weekly."
+        }
+      ]
+    });
+
+    expect(parsed.provider).toBe("fireflies_ai");
+    if (parsed.provider !== "fireflies_ai") throw new Error("expected fireflies import payload");
+    expect(parsed.segments[0].startMs).toBe(724000);
   });
 
   it("parses message insight review filters", () => {

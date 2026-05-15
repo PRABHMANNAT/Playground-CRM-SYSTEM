@@ -101,6 +101,23 @@ const envSchema = z.object({
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().optional(),
   WHATSAPP_READINESS_MODE: z.enum(["disabled", "webhook_inbound"]).default("disabled"),
+  FIREFLIES_READINESS_MODE: z
+    .enum(["disabled", "manual_only", "api", "webhook", "api_and_webhook"])
+    .default("manual_only"),
+  FIREFLIES_API_BASE_URL: z.string().url().default("https://api.fireflies.ai/graphql"),
+  FIREFLIES_API_KEY: z.string().optional(),
+  FIREFLIES_WEBHOOK_SECRET: z.string().optional(),
+  FIREFLIES_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(50),
+  FIREFLIES_SYNC_MAX_BACKFILL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  FIREFLIES_SYNC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+  FIREFLIES_ALLOW_RECORDING_URLS: z
+    .string()
+    .default("false")
+    .transform((value) => value === "true"),
+  FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS: z
+    .string()
+    .default("false")
+    .transform((value) => value === "true"),
   CONNECTOR_CREDENTIAL_VAULT_MODE: z.enum(["memory", "encrypted_file"]).default("encrypted_file"),
   CONNECTOR_OAUTH_STATE_SECRET: z.string().min(16).default("change_me_connector_state_secret"),
   CONNECTOR_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
@@ -182,6 +199,22 @@ const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["REDIS_URL"],
       message: "REDIS_URL is required when QUEUE_MODE=bullmq"
+    });
+  }
+
+  if (["api", "api_and_webhook"].includes(value.FIREFLIES_READINESS_MODE) && !value.FIREFLIES_API_KEY) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["FIREFLIES_API_KEY"],
+      message: "FIREFLIES_API_KEY is required when Fireflies API sync is enabled"
+    });
+  }
+
+  if (["webhook", "api_and_webhook"].includes(value.FIREFLIES_READINESS_MODE) && !value.FIREFLIES_WEBHOOK_SECRET) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["FIREFLIES_WEBHOOK_SECRET"],
+      message: "FIREFLIES_WEBHOOK_SECRET is required when Fireflies webhooks are enabled"
     });
   }
 

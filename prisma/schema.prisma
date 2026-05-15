@@ -151,6 +151,7 @@ enum CommunicationProvider {
   outlook
   microsoft_teams
   whatsapp_business
+  fireflies_ai
 }
 
 enum CommunicationConnectorStatus {

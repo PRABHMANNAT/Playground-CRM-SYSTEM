@@ -94,7 +94,11 @@ export class MessageIndexingService {
       orderBy: { chunkIndex: "asc" }
     });
 
-    const contentSignature = stableBodyHash(message.bodyText, JSON.stringify(existingChunks.map((chunk) => chunk.metadataJson)));
+    const firefliesSegments = message.provider === "fireflies_ai" ? extractFirefliesSegments(message.rawMetadataJson) : [];
+    const contentSignature = stableBodyHash(
+      message.bodyText,
+      JSON.stringify(firefliesSegments.length > 0 ? firefliesSegments : existingChunks.map((chunk) => chunk.metadataJson))
+    );
     const attachmentNames = message.attachments
       .map((attachment) => attachment.filename)
       .filter((value): value is string => Boolean(value && value.trim().length > 0));
@@ -130,27 +134,56 @@ export class MessageIndexingService {
       where: { messageId }
     });
 
-    const chunks = chunkText({
-      content: message.bodyText,
-      documentTitle: message.thread.subject ?? `Thread ${message.threadId}`,
-      kind: "communication_message",
-      headingPath: [message.senderLabel],
-      pageNumber: null,
-      chunkSize: 220,
-      overlapSize: 40
-    });
+    const chunks =
+      firefliesSegments.length > 0
+        ? firefliesSegments.map((segment, index) => ({
+            chunkIndex: index,
+            content: segment.text,
+            tokenCount: Math.max(1, Math.ceil(segment.text.length / 4)),
+            metadata: {
+              ...segment,
+              timestampLabel: formatFirefliesTimestampRange(segment.startMs, segment.endMs),
+              contentSignature
+            }
+          }))
+        : chunkText({
+            content: message.bodyText,
+            documentTitle: message.thread.subject ?? `Thread ${message.threadId}`,
+            kind: "communication_message",
+            headingPath: [message.senderLabel],
+            pageNumber: null,
+            chunkSize: 220,
+            overlapSize: 40
+          }).map((chunk) => ({
+            ...chunk,
+            metadata: {
+              senderLabel: message.senderLabel,
+              senderEmail: message.senderEmail,
+              subject: message.thread.subject,
+              contentSignature
+            }
+          }));
 
     let indexedCount = 0;
     for (const chunk of chunks) {
-      const chunkContext = buildMessageContextualContent({
-        provider: message.provider,
-        senderLabel: message.senderLabel,
-        senderEmail: message.senderEmail,
-        sentAt: message.sentAt,
-        bodyText: chunk.content,
-        thread: message.thread,
-        attachmentNames
-      });
+      const firefliesMetadata = "metadata" in chunk ? (chunk.metadata as Record<string, unknown>) : null;
+      const chunkContext =
+        message.provider === "fireflies_ai" && firefliesMetadata
+          ? buildFirefliesChunkContext({
+              meetingTitle: String(firefliesMetadata.meetingTitle ?? message.thread.subject ?? "Fireflies meeting"),
+              speakerName: typeof firefliesMetadata.speakerName === "string" ? firefliesMetadata.speakerName : null,
+              timestampLabel: String(firefliesMetadata.timestampLabel ?? ""),
+              text: chunk.content
+            })
+          : buildMessageContextualContent({
+              provider: message.provider,
+              senderLabel: message.senderLabel,
+              senderEmail: message.senderEmail,
+              sentAt: message.sentAt,
+              bodyText: chunk.content,
+              thread: message.thread,
+              attachmentNames
+            });
       const embedding = await this.embeddingProvider.embedText(chunkContext);
       const created = await this.prisma.communicationMessageChunk.create({
         data: {
@@ -164,12 +197,7 @@ export class MessageIndexingService {
           contextualContent: chunkContext,
           lexicalContent,
           tokenCount: chunk.tokenCount,
-          metadataJson: {
-            senderLabel: message.senderLabel,
-            senderEmail: message.senderEmail,
-            subject: message.thread.subject,
-            contentSignature
-          }
+          metadataJson: chunk.metadata
         }
       });
 
@@ -217,4 +245,69 @@ export class MessageIndexingService {
 
     return { indexed: true, chunkCount: indexedCount };
   }
+}
+
+type FirefliesSegmentMetadata = {
+  speakerName: string | null;
+  speakerEmail: string | null;
+  speakerId: string | null;
+  startMs: number;
+  endMs: number | null;
+  text: string;
+  segmentIndex: number;
+  transcriptId: string;
+  meetingTitle: string;
+};
+
+function extractFirefliesSegments(rawMetadata: unknown): FirefliesSegmentMetadata[] {
+  if (!rawMetadata || typeof rawMetadata !== "object") return [];
+  const fireflies = (rawMetadata as { fireflies?: unknown }).fireflies;
+  if (!fireflies || typeof fireflies !== "object") return [];
+  const segments = (fireflies as { segments?: unknown }).segments;
+  if (!Array.isArray(segments)) return [];
+  return segments
+    .map((segment): FirefliesSegmentMetadata | null => {
+      if (!segment || typeof segment !== "object") return null;
+      const item = segment as Record<string, unknown>;
+      if (typeof item.text !== "string" || item.text.trim().length === 0) return null;
+      return {
+        speakerName: typeof item.speakerName === "string" ? item.speakerName : null,
+        speakerEmail: typeof item.speakerEmail === "string" ? item.speakerEmail : null,
+        speakerId: typeof item.speakerId === "string" ? item.speakerId : null,
+        startMs: typeof item.startMs === "number" ? item.startMs : 0,
+        endMs: typeof item.endMs === "number" ? item.endMs : null,
+        text: item.text,
+        segmentIndex: typeof item.segmentIndex === "number" ? item.segmentIndex : 0,
+        transcriptId: typeof item.transcriptId === "string" ? item.transcriptId : "",
+        meetingTitle: typeof item.meetingTitle === "string" ? item.meetingTitle : "Fireflies meeting"
+      };
+    })
+    .filter((segment): segment is FirefliesSegmentMetadata => Boolean(segment));
+}
+
+function buildFirefliesChunkContext(input: {
+  meetingTitle: string;
+  speakerName: string | null;
+  timestampLabel: string;
+  text: string;
+}) {
+  return [
+    "Fireflies.ai meeting transcript segment",
+    `Meeting: ${input.meetingTitle}`,
+    `Speaker: ${input.speakerName ?? "Unknown speaker"}`,
+    `Timestamp: ${input.timestampLabel}`,
+    input.text
+  ].join("\n");
+}
+
+function formatFirefliesTimestampRange(startMs: number, endMs: number | null) {
+  return `${formatFirefliesMs(startMs)}-${formatFirefliesMs(endMs ?? startMs)}`;
+}
+
+function formatFirefliesMs(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":");
 }

@@ -6,7 +6,8 @@ export const communicationProviderSchema = z.enum([
   "gmail",
   "outlook",
   "microsoft_teams",
-  "whatsapp_business"
+  "whatsapp_business",
+  "fireflies_ai"
 ]);
 
 export const connectorStatusSchema = z.enum(["pending_auth", "connected", "syncing", "error", "revoked"]);
@@ -144,6 +145,59 @@ export const manualImportBodySchema = z.object({
   thread: manualImportThreadSchema,
   messages: z.array(manualImportMessageSchema).min(1)
 });
+
+export const firefliesParticipantSchema = z.object({
+  name: z.string().trim().min(1).optional().nullable(),
+  email: z.string().email().optional().nullable(),
+  role: z.string().trim().min(1).optional().nullable()
+});
+
+export const firefliesTranscriptSegmentSchema = z
+  .object({
+    speakerName: z.string().trim().min(1).optional().nullable(),
+    speakerEmail: z.string().email().optional().nullable(),
+    speakerId: z.string().trim().min(1).optional().nullable(),
+    startMs: z.coerce.number().int().nonnegative(),
+    endMs: z.coerce.number().int().nonnegative().optional().nullable(),
+    text: z.string().trim().min(1)
+  })
+  .superRefine((value, context) => {
+    if (value.endMs != null && value.endMs < value.startMs) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endMs"],
+        message: "Segment endMs must be greater than or equal to startMs"
+      });
+    }
+  });
+
+export const firefliesTranscriptImportBodySchema = z.object({
+  provider: z.literal("fireflies_ai"),
+  accountLabel: z.string().min(1).max(200).default("Fireflies.ai"),
+  meeting: z.object({
+    providerTranscriptId: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    startedAt: z.string().datetime(),
+    endedAt: z.string().datetime().optional().nullable(),
+    durationSeconds: z.coerce.number().int().nonnegative().optional().nullable(),
+    participants: z.array(firefliesParticipantSchema).default([]),
+    sourceUrl: z.string().url().optional().nullable(),
+    recordingUrl: z.string().url().optional().nullable(),
+    calendarEventId: z.string().trim().min(1).optional().nullable(),
+    organizerEmail: z.string().email().optional().nullable(),
+    hostEmail: z.string().email().optional().nullable(),
+    meetingUrl: z.string().url().optional().nullable()
+  }),
+  summary: z.string().optional().nullable(),
+  actionItems: z.array(z.unknown()).default([]),
+  segments: z.array(firefliesTranscriptSegmentSchema).min(1),
+  rawMetadata: z.record(z.string(), z.unknown()).optional().nullable()
+});
+
+export const communicationImportBodySchema = z.union([
+  manualImportBodySchema,
+  firefliesTranscriptImportBodySchema
+]);
 
 export const timelineQuerySchema = z.object({
   provider: communicationProviderSchema.optional(),

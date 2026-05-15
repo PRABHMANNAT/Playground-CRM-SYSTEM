@@ -22,6 +22,7 @@ import { GmailProvider } from "./providers/gmail.provider.js";
 import { OutlookProvider } from "./providers/outlook.provider.js";
 import { TeamsProvider } from "./providers/teams.provider.js";
 import { WhatsAppBusinessProvider } from "./providers/whatsapp-business.provider.js";
+import { FirefliesProvider } from "./providers/fireflies.provider.js";
 import { SyncService } from "./sync.service.js";
 import { ThreadInsightsService } from "./thread-insights.service.js";
 import { TimelineService } from "./timeline.service.js";
@@ -61,7 +62,8 @@ export class CommunicationsService {
       ["gmail", new GmailProvider(env)],
       ["outlook", new OutlookProvider(env)],
       ["microsoft_teams", new TeamsProvider(env)],
-      ["whatsapp_business", new WhatsAppBusinessProvider(env)]
+      ["whatsapp_business", new WhatsAppBusinessProvider(env)],
+      ["fireflies_ai", new FirefliesProvider(env)]
     ]);
 
     this.providers = providers;
@@ -106,7 +108,21 @@ export class CommunicationsService {
     accountLabel: string;
     batch: Omit<NormalizedCommunicationBatch, "projectId" | "connectorId">;
   }) {
-    const connected = await this.connectors.connect(input.projectId, "manual_import", input.actorUserId);
+    return this.importProviderBatch({
+      projectId: input.projectId,
+      actorUserId: input.actorUserId,
+      accountLabel: input.accountLabel,
+      batch: input.batch
+    });
+  }
+
+  async importProviderBatch(input: {
+    projectId: string;
+    actorUserId: string;
+    accountLabel: string;
+    batch: Omit<NormalizedCommunicationBatch, "projectId" | "connectorId">;
+  }) {
+    const connected = await this.connectors.connect(input.projectId, input.batch.provider, input.actorUserId);
     if (input.accountLabel.trim().length > 0) {
       await this.prisma.communicationConnector.update({
         where: { id: connected.connectorId },
@@ -128,11 +144,12 @@ export class CommunicationsService {
       orgId: project.orgId,
       projectId: input.projectId,
       actorUserId: input.actorUserId,
-      eventType: "communication_manual_imported",
+      eventType: input.batch.provider === "manual_import" ? "communication_manual_imported" : "communication_provider_imported",
       entityType: "communication_thread",
       entityId: result.threadId,
       payload: {
         connectorId: connected.connectorId,
+        provider: input.batch.provider,
         createdMessageCount: result.createdMessageCount,
         updatedRevisionCount: result.updatedRevisionCount
       }

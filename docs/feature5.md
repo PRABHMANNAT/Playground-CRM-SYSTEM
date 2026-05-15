@@ -1,4 +1,4 @@
-# Feature 5: Communication Layer (C1 + C2 + C3 + C4)
+# Feature 5: Communication Layer (C1 + C2 + C3 + C4 + C5)
 
 ## Part 3 Communication Evidence Rules
 
@@ -39,6 +39,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - `C2`: insight classification, impact resolution, review queue, and communication-driven proposal generation
 - `C3`: production-safe credential vault, Slack OAuth/sync/webhooks, and Gmail OAuth/polling sync
 - `C4`: Outlook + Microsoft Teams connectors, WhatsApp Business inbound/webhook support, sync locking, retry/backoff, observability, and dashboard communication summary integration
+- `C5`: Fireflies.ai completed meeting transcript connector, manual transcript import, GraphQL pull sync when configured, signed webhook enqueue, timestamped speaker-segment chunks, and meeting-specific truth-governance rules
 - `Day 4 hardening`: conservative communication truth policy, no fallback ref hydration, same-body insight history preservation, all thread source-message links, and dashboard refresh on review-pressure changes
 - `Day 5 hardening`: heuristic classifier fallbacks now require lexical grounding before nominating resolver candidate refs, and filtered communication timelines scan a bounded candidate window so proposal/decision/blocker filters do not under-return sparse matches.
 - `Second-pass audit hardening`: fallback grounding now ignores generic product/action tokens such as client/user/settings/update/change before nominating affected refs, and provider sync failure strings are redacted before they are persisted to sync runs, connector `lastError`, job runs, or audit payloads.
@@ -59,6 +60,8 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - Microsoft Teams OAuth callback handling through Microsoft identity
 - Microsoft Teams channel + reply sync through Microsoft Graph
 - WhatsApp Business webhook challenge/signature verification and inbound normalization
+- Fireflies.ai completed transcript import through the existing communication import route
+- Fireflies.ai GraphQL transcript sync and HMAC-verified webhook enqueue when `FIREFLIES_READINESS_MODE` enables live provider mode
 - immutable normalized messages plus revision history for edits
 - attachment metadata capture
 - provider-aware message chunking and embeddings
@@ -84,6 +87,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - automatic acceptance of truth changes
 - client-visible communication intelligence
 - WhatsApp outbound send/reply
+- Fireflies provider-side delete/update feed beyond the configured backfill window; Fireflies API docs do not currently expose a delete event stream used by this implementation
 
 ## Core invariants
 
@@ -94,6 +98,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - only manager acceptance of a proposal updates Product Brain
 - accepted communication-derived truth changes still flow through the existing `apply_accepted_change` path
 - raw OAuth tokens never live in Prisma rows
+- Fireflies API keys and webhook secrets never live in Prisma rows, DTOs, logs, sync runs, or job payloads
 - clients are blocked from internal communication, insights, and review queues
 - provider sync is connector-locked and retry-safe
 
@@ -135,6 +140,7 @@ Connector/OAuth/webhook:
 - `POST /v1/webhooks/teams`
 - `GET /v1/webhooks/whatsapp-business`
 - `POST /v1/webhooks/whatsapp-business`
+- `POST /v1/webhooks/fireflies`
 - `POST /v1/projects/:projectId/connectors/:connectorId/sync`
 - `POST /v1/projects/:projectId/connectors/:connectorId/revoke`
 - `GET /v1/projects/:projectId/connectors/:connectorId/sync-runs`
@@ -208,6 +214,17 @@ Intelligence/review:
 4. Status-only events are ignored as user-message evidence.
 5. Inbound text/media metadata normalizes into shared thread/message rows.
 6. Existing indexing/classification/proposal flows continue on top of the normalized evidence.
+
+### C5 Fireflies.ai meeting transcript flow
+
+1. A manager imports a completed Fireflies transcript through `POST /v1/projects/:projectId/communications/import` with `provider="fireflies_ai"`, or a configured Fireflies webhook enqueues targeted sync.
+2. Orchestra creates or reuses a Fireflies connector and stores any live API key only through `CredentialVault`.
+3. The transcript normalizes into one `communication_thread`, one full transcript `communication_message`, and timestamped `communication_message_chunks` for speaker segments.
+4. Fireflies summaries and action items are stored as `rawMetadataJson.fireflies.aiGenerated.notTruth=true`; they are evidence signals, not accepted truth.
+5. Provider URLs and recording URLs are suppressed by default and never appear in client-safe DTOs.
+6. Indexing/classification/dashboard refresh jobs continue through the existing communication pipeline.
+7. Strong transcript evidence may create a needs-review proposal, but only manager acceptance can create a newer Product Brain version.
+8. Socrates provenance can cite exact internal transcript segments after backend target validation; client-safe routes exclude raw Fireflies transcript chunks and speaker/provider internals.
 
 ## Authorization
 

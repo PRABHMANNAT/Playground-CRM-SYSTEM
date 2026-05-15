@@ -20,6 +20,7 @@ This runbook covers the currently implemented production connector paths in Orch
 - Outlook
 - Microsoft Teams
 - WhatsApp Business inbound
+- Fireflies.ai completed meeting transcripts
 - manual import
 
 It focuses on setup, callback/webhook routing, sync troubleshooting, revocation, and safe backfills.
@@ -61,6 +62,17 @@ WhatsApp:
 - `WHATSAPP_APP_SECRET` optional but recommended
 - `WHATSAPP_READINESS_MODE`
 
+Fireflies.ai:
+- `FIREFLIES_READINESS_MODE=disabled|manual_only|api|webhook|api_and_webhook`
+- `FIREFLIES_API_BASE_URL=https://api.fireflies.ai/graphql`
+- `FIREFLIES_API_KEY` required only for API sync modes
+- `FIREFLIES_WEBHOOK_SECRET` required only for webhook modes
+- `FIREFLIES_SYNC_BATCH_SIZE` max `50`
+- `FIREFLIES_SYNC_MAX_BACKFILL_DAYS`
+- `FIREFLIES_SYNC_TIMEOUT_MS`
+- `FIREFLIES_ALLOW_RECORDING_URLS=false`
+- `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false`
+
 ## Provider readiness model
 
 Connector list/detail/readiness payloads expose a derived readiness object:
@@ -77,6 +89,7 @@ Provider rules:
 | Provider | Pilot readiness |
 |---|---|
 | `manual_import` | enabled whenever the backend is running; no external credentials required |
+| `fireflies_ai` | `manual_only` allows manager transcript import without live credentials; API/webhook modes require the matching `FIREFLIES_*` secrets and still return no secret values |
 | `slack` | enabled only with Slack client id, client secret, redirect URI, and signing secret |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
@@ -100,6 +113,7 @@ Webhooks:
 - Teams: `/v1/webhooks/teams`
 - WhatsApp verify: `GET /v1/webhooks/whatsapp-business`
 - WhatsApp inbound: `POST /v1/webhooks/whatsapp-business`
+- Fireflies.ai: `POST /v1/webhooks/fireflies`
 
 ## Vault rules
 
@@ -143,6 +157,27 @@ Manual import is the pilot fallback and should be exercised before live provider
 - If an attachment arrives without a provider attachment id, the backend generates a deterministic id from message and attachment metadata.
 - Message indexing/classification uses the standard job path, so proposal generation stays `needs_review` and never accepted truth.
 - Client routes cannot access raw imported communication evidence.
+
+## Fireflies.ai transcript import
+
+Fireflies.ai completed transcripts are communication evidence, not Product Brain truth. Use this path for meeting transcript handoff before enabling live provider sync.
+
+- Import with `POST /v1/projects/:projectId/communications/import` and `provider="fireflies_ai"`.
+- The transcript becomes one communication thread and one full transcript message.
+- Speaker sentences become timestamped `communication_message_chunks` with `speakerName`, `speakerEmail`, `startMs`, `endMs`, `segmentIndex`, `transcriptId`, and `meetingTitle` metadata.
+- Fireflies AI summaries and action items are stored under `rawMetadataJson.fireflies.aiGenerated` and marked `notTruth`; they must not be treated as accepted decisions.
+- Provider transcript URLs and recording URLs are suppressed by default. Leave `FIREFLIES_ALLOW_RECORDING_URLS=false` and `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false` unless a production data-retention review approves internal-only storage.
+- Re-importing the same transcript is idempotent; changed transcript bodies create `communication_message_revisions`.
+- Import enqueues indexing/classification/dashboard refresh. It does not create Product Brain truth or accepted decisions directly.
+
+## Fireflies.ai live sync and webhook
+
+Live Fireflies integration is configured from server-side env only. Managers do not submit Fireflies API keys through API request bodies.
+
+- API sync uses Fireflies GraphQL at `FIREFLIES_API_BASE_URL`, bearer API-key auth, transcript list/detail queries, `fromDate`/`toDate`, `limit`, and `skip`.
+- Cursor state stores the last seen transcript date and same-date transcript ids. Cursor advances only after transcript persistence succeeds.
+- Fireflies provider docs do not expose a delete/update event feed used by this implementation, so delete/update detection is limited to the configured backfill window.
+- Webhook delivery verifies `X-Hub-Signature` with `FIREFLIES_WEBHOOK_SECRET`, dedupes provider events, and enqueues sync. It never persists raw transcript bodies inline.
 
 ## Rate-limit handling
 

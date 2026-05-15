@@ -138,7 +138,7 @@ export const openTargetRefSchema = z.union([
   }).strict(),
   z.object({
     targetType: z.literal("message"),
-    targetRef: z.object({ messageId: z.string().uuid(), threadId: z.string().uuid().optional() }).strict(),
+    targetRef: z.object({ messageId: z.string().uuid(), threadId: z.string().uuid().optional(), highlightChunkId: z.string().uuid().optional() }).strict(),
   }).strict(),
   z.object({
     targetType: z.literal("thread"),

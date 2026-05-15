@@ -7,6 +7,8 @@ export interface ProviderReadiness {
   state: ProviderReadinessState;
   canConnect: boolean;
   canSync: boolean;
+  canManualImport: boolean;
+  canWebhook: boolean;
   reasons: string[];
   missingConfig: string[];
   deferredFeatures: string[];
@@ -29,6 +31,8 @@ export function getProviderReadiness(
       state: "revoked",
       canConnect: false,
       canSync: false,
+      canManualImport: false,
+      canWebhook: false,
       reasons: ["connector_revoked"],
       missingConfig: [],
       deferredFeatures: []
@@ -58,6 +62,8 @@ function baseReadiness(
       state: "enabled",
       canConnect: true,
       canSync: false,
+      canManualImport: true,
+      canWebhook: false,
       reasons: ["manual_import_available_without_external_credentials", "manual_import_has_no_external_sync_source"],
       missingConfig: [],
       deferredFeatures: []
@@ -70,6 +76,7 @@ function baseReadiness(
       enabledReason: "slack_oauth_and_webhooks_configured",
       gatedReason: "slack_configuration_incomplete",
       canSync: true,
+      canWebhook: true,
       deferredFeatures: []
     });
   }
@@ -121,11 +128,17 @@ function baseReadiness(
     };
   }
 
+  if (provider === "fireflies_ai") {
+    return firefliesReadiness(env);
+  }
+
   if (env.WHATSAPP_READINESS_MODE === "disabled") {
     return {
       state: "disabled",
       canConnect: false,
       canSync: false,
+      canManualImport: false,
+      canWebhook: false,
       reasons: ["whatsapp_readiness_mode_disabled"],
       missingConfig: [],
       deferredFeatures: ["whatsapp_outbound_messaging_deferred"]
@@ -134,11 +147,72 @@ function baseReadiness(
 
   const missing = hasAll(env, ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"]);
   return readinessFromMissing(missing, {
-    enabledReason: "whatsapp_inbound_webhook_configured",
-    gatedReason: "whatsapp_webhook_configuration_incomplete",
-    canSync: false,
-    deferredFeatures: ["whatsapp_manual_sync_noop", "whatsapp_outbound_messaging_deferred"]
+      enabledReason: "whatsapp_inbound_webhook_configured",
+      gatedReason: "whatsapp_webhook_configuration_incomplete",
+      canSync: false,
+      canWebhook: true,
+      deferredFeatures: ["whatsapp_manual_sync_noop", "whatsapp_outbound_messaging_deferred"]
   });
+}
+
+function firefliesReadiness(env: AppEnv): ProviderReadiness {
+  if (env.FIREFLIES_READINESS_MODE === "disabled") {
+    return {
+      state: "disabled",
+      canConnect: false,
+      canSync: false,
+      canManualImport: false,
+      canWebhook: false,
+      reasons: ["fireflies_readiness_mode_disabled"],
+      missingConfig: [],
+      deferredFeatures: ["fireflies_manual_import_disabled", "fireflies_live_api_disabled"]
+    };
+  }
+
+  const apiEnabled = env.FIREFLIES_READINESS_MODE === "api" || env.FIREFLIES_READINESS_MODE === "api_and_webhook";
+  const webhookEnabled =
+    env.FIREFLIES_READINESS_MODE === "webhook" || env.FIREFLIES_READINESS_MODE === "api_and_webhook";
+  const missingConfig = [
+    ...(apiEnabled && !env.FIREFLIES_API_KEY ? ["FIREFLIES_API_KEY"] : []),
+    ...(webhookEnabled && !env.FIREFLIES_WEBHOOK_SECRET ? ["FIREFLIES_WEBHOOK_SECRET"] : [])
+  ];
+
+  if (missingConfig.length > 0) {
+    return {
+      state: "readiness_gated",
+      canConnect: true,
+      canSync: false,
+      canManualImport: true,
+      canWebhook: false,
+      reasons: ["manual_import_available_live_api_gated", "fireflies_configuration_incomplete"],
+      missingConfig,
+      deferredFeatures: ["fireflies_live_sync_gated_until_credentials_configured"]
+    };
+  }
+
+  if (env.FIREFLIES_READINESS_MODE === "manual_only") {
+    return {
+      state: "readiness_gated",
+      canConnect: true,
+      canSync: false,
+      canManualImport: true,
+      canWebhook: false,
+      reasons: ["manual_import_available_live_api_gated"],
+      missingConfig: [],
+      deferredFeatures: ["fireflies_live_sync_disabled_in_manual_only_mode", "fireflies_webhook_disabled_in_manual_only_mode"]
+    };
+  }
+
+  return {
+    state: "enabled",
+    canConnect: true,
+    canSync: apiEnabled,
+    canManualImport: true,
+    canWebhook: webhookEnabled,
+    reasons: [apiEnabled ? "fireflies_api_configured" : "fireflies_webhook_configured"],
+    missingConfig: [],
+    deferredFeatures: apiEnabled ? [] : ["fireflies_pull_sync_disabled_without_api_mode"]
+  };
 }
 
 function readinessFromMissing(
@@ -147,6 +221,7 @@ function readinessFromMissing(
     enabledReason: string;
     gatedReason: string;
     canSync: boolean;
+    canWebhook?: boolean;
     deferredFeatures: string[];
   }
 ): ProviderReadiness {
@@ -155,6 +230,8 @@ function readinessFromMissing(
       state: "readiness_gated",
       canConnect: false,
       canSync: false,
+      canManualImport: false,
+      canWebhook: false,
       reasons: [input.gatedReason],
       missingConfig,
       deferredFeatures: input.deferredFeatures
@@ -165,6 +242,8 @@ function readinessFromMissing(
     state: "enabled",
     canConnect: true,
     canSync: input.canSync,
+    canManualImport: false,
+    canWebhook: input.canWebhook ?? false,
     reasons: [input.enabledReason],
     missingConfig: [],
     deferredFeatures: input.deferredFeatures

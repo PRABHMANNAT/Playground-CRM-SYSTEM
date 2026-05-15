@@ -146,7 +146,8 @@ export const socratesEvalCaseSchema = z.object({
     mustOpenTargetTypes: z.array(openTargetTypeSchema).optional(),
     disallowedOpenTargetTypes: z.array(openTargetTypeSchema).optional(),
     mustMention: z.array(z.string()).optional(),
-    mustNotMention: z.array(z.string()).optional()
+    mustNotMention: z.array(z.string()).optional(),
+    mustMentionProvider: z.string().optional()
   }).strict()
 }).strict();
 
@@ -156,7 +157,7 @@ export const messageEvalCaseSchema = z.object({
   title: z.string().min(1),
   category: messageEvalCategorySchema,
   projectFixtureId: z.string().min(1).optional(),
-  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "teams", "whatsapp"]).optional(),
+  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "teams", "whatsapp", "fireflies_ai"]).optional(),
   threadId: z.string().optional(),
   messageId: z.string().optional(),
   threadStateId: z.string().optional(),
@@ -178,7 +179,9 @@ export const messageEvalCaseSchema = z.object({
     mustNotCreateDecision: z.boolean().optional(),
     mustPreserveUncertainty: z.boolean().optional(),
     requireAffectedRefs: z.boolean().optional(),
-    mustFilterInvalidRefs: z.boolean().optional()
+    mustFilterInvalidRefs: z.boolean().optional(),
+    provider: z.string().optional(),
+    mustPreserveEvidenceFields: z.array(z.string()).optional()
   }).strict(),
   expectedInsightType: z.string().optional(),
   expectedProposalCreation: z.boolean().optional(),

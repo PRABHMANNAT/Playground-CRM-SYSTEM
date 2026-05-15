@@ -21,7 +21,8 @@ const ALL_PROVIDERS: CommunicationProvider[] = [
   "gmail",
   "outlook",
   "microsoft_teams",
-  "whatsapp_business"
+  "whatsapp_business",
+  "fireflies_ai"
 ];
 
 export class ConnectorsService {
@@ -152,7 +153,7 @@ export class ConnectorsService {
       throw new AppError(404, "Communication provider is not supported", "communication_provider_not_supported");
     }
     const readiness = getProviderReadiness(this.env, provider as CommunicationProvider);
-    if (readiness.state === "disabled" || readiness.state === "readiness_gated") {
+    if (!readiness.canConnect) {
       throw new AppError(503, `Communication provider ${provider} is not ready`, "communication_provider_not_ready", {
         provider,
         readiness
@@ -168,7 +169,9 @@ export class ConnectorsService {
     });
 
     const stateToken =
-      provider === "manual_import" ? undefined : await this.createOAuthState(project.orgId, projectId, provider as CommunicationProvider, actorUserId);
+      provider === "slack" || provider === "gmail" || provider === "outlook" || provider === "microsoft_teams"
+        ? await this.createOAuthState(project.orgId, projectId, provider as CommunicationProvider, actorUserId)
+        : undefined;
 
     const adapterResult = await adapter.connect({ projectId, actorUserId, oauthState: stateToken });
     assertConnectorConfigIsCredentialSafe(adapterResult.config ?? {});
@@ -193,11 +196,11 @@ export class ConnectorsService {
           }
         });
 
-    if (provider === "manual_import") {
+    if (provider === "manual_import" || adapterResult.credential !== undefined) {
       const credential = await this.credentialVault.putCredential({
-        provider: "manual_import",
+        provider,
         connectorId: connector.id,
-        credential: null
+        credential: adapterResult.credential ?? null
       });
       await this.prisma.communicationConnector.update({
         where: { id: connector.id },

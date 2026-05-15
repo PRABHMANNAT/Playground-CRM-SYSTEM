@@ -1,12 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
+import { AppError } from "../../app/errors.js";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import {
   connectorListQuerySchema,
   connectorParamsSchema,
   connectorPatchBodySchema,
   connectorSyncBodySchema,
+  communicationImportBodySchema,
   jobRunQuerySchema,
-  manualImportBodySchema,
   messageInsightListQuerySchema,
   messageInsightParamsSchema,
   messageParamsSchema,
@@ -100,6 +101,19 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/webhooks/whatsapp-business", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("whatsapp_business", {
+      headers: request.headers,
+      rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
+      body: request.body,
+      query: request.query as Record<string, string | string[] | undefined>
+    });
+    if (result.statusCode) {
+      reply.code(result.statusCode);
+    }
+    return result.body;
+  });
+
+  app.post("/webhooks/fireflies", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+    const result = await request.appContext.services.communicationsService.connectors.handleWebhook("fireflies_ai", {
       headers: request.headers,
       rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
       body: request.body,
@@ -245,39 +259,17 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     authGuard(async (request) => {
       requireManager(request);
       const params = projectParamsSchema.parse(request.params);
-      const body = manualImportBodySchema.parse(request.body);
-      const data = await request.appContext.services.communicationsService.importManualBatch({
+      const body = communicationImportBodySchema.parse(request.body);
+      const adapter = request.appContext.services.communicationsService.getAdapter(body.provider);
+      if (!adapter?.normalizeImport) {
+        throw new AppError(501, `Provider ${body.provider} does not support normalized import`, "communication_import_not_supported");
+      }
+      const normalized = await adapter.normalizeImport(body);
+      const data = await request.appContext.services.communicationsService.importProviderBatch({
         projectId: params.projectId,
         actorUserId: request.authUser!.userId,
         accountLabel: body.accountLabel,
-        batch: {
-          provider: "manual_import",
-          syncRunId: null,
-          threads: [
-            {
-              providerThreadId: body.thread.providerThreadId,
-              subject: body.thread.subject ?? null,
-              participants: body.thread.participants,
-              startedAt: body.thread.startedAt ?? null,
-              threadUrl: body.thread.threadUrl ?? null,
-              rawMetadata: body.thread.rawMetadata ?? null
-            }
-          ],
-          messages: body.messages.map((message) => ({
-            providerMessageId: message.providerMessageId,
-            senderLabel: message.senderLabel,
-            senderExternalRef: message.senderExternalRef ?? null,
-            senderEmail: message.senderEmail ?? null,
-            sentAt: message.sentAt,
-            bodyText: message.bodyText,
-            bodyHtml: message.bodyHtml ?? null,
-            messageType: message.messageType,
-            providerPermalink: message.providerPermalink ?? null,
-            replyToProviderMessageId: message.replyToProviderMessageId ?? null,
-            rawMetadata: message.rawMetadata ?? null,
-            attachments: message.attachments
-          }))
-        }
+        batch: normalized
       });
       return { data, meta: null, error: null };
     })
