@@ -99,7 +99,7 @@ JSON is still appropriate for:
 
 ### 2.5 Make the data model provider-agnostic
 
-Slack, Gmail, and WhatsApp Business should fit under one communication model.
+Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business, Fireflies.ai, and manual imports should fit under one communication model.
 
 Do not let provider-specific tables become the primary model.
 

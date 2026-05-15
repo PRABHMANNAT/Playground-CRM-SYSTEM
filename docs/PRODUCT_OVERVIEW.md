@@ -265,7 +265,11 @@ Orchestra must ingest communication from external platforms and normalize it int
 Primary target platforms:
 - Slack
 - Gmail
+- Outlook
+- Microsoft Teams
 - WhatsApp Business
+- Fireflies.ai completed meeting transcripts
+- manual import for provider gaps and pilot handoff
 
 The system should be provider-agnostic even if connector rollout is phased.
 

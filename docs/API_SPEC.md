@@ -936,7 +936,7 @@ Manager-only provider readiness matrix.
 
 ### Notes
 - `manual_import` is enabled without external provider credentials.
-- Slack/Gmail/Microsoft/WhatsApp readiness depends on their documented env vars.
+- Slack/Gmail/Microsoft/WhatsApp/Fireflies readiness depends on their documented env vars.
 - Missing provider credentials do not break the rest of the product; the provider is reported as readiness-gated or disabled.
 - No secret values are returned.
 

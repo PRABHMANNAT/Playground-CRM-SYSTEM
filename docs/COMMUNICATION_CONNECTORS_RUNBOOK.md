@@ -248,6 +248,13 @@ Live Fireflies integration is configured from server-side env only. Managers do 
 - Readiness-gated by `WHATSAPP_READINESS_MODE`.
 - Webhook-first only in current implementation.
 - Status events do not create user messages.
+
+### Fireflies.ai
+- `manual_only` supports manager import of completed transcripts without live credentials.
+- API sync uses `FIREFLIES_API_BASE_URL` and server-side `FIREFLIES_API_KEY`; webhook delivery uses `FIREFLIES_WEBHOOK_SECRET`.
+- Webhook-only mode verifies and records signed provider events but does not fetch transcript details unless API mode is also enabled.
+- Transcript/provider URLs and recording URLs remain suppressed by default and are never client-safe.
+
 # Part 5 AI Ops For Communication Intelligence
 
 Message and thread classification emits `message_intelligence_ai_telemetry` audit events with classifier model/tier, token/cost estimates, latency, invalid affected refs dropped, truth-policy decisions, fallback status, and duplicate outcome. Connector OAuth and provider credentials are never included in AI ops telemetry.

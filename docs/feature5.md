@@ -402,13 +402,14 @@ The encrypted credential vault writes to `.vault/connectors/`. This directory wa
 - Outlook: OAuth + delta/backfill sync + webhook — full
 - Teams: OAuth + channel sync + webhook — full
 - WhatsApp: webhook-first with readiness gate — full
+- Fireflies.ai: manual transcript import full; GraphQL sync and signed webhook handling full when `FIREFLIES_*` env readiness is configured
 
 ### False positive identified (Bug C4)
 The plan identified `includeBotMessages` config as unenforced in Slack sync. On audit, `shouldIncludeMessage()` already correctly filters `bot_message` subtype and `bot_id` presence in both the main history loop and reply loop. No fix required.
 
 ### Intentionally deferred items (confirmed not bugs)
 - Gmail push/watch webhook delivery
-- Provider-side revoke() for Slack, Gmail, Outlook, Teams, WhatsApp
+- Provider-side revoke() for Slack, Gmail, Outlook, Teams, WhatsApp; Fireflies.ai uses local/vault revoke because V1 uses server-side API-key credentials
 - Outbound send/reply for any provider
 - Outlook/Teams subscription renewal lifecycle automation
 - WhatsApp media download (ephemeral URLs)

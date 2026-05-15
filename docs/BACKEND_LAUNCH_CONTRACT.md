@@ -524,7 +524,7 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 | Priority | File/path | Issue | Risk | Suggested fix | Owner |
 | --- | --- | --- | --- | --- | --- |
 | P0 resolved / monitor | `src/modules/communications/*`, `src/modules/changes/service.ts` | Day 4 added `communication-truth-policy.ts`, candidate-bound affected refs, no fallback ref hydration, no same-hash insight overwrites, dashboard refresh on ignore, stronger proposal dedupe, and all-source-message thread proposal links. The follow-up audit hardened project-scoped insight mutation, disabled no-ref global decision proposal creation, and validates persisted source/affected links again before proposal acceptance. | Future classifier or proposal changes could reintroduce false positives, project-scope bypasses, or invalid provenance links. | Keep communication truth-policy tests, project-scoping tests, acceptance-link validation tests, and message evals as release gates; any new insight type must define explicit proposal eligibility in policy before it can generate proposals. | Backend/evals |
-| P1 | `evals/message_intelligence/*` | Evals pass now but should expand with provider-specific examples. | Connector launch broadens message shapes. | Add cases for Slack/Gmail/Outlook/Teams/WhatsApp source patterns. | Backend/evals |
+| P1 | `evals/message_intelligence/*` | Evals pass now but should continue expanding with provider-specific examples. | Connector launch broadens message shapes. | Maintain and expand cases for Slack/Gmail/Outlook/Teams/WhatsApp/Fireflies.ai source patterns, including transcript false positives and timestamped provenance. | Backend/evals |
 
 ### Day 5: Connectors, workers, jobs
 
