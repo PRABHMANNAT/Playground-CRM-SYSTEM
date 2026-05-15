@@ -2,7 +2,7 @@
 
 ## Part 3 Client-Safe Socrates Contract
 
-Client-safe Socrates and client portal projections may use shared documents and client-safe brain summaries only. Backend validation strips message/thread targets, raw proposal ids, provider refs, connector metadata, internal decisions, and internal LiveDoc/provenance details before citations/open-targets are returned.
+Client-safe Socrates filtering rules are documented here for future client-safe Socrates work, but client-safe Socrates routes are deferred and are not part of the current frontend handoff. Current client portal routes expose tokenized projections only. Any future client-safe Socrates implementation may use shared documents and client-safe brain summaries only. Backend validation must strip message/thread targets, raw proposal ids, provider refs, connector metadata, internal decisions, and internal LiveDoc/provenance details before citations/open-targets are returned.
 
 ## Day 6 client-safe smoke coverage
 
@@ -18,7 +18,7 @@ It also attempts internal authenticated client access to connector, communicatio
 
 **Feature 6: Client Portal** is Orchestra's externally-accessible, tokenized read-only window into a project's shared current truth.
 
-It allows a manager to create a secure, revocable share link for a specific project. An external client stakeholder opens that link — with no login required — and sees a curated, server-filtered view of the project: the Product Brain summary, the Brain Graph, shared documents, accepted change summaries, and optionally a client-safe Socrates chat window.
+It allows a manager to create a secure, revocable share link for a specific project. An external client stakeholder opens that link — with no login required — and sees a curated, server-filtered view of the project: the Product Brain summary, the Brain Graph, shared documents, and accepted change summaries. Client-safe Socrates is documented as a future filtered surface, but its routes are not registered in the current implementation.
 
 The portal is not a "public website." It is a tokenized projection surface, scoped per project and per share configuration.
 
@@ -35,7 +35,7 @@ Orchestra's full product truth (PRDs, internal docs, messages, decisions, change
 | Change proposals + source messages | Accepted change summaries (text only) |
 | Internal decisions + metadata | Hidden by default |
 | Communication threads/messages | Hidden by default |
-| Full Socrates with all citations | Client-safe Socrates (disabled by default) |
+| Full Socrates with all citations | Client-safe Socrates rules documented; routes deferred |
 | Dashboard with team pressure | Not exposed |
 
 Feature 6 is built as a backend-first, server-enforced projection system. The frontend cannot "see" internal data and choose not to render it — the data is never sent.
@@ -365,10 +365,10 @@ Provenance (`/anchors/:anchorId/provenance`) returns:
 
 ## 16. Client-Safe Socrates Model
 
-Client-safe Socrates is **infrastructure-ready but disabled by default** (`enableSocrates: false`).
+Client-safe Socrates filtering rules are **documented but route-deferred**. `enableSocrates` exists in the share config and defaults to `false`, but no public `/v1/client/:token/socrates/*` routes are registered in the current implementation.
 
-When `enableSocrates=true` in share config:
-- Client may create sessions under `/v1/client/:token/socrates/*`
+When client-safe Socrates routes are implemented in a later iteration, they must follow these constraints:
+- Client sessions must be token-scoped under `/v1/client/:token/socrates/*`
 - `pageContext` is forced to `client_view`
 - Retrieval must use only `shared_with_client` document chunks
 - No `CommunicationMessageChunk` retrieval
@@ -377,7 +377,7 @@ When `enableSocrates=true` in share config:
 - No internal message IDs in any output
 - Sessions linked to `shareId`, not a real `userId`
 
-Full client Socrates routes are not registered in this iteration. The `requireSocratesEnabled()` helper is available in `ClientViewService` for when routes are added.
+Full client Socrates routes are not registered in this iteration and are not part of the current frontend handoff. The `requireSocratesEnabled()` helper is available in `ClientViewService` for when routes are added.
 
 ---
 
