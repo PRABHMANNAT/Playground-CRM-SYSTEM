@@ -174,10 +174,11 @@ Fireflies.ai completed transcripts are communication evidence, not Product Brain
 
 Live Fireflies integration is configured from server-side env only. Managers do not submit Fireflies API keys through API request bodies.
 
-- API sync uses Fireflies GraphQL at `FIREFLIES_API_BASE_URL`, bearer API-key auth, transcript list/detail queries, `fromDate`/`toDate`, `limit`, and `skip`.
+- API sync uses Fireflies GraphQL at `FIREFLIES_API_BASE_URL`, bearer API-key auth, transcript list/detail queries, `fromDate`/`toDate`, `limit`, and `skip`; backfills page through `skip` until Fireflies returns fewer than the requested page size.
 - Cursor state stores the last seen transcript date and same-date transcript ids. Cursor advances only after transcript persistence succeeds.
 - Fireflies provider docs do not expose a delete/update event feed used by this implementation, so delete/update detection is limited to the configured backfill window.
-- Webhook delivery verifies `X-Hub-Signature` with `FIREFLIES_WEBHOOK_SECRET`, dedupes provider events, and enqueues sync. It never persists raw transcript bodies inline.
+- Webhook delivery verifies `X-Hub-Signature` with `FIREFLIES_WEBHOOK_SECRET`, dedupes provider events, and enqueues targeted sync only when API mode is also enabled. `FIREFLIES_READINESS_MODE=webhook` records verified event delivery but does not fetch transcripts because Fireflies webhook payloads are not treated as source evidence inline.
+- Webhook handling never persists raw transcript bodies inline.
 
 ## Rate-limit handling
 

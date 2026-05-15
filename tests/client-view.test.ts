@@ -765,7 +765,19 @@ describe("ClientViewService.getBrain", () => {
             integrations: [],
             unresolvedAreas: [],
             acceptedDecisions: [{ id: "dec-internal", title: "private decision" }],
-            evidenceRefs: [{ messageId: "msg-internal-id", body: "private message body" }]
+            evidenceRefs: [
+              { messageId: "msg-internal-id", body: "private message body" },
+              {
+                provider: "fireflies_ai",
+                transcriptId: "ff-transcript-internal",
+                threadId: "thread-internal",
+                speakerName: "Sarah Client",
+                speakerEmail: "sarah@example.com",
+                providerUrl: "https://app.fireflies.ai/view/private",
+                recordingUrl: "https://download.fireflies.ai/audio/private",
+                body: "Raw Fireflies transcript text"
+              }
+            ]
           }
         })
       },
@@ -785,6 +797,14 @@ describe("ClientViewService.getBrain", () => {
     expect(json).not.toContain("msg-internal-id");
     expect(json).not.toContain("private message body");
     expect(json).not.toContain("private decision");
+    expect(json).not.toContain("fireflies_ai");
+    expect(json).not.toContain("ff-transcript-internal");
+    expect(json).not.toContain("thread-internal");
+    expect(json).not.toContain("Sarah Client");
+    expect(json).not.toContain("sarah@example.com");
+    expect(json).not.toContain("app.fireflies.ai");
+    expect(json).not.toContain("download.fireflies.ai");
+    expect(json).not.toContain("Raw Fireflies transcript text");
     expect(result.summary.whatTheProductIs).toBe("A great product");
   });
 });

@@ -105,7 +105,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     private readonly fetchImpl: typeof fetch = fetch
   ) {}
 
-  async connect() {
+  async connect(_input?: { projectId: string; actorUserId: string; oauthState?: string }) {
     if (this.env.FIREFLIES_READINESS_MODE === "api" || this.env.FIREFLIES_READINESS_MODE === "api_and_webhook") {
       if (!this.env.FIREFLIES_API_KEY) {
         throw new AppError(503, "Fireflies API key is not configured", "fireflies_api_key_missing");
@@ -133,8 +133,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       config: {
         readinessMode: this.env.FIREFLIES_READINESS_MODE,
         liveApi: "readiness_gated"
-      },
-      credential: null
+      }
     };
   }
 
@@ -181,6 +180,8 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     credential: Record<string, unknown> | null;
     syncType: "manual" | "webhook" | "backfill" | "incremental";
     webhookPayload?: Record<string, unknown>;
+    batchSize: number;
+    maxBackfillDays: number;
   }) {
     if (this.env.FIREFLIES_READINESS_MODE !== "api" && this.env.FIREFLIES_READINESS_MODE !== "api_and_webhook") {
       return {
@@ -201,7 +202,12 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     const transcripts =
       transcriptIds.length > 0
         ? await Promise.all(transcriptIds.map((id) => this.fetchTranscript(apiKey, id)))
-        : await this.fetchTranscriptBackfill(apiKey, input.connector.providerCursorJson);
+        : await this.fetchTranscriptBackfill(
+            apiKey,
+            input.connector.providerCursorJson,
+            input.batchSize,
+            input.maxBackfillDays
+          );
 
     const batches = transcripts
       .filter((transcript): transcript is FirefliesTranscript => Boolean(transcript))
@@ -260,6 +266,14 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
           statusCode: 200,
           body: { ok: true, ignored: true, reason: "unsupported_fireflies_event" }
         }
+      };
+    }
+
+    if (this.env.FIREFLIES_READINESS_MODE === "webhook") {
+      return {
+        providerEventId: providerEventId!,
+        eventType,
+        connectorIds: []
       };
     }
 
@@ -442,27 +456,61 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     return apiKey;
   }
 
-  private async fetchTranscriptBackfill(apiKey: string, cursor: unknown) {
+  private async fetchTranscriptBackfill(apiKey: string, cursor: unknown, batchSize: number, maxBackfillDays: number) {
     const cursorObj = (cursor ?? {}) as Record<string, unknown>;
     const fromDate =
       typeof cursorObj.lastSeenDateString === "string"
         ? cursorObj.lastSeenDateString
-        : new Date(Date.now() - this.env.FIREFLIES_SYNC_MAX_BACKFILL_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    const list = await this.graphql<{ transcripts?: FirefliesTranscript[] }>(
-      apiKey,
-      `query FirefliesTranscripts($fromDate: DateTime, $limit: Int, $skip: Int) {
-        transcripts(fromDate: $fromDate, limit: $limit, skip: $skip) {
-          id
-          title
-          dateString
-          date
-        }
-      }`,
-      { fromDate, limit: Math.min(this.env.FIREFLIES_SYNC_BATCH_SIZE, 50), skip: 0 },
-      "transcripts"
+        : new Date(Date.now() - maxBackfillDays * 24 * 60 * 60 * 1000).toISOString();
+    const toDate = new Date().toISOString();
+    const limit = Math.max(1, Math.min(batchSize, this.env.FIREFLIES_SYNC_BATCH_SIZE, 50));
+    const previouslySeenAtCursor = new Set(
+      Array.isArray(cursorObj.lastSeenTranscriptIds)
+        ? cursorObj.lastSeenTranscriptIds.filter((value): value is string => typeof value === "string")
+        : []
     );
-    const transcripts = list.transcripts ?? [];
-    return Promise.all(transcripts.map((transcript) => this.fetchTranscript(apiKey, transcript.id)));
+    const fromDateMs = Date.parse(fromDate);
+    const transcriptSummaries: FirefliesTranscript[] = [];
+    const fetchedTranscriptIds = new Set<string>();
+
+    for (let skip = 0; skip <= 5000; skip += limit) {
+      const list = await this.graphql<{ transcripts?: FirefliesTranscript[] }>(
+        apiKey,
+        `query FirefliesTranscripts($fromDate: DateTime, $toDate: DateTime, $limit: Int, $skip: Int) {
+          transcripts(fromDate: $fromDate, toDate: $toDate, limit: $limit, skip: $skip) {
+            id
+            title
+            dateString
+            date
+          }
+        }`,
+        { fromDate, toDate, limit, skip },
+        "transcripts"
+      );
+      const page = list.transcripts ?? [];
+      for (const transcript of page) {
+        if (!transcript?.id || fetchedTranscriptIds.has(transcript.id)) {
+          continue;
+        }
+        const transcriptDate = transcript.dateString ?? (transcript.date ? new Date(transcript.date).toISOString() : null);
+        const transcriptDateMs = transcriptDate ? Date.parse(transcriptDate) : Number.NaN;
+        if (
+          Number.isFinite(fromDateMs) &&
+          Number.isFinite(transcriptDateMs) &&
+          transcriptDateMs === fromDateMs &&
+          previouslySeenAtCursor.has(transcript.id)
+        ) {
+          continue;
+        }
+        fetchedTranscriptIds.add(transcript.id);
+        transcriptSummaries.push(transcript);
+      }
+      if (page.length < limit) {
+        break;
+      }
+    }
+
+    return Promise.all(transcriptSummaries.map((transcript) => this.fetchTranscript(apiKey, transcript.id)));
   }
 
   private async fetchTranscript(apiKey: string, transcriptId: string) {
@@ -513,7 +561,9 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
   }
 
   private header(headers: Record<string, string | string[] | undefined>, key: string) {
-    const value = headers[key] ?? headers[key.toLowerCase()];
+    const lookupKey = key.toLowerCase();
+    const [, value] =
+      Object.entries(headers).find(([headerKey]) => headerKey.toLowerCase() === lookupKey) ?? [];
     return Array.isArray(value) ? value[0] : value;
   }
 }

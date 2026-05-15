@@ -210,6 +210,14 @@ export const MESSAGE_FIXTURES: Record<string, FixtureMessageDefinition> = {
     bodyText: "[00:14:04] Sarah Client: Final decision: change reporting from monthly to weekly for managers.",
     provider: "fireflies_ai"
   },
+  mi_fireflies_action_item_followup: {
+    projectFixture: "project_alpha",
+    threadSubject: "Client Kickoff",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-05-12T10:16:04.000Z",
+    bodyText: "[00:16:04] Sarah Client: Action needed: please follow up with the reporting rollout timeline.",
+    provider: "fireflies_ai"
+  },
   mi_req_remove_direct_assignment: {
     projectFixture: "project_alpha",
     threadSubject: "Assignment change",

@@ -475,6 +475,7 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `FIREFLIES_READINESS_MODE=manual_only` enables manager manual transcript import without live provider credentials
   - `FIREFLIES_READINESS_MODE=api` or `api_and_webhook` requires `FIREFLIES_API_KEY`
   - `FIREFLIES_READINESS_MODE=webhook` or `api_and_webhook` requires `FIREFLIES_WEBHOOK_SECRET`
+  - `FIREFLIES_READINESS_MODE=webhook` verifies and records signed Fireflies events but does not fetch transcript details unless API mode is also enabled
   - `FIREFLIES_API_BASE_URL` defaults to `https://api.fireflies.ai/graphql`
   - `FIREFLIES_ALLOW_RECORDING_URLS=false` and `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false` should remain the production default unless an internal retention review approves storing provider links
 - OAuth callback state is one-time-use and expires quickly

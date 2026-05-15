@@ -1077,12 +1077,13 @@ Unauthenticated Fireflies.ai webhook endpoint protected by provider signature ve
 - verifies the `X-Hub-Signature` HMAC-SHA256 signature with `FIREFLIES_WEBHOOK_SECRET`
 - accepts Fireflies V2 `meeting.transcribed` and `meeting.summarized` events, plus legacy `Transcription completed`
 - dedupes events through `provider_webhook_events`
-- enqueues targeted `sync_communication_connector` work for Fireflies connectors
+- enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled
 - does not ingest transcript bodies inline and does not log webhook secrets or raw transcript content
 - ignores status/noise events that are not completed transcript evidence
 
 ### Notes
 - This route is not a frontend route.
+- `FIREFLIES_READINESS_MODE=webhook` verifies and records provider event delivery but does not fetch transcripts because Fireflies webhook payloads are not treated as source evidence inline.
 - A valid webhook proves only event delivery. Launch proof still requires the normal backend HTTP smoke contract, and Fireflies live sync requires configured API credentials.
 
 ---

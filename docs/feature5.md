@@ -61,7 +61,7 @@ Feature 5 turns external project communication into immutable, provider-agnostic
 - Microsoft Teams channel + reply sync through Microsoft Graph
 - WhatsApp Business webhook challenge/signature verification and inbound normalization
 - Fireflies.ai completed transcript import through the existing communication import route
-- Fireflies.ai GraphQL transcript sync and HMAC-verified webhook enqueue when `FIREFLIES_READINESS_MODE` enables live provider mode
+- Fireflies.ai GraphQL transcript sync and HMAC-verified webhook handling; signed webhooks enqueue transcript sync only when API mode is enabled
 - immutable normalized messages plus revision history for edits
 - attachment metadata capture
 - provider-aware message chunking and embeddings

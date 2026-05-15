@@ -824,6 +824,56 @@ describe("communication layer C3 providers", () => {
     expect(storedCredential).toEqual(expect.objectContaining({ accessToken: "xoxb-test" }));
   });
 
+  it("does not create a null vault credential for manual-only Fireflies connectors", async () => {
+    const env = createEnv({ FIREFLIES_READINESS_MODE: "manual_only" });
+    const putCredential = vi.fn(async () => ({ ref: "vault:fireflies_ai:connector-1" }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      communicationConnector: {
+        findFirst: vi.fn(async () => null),
+        create: vi.fn(async () => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "fireflies_ai",
+          accountLabel: "Fireflies.ai manual import",
+          status: "connected",
+          configJson: { readinessMode: "manual_only", liveApi: "readiness_gated" }
+        })),
+        update: vi.fn(async () => {
+          throw new Error("manual-only Fireflies connect must not update credentialsRef");
+        })
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined)
+      }
+    } as any;
+    const jobs = { enqueue: vi.fn(async () => undefined) };
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) } as any,
+      { record: vi.fn(async () => undefined) } as any,
+      jobs as any,
+      { putCredential } as any,
+      new Map([["fireflies_ai", new FirefliesProvider(env)]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    const result = await service.connect("project-1", "fireflies_ai", "manager-1");
+
+    expect(result).toMatchObject({
+      connectorId: "connector-1",
+      provider: "fireflies_ai",
+      status: "connected"
+    });
+    expect(putCredential).not.toHaveBeenCalled();
+    expect(prisma.communicationConnector.update).not.toHaveBeenCalled();
+    expect(JSON.stringify(prisma.communicationConnector.create.mock.calls)).not.toContain("apiKey");
+  });
+
   it("does not expose connector credential references after update or revoke", async () => {
     const env = createEnv();
     const projectService = { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) };
@@ -1459,6 +1509,97 @@ describe("communication layer C3 providers", () => {
     );
   });
 
+  it("does not advance Fireflies cursor when transcript persistence fails", async () => {
+    const env = createEnv({ FIREFLIES_READINESS_MODE: "api", FIREFLIES_API_KEY: "fireflies-api-key" });
+    const vault = new CredentialVault(env);
+    await vault.putCredential({
+      provider: "fireflies_ai",
+      connectorId: "connector-fireflies",
+      credential: { apiKey: "fireflies-api-key" }
+    });
+
+    const prisma = {
+      communicationConnector: {
+        findFirstOrThrow: vi.fn(async () => ({
+          id: "connector-fireflies",
+          projectId: "project-1",
+          provider: "fireflies_ai",
+          status: "connected",
+          credentialsRef: "vault:fireflies_ai:connector-fireflies",
+          providerCursorJson: { lastSeenDateString: "2026-05-01T00:00:00.000Z" }
+        })),
+        update: vi.fn(async () => undefined)
+      },
+      communicationSyncRun: {
+        findFirst: vi.fn(async () => null),
+        update: vi.fn(async () => undefined)
+      },
+      project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined),
+        update: vi.fn(async () => undefined)
+      }
+    } as any;
+    const jobs = { enqueue: vi.fn(async () => undefined) };
+    const sync = new SyncService(
+      prisma,
+      env,
+      {} as any,
+      { record: vi.fn(async () => undefined) } as any,
+      jobs as any,
+      vault,
+      new Map([
+        [
+          "fireflies_ai",
+          {
+            provider: "fireflies_ai",
+            sync: vi.fn(async () => ({
+              queued: false,
+              cursorAfter: {
+                lastSeenDateString: "2026-05-12T10:00:00.000Z",
+                lastSeenTranscriptIds: ["ff-1"]
+              },
+              batches: [{ threads: [], messages: [] }]
+            }))
+          } as any
+        ]
+      ]),
+      { ingestNormalizedBatch: vi.fn(async () => Promise.reject(new Error("fireflies persistence failed"))) } as any,
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(
+      sync.runSyncJob({
+        connectorId: "connector-fireflies",
+        projectId: "project-1",
+        syncType: "incremental",
+        syncRunId: "sync-fireflies",
+        idempotencyKey: "sync:connector-fireflies"
+      })
+    ).rejects.toThrow("fireflies persistence failed");
+
+    expect(prisma.communicationConnector.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          providerCursorJson: expect.objectContaining({
+            lastSeenDateString: "2026-05-12T10:00:00.000Z"
+          })
+        })
+      })
+    );
+    expect(prisma.communicationConnector.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: "error",
+          lastError: "fireflies persistence failed"
+        })
+      })
+    );
+  });
+
   it("normalizes Fireflies transcript imports without exposing provider URLs by default", async () => {
     const provider = new FirefliesProvider(createEnv());
 
@@ -1500,6 +1641,24 @@ describe("communication layer C3 providers", () => {
     expect(batch.messages[0].attachments).toHaveLength(0);
   });
 
+  it("does not emit a vault credential for manual-only Fireflies connect", async () => {
+    const provider = new FirefliesProvider(createEnv({ FIREFLIES_READINESS_MODE: "manual_only" }));
+
+    const result = await provider.connect({ projectId: "project-1", actorUserId: "manager-1" });
+
+    expect(result).toMatchObject({
+      mode: "connected",
+      status: "connected",
+      accountLabel: "Fireflies.ai manual import",
+      config: expect.objectContaining({
+        readinessMode: "manual_only",
+        liveApi: "readiness_gated"
+      })
+    });
+    expect(result).not.toHaveProperty("credential");
+    expect(JSON.stringify(result)).not.toContain("apiKey");
+  });
+
   it("verifies Fireflies HMAC signatures and maps webhook events to connector sync payloads", async () => {
     const env = createEnv({
       FIREFLIES_READINESS_MODE: "api_and_webhook",
@@ -1535,6 +1694,32 @@ describe("communication layer C3 providers", () => {
         connectors: []
       })
     ).rejects.toMatchObject({ statusCode: 401, code: "fireflies_webhook_signature_invalid" });
+  });
+
+  it("verifies Fireflies webhook-only mode without enqueueing API-dependent sync", async () => {
+    const env = createEnv({
+      FIREFLIES_READINESS_MODE: "webhook",
+      FIREFLIES_WEBHOOK_SECRET: "fireflies-webhook-secret",
+      FIREFLIES_API_KEY: undefined
+    });
+    const provider = new FirefliesProvider(env);
+    const body = { event: "meeting.transcribed", timestamp: 1710876543210, meeting_id: "ff-webhook-only" };
+    const rawBody = JSON.stringify(body);
+    const signature = `sha256=${createHmac("sha256", env.FIREFLIES_WEBHOOK_SECRET).update(rawBody).digest("hex")}`;
+
+    const result = await provider.verifyWebhook({
+      headers: { "X-Hub-Signature": signature },
+      rawBody,
+      body,
+      connectors: [{ id: "connector-1" } as any]
+    });
+
+    expect(result).toMatchObject({
+      providerEventId: "fireflies:meeting.transcribed:ff-webhook-only:1710876543210",
+      eventType: "meeting.transcribed",
+      connectorIds: []
+    });
+    expect(result.jobPayload).toBeUndefined();
   });
 
   it("syncs Fireflies transcripts through GraphQL with cursor metadata", async () => {
@@ -1598,5 +1783,84 @@ describe("communication layer C3 providers", () => {
         deleteFeedUnavailable: true
       }
     });
+  });
+
+  it("paginates Fireflies transcript backfills before fetching transcript details", async () => {
+    const firstPage = Array.from({ length: 2 }, (_, index) => ({
+      id: `ff-${index + 1}`,
+      title: `Meeting ${index + 1}`,
+      dateString: `2026-05-12T10:0${index}:00.000Z`
+    }));
+    const secondPage = [{ id: "ff-3", title: "Meeting 3", dateString: "2026-05-12T10:02:00.000Z" }];
+    const transcriptDetail = (id: string) =>
+      new Response(
+        JSON.stringify({
+          data: {
+            transcript: {
+              id,
+              title: `Meeting ${id}`,
+              dateString: "2026-05-12T10:00:00.000Z",
+              duration: 30,
+              sentences: [
+                {
+                  index: 0,
+                  speaker_name: "Sarah Client",
+                  text: `Transcript detail for ${id}`,
+                  start_time: "00:00:01",
+                  end_time: "00:00:03"
+                }
+              ]
+            }
+          }
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { transcripts: firstPage } }), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { transcripts: secondPage } }), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        })
+      )
+      .mockResolvedValueOnce(transcriptDetail("ff-1"))
+      .mockResolvedValueOnce(transcriptDetail("ff-2"))
+      .mockResolvedValueOnce(transcriptDetail("ff-3"));
+    const provider = new FirefliesProvider(
+      createEnv({
+        FIREFLIES_READINESS_MODE: "api",
+        FIREFLIES_API_KEY: "fireflies-api-key",
+        FIREFLIES_SYNC_BATCH_SIZE: 2
+      }),
+      fetchMock as any
+    );
+
+    const result = await provider.sync({
+      projectId: "project-1",
+      connector: { id: "connector-1", providerCursorJson: { lastSeenDateString: "2026-05-01T00:00:00.000Z" } } as any,
+      credential: { apiKey: "fireflies-api-key" },
+      syncType: "backfill",
+      batchSize: 2,
+      maxBackfillDays: 30
+    } as any);
+
+    const requestBodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    const listRequests = requestBodies.filter((body) => String(body.query).includes("FirefliesTranscripts"));
+    expect(listRequests.map((body) => body.variables.skip)).toEqual([0, 2]);
+    expect(listRequests.map((body) => body.variables.limit)).toEqual([2, 2]);
+    expect(listRequests.every((body) => typeof body.variables.fromDate === "string")).toBe(true);
+    expect(listRequests.every((body) => typeof body.variables.toDate === "string")).toBe(true);
+    expect(result.batches?.map((batch) => batch.messages[0]?.providerMessageId)).toEqual([
+      "fireflies:transcript:ff-1:full",
+      "fireflies:transcript:ff-2:full",
+      "fireflies:transcript:ff-3:full"
+    ]);
+    expect(result.cursorAfter?.lastSeenTranscriptIds).toEqual(["ff-1", "ff-2", "ff-3"]);
   });
 });
