@@ -20,6 +20,8 @@ It also attempts internal authenticated client access to connector, communicatio
 
 It allows a manager to create a secure, revocable share link for a specific project. An external client stakeholder opens that link — with no login required — and sees a curated, server-filtered view of the project: the Product Brain summary, the Brain Graph, shared documents, and accepted change summaries. Client-safe Socrates is documented as a future filtered surface, but its routes are not registered in the current implementation.
 
+Fireflies.ai transcript evidence is internal-only. Client portal projections must not expose raw transcript text, speaker names/emails, transcript ids, provider URLs, recording URLs, connector metadata, message/thread ids, or raw Fireflies-derived proposal internals. A client may only see safe accepted summaries after manager acceptance changes current truth.
+
 The portal is not a "public website." It is a tokenized projection surface, scoped per project and per share configuration.
 
 ---

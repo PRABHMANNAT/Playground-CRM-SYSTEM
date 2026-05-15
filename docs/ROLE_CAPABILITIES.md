@@ -211,7 +211,7 @@ Client:
 | Capability | Manager | Dev | Client |
 |---|---:|---:|---:|
 | View connector readiness | Yes | No | No |
-| Connect Slack/Gmail/Outlook/Teams/WhatsApp Business | Yes | No | No |
+| Connect Slack/Gmail/Outlook/Teams/WhatsApp Business/Fireflies.ai | Yes | No | No |
 | Trigger connector sync | Yes | No | No |
 | View sync-run history | Yes | No | No |
 | View sanitized project job-runs | Yes | No | No |
@@ -226,6 +226,7 @@ Client:
 - Connector readiness and job-run visibility are manager-only operator surfaces and must not expose credentials, raw tokens, webhook secrets, or job payload bodies.
 - Devs may view normalized communication for projects they belong to if product chooses to expose it.
 - Message and thread insights are review signals only; manager acceptance of a proposal is still required before truth changes.
+- Fireflies.ai follows the same boundary: managers can configure, sync, revoke, and manually import completed transcripts; devs may read internal transcript evidence only when communication reads are exposed to assigned project members; clients must never receive raw transcript text, speaker identities, transcript ids, provider URLs, recording URLs, connector metadata, message/thread ids, or raw proposal internals.
 
 ---
 

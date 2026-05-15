@@ -11,11 +11,13 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 - Citations and open targets are backend-validated before persistence.
 - Check `droppedCitations` and `droppedOpenTargets` in AI telemetry; reasons are redacted and do not include raw prompts.
 - If a valid source is dropped, verify project ownership, role visibility, current parse revision, client-safety mode, and whether the evidence id was in the final evidence pack.
+- For Fireflies.ai transcript citations, also verify the message chunk has `meetingTitle`, speaker metadata, `startMs`/`endMs`, and a valid `threadId`/`messageId`/`highlightChunkId` open target. Client-safe mode must drop Fireflies transcript evidence rather than repairing it into a client-visible answer.
 
 ## Debug High Cost Or Token Use
 - Check `tokenUsage.input`, `tokenUsage.evidence`, `tokenUsage.history`, `tokenUsage.output`, `estimatedCostUsd`, `modelTier`, and `model`.
 - Tune `SOCRATES_MAX_CONTEXT_TOKENS`, `SOCRATES_MAX_EVIDENCE_ITEMS`, `SOCRATES_MAX_HISTORY_TURNS`, and `SOCRATES_RERANK_MAX_CANDIDATES` before changing model quality.
 - Cost is estimated from configured per-token prices, not provider invoices.
+- If a Fireflies.ai meeting dominates the evidence pack, check transcript segment chunking and source-diversity drops before raising token budgets.
 
 ## Debug No Or Low Evidence
 - Low-evidence Socrates answers must include the insufficiency sentence and `confidence: "low"`.
@@ -47,6 +49,12 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 - Client-safe AI telemetry redacts internal user/message/thread/proposal/decision/provider identifiers and reports counts/classes instead of internal refs.
 - Connector, dashboard, and calendar provider error DTOs redact bearer tokens and OAuth query parameters before reaching internal or client-facing read models.
 - Do not enable raw prompt persistence unless a separate debug-retention policy is implemented.
+
+## Fireflies.ai Meeting Transcript Debugging
+- Bad transcript answer: determine whether the user asked for current truth or provenance. Current-truth answers should prefer accepted Product Brain and accepted changes; provenance answers may cite the original Fireflies transcript segment.
+- Missing speaker/timestamp: inspect the `communication_message_chunks.metadata_json` for the segment; manual imports must preserve `speakerName`, `speakerEmail`, `startMs`, `endMs`, `segmentIndex`, `transcriptId`, and `meetingTitle`.
+- False-positive proposal: verify the message/thread intelligence case did not treat brainstorming, summaries, or action items as accepted truth. Only explicit approval/final decision/requirement-change language should become proposal candidates, and manager acceptance is still required.
+- Client transcript leak: check client-safe projection, Socrates role safety, and viewer provenance filtering for raw transcript text, speaker names/emails, provider transcript ids, provider URLs, recording URLs, connector metadata, message/thread ids, and raw proposal internals.
 
 ## Commands
 - `npm run eval:socrates`

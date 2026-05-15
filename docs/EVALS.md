@@ -40,6 +40,8 @@ It validates more than answer text. The gate scores:
 - message false-positive resistance
 - truth-gating and invalid-ref handling
 
+Fireflies.ai coverage is part of the communication and Socrates eval surface. Meeting transcript cases validate false-positive resistance, explicit requirement-change language, explicit approval/decision language, blocker/risk/action-item classification, ambiguous discussion handling, duplicate/edited transcript behavior, timestamped segment citations, current-truth precedence over raw transcripts, provenance citation to the original meeting segment, and client-safe transcript leakage denial.
+
 ## Fixture model
 
 Golden project fixtures live under `docs/fixtures/evals/golden_projects/`:
@@ -122,6 +124,8 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 - `expectedConfidenceRange`
 - `tags`
 - `notes`
+
+Fireflies.ai cases use `provider: "fireflies_ai"` and include transcript-style speaker/timestamp context in message chunks. The expected behavior must treat Fireflies summaries and action items as evidence metadata only, not as accepted truth.
 
 ## Coverage targets
 

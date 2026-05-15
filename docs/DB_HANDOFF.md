@@ -18,14 +18,16 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 12. Document lexical indexes exist.
 13. Communication lexical indexes exist.
 14. Communication connector/sync indexes exist.
-15. Dashboard snapshot indexes exist.
-16. Project Ops Feature 7 indexes exist.
-17. Feature 8 calendar/cost/recurrence indexes exist.
-18. `job_runs` indexes exist.
-19. `audit_events` indexes exist.
-20. Client portal token/share indexes exist.
-21. Backup/restore smoke is complete.
-22. A fresh DB can run `npm run smoke:backend:http` successfully.
+15. `CommunicationProvider` enum includes `fireflies_ai`.
+16. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
+17. Dashboard snapshot indexes exist.
+18. Project Ops Feature 7 indexes exist.
+19. Feature 8 calendar/cost/recurrence indexes exist.
+20. `job_runs` indexes exist.
+21. `audit_events` indexes exist.
+22. Client portal token/share indexes exist.
+23. Backup/restore smoke is complete.
+24. A fresh DB can run `npm run smoke:backend:http` successfully.
 
 Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 
@@ -110,6 +112,19 @@ where tablename in (
   'project_cost_entries'
 )
 order by tablename, indexname;
+
+-- Communication provider enum must include Fireflies.ai after the Fireflies migration.
+select enumlabel
+from pg_enum e
+join pg_type t on t.oid = e.enumtypid
+where t.typname = 'CommunicationProvider'
+order by enumsortorder;
+
+-- Fireflies.ai uses provider-agnostic communication rows and chunk metadata.
+select provider, count(*) as connector_count
+from communication_connectors
+where provider = 'fireflies_ai'
+group by provider;
 
 -- Post-seed smoke tables should be non-empty after a successful HTTP smoke.
 select 'documents' as table_name, count(*) from documents

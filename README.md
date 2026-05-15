@@ -11,6 +11,7 @@ Production frontend source is intentionally not included here. The previous mock
 - [Frontend and DB Launch Guide](docs/FRONTEND_DB_LAUNCH_GUIDE.md)
 - [Frontend Handoff](docs/FRONTEND_HANDOFF.md)
 - [Frontend Contract](docs/FRONTEND_CONTRACT.md)
+- [Fireflies Integration](docs/FIREFLIES_INTEGRATION.md)
 - [API Specification](docs/API_SPEC.md)
 - [API Endpoint Guide](docs/api_point.md)
 - [Schema Source of Truth](docs/schema.md)
@@ -21,6 +22,9 @@ Production frontend source is intentionally not included here. The previous mock
 ## Quick Rules
 
 - Backend code, Prisma schema, route schemas, and generated `docs/schema.md` are authoritative.
+- Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
+- Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
+- Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
 - Client portal work must use tokenized `/v1/client/:token/*` routes only.
 - Dry-run/mock smoke is diagnostic only.
 - Real launch proof requires HTTP smoke against ready API, DB, worker, storage, and AI infrastructure.

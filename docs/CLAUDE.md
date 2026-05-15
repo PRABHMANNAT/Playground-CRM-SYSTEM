@@ -43,17 +43,18 @@ Use this priority order:
 4. `docs/FRONTEND_HANDOFF.md`
 5. `docs/PRODUCT_OVERVIEW.md`
 6. `docs/FEATURES.md`
-7. `docs/schema.md`
-8. `docs/DATA_MODEL.md`
-9. `docs/API_SPEC.md`
-10. `docs/FRONTEND_CONTRACT.md`
-11. `docs/api_point.md`
-12. `docs/auth.md`
-13. `docs/SOCRATES_RAG_SPEC.md`
-14. `docs/PAGES_AND_CONTEXT.md`
-15. `docs/ROLE_CAPABILITIES.md`
-16. `docs/SPEC_UPDATE_RULES.md`
-17. `docs/ENV_AND_DEPLOYMENT.md`
+7. `docs/FIREFLIES_INTEGRATION.md` when working on meeting transcript communication evidence
+8. `docs/schema.md`
+9. `docs/DATA_MODEL.md`
+10. `docs/API_SPEC.md`
+11. `docs/FRONTEND_CONTRACT.md`
+12. `docs/api_point.md`
+13. `docs/auth.md`
+14. `docs/SOCRATES_RAG_SPEC.md`
+15. `docs/PAGES_AND_CONTEXT.md`
+16. `docs/ROLE_CAPABILITIES.md`
+17. `docs/SPEC_UPDATE_RULES.md`
+18. `docs/ENV_AND_DEPLOYMENT.md`
 
 If code conflicts with docs, do **not** silently choose one.
 First determine whether:
@@ -90,6 +91,8 @@ Every accepted change must remain linked to:
 - affected brain node(s),
 - approver,
 - acceptance time.
+
+Fireflies.ai transcripts, summaries, action items, messages, insights, and needs-review proposals are evidence only. They must not become Product Brain truth unless a manager accepts a derived proposal; client-safe routes must never expose raw transcript text, speaker identities, provider transcript ids, provider URLs, recording URLs, connector metadata, message/thread ids, or raw proposal internals.
 
 ### 3.4 Socrates is citation-first
 Socrates must not produce “trust me” answers.

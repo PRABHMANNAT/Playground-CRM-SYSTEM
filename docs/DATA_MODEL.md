@@ -518,6 +518,7 @@ Project-scoped provider-agnostic communication connectors.
   - `outlook`
   - `microsoft_teams`
   - `whatsapp_business`
+  - `fireflies_ai`
 - `account_label` text
 - `status` enum:
   - `pending_auth`
@@ -543,6 +544,7 @@ Project-scoped provider-agnostic communication connectors.
 - provider readiness is a derived API read model, not a stored enum; readiness can be `enabled`, `disabled`, `readiness_gated`, `error`, or `revoked`.
 - connector list/detail/readiness DTOs strip `credentials_ref`, raw tokens, webhook secrets, and vault internals.
 - `manual_import` is the pilot fallback and requires no external credentials.
+- `fireflies_ai` is stored as the same provider-agnostic connector type. Manual transcript import works without live credentials; API/webhook modes require `FIREFLIES_*` env readiness and still keep API keys/webhook secrets out of connector rows and API DTOs.
 
 ---
 
@@ -573,6 +575,7 @@ Tracks sync/backfill/webhook processing windows.
 - Sync runs are auditable and idempotency-keyed through `job_runs`.
 - `manual_import` sync is a no-op/provider-summary path.
 - provider sync cursor state is advanced only after persistence succeeds.
+- Fireflies.ai GraphQL sync stores cursor metadata as last-seen transcript date plus same-date transcript ids and advances it only after transcript thread/message/chunk persistence succeeds.
 
 ---
 
@@ -599,7 +602,9 @@ One-time OAuth state records for future provider connect flows.
 
 ## 8.4 provider_webhook_events
 
-Deduplicated inbound webhook event log for future real providers.
+Deduplicated inbound webhook event log for real provider callbacks.
+
+Fireflies.ai webhook events are logged here after `X-Hub-Signature` verification. Webhook events dedupe delivery and enqueue targeted sync only when API mode is enabled; raw transcript bodies are not ingested inline from webhook payloads.
 
 ### Columns
 - `id` UUID PK
@@ -774,6 +779,8 @@ Retrieval units for communication.
 ### Notes
 - Chunks are provider-aware and retrieval-ready.
 - C1 builds contextual content from sender, thread subject, timestamp, and attachment names.
+- Fireflies.ai messages create one chunk per transcript segment when segment data is available. Segment metadata carries `speakerName`, `speakerEmail`, `startMs`, `endMs`, `segmentIndex`, `transcriptId`, and `meetingTitle`; Socrates and viewer provenance use those fields for internal timestamped citations/open targets.
+- Fireflies.ai summaries and action items remain `raw_metadata_json.fireflies.aiGenerated` metadata on messages, not current Product Brain truth.
 
 ---
 

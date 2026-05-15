@@ -20,7 +20,7 @@ project + members
   -> Socrates answers with citations/open targets
   -> Live Doc Viewer opens exact evidence and accepted overlays
   -> Dashboard snapshots show freshness, pressure, docs, changes, decisions, communication review state
-  -> manual/provider communication ingestion
+  -> manual/provider communication ingestion, including Fireflies.ai meeting transcripts
   -> immutable threads/messages, revisions, chunks
   -> conservative message/thread insights
   -> reviewable proposals/decisions
@@ -33,6 +33,7 @@ Hard product rules:
 
 - Original uploaded documents are immutable source evidence.
 - Raw communication messages are immutable source evidence.
+- Fireflies.ai transcripts are communication evidence, not truth; Fireflies summaries/action items stay metadata until manager-reviewed changes are accepted.
 - Provider edits create message revisions; provider deletes soft-mark evidence.
 - Insights and needs-review proposals are not truth.
 - Only manager acceptance changes accepted current truth.
@@ -49,6 +50,7 @@ Frontend owners should use:
 - [api_point.md](api_point.md) for practical endpoint examples.
 - [auth.md](auth.md) for JWT, refresh token, and client-share behavior.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) for manager/dev/client permissions.
+- [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md) for Fireflies.ai transcript import, sync, webhook, truth-gating, and client-safe rules.
 
 Database owners should use:
 
@@ -286,6 +288,8 @@ Communication Layer:
 
 - Internal timeline/thread/message routes are manager/dev internal surfaces only where documented.
 - Manager mutation routes cover provider connect/revoke/sync, manual import, classification, ignore, proposal creation, and accept/reject.
+- Fireflies.ai may appear internally as meeting transcript evidence with meeting title, speaker, timestamp, excerpt, and backend-validated message open targets.
+- Frontend must not infer accepted truth from a Fireflies transcript, summary, action item, or needs-review proposal; accepted Product Brain/current-truth responses remain authoritative.
 - Clients must never see raw communication evidence.
 
 Client Portal:
@@ -304,6 +308,7 @@ The worker handles long-running and retryable work:
 - Dashboard snapshot refresh.
 - Socrates suggestion precompute.
 - Communication connector sync, message indexing, classification, thread classification, and proposal generation.
+- Fireflies transcript imports and API syncs use the same communication indexing/classification/dashboard refresh path.
 - Feature 8 calendar sync where configured.
 
 Job expectations:

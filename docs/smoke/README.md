@@ -15,6 +15,8 @@ HTTP mode is intentionally strict. It fails when required response fields are mi
 
 The route loop covers auth, projects/members, documents/list/detail/view/search/anchors/provenance, brain current/versions/graph, communications import/timeline/threads/messages/classification/review, proposal list/detail/accept, Socrates context/suggestions/stream/history, dashboards/refresh/team-summary, client portal routes, and authenticated client denial checks for internal routes.
 
+Dry-run and mock diagnostics list Fireflies.ai readiness/import/webhook surfaces when present, but they do not prove live Fireflies API behavior. Fireflies manual transcript import is part of the communication evidence contract; live Fireflies GraphQL sync requires `FIREFLIES_READINESS_MODE=api` or `api_and_webhook`, server-side `FIREFLIES_API_KEY`, and a real provider account.
+
 ## Required HTTP Dependencies
 
 HTTP mode requires a running API, migrated database, Redis/BullMQ worker when `SMOKE_EXPECT_WORKER=true`, object storage, pgvector/vector indexes, and AI providers when `SMOKE_EXPECT_AI=true`.

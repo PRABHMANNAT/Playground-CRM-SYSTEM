@@ -34,6 +34,7 @@ The current backend supports:
 - Live Doc Viewer, Live Doc drafts/comments/revisions, and accepted-change overlays.
 - Dashboard awareness snapshots.
 - Communication ingestion, connector readiness, normalized immutable evidence, conservative message intelligence, review-gated proposals, and manager-only truth acceptance.
+- Fireflies.ai meeting transcript connector support through `fireflies_ai`: manual completed-transcript import is implemented, API sync requires server-side `FIREFLIES_API_KEY`, webhook delivery requires `FIREFLIES_WEBHOOK_SECRET`, and live provider proof remains separate from baseline launch smoke.
 - Client portal routes with server-side safe projections.
 - Project Ops and Feature 8 calendar/cost support where implemented.
 
@@ -112,5 +113,6 @@ npx prisma validate
 - Database owner: use [schema.md](schema.md), [DATA_MODEL.md](DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - QA/release owner: use [EVALS.md](EVALS.md), [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md), and [smoke/README.md](smoke/README.md).
 - Connector/security owner: use [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md).
+- Fireflies owner: use [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md), [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md). Manual transcript import is the fallback when live Fireflies credentials are not configured.
 
 If two docs disagree, treat code, Prisma schema, route schemas, and generated `schema.md` as authoritative. Then update the stale doc in the same change.

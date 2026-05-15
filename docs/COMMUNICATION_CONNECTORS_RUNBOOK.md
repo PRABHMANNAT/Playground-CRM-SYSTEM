@@ -162,6 +162,8 @@ Manual import is the pilot fallback and should be exercised before live provider
 
 Fireflies.ai completed transcripts are communication evidence, not Product Brain truth. Use this path for meeting transcript handoff before enabling live provider sync.
 
+Canonical provider handoff: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md).
+
 - Import with `POST /v1/projects/:projectId/communications/import` and `provider="fireflies_ai"`.
 - The transcript becomes one communication thread and one full transcript message.
 - Speaker sentences become timestamped `communication_message_chunks` with `speakerName`, `speakerEmail`, `startMs`, `endMs`, `segmentIndex`, `transcriptId`, and `meetingTitle` metadata.

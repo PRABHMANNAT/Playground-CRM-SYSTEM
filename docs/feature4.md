@@ -51,6 +51,8 @@ Not implemented:
 
 Feature 7 now adds a narrow manual-first project-ops layer. Dashboard may surface meetings, deadlines, financial summary, and subscriptions, but it must remain minimal and must not become a finance or calendar analytics product.
 
+Feature 5 C5 adds Fireflies.ai meeting transcript evidence to the communication layer. Dashboard may surface connector state, recent transcript import/sync state, transcript-derived review pressure, and accepted-change freshness after manager acceptance, but it must not expose raw transcript text, speaker identities, provider URLs, recording URLs, or meeting analytics such as sentiment/talk-time/productivity scores.
+
 ## 4. What Feature 4 is NOT
 Feature 4 is not:
 

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-15
 
-Git commit: 7a33373
+Git commit: 80ade67
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4502,7 +4502,7 @@ Communication validation schemas:
 
 Runtime facts:
 
-- Providers are defined by the Prisma `CommunicationProvider` enum and module Zod schemas: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, and `whatsapp_business`.
+- Providers are defined by the Prisma `CommunicationProvider` enum and module Zod schemas: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, and `fireflies_ai`.
 - Connector statuses are `pending_auth`, `connected`, `syncing`, `error`, and `revoked`.
 - Provider readiness DTOs expose state, missing configuration names, and deferred capabilities only; they must not expose secret values.
 - Raw OAuth tokens are credential-vault material. Prisma connector rows store internal vault references only, and API DTOs strip those references.
@@ -4997,7 +4997,7 @@ Provider-normalized source files:
 - `src/lib/communications/provider-normalized-types.ts`
 - `src/lib/communications/provider-types.ts`
 
-Adapters normalize provider-specific Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business, and manual import payloads into connector/thread/message/attachment evidence consumed by ingestion services.
+Adapters normalize provider-specific Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business, Fireflies.ai meeting transcript, and manual import payloads into connector/thread/message/chunk/attachment evidence consumed by ingestion services.
 
 
 ## 27. State Machines

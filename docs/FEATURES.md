@@ -301,7 +301,11 @@ These are not always top-level UI pages, but they are part of the real product.
 Orchestra must ingest communication from:
 - Slack
 - Gmail
+- Outlook
+- Microsoft Teams
 - WhatsApp Business
+- Fireflies.ai completed meeting transcripts
+- manual import
 
 ### Required behavior
 - normalize messages and threads into a project-aware model
@@ -310,9 +314,16 @@ Orchestra must ingest communication from:
 - make communication retrievable by project
 - support provider-agnostic extension
 
-### MVP priority
-- Slack and Gmail first-class
-- WhatsApp Business architected in the system and added when operationally possible
+### Implemented provider scope
+- `manual_import` remains the fallback for paste-in communication evidence.
+- `fireflies_ai` imports completed Fireflies.ai meeting transcripts and can perform GraphQL sync/webhook handling when deployment env enables it.
+- Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain provider-specific adapters inside the same communication layer.
+
+### Fireflies.ai C5 scope
+- Manual completed-transcript import is implemented.
+- Fireflies GraphQL pull sync requires `FIREFLIES_READINESS_MODE=api|api_and_webhook` and server-side `FIREFLIES_API_KEY`.
+- Fireflies signed webhooks verify event delivery; webhook-only mode does not fetch transcript details unless API mode is also enabled.
+- Transcripts, summaries, action items, and insights are evidence only. Manager acceptance is required before Fireflies-derived proposals update Product Brain truth.
 
 ---
 

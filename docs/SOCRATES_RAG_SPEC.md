@@ -15,6 +15,7 @@ Socrates is the AI copilot of Orchestra. It is not a generic chatbot. It is a **
 - accepted change records
 - decision records
 - communication threads and messages
+- Fireflies.ai transcript segments as internal communication evidence
 - dashboard snapshot facts
 
 This document should be treated as the implementation contract for:
@@ -100,6 +101,8 @@ Source precedence is hard-coded:
 
 Client-safe plans only allow client-safe brain/document projections. They forbid dashboard snapshots, internal communications, internal proposal/change internals, internal decision metadata, connector metadata, provider refs, and internal open-targets until an explicit client-safe dashboard projection exists.
 
+Fireflies.ai transcript chunks are internal communication evidence. Current-truth questions must prefer accepted Product Brain and accepted changes over raw transcript text. Provenance and communication-origin questions may cite exact Fireflies transcript segments internally with meeting title, speaker, timestamp range, and a backend-validated `message` open target. Client-view retrieval excludes Fireflies transcript chunks, speaker identities, transcript ids, provider URLs, recording URLs, connector metadata, message/thread ids, and raw proposal internals.
+
 Doc-viewer questions with a selected `document_section` directly load the selected section and nearby sections before vector chunk retrieval, then add linked accepted changes/messages for internal users. Product Brain, graph, source, message, accepted-change, decision, and dashboard candidates carry traceability/open-target metadata where available; client-view Product Brain content is generated from the existing client-safe projection instead of raw artifact summary text. Required retrieval branches from `mustInclude` domains are explicit: a failed required branch is surfaced as a retrieval branch failure rather than silently returning a normal evidence pack.
 
 ### 2.7 Brain-Centric CHR-RAG Retrieval And Compression
@@ -167,6 +170,8 @@ Socrates retrieves from multiple evidence domains.
 - `communication_threads`
 - `communication_messages`
 - `message_chunks`
+
+Fireflies.ai evidence is stored in this domain as timestamped `communication_message_chunks`. Citation labels should use the pattern `Meeting Title - Speaker - 00:12:04-00:12:21` when those fields are available. Provider-deleted or locally soft-deleted transcript evidence must not be used for normal citations.
 
 ### Domain D — current decisions and accepted changes
 - `decision_records`

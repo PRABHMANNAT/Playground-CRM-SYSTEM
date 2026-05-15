@@ -76,6 +76,7 @@ Current-version safety rules:
 - Citation highlights must resolve to the current parsed document version with matching `parseRevision`; stale citation/chunk highlights are rejected instead of moving the viewer onto historical evidence.
 - Client-token document view, anchor, search, and provenance routes use the same current `ready|partial` and `parseRevision` rule.
 - Provider-deleted communication messages are excluded from viewer message refs and provenance.
+- Accepted Fireflies.ai-derived proposals can appear in internal viewer provenance with meeting title, speaker/timestamp segment, transcript excerpt, linked message/thread, and accepted proposal context. Client-safe provenance must collapse that to a safe accepted-discussion summary and strip transcript text, speaker identity, provider refs, message/thread ids, and recording/provider URLs.
 
 ## 4. What Feature 3 is NOT
 

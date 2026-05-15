@@ -33,6 +33,8 @@ The gate fails if false positives, unsafe proposal creation, invalid affected re
 
 Feature 5 turns external project communication into immutable, provider-agnostic project evidence, then layers conservative AI interpretation and manager-reviewed truth updates on top of that evidence.
 
+Fireflies.ai provider details are maintained in [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md). That document is the handoff for Fireflies env modes, manual transcript import, GraphQL sync, webhook verification, timestamped segment metadata, client-safe exclusions, and deferred live-provider risks.
+
 ## Completed builds
 
 - `C1`: connector and ingestion foundation
@@ -217,7 +219,7 @@ Intelligence/review:
 
 ### C5 Fireflies.ai meeting transcript flow
 
-1. A manager imports a completed Fireflies transcript through `POST /v1/projects/:projectId/communications/import` with `provider="fireflies_ai"`, or a configured Fireflies webhook enqueues targeted sync.
+1. A manager imports a completed Fireflies transcript through `POST /v1/projects/:projectId/communications/import` with `provider="fireflies_ai"`, or a configured `api_and_webhook` Fireflies webhook enqueues targeted sync.
 2. Orchestra creates or reuses a Fireflies connector and stores any live API key only through `CredentialVault`.
 3. The transcript normalizes into one `communication_thread`, one full transcript `communication_message`, and timestamped `communication_message_chunks` for speaker segments.
 4. Fireflies summaries and action items are stored as `rawMetadataJson.fireflies.aiGenerated.notTruth=true`; they are evidence signals, not accepted truth.

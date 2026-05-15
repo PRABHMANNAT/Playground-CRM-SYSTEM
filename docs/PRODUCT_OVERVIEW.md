@@ -33,6 +33,7 @@ Typical reality:
 - reference docs are somewhere else,
 - the client sends requests by email,
 - urgent changes arrive on WhatsApp,
+- meeting transcript evidence lives in tools like Fireflies.ai,
 - internal discussions happen in Slack,
 - engineers only see fragments,
 - PMs and founders keep translating between all of those surfaces,
@@ -51,6 +52,8 @@ This creates:
 The core Orchestra thesis is:
 
 > **client communication becomes useful only when it is interpreted in the context of the product itself.**
+
+Meeting transcripts and call summaries fit this thesis as communication evidence. Orchestra can ingest Fireflies.ai completed transcripts, but transcript text, Fireflies summaries, and action items are grounded against Product Brain rather than treated as truth by themselves.
 
 That means the product is not “the inbox”.  
 The product is the **project brain**.

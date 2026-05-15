@@ -682,8 +682,10 @@ Filter contract:
 
 Fireflies.ai frontend rules:
 
+- Full provider handoff: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md).
 - `provider="fireflies_ai"` means the row is meeting transcript evidence, not accepted truth.
 - Internal manager/dev views may show transcript-derived thread/message rows, exact timestamped chunks, and Socrates message open targets returned by the backend.
+- Transcript segment open targets remain `targetType="message"` targets with `threadId`, `messageId`, and `highlightChunkId`; the frontend must render only backend-returned targets.
 - Client-safe views must not show raw Fireflies transcript chunks, speaker names/emails, provider transcript ids, provider URLs, recording URLs, connector metadata, raw proposals, or internal decision refs.
 - Fireflies summaries and action items are AI-generated metadata only. The frontend must not present them as final decisions unless the backend returns an accepted proposal/current Product Brain state.
 - Fireflies webhook and live sync status are connector-admin concerns, not browser launch proof.

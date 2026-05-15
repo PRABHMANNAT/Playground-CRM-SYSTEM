@@ -830,7 +830,7 @@ Generate an on-demand Mermaid diagram from current accepted truth.
 
 ## 8. Communication routes
 
-The current communication layer is Build C1 + C2 + C3 + C4:
+The current communication layer is Build C1 + C2 + C3 + C4 + C5:
 - provider-agnostic schema hardening
 - manual import
 - connector read models
@@ -846,7 +846,10 @@ The current communication layer is Build C1 + C2 + C3 + C4:
 - Outlook OAuth + Microsoft Graph sync ingestion
 - Microsoft Teams OAuth + Microsoft Graph channel/reply sync ingestion
 - WhatsApp Business inbound/webhook ingestion
+- Fireflies.ai completed transcript manual import, API-key GraphQL sync when configured, signed webhook delivery, and timestamped transcript segment indexing
 - provider sync locking, retry/backoff, and communication-summary dashboard integration
+
+Provider-specific Fireflies handoff: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md).
 
 ### Authorization rules
 - manager-only:

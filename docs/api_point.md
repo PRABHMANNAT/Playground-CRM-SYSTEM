@@ -2011,7 +2011,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `provider` | enum | Optional. Filter by provider |
 | `status` | enum | Optional. Filter by status |
 
-**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"`
+**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"` | `"fireflies_ai"`
 
 **Status enum:** `"pending_auth"` | `"connected"` | `"syncing"` | `"error"` | `"revoked"`
 
@@ -2313,6 +2313,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 ```
 
 **Frontend integration notes:**
+- Full provider handoff: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md).
 - Use `manual_import` for paste-in call notes, meeting transcripts, or any communication not from a connected provider.
 - Use `fireflies_ai` when importing completed Fireflies transcripts with timestamped speaker segments.
 - After import, the indexing and classification jobs run automatically.
@@ -2733,7 +2734,7 @@ Body size limit: **1 MB** for all webhook endpoints.
 
 **Auth:** Public route with Fireflies `X-Hub-Signature` HMAC-SHA256 verification using `FIREFLIES_WEBHOOK_SECRET`.
 
-**Behavior:** Accepts completed transcript event types, dedupes provider events, enqueues targeted Fireflies connector sync, and never ingests raw transcript bodies inline.
+**Behavior:** Accepts completed transcript event types, dedupes provider events, enqueues targeted Fireflies connector sync only when API mode is also enabled, and never ingests raw transcript bodies inline. `FIREFLIES_READINESS_MODE=webhook` alone verifies delivery but does not fetch transcript detail.
 
 **Frontend note:** This is not a browser route and is not launch proof by itself.
 
@@ -3148,7 +3149,7 @@ GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
 
 | Enum | Values |
 |---|---|
-| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` |
+| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` \| `"fireflies_ai"` |
 | `connectorStatus` | `"pending_auth"` \| `"connected"` \| `"syncing"` \| `"error"` \| `"revoked"` |
 | `syncType` | `"manual"` \| `"webhook"` \| `"backfill"` \| `"incremental"` |
 | `syncStatus` | `"queued"` \| `"running"` \| `"completed"` \| `"partial"` \| `"failed"` |

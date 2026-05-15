@@ -6,6 +6,8 @@
 
 Its purpose is to answer grounded product questions from any page of the Orchestra UI, using explicit evidence retrieved from the project's own data — current document chunks, the accepted Product Brain, brain nodes, accepted changes, decisions, communications, and dashboard facts.
 
+Fireflies.ai meeting transcripts are included as internal communication evidence through timestamped `communication_message_chunks`. Socrates may cite exact transcript segments for provenance/communication-origin questions, but current-truth answers must prefer accepted Product Brain and accepted changes over raw transcript text. Client-view Socrates routes remain deferred and must exclude Fireflies transcript internals.
+
 Socrates is **not** a general-purpose chatbot. It is a **page-aware, project-aware, citation-first product copilot** that enables team members to:
 - ask questions about the current accepted product truth
 - ask provenance questions about where something was first introduced or decided

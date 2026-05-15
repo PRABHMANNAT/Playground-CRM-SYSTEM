@@ -25,6 +25,7 @@ Orchestra must distinguish between:
 - uploaded supporting documents
 - parsed document sections/chunks
 - communication threads/messages
+- Fireflies.ai meeting transcript messages and timestamped transcript chunks
 - original provider metadata
 
 ### Derived current accepted understanding includes
@@ -72,6 +73,7 @@ For communication-layer C2 specifically:
 - `message_insights` and `thread_insights` may be `detected`, `ignored`, `converted_to_proposal`, `converted_to_decision`, or `superseded`
 - insights are never accepted truth
 - communication-generated proposals are created in `needs_review`, never auto-accepted
+- Fireflies.ai transcript text, Fireflies summaries, Fireflies action items, transcript-derived insights, thread insights, and needs-review proposals are also not truth. They can only affect current Product Brain truth after manager acceptance of a proposal derived from that evidence.
 
 ---
 
@@ -81,6 +83,7 @@ Every accepted change must keep durable links to:
 - source connector id
 - source thread id
 - source message id(s)
+- source message chunk id(s), speaker metadata, and timestamp range when the source is a Fireflies.ai transcript segment
 - affected document section id(s)
 - affected brain node id(s)
 - previous understanding
