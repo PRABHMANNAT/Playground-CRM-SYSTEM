@@ -15,12 +15,15 @@ Implemented paths:
 - Signed webhook verification at `POST /v1/webhooks/fireflies`.
 - Timestamped speaker-segment chunk indexing for internal retrieval and Socrates provenance.
 - Client-safe exclusion of raw transcript internals.
+- Provider-specific smoke diagnostics through `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock`.
 
 Not proven in this repo:
 
-- Live Fireflies API launch proof. No real Fireflies credentials or live provider smoke were run during the local audit.
+- Live Fireflies API launch proof. No real Fireflies credentials or `npm run smoke:connectors:fireflies:http` report were run during the local audit.
 - Provider-side delete/update stream detection beyond configured backfill-window re-fetching.
 - OAuth, audio upload, and realtime transcription. The implemented mode uses server-side API-key auth.
+
+Official API discovery is recorded in [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md).
 
 ## Environment
 
@@ -36,6 +39,14 @@ FIREFLIES_SYNC_MAX_BACKFILL_DAYS=30
 FIREFLIES_SYNC_TIMEOUT_MS=30000
 FIREFLIES_ALLOW_RECORDING_URLS=false
 FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false
+FIREFLIES_SMOKE_BASE_URL=
+FIREFLIES_SMOKE_MANAGER_EMAIL=
+FIREFLIES_SMOKE_MANAGER_PASSWORD=
+FIREFLIES_SMOKE_PROJECT_ID=
+FIREFLIES_SMOKE_TRANSCRIPT_ID=
+FIREFLIES_SMOKE_EXPECT_LIVE_API=false
+FIREFLIES_SMOKE_EXPECT_WEBHOOK=false
+FIREFLIES_SMOKE_KEEP_DATA=false
 ```
 
 Readiness modes:
@@ -127,6 +138,7 @@ Endpoint:
 Webhook behavior:
 
 - Public route protected by Fireflies `X-Hub-Signature` HMAC-SHA256 verification using `FIREFLIES_WEBHOOK_SECRET`.
+- Signature verification uses the raw request body. Missing raw body is rejected instead of rebuilding JSON for verification.
 - Accepts completed transcript event types implemented by the provider adapter.
 - Dedupes by provider event id through `provider_webhook_events`.
 - Does not ingest raw transcript bodies inline.
@@ -238,6 +250,7 @@ Relevant coverage:
 - `tests/communications-service.test.ts`
 - `tests/communications-schemas.test.ts`
 - `tests/client-view.test.ts`
+- `tests/fireflies-connector-smoke.test.ts`
 - `tests/launch_gate_communication_truth.e2e.test.ts`
 - `evals/message_intelligence/false_positive_guard.jsonl`
 - `evals/message_intelligence/proposal_generation.jsonl`
@@ -253,9 +266,11 @@ npm run eval:socrates
 npm run eval:all
 npm run smoke:backend:dry-run
 npm run smoke:backend:mock
+npm run smoke:connectors:fireflies:dry-run
+npm run smoke:connectors:fireflies:mock
 ```
 
-Dry-run and mock smoke only prove diagnostics. They are not live Fireflies API proof.
+Dry-run and mock smoke only prove diagnostics. They are not live Fireflies API proof. Live provider proof requires `npm run smoke:connectors:fireflies:http` with real backend infrastructure, manager smoke credentials, and Fireflies API readiness configured.
 
 ## Troubleshooting
 
@@ -281,4 +296,3 @@ Live sync issue:
 - Check readiness for missing `FIREFLIES_API_KEY`.
 - Check sync-run sanitized error.
 - Confirm API mode is enabled; webhook-only mode does not fetch transcript details.
-

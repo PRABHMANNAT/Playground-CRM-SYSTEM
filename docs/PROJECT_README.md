@@ -35,6 +35,7 @@ The current backend supports:
 - Dashboard awareness snapshots.
 - Communication ingestion, connector readiness, normalized immutable evidence, conservative message intelligence, review-gated proposals, and manager-only truth acceptance.
 - Fireflies.ai meeting transcript connector support through `fireflies_ai`: manual completed-transcript import is implemented, API sync requires server-side `FIREFLIES_API_KEY`, webhook delivery requires `FIREFLIES_WEBHOOK_SECRET`, and live provider proof remains separate from baseline launch smoke.
+- Fireflies.ai official API discovery is tracked in [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md), and provider-specific smoke diagnostics run through `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock`.
 - Client portal routes with server-side safe projections.
 - Project Ops and Feature 8 calendar/cost support where implemented.
 
@@ -101,11 +102,15 @@ npm run eval:messages
 npm run eval:all
 npm run smoke:backend:dry-run
 npm run smoke:backend:mock
+npm run smoke:connectors:fireflies:dry-run
+npm run smoke:connectors:fireflies:mock
 npm run prisma:generate
 npx prisma validate
 ```
 
 `npm run smoke:backend:dry-run` and `npm run smoke:backend:mock` are diagnostics only. Real backend launch proof requires `npm run smoke:backend:http` against a ready API, migrated DB, worker, storage, Redis, and AI provider setup. A valid HTTP smoke report must say `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, and `canBeUsedForLaunchProof=true`.
+
+`npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are also diagnostics only. Real Fireflies live-provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies API credentials and provider-ready backend infrastructure.
 
 ## Launch Ownership
 
@@ -113,6 +118,6 @@ npx prisma validate
 - Database owner: use [schema.md](schema.md), [DATA_MODEL.md](DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - QA/release owner: use [EVALS.md](EVALS.md), [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md), and [smoke/README.md](smoke/README.md).
 - Connector/security owner: use [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md).
-- Fireflies owner: use [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md), [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md). Manual transcript import is the fallback when live Fireflies credentials are not configured.
+- Fireflies owner: use [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md), [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md), [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md). Manual transcript import is the fallback when live Fireflies credentials are not configured.
 
 If two docs disagree, treat code, Prisma schema, route schemas, and generated `schema.md` as authoritative. Then update the stale doc in the same change.

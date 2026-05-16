@@ -23,7 +23,11 @@
     "smoke:backend": "tsx scripts/smoke/backend-launch-loop.ts",
     "smoke:backend:http": "tsx scripts/smoke/backend-launch-loop.ts --mode=http",
     "smoke:backend:mock": "tsx scripts/smoke/backend-launch-loop.ts --mode=mock",
-    "smoke:backend:dry-run": "tsx scripts/smoke/backend-launch-loop.ts --dry-run"
+    "smoke:backend:dry-run": "tsx scripts/smoke/backend-launch-loop.ts --dry-run",
+    "smoke:connectors:fireflies": "tsx scripts/smoke/fireflies-connector-smoke.ts",
+    "smoke:connectors:fireflies:http": "tsx scripts/smoke/fireflies-connector-smoke.ts --mode=http",
+    "smoke:connectors:fireflies:mock": "tsx scripts/smoke/fireflies-connector-smoke.ts --mode=mock",
+    "smoke:connectors:fireflies:dry-run": "tsx scripts/smoke/fireflies-connector-smoke.ts --dry-run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

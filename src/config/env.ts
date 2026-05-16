@@ -118,6 +118,23 @@ const envSchema = z.object({
     .string()
     .default("false")
     .transform((value) => value === "true"),
+  FIREFLIES_SMOKE_BASE_URL: z.string().url().optional(),
+  FIREFLIES_SMOKE_MANAGER_EMAIL: z.string().email().optional(),
+  FIREFLIES_SMOKE_MANAGER_PASSWORD: z.string().optional(),
+  FIREFLIES_SMOKE_PROJECT_ID: z.string().uuid().optional(),
+  FIREFLIES_SMOKE_TRANSCRIPT_ID: z.string().optional(),
+  FIREFLIES_SMOKE_EXPECT_LIVE_API: z
+    .string()
+    .default("false")
+    .transform((value) => value === "true"),
+  FIREFLIES_SMOKE_EXPECT_WEBHOOK: z
+    .string()
+    .default("false")
+    .transform((value) => value === "true"),
+  FIREFLIES_SMOKE_KEEP_DATA: z
+    .string()
+    .default("false")
+    .transform((value) => value === "true"),
   CONNECTOR_CREDENTIAL_VAULT_MODE: z.enum(["memory", "encrypted_file"]).default("encrypted_file"),
   CONNECTOR_OAUTH_STATE_SECRET: z.string().min(16).default("change_me_connector_state_secret"),
   CONNECTOR_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),

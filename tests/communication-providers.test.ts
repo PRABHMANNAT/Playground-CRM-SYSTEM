@@ -1694,6 +1694,15 @@ describe("communication layer C3 providers", () => {
         connectors: []
       })
     ).rejects.toMatchObject({ statusCode: 401, code: "fireflies_webhook_signature_invalid" });
+
+    await expect(
+      provider.verifyWebhook({
+        headers: { "x-hub-signature": signature },
+        rawBody: "",
+        body,
+        connectors: []
+      })
+    ).rejects.toMatchObject({ statusCode: 401, code: "fireflies_webhook_raw_body_missing" });
   });
 
   it("verifies Fireflies webhook-only mode without enqueueing API-dependent sync", async () => {
@@ -1745,6 +1754,15 @@ describe("communication layer C3 providers", () => {
                 dateString: "2026-05-12T10:00:00.000Z",
                 duration: 60,
                 participants: ["sarah@example.com"],
+                meeting_attendees: [
+                  {
+                    displayName: "Taylor Dev",
+                    email: "taylor@example.com",
+                    phoneNumber: null,
+                    name: null,
+                    location: null
+                  }
+                ],
                 sentences: [
                   {
                     index: 0,
@@ -1776,6 +1794,12 @@ describe("communication layer C3 providers", () => {
     } as any);
 
     expect(result.batches?.[0]?.messages[0]?.providerMessageId).toBe("fireflies:transcript:ff-1:full");
+    expect(result.batches?.[0]?.threads[0]?.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: "sarah@example.com", email: "sarah@example.com" }),
+        expect.objectContaining({ label: "Taylor Dev", email: "taylor@example.com" })
+      ])
+    );
     expect(result.cursorAfter).toMatchObject({
       lastSeenTranscriptIds: ["ff-1"],
       providerLimitations: {
@@ -1862,5 +1886,100 @@ describe("communication layer C3 providers", () => {
       "fireflies:transcript:ff-3:full"
     ]);
     expect(result.cursorAfter?.lastSeenTranscriptIds).toEqual(["ff-1", "ff-2", "ff-3"]);
+  });
+
+  it("does not mutate processed webhook event rows on duplicate Fireflies deliveries", async () => {
+    const verifyWebhook = vi.fn(async () => ({
+      providerEventId: "fireflies:meeting.transcribed:ff-1:1710876543210",
+      eventType: "meeting.transcribed",
+      connectorIds: ["connector-fireflies"],
+      jobPayload: { meetingId: "ff-1" }
+    }));
+    const prisma = {
+      communicationConnector: {
+        findMany: vi.fn(async () => [
+          {
+            id: "connector-fireflies",
+            projectId: "project-1",
+            provider: "fireflies_ai",
+            status: "connected"
+          }
+        ])
+      },
+      providerWebhookEvent: {
+        findUnique: vi.fn(async () => ({
+          id: "webhook-event-1",
+          provider: "fireflies_ai",
+          providerEventId: "fireflies:meeting.transcribed:ff-1:1710876543210",
+          status: "processed"
+        })),
+        update: vi.fn(async () => undefined),
+        create: vi.fn(async () => undefined)
+      }
+    } as any;
+    const telemetry = { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") };
+    const service = new ConnectorsService(
+      prisma,
+      createEnv(),
+      {} as any,
+      {} as any,
+      { enqueue: vi.fn() } as any,
+      new CredentialVault(createEnv()),
+      new Map([["fireflies_ai", { provider: "fireflies_ai", verifyWebhook } as any]]),
+      telemetry as any,
+      { enqueueSync: vi.fn() } as any
+    );
+
+    const result = await service.handleWebhook("fireflies_ai", {
+      headers: { "x-hub-signature": "sha256=test" },
+      rawBody: "{\"event\":\"meeting.transcribed\"}",
+      body: { event: "meeting.transcribed", meeting_id: "ff-1", timestamp: 1710876543210 }
+    });
+
+    expect(result).toEqual({ statusCode: 200, body: { ok: true, duplicate: true } });
+    expect(prisma.providerWebhookEvent.update).not.toHaveBeenCalled();
+    expect(prisma.providerWebhookEvent.create).not.toHaveBeenCalled();
+    expect(telemetry.increment).toHaveBeenCalledWith("communication_webhook_duplicates_total", {
+      provider: "fireflies_ai"
+    });
+  });
+
+  it("redacts Fireflies GraphQL rate-limit failures before persistence surfaces them", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ error: "Bearer fireflies-api-key" }), {
+        status: 429,
+        headers: { "retry-after": "2" }
+      })
+    );
+    const provider = new FirefliesProvider(
+      createEnv({ FIREFLIES_READINESS_MODE: "api", FIREFLIES_API_KEY: "fireflies-api-key" }),
+      fetchMock as any
+    );
+
+    await expect(
+      provider.sync({
+        projectId: "project-1",
+        connector: { id: "connector-fireflies", providerCursorJson: null } as any,
+        credential: { apiKey: "fireflies-api-key" },
+        syncType: "backfill",
+        batchSize: 50,
+        maxBackfillDays: 30
+      } as any)
+    ).rejects.toMatchObject({
+      code: "communication_provider_rate_limited",
+      details: expect.objectContaining({
+        provider: "fireflies_ai",
+        operation: "transcripts"
+      })
+    });
+    const serializedError = await provider.sync({
+      projectId: "project-1",
+      connector: { id: "connector-fireflies", providerCursorJson: null } as any,
+      credential: { apiKey: "fireflies-api-key" },
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    } as any).catch((error) => JSON.stringify(error));
+    expect(serializedError).not.toContain("fireflies-api-key");
   });
 });

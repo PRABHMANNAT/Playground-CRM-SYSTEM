@@ -40,7 +40,7 @@ It validates more than answer text. The gate scores:
 - message false-positive resistance
 - truth-gating and invalid-ref handling
 
-Fireflies.ai coverage is part of the communication and Socrates eval surface. Meeting transcript cases validate false-positive resistance, explicit requirement-change language, explicit approval/decision language, blocker/risk/action-item classification, ambiguous discussion handling, duplicate/edited transcript behavior, timestamped segment citations, current-truth precedence over raw transcripts, provenance citation to the original meeting segment, and client-safe transcript leakage denial.
+Fireflies.ai coverage is part of the communication and Socrates eval surface. Meeting transcript cases validate false-positive resistance, explicit requirement-change language, explicit approval/decision language, blocker/risk/action-item classification, ambiguous discussion handling, invalid-ref suppression, duplicate/edited transcript behavior, timestamped segment citations, current-truth precedence over raw transcripts, provenance citation to the original meeting segment, and client-safe transcript leakage denial.
 
 ## Fixture model
 
@@ -126,6 +126,15 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 - `notes`
 
 Fireflies.ai cases use `provider: "fireflies_ai"` and include transcript-style speaker/timestamp context in message chunks. The expected behavior must treat Fireflies summaries and action items as evidence metadata only, not as accepted truth.
+
+Fireflies connector smoke is separate from evals:
+
+```powershell
+npm run smoke:connectors:fireflies:dry-run
+npm run smoke:connectors:fireflies:mock
+```
+
+These commands are diagnostic provider checks. Live Fireflies provider proof requires `npm run smoke:connectors:fireflies:http` with real infrastructure and credentials.
 
 ## Coverage targets
 

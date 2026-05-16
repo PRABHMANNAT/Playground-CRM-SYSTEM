@@ -115,7 +115,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post("/webhooks/fireflies", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("fireflies_ai", {
       headers: request.headers,
-      rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
+      rawBody: request.rawBody ?? "",
       body: request.body,
       query: request.query as Record<string, string | string[] | undefined>
     });

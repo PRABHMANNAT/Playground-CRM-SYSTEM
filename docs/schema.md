@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-15
+Generated: 2026-05-16
 
-Git commit: 80ade67
+Git commit: 98d1899
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4889,6 +4889,14 @@ Source: `src/config/env.ts`.
 | FIREFLIES_SYNC_TIMEOUT_MS | z.coerce.number().int().min(1000).max(120_000).default(30_000) | 30_000 | no | no |
 | FIREFLIES_ALLOW_RECORDING_URLS | z | - | yes | no |
 | FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS | z | - | yes | no |
+| FIREFLIES_SMOKE_BASE_URL | z.string().url().optional() | - | no | no |
+| FIREFLIES_SMOKE_MANAGER_EMAIL | z.string().email().optional() | - | no | no |
+| FIREFLIES_SMOKE_MANAGER_PASSWORD | z.string().optional() | - | no | yes |
+| FIREFLIES_SMOKE_PROJECT_ID | z.string().uuid().optional() | - | no | no |
+| FIREFLIES_SMOKE_TRANSCRIPT_ID | z.string().optional() | - | no | no |
+| FIREFLIES_SMOKE_EXPECT_LIVE_API | z | - | yes | no |
+| FIREFLIES_SMOKE_EXPECT_WEBHOOK | z | - | yes | no |
+| FIREFLIES_SMOKE_KEEP_DATA | z | - | yes | no |
 | CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file"]).default("encrypted_file") | "encrypted_file" | no | no |
 | CONNECTOR_OAUTH_STATE_SECRET | z.string().min(16).default("change_me_connector_state_secret") | "change_me_connector_state_secret" | no | yes |
 | CONNECTOR_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(500).default(100) | 100 | no | no |

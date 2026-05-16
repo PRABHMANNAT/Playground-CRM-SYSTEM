@@ -8,6 +8,9 @@ This directory contains the Day 6 backend smoke harness for proving the Orchestr
 - `npm run smoke:backend:mock` validates fixtures, route-shape coverage, SSE parsing, redaction, and report writing. It is mock-only and is not launch proof.
 - `npm run smoke:backend:http` runs the real HTTP launch loop against `SMOKE_BASE_URL`. This is the only mode that can produce backend launch-loop proof.
 - `npm run smoke:backend` defaults to HTTP mode.
+- `npm run smoke:connectors:fireflies:dry-run` checks Fireflies env/docs/route-plan diagnostics without network calls.
+- `npm run smoke:connectors:fireflies:mock` verifies Fireflies normalization, GraphQL pagination/auth, webhook signing, and report redaction with mock provider responses only.
+- `npm run smoke:connectors:fireflies:http` is the optional live Fireflies provider smoke and requires real backend infrastructure, manager smoke credentials, and Fireflies API readiness.
 
 ## What HTTP Mode Proves
 
@@ -16,6 +19,8 @@ HTTP mode is intentionally strict. It fails when required response fields are mi
 The route loop covers auth, projects/members, documents/list/detail/view/search/anchors/provenance, brain current/versions/graph, communications import/timeline/threads/messages/classification/review, proposal list/detail/accept, Socrates context/suggestions/stream/history, dashboards/refresh/team-summary, client portal routes, and authenticated client denial checks for internal routes.
 
 Dry-run and mock diagnostics list Fireflies.ai readiness/import/webhook surfaces when present, but they do not prove live Fireflies API behavior. Fireflies manual transcript import is part of the communication evidence contract; live Fireflies GraphQL sync requires `FIREFLIES_READINESS_MODE=api` or `api_and_webhook`, server-side `FIREFLIES_API_KEY`, and a real provider account.
+
+Fireflies provider smoke is separate from the baseline backend launch-loop smoke. A Fireflies HTTP report is provider proof only when it reports `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, and `canBeUsedForFirefliesLaunchProof=true`. Dry-run/mock Fireflies reports must not be cited as live provider proof.
 
 ## Required HTTP Dependencies
 
@@ -37,6 +42,12 @@ The script writes mode-specific reports:
 - `artifacts/smoke/backend-launch-loop-mock-report.md`
 - `artifacts/smoke/backend-launch-loop-http-report.json`
 - `artifacts/smoke/backend-launch-loop-http-report.md`
+- `artifacts/smoke/fireflies-connector-dry-run-report.json`
+- `artifacts/smoke/fireflies-connector-dry-run-report.md`
+- `artifacts/smoke/fireflies-connector-mock-report.json`
+- `artifacts/smoke/fireflies-connector-mock-report.md`
+- `artifacts/smoke/fireflies-connector-http-report.json`
+- `artifacts/smoke/fireflies-connector-http-report.md`
 
 Do not cite stale generic `backend-launch-loop-report.*` files as launch proof. Generated reports are ignored by Git; keep `artifacts/smoke/.gitkeep` tracked.
 

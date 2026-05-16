@@ -25,3 +25,5 @@ jobs:
       - run: npm run eval:all
       - run: npm run smoke:backend:dry-run
       - run: npm run smoke:backend:mock
+      - run: npm run smoke:connectors:fireflies:dry-run
+      - run: npm run smoke:connectors:fireflies:mock

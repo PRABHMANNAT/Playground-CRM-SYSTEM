@@ -35,6 +35,13 @@ type FirefliesTranscript = {
   organizer_email?: string | null;
   host_email?: string | null;
   participants?: string[] | null;
+  meeting_attendees?: Array<{
+    displayName?: string | null;
+    email?: string | null;
+    phoneNumber?: string | null;
+    name?: string | null;
+    location?: string | null;
+  }> | null;
   transcript_url?: string | null;
   audio_url?: string | null;
   video_url?: string | null;
@@ -64,6 +71,7 @@ const FIREFLIES_TRANSCRIPT_FIELDS = `
   organizer_email
   host_email
   participants
+  meeting_attendees { displayName email phoneNumber name location }
   transcript_url
   audio_url
   video_url
@@ -248,6 +256,9 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     if (!this.env.FIREFLIES_WEBHOOK_SECRET) {
       throw new AppError(503, "Fireflies webhook secret is not configured", "fireflies_webhook_secret_missing");
     }
+    if (!input.rawBody) {
+      throw new AppError(401, "Fireflies webhook raw body is required for signature verification", "fireflies_webhook_raw_body_missing");
+    }
     const signature = this.header(input.headers, "x-hub-signature");
     if (!signature || !verifyFirefliesSignature(input.rawBody, signature, this.env.FIREFLIES_WEBHOOK_SECRET)) {
       throw new AppError(401, "Invalid Fireflies webhook signature", "fireflies_webhook_signature_invalid");
@@ -294,6 +305,11 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
         label: email,
         email,
         externalRef: email
+      })),
+      ...(transcript.meeting_attendees ?? []).map((attendee) => ({
+        label: attendee.displayName ?? attendee.name ?? attendee.email ?? attendee.phoneNumber ?? "Fireflies attendee",
+        email: attendee.email ?? null,
+        externalRef: attendee.email ?? attendee.phoneNumber ?? attendee.name ?? null
       })),
       ...(transcript.speakers ?? [])
         .filter((speaker) => speaker.name)

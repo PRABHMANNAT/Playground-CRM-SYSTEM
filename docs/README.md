@@ -16,7 +16,7 @@ Use this order for launch onboarding:
 6. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
 7. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
 8. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
-9. [Fireflies Integration](FIREFLIES_INTEGRATION.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, and client-safe rules.
+9. [Fireflies Integration](FIREFLIES_INTEGRATION.md) and [Fireflies API Discovery](FIREFLIES_API_DISCOVERY.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, client-safe rules, and official API verification.
 
 ## Frontend Team Docs
 
@@ -28,6 +28,7 @@ Use this order for launch onboarding:
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) is the permission matrix for manager, dev, and client behavior.
 - [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md) explains how Fireflies.ai transcript evidence appears in internal communication pages and why it is excluded from client-safe views.
+- [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md) records the official Fireflies GraphQL, auth, pagination, rate-limit, and webhook contract used by the connector.
 
 Frontend rules that must not be worked around client-side:
 
@@ -63,7 +64,9 @@ Release proof rules:
 
 - `npm run smoke:backend:dry-run` is diagnostic only.
 - `npm run smoke:backend:mock` is diagnostic/mock only.
+- `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are provider diagnostics only.
 - `npm run smoke:backend:http` is the only backend launch-loop proof.
+- `npm run smoke:connectors:fireflies:http` is Fireflies live-provider proof only when real backend infrastructure and Fireflies credentials are configured.
 - HTTP smoke is launch proof only when the report has `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 
 ## Product And Feature Docs
@@ -73,6 +76,7 @@ Release proof rules:
 - [feature1.md](feature1.md) through [feature8.md](feature8.md) provide feature-level product behavior.
 - [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md) is the operational runbook for Step 5 communication connectors.
 - [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md) is the Fireflies.ai provider-specific handoff and runbook.
+- [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md) is the Fireflies.ai official API discovery record.
 - [SOCRATES_RAG_SPEC.md](SOCRATES_RAG_SPEC.md) is the Socrates/RAG contract.
 - [SPEC_UPDATE_RULES.md](SPEC_UPDATE_RULES.md) defines truth-gated spec update behavior.
 - [AI_RUNBOOK.md](AI_RUNBOOK.md) covers AI operation and troubleshooting.

@@ -12,6 +12,7 @@ Production frontend source is intentionally not included here. The previous mock
 - [Frontend Handoff](docs/FRONTEND_HANDOFF.md)
 - [Frontend Contract](docs/FRONTEND_CONTRACT.md)
 - [Fireflies Integration](docs/FIREFLIES_INTEGRATION.md)
+- [Fireflies API Discovery](docs/FIREFLIES_API_DISCOVERY.md)
 - [API Specification](docs/API_SPEC.md)
 - [API Endpoint Guide](docs/api_point.md)
 - [Schema Source of Truth](docs/schema.md)
@@ -25,6 +26,7 @@ Production frontend source is intentionally not included here. The previous mock
 - Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
+- Fireflies dry-run/mock connector smoke is diagnostic only; live provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies credentials and backend infrastructure.
 - Client portal work must use tokenized `/v1/client/:token/*` routes only.
 - Dry-run/mock smoke is diagnostic only.
 - Real launch proof requires HTTP smoke against ready API, DB, worker, storage, and AI infrastructure.

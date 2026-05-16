@@ -33,6 +33,7 @@ Smoke reports are mode-specific:
 - `artifacts/smoke/backend-launch-loop-dry-run-report.*` is diagnostic only.
 - `artifacts/smoke/backend-launch-loop-mock-report.*` is mock-only diagnostic output.
 - `artifacts/smoke/backend-launch-loop-http-report.*` is launch proof only when `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and executed HTTP requests plus created IDs/version/citation/dashboard/client-leak proof are present.
+- `artifacts/smoke/fireflies-connector-http-report.*` is Fireflies live-provider proof only when `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, and `canBeUsedForFirefliesLaunchProof=true`.
 
 ## Socrates CHR-RAG Part 2 environment
 
@@ -376,6 +377,14 @@ FIREFLIES_SYNC_MAX_BACKFILL_DAYS=30
 FIREFLIES_SYNC_TIMEOUT_MS=30000
 FIREFLIES_ALLOW_RECORDING_URLS=false
 FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false
+FIREFLIES_SMOKE_BASE_URL=
+FIREFLIES_SMOKE_MANAGER_EMAIL=
+FIREFLIES_SMOKE_MANAGER_PASSWORD=
+FIREFLIES_SMOKE_PROJECT_ID=
+FIREFLIES_SMOKE_TRANSCRIPT_ID=
+FIREFLIES_SMOKE_EXPECT_LIVE_API=false
+FIREFLIES_SMOKE_EXPECT_WEBHOOK=false
+FIREFLIES_SMOKE_KEEP_DATA=false
 
 CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file
 CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
@@ -478,6 +487,8 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `FIREFLIES_READINESS_MODE=webhook` verifies and records signed Fireflies events but does not fetch transcript details unless API mode is also enabled
   - `FIREFLIES_API_BASE_URL` defaults to `https://api.fireflies.ai/graphql`
   - canonical provider runbook: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md)
+  - official API discovery: [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md)
+  - `FIREFLIES_SMOKE_*` variables configure optional provider-specific HTTP smoke; dry-run/mock connector smoke does not require them
   - live provider proof requires real Fireflies credentials and backend infrastructure; dry-run/mock smoke only proves diagnostics and must not be cited as live Fireflies launch proof
   - `FIREFLIES_ALLOW_RECORDING_URLS=false` and `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false` should remain the production default unless an internal retention review approves storing provider links
 - OAuth callback state is one-time-use and expires quickly

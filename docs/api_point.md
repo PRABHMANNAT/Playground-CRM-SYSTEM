@@ -2732,11 +2732,13 @@ Body size limit: **1 MB** for all webhook endpoints.
 
 **Purpose:** Receive Fireflies.ai completed-transcript webhook notifications.
 
-**Auth:** Public route with Fireflies `X-Hub-Signature` HMAC-SHA256 verification using `FIREFLIES_WEBHOOK_SECRET`.
+**Auth:** Public route with Fireflies `X-Hub-Signature` HMAC-SHA256 verification using `FIREFLIES_WEBHOOK_SECRET` and the raw request body. Missing raw body is rejected.
 
 **Behavior:** Accepts completed transcript event types, dedupes provider events, enqueues targeted Fireflies connector sync only when API mode is also enabled, and never ingests raw transcript bodies inline. `FIREFLIES_READINESS_MODE=webhook` alone verifies delivery but does not fetch transcript detail.
 
 **Frontend note:** This is not a browser route and is not launch proof by itself.
+
+**Provider smoke:** `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are diagnostics. `npm run smoke:connectors:fireflies:http` is live provider proof only when the report sets `canBeUsedForFirefliesLaunchProof=true`.
 
 ---
 

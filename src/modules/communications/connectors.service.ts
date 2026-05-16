@@ -481,10 +481,6 @@ export class ConnectorsService {
       }
     });
     if (existing) {
-      await this.prisma.providerWebhookEvent.update({
-        where: { id: existing.id },
-        data: { status: "ignored_duplicate" }
-      });
       this.telemetry.increment("communication_webhook_duplicates_total", { provider });
       return { statusCode: 200, body: { ok: true, duplicate: true } };
     }

@@ -72,6 +72,7 @@ Fireflies.ai:
 - `FIREFLIES_SYNC_TIMEOUT_MS`
 - `FIREFLIES_ALLOW_RECORDING_URLS=false`
 - `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false`
+- `FIREFLIES_SMOKE_*` variables only for optional provider-specific HTTP smoke
 
 ## Provider readiness model
 
@@ -163,6 +164,7 @@ Manual import is the pilot fallback and should be exercised before live provider
 Fireflies.ai completed transcripts are communication evidence, not Product Brain truth. Use this path for meeting transcript handoff before enabling live provider sync.
 
 Canonical provider handoff: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md).
+Official API discovery: [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md).
 
 - Import with `POST /v1/projects/:projectId/communications/import` and `provider="fireflies_ai"`.
 - The transcript becomes one communication thread and one full transcript message.
@@ -179,8 +181,15 @@ Live Fireflies integration is configured from server-side env only. Managers do 
 - API sync uses Fireflies GraphQL at `FIREFLIES_API_BASE_URL`, bearer API-key auth, transcript list/detail queries, `fromDate`/`toDate`, `limit`, and `skip`; backfills page through `skip` until Fireflies returns fewer than the requested page size.
 - Cursor state stores the last seen transcript date and same-date transcript ids. Cursor advances only after transcript persistence succeeds.
 - Fireflies provider docs do not expose a delete/update event feed used by this implementation, so delete/update detection is limited to the configured backfill window.
-- Webhook delivery verifies `X-Hub-Signature` with `FIREFLIES_WEBHOOK_SECRET`, dedupes provider events, and enqueues targeted sync only when API mode is also enabled. `FIREFLIES_READINESS_MODE=webhook` records verified event delivery but does not fetch transcripts because Fireflies webhook payloads are not treated as source evidence inline.
+- Webhook delivery verifies `X-Hub-Signature` over the raw request body with `FIREFLIES_WEBHOOK_SECRET`, dedupes provider events without mutating the original processed event row, and enqueues targeted sync only when API mode is also enabled. `FIREFLIES_READINESS_MODE=webhook` records verified event delivery but does not fetch transcripts because Fireflies webhook payloads are not treated as source evidence inline.
 - Webhook handling never persists raw transcript bodies inline.
+
+## Fireflies.ai provider smoke
+
+- `npm run smoke:connectors:fireflies:dry-run` checks Fireflies env/docs/route-plan diagnostics without network calls.
+- `npm run smoke:connectors:fireflies:mock` verifies Fireflies transcript normalization, GraphQL pagination/auth shape, HMAC webhook verification, unsupported event handling, and report redaction with mock provider responses.
+- `npm run smoke:connectors:fireflies:http` is optional live provider proof and requires `FIREFLIES_SMOKE_BASE_URL`, manager smoke credentials, `FIREFLIES_SMOKE_PROJECT_ID`, backend infrastructure, and Fireflies API readiness.
+- Only a passing HTTP Fireflies report with `firefliesLiveProviderProven=true` and `canBeUsedForFirefliesLaunchProof=true` can be cited as live Fireflies provider proof.
 
 ## Rate-limit handling
 

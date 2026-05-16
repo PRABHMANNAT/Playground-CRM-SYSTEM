@@ -218,6 +218,22 @@ export const MESSAGE_FIXTURES: Record<string, FixtureMessageDefinition> = {
     bodyText: "[00:16:04] Sarah Client: Action needed: please follow up with the reporting rollout timeline.",
     provider: "fireflies_ai"
   },
+  mi_fireflies_approval_reporting: {
+    projectFixture: "project_alpha",
+    threadSubject: "Client Kickoff",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-05-12T10:18:04.000Z",
+    bodyText: "[00:18:04] Sarah Client: Approved: go ahead with weekly reporting for managers for launch.",
+    provider: "fireflies_ai"
+  },
+  mi_fireflies_invalid_refs_noise: {
+    projectFixture: "project_beta",
+    threadSubject: "Unrelated Fireflies Meeting",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-05-12T10:20:04.000Z",
+    bodyText: "[00:20:04] Sarah Client: Need a redesign of the holiday microsite, not this notification system.",
+    provider: "fireflies_ai"
+  },
   mi_req_remove_direct_assignment: {
     projectFixture: "project_alpha",
     threadSubject: "Assignment change",
