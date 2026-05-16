@@ -104,6 +104,21 @@ Use tokenized share links and filtered read models.
 
 ---
 
+## 3.1.1 Security headers and rate limits
+
+The API process registers Fastify security headers with `@fastify/helmet` and generic request limits with `@fastify/rate-limit`. Production env validation requires `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`.
+
+The global limiter covers all routes. Stricter profiles protect public or abuse-prone surfaces:
+- `POST /v1/auth/signup`, `POST /v1/auth/login`, and `POST /v1/auth/refresh`
+- tokenized `/v1/client/:token/*`
+- `/v1/webhooks/*`
+- `POST /v1/projects/:projectId/documents/upload`
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream`
+
+Rate-limit failures return HTTP `429` with the standard error envelope and `error.code="rate_limited"`. Frontend clients should treat this as retryable after the response `retry-after` header/window.
+
+---
+
 ## 3.2 Standard response shape
 
 Not every route must wrap responses in an envelope, but the recommended pattern is:

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-16
 
-Git commit: e05ca66
+Git commit: 7675e5f
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4822,6 +4822,20 @@ Source: `src/config/env.ts`.
 | LOG_LEVEL | z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info") | "info" | no | no |
 | APP_BASE_URL | z.string().url() | - | yes | no |
 | CORS_ALLOWED_ORIGINS | z.string().default("http://localhost:3001") | "http://localhost:3001" | no | no |
+| SECURITY_HEADERS_ENABLED | booleanString("true") | - | yes | no |
+| RATE_LIMIT_ENABLED | booleanString("true") | - | yes | no |
+| RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(100000).default(1000) | 1000 | no | no |
+| RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| AUTH_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(10000).default(20) | 20 | no | no |
+| AUTH_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| CLIENT_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(100000).default(120) | 120 | no | no |
+| CLIENT_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| WEBHOOK_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(100000).default(300) | 300 | no | no |
+| WEBHOOK_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| UPLOAD_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(10000).default(20) | 20 | no | no |
+| UPLOAD_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| SOCRATES_STREAM_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(10000).default(60) | 60 | no | no |
+| SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
 | DATABASE_URL | z.string().min(1) | - | yes | yes |
 | DIRECT_URL | z.string().optional() | - | no | yes |
 | REDIS_URL | z.string().default("redis://localhost:6379") | "redis://localhost:6379" | no | yes |

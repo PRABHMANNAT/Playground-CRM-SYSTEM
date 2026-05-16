@@ -10,6 +10,7 @@
 
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard } from "../../app/auth.js";
+import { rateLimitRouteOptions } from "../../app/security.js";
 import {
   createSessionBodySchema,
   patchContextBodySchema,
@@ -69,6 +70,7 @@ export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
   // Sends SSE events: message_created | delta | done | error
   app.post(
     "/projects/:projectId/socrates/sessions/:sessionId/messages/stream",
+    rateLimitRouteOptions(app.appContext.env, "socratesStream"),
     authGuard(async (request, reply) => {
       const { projectId, sessionId } = sessionParamsSchema.parse(request.params);
       const { content } = streamMessageBodySchema.parse(request.body);

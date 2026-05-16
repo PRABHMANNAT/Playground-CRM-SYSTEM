@@ -1,12 +1,15 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
+import rateLimit from "@fastify/rate-limit";
 import sensible from "@fastify/sensible";
 import { timingSafeEqual } from "node:crypto";
 import type { AppContext } from "../types/index.js";
 import { toAppError } from "./errors.js";
 import { requestContextPlugin } from "./context.js";
+import { rateLimitErrorResponse, rateLimitKeyGenerator } from "./security.js";
 import { registerAuthRoutes } from "../modules/auth/routes.js";
 import { registerProjectRoutes } from "../modules/projects/routes.js";
 import { registerDocumentRoutes } from "../modules/documents/routes.js";
@@ -51,7 +54,17 @@ export async function buildApp(context: AppContext) {
   await app.register(cors, {
     origin: context.env.CORS_ALLOWED_ORIGINS.split(",").map((value) => value.trim())
   });
+  if (context.env.SECURITY_HEADERS_ENABLED) {
+    await app.register(helmet);
+  }
   await app.register(sensible);
+  await app.register(rateLimit, {
+    global: context.env.RATE_LIMIT_ENABLED,
+    max: context.env.RATE_LIMIT_MAX,
+    timeWindow: context.env.RATE_LIMIT_WINDOW_MS,
+    keyGenerator: rateLimitKeyGenerator,
+    errorResponseBuilder: rateLimitErrorResponse
+  });
   await app.register(multipart, {
     limits: {
       fileSize: context.env.MAX_FILE_SIZE_BYTES

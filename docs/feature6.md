@@ -59,6 +59,7 @@ Feature 6 is built as a backend-first, server-enforced projection system. The fr
 - Client-safe project summary (dashboard-lite)
 - Bootstrap route for frontend initialization
 - Audit events for share lifecycle and access
+- Application-level rate limiting for tokenized `/v1/client/:token/*` routes via `CLIENT_RATE_LIMIT_*`
 - Full test suite (33 tests)
 - Updated docs
 
@@ -66,7 +67,6 @@ Feature 6 is built as a backend-first, server-enforced projection system. The fr
 - Client-safe Socrates (schema and service hooks are in place; routes can be added when retrieval filtering is confirmed safe end-to-end)
 - Frontend UI for the client portal (repo is backend-only; see `FRONTEND_CONTRACT.md`)
 - Real-time share invalidation push (clients see 410 on next request)
-- Rate limiting (no existing rate-limit infra in repo; noted as production hardening item)
 
 ---
 
@@ -554,7 +554,7 @@ All 167 pre-existing tests continue to pass. Total: **200 tests**.
 - Revoke shares when a client engagement ends
 - Rotate tokens if a share URL is accidentally leaked
 - Raw token appears only in `POST /client-shares` and `POST /rotate-token` responses; log scrubbing for those endpoints is the caller's responsibility
-- Future: add per-IP rate limiting to `/v1/client/:token/*` routes
+- Tokenized `/v1/client/:token/*` routes are covered by the generic Fastify limiter and the stricter `CLIENT_RATE_LIMIT_*` profile; public deployments should still keep shared gateway/WAF limits in front of multi-instance API nodes.
 
 ---
 
@@ -589,7 +589,6 @@ tests/
 | Item | Status |
 |------|--------|
 | Client-safe Socrates routes | Deferred — retrieval filter needs end-to-end verification |
-| Rate limiting on public routes | Deferred — no rate-limit infra in repo |
 | Frontend UI pages | Deferred — repo is backend-only; see FRONTEND_CONTRACT.md |
 | `showCommunicationEvidence=true` rendering | Stub in config; not implemented (defaults to hidden) |
 | `showAcceptedDecisionSummaries=true` | Config field exists; summary projection returns empty for decisions |

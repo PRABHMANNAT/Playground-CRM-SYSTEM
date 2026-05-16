@@ -300,8 +300,31 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 
 ## 5.9 Rate limiting and security
 - `MAX_FILE_SIZE_BYTES`
+- `SECURITY_HEADERS_ENABLED`
+- `RATE_LIMIT_ENABLED`
+- `RATE_LIMIT_MAX`
+- `RATE_LIMIT_WINDOW_MS`
+- `AUTH_RATE_LIMIT_MAX`
+- `AUTH_RATE_LIMIT_WINDOW_MS`
+- `CLIENT_RATE_LIMIT_MAX`
+- `CLIENT_RATE_LIMIT_WINDOW_MS`
+- `WEBHOOK_RATE_LIMIT_MAX`
+- `WEBHOOK_RATE_LIMIT_WINDOW_MS`
+- `UPLOAD_RATE_LIMIT_MAX`
+- `UPLOAD_RATE_LIMIT_WINDOW_MS`
+- `SOCRATES_STREAM_RATE_LIMIT_MAX`
+- `SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS`
 
-The current backend enforces upload size through Fastify multipart using `MAX_FILE_SIZE_BYTES`. Socrates and AI budget/rate controls are configured through the Socrates-specific envs above. There is no generic `RATE_LIMIT_ENABLED` / Redis-prefix switch or URL-fetch byte/redirect env in the current runtime.
+The backend now registers Fastify security headers through `@fastify/helmet` when `SECURITY_HEADERS_ENABLED=true` and generic request limiting through `@fastify/rate-limit` when `RATE_LIMIT_ENABLED=true`. `NODE_ENV=production` fails fast if either control is disabled.
+
+`RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` define the global baseline. Stricter public-route profiles are applied to:
+- `POST /v1/auth/signup`, `POST /v1/auth/login`, and `POST /v1/auth/refresh` via `AUTH_RATE_LIMIT_*`
+- tokenized `/v1/client/:token/*` routes via `CLIENT_RATE_LIMIT_*`
+- `/v1/webhooks/*` routes via `WEBHOOK_RATE_LIMIT_*`
+- `POST /v1/projects/:projectId/documents/upload` via `UPLOAD_RATE_LIMIT_*`
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream` via `SOCRATES_STREAM_RATE_LIMIT_*`
+
+This is application-level protection. Public multi-instance deployments should still keep gateway/WAF controls in front of the API so abuse limits are shared across instances, but the app no longer depends on a future gateway to have a generic limiter.
 
 ## 5.10 Observability
 - `METRICS_TOKEN` required in production

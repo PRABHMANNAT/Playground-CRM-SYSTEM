@@ -88,6 +88,19 @@ On error:
 }
 ```
 
+### Security headers and rate limits
+
+The backend sends generic HTTP hardening headers via `@fastify/helmet` and applies `@fastify/rate-limit` globally. Production requires both `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`.
+
+Higher-risk public routes use stricter profiles:
+- auth signup/login/refresh: `AUTH_RATE_LIMIT_*`
+- tokenized client portal: `CLIENT_RATE_LIMIT_*`
+- provider webhooks: `WEBHOOK_RATE_LIMIT_*`
+- document upload: `UPLOAD_RATE_LIMIT_*`
+- Socrates SSE stream: `SOCRATES_STREAM_RATE_LIMIT_*`
+
+When a limit is exceeded, the API returns HTTP `429` with `error.code="rate_limited"`. Frontend clients should surface a retry message and honor the `retry-after` header/window instead of retrying immediately.
+
 ### ID convention
 
 All entity IDs are **UUID v4** strings.

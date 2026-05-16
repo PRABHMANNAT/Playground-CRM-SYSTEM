@@ -27,6 +27,12 @@ Frontend integration should use the Day 6 HTTP smoke report as a backend readine
 - Client-safe assertions confirm server-side filtering of internal communication messages, connector metadata, provider refs, raw proposal internals, and ops internals.
 - Treat `smoke:backend:dry-run`, `smoke:backend:mock`, stale generic `backend-launch-loop-report.*` files, and degraded HTTP runs as diagnostics, not integration readiness.
 - The frontend must not compensate for internal communication/proposal/provider fields; the HTTP smoke fails if those fields appear in client-safe responses.
+
+## Security Headers And Rate Limits
+
+The backend applies generic security headers through `@fastify/helmet` and returns HTTP `429` with `error.code="rate_limited"` when `@fastify/rate-limit` blocks a request. Frontend clients should show a retry/backoff message and honor the `retry-after` header/window.
+
+Stricter server profiles protect auth signup/login/refresh, tokenized `/v1/client/:token/*` routes, provider webhooks, document upload, and Socrates SSE streaming. Do not build client-side retry loops that immediately replay failed auth, client portal, upload, or streaming requests.
 ## 1. Purpose
 
 This file is the **page-wise frontend integration contract** for the current Orchestra backend.

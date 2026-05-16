@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { AppError } from "../../app/errors.js";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { withRateLimit } from "../../app/security.js";
 import {
   connectorListQuerySchema,
   connectorParamsSchema,
@@ -22,6 +23,8 @@ import {
 } from "./schemas.js";
 
 export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
+  const webhookRateLimit = (options = {}) => withRateLimit(options, app.appContext.env, "webhook");
+
   app.get("/oauth/slack/callback", async (request) => {
     const query = oauthCallbackQuerySchema.parse(request.query);
     const data = await request.appContext.services.communicationsService.connectors.handleOAuthCallback("slack", query);
@@ -44,7 +47,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return { data, meta: null, error: null };
   });
 
-  app.post("/webhooks/slack", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post("/webhooks/slack", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("slack", {
       headers: request.headers,
       rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
@@ -57,7 +60,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
-  app.post("/webhooks/outlook", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post("/webhooks/outlook", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     webhookChallengeQuerySchema.parse(request.query);
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("outlook", {
       headers: request.headers,
@@ -71,7 +74,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
-  app.post("/webhooks/teams", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post("/webhooks/teams", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     webhookChallengeQuerySchema.parse(request.query);
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("microsoft_teams", {
       headers: request.headers,
@@ -85,7 +88,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
-  app.get("/webhooks/whatsapp-business", async (request, reply) => {
+  app.get("/webhooks/whatsapp-business", webhookRateLimit(), async (request, reply) => {
     webhookChallengeQuerySchema.parse(request.query);
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("whatsapp_business", {
       headers: request.headers,
@@ -99,7 +102,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
-  app.post("/webhooks/whatsapp-business", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post("/webhooks/whatsapp-business", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("whatsapp_business", {
       headers: request.headers,
       rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
@@ -112,7 +115,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
-  app.post("/webhooks/fireflies", { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post("/webhooks/fireflies", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("fireflies_ai", {
       headers: request.headers,
       rawBody: request.rawBody ?? "",

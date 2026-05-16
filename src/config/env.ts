@@ -38,6 +38,10 @@ function optionalBlankString(schema: z.ZodString) {
   return z.preprocess(blankToUndefined, schema.optional());
 }
 
+function booleanString(defaultValue: "true" | "false") {
+  return z.enum(["true", "false"]).default(defaultValue).transform((value) => value === "true");
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -45,6 +49,20 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   APP_BASE_URL: z.string().url(),
   CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3001"),
+  SECURITY_HEADERS_ENABLED: booleanString("true"),
+  RATE_LIMIT_ENABLED: booleanString("true"),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(1000),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(20),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  CLIENT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(120),
+  CLIENT_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  WEBHOOK_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(300),
+  WEBHOOK_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(20),
+  UPLOAD_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  SOCRATES_STREAM_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(60),
+  SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().optional(),
   REDIS_URL: z.string().default("redis://localhost:6379"),
@@ -283,6 +301,22 @@ const envSchema = z.object({
   }
 
   if (value.NODE_ENV === "production") {
+    if (!value.SECURITY_HEADERS_ENABLED) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SECURITY_HEADERS_ENABLED"],
+        message: "Production requires SECURITY_HEADERS_ENABLED=true"
+      });
+    }
+
+    if (!value.RATE_LIMIT_ENABLED) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["RATE_LIMIT_ENABLED"],
+        message: "Production requires RATE_LIMIT_ENABLED=true"
+      });
+    }
+
     if (value.STORAGE_DRIVER === "local") {
       context.addIssue({
         code: z.ZodIssueCode.custom,

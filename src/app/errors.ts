@@ -23,9 +23,9 @@ export function toAppError(error: unknown) {
   }
 
   if (error instanceof Error) {
-    const maybeHttpError = error as Error & { statusCode?: number; code?: string };
+    const maybeHttpError = error as Error & { statusCode?: number; code?: string; details?: unknown };
     if (typeof maybeHttpError.statusCode === "number" && maybeHttpError.statusCode >= 400 && maybeHttpError.statusCode < 600) {
-      return new AppError(maybeHttpError.statusCode, maybeHttpError.message, maybeHttpError.code ?? "http_error");
+      return new AppError(maybeHttpError.statusCode, maybeHttpError.message, maybeHttpError.code ?? "http_error", maybeHttpError.details);
     }
   }
 

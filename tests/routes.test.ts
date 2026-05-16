@@ -530,6 +530,20 @@ function createContext() {
       LOG_LEVEL: "silent",
       APP_BASE_URL: "http://localhost:3000",
       CORS_ALLOWED_ORIGINS: "http://localhost:3001",
+      SECURITY_HEADERS_ENABLED: true,
+      RATE_LIMIT_ENABLED: true,
+      RATE_LIMIT_MAX: 1000,
+      RATE_LIMIT_WINDOW_MS: 60000,
+      AUTH_RATE_LIMIT_MAX: 20,
+      AUTH_RATE_LIMIT_WINDOW_MS: 60000,
+      CLIENT_RATE_LIMIT_MAX: 120,
+      CLIENT_RATE_LIMIT_WINDOW_MS: 60000,
+      WEBHOOK_RATE_LIMIT_MAX: 300,
+      WEBHOOK_RATE_LIMIT_WINDOW_MS: 60000,
+      UPLOAD_RATE_LIMIT_MAX: 20,
+      UPLOAD_RATE_LIMIT_WINDOW_MS: 60000,
+      SOCRATES_STREAM_RATE_LIMIT_MAX: 60,
+      SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS: 60000,
       DATABASE_URL: "postgresql://test",
       DIRECT_URL: "postgresql://test",
       REDIS_URL: "redis://localhost:6379",
@@ -655,6 +669,16 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(200);
     expect(context.services.authService.signup).toHaveBeenCalled();
+  });
+
+  it("sets generic security headers on public responses", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/health"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
   });
 
   it("rejects stale access tokens when the signed user is no longer active", async () => {
@@ -1851,5 +1875,63 @@ describe("route contracts", () => {
     });
 
     expect(devIgnoreResponse.statusCode).toBe(403);
+  });
+});
+
+describe("public route security middleware", () => {
+  it("rate-limits auth attempts before repeated service dispatch", async () => {
+    const context = createContext();
+    context.env.AUTH_RATE_LIMIT_MAX = 1;
+    context.env.AUTH_RATE_LIMIT_WINDOW_MS = 60000;
+    const app = await buildApp(context);
+
+    try {
+      const payload = {
+        email: "manager@example.com",
+        password: "Password123!"
+      };
+      const first = await app.inject({
+        method: "POST",
+        url: "/v1/auth/login",
+        payload
+      });
+      const second = await app.inject({
+        method: "POST",
+        url: "/v1/auth/login",
+        payload
+      });
+
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(429);
+      expect(second.json().error.code).toBe("rate_limited");
+      expect(context.services.authService.login).toHaveBeenCalledTimes(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rate-limits public client token routes before token lookup", async () => {
+    const context = createContext();
+    context.env.CLIENT_RATE_LIMIT_MAX = 1;
+    context.env.CLIENT_RATE_LIMIT_WINDOW_MS = 60000;
+    const app = await buildApp(context);
+
+    try {
+      const first = await app.inject({
+        method: "GET",
+        url: "/v1/client/raw-client-token/bootstrap"
+      });
+      const second = await app.inject({
+        method: "GET",
+        url: "/v1/client/raw-client-token/bootstrap"
+      });
+
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(429);
+      expect(second.json().error.code).toBe("rate_limited");
+      expect(context.services.clientViewService.getBootstrap).toHaveBeenCalledTimes(1);
+    } finally {
+      await app.close();
+    }
   });
 });

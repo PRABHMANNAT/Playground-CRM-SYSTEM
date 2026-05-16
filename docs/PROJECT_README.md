@@ -112,6 +112,8 @@ npx prisma validate
 
 `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are also diagnostics only. Real Fireflies live-provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies API credentials and provider-ready backend infrastructure.
 
+Public-launch env must keep `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`. The API process applies generic Fastify security headers and rate limits, with stricter profiles for auth, tokenized client portal, webhooks, document upload, and Socrates SSE streaming. Multi-instance public deployments should also keep shared gateway/WAF controls in front of the API.
+
 ## Launch Ownership
 
 - Frontend owner: use [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).

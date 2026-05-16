@@ -13,21 +13,22 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 7. Worker can connect to the database.
 8. Redis/BullMQ connectivity works when `QUEUE_MODE=bullmq`.
 9. Object storage access works for document uploads.
-10. Document chunk vector indexes exist.
-11. Communication message chunk vector indexes exist.
-12. Document lexical indexes exist.
-13. Communication lexical indexes exist.
-14. Communication connector/sync indexes exist.
-15. `CommunicationProvider` enum includes `fireflies_ai`.
-16. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
-17. Dashboard snapshot indexes exist.
-18. Project Ops Feature 7 indexes exist.
-19. Feature 8 calendar/cost/recurrence indexes exist.
-20. `job_runs` indexes exist.
-21. `audit_events` indexes exist.
-22. Client portal token/share indexes exist.
-23. Backup/restore smoke is complete.
-24. A fresh DB can run `npm run smoke:backend:http` successfully.
+10. Public-launch env keeps `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`; gateway/WAF shared limits are configured for multi-instance deployments.
+11. Document chunk vector indexes exist.
+12. Communication message chunk vector indexes exist.
+13. Document lexical indexes exist.
+14. Communication lexical indexes exist.
+15. Communication connector/sync indexes exist.
+16. `CommunicationProvider` enum includes `fireflies_ai`.
+17. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
+18. Dashboard snapshot indexes exist.
+19. Project Ops Feature 7 indexes exist.
+20. Feature 8 calendar/cost/recurrence indexes exist.
+21. `job_runs` indexes exist.
+22. `audit_events` indexes exist.
+23. Client portal token/share indexes exist.
+24. Backup/restore smoke is complete.
+25. A fresh DB can run `npm run smoke:backend:http` successfully.
 
 Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 

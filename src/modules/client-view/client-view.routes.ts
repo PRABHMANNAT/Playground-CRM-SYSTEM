@@ -24,6 +24,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { toAppError } from "../../app/errors.js";
+import { rateLimitRouteOptions } from "../../app/security.js";
 import {
   clientAnchorParamsSchema,
   clientDocumentParamsSchema,
@@ -37,6 +38,7 @@ import {
 
 export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   const { clientSharesService, clientViewService } = app.appContext.services;
+  const clientPortalRateLimit = rateLimitRouteOptions(app.appContext.env, "clientPortal");
 
   // ─── Manager: list shares ──────────────────────────────────────────────────
   app.get(
@@ -124,7 +126,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // ─── Public: bootstrap ─────────────────────────────────────────────────────
-  app.get("/client/:token/bootstrap", async (request, reply) => {
+  app.get("/client/:token/bootstrap", clientPortalRateLimit, async (request, reply) => {
     const { token } = clientTokenParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getBootstrap(token);
@@ -139,7 +141,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: project summary ───────────────────────────────────────────────
-  app.get("/client/:token/project-summary", async (request, reply) => {
+  app.get("/client/:token/project-summary", clientPortalRateLimit, async (request, reply) => {
     const { token } = clientTokenParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getProjectSummary(token);
@@ -154,7 +156,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: brain ─────────────────────────────────────────────────────────
-  app.get("/client/:token/brain", async (request, reply) => {
+  app.get("/client/:token/brain", clientPortalRateLimit, async (request, reply) => {
     const { token } = clientTokenParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getBrain(token);
@@ -169,7 +171,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: brain graph ───────────────────────────────────────────────────
-  app.get("/client/:token/brain/graph", async (request, reply) => {
+  app.get("/client/:token/brain/graph", clientPortalRateLimit, async (request, reply) => {
     const { token } = clientTokenParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getGraph(token);
@@ -184,7 +186,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: list shared documents ────────────────────────────────────────
-  app.get("/client/:token/documents", async (request, reply) => {
+  app.get("/client/:token/documents", clientPortalRateLimit, async (request, reply) => {
     const { token } = clientTokenParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.listDocuments(token);
@@ -199,7 +201,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: document viewer ───────────────────────────────────────────────
-  app.get("/client/:token/documents/:documentId/view", async (request, reply) => {
+  app.get("/client/:token/documents/:documentId/view", clientPortalRateLimit, async (request, reply) => {
     const { token, documentId } = clientDocumentParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getDocumentView(token, documentId);
@@ -214,7 +216,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: document anchor ───────────────────────────────────────────────
-  app.get("/client/:token/documents/:documentId/anchors/:anchorId", async (request, reply) => {
+  app.get("/client/:token/documents/:documentId/anchors/:anchorId", clientPortalRateLimit, async (request, reply) => {
     const { token, documentId, anchorId } = clientAnchorParamsSchema.parse(request.params);
     try {
       const data = await clientViewService.getAnchor(token, documentId, anchorId);
@@ -229,7 +231,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Public: document search ───────────────────────────────────────────────
-  app.get("/client/:token/documents/:documentId/search", async (request, reply) => {
+  app.get("/client/:token/documents/:documentId/search", clientPortalRateLimit, async (request, reply) => {
     const { token, documentId } = clientDocumentParamsSchema.parse(request.params);
     const { q, limit } = clientDocumentSearchQuerySchema.parse(request.query);
     try {
@@ -247,6 +249,7 @@ export const registerClientViewRoutes: FastifyPluginAsync = async (app) => {
   // ─── Public: anchor provenance ─────────────────────────────────────────────
   app.get(
     "/client/:token/documents/:documentId/anchors/:anchorId/provenance",
+    clientPortalRateLimit,
     async (request, reply) => {
       const { token, documentId, anchorId } = clientAnchorParamsSchema.parse(request.params);
       try {

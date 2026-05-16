@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { authGuard } from "../../app/auth.js";
+import { rateLimitRouteOptions } from "../../app/security.js";
 
 const signupSchema = z.object({
   orgName: z.string().min(2),
@@ -19,7 +20,9 @@ const refreshSchema = z.object({
 });
 
 export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
-  app.post("/signup", async (request) => {
+  const authRateLimit = rateLimitRouteOptions(app.appContext.env, "auth");
+
+  app.post("/signup", authRateLimit, async (request) => {
     const body = signupSchema.parse(request.body);
     const result = await request.appContext.services.authService.signup(body);
     return {
@@ -40,7 +43,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post("/login", async (request) => {
+  app.post("/login", authRateLimit, async (request) => {
     const body = loginSchema.parse(request.body);
     const result = await request.appContext.services.authService.login(body);
     return {
@@ -61,7 +64,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post("/refresh", async (request) => {
+  app.post("/refresh", authRateLimit, async (request) => {
     const body = refreshSchema.parse(request.body);
     const result = await request.appContext.services.authService.refresh(body.refreshToken);
     return { data: result, meta: null, error: null };

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { rateLimitRouteOptions } from "../../app/security.js";
 import {
   anchorParamsSchema,
   anchorQuerySchema,
@@ -14,6 +15,7 @@ import {
 export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/documents/upload",
+    rateLimitRouteOptions(app.appContext.env, "upload"),
     authGuard(async (request) => {
       requireManager(request);
       const projectId = documentParamsSchema.shape.projectId.parse((request.params as { projectId: string }).projectId);

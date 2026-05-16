@@ -91,8 +91,18 @@ describe("production environment safety", () => {
       NODE_ENV: "production",
       QUEUE_MODE: "bullmq",
       STORAGE_DRIVER: "s3",
-      CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file"
+      CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+      SECURITY_HEADERS_ENABLED: true,
+      RATE_LIMIT_ENABLED: true
     });
+  });
+
+  it("requires security headers and generic rate limiting in production", () => {
+    applyBaseProductionEnv({ SECURITY_HEADERS_ENABLED: "false" });
+    expectEnvIssue("SECURITY_HEADERS_ENABLED");
+
+    applyBaseProductionEnv({ RATE_LIMIT_ENABLED: "false" });
+    expectEnvIssue("RATE_LIMIT_ENABLED");
   });
 
   it("requires Fireflies secrets only when live API or webhook modes are enabled", () => {
