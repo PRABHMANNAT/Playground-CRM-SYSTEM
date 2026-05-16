@@ -115,23 +115,44 @@ export class AuthService {
     const tokenHash = hashToken(refreshToken);
     const record = await this.prisma.refreshToken.findFirst({
       where: {
-        tokenHash,
-        revokedAt: null
+        tokenHash
       }
     });
 
-    if (!record || record.expiresAt < new Date()) {
+    if (!record || record.revokedAt || record.expiresAt < new Date()) {
       throw new AppError(401, "Refresh token expired", "refresh_expired");
     }
+    if (record.userId !== payload.userId || record.orgId !== payload.orgId) {
+      throw new AppError(401, "Invalid refresh token", "refresh_invalid");
+    }
 
-    await this.prisma.refreshToken.update({
-      where: { id: record.id },
+    const rotated = await this.prisma.refreshToken.updateMany({
+      where: { id: record.id, revokedAt: null },
       data: {
         revokedAt: new Date()
       }
     });
+    if (rotated.count !== 1) {
+      throw new AppError(401, "Invalid refresh token", "refresh_reused");
+    }
 
-    return this.issueTokens(payload);
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: record.userId,
+        orgId: record.orgId,
+        isActive: true
+      }
+    });
+    if (!user) {
+      throw new AppError(401, "Refresh token user is inactive", "refresh_user_inactive");
+    }
+
+    return this.issueTokens({
+      userId: user.id,
+      orgId: user.orgId,
+      workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
+      globalRole: user.globalRole
+    });
   }
 
   async logout(refreshToken: string) {

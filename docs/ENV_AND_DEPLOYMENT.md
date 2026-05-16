@@ -299,17 +299,14 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 - provider webhook verification tokens if relevant
 
 ## 5.9 Rate limiting and security
-- `RATE_LIMIT_ENABLED`
-- `RATE_LIMIT_REDIS_PREFIX`
 - `MAX_FILE_SIZE_BYTES`
-- `URL_FETCH_MAX_BYTES`
-- `URL_FETCH_MAX_REDIRECTS`
+
+The current backend enforces upload size through Fastify multipart using `MAX_FILE_SIZE_BYTES`. Socrates and AI budget/rate controls are configured through the Socrates-specific envs above. There is no generic `RATE_LIMIT_ENABLED` / Redis-prefix switch or URL-fetch byte/redirect env in the current runtime.
 
 ## 5.10 Observability
-- `SENTRY_DSN`
-- `OTEL_EXPORTER_OTLP_ENDPOINT` optional
-- `METRICS_ENABLED`
 - `METRICS_TOKEN` optional
+
+The current repo exposes `/metrics` from the API process. If `METRICS_TOKEN` is set, callers must send a matching `x-metrics-token` header. Sentry/OTLP exporter envs are not wired in this backend revision.
 
 ---
 
@@ -336,6 +333,7 @@ JOB_DEFAULT_BACKOFF_MS=1000
 STORAGE_DRIVER=local
 STORAGE_LOCAL_ROOT=./storage
 SIGNED_URL_TTL_SECONDS=3600
+MAX_FILE_SIZE_BYTES=104857600
 
 JWT_ACCESS_SECRET=dev_access_secret
 JWT_REFRESH_SECRET=dev_refresh_secret
@@ -403,10 +401,6 @@ RETRIEVAL_DOC_WEIGHT=1.0
 RETRIEVAL_COMM_WEIGHT=0.8
 RETRIEVAL_ACCEPTED_TRUTH_BOOST=1.2
 METRICS_TOKEN=
-
-MAX_FILE_SIZE_BYTES=104857600
-URL_FETCH_MAX_BYTES=5242880
-URL_FETCH_MAX_REDIRECTS=5
 ```
 
 ---
@@ -487,7 +481,7 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `FIREFLIES_READINESS_MODE=webhook` verifies and records signed Fireflies events but does not fetch transcript details unless API mode is also enabled
   - Fireflies API-dependent webhook sync must use a connector-scoped webhook URL such as `/v1/webhooks/fireflies?connectorId=<communicationConnectorId>`; unscoped signed events are ignored safely rather than imported into the wrong project
   - `FIREFLIES_API_BASE_URL` defaults to `https://api.fireflies.ai/graphql`
-  - Fireflies pull cursor advancement is conservative: capped/full provider pages leave `cursorAfter` empty and report `hasMore=true` so later syncs can retry without skipping transcript evidence
+  - Fireflies pull cursor advancement is conservative: capped/full provider pages persist a `firefliesContinuation` cursor with the same date window plus next `skip` offset and report `hasMore=true` so later syncs continue without skipping transcript evidence
   - canonical provider runbook: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md)
   - official API discovery: [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md)
   - `FIREFLIES_SMOKE_*` variables configure optional provider-specific HTTP smoke; dry-run/mock connector smoke does not require them

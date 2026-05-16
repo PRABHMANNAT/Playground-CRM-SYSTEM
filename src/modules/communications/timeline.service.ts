@@ -76,6 +76,7 @@ export class TimelineService {
       include: {
         connector: true,
         messages: {
+          where: { isDeletedByProvider: false },
           orderBy: { sentAt: "asc" },
           include: {
             attachments: true
@@ -166,7 +167,7 @@ export class TimelineService {
   async getMessage(projectId: string, messageId: string, actorUserId: string) {
     const member = await ensureCommunicationReadAccess(this.projectService, projectId, actorUserId);
     const message = await this.prisma.communicationMessage.findFirstOrThrow({
-      where: { id: messageId, projectId },
+      where: { id: messageId, projectId, isDeletedByProvider: false },
       include: {
         connector: true,
         thread: true,
@@ -319,6 +320,7 @@ export class TimelineService {
                 {
                   messages: {
                     some: {
+                      isDeletedByProvider: false,
                       bodyText: { contains: query.search, mode: "insensitive" }
                     }
                   }
@@ -340,6 +342,7 @@ export class TimelineService {
       include: {
         connector: true,
         messages: {
+          where: { isDeletedByProvider: false },
           orderBy: { sentAt: "desc" },
           take: 1
         }

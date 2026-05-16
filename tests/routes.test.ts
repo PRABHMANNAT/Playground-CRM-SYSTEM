@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import pino from "pino";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { buildApp } from "../src/app/build-app.js";
+import { buildApp, redactSensitiveUrlForLogging } from "../src/app/build-app.js";
 import { AppError } from "../src/app/errors.js";
 import type { AppContext } from "../src/types/index.js";
 
@@ -536,6 +536,7 @@ function createContext() {
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_ROOT: "./storage",
       SIGNED_URL_TTL_SECONDS: 3600,
+      MAX_FILE_SIZE_BYTES: 100 * 1024 * 1024,
       JWT_ACCESS_SECRET: "test-access-secret",
       JWT_REFRESH_SECRET: "test-refresh-secret",
       JWT_ACCESS_TTL: "15m",
@@ -754,6 +755,44 @@ describe("route contracts", () => {
       "3322717f-2c10-4239-b525-6fbc9158f4fb",
       "user-1",
       { isActive: false }
+    );
+  });
+
+  it("blocks dev users from project membership mutations", async () => {
+    vi.mocked(context.services.projectService.addMember).mockClear();
+    vi.mocked(context.services.projectService.updateMember).mockClear();
+
+    const addResponse = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/members",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      },
+      payload: {
+        email: "dev@example.com",
+        projectRole: "dev"
+      }
+    });
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/members/3322717f-2c10-4239-b525-6fbc9158f4fb",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      },
+      payload: {
+        isActive: false
+      }
+    });
+
+    expect(addResponse.statusCode).toBe(403);
+    expect(updateResponse.statusCode).toBe(403);
+    expect(context.services.projectService.addMember).not.toHaveBeenCalled();
+    expect(context.services.projectService.updateMember).not.toHaveBeenCalled();
+  });
+
+  it("redacts client-share bearer tokens before logging request URLs", () => {
+    expect(redactSensitiveUrlForLogging("/v1/client/raw-client-token/bootstrap?x=1")).toBe(
+      "/v1/client/[redacted]/bootstrap?x=1"
     );
   });
 

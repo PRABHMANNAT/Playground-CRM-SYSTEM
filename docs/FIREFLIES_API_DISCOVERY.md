@@ -25,7 +25,7 @@ Authorization: Bearer <api_key>
 Content-Type: application/json
 ```
 
-The transcript list operation is the GraphQL `transcripts` query. The docs support `fromDate`, `toDate`, `limit`, and `skip`; `limit` is capped at `50`. The reviewed docs do not guarantee a durable ordering contract for this list, so Orchestra caps detail fan-out, fetches details with bounded concurrency, and only advances the persisted pull cursor when the fetched provider page is known complete. Full pages leave the cursor unchanged to avoid skipping unprocessed transcript evidence.
+The transcript list operation is the GraphQL `transcripts` query. The docs support `fromDate`, `toDate`, `limit`, and `skip`; `limit` is capped at `50`. The reviewed docs do not guarantee a durable ordering contract for this list, so Orchestra caps detail fan-out, fetches details with bounded concurrency, and only advances the persisted pull cursor after persistence succeeds. Full/capped pages persist a Fireflies continuation cursor with the same `fromDate`/`toDate` window and next `skip` offset so later runs continue without skipping unprocessed transcript evidence.
 
 The transcript detail operation is the GraphQL `transcript(id: $transcriptId)` query.
 

@@ -79,7 +79,8 @@ export class SyncService {
 
     const cursorHash = stableHash({
       cursor: connector.providerCursorJson,
-      webhook: input.webhookPayload?.providerEventId ?? null
+      webhook: input.webhookPayload?.providerEventId ?? null,
+      syncRunId: syncRun.id
     });
     const key = jobKeys.syncCommunicationConnector(connector.id, input.syncType, cursorHash);
     const payload = {
@@ -312,6 +313,21 @@ export class SyncService {
         await this.prisma.jobRun.update({
           where: { idempotencyKey: input.idempotencyKey },
           data: { status: "completed", finishedAt: new Date(), lastError: null }
+        });
+      }
+      const providerEventId =
+        typeof input.webhookPayload?.providerEventId === "string" ? input.webhookPayload.providerEventId : null;
+      if (providerEventId) {
+        await this.prisma.providerWebhookEvent.updateMany({
+          where: {
+            provider: connector.provider,
+            providerEventId,
+            status: { in: ["queued", "failed"] }
+          },
+          data: {
+            status: "processed",
+            processedAt: new Date()
+          }
         });
       }
       await this.auditService.record({

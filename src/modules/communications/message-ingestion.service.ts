@@ -25,41 +25,58 @@ export class MessageIngestionService {
       throw new AppError(404, "Communication connector not found for project", "communication_connector_not_found");
     }
 
-    const threadInput = batch.threads[0];
-    if (!threadInput) {
+    if (batch.threads.length === 0) {
       throw new AppError(422, "Communication import requires at least one thread", "communication_thread_required");
     }
-
-    const thread = await this.prisma.communicationThread.upsert({
-      where: {
-        connectorId_providerThreadId: {
-          connectorId: batch.connectorId,
-          providerThreadId: threadInput.providerThreadId
+    const providerThreadIds = new Set(batch.threads.map((thread) => thread.providerThreadId));
+    if (batch.threads.length > 1) {
+      for (const message of batch.messages) {
+        if (!message.providerThreadId) {
+          throw new AppError(422, "Multi-thread communication batches require providerThreadId on each message", "communication_message_thread_required");
         }
-      },
-      create: {
-        projectId: batch.projectId,
-        connectorId: batch.connectorId,
-        provider: batch.provider,
-        providerThreadId: threadInput.providerThreadId,
-        subject: threadInput.subject ?? null,
-        normalizedSubject: threadInput.subject?.trim().toLowerCase() ?? null,
-        participantsJson: threadInput.participants as object,
-        startedAt: threadInput.startedAt ? new Date(threadInput.startedAt) : null,
-        lastMessageAt: threadInput.lastMessageAt ? new Date(threadInput.lastMessageAt) : null,
-        threadUrl: threadInput.threadUrl ?? null,
-        rawMetadataJson: (threadInput.rawMetadata ?? {}) as object
-      },
-      update: {
-        subject: threadInput.subject ?? null,
-        normalizedSubject: threadInput.subject?.trim().toLowerCase() ?? null,
-        participantsJson: threadInput.participants as object,
-        startedAt: threadInput.startedAt ? new Date(threadInput.startedAt) : null,
-        lastMessageAt: threadInput.lastMessageAt ? new Date(threadInput.lastMessageAt) : null,
-        threadUrl: threadInput.threadUrl ?? null,
-        rawMetadataJson: (threadInput.rawMetadata ?? {}) as object
+        if (!providerThreadIds.has(message.providerThreadId)) {
+          throw new AppError(422, "Communication message references an unknown provider thread", "communication_message_thread_invalid");
+        }
       }
-    });
+    }
+
+    const threadByProviderId = new Map<string, { id: string; lastMessageAt: Date | null }>();
+    for (const threadInput of batch.threads) {
+      const thread = await this.prisma.communicationThread.upsert({
+        where: {
+          connectorId_providerThreadId: {
+            connectorId: batch.connectorId,
+            providerThreadId: threadInput.providerThreadId
+          }
+        },
+        create: {
+          projectId: batch.projectId,
+          connectorId: batch.connectorId,
+          provider: batch.provider,
+          providerThreadId: threadInput.providerThreadId,
+          subject: threadInput.subject ?? null,
+          normalizedSubject: threadInput.subject?.trim().toLowerCase() ?? null,
+          participantsJson: threadInput.participants as object,
+          startedAt: threadInput.startedAt ? new Date(threadInput.startedAt) : null,
+          lastMessageAt: threadInput.lastMessageAt ? new Date(threadInput.lastMessageAt) : null,
+          threadUrl: threadInput.threadUrl ?? null,
+          rawMetadataJson: (threadInput.rawMetadata ?? {}) as object
+        },
+        update: {
+          subject: threadInput.subject ?? null,
+          normalizedSubject: threadInput.subject?.trim().toLowerCase() ?? null,
+          participantsJson: threadInput.participants as object,
+          startedAt: threadInput.startedAt ? new Date(threadInput.startedAt) : null,
+          lastMessageAt: threadInput.lastMessageAt ? new Date(threadInput.lastMessageAt) : null,
+          threadUrl: threadInput.threadUrl ?? null,
+          rawMetadataJson: (threadInput.rawMetadata ?? {}) as object
+        }
+      });
+      threadByProviderId.set(threadInput.providerThreadId, {
+        id: thread.id,
+        lastMessageAt: thread.lastMessageAt
+      });
+    }
 
     let createdMessageCount = 0;
     let updatedRevisionCount = 0;
@@ -72,7 +89,15 @@ export class MessageIngestionService {
     });
 
     for (const messageInput of sortedMessages) {
-      const result = await this.upsertMessage(batch, thread.id, messageInput, messagesByProviderId);
+      const providerThreadId = messageInput.providerThreadId ?? (batch.threads.length === 1 ? batch.threads[0].providerThreadId : null);
+      if (!providerThreadId) {
+        throw new AppError(422, "Multi-thread communication batches require providerThreadId on each message", "communication_message_thread_required");
+      }
+      const targetThread = threadByProviderId.get(providerThreadId);
+      if (!targetThread) {
+        throw new AppError(422, "Communication message references an unknown provider thread", "communication_message_thread_invalid");
+      }
+      const result = await this.upsertMessage(batch, targetThread.id, messageInput, messagesByProviderId);
       messageIds.push(result.messageId);
       messagesByProviderId.set(messageInput.providerMessageId, result.messageId);
 
@@ -87,11 +112,17 @@ export class MessageIngestionService {
       }
     }
 
-    if (thread.lastMessageAt == null && sortedMessages.length > 0) {
-      await this.prisma.communicationThread.update({
-        where: { id: thread.id },
-        data: { lastMessageAt: new Date(sortedMessages[sortedMessages.length - 1].sentAt) }
-      });
+    for (const [providerThreadId, thread] of threadByProviderId) {
+      if (thread.lastMessageAt != null) continue;
+      const latestMessage = sortedMessages
+        .filter((message) => (message.providerThreadId ?? (batch.threads.length === 1 ? batch.threads[0].providerThreadId : null)) === providerThreadId)
+        .at(-1);
+      if (latestMessage) {
+        await this.prisma.communicationThread.update({
+          where: { id: thread.id },
+          data: { lastMessageAt: new Date(latestMessage.sentAt) }
+        });
+      }
     }
 
     for (const indexedMessage of indexedMessages) {
@@ -120,7 +151,8 @@ export class MessageIngestionService {
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, batch.projectId, "communication_ingested");
 
     return {
-      threadId: thread.id,
+      threadId: threadByProviderId.get(batch.threads[0].providerThreadId)!.id,
+      threadIds: Array.from(threadByProviderId.values()).map((thread) => thread.id),
       messageIds,
       createdMessageCount,
       updatedRevisionCount,

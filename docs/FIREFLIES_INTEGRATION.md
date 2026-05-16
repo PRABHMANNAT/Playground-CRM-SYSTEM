@@ -119,8 +119,8 @@ Sync behavior:
 - Lists transcripts with `fromDate`, `toDate`, `limit`, and `skip`.
 - Uses `FIREFLIES_SYNC_BATCH_SIZE` as both the Fireflies list page size and the maximum transcript-detail fan-out per sync run.
 - Fetches transcript details with bounded concurrency before normalization; later sync runs continue from persisted cursor state.
-- Stores cursor state as `lastSeenDateString` and same-date `lastSeenTranscriptIds`.
-- Advances pull/backfill cursor only after persistence succeeds and the provider page is known complete. If a Fireflies page may contain more unprocessed transcripts, the sync leaves `cursorAfter=null` and reports `hasMore=true` so a later run can retry without skipping evidence.
+- Stores completed-window cursor state as `lastSeenDateString` and same-date `lastSeenTranscriptIds`.
+- Advances pull/backfill cursor only after persistence succeeds. If a Fireflies page may contain more unprocessed transcripts, the sync persists a `firefliesContinuation` cursor with the original date window and next `skip` offset, reports `hasMore=true`, and continues on a later run without skipping evidence.
 - Targeted webhook syncs do not advance the pull/backfill cursor.
 - Retries provider rate limits through the shared communication sync retry policy.
 - Redacts provider errors before persistence.
@@ -142,7 +142,7 @@ Webhook behavior:
 - Signature verification uses the raw request body. Missing raw body is rejected instead of rebuilding JSON for verification.
 - Accepts completed transcript event types implemented by the provider adapter.
 - Dedupes by provider event id through `provider_webhook_events`.
-- Treats processed events as final duplicates; queued/failed events can be retried so transient enqueue failures do not drop provider retries. Fireflies API-sync webhooks remain queued after enqueue because the row should not be considered fully processed until ingestion proof exists.
+- Treats processed events as final duplicates; queued/failed events can be retried so transient enqueue failures do not drop provider retries. Fireflies API-sync webhooks remain queued after enqueue, then the sync job marks the provider event processed only after targeted sync succeeds.
 - Enqueues targeted sync only when the Fireflies event is explicitly scoped to one active connector, for example through the webhook URL query `?connectorId=<communicationConnectorId>`. Unscoped or unknown connector deliveries are verified, ignored safely, and never imported into unrelated projects.
 - Does not ingest raw transcript bodies inline.
 - In `api_and_webhook` mode, enqueues targeted `sync_communication_connector` work.

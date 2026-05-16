@@ -37,6 +37,7 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     STORAGE_DRIVER: "local",
     STORAGE_LOCAL_ROOT: "./storage",
     SIGNED_URL_TTL_SECONDS: 3600,
+    MAX_FILE_SIZE_BYTES: 100 * 1024 * 1024,
     JWT_ACCESS_SECRET: "test-access-secret",
     JWT_REFRESH_SECRET: "test-refresh-secret",
     JWT_ACCESS_TTL: "15m",
@@ -1189,6 +1190,67 @@ describe("communication layer C3 providers", () => {
     );
   });
 
+  it("marks queued provider webhook events processed only after sync succeeds", async () => {
+    const prisma = {
+      communicationConnector: {
+        findFirstOrThrow: vi.fn(async () => ({
+          id: "connector-fireflies",
+          projectId: "project-1",
+          provider: "fireflies_ai",
+          status: "connected",
+          credentialsRef: null,
+          providerCursorJson: {}
+        })),
+        update: vi.fn(async () => undefined)
+      },
+      communicationSyncRun: {
+        findFirst: vi.fn(async () => null),
+        update: vi.fn(async () => undefined)
+      },
+      providerWebhookEvent: {
+        updateMany: vi.fn(async () => ({ count: 1 }))
+      },
+      project: {
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined),
+        update: vi.fn(async () => undefined)
+      }
+    } as any;
+    const sync = new SyncService(
+      prisma,
+      createEnv(),
+      {} as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      new CredentialVault(createEnv()),
+      new Map([["fireflies_ai", { provider: "fireflies_ai", sync: vi.fn(async () => ({ status: "completed", batches: [], cursorAfter: null })) } as any]]),
+      { ingestNormalizedBatch: vi.fn(async () => ({ createdMessageCount: 0, updatedRevisionCount: 0, indexedMessageCount: 0 })) } as any,
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await sync.runSyncJob({
+      connectorId: "connector-fireflies",
+      projectId: "project-1",
+      syncType: "webhook",
+      syncRunId: "sync-webhook",
+      webhookPayload: { providerEventId: "fireflies:meeting.transcribed:ff-1:1710876543210", meetingId: "ff-1" },
+      idempotencyKey: "sync:connector-fireflies:webhook"
+    });
+
+    expect(prisma.providerWebhookEvent.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          provider: "fireflies_ai",
+          providerEventId: "fireflies:meeting.transcribed:ff-1:1710876543210",
+          status: { in: ["queued", "failed"] }
+        }),
+        data: expect.objectContaining({ status: "processed" })
+      })
+    );
+  });
+
   it("filters bot messages from Slack sync when includeBotMessages is false", async () => {
     const fetchMock = vi.fn(async (input: string | URL) => {
       const url = String(input);
@@ -1935,8 +1997,13 @@ describe("communication layer C3 providers", () => {
       "fireflies:transcript:ff-1:full",
       "fireflies:transcript:ff-2:full"
     ]);
-    expect(result.cursorAfter).toBeNull();
-    expect(result.summary).toMatchObject({ cursorAdvanced: false, hasMore: true });
+    expect(result.cursorAfter).toMatchObject({
+      firefliesContinuation: {
+        fromDate: "2026-05-01T00:00:00.000Z",
+        nextSkip: 2
+      }
+    });
+    expect(result.summary).toMatchObject({ cursorAdvanced: true, continuationCursor: true, hasMore: true });
   });
 
   it("does not advance the pull cursor for targeted Fireflies webhook syncs", async () => {
@@ -2047,8 +2114,12 @@ describe("communication layer C3 providers", () => {
     const detailRequests = requestBodies.filter((body) => String(body.query).includes("FirefliesTranscript("));
     expect(detailRequests.map((body) => body.variables.transcriptId)).toEqual(["ff-cap-1", "ff-cap-2"]);
     expect(result.batches).toHaveLength(2);
-    expect(result.cursorAfter).toBeNull();
-    expect(result.summary).toMatchObject({ cursorAdvanced: false, hasMore: true });
+    expect(result.cursorAfter).toMatchObject({
+      firefliesContinuation: {
+        nextSkip: 2
+      }
+    });
+    expect(result.summary).toMatchObject({ cursorAdvanced: true, continuationCursor: true, hasMore: true });
   });
 
   it("does not mutate processed webhook event rows on duplicate Fireflies deliveries", async () => {

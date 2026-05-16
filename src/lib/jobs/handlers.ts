@@ -69,13 +69,54 @@ const connectorSyncPayloadSchema = optionalIdempotencySchema.extend({
   webhookPayload: z.record(z.string(), z.unknown()).optional()
 });
 
+const normalizedParticipantPayloadSchema = z.object({
+  label: z.string().min(1),
+  externalRef: z.string().optional().nullable(),
+  email: z.string().optional().nullable()
+});
+
+const normalizedAttachmentPayloadSchema = z.object({
+  providerAttachmentId: z.string().optional().nullable(),
+  filename: z.string().optional().nullable(),
+  mimeType: z.string().optional().nullable(),
+  fileSize: z.number().nonnegative().optional().nullable(),
+  providerUrl: z.string().optional().nullable(),
+  rawMetadata: z.record(z.string(), z.unknown()).optional().nullable()
+});
+
+const normalizedThreadPayloadSchema = z.object({
+  providerThreadId: z.string().min(1),
+  subject: z.string().optional().nullable(),
+  participants: z.array(normalizedParticipantPayloadSchema),
+  startedAt: z.union([z.string(), z.date()]).optional().nullable(),
+  lastMessageAt: z.union([z.string(), z.date()]).optional().nullable(),
+  threadUrl: z.string().optional().nullable(),
+  rawMetadata: z.record(z.string(), z.unknown()).optional().nullable()
+});
+
+const normalizedMessagePayloadSchema = z.object({
+  providerThreadId: z.string().min(1).optional().nullable(),
+  providerMessageId: z.string().min(1),
+  senderLabel: z.string().min(1),
+  senderExternalRef: z.string().optional().nullable(),
+  senderEmail: z.string().optional().nullable(),
+  sentAt: z.union([z.string(), z.date()]),
+  bodyText: z.string(),
+  bodyHtml: z.string().optional().nullable(),
+  messageType: z.enum(["user", "system", "bot", "file_share", "note", "other"]),
+  providerPermalink: z.string().optional().nullable(),
+  replyToProviderMessageId: z.string().optional().nullable(),
+  rawMetadata: z.record(z.string(), z.unknown()).optional().nullable(),
+  attachments: z.array(normalizedAttachmentPayloadSchema).optional()
+});
+
 const ingestBatchPayloadSchema = z.object({
   projectId: idSchema,
   connectorId: idSchema,
   provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business", "fireflies_ai"]),
   syncRunId: idSchema.optional().nullable(),
-  threads: z.array(z.unknown()),
-  messages: z.array(z.unknown())
+  threads: z.array(normalizedThreadPayloadSchema).min(1),
+  messages: z.array(normalizedMessagePayloadSchema)
 });
 
 const messagePayloadSchema = optionalIdempotencySchema.extend({

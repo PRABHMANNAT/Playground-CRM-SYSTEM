@@ -56,6 +56,7 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_ROOT: z.string().default("./storage"),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1).max(500 * 1024 * 1024).default(100 * 1024 * 1024),
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().optional(),
   S3_ENDPOINT: z.string().optional(),

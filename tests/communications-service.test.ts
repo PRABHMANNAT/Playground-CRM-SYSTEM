@@ -96,6 +96,84 @@ describe("Communication layer C1 services", () => {
     );
   });
 
+  it("routes multi-thread provider batches by message providerThreadId", async () => {
+    const prisma = {
+      communicationConnector: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "manual_import"
+        })
+      },
+      communicationThread: {
+        upsert: vi.fn(async (args) => ({
+          id: args.where.connectorId_providerThreadId.providerThreadId === "thread-a" ? "thread-a-id" : "thread-b-id",
+          lastMessageAt: null
+        })),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      communicationMessage: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async (args) => ({ id: args.data.providerMessageId }))
+      },
+      communicationAttachment: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      communicationMessageRevision: {
+        findFirst: vi.fn(),
+        create: vi.fn()
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      }
+    } as any;
+    const service = new MessageIngestionService(prisma, { enqueue: vi.fn().mockResolvedValue(undefined) } as any);
+
+    const result = await service.ingestNormalizedBatch({
+      projectId: "project-1",
+      connectorId: "connector-1",
+      provider: "manual_import",
+      threads: [
+        { providerThreadId: "thread-a", participants: [] },
+        { providerThreadId: "thread-b", participants: [] }
+      ],
+      messages: [
+        { providerThreadId: "thread-a", providerMessageId: "msg-a", senderLabel: "A", sentAt: "2026-04-19T10:01:00.000Z", bodyText: "A", messageType: "user" },
+        { providerThreadId: "thread-b", providerMessageId: "msg-b", senderLabel: "B", sentAt: "2026-04-19T10:02:00.000Z", bodyText: "B", messageType: "user" }
+      ]
+    });
+
+    expect(result.threadIds).toEqual(["thread-a-id", "thread-b-id"]);
+    expect(prisma.communicationMessage.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ data: expect.objectContaining({ threadId: "thread-a-id" }) })
+    );
+    expect(prisma.communicationMessage.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ data: expect.objectContaining({ threadId: "thread-b-id" }) })
+    );
+
+    prisma.communicationThread.upsert.mockClear();
+    await expect(
+      service.ingestNormalizedBatch({
+        projectId: "project-1",
+        connectorId: "connector-1",
+        provider: "manual_import",
+        threads: [
+          { providerThreadId: "thread-a", participants: [] },
+          { providerThreadId: "thread-b", participants: [] }
+        ],
+        messages: [
+          { providerMessageId: "msg-c", senderLabel: "C", sentAt: "2026-04-19T10:03:00.000Z", bodyText: "C", messageType: "user" }
+        ]
+      })
+    ).rejects.toMatchObject({ code: "communication_message_thread_required" });
+    expect(prisma.communicationThread.upsert).not.toHaveBeenCalled();
+  });
+
   it("creates a revision when an imported message body changes and skips duplicate same-body imports", async () => {
     const existing = {
       id: "msg-1",

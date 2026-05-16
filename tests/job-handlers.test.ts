@@ -74,8 +74,17 @@ describe("createJobHandlers", () => {
       projectId: "project-1",
       syncRunId: "sync-run-1",
       provider: "manual_import",
-      threads: [],
-      messages: []
+      threads: [{ providerThreadId: "thread-1", participants: [] }],
+      messages: [
+        {
+          providerThreadId: "thread-1",
+          providerMessageId: "message-1",
+          senderLabel: "Client",
+          sentAt: "2026-04-19T10:00:00.000Z",
+          bodyText: "Need weekly reporting.",
+          messageType: "user"
+        }
+      ]
     });
 
     expect(context.services.communicationsService.ingestion.runIngestBatchJob).toHaveBeenCalledWith({
@@ -83,8 +92,17 @@ describe("createJobHandlers", () => {
       projectId: "project-1",
       syncRunId: "sync-run-1",
       provider: "manual_import",
-      threads: [],
-      messages: []
+      threads: [{ providerThreadId: "thread-1", participants: [] }],
+      messages: [
+        {
+          providerThreadId: "thread-1",
+          providerMessageId: "message-1",
+          senderLabel: "Client",
+          sentAt: "2026-04-19T10:00:00.000Z",
+          bodyText: "Need weekly reporting.",
+          messageType: "user"
+        }
+      ]
     });
   });
 

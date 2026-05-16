@@ -2,7 +2,7 @@
 
 Generated: 2026-05-16
 
-Git commit: 98d1899
+Git commit: 3ff38b3
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4173,10 +4173,10 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | public or route-local validation |
 | src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
-| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validation |
-| src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validation |
-| src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validation |
-| src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | public or route-local validation |
+| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | public or route-local validationrequireManager |
 | src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions | public or route-local validation |
 | src/modules/socrates/routes.ts | PATCH | /projects/:projectId/socrates/sessions/:sessionId/context | public or route-local validation |
 | src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/messages | public or route-local validation |
@@ -4833,6 +4833,7 @@ Source: `src/config/env.ts`.
 | STORAGE_DRIVER | z.enum(["local", "s3"]).default("local") | "local" | no | no |
 | STORAGE_LOCAL_ROOT | z.string().default("./storage") | "./storage" | no | no |
 | SIGNED_URL_TTL_SECONDS | z.coerce.number().int().positive().default(3600) | 3600 | no | no |
+| MAX_FILE_SIZE_BYTES | z.coerce.number().int().min(1).max(500 * 1024 * 1024).default(100 * 1024 * 1024) | 100 * 1024 * 1024 | no | no |
 | S3_BUCKET | z.string().optional() | - | no | no |
 | S3_REGION | z.string().optional() | - | no | no |
 | S3_ENDPOINT | z.string().optional() | - | no | no |
@@ -4889,11 +4890,11 @@ Source: `src/config/env.ts`.
 | FIREFLIES_SYNC_TIMEOUT_MS | z.coerce.number().int().min(1000).max(120_000).default(30_000) | 30_000 | no | no |
 | FIREFLIES_ALLOW_RECORDING_URLS | z | - | yes | no |
 | FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS | z | - | yes | no |
-| FIREFLIES_SMOKE_BASE_URL | z.string().url().optional() | - | no | no |
-| FIREFLIES_SMOKE_MANAGER_EMAIL | z.string().email().optional() | - | no | no |
-| FIREFLIES_SMOKE_MANAGER_PASSWORD | z.string().optional() | - | no | yes |
-| FIREFLIES_SMOKE_PROJECT_ID | z.string().uuid().optional() | - | no | no |
-| FIREFLIES_SMOKE_TRANSCRIPT_ID | z.string().optional() | - | no | no |
+| FIREFLIES_SMOKE_BASE_URL | optionalBlankString(z.string().url()) | - | yes | no |
+| FIREFLIES_SMOKE_MANAGER_EMAIL | optionalBlankString(z.string().email()) | - | yes | no |
+| FIREFLIES_SMOKE_MANAGER_PASSWORD | optionalBlankString(z.string()) | - | yes | yes |
+| FIREFLIES_SMOKE_PROJECT_ID | optionalBlankString(z.string().uuid()) | - | yes | no |
+| FIREFLIES_SMOKE_TRANSCRIPT_ID | optionalBlankString(z.string()) | - | yes | no |
 | FIREFLIES_SMOKE_EXPECT_LIVE_API | z | - | yes | no |
 | FIREFLIES_SMOKE_EXPECT_WEBHOOK | z | - | yes | no |
 | FIREFLIES_SMOKE_KEEP_DATA | z | - | yes | no |

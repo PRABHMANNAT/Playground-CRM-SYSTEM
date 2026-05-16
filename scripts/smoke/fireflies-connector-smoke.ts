@@ -312,7 +312,8 @@ async function runMock(report: FirefliesSmokeReport) {
     assertStep(step, calls.every((call) => call.authorization === "Bearer mock-fireflies-api-key"), "GraphQL requests use Bearer API-key auth");
     assertStep(step, calls.filter((call) => call.query.includes("FirefliesTranscripts")).map((call) => call.variables.skip).join(",") === "0", "transcript list respects per-run detail cap");
     assertStep(step, result.batches?.length === 2, "mock sync normalizes only the bounded per-run transcript details");
-    assertStep(step, result.cursorAfter == null, "cursor is not advanced when the provider page may have more unprocessed transcripts");
+    assertStep(step, Boolean((result.cursorAfter as any)?.firefliesContinuation), "capped provider pages persist a continuation cursor");
+    assertStep(step, (result.cursorAfter as any)?.firefliesContinuation?.nextSkip === 2, "continuation cursor records the next provider skip offset");
     assertStep(step, result.summary?.hasMore === true, "sync summary reports incomplete provider page coverage");
   });
 
@@ -584,7 +585,7 @@ export async function runFirefliesConnectorSmoke(config = buildFirefliesSmokeCon
     routePlan: [...FIREFLIES_ROUTE_PLAN],
     steps: [],
     proof: {
-      manualImportLaunchReady: false,
+      manualImportNormalizerReady: false,
       liveApiExpected: config.expectLiveApi,
       webhookExpected: config.expectWebhook,
       keepData: config.keepData
@@ -599,7 +600,7 @@ export async function runFirefliesConnectorSmoke(config = buildFirefliesSmokeCon
     await runDryRun(report);
   } else if (config.mode === "mock") {
     await runMock(report);
-    report.proof.manualImportLaunchReady = report.status === "mock_passed";
+    report.proof.manualImportNormalizerReady = report.status === "mock_passed";
   } else {
     await runHttp(report, config);
   }

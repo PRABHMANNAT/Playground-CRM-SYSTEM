@@ -212,7 +212,8 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       ? {
           transcripts: await mapWithConcurrency(transcriptIds, 2, (id) => this.fetchTranscript(apiKey, id)),
           cursorCanAdvance: false,
-          hasMore: false
+          hasMore: false,
+          continuationCursor: null
         }
       : await this.fetchTranscriptBackfill(
           apiKey,
@@ -237,24 +238,62 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       queued: false,
       batches,
       cursorAfter:
-        isTargetedWebhookSync || !backfillResult.cursorCanAdvance || !latestDate
+        isTargetedWebhookSync
           ? null
-          : {
-            lastSeenDateString: latestDate,
-            lastSeenTranscriptIds: transcripts.map((transcript) => transcript?.id).filter(Boolean),
-            providerLimitations: {
-              updatedAtUnavailable: true,
-              deleteFeedUnavailable: true
-            }
-          },
+          : backfillResult.continuationCursor
+            ? backfillResult.continuationCursor
+            : !backfillResult.cursorCanAdvance || !latestDate
+              ? null
+              : {
+                lastSeenDateString: latestDate,
+                lastSeenTranscriptIds: transcripts.map((transcript) => transcript?.id).filter(Boolean),
+                providerLimitations: {
+                  updatedAtUnavailable: true,
+                  deleteFeedUnavailable: true
+                }
+              },
       summary: {
         provider: "fireflies_ai",
         transcriptCount: batches.length,
         mode: isTargetedWebhookSync ? "targeted_webhook_sync" : "pull_sync",
-        cursorAdvanced: !isTargetedWebhookSync && backfillResult.cursorCanAdvance && Boolean(latestDate),
+        cursorAdvanced: !isTargetedWebhookSync && Boolean(backfillResult.continuationCursor ?? (backfillResult.cursorCanAdvance && latestDate)),
+        continuationCursor: !isTargetedWebhookSync && Boolean(backfillResult.continuationCursor),
         hasMore: backfillResult.hasMore
       }
     };
+  }
+
+  private buildContinuationCursor(input: {
+    fromDate: string;
+    toDate: string;
+    nextSkip: number;
+  }) {
+    return {
+      firefliesContinuation: {
+        fromDate: input.fromDate,
+        toDate: input.toDate,
+        nextSkip: input.nextSkip
+      },
+      providerLimitations: {
+        updatedAtUnavailable: true,
+        deleteFeedUnavailable: true
+      }
+    };
+  }
+
+  private readContinuation(cursorObj: Record<string, unknown>) {
+    const raw = cursorObj.firefliesContinuation;
+    if (!raw || typeof raw !== "object") {
+      return null;
+    }
+    const continuation = raw as Record<string, unknown>;
+    const fromDate = typeof continuation.fromDate === "string" ? continuation.fromDate : null;
+    const toDate = typeof continuation.toDate === "string" ? continuation.toDate : null;
+    const nextSkip = typeof continuation.nextSkip === "number" && continuation.nextSkip >= 0 ? continuation.nextSkip : null;
+    if (!fromDate || !toDate || nextSkip == null) {
+      return null;
+    }
+    return { fromDate, toDate, nextSkip };
   }
 
   async verifyWebhook(input: {
@@ -512,11 +551,14 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
 
   private async fetchTranscriptBackfill(apiKey: string, cursor: unknown, batchSize: number, maxBackfillDays: number) {
     const cursorObj = (cursor ?? {}) as Record<string, unknown>;
+    const continuation = this.readContinuation(cursorObj);
     const fromDate =
-      typeof cursorObj.lastSeenDateString === "string"
+      continuation?.fromDate ??
+      (typeof cursorObj.lastSeenDateString === "string"
         ? cursorObj.lastSeenDateString
-        : new Date(Date.now() - maxBackfillDays * 24 * 60 * 60 * 1000).toISOString();
-    const toDate = new Date().toISOString();
+        : new Date(Date.now() - maxBackfillDays * 24 * 60 * 60 * 1000).toISOString());
+    const toDate = continuation?.toDate ?? new Date().toISOString();
+    const startSkip = continuation?.nextSkip ?? 0;
     const limit = Math.max(1, Math.min(batchSize, this.env.FIREFLIES_SYNC_BATCH_SIZE, 50));
     const maxTranscriptDetailsPerRun = limit;
     const previouslySeenAtCursor = new Set(
@@ -528,8 +570,9 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     const transcriptSummaries: FirefliesTranscript[] = [];
     const fetchedTranscriptIds = new Set<string>();
     let hasMore = false;
+    let nextSkip = startSkip;
 
-    for (let skip = 0; skip <= 5000; skip += limit) {
+    for (let skip = startSkip; skip <= 5000; skip += limit) {
       const list = await this.graphql<{ transcripts?: FirefliesTranscript[] }>(
         apiKey,
         `query FirefliesTranscripts($fromDate: DateTime, $toDate: DateTime, $limit: Int, $skip: Int) {
@@ -547,6 +590,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       for (const transcript of page) {
         if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
           hasMore = true;
+          nextSkip = skip + limit;
           break;
         }
         if (!transcript?.id || fetchedTranscriptIds.has(transcript.id)) {
@@ -567,18 +611,23 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       }
       if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
         hasMore = true;
+        nextSkip = skip + limit;
         break;
       }
       if (page.length < limit) {
         break;
       }
       hasMore = true;
+      nextSkip = skip + limit;
     }
 
     return {
       transcripts: await mapWithConcurrency(transcriptSummaries, 4, (transcript) => this.fetchTranscript(apiKey, transcript.id)),
       cursorCanAdvance: !hasMore,
-      hasMore
+      hasMore,
+      continuationCursor: hasMore
+        ? this.buildContinuationCursor({ fromDate, toDate, nextSkip })
+        : null
     };
   }
 

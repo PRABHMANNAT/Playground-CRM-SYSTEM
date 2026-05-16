@@ -1082,7 +1082,7 @@ Unauthenticated Fireflies.ai webhook endpoint protected by provider signature ve
 - accepts Fireflies V2 `meeting.transcribed` and `meeting.summarized` events, plus legacy `Transcription completed`
 - dedupes processed events through `provider_webhook_events`; queued/failed event rows remain retryable so transient enqueue failures do not drop provider retries
 - enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled and the webhook URL explicitly scopes the event to one active Fireflies connector, for example `?connectorId=<communicationConnectorId>`
-- keeps API-sync webhook event rows queued after enqueue until ingestion proof exists; already processed rows are the only final duplicates
+- keeps API-sync webhook event rows queued after enqueue, then marks them processed after targeted sync succeeds; already processed rows are the only final duplicates
 - ignores unscoped, unknown-connector, or otherwise ambiguous delivery safely instead of importing the same transcript into unrelated projects
 - does not ingest transcript bodies inline and does not log webhook secrets or raw transcript content
 - ignores status/noise events that are not completed transcript evidence
@@ -1279,8 +1279,8 @@ Imports normalized communication evidence without requiring an external provider
 - import is idempotent by connector, provider thread id, and provider message id; changed transcript body creates a message revision
 
 ### Behavior
-- creates or reuses the project's `manual_import` connector
-- upserts one normalized thread
+- creates or reuses the project's connector for the requested provider (`manual_import` or `fireflies_ai`)
+- upserts one or more normalized threads; multi-thread provider batches must put `providerThreadId` on each message so messages attach to the correct thread
 - upserts messages idempotently by `(connectorId, providerMessageId)`
 - creates `communication_message_revisions` when body changes
 - stores attachment metadata idempotently

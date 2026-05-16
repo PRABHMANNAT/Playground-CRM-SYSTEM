@@ -53,7 +53,7 @@ export async function buildApp(context: AppContext) {
   await app.register(sensible);
   await app.register(multipart, {
     limits: {
-      fileSize: 100 * 1024 * 1024
+      fileSize: context.env.MAX_FILE_SIZE_BYTES
     }
   });
   await app.register(jwt, {
@@ -85,7 +85,7 @@ export async function buildApp(context: AppContext) {
       {
         err: error,
         method: request.method,
-        url: request.url,
+        url: redactSensitiveUrlForLogging(request.url),
         requestId: request.id,
         errorCode: appError.code
       },
@@ -115,4 +115,8 @@ export async function buildApp(context: AppContext) {
   await app.register(registerClientViewRoutes, { prefix: "/v1" });
 
   return app;
+}
+
+export function redactSensitiveUrlForLogging(url: string) {
+  return url.replace(/(\/v1\/client\/)[^/?#]+/g, "$1[redacted]");
 }

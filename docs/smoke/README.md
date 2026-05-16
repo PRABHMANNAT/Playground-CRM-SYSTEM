@@ -9,7 +9,7 @@ This directory contains the Day 6 backend smoke harness for proving the Orchestr
 - `npm run smoke:backend:http` runs the real HTTP launch loop against `SMOKE_BASE_URL`. This is the only mode that can produce backend launch-loop proof.
 - `npm run smoke:backend` defaults to HTTP mode.
 - `npm run smoke:connectors:fireflies:dry-run` checks Fireflies env/docs/route-plan diagnostics without network calls.
-- `npm run smoke:connectors:fireflies:mock` verifies Fireflies normalization, GraphQL auth, conservative cursor behavior for capped provider pages, connector-scoped webhook signing, and report redaction with mock provider responses only.
+- `npm run smoke:connectors:fireflies:mock` verifies Fireflies normalization, GraphQL auth, continuation-cursor behavior for capped provider pages, connector-scoped webhook signing, and report redaction with mock provider responses only.
 - `npm run smoke:connectors:fireflies:http` is optional Fireflies live-provider diagnostics today and requires real backend infrastructure, manager smoke credentials, and Fireflies API readiness.
 
 ## What HTTP Mode Proves

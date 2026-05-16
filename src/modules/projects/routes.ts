@@ -92,6 +92,7 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/members",
     authGuard(async (request) => {
+      requireManager(request);
       const params = projectParamsSchema.parse(request.params);
       const body = addProjectMemberSchema.parse(request.body);
       const result = await request.appContext.services.projectService.addMember(
@@ -106,6 +107,7 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/members/:memberId",
     authGuard(async (request) => {
+      requireManager(request);
       const params = memberParamsSchema.parse(request.params);
       const body = updateProjectMemberSchema.parse(request.body);
       const result = await request.appContext.services.projectService.updateMember(

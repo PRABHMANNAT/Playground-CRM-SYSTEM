@@ -26,6 +26,7 @@ export type NormalizedThread = {
 };
 
 export type NormalizedMessage = {
+  providerThreadId?: string | null;
   providerMessageId: string;
   senderLabel: string;
   senderExternalRef?: string | null;

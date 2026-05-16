@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import jwt from "jsonwebtoken";
 import { AuthService } from "../src/modules/auth/service.js";
+
+const env = {
+  JWT_ACCESS_SECRET: "test-access-secret-with-enough-length",
+  JWT_REFRESH_SECRET: "test-refresh-secret-with-enough-length",
+  JWT_ACCESS_TTL: "15m",
+  JWT_REFRESH_TTL: "30d"
+} as any;
+
+function createRefreshToken(payload: Record<string, unknown>) {
+  return jwt.sign(payload, env.JWT_REFRESH_SECRET, { expiresIn: "30d" });
+}
 
 describe("AuthService refresh token safety", () => {
   it("returns a deliberate 401 for malformed refresh tokens", async () => {
@@ -7,9 +19,6 @@ describe("AuthService refresh token safety", () => {
       refreshToken: {
         findFirst: vi.fn()
       }
-    } as any;
-    const env = {
-      JWT_REFRESH_SECRET: "test-refresh-secret-with-enough-length"
     } as any;
     const auditService = { record: vi.fn() } as any;
     const service = new AuthService(prisma, env, auditService);
@@ -19,5 +28,112 @@ describe("AuthService refresh token safety", () => {
       code: "refresh_invalid"
     });
     expect(prisma.refreshToken.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("rotates refresh tokens atomically and reissues roles from current active user state", async () => {
+    const token = createRefreshToken({
+      userId: "user-1",
+      orgId: "org-1",
+      workspaceRoleDefault: "dev",
+      globalRole: "member"
+    });
+    const prisma = {
+      refreshToken: {
+        findFirst: vi.fn(async () => ({
+          id: "refresh-1",
+          userId: "user-1",
+          orgId: "org-1",
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60_000)
+        })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        create: vi.fn(async () => undefined)
+      },
+      user: {
+        findFirst: vi.fn(async () => ({
+          id: "user-1",
+          orgId: "org-1",
+          workspaceRoleDefault: "manager",
+          globalRole: "owner",
+          isActive: true
+        }))
+      }
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    const result = await service.refresh(token);
+    const accessPayload = jwt.decode(result.accessToken) as Record<string, unknown>;
+
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { id: "refresh-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) }
+    });
+    expect(accessPayload.workspaceRoleDefault).toBe("manager");
+    expect(accessPayload.globalRole).toBe("owner");
+  });
+
+  it("rejects refresh tokens when conditional rotation loses the race", async () => {
+    const token = createRefreshToken({
+      userId: "user-1",
+      orgId: "org-1",
+      workspaceRoleDefault: "manager",
+      globalRole: "owner"
+    });
+    const prisma = {
+      refreshToken: {
+        findFirst: vi.fn(async () => ({
+          id: "refresh-1",
+          userId: "user-1",
+          orgId: "org-1",
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60_000)
+        })),
+        updateMany: vi.fn(async () => ({ count: 0 })),
+        create: vi.fn()
+      },
+      user: {
+        findFirst: vi.fn()
+      }
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    await expect(service.refresh(token)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "refresh_reused"
+    });
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects refresh records that do not match the signed token subject", async () => {
+    const token = createRefreshToken({
+      userId: "user-1",
+      orgId: "org-1",
+      workspaceRoleDefault: "manager",
+      globalRole: "owner"
+    });
+    const prisma = {
+      refreshToken: {
+        findFirst: vi.fn(async () => ({
+          id: "refresh-1",
+          userId: "user-2",
+          orgId: "org-1",
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60_000)
+        })),
+        updateMany: vi.fn(),
+        create: vi.fn()
+      },
+      user: {
+        findFirst: vi.fn()
+      }
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    await expect(service.refresh(token)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "refresh_invalid"
+    });
+    expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });

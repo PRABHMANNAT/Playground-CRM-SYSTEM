@@ -265,7 +265,7 @@ Pass `nextCursor` as the `cursor` param on the next request. When `hasMore` is `
 ### File upload
 
 - Route: `POST /v1/projects/:projectId/documents/upload`
-- Max file size: **100 MB** (enforced by `@fastify/multipart`)
+- Max file size: controlled by `MAX_FILE_SIZE_BYTES` (default **100 MB**, enforced by `@fastify/multipart`)
 - Accepts both `multipart/form-data` (file) and `application/json` (pasted text)
 - Returns immediately with `status: "pending"` — parsing is async
 
@@ -707,7 +707,7 @@ All auth routes are prefixed `/v1/auth/`.
 
 | Form field | Type | Default | Notes |
 |---|---|---|---|
-| `file` | binary | — | Required. Max 100 MB |
+| `file` | binary | — | Required. Max `MAX_FILE_SIZE_BYTES` (default 100 MB) |
 | `kind` | string | `"other"` | See enum below |
 | `title` | string | filename | Min 2 chars if provided |
 | `visibility` | string | `"internal"` | `"internal"` or `"shared_with_client"` |
@@ -2318,6 +2318,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 - Use `fireflies_ai` when importing completed Fireflies transcripts with timestamped speaker segments.
 - After import, the indexing and classification jobs run automatically.
 - Upserts by provider thread id and provider message id are idempotent.
+- Normalized multi-thread provider batches must include `providerThreadId` on each message so the backend can attach each message to the correct thread; single-thread payloads may omit it.
 - Fireflies summaries/action items are evidence metadata only, not Product Brain truth.
 - Fireflies raw transcript chunks, speaker identities, provider transcript ids, provider URLs, and recording URLs must not be shown in client-safe views.
 
