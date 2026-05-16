@@ -1358,12 +1358,7 @@ export class SocratesService {
 
     const lead = chosen[0];
     const summary = lead.sourceType === "communication_message" ? lead.content : (lead.contextualContent ?? lead.content);
-    const answerPrefix =
-      intent === "current_truth"
-        ? "Current accepted understanding:"
-        : intent === "original_source" || intent === "communication_lookup"
-          ? "The strongest original evidence says:"
-          : "Grounded evidence indicates:";
+    const answerPrefix = this.deterministicAnswerPrefix(intent, chosen.map((candidate) => candidate.sourceType));
 
     const citations = chosen.map((candidate) => ({
       type: this.mapCandidateToCitationType(candidate.sourceType, candidate.citationRef?.type),
@@ -1452,12 +1447,7 @@ export class SocratesService {
     const openTargets = chosen
       .map((card) => card.openTarget)
       .filter((target): target is OpenTargetRef => Boolean(target));
-    const answerPrefix =
-      intent === "current_truth"
-        ? "Current accepted understanding:"
-        : intent === "original_source" || intent === "communication_lookup"
-          ? "The strongest original evidence says:"
-          : "Grounded evidence indicates:";
+    const answerPrefix = this.deterministicAnswerPrefix(intent, chosen.map((card) => card.sourceType));
 
     return {
       answer_md: `${answerPrefix} ${lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320)}`,
@@ -1467,6 +1457,26 @@ export class SocratesService {
       confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
       limitations: []
     };
+  }
+
+  private deterministicAnswerPrefix(intent: ReturnType<typeof classifyIntent>, sourceTypes: string[]) {
+    if (intent === "original_source" || intent === "communication_lookup") {
+      return "The strongest original evidence says:";
+    }
+    if (intent !== "current_truth") {
+      return "Grounded evidence indicates:";
+    }
+    const acceptedTruthTypes = new Set([
+      "product_brain",
+      "client_safe_brain",
+      "accepted_change",
+      "change_proposal",
+      "decision_record",
+      "brain_node"
+    ]);
+    return sourceTypes.some((sourceType) => acceptedTruthTypes.has(sourceType))
+      ? "Current accepted understanding:"
+      : "Unaccepted source evidence, not current Product Brain truth:";
   }
 
   private mapCandidateToCitationType(

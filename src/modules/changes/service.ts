@@ -625,7 +625,8 @@ export class ChangeProposalService {
               projectId,
               id: {
                 in: input.communicationMessageIds
-              }
+              },
+              isDeletedByProvider: false
             }
           })
         : Promise.resolve(0)
@@ -706,7 +707,7 @@ export class ChangeProposalService {
       case "brainNode":
         return this.prisma.brainNode.count({ where });
       case "communicationMessage":
-        return this.prisma.communicationMessage.count({ where });
+        return this.prisma.communicationMessage.count({ where: { ...where, isDeletedByProvider: false } });
       case "communicationThread":
         return this.prisma.communicationThread.count({ where });
     }

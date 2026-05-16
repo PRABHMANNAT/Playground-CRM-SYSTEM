@@ -31,6 +31,29 @@ describe("Fireflies connector smoke harness", () => {
     }
   });
 
+  it("treats blank optional smoke env placeholders as absent when building config", () => {
+    const config = buildFirefliesSmokeConfig(
+      {
+        FIREFLIES_SMOKE_BASE_URL: "",
+        SMOKE_BASE_URL: "https://backend.example.test",
+        FIREFLIES_SMOKE_MANAGER_EMAIL: "",
+        SMOKE_MANAGER_EMAIL: "manager@example.com",
+        FIREFLIES_SMOKE_MANAGER_PASSWORD: "",
+        SMOKE_MANAGER_PASSWORD: "secret-password",
+        FIREFLIES_SMOKE_PROJECT_ID: "",
+        SMOKE_PROJECT_ID: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+        FIREFLIES_SMOKE_TRANSCRIPT_ID: ""
+      },
+      { dryRun: false, mode: "http", json: false, verbose: false }
+    );
+
+    expect(config.baseUrl).toBe("https://backend.example.test");
+    expect(config.managerEmail).toBe("manager@example.com");
+    expect(config.managerPassword).toBe("secret-password");
+    expect(config.projectId).toBe("37e6d602-cc1b-4cc9-bc6c-5547241fbf90");
+    expect(config.transcriptId).toBeNull();
+  });
+
   it("runs mock proof without leaking Fireflies credentials into reports", async () => {
     const tempRoot = await mkdtemp(path.join(os.tmpdir(), "fireflies-smoke-mock-"));
     try {

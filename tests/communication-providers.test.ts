@@ -1676,6 +1676,7 @@ describe("communication layer C3 providers", () => {
       headers: { "x-hub-signature": signature },
       rawBody,
       body,
+      query: { connectorId: "connector-1" },
       connectors: [{ id: "connector-1" } as any]
     });
 
@@ -1705,7 +1706,7 @@ describe("communication layer C3 providers", () => {
     ).rejects.toMatchObject({ statusCode: 401, code: "fireflies_webhook_raw_body_missing" });
   });
 
-  it("does not fan out Fireflies webhooks when the connector scope is ambiguous", async () => {
+  it("requires explicit connector scope before Fireflies webhooks enqueue API sync", async () => {
     const env = createEnv({
       FIREFLIES_READINESS_MODE: "api_and_webhook",
       FIREFLIES_WEBHOOK_SECRET: "fireflies-webhook-secret",
@@ -1720,7 +1721,7 @@ describe("communication layer C3 providers", () => {
       headers: { "x-hub-signature": signature },
       rawBody,
       body,
-      connectors: [{ id: "connector-1" } as any, { id: "connector-2" } as any]
+      connectors: [{ id: "connector-1" } as any]
     });
 
     expect(result.handledImmediately).toMatchObject({
@@ -1728,10 +1729,39 @@ describe("communication layer C3 providers", () => {
       body: {
         ok: true,
         ignored: true,
-        reason: "ambiguous_fireflies_connector_scope"
+        reason: "fireflies_connector_scope_required"
       }
     });
     expect(result.connectorIds).toBeUndefined();
+  });
+
+  it("ignores Fireflies webhooks scoped to an unknown connector", async () => {
+    const env = createEnv({
+      FIREFLIES_READINESS_MODE: "api_and_webhook",
+      FIREFLIES_WEBHOOK_SECRET: "fireflies-webhook-secret",
+      FIREFLIES_API_KEY: "fireflies-api-key"
+    });
+    const provider = new FirefliesProvider(env);
+    const body = { event: "meeting.transcribed", timestamp: 1710876543210, meeting_id: "ff-unknown-connector" };
+    const rawBody = JSON.stringify(body);
+    const signature = `sha256=${createHmac("sha256", env.FIREFLIES_WEBHOOK_SECRET).update(rawBody).digest("hex")}`;
+
+    const result = await provider.verifyWebhook({
+      headers: { "x-hub-signature": signature },
+      rawBody,
+      body,
+      query: { connectorId: "connector-missing" },
+      connectors: [{ id: "connector-1" } as any]
+    });
+
+    expect(result.handledImmediately).toMatchObject({
+      statusCode: 202,
+      body: {
+        ok: true,
+        ignored: true,
+        reason: "fireflies_connector_scope_not_found"
+      }
+    });
   });
 
   it("verifies Fireflies webhook-only mode without enqueueing API-dependent sync", async () => {
@@ -1905,7 +1935,8 @@ describe("communication layer C3 providers", () => {
       "fireflies:transcript:ff-1:full",
       "fireflies:transcript:ff-2:full"
     ]);
-    expect(result.cursorAfter?.lastSeenTranscriptIds).toEqual(["ff-1", "ff-2"]);
+    expect(result.cursorAfter).toBeNull();
+    expect(result.summary).toMatchObject({ cursorAdvanced: false, hasMore: true });
   });
 
   it("does not advance the pull cursor for targeted Fireflies webhook syncs", async () => {
@@ -2016,7 +2047,8 @@ describe("communication layer C3 providers", () => {
     const detailRequests = requestBodies.filter((body) => String(body.query).includes("FirefliesTranscript("));
     expect(detailRequests.map((body) => body.variables.transcriptId)).toEqual(["ff-cap-1", "ff-cap-2"]);
     expect(result.batches).toHaveLength(2);
-    expect(result.cursorAfter?.lastSeenTranscriptIds).toEqual(["ff-cap-1", "ff-cap-2"]);
+    expect(result.cursorAfter).toBeNull();
+    expect(result.summary).toMatchObject({ cursorAdvanced: false, hasMore: true });
   });
 
   it("does not mutate processed webhook event rows on duplicate Fireflies deliveries", async () => {
@@ -2135,7 +2167,7 @@ describe("communication layer C3 providers", () => {
     expect(prisma.providerWebhookEvent.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "webhook-event-retry" },
-        data: expect.objectContaining({ status: "processed" })
+        data: expect.objectContaining({ status: "queued", processedAt: null })
       })
     );
   });

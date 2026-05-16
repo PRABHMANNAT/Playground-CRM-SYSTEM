@@ -1081,8 +1081,9 @@ Unauthenticated Fireflies.ai webhook endpoint protected by provider signature ve
 - rejects Fireflies webhook requests when the raw body is unavailable because reconstructed JSON is not a valid signature base
 - accepts Fireflies V2 `meeting.transcribed` and `meeting.summarized` events, plus legacy `Transcription completed`
 - dedupes processed events through `provider_webhook_events`; queued/failed event rows remain retryable so transient enqueue failures do not drop provider retries
-- enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled and the event can be scoped to exactly one active Fireflies connector
-- ignores ambiguous multi-connector delivery safely instead of importing the same transcript into unrelated projects
+- enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled and the webhook URL explicitly scopes the event to one active Fireflies connector, for example `?connectorId=<communicationConnectorId>`
+- keeps API-sync webhook event rows queued after enqueue until ingestion proof exists; already processed rows are the only final duplicates
+- ignores unscoped, unknown-connector, or otherwise ambiguous delivery safely instead of importing the same transcript into unrelated projects
 - does not ingest transcript bodies inline and does not log webhook secrets or raw transcript content
 - ignores status/noise events that are not completed transcript evidence
 

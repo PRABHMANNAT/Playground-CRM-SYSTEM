@@ -96,6 +96,11 @@ function parseBoolean(value: string | undefined, fallback: boolean) {
   return ["1", "true", "yes", "y", "on"].includes(value.toLowerCase());
 }
 
+function nonBlank(value: string | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 function parseArgs(argv: string[]) {
   const args = {
     mode: undefined as "mock" | "http" | undefined,
@@ -125,11 +130,11 @@ export function buildFirefliesSmokeConfig(
     dryRun: args.dryRun,
     json: args.json,
     verbose: args.verbose,
-    baseUrl: (env.FIREFLIES_SMOKE_BASE_URL ?? env.SMOKE_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, ""),
-    managerEmail: env.FIREFLIES_SMOKE_MANAGER_EMAIL ?? env.SMOKE_MANAGER_EMAIL ?? "",
-    managerPassword: env.FIREFLIES_SMOKE_MANAGER_PASSWORD ?? env.SMOKE_MANAGER_PASSWORD ?? "",
-    projectId: env.FIREFLIES_SMOKE_PROJECT_ID ?? env.SMOKE_PROJECT_ID ?? "",
-    transcriptId: env.FIREFLIES_SMOKE_TRANSCRIPT_ID ?? null,
+    baseUrl: (nonBlank(env.FIREFLIES_SMOKE_BASE_URL) ?? nonBlank(env.SMOKE_BASE_URL) ?? "http://127.0.0.1:3000").replace(/\/+$/, ""),
+    managerEmail: nonBlank(env.FIREFLIES_SMOKE_MANAGER_EMAIL) ?? nonBlank(env.SMOKE_MANAGER_EMAIL) ?? "",
+    managerPassword: nonBlank(env.FIREFLIES_SMOKE_MANAGER_PASSWORD) ?? nonBlank(env.SMOKE_MANAGER_PASSWORD) ?? "",
+    projectId: nonBlank(env.FIREFLIES_SMOKE_PROJECT_ID) ?? nonBlank(env.SMOKE_PROJECT_ID) ?? "",
+    transcriptId: nonBlank(env.FIREFLIES_SMOKE_TRANSCRIPT_ID) ?? null,
     expectLiveApi: parseBoolean(env.FIREFLIES_SMOKE_EXPECT_LIVE_API, false),
     expectWebhook: parseBoolean(env.FIREFLIES_SMOKE_EXPECT_WEBHOOK, false),
     keepData: parseBoolean(env.FIREFLIES_SMOKE_KEEP_DATA, false),
@@ -307,7 +312,8 @@ async function runMock(report: FirefliesSmokeReport) {
     assertStep(step, calls.every((call) => call.authorization === "Bearer mock-fireflies-api-key"), "GraphQL requests use Bearer API-key auth");
     assertStep(step, calls.filter((call) => call.query.includes("FirefliesTranscripts")).map((call) => call.variables.skip).join(",") === "0", "transcript list respects per-run detail cap");
     assertStep(step, result.batches?.length === 2, "mock sync normalizes only the bounded per-run transcript details");
-    assertStep(step, result.cursorAfter?.lastSeenTranscriptIds?.length === 2, "cursor records fetched transcript ids after sync normalization");
+    assertStep(step, result.cursorAfter == null, "cursor is not advanced when the provider page may have more unprocessed transcripts");
+    assertStep(step, result.summary?.hasMore === true, "sync summary reports incomplete provider page coverage");
   });
 
   await runStep(report, "Webhook signature and unsupported event handling", async (step) => {
@@ -325,6 +331,7 @@ async function runMock(report: FirefliesSmokeReport) {
       headers: { "X-Hub-Signature": signature },
       rawBody,
       body,
+      query: { connectorId: "connector-1" },
       connectors: [{ id: "connector-1" } as any]
     });
     assertStep(step, verified.providerEventId === "fireflies:meeting.transcribed:ff-1:1710876543210", "webhook event id is deterministic");
@@ -335,6 +342,7 @@ async function runMock(report: FirefliesSmokeReport) {
       headers: { "X-Hub-Signature": signature },
       rawBody,
       body: { event: "meeting.started", meeting_id: "ff-1", timestamp: 1710876543210 },
+      query: { connectorId: "connector-1" },
       connectors: [{ id: "connector-1" } as any]
     });
     const ignoredBody = ignored.handledImmediately?.body as { ignored?: boolean } | undefined;

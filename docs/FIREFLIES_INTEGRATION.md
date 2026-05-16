@@ -120,7 +120,7 @@ Sync behavior:
 - Uses `FIREFLIES_SYNC_BATCH_SIZE` as both the Fireflies list page size and the maximum transcript-detail fan-out per sync run.
 - Fetches transcript details with bounded concurrency before normalization; later sync runs continue from persisted cursor state.
 - Stores cursor state as `lastSeenDateString` and same-date `lastSeenTranscriptIds`.
-- Advances pull/backfill cursor only after persistence succeeds.
+- Advances pull/backfill cursor only after persistence succeeds and the provider page is known complete. If a Fireflies page may contain more unprocessed transcripts, the sync leaves `cursorAfter=null` and reports `hasMore=true` so a later run can retry without skipping evidence.
 - Targeted webhook syncs do not advance the pull/backfill cursor.
 - Retries provider rate limits through the shared communication sync retry policy.
 - Redacts provider errors before persistence.
@@ -142,8 +142,8 @@ Webhook behavior:
 - Signature verification uses the raw request body. Missing raw body is rejected instead of rebuilding JSON for verification.
 - Accepts completed transcript event types implemented by the provider adapter.
 - Dedupes by provider event id through `provider_webhook_events`.
-- Treats processed events as final duplicates; queued/failed events can be retried so transient enqueue failures do not drop provider retries.
-- Enqueues targeted sync only when the Fireflies event can be scoped to exactly one active connector. Ambiguous multi-connector delivery is ignored safely instead of importing the transcript into unrelated projects.
+- Treats processed events as final duplicates; queued/failed events can be retried so transient enqueue failures do not drop provider retries. Fireflies API-sync webhooks remain queued after enqueue because the row should not be considered fully processed until ingestion proof exists.
+- Enqueues targeted sync only when the Fireflies event is explicitly scoped to one active connector, for example through the webhook URL query `?connectorId=<communicationConnectorId>`. Unscoped or unknown connector deliveries are verified, ignored safely, and never imported into unrelated projects.
 - Does not ingest raw transcript bodies inline.
 - In `api_and_webhook` mode, enqueues targeted `sync_communication_connector` work.
 - In `webhook` mode, verifies and records delivery but does not fetch transcript details because API mode is not enabled.

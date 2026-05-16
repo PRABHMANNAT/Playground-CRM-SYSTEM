@@ -25,7 +25,7 @@ Authorization: Bearer <api_key>
 Content-Type: application/json
 ```
 
-The transcript list operation is the GraphQL `transcripts` query. The docs support `fromDate`, `toDate`, `limit`, and `skip`; `limit` is capped at `50`. The connector must page by incrementing `skip` until a page smaller than the requested limit is returned.
+The transcript list operation is the GraphQL `transcripts` query. The docs support `fromDate`, `toDate`, `limit`, and `skip`; `limit` is capped at `50`. The reviewed docs do not guarantee a durable ordering contract for this list, so Orchestra caps detail fan-out, fetches details with bounded concurrency, and only advances the persisted pull cursor when the fetched provider page is known complete. Full pages leave the cursor unchanged to avoid skipping unprocessed transcript evidence.
 
 The transcript detail operation is the GraphQL `transcript(id: $transcriptId)` query.
 
@@ -55,7 +55,7 @@ The V2 payload format includes `meeting_id`, `event`, and `timestamp`. Legacy pa
 
 When a signing secret is configured, Fireflies sends `X-Hub-Signature`. Verification must compute HMAC-SHA256 over the raw request body, prefix the hex digest with `sha256=`, and compare using timing-safe equality. Orchestra must reject Fireflies webhook requests when the raw body is unavailable, because reconstructed JSON is not a valid signature base.
 
-Webhook-only mode proves event delivery only. Fireflies webhook payloads are not ingested inline as transcript evidence; transcript detail fetch requires API mode plus `FIREFLIES_API_KEY`. Because the reviewed Fireflies webhook payload does not include an Orchestra project/account binding, Orchestra enqueues targeted webhook sync only when the event can be scoped to exactly one active Fireflies connector; ambiguous multi-connector delivery is ignored safely.
+Webhook-only mode proves event delivery only. Fireflies webhook payloads are not ingested inline as transcript evidence; transcript detail fetch requires API mode plus `FIREFLIES_API_KEY`. Because the reviewed Fireflies webhook payload does not include an Orchestra project/account binding, API-dependent Fireflies webhook sync requires an explicit connector scope such as `?connectorId=<communicationConnectorId>` on the configured webhook URL. Unscoped or unknown connector deliveries are signature-verified but ignored safely.
 
 ## Unsupported Or Deferred Provider Behavior
 

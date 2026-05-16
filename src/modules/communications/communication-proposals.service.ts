@@ -360,7 +360,8 @@ export class CommunicationProposalsService {
       this.prisma.communicationMessage.count({
         where: {
           projectId,
-          id: { in: input.sourceMessageIds }
+          id: { in: input.sourceMessageIds },
+          isDeletedByProvider: false
         }
       }),
       this.prisma.communicationThread.count({

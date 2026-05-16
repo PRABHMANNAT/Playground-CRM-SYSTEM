@@ -208,15 +208,19 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       typeof input.webhookPayload?.meetingId === "string" ? [input.webhookPayload.meetingId] : [];
     const isTargetedWebhookSync = transcriptIds.length > 0;
 
-    const transcripts =
-      isTargetedWebhookSync
-        ? await Promise.all(transcriptIds.map((id) => this.fetchTranscript(apiKey, id)))
-        : await this.fetchTranscriptBackfill(
-            apiKey,
-            input.connector.providerCursorJson,
-            input.batchSize,
-            input.maxBackfillDays
-          );
+    const backfillResult = isTargetedWebhookSync
+      ? {
+          transcripts: await mapWithConcurrency(transcriptIds, 2, (id) => this.fetchTranscript(apiKey, id)),
+          cursorCanAdvance: false,
+          hasMore: false
+        }
+      : await this.fetchTranscriptBackfill(
+          apiKey,
+          input.connector.providerCursorJson,
+          input.batchSize,
+          input.maxBackfillDays
+        );
+    const transcripts = backfillResult.transcripts;
 
     const batches = transcripts
       .filter((transcript): transcript is FirefliesTranscript => Boolean(transcript))
@@ -232,10 +236,11 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     return {
       queued: false,
       batches,
-      cursorAfter: isTargetedWebhookSync
-        ? null
-        : {
-            lastSeenDateString: latestDate ?? new Date().toISOString(),
+      cursorAfter:
+        isTargetedWebhookSync || !backfillResult.cursorCanAdvance || !latestDate
+          ? null
+          : {
+            lastSeenDateString: latestDate,
             lastSeenTranscriptIds: transcripts.map((transcript) => transcript?.id).filter(Boolean),
             providerLimitations: {
               updatedAtUnavailable: true,
@@ -245,7 +250,9 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       summary: {
         provider: "fireflies_ai",
         transcriptCount: batches.length,
-        mode: isTargetedWebhookSync ? "targeted_webhook_sync" : "pull_sync"
+        mode: isTargetedWebhookSync ? "targeted_webhook_sync" : "pull_sync",
+        cursorAdvanced: !isTargetedWebhookSync && backfillResult.cursorCanAdvance && Boolean(latestDate),
+        hasMore: backfillResult.hasMore
       }
     };
   }
@@ -254,6 +261,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     headers: Record<string, string | string[] | undefined>;
     rawBody: string;
     body: unknown;
+    query?: Record<string, string | string[] | undefined>;
     connectors: CommunicationConnector[];
   }): Promise<ProviderWebhookVerificationResult> {
     if (!this.env.FIREFLIES_WEBHOOK_SECRET) {
@@ -291,14 +299,28 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       };
     }
 
-    if (input.connectors.length !== 1) {
+    const scopedConnectorId = this.queryValue(input.query, "connectorId") ?? this.queryValue(input.query, "connector_id");
+    if (!scopedConnectorId) {
       return {
         handledImmediately: {
           statusCode: 202,
           body: {
             ok: true,
             ignored: true,
-            reason: "ambiguous_fireflies_connector_scope"
+            reason: "fireflies_connector_scope_required"
+          }
+        }
+      };
+    }
+    const connector = input.connectors.find((item) => item.id === scopedConnectorId);
+    if (!connector) {
+      return {
+        handledImmediately: {
+          statusCode: 202,
+          body: {
+            ok: true,
+            ignored: true,
+            reason: "fireflies_connector_scope_not_found"
           }
         }
       };
@@ -307,7 +329,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     return {
       providerEventId: providerEventId!,
       eventType,
-      connectorIds: [input.connectors[0].id],
+      connectorIds: [connector.id],
       jobPayload: {
         meetingId
       }
@@ -505,6 +527,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     const fromDateMs = Date.parse(fromDate);
     const transcriptSummaries: FirefliesTranscript[] = [];
     const fetchedTranscriptIds = new Set<string>();
+    let hasMore = false;
 
     for (let skip = 0; skip <= 5000; skip += limit) {
       const list = await this.graphql<{ transcripts?: FirefliesTranscript[] }>(
@@ -523,6 +546,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       const page = list.transcripts ?? [];
       for (const transcript of page) {
         if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
+          hasMore = true;
           break;
         }
         if (!transcript?.id || fetchedTranscriptIds.has(transcript.id)) {
@@ -542,14 +566,20 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
         transcriptSummaries.push(transcript);
       }
       if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
+        hasMore = true;
         break;
       }
       if (page.length < limit) {
         break;
       }
+      hasMore = true;
     }
 
-    return mapWithConcurrency(transcriptSummaries, 4, (transcript) => this.fetchTranscript(apiKey, transcript.id));
+    return {
+      transcripts: await mapWithConcurrency(transcriptSummaries, 4, (transcript) => this.fetchTranscript(apiKey, transcript.id)),
+      cursorCanAdvance: !hasMore,
+      hasMore
+    };
   }
 
   private async fetchTranscript(apiKey: string, transcriptId: string) {
@@ -603,6 +633,12 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     const lookupKey = key.toLowerCase();
     const [, value] =
       Object.entries(headers).find(([headerKey]) => headerKey.toLowerCase() === lookupKey) ?? [];
+    return Array.isArray(value) ? value[0] : value;
+  }
+
+  private queryValue(query: Record<string, string | string[] | undefined> | undefined, key: string) {
+    if (!query) return undefined;
+    const value = query[key];
     return Array.isArray(value) ? value[0] : value;
   }
 }

@@ -971,5 +971,12 @@ describe("Communication layer C2 proposal dedupe", () => {
       code: "invalid_message_links",
       statusCode: 422
     });
+    expect(prisma.communicationMessage.count).toHaveBeenCalledWith({
+      where: {
+        projectId: "project-1",
+        id: { in: ["message-1"] },
+        isDeletedByProvider: false
+      }
+    });
   });
 });

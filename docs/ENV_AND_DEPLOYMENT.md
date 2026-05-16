@@ -485,7 +485,9 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `FIREFLIES_READINESS_MODE=api` or `api_and_webhook` requires `FIREFLIES_API_KEY`
   - `FIREFLIES_READINESS_MODE=webhook` or `api_and_webhook` requires `FIREFLIES_WEBHOOK_SECRET`
   - `FIREFLIES_READINESS_MODE=webhook` verifies and records signed Fireflies events but does not fetch transcript details unless API mode is also enabled
+  - Fireflies API-dependent webhook sync must use a connector-scoped webhook URL such as `/v1/webhooks/fireflies?connectorId=<communicationConnectorId>`; unscoped signed events are ignored safely rather than imported into the wrong project
   - `FIREFLIES_API_BASE_URL` defaults to `https://api.fireflies.ai/graphql`
+  - Fireflies pull cursor advancement is conservative: capped/full provider pages leave `cursorAfter` empty and report `hasMore=true` so later syncs can retry without skipping transcript evidence
   - canonical provider runbook: [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md)
   - official API discovery: [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md)
   - `FIREFLIES_SMOKE_*` variables configure optional provider-specific HTTP smoke; dry-run/mock connector smoke does not require them

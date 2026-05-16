@@ -425,6 +425,13 @@ describe("ChangeProposalService", () => {
       code: "invalid_message_links",
       statusCode: 422
     });
+    expect(prisma.communicationMessage.count).toHaveBeenCalledWith({
+      where: {
+        projectId: "project-1",
+        id: { in: ["msg-cross-project"] },
+        isDeletedByProvider: false
+      }
+    });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 

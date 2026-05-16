@@ -41,11 +41,12 @@ export class ImpactResolverService {
 
   async buildMessageContext(projectId: string, messageId: string) {
     const message = await this.prisma.communicationMessage.findFirstOrThrow({
-      where: { id: messageId, projectId },
+      where: { id: messageId, projectId, isDeletedByProvider: false },
       include: {
         thread: {
           include: {
             messages: {
+              where: { isDeletedByProvider: false },
               orderBy: { sentAt: "desc" },
               take: 5
             }
@@ -77,6 +78,7 @@ export class ImpactResolverService {
       where: { id: threadId, projectId },
       include: {
         messages: {
+          where: { isDeletedByProvider: false },
           orderBy: { sentAt: "desc" },
           take: 8
         }

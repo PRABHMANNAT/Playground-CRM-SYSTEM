@@ -533,9 +533,13 @@ export class ConnectorsService {
         });
       }
 
+      const keepFirefliesQueuedForSyncProof = provider === "fireflies_ai" && (verification.connectorIds?.length ?? 0) > 0;
       await this.prisma.providerWebhookEvent.update({
         where: { id: webhookEvent.id },
-        data: { status: "processed", processedAt: new Date() }
+        data: {
+          status: keepFirefliesQueuedForSyncProof ? "queued" : "processed",
+          processedAt: keepFirefliesQueuedForSyncProof ? null : new Date()
+        }
       });
     } catch (error) {
       await this.prisma.providerWebhookEvent.update({
