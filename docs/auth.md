@@ -16,13 +16,14 @@ Auth responses return safe user fields only: `id`, `orgId`, `email`, `displayNam
 
 - Access tokens are JWTs signed with `JWT_ACCESS_SECRET`.
 - Refresh tokens are JWTs signed with `JWT_REFRESH_SECRET`.
+- Authenticated routes verify the JWT signature and then rehydrate the current active user from the database before service dispatch. Stale access-token role claims are replaced with current `users.workspace_role_default` / `global_role`, and inactive users receive `401 auth_user_inactive`.
 - Only `refresh_tokens.token_hash` is persisted. Raw refresh tokens are never stored in Prisma rows.
 - Refresh token use is single-rotation: a valid token is marked revoked before a replacement is issued.
 - Malformed or unverifiable refresh tokens return `401 refresh_invalid`; expired/revoked tokens return `401 refresh_expired`.
 
 ## Roles
 
-The JWT payload carries `userId`, `orgId`, `workspaceRoleDefault`, and `globalRole`.
+The JWT payload carries `userId`, `orgId`, `workspaceRoleDefault`, and `globalRole`. The role claims are a signed hint only; the backend authorizes with the current active user record on each authenticated request.
 
 - `manager`: can create projects, manage members, upload/reprocess source documents, rebuild Product Brain, manage connectors, run review actions, accept/reject proposals, manage client shares, and mutate Project Ops.
 - `dev`: can read assigned internal project surfaces where documented, use Socrates on internal surfaces, and write Live Doc drafts/comments, but cannot mutate authoritative truth, source documents, connectors, project membership, client shares, or Project Ops.

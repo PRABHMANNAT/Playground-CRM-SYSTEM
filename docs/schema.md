@@ -2,7 +2,7 @@
 
 Generated: 2026-05-16
 
-Git commit: 3ff38b3
+Git commit: e05ca66
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4961,7 +4961,7 @@ Production fail-fast rules implemented in `src/config/env.ts` include:
 - `QUEUE_MODE=inline` is rejected in production.
 - `STORAGE_DRIVER=local` is rejected in production.
 - Wildcard CORS origins are rejected in production.
-- Weak/default JWT, connector OAuth state, and client share token secrets are rejected in production.
+- Weak/default JWT, connector OAuth state, client share token, and metrics token secrets are rejected in production.
 - `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file` is required in production.
 - Placeholder Socrates model names and zero-cost production AI telemetry are rejected.
 

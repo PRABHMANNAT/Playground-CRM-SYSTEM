@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
 import sensible from "@fastify/sensible";
+import { timingSafeEqual } from "node:crypto";
 import type { AppContext } from "../types/index.js";
 import { toAppError } from "./errors.js";
 import { requestContextPlugin } from "./context.js";
@@ -70,7 +71,7 @@ export async function buildApp(context: AppContext) {
     const configuredToken = context.env.METRICS_TOKEN?.trim();
     if (configuredToken) {
       const providedToken = request.headers["x-metrics-token"]?.toString();
-      if (providedToken !== configuredToken) {
+      if (!constantTimeStringEqual(providedToken ?? "", configuredToken)) {
         throw app.httpErrors.forbidden("Metrics access denied");
       }
     }
@@ -119,4 +120,10 @@ export async function buildApp(context: AppContext) {
 
 export function redactSensitiveUrlForLogging(url: string) {
   return url.replace(/(\/v1\/client\/)[^/?#]+/g, "$1[redacted]");
+}
+
+function constantTimeStringEqual(actual: string, expected: string) {
+  const actualBuffer = Buffer.from(actual);
+  const expectedBuffer = Buffer.from(expected);
+  return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
 }

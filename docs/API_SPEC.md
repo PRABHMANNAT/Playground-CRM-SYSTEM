@@ -93,7 +93,7 @@ Any route that returns derived truth, AI answers, or change views must include e
 ## 3.1 Authentication
 
 ### Manager/dev authenticated routes
-Use bearer JWT access tokens.
+Use bearer JWT access tokens. Authenticated guards verify the JWT signature and then rehydrate the current active `users` row before service dispatch, so stale access-token role claims cannot keep deactivated users or downgraded client users on internal routes.
 
 ```http
 Authorization: Bearer <access_token>
@@ -1919,7 +1919,7 @@ Response: `{ projectId, upcomingRecurringMeetingsCount, upcomingImportedMeetings
 ### Feature 8 validation rules
 - series `interval` ≥ 1; `startDate` required; `endDate` must be after `startDate` if provided
 - occurrence generation bounded: 90-day window, max 200 per pass
-- OAuth state is HMAC-SHA256 signed, TTL 15 minutes, nonce verified with `crypto.timingSafeEqual`
+- OAuth state is HMAC-SHA256 signed, TTL 15 minutes, nonce and signature comparisons fail closed on malformed lengths before timing-safe comparison
 - calendar sync is idempotent: deduplication by `externalCalendarRef`
 - cost entry amount ≥ 0, ≤ 2 decimal places, currency must match `/^[A-Z]{3}$/`
 - client role blocked from all Feature 8 routes

@@ -26,6 +26,7 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
     CONNECTOR_OAUTH_STATE_SECRET: "prod_connector_state_32_chars_minimum",
     CLIENT_SHARE_TOKEN_SECRET: "prod_client_share_32_chars_minimum",
+    METRICS_TOKEN: "prod_metrics_token_32_chars_minimum",
     SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0.25",
     SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: "1.25",
     SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: "3",
@@ -68,14 +69,16 @@ describe("production environment safety", () => {
       JWT_ACCESS_SECRET: "change_me_access",
       JWT_REFRESH_SECRET: "dev_refresh_secret",
       CONNECTOR_OAUTH_STATE_SECRET: "change_me_connector_state_secret",
-      CLIENT_SHARE_TOKEN_SECRET: "change_me_client_share_secret"
+      CLIENT_SHARE_TOKEN_SECRET: "change_me_client_share_secret",
+      METRICS_TOKEN: ""
     });
 
     for (const path of [
       "JWT_ACCESS_SECRET",
       "JWT_REFRESH_SECRET",
       "CONNECTOR_OAUTH_STATE_SECRET",
-      "CLIENT_SHARE_TOKEN_SECRET"
+      "CLIENT_SHARE_TOKEN_SECRET",
+      "METRICS_TOKEN"
     ]) {
       expectEnvIssue(path);
     }

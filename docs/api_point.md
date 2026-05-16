@@ -60,7 +60,7 @@ Non-versioned utility routes:
 
 ### Auth model
 
-JWT Bearer tokens, verified on every authenticated route via `@fastify/jwt`.
+JWT Bearer tokens, verified on every authenticated route via `@fastify/jwt`, then revalidated against the current active `users` row before service dispatch. Stale access-token role claims do not override current database roles.
 
 ### Response convention
 
@@ -119,7 +119,7 @@ Details in [Section 3](#3-global-integration-conventions).
 | `dev` | Engineers, technical contributors | Broad read, no truth-write authority |
 | `client` | External stakeholders | Filtered read-only through tokenized client portal routes |
 
-The role is stored as `workspaceRoleDefault` in the JWT payload. The backend enforces it on every request.
+The role is stored as `workspaceRoleDefault` in the JWT payload, but the backend authorizes with the current active database user on every authenticated request.
 
 ### JWT payload shape
 
@@ -307,7 +307,7 @@ Pass `nextCursor` as the `cursor` param on the next request. When `hasMore` is `
 
 **Purpose:** Prometheus metrics endpoint.
 
-**Auth:** Public. If `METRICS_TOKEN` env var is set, requires header `x-metrics-token: <token>`.
+**Auth:** Public in local/test only when `METRICS_TOKEN` is unset. Production env validation requires a strong `METRICS_TOKEN`; callers must send `x-metrics-token: <token>`.
 
 **Response:** `text/plain; version=0.0.4` (Prometheus format)
 

@@ -304,9 +304,9 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 The current backend enforces upload size through Fastify multipart using `MAX_FILE_SIZE_BYTES`. Socrates and AI budget/rate controls are configured through the Socrates-specific envs above. There is no generic `RATE_LIMIT_ENABLED` / Redis-prefix switch or URL-fetch byte/redirect env in the current runtime.
 
 ## 5.10 Observability
-- `METRICS_TOKEN` optional
+- `METRICS_TOKEN` required in production
 
-The current repo exposes `/metrics` from the API process. If `METRICS_TOKEN` is set, callers must send a matching `x-metrics-token` header. Sentry/OTLP exporter envs are not wired in this backend revision.
+The current repo exposes `/metrics` from the API process. Local/test deployments may leave `METRICS_TOKEN` unset, but `NODE_ENV=production` fails fast unless `METRICS_TOKEN` is a non-placeholder value of at least 32 characters. Runtime comparison uses a length-checked timing-safe comparison. Sentry/OTLP exporter envs are not wired in this backend revision.
 
 ---
 
@@ -437,13 +437,14 @@ If a dev-header auth mode exists for local iteration, production boot must fail 
 ## 8.2 No local file storage in production
 Production must fail fast if `STORAGE_DRIVER=local`.
 This is enforced by `src/config/env.ts`; production must use `STORAGE_DRIVER=s3` with the required bucket, region, and access key settings.
+The local storage driver is still path-contained for development/test: resolved object keys must stay under `STORAGE_LOCAL_ROOT`, and traversal keys are rejected before read/write.
 
 ## 8.3 No wildcard CORS in production
 CORS must be explicit.
 This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `*` when `NODE_ENV=production`.
 
 ## 8.4 No weak production token secrets
-Production JWT, connector OAuth state, and client-share token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
+Production JWT, connector OAuth state, client-share token, and metrics-token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
 
 ## 8.5 No plaintext connector credentials in DB
 Use a secret manager or encrypted credential references.
@@ -453,6 +454,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 - development/test may use `CONNECTOR_CREDENTIAL_VAULT_MODE=memory`
 - production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
 - the encryption key is derived from `CONNECTOR_OAUTH_STATE_SECRET`
+- encrypted credential-vault directories/files are created with restrictive modes where the host filesystem supports POSIX permissions
 - `communication_connectors.credentials_ref` and `project_calendar_connections.credentials_ref` store only vault references, never raw OAuth tokens
 
 ## 8.6 OAuth and webhook rules
@@ -615,7 +617,7 @@ At minimum measure:
 - dashboard refresh duration
 - queue depth
 
-The current repo exposes a Prometheus-style `/metrics` endpoint from the API process. If `METRICS_TOKEN` is set, callers must send a matching `x-metrics-token` header.
+The current repo exposes a Prometheus-style `/metrics` endpoint from the API process. Production requires `METRICS_TOKEN`; callers must send a matching `x-metrics-token` header.
 
 ## 12.4 Audit trail
 Ensure important actions land in `audit_events`, such as:

@@ -137,6 +137,76 @@ describe("CalendarConnectionsService credential handling", () => {
     expect(jobs.enqueue).toHaveBeenCalled();
   });
 
+  it("rejects malformed OAuth state signatures without timingSafeEqual length errors", async () => {
+    const env = makeCalendarEnv();
+    const svc = new CalendarConnectionsService(
+      {} as any,
+      env,
+      makeProjectService("manager"),
+      makeAuditService(),
+      makeJobs(),
+      { putCredential: vi.fn(), getCredential: vi.fn(), revokeCredential: vi.fn() } as any
+    );
+    const rawState = Buffer.from(
+      JSON.stringify({ connectionId: "calendar-1", nonce: "nonce-1", sig: "short" }),
+      "utf8"
+    ).toString("base64url");
+
+    await expect(svc.handleOAuthCallback("google_calendar", "code-1", rawState)).rejects.toMatchObject({
+      statusCode: 400,
+      code: "calendar_oauth_invalid_signature"
+    });
+  });
+
+  it("stores redacted OAuth provider errors after callback exchange failure", async () => {
+    const env = makeCalendarEnv();
+    const nonce = "nonce-1";
+    const connectionId = "calendar-1";
+    const sig = crypto
+      .createHmac("sha256", env.CONNECTOR_OAUTH_STATE_SECRET)
+      .update(`${connectionId}:${nonce}`)
+      .digest("hex");
+    const rawState = Buffer.from(JSON.stringify({ connectionId, nonce, sig }), "utf8").toString("base64url");
+    const connection = {
+      id: connectionId,
+      orgId: "org-1",
+      projectId: "proj-1",
+      provider: "google_calendar",
+      status: "pending_auth",
+      configJson: {
+        pendingNonceHash: crypto.createHash("sha256").update(nonce).digest("hex"),
+        nonceExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+        actorUserId: "manager-1"
+      },
+      credentialsRef: null,
+      providerCursorJson: null
+    };
+    const prisma = {
+      projectCalendarConnection: {
+        findFirst: vi.fn().mockResolvedValue(connection),
+        update: vi.fn().mockResolvedValue(connection)
+      }
+    } as any;
+    const svc = new CalendarConnectionsService(
+      prisma,
+      env,
+      makeProjectService("manager"),
+      makeAuditService(),
+      makeJobs(),
+      { putCredential: vi.fn(), getCredential: vi.fn(), revokeCredential: vi.fn() } as any
+    );
+    (svc as any).exchangeCode = vi.fn().mockRejectedValue(new Error("Bearer calendar.secret.token failed"));
+
+    await expect(svc.handleOAuthCallback("google_calendar", "code-1", rawState)).rejects.toMatchObject({
+      statusCode: 502,
+      code: "calendar_oauth_exchange_failed"
+    });
+    expect(prisma.projectCalendarConnection.update).toHaveBeenCalledWith({
+      where: { id: connectionId },
+      data: { status: "error", lastError: "Token exchange failed: Bearer [redacted] failed" }
+    });
+  });
+
   it("loads calendar sync credentials from CredentialVault", async () => {
     const env = makeCalendarEnv();
     const credentialVault = {

@@ -55,8 +55,8 @@ export class CredentialVault {
       return { ref };
     }
 
-    await mkdir(this.rootDir, { recursive: true });
-    await writeFile(this.pathForRef(ref), JSON.stringify(record), "utf8");
+    await mkdir(this.rootDir, { recursive: true, mode: 0o700 });
+    await writeFile(this.pathForRef(ref), JSON.stringify(record), { encoding: "utf8", mode: 0o600 });
     return { ref };
   }
 

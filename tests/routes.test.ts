@@ -6,9 +6,14 @@ import { AppError } from "../src/app/errors.js";
 import type { AppContext } from "../src/types/index.js";
 
 function createToken(role: "manager" | "dev" | "client") {
+  const userIdByRole = {
+    manager: "user-1",
+    dev: "dev-user-1",
+    client: "client-user-1"
+  } satisfies Record<"manager" | "dev" | "client", string>;
   return jwt.sign(
     {
-      userId: "user-1",
+      userId: userIdByRole[role],
       orgId: "org-1",
       workspaceRoleDefault: role,
       globalRole: "owner"
@@ -579,7 +584,22 @@ function createContext() {
       METRICS_TOKEN: undefined
     },
     logger: pino({ enabled: false }),
-    prisma: {} as any,
+    prisma: {
+      user: {
+        findFirst: vi.fn(async ({ where }: any) => {
+          if (where?.id === "user-1" && where?.orgId === "org-1") {
+            return { id: "user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" };
+          }
+          if (where?.id === "dev-user-1" && where?.orgId === "org-1") {
+            return { id: "dev-user-1", orgId: "org-1", workspaceRoleDefault: "dev", globalRole: "member" };
+          }
+          if (where?.id === "client-user-1" && where?.orgId === "org-1") {
+            return { id: "client-user-1", orgId: "org-1", workspaceRoleDefault: "client", globalRole: "member" };
+          }
+          return null;
+        })
+      }
+    } as any,
     storage: {} as any,
     generationProvider: {} as any,
     embeddingProvider: {} as any,
@@ -635,6 +655,46 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(200);
     expect(context.services.authService.signup).toHaveBeenCalled();
+  });
+
+  it("rejects stale access tokens when the signed user is no longer active", async () => {
+    vi.mocked(context.services.projectService.listProjects).mockClear();
+    const staleToken = jwt.sign(
+      { userId: "inactive-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" },
+      "test-access-secret"
+    );
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/projects",
+      headers: {
+        authorization: `Bearer ${staleToken}`
+      }
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(JSON.parse(response.body).error.code).toBe("auth_user_inactive");
+    expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
+  });
+
+  it("uses current database roles instead of stale JWT role claims", async () => {
+    vi.mocked(context.services.projectService.listProjects).mockClear();
+    const staleManagerToken = jwt.sign(
+      { userId: "client-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" },
+      "test-access-secret"
+    );
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/projects",
+      headers: {
+        authorization: `Bearer ${staleManagerToken}`
+      }
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(JSON.parse(response.body).error.code).toBe("client_internal_access_forbidden");
+    expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
   });
 
   it("blocks client workspace tokens from internal product routes before service dispatch", async () => {
@@ -1014,7 +1074,7 @@ describe("route contracts", () => {
     expect(dashboardResponse.statusCode).toBe(200);
     expect(context.services.dashboardService.getProjectDashboard).toHaveBeenCalledWith(
       "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
-      "user-1",
+      "dev-user-1",
       { forceRefresh: false }
     );
 
@@ -1090,7 +1150,7 @@ describe("route contracts", () => {
     expect(currentResponse.statusCode).toBe(200);
     expect(context.services.liveDocService.getCurrent).toHaveBeenCalledWith(
       "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
-      "user-1",
+      "dev-user-1",
       { forceRefresh: true }
     );
 
@@ -1205,8 +1265,8 @@ describe("route contracts", () => {
     expect(meetingsResponse.statusCode).toBe(200);
     expect(context.services.projectOpsService.listMeetings).toHaveBeenCalledWith(
       projectId,
-      "user-1",
-      { from: undefined, to: undefined, limit: 10 }
+      "dev-user-1",
+      expect.objectContaining({ limit: 10 })
     );
 
     const createMeetingResponse = await app.inject({

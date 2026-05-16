@@ -136,4 +136,21 @@ describe("AuthService refresh token safety", () => {
     });
     expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
   });
+
+  it("does not return inactive users from getMe", async () => {
+    const prisma = {
+      user: {
+        findFirst: vi.fn(async () => null)
+      }
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    await expect(service.getMe("inactive-user-1")).rejects.toMatchObject({
+      statusCode: 404,
+      code: "user_not_found"
+    });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { id: "inactive-user-1", isActive: true }
+    });
+  });
 });

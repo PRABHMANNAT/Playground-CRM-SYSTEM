@@ -8,6 +8,8 @@ Dry-run and mock smoke reports are not launch proof. The only acceptable backend
 
 The current audit also hardens Step 5 connector config persistence: connector metadata patches now reject token/secret/credential/password keys and obvious OAuth/Bearer token values before Prisma persistence. Provider credentials must continue to enter only through OAuth/provider adapters and `CredentialVault`.
 
+Security scan follow-up adds four release requirements: authenticated routes must rehydrate current active users before trusting access-token role claims; local storage keys must remain path-contained under `STORAGE_LOCAL_ROOT`; calendar OAuth state comparison and provider-error persistence must fail closed and redact secrets; and production `/metrics` must be protected by a strong `METRICS_TOKEN`.
+
 ## Part 4 AI Quality Gate
 
 Launch readiness now includes the deterministic eval gate in addition to tests and smoke. `npm run eval:all` must pass before a backend release candidate is considered valid. The gate enforces minimum case counts, blocking safety categories, citation/open-target scoring, source-precedence scoring, client-safe leakage denial, low-evidence honesty, token-budget checks, false-positive resistance, and invalid-ref handling.

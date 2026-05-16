@@ -3,7 +3,35 @@ import { AppError } from "./errors.js";
 
 export async function requireAuth(request: FastifyRequest) {
   await request.jwtVerify();
-  request.authUser = request.user as typeof request.authUser;
+  const signedUser = request.user as typeof request.authUser;
+  if (!signedUser) {
+    throw new AppError(401, "Authentication required", "auth_required");
+  }
+
+  const currentUser = await request.appContext.prisma.user.findFirst({
+    where: {
+      id: signedUser.userId,
+      orgId: signedUser.orgId,
+      isActive: true
+    },
+    select: {
+      id: true,
+      orgId: true,
+      workspaceRoleDefault: true,
+      globalRole: true
+    }
+  });
+
+  if (!currentUser) {
+    throw new AppError(401, "Authenticated user is inactive", "auth_user_inactive");
+  }
+
+  request.authUser = {
+    userId: currentUser.id,
+    orgId: currentUser.orgId,
+    workspaceRoleDefault: currentUser.workspaceRoleDefault,
+    globalRole: currentUser.globalRole
+  };
 }
 
 export function requireWorkspaceRole(request: FastifyRequest, roles: Array<"manager" | "dev" | "client">) {

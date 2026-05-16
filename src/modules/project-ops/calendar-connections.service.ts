@@ -190,7 +190,7 @@ export class CalendarConnectionsService {
 
     const storedNonceHash = configJson["pendingNonceHash"] as string;
     const incomingNonceHash = crypto.createHash("sha256").update(parsed.nonce).digest("hex");
-    if (!crypto.timingSafeEqual(Buffer.from(storedNonceHash), Buffer.from(incomingNonceHash))) {
+    if (!constantTimeEqual(storedNonceHash, incomingNonceHash)) {
       throw new AppError(400, "OAuth nonce mismatch", "calendar_oauth_nonce_mismatch");
     }
 
@@ -199,11 +199,12 @@ export class CalendarConnectionsService {
     try {
       tokens = await this.exchangeCode(provider, code);
     } catch (error) {
+      const sanitizedError = sanitizeProviderError(error instanceof Error ? error.message : String(error));
       await this.prisma.projectCalendarConnection.update({
         where: { id: connectionId },
         data: {
           status: "error",
-          lastError: `Token exchange failed: ${error instanceof Error ? error.message : String(error)}`
+          lastError: `Token exchange failed: ${sanitizedError ?? "provider_error"}`
         }
       });
       throw new AppError(502, "Failed to exchange OAuth code", "calendar_oauth_exchange_failed");
@@ -414,7 +415,7 @@ export class CalendarConnectionsService {
         "calendar_sync_completed"
       );
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error);
+      const errorMsg = sanitizeProviderError(error instanceof Error ? error.message : String(error)) ?? "provider_error";
       await this.prisma.projectCalendarSyncRun.update({
         where: { id: syncRun.id },
         data: { status: "failed", finishedAt: new Date(), errorMessage: errorMsg }
@@ -682,7 +683,7 @@ export class CalendarConnectionsService {
 
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`Google token exchange failed: ${text}`);
+      throw new Error(`Google token exchange failed: ${sanitizeProviderError(text) ?? "provider_error"}`);
     }
 
     const data = (await res.json()) as {
@@ -738,7 +739,7 @@ export class CalendarConnectionsService {
 
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`Microsoft token exchange failed: ${text}`);
+      throw new Error(`Microsoft token exchange failed: ${sanitizeProviderError(text) ?? "provider_error"}`);
     }
 
     const data = (await res.json()) as {
@@ -807,12 +808,20 @@ export class CalendarConnectionsService {
     } catch {
       throw new AppError(400, "Invalid OAuth state parameter", "calendar_oauth_invalid_state");
     }
+    if (
+      !parsed ||
+      typeof parsed.connectionId !== "string" ||
+      typeof parsed.nonce !== "string" ||
+      typeof parsed.sig !== "string"
+    ) {
+      throw new AppError(400, "Invalid OAuth state parameter", "calendar_oauth_invalid_state");
+    }
 
     const stateSecret = this.env.CONNECTOR_OAUTH_STATE_SECRET;
     const raw = `${parsed.connectionId}:${parsed.nonce}`;
     const expectedSig = crypto.createHmac("sha256", stateSecret).update(raw).digest("hex");
 
-    if (!crypto.timingSafeEqual(Buffer.from(expectedSig), Buffer.from(parsed.sig))) {
+    if (!constantTimeEqual(expectedSig, parsed.sig)) {
       throw new AppError(400, "OAuth state signature invalid", "calendar_oauth_invalid_signature");
     }
 
@@ -914,6 +923,12 @@ function sanitizeProviderError(message: string | null) {
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
     .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
     .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
+}
+
+function constantTimeEqual(expected: string, actual: string) {
+  const expectedBuffer = Buffer.from(expected);
+  const actualBuffer = Buffer.from(actual);
+  return expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
 // ─── Provider event shape ──────────────────────────────────────────────────

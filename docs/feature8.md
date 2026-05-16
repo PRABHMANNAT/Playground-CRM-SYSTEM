@@ -116,7 +116,7 @@ Recurring events are materialized into concrete `ProjectEvent` rows within a 90-
 The system imports events as `ProjectEvent` rows with `source=imported`. It never writes back to the provider. This keeps the integration simple and avoids write-permission scope requests.
 
 ### HMAC-signed OAuth state
-The OAuth state param contains `{ connectionId, nonce, sig }` as a base64url JSON blob. The HMAC-SHA256 sig uses `CONNECTOR_OAUTH_STATE_SECRET` so the callback can verify the request came from this server without a round-trip to the database. The nonce is stored in `configJson` and verified with `crypto.timingSafeEqual()` to prevent reuse. Provider access/refresh tokens are never stored in `configJson`; they are written to the credential vault and referenced by `credentialsRef`.
+The OAuth state param contains `{ connectionId, nonce, sig }` as a base64url JSON blob. The HMAC-SHA256 sig uses `CONNECTOR_OAUTH_STATE_SECRET` so the callback can verify the request came from this server without a round-trip to the database. The nonce is stored in `configJson` and verified with length-checked timing-safe comparison to prevent reuse without allowing malformed signatures to crash the callback. Provider access/refresh tokens are never stored in `configJson`; they are written to the credential vault and referenced by `credentialsRef`. Provider error text is redacted before being stored on connection/sync rows.
 
 ### Ledger vs financial summary
 `projectFinancialSummary.spentAmount` is a manager-maintained figure. `projectCostEntry` is the immutable ledger. Ops summary takes `max(spentAmount, ledgerTotal)` as the authoritative spent figure, ensuring the display never shows less than what is ledgered.

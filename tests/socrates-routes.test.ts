@@ -100,7 +100,19 @@ function createContext(): AppContext {
       METRICS_TOKEN: undefined,
     },
     logger: pino({ enabled: false }),
-    prisma: {} as any,
+    prisma: {
+      user: {
+        findFirst: vi.fn(async ({ where }: any) => {
+          if (where?.id === "user-1" && where?.orgId === "org-1") {
+            return { id: "user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" };
+          }
+          if (where?.id === "client-1" && where?.orgId === "org-1") {
+            return { id: "client-1", orgId: "org-1", workspaceRoleDefault: "client", globalRole: "member" };
+          }
+          return null;
+        })
+      }
+    } as any,
     storage: {} as any,
     generationProvider: {} as any,
     embeddingProvider: {} as any,

@@ -334,6 +334,14 @@ const envSchema = z.object({
       });
     }
 
+    if (isWeakProductionSecret(value.METRICS_TOKEN)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["METRICS_TOKEN"],
+        message: "METRICS_TOKEN must be set to a non-placeholder value of at least 32 characters in production"
+      });
+    }
+
     if (!value.SOCRATES_ENABLE_MODEL_FALLBACK) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
