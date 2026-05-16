@@ -6,7 +6,9 @@ const env = {
   JWT_ACCESS_SECRET: "test-access-secret-with-enough-length",
   JWT_REFRESH_SECRET: "test-refresh-secret-with-enough-length",
   JWT_ACCESS_TTL: "15m",
-  JWT_REFRESH_TTL: "30d"
+  JWT_REFRESH_TTL: "30d",
+  SIGNUP_MODE: "open",
+  SIGNUP_ALLOWED_EMAIL_DOMAINS: ""
 } as any;
 
 function createRefreshToken(payload: Record<string, unknown>) {
@@ -14,6 +16,62 @@ function createRefreshToken(payload: Record<string, unknown>) {
 }
 
 describe("AuthService refresh token safety", () => {
+  it("blocks public signup when signup mode is disabled before creating orgs or users", async () => {
+    const prisma = {
+      user: { findFirst: vi.fn() },
+      organization: { create: vi.fn() },
+      refreshToken: { create: vi.fn() }
+    } as any;
+    const service = new AuthService(
+      prisma,
+      { ...env, SIGNUP_MODE: "disabled" },
+      { record: vi.fn() } as any
+    );
+
+    await expect(
+      service.signup({
+        orgName: "Blocked Org",
+        email: "owner@example.com",
+        password: "Password123!",
+        displayName: "Owner"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "signup_disabled"
+    });
+
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+  });
+
+  it("enforces invite-only signup domain allowlist before creating orgs or users", async () => {
+    const prisma = {
+      user: { findFirst: vi.fn() },
+      organization: { create: vi.fn() },
+      refreshToken: { create: vi.fn() }
+    } as any;
+    const service = new AuthService(
+      prisma,
+      { ...env, SIGNUP_MODE: "invite_only", SIGNUP_ALLOWED_EMAIL_DOMAINS: "trusted.example" },
+      { record: vi.fn() } as any
+    );
+
+    await expect(
+      service.signup({
+        orgName: "Blocked Org",
+        email: "owner@untrusted.example",
+        password: "Password123!",
+        displayName: "Owner"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "signup_invite_required"
+    });
+
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+  });
+
   it("returns a deliberate 401 for malformed refresh tokens", async () => {
     const prisma = {
       refreshToken: {

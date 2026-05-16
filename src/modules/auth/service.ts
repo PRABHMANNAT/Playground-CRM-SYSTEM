@@ -20,6 +20,8 @@ export class AuthService {
     password: string;
     displayName: string;
   }) {
+    this.assertSignupAllowed(input.email);
+
     const existing = await this.prisma.user.findFirst({
       where: {
         email: input.email
@@ -202,5 +204,23 @@ export class AuthService {
     });
 
     return { accessToken, refreshToken };
+  }
+
+  private assertSignupAllowed(email: string) {
+    if (this.env.SIGNUP_MODE === "disabled") {
+      throw new AppError(403, "Public signup is disabled", "signup_disabled");
+    }
+
+    if (this.env.SIGNUP_MODE !== "invite_only") {
+      return;
+    }
+
+    const allowedDomains = this.env.SIGNUP_ALLOWED_EMAIL_DOMAINS.split(",")
+      .map((domain) => domain.trim().toLowerCase())
+      .filter(Boolean);
+    const emailDomain = email.split("@").pop()?.toLowerCase() ?? "";
+    if (!emailDomain || !allowedDomains.includes(emailDomain)) {
+      throw new AppError(403, "Signup requires an invitation or approved email domain", "signup_invite_required");
+    }
   }
 }

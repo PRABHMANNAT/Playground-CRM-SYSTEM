@@ -4,6 +4,13 @@ import { jobKeys } from "../src/lib/jobs/keys.js";
 import { assertProductionQueueMode, getJobExecutionPolicy } from "../src/lib/jobs/policy.js";
 import { JobNames } from "../src/lib/jobs/types.js";
 
+const ids = {
+  connector: "11111111-1111-4111-8111-111111111111",
+  org: "22222222-2222-4222-8222-222222222222",
+  project: "33333333-3333-4333-8333-333333333333",
+  syncRun: "44444444-4444-4444-8444-444444444444"
+};
+
 function createContext() {
   const services = {
     documentService: {
@@ -70,9 +77,9 @@ describe("createJobHandlers", () => {
     const handlers = createJobHandlers(context);
 
     await handlers[JobNames.ingestCommunicationBatch]?.({
-      connectorId: "connector-1",
-      projectId: "project-1",
-      syncRunId: "sync-run-1",
+      connectorId: ids.connector,
+      projectId: ids.project,
+      syncRunId: ids.syncRun,
       provider: "manual_import",
       threads: [{ providerThreadId: "thread-1", participants: [] }],
       messages: [
@@ -88,9 +95,9 @@ describe("createJobHandlers", () => {
     });
 
     expect(context.services.communicationsService.ingestion.runIngestBatchJob).toHaveBeenCalledWith({
-      connectorId: "connector-1",
-      projectId: "project-1",
-      syncRunId: "sync-run-1",
+      connectorId: ids.connector,
+      projectId: ids.project,
+      syncRunId: ids.syncRun,
       provider: "manual_import",
       threads: [{ providerThreadId: "thread-1", participants: [] }],
       messages: [
@@ -104,6 +111,45 @@ describe("createJobHandlers", () => {
         }
       ]
     });
+  });
+
+  it("rejects malformed internal DB ids while allowing provider refs and idempotency keys", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+
+    await expect(
+      handlers[JobNames.syncCommunicationConnector]?.({
+        connectorId: "connector-1",
+        projectId: ids.project,
+        syncType: "manual",
+        syncRunId: ids.syncRun,
+        idempotencyKey: "sync:provider-ref:cursor-1"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "job_payload_invalid"
+    });
+
+    await handlers[JobNames.ingestCommunicationBatch]?.({
+      connectorId: ids.connector,
+      projectId: ids.project,
+      syncRunId: ids.syncRun,
+      provider: "manual_import",
+      threads: [{ providerThreadId: "provider-thread-1", participants: [] }],
+      messages: [
+        {
+          providerThreadId: "provider-thread-1",
+          providerMessageId: "provider-message-1",
+          senderLabel: "Client",
+          sentAt: "2026-04-19T10:00:00.000Z",
+          bodyText: "Need weekly reporting.",
+          messageType: "user"
+        }
+      ]
+    });
+
+    expect(context.services.communicationsService.sync.runSyncJob).not.toHaveBeenCalled();
+    expect(context.services.communicationsService.ingestion.runIngestBatchJob).toHaveBeenCalledTimes(1);
   });
 
   it("rejects invalid job payloads before dispatching to services", async () => {
@@ -127,20 +173,20 @@ describe("createJobHandlers", () => {
   it("preserves dashboard refresh idempotency keys through payload validation", async () => {
     const context = createContext();
     const handlers = createJobHandlers(context);
-    const idempotencyKey = "dashboard:project:project-1:accepted_change:2026-05-14T12:04";
+    const idempotencyKey = `dashboard:project:${ids.project}:accepted_change:2026-05-14T12:04`;
 
     await handlers[JobNames.refreshDashboardSnapshot]?.({
       scope: "project",
-      orgId: "org-1",
-      projectId: "project-1",
+      orgId: ids.org,
+      projectId: ids.project,
       reason: "accepted_change",
       idempotencyKey
     });
 
     expect(context.services.dashboardService.refreshSnapshotJob).toHaveBeenCalledWith({
       scope: "project",
-      orgId: "org-1",
-      projectId: "project-1",
+      orgId: ids.org,
+      projectId: ids.project,
       reason: "accepted_change",
       idempotencyKey
     });
@@ -153,8 +199,8 @@ describe("createJobHandlers", () => {
     await expect(
       handlers[JobNames.refreshDashboardSnapshot]?.({
         scope: "general",
-        orgId: "org-1",
-        projectId: "project-1",
+        orgId: ids.org,
+        projectId: ids.project,
         reason: "bad_general_payload"
       })
     ).rejects.toMatchObject({
@@ -164,7 +210,7 @@ describe("createJobHandlers", () => {
     await expect(
       handlers[JobNames.refreshDashboardSnapshot]?.({
         scope: "project",
-        orgId: "org-1",
+        orgId: ids.org,
         reason: "missing_project"
       })
     ).rejects.toMatchObject({

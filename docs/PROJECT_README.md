@@ -114,6 +114,8 @@ npx prisma validate
 
 Public-launch env must keep `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`. The API process applies generic Fastify security headers and rate limits, with stricter profiles for auth, tokenized client portal, webhooks, document upload, and Socrates SSE streaming. Multi-instance public deployments should also keep shared gateway/WAF controls in front of the API.
 
+Public-launch auth and share-link policy must also be explicit: `SIGNUP_MODE=open` is rejected in production, `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` is required for client share links, and `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` must be a separate strong secret from `CONNECTOR_OAUTH_STATE_SECRET`.
+
 ## Launch Ownership
 
 - Frontend owner: use [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).

@@ -225,6 +225,8 @@ Intended for:
 - `HOST`
 - `LOG_LEVEL`
 - `APP_BASE_URL`
+- `FRONTEND_BASE_URL`
+- `CLIENT_PORTAL_BASE_URL`
 - `CORS_ALLOWED_ORIGINS`
 
 ## 5.2 Database
@@ -257,7 +259,11 @@ Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `NODE_ENV=pro
 - `JWT_REFRESH_SECRET`
 - `JWT_ACCESS_TTL`
 - `JWT_REFRESH_TTL`
+- `SIGNUP_MODE` = `open | invite_only | disabled`
+- `SIGNUP_ALLOWED_EMAIL_DOMAINS` comma-separated list used when `SIGNUP_MODE=invite_only`
 - `PASSWORD_HASH_COST`
+
+Production rejects `SIGNUP_MODE=open`. Use `SIGNUP_MODE=invite_only` with an explicit allowed-domain list for controlled org creation, or `SIGNUP_MODE=disabled` when orgs/users are provisioned out of band.
 
 ## 5.6 AI
 - `ANTHROPIC_API_KEY`
@@ -341,6 +347,8 @@ PORT=3000
 HOST=0.0.0.0
 LOG_LEVEL=debug
 APP_BASE_URL=http://localhost:3000
+FRONTEND_BASE_URL=http://localhost:3001
+CLIENT_PORTAL_BASE_URL=http://localhost:3001
 CORS_ALLOWED_ORIGINS=http://localhost:3001
 
 DATABASE_URL=postgresql://orchestra:orchestra@localhost:5432/orchestra
@@ -362,6 +370,8 @@ JWT_ACCESS_SECRET=dev_access_secret
 JWT_REFRESH_SECRET=dev_refresh_secret
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=30d
+SIGNUP_MODE=invite_only
+SIGNUP_ALLOWED_EMAIL_DOMAINS=orchestra.local
 PASSWORD_HASH_COST=12
 
 ANTHROPIC_API_KEY=...
@@ -409,6 +419,7 @@ FIREFLIES_SMOKE_KEEP_DATA=false
 
 CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file
 CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
+CONNECTOR_CREDENTIAL_ENCRYPTION_KEY=replace_with_separate_long_random_secret
 CONNECTOR_SYNC_BATCH_SIZE=100
 CONNECTOR_SYNC_MAX_BACKFILL_DAYS=30
 
@@ -467,7 +478,7 @@ CORS must be explicit.
 This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `*` when `NODE_ENV=production`.
 
 ## 8.4 No weak production token secrets
-Production JWT, connector OAuth state, client-share token, and metrics-token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
+Production JWT, connector OAuth state, connector credential encryption, client-share token, and metrics-token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
 
 ## 8.5 No plaintext connector credentials in DB
 Use a secret manager or encrypted credential references.
@@ -476,7 +487,8 @@ The current repo stores provider credentials only through `CredentialVault`.
 
 - development/test may use `CONNECTOR_CREDENTIAL_VAULT_MODE=memory`
 - production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
-- the encryption key is derived from `CONNECTOR_OAUTH_STATE_SECRET`
+- OAuth state signing uses `CONNECTOR_OAUTH_STATE_SECRET`
+- credential encryption uses the separate `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY`; production fails fast if it is weak or equals `CONNECTOR_OAUTH_STATE_SECRET`
 - encrypted credential-vault directories/files are created with restrictive modes where the host filesystem supports POSIX permissions
 - `communication_connectors.credentials_ref` and `project_calendar_connections.credentials_ref` store only vault references, never raw OAuth tokens
 

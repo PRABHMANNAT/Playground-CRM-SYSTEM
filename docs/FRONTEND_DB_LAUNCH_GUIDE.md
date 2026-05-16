@@ -89,6 +89,8 @@ Minimum local variables:
 ```powershell
 $env:NODE_ENV='development'
 $env:APP_BASE_URL='http://127.0.0.1:3000'
+$env:FRONTEND_BASE_URL='http://localhost:3001'
+$env:CLIENT_PORTAL_BASE_URL='http://localhost:3001'
 $env:CORS_ALLOWED_ORIGINS='http://localhost:3001'
 $env:DATABASE_URL='postgresql://postgres:postgres@localhost:5432/orchestra'
 $env:REDIS_URL='redis://localhost:6379'
@@ -97,7 +99,10 @@ $env:STORAGE_DRIVER='local'
 $env:STORAGE_LOCAL_ROOT='./storage'
 $env:JWT_ACCESS_SECRET='local_access_secret_at_least_16_chars'
 $env:JWT_REFRESH_SECRET='local_refresh_secret_at_least_16_chars'
+$env:SIGNUP_MODE='invite_only'
+$env:SIGNUP_ALLOWED_EMAIL_DOMAINS='orchestra.local'
 $env:CONNECTOR_OAUTH_STATE_SECRET='local_connector_state_secret_32_chars_min'
+$env:CONNECTOR_CREDENTIAL_ENCRYPTION_KEY='local_connector_encryption_secret_32_chars_min'
 $env:CLIENT_SHARE_TOKEN_SECRET='local_client_share_secret_32_chars_min'
 ```
 
@@ -202,6 +207,9 @@ Production must not use:
 - Weak/default JWT secrets.
 - Weak/default `CLIENT_SHARE_TOKEN_SECRET`.
 - Weak/default `CONNECTOR_OAUTH_STATE_SECRET`.
+- Weak/default `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY`, or reusing the OAuth state secret as the credential encryption key.
+- `SIGNUP_MODE=open`; production must use `invite_only` with an allowed-domain policy or `disabled`.
+- Missing `CLIENT_PORTAL_BASE_URL` / `FRONTEND_BASE_URL`, because client share links must not point at the API host.
 - Unsafe credential vault mode.
 - Placeholder AI model names.
 

@@ -132,6 +132,7 @@ MICROSOFT_CLIENT_ID=
 MICROSOFT_CLIENT_SECRET=
 MICROSOFT_TENANT_ID=common
 CONNECTOR_OAUTH_STATE_SECRET=        # 32+ byte random secret for HMAC signing
+CONNECTOR_CREDENTIAL_ENCRYPTION_KEY= # separate 32+ byte random secret for CredentialVault encryption
 APP_BASE_URL=              # used for OAuth redirect_uri and post-auth redirects
 ```
 

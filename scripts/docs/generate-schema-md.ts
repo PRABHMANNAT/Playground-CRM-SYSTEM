@@ -259,24 +259,24 @@ function extractJobNames() {
 
 function extractJobPayloadNotes() {
   return [
-    ["parse_document", "documentVersionPayloadSchema", "{ documentVersionId: uuid/string, parseRevision: nonnegative int }"],
-    ["chunk_document", "documentVersionPayloadSchema", "{ documentVersionId: uuid/string, parseRevision: nonnegative int }"],
-    ["embed_document_chunks", "documentVersionPayloadSchema", "{ documentVersionId: uuid/string, parseRevision: nonnegative int }"],
-    ["generate_source_package", "projectPayloadSchema", "{ projectId: uuid/string }"],
-    ["generate_clarified_brief", "projectPayloadSchema", "{ projectId: uuid/string }"],
-    ["generate_brain_graph", "projectPayloadSchema", "{ projectId: uuid/string }"],
-    ["generate_product_brain", "projectPayloadSchema", "{ projectId: uuid/string }"],
-    ["generate_live_doc", "liveDocPayloadSchema", "{ projectId: uuid/string, actorUserId?: uuid/string, proposalId?: uuid/string, reason?: string }"],
-    ["apply_accepted_change", "acceptedChangePayloadSchema", "{ projectId: uuid/string, proposalId: uuid/string }"],
-    ["precompute_socrates_suggestions", "socratesSuggestionPayloadSchema", "{ projectId: uuid/string, sessionId: uuid/string }"],
-    ["refresh_dashboard_snapshot", "dashboardPayloadSchema", "{ scope: general|project, orgId: uuid/string, projectId?: uuid/string, reason?: string, idempotencyKey?: string }"],
-    ["sync_communication_connector", "connectorSyncPayloadSchema", "{ connectorId, projectId, syncType, syncRunId, idempotencyKey? }"],
-    ["ingest_communication_batch", "ingestBatchPayloadSchema", "{ projectId, connectorId, provider, syncRunId?, threads: unknown[], messages: unknown[] }"],
-    ["index_communication_message", "messagePayloadSchema", "{ messageId, idempotencyKey? }"],
-    ["classify_message_insight", "messageClassificationPayloadSchema", "{ messageId, projectId, idempotencyKey? }"],
-    ["classify_thread_insight", "threadClassificationPayloadSchema", "{ threadId, projectId, idempotencyKey? }"],
-    ["generate_change_proposal_from_insight", "proposalFromInsightPayloadSchema", "{ projectId, insightId? xor threadInsightId? }"],
-    ["sync_calendar_connection", "calendarSyncPayloadSchema", "{ connectionId, projectId, syncType, syncRunId, idempotencyKey? }"]
+    ["parse_document", "documentVersionPayloadSchema", "{ documentVersionId: uuid, parseRevision: nonnegative int }"],
+    ["chunk_document", "documentVersionPayloadSchema", "{ documentVersionId: uuid, parseRevision: nonnegative int }"],
+    ["embed_document_chunks", "documentVersionPayloadSchema", "{ documentVersionId: uuid, parseRevision: nonnegative int }"],
+    ["generate_source_package", "projectPayloadSchema", "{ projectId: uuid }"],
+    ["generate_clarified_brief", "projectPayloadSchema", "{ projectId: uuid }"],
+    ["generate_brain_graph", "projectPayloadSchema", "{ projectId: uuid }"],
+    ["generate_product_brain", "projectPayloadSchema", "{ projectId: uuid }"],
+    ["generate_live_doc", "liveDocPayloadSchema", "{ projectId: uuid, actorUserId?: uuid, proposalId?: uuid, reason?: string }"],
+    ["apply_accepted_change", "acceptedChangePayloadSchema", "{ projectId: uuid, proposalId: uuid }"],
+    ["precompute_socrates_suggestions", "socratesSuggestionPayloadSchema", "{ projectId: uuid, sessionId: uuid }"],
+    ["refresh_dashboard_snapshot", "dashboardPayloadSchema", "{ scope: general|project, orgId: uuid, projectId?: uuid, reason?: string, idempotencyKey?: string }"],
+    ["sync_communication_connector", "connectorSyncPayloadSchema", "{ connectorId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? }"],
+    ["ingest_communication_batch", "ingestBatchPayloadSchema", "{ projectId: uuid, connectorId: uuid, provider, syncRunId?: uuid, threads: provider refs, messages: provider refs }"],
+    ["index_communication_message", "messagePayloadSchema", "{ messageId: uuid, idempotencyKey? }"],
+    ["classify_message_insight", "messageClassificationPayloadSchema", "{ messageId: uuid, projectId: uuid, idempotencyKey? }"],
+    ["classify_thread_insight", "threadClassificationPayloadSchema", "{ threadId: uuid, projectId: uuid, idempotencyKey? }"],
+    ["generate_change_proposal_from_insight", "proposalFromInsightPayloadSchema", "{ projectId: uuid, insightId?: uuid xor threadInsightId?: uuid }"],
+    ["sync_calendar_connection", "calendarSyncPayloadSchema", "{ connectionId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? }"]
   ];
 }
 

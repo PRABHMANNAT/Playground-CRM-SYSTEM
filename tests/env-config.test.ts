@@ -12,6 +12,8 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     ...originalEnv,
     NODE_ENV: "production",
     APP_BASE_URL: "https://api.orchestra.example",
+    FRONTEND_BASE_URL: "https://app.orchestra.example",
+    CLIENT_PORTAL_BASE_URL: "https://portal.orchestra.example",
     CORS_ALLOWED_ORIGINS: "https://app.orchestra.example",
     DATABASE_URL: "postgresql://user:pass@db.example:5432/orchestra",
     REDIS_URL: "redis://redis.example:6379",
@@ -23,8 +25,11 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     S3_SECRET_ACCESS_KEY: "placeholder-secret-key",
     JWT_ACCESS_SECRET: "prod_access_secret_32_chars_minimum",
     JWT_REFRESH_SECRET: "prod_refresh_secret_32_chars_minimum",
+    SIGNUP_MODE: "invite_only",
+    SIGNUP_ALLOWED_EMAIL_DOMAINS: "orchestra.example",
     CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
     CONNECTOR_OAUTH_STATE_SECRET: "prod_connector_state_32_chars_minimum",
+    CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "prod_connector_encryption_32_chars_minimum",
     CLIENT_SHARE_TOKEN_SECRET: "prod_client_share_32_chars_minimum",
     METRICS_TOKEN: "prod_metrics_token_32_chars_minimum",
     SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0.25",
@@ -69,6 +74,7 @@ describe("production environment safety", () => {
       JWT_ACCESS_SECRET: "change_me_access",
       JWT_REFRESH_SECRET: "dev_refresh_secret",
       CONNECTOR_OAUTH_STATE_SECRET: "change_me_connector_state_secret",
+      CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "change_me_connector_credential_encryption_key",
       CLIENT_SHARE_TOKEN_SECRET: "change_me_client_share_secret",
       METRICS_TOKEN: ""
     });
@@ -77,6 +83,7 @@ describe("production environment safety", () => {
       "JWT_ACCESS_SECRET",
       "JWT_REFRESH_SECRET",
       "CONNECTOR_OAUTH_STATE_SECRET",
+      "CONNECTOR_CREDENTIAL_ENCRYPTION_KEY",
       "CLIENT_SHARE_TOKEN_SECRET",
       "METRICS_TOKEN"
     ]) {
@@ -103,6 +110,26 @@ describe("production environment safety", () => {
 
     applyBaseProductionEnv({ RATE_LIMIT_ENABLED: "false" });
     expectEnvIssue("RATE_LIMIT_ENABLED");
+  });
+
+  it("rejects open signup and missing client portal URL policy in production", () => {
+    applyBaseProductionEnv({ SIGNUP_MODE: "open" });
+    expectEnvIssue("SIGNUP_MODE");
+
+    applyBaseProductionEnv({ SIGNUP_MODE: "invite_only", SIGNUP_ALLOWED_EMAIL_DOMAINS: "" });
+    expectEnvIssue("SIGNUP_ALLOWED_EMAIL_DOMAINS");
+
+    applyBaseProductionEnv({ FRONTEND_BASE_URL: "", CLIENT_PORTAL_BASE_URL: "" });
+    expectEnvIssue("CLIENT_PORTAL_BASE_URL");
+  });
+
+  it("requires credential encryption key to be separate from OAuth state signing in production", () => {
+    applyBaseProductionEnv({
+      CONNECTOR_OAUTH_STATE_SECRET: "same_connector_secret_32_chars_minimum",
+      CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "same_connector_secret_32_chars_minimum"
+    });
+
+    expectEnvIssue("CONNECTOR_CREDENTIAL_ENCRYPTION_KEY");
   });
 
   it("requires Fireflies secrets only when live API or webhook modes are enabled", () => {

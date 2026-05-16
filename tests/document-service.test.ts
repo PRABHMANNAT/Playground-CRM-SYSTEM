@@ -1,8 +1,21 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { DocumentService } from "../src/modules/documents/service.js";
+import { buildDocumentStorageKey, DocumentService } from "../src/modules/documents/service.js";
 
 describe("DocumentService", () => {
+  it("builds upload storage keys without embedding raw filenames", () => {
+    const key = buildDocumentStorageKey(
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "abcdef",
+      "../client kickoff final!!.PDF"
+    );
+
+    expect(key).toBe("11111111-1111-4111-8111-111111111111/documents/22222222-2222-4222-8222-222222222222/abcdef.pdf");
+    expect(key).not.toContain("client kickoff");
+    expect(key).not.toContain("..");
+  });
+
   it("skips stale parse jobs instead of mutating newer parse revisions", async () => {
     const prisma = {
       documentVersion: {

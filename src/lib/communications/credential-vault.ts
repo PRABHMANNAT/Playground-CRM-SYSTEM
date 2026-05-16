@@ -22,7 +22,7 @@ export class CredentialVault {
 
   constructor(private readonly env: AppEnv) {
     this.rootDir = path.resolve(process.cwd(), ".vault", "connectors");
-    this.encryptionKey = createHash("sha256").update(env.CONNECTOR_OAUTH_STATE_SECRET).digest();
+    this.encryptionKey = createHash("sha256").update(env.CONNECTOR_CREDENTIAL_ENCRYPTION_KEY).digest();
   }
 
   async putCredential(input: {

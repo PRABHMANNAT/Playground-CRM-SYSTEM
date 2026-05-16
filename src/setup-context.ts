@@ -120,7 +120,7 @@ export function buildContext(input: {
     projectService,
     auditService,
     input.env.CLIENT_SHARE_TOKEN_SECRET,
-    input.env.APP_BASE_URL
+    input.env.CLIENT_PORTAL_BASE_URL ?? input.env.FRONTEND_BASE_URL ?? input.env.APP_BASE_URL
   );
   const clientViewService = new ClientViewService(
     input.prisma,

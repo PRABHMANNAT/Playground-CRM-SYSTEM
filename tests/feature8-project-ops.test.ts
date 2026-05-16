@@ -30,6 +30,7 @@ function makeCalendarEnv() {
   return {
     APP_BASE_URL: "https://api.example.com",
     CONNECTOR_OAUTH_STATE_SECRET: "test-calendar-oauth-secret",
+    CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "test-calendar-credential-encryption-key",
     CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
     NODE_ENV: "test",
     GOOGLE_CLIENT_ID: "google-client-id",

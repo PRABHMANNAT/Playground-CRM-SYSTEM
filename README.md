@@ -28,6 +28,9 @@ Production frontend source is intentionally not included here. The previous mock
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
 - Fireflies dry-run/mock connector smoke is diagnostic only; live provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies credentials, backend infrastructure, and the full-proof checklist exercised.
 - Production requires backend security headers and generic route rate limiting enabled (`SECURITY_HEADERS_ENABLED=true`, `RATE_LIMIT_ENABLED=true`); auth, client portal, webhooks, upload, and Socrates stream routes have stricter profiles.
+- Production must use `SIGNUP_MODE=invite_only` with allowed domains or `SIGNUP_MODE=disabled`; open signup is local/dev only.
+- Configure `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` before sending client share links.
+- Keep `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` separate from `CONNECTOR_OAUTH_STATE_SECRET`.
 - Client portal work must use tokenized `/v1/client/:token/*` routes only.
 - Dry-run/mock smoke is diagnostic only.
 - Real launch proof requires HTTP smoke against ready API, DB, worker, storage, and AI infrastructure.

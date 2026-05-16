@@ -7,41 +7,42 @@ import { z, type ZodTypeAny } from "zod";
 
 type HandlerContext = Pick<AppContext, "services">;
 
-const idSchema = z.string().min(1);
+const uuidSchema = z.string().uuid();
+const providerRefSchema = z.string().min(1);
 const optionalIdempotencySchema = z.object({
   idempotencyKey: z.string().min(1).optional()
 });
 
 const documentVersionPayloadSchema = z.object({
-  documentVersionId: idSchema,
+  documentVersionId: uuidSchema,
   parseRevision: z.number().int().nonnegative()
 });
 
 const projectPayloadSchema = z.object({
-  projectId: idSchema
+  projectId: uuidSchema
 });
 
 const liveDocPayloadSchema = projectPayloadSchema.extend({
-  actorUserId: idSchema.optional().nullable(),
-  proposalId: idSchema.optional().nullable(),
+  actorUserId: uuidSchema.optional().nullable(),
+  proposalId: uuidSchema.optional().nullable(),
   reason: z.string().min(1).optional().nullable()
 });
 
 const acceptedChangePayloadSchema = z.object({
-  projectId: idSchema,
-  proposalId: idSchema
+  projectId: uuidSchema,
+  proposalId: uuidSchema
 });
 
 const socratesSuggestionPayloadSchema = z.object({
-  projectId: idSchema,
-  sessionId: idSchema
+  projectId: uuidSchema,
+  sessionId: uuidSchema
 });
 
 const dashboardPayloadSchema = optionalIdempotencySchema
   .extend({
     scope: z.enum(["general", "project"]),
-    orgId: idSchema,
-    projectId: idSchema.optional().nullable(),
+    orgId: uuidSchema,
+    projectId: uuidSchema.optional().nullable(),
     reason: z.string().min(1).optional()
   })
   .superRefine((value, context) => {
@@ -62,10 +63,10 @@ const dashboardPayloadSchema = optionalIdempotencySchema
   });
 
 const connectorSyncPayloadSchema = optionalIdempotencySchema.extend({
-  connectorId: idSchema,
-  projectId: idSchema,
+  connectorId: uuidSchema,
+  projectId: uuidSchema,
   syncType: z.enum(["manual", "webhook", "backfill", "incremental"]),
-  syncRunId: idSchema,
+  syncRunId: uuidSchema,
   webhookPayload: z.record(z.string(), z.unknown()).optional()
 });
 
@@ -85,7 +86,7 @@ const normalizedAttachmentPayloadSchema = z.object({
 });
 
 const normalizedThreadPayloadSchema = z.object({
-  providerThreadId: z.string().min(1),
+  providerThreadId: providerRefSchema,
   subject: z.string().optional().nullable(),
   participants: z.array(normalizedParticipantPayloadSchema),
   startedAt: z.union([z.string(), z.date()]).optional().nullable(),
@@ -95,8 +96,8 @@ const normalizedThreadPayloadSchema = z.object({
 });
 
 const normalizedMessagePayloadSchema = z.object({
-  providerThreadId: z.string().min(1).optional().nullable(),
-  providerMessageId: z.string().min(1),
+  providerThreadId: providerRefSchema.optional().nullable(),
+  providerMessageId: providerRefSchema,
   senderLabel: z.string().min(1),
   senderExternalRef: z.string().optional().nullable(),
   senderEmail: z.string().optional().nullable(),
@@ -111,42 +112,42 @@ const normalizedMessagePayloadSchema = z.object({
 });
 
 const ingestBatchPayloadSchema = z.object({
-  projectId: idSchema,
-  connectorId: idSchema,
+  projectId: uuidSchema,
+  connectorId: uuidSchema,
   provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business", "fireflies_ai"]),
-  syncRunId: idSchema.optional().nullable(),
+  syncRunId: uuidSchema.optional().nullable(),
   threads: z.array(normalizedThreadPayloadSchema).min(1),
   messages: z.array(normalizedMessagePayloadSchema)
 });
 
 const messagePayloadSchema = optionalIdempotencySchema.extend({
-  messageId: idSchema
+  messageId: uuidSchema
 });
 
 const messageClassificationPayloadSchema = messagePayloadSchema.extend({
-  projectId: idSchema
+  projectId: uuidSchema
 });
 
 const threadClassificationPayloadSchema = optionalIdempotencySchema.extend({
-  projectId: idSchema,
-  threadId: idSchema
+  projectId: uuidSchema,
+  threadId: uuidSchema
 });
 
 const proposalFromInsightPayloadSchema = z
   .object({
-    projectId: idSchema,
-    insightId: idSchema.optional(),
-    threadInsightId: idSchema.optional()
+    projectId: uuidSchema,
+    insightId: uuidSchema.optional(),
+    threadInsightId: uuidSchema.optional()
   })
   .refine((value) => value.insightId != null || value.threadInsightId != null, {
     message: "Either insightId or threadInsightId is required"
   });
 
 const calendarSyncPayloadSchema = optionalIdempotencySchema.extend({
-  connectionId: idSchema,
-  projectId: idSchema,
+  connectionId: uuidSchema,
+  projectId: uuidSchema,
   syncType: z.enum(["backfill", "incremental", "manual"]),
-  syncRunId: idSchema
+  syncRunId: uuidSchema
 });
 
 function parseJobPayload<TSchema extends ZodTypeAny>(jobName: JobName, schema: TSchema, payload: unknown): z.infer<TSchema> {

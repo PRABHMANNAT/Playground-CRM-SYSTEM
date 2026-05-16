@@ -303,7 +303,7 @@ Pass `nextCursor` as the `cursor` param on the next request. When `hasMore` is `
 
 **Purpose:** Liveness probe.
 
-**Auth:** Public
+**Auth:** Public, but gated by backend `SIGNUP_MODE`.
 
 **Response:**
 
@@ -382,11 +382,14 @@ All auth routes are prefixed `/v1/auth/`.
 
 **Error cases:**
 - `400 validation_error` — invalid fields
+- `403 signup_disabled` — public signup is disabled
+- `403 signup_invite_required` — `SIGNUP_MODE=invite_only` and email domain is not allowed
 - `409 user_exists` — email already registered
 
 **Frontend integration notes:**
 - Store both tokens. Use `accessToken` for API calls, `refreshToken` for token renewal.
 - On signup, redirect to project creation or dashboard.
+- Production must not assume open public signup. Hide or disable the signup form unless deployment policy sets `SIGNUP_MODE=open`; for invite-only deployments, show approved-domain/invitation messaging on `signup_invite_required`.
 
 ---
 

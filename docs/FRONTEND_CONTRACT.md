@@ -132,6 +132,8 @@ Recommended behavior:
 | `POST /v1/auth/logout` | Revoke refresh token |
 | `GET /v1/auth/me` | Load current user |
 
+`POST /v1/auth/signup` is controlled by backend `SIGNUP_MODE`. Production deployments must hide open signup unless the backend is explicitly changed later to support a full public SaaS signup policy. Invite-only deployments return `403 signup_invite_required` for non-allowed domains; disabled deployments return `403 signup_disabled`.
+
 ## 3.2 Token model
 
 - Access token: Bearer JWT for all authenticated routes
@@ -149,6 +151,8 @@ Recommended frontend behavior:
 3. On refresh failure:
    - clear tokens
    - redirect to login
+
+Client share URLs returned by share-management routes are built from `CLIENT_PORTAL_BASE_URL` / `FRONTEND_BASE_URL`, not from the API host. Frontend and release owners must configure these envs to the actual client portal domain before distributing share links.
 
 ## 3.3 Auth bootstrap load order
 

@@ -14,21 +14,24 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 8. Redis/BullMQ connectivity works when `QUEUE_MODE=bullmq`.
 9. Object storage access works for document uploads.
 10. Public-launch env keeps `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`; gateway/WAF shared limits are configured for multi-instance deployments.
-11. Document chunk vector indexes exist.
-12. Communication message chunk vector indexes exist.
-13. Document lexical indexes exist.
-14. Communication lexical indexes exist.
-15. Communication connector/sync indexes exist.
-16. `CommunicationProvider` enum includes `fireflies_ai`.
-17. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
-18. Dashboard snapshot indexes exist.
-19. Project Ops Feature 7 indexes exist.
-20. Feature 8 calendar/cost/recurrence indexes exist.
-21. `job_runs` indexes exist.
-22. `audit_events` indexes exist.
-23. Client portal token/share indexes exist.
-24. Backup/restore smoke is complete.
-25. A fresh DB can run `npm run smoke:backend:http` successfully.
+11. Public-launch env keeps `SIGNUP_MODE=invite_only` with allowed domains or `SIGNUP_MODE=disabled`.
+12. `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` points to the frontend/client portal domain used in generated share links.
+13. `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` is strong and separate from `CONNECTOR_OAUTH_STATE_SECRET`.
+14. Document chunk vector indexes exist.
+15. Communication message chunk vector indexes exist.
+16. Document lexical indexes exist.
+17. Communication lexical indexes exist.
+18. Communication connector/sync indexes exist.
+19. `CommunicationProvider` enum includes `fireflies_ai`.
+20. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
+21. Dashboard snapshot indexes exist.
+22. Project Ops Feature 7 indexes exist.
+23. Feature 8 calendar/cost/recurrence indexes exist.
+24. `job_runs` indexes exist.
+25. `audit_events` indexes exist.
+26. Client portal token/share indexes exist.
+27. Backup/restore smoke is complete.
+28. A fresh DB can run `npm run smoke:backend:http` successfully.
 
 Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 

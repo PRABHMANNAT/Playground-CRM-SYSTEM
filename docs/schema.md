@@ -2,7 +2,7 @@
 
 Generated: 2026-05-16
 
-Git commit: 7675e5f
+Git commit: a53d947
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4782,24 +4782,24 @@ Payload schemas from `src/lib/jobs/handlers.ts`:
 
 | Job | Payload schema | Shape |
 | --- | --- | --- |
-| parse_document | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
-| chunk_document | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
-| embed_document_chunks | documentVersionPayloadSchema | { documentVersionId: uuid/string, parseRevision: nonnegative int } |
-| generate_source_package | projectPayloadSchema | { projectId: uuid/string } |
-| generate_clarified_brief | projectPayloadSchema | { projectId: uuid/string } |
-| generate_brain_graph | projectPayloadSchema | { projectId: uuid/string } |
-| generate_product_brain | projectPayloadSchema | { projectId: uuid/string } |
-| generate_live_doc | liveDocPayloadSchema | { projectId: uuid/string, actorUserId?: uuid/string, proposalId?: uuid/string, reason?: string } |
-| apply_accepted_change | acceptedChangePayloadSchema | { projectId: uuid/string, proposalId: uuid/string } |
-| precompute_socrates_suggestions | socratesSuggestionPayloadSchema | { projectId: uuid/string, sessionId: uuid/string } |
-| refresh_dashboard_snapshot | dashboardPayloadSchema | { scope: general\|project, orgId: uuid/string, projectId?: uuid/string, reason?: string, idempotencyKey?: string } |
-| sync_communication_connector | connectorSyncPayloadSchema | { connectorId, projectId, syncType, syncRunId, idempotencyKey? } |
-| ingest_communication_batch | ingestBatchPayloadSchema | { projectId, connectorId, provider, syncRunId?, threads: unknown[], messages: unknown[] } |
-| index_communication_message | messagePayloadSchema | { messageId, idempotencyKey? } |
-| classify_message_insight | messageClassificationPayloadSchema | { messageId, projectId, idempotencyKey? } |
-| classify_thread_insight | threadClassificationPayloadSchema | { threadId, projectId, idempotencyKey? } |
-| generate_change_proposal_from_insight | proposalFromInsightPayloadSchema | { projectId, insightId? xor threadInsightId? } |
-| sync_calendar_connection | calendarSyncPayloadSchema | { connectionId, projectId, syncType, syncRunId, idempotencyKey? } |
+| parse_document | documentVersionPayloadSchema | { documentVersionId: uuid, parseRevision: nonnegative int } |
+| chunk_document | documentVersionPayloadSchema | { documentVersionId: uuid, parseRevision: nonnegative int } |
+| embed_document_chunks | documentVersionPayloadSchema | { documentVersionId: uuid, parseRevision: nonnegative int } |
+| generate_source_package | projectPayloadSchema | { projectId: uuid } |
+| generate_clarified_brief | projectPayloadSchema | { projectId: uuid } |
+| generate_brain_graph | projectPayloadSchema | { projectId: uuid } |
+| generate_product_brain | projectPayloadSchema | { projectId: uuid } |
+| generate_live_doc | liveDocPayloadSchema | { projectId: uuid, actorUserId?: uuid, proposalId?: uuid, reason?: string } |
+| apply_accepted_change | acceptedChangePayloadSchema | { projectId: uuid, proposalId: uuid } |
+| precompute_socrates_suggestions | socratesSuggestionPayloadSchema | { projectId: uuid, sessionId: uuid } |
+| refresh_dashboard_snapshot | dashboardPayloadSchema | { scope: general\|project, orgId: uuid, projectId?: uuid, reason?: string, idempotencyKey?: string } |
+| sync_communication_connector | connectorSyncPayloadSchema | { connectorId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? } |
+| ingest_communication_batch | ingestBatchPayloadSchema | { projectId: uuid, connectorId: uuid, provider, syncRunId?: uuid, threads: provider refs, messages: provider refs } |
+| index_communication_message | messagePayloadSchema | { messageId: uuid, idempotencyKey? } |
+| classify_message_insight | messageClassificationPayloadSchema | { messageId: uuid, projectId: uuid, idempotencyKey? } |
+| classify_thread_insight | threadClassificationPayloadSchema | { threadId: uuid, projectId: uuid, idempotencyKey? } |
+| generate_change_proposal_from_insight | proposalFromInsightPayloadSchema | { projectId: uuid, insightId?: uuid xor threadInsightId?: uuid } |
+| sync_calendar_connection | calendarSyncPayloadSchema | { connectionId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? } |
 
 Runtime invariants:
 
@@ -4821,6 +4821,8 @@ Source: `src/config/env.ts`.
 | HOST | z.string().default("0.0.0.0") | "0.0.0.0" | no | no |
 | LOG_LEVEL | z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info") | "info" | no | no |
 | APP_BASE_URL | z.string().url() | - | yes | no |
+| FRONTEND_BASE_URL | optionalBlankString(z.string().url()) | - | yes | no |
+| CLIENT_PORTAL_BASE_URL | optionalBlankString(z.string().url()) | - | yes | no |
 | CORS_ALLOWED_ORIGINS | z.string().default("http://localhost:3001") | "http://localhost:3001" | no | no |
 | SECURITY_HEADERS_ENABLED | booleanString("true") | - | yes | no |
 | RATE_LIMIT_ENABLED | booleanString("true") | - | yes | no |
@@ -4857,6 +4859,8 @@ Source: `src/config/env.ts`.
 | JWT_REFRESH_SECRET | z.string().min(16) | - | yes | yes |
 | JWT_ACCESS_TTL | z.string().default("15m") | "15m" | no | no |
 | JWT_REFRESH_TTL | z.string().default("30d") | "30d" | no | no |
+| SIGNUP_MODE | z.enum(["open", "invite_only", "disabled"]).default("open") | "open" | no | no |
+| SIGNUP_ALLOWED_EMAIL_DOMAINS | z.string().default("") | "" | no | no |
 | PASSWORD_HASH_COST | z.coerce.number().int().min(8).max(15).default(12) | 12 | no | yes |
 | ANTHROPIC_API_KEY | z.string().optional() | - | no | yes |
 | ANTHROPIC_MODEL_REASONING | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | yes |
@@ -4914,6 +4918,7 @@ Source: `src/config/env.ts`.
 | FIREFLIES_SMOKE_KEEP_DATA | z | - | yes | no |
 | CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file"]).default("encrypted_file") | "encrypted_file" | no | no |
 | CONNECTOR_OAUTH_STATE_SECRET | z.string().min(16).default("change_me_connector_state_secret") | "change_me_connector_state_secret" | no | yes |
+| CONNECTOR_CREDENTIAL_ENCRYPTION_KEY | z.string().min(16).default("change_me_connector_credential_encryption_key") | "change_me_connector_credential_encryption_key" | no | yes |
 | CONNECTOR_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(500).default(100) | 100 | no | no |
 | CONNECTOR_SYNC_MAX_BACKFILL_DAYS | z.coerce.number().int().min(1).max(365).default(30) | 30 | no | no |
 | RETRIEVAL_TOP_K | z.coerce.number().int().positive().default(8) | 8 | no | no |

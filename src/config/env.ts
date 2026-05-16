@@ -48,6 +48,8 @@ const envSchema = z.object({
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   APP_BASE_URL: z.string().url(),
+  FRONTEND_BASE_URL: optionalBlankString(z.string().url()),
+  CLIENT_PORTAL_BASE_URL: optionalBlankString(z.string().url()),
   CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3001"),
   SECURITY_HEADERS_ENABLED: booleanString("true"),
   RATE_LIMIT_ENABLED: booleanString("true"),
@@ -84,6 +86,8 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("30d"),
+  SIGNUP_MODE: z.enum(["open", "invite_only", "disabled"]).default("open"),
+  SIGNUP_ALLOWED_EMAIL_DOMAINS: z.string().default(""),
   PASSWORD_HASH_COST: z.coerce.number().int().min(8).max(15).default(12),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL_REASONING: z.string().default("claude-3-7-sonnet-latest"),
@@ -164,6 +168,7 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   CONNECTOR_CREDENTIAL_VAULT_MODE: z.enum(["memory", "encrypted_file"]).default("encrypted_file"),
   CONNECTOR_OAUTH_STATE_SECRET: z.string().min(16).default("change_me_connector_state_secret"),
+  CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: z.string().min(16).default("change_me_connector_credential_encryption_key"),
   CONNECTOR_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
   CONNECTOR_SYNC_MAX_BACKFILL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   RETRIEVAL_TOP_K: z.coerce.number().int().positive().default(8),
@@ -301,6 +306,30 @@ const envSchema = z.object({
   }
 
   if (value.NODE_ENV === "production") {
+    if (value.SIGNUP_MODE === "open") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SIGNUP_MODE"],
+        message: "Production requires SIGNUP_MODE=invite_only or SIGNUP_MODE=disabled"
+      });
+    }
+
+    if (value.SIGNUP_MODE === "invite_only" && value.SIGNUP_ALLOWED_EMAIL_DOMAINS.trim().length === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SIGNUP_ALLOWED_EMAIL_DOMAINS"],
+        message: "SIGNUP_ALLOWED_EMAIL_DOMAINS is required when SIGNUP_MODE=invite_only"
+      });
+    }
+
+    if (!value.CLIENT_PORTAL_BASE_URL && !value.FRONTEND_BASE_URL) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CLIENT_PORTAL_BASE_URL"],
+        message: "Production requires CLIENT_PORTAL_BASE_URL or FRONTEND_BASE_URL so client share links do not point at the API host"
+      });
+    }
+
     if (!value.SECURITY_HEADERS_ENABLED) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -357,6 +386,22 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CONNECTOR_OAUTH_STATE_SECRET"],
         message: "CONNECTOR_OAUTH_STATE_SECRET must be at least 32 characters and not use placeholder/default text in production"
+      });
+    }
+
+    if (isWeakProductionSecret(value.CONNECTOR_CREDENTIAL_ENCRYPTION_KEY)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CONNECTOR_CREDENTIAL_ENCRYPTION_KEY"],
+        message: "CONNECTOR_CREDENTIAL_ENCRYPTION_KEY must be at least 32 characters and not use placeholder/default text in production"
+      });
+    }
+
+    if (value.CONNECTOR_CREDENTIAL_ENCRYPTION_KEY === value.CONNECTOR_OAUTH_STATE_SECRET) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CONNECTOR_CREDENTIAL_ENCRYPTION_KEY"],
+        message: "CONNECTOR_CREDENTIAL_ENCRYPTION_KEY must be separate from CONNECTOR_OAUTH_STATE_SECRET"
       });
     }
 

@@ -262,7 +262,8 @@ Client:
 ## 6. Endpoint access policy by route group
 
 ## 6.1 /v1/auth
-- public for login/signup/refresh/logout flows as appropriate
+- public for login/refresh/logout flows as appropriate
+- `POST /v1/auth/signup` is public only when deployment policy allows it: production rejects `SIGNUP_MODE=open`, supports `SIGNUP_MODE=invite_only` with allowed domains, or disables signup entirely with `SIGNUP_MODE=disabled`
 - authenticated `/me`
 
 ## 6.2 /v1/projects

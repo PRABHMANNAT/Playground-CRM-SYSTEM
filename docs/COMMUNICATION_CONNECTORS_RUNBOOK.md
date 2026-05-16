@@ -47,8 +47,11 @@ Microsoft:
 Connector security:
 - `CONNECTOR_CREDENTIAL_VAULT_MODE`
 - `CONNECTOR_OAUTH_STATE_SECRET`
+- `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY`
 - `CONNECTOR_SYNC_BATCH_SIZE`
 - `CONNECTOR_SYNC_MAX_BACKFILL_DAYS`
+
+`CONNECTOR_OAUTH_STATE_SECRET` signs OAuth state. `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` encrypts CredentialVault payloads. They must be separate strong secrets in production.
 
 Worker/queue:
 - `QUEUE_MODE`

@@ -74,6 +74,7 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS: false,
     CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
     CONNECTOR_OAUTH_STATE_SECRET: "test-connector-oauth-state-secret",
+    CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "test-connector-credential-encryption-key",
     CONNECTOR_SYNC_BATCH_SIZE: 100,
     CONNECTOR_SYNC_MAX_BACKFILL_DAYS: 30,
     RETRIEVAL_TOP_K: 8,
@@ -210,6 +211,37 @@ describe("communication layer C3 providers", () => {
           accessToken: "xoxb-secret-token"
         })
       );
+    } finally {
+      process.chdir(originalCwd);
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("uses a credential encryption key separate from the OAuth state secret", async () => {
+    const tempRoot = await mkdtemp(path.join(os.tmpdir(), "orchestra-vault-"));
+    const originalCwd = process.cwd();
+    process.chdir(tempRoot);
+
+    try {
+      const env = createEnv({
+        CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+        CONNECTOR_OAUTH_STATE_SECRET: "oauth-state-secret-a",
+        CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "credential-encryption-key-a"
+      });
+      const vault = new CredentialVault(env);
+      const stored = await vault.putCredential({
+        provider: "slack",
+        connectorId: "connector-2",
+        credential: { accessToken: "xoxb-secret-token" }
+      });
+
+      const sameOauthDifferentEncryption = new CredentialVault({
+        ...env,
+        CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "credential-encryption-key-b"
+      });
+      await expect(
+        sameOauthDifferentEncryption.getCredential("slack", "connector-2", stored.ref)
+      ).rejects.toThrow();
     } finally {
       process.chdir(originalCwd);
       await rm(tempRoot, { recursive: true, force: true });

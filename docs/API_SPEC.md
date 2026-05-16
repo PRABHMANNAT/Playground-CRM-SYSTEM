@@ -212,8 +212,12 @@ Create user in an organization.
 ```
 
 ### Notes
-- If org creation is out of current scope, replace with invite-only onboarding.
-- At minimum the schema should support standalone local setup and seeded first user.
+- Signup is policy-gated by `SIGNUP_MODE`.
+- `SIGNUP_MODE=open` is allowed only outside production for local/dev SaaS-style iteration.
+- `SIGNUP_MODE=invite_only` allows signup only for domains listed in `SIGNUP_ALLOWED_EMAIL_DOMAINS`.
+- `SIGNUP_MODE=disabled` rejects public org creation; users/orgs must be provisioned out of band.
+- Production env validation rejects `SIGNUP_MODE=open`.
+- Rejections return `403 signup_disabled` or `403 signup_invite_required`.
 
 ---
 

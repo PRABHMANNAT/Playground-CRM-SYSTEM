@@ -244,6 +244,8 @@ Backend: hash incoming token
          apply config filters to all response data
 ```
 
+`clientUrl` is built from `CLIENT_PORTAL_BASE_URL`, falling back to `FRONTEND_BASE_URL` and then `APP_BASE_URL` only outside production-style configuration. Production env validation requires a frontend/client-portal base URL so share links do not point at the API host when API and frontend are on separate domains.
+
 ---
 
 ## 10. Token Security Model

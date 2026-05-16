@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { DocumentVisibility, PrismaClient } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
@@ -38,6 +38,16 @@ type PaginationInput = {
   page?: number;
   pageSize?: number;
 };
+
+export function buildDocumentStorageKey(projectId: string, documentVersionId: string, checksumSha256: string, fileName: string) {
+  return `${projectId}/documents/${documentVersionId}/${checksumSha256}${safeFileExtension(fileName)}`;
+}
+
+function safeFileExtension(fileName: string) {
+  const baseName = fileName.split(/[\\/]/).pop() ?? "";
+  const match = baseName.match(/\.([a-zA-Z0-9]{1,12})$/);
+  return match ? `.${match[1].toLowerCase()}` : "";
+}
 
 type ViewerAction = "open_document" | "open_anchor" | "search_document" | "open_provenance" | "open_message_evidence";
 
@@ -242,7 +252,8 @@ export class DocumentService {
       };
     }
 
-    const fileKey = `${input.projectId}/documents/${checksumSha256}-${input.fileName}`;
+    const documentVersionId = randomUUID();
+    const fileKey = buildDocumentStorageKey(input.projectId, documentVersionId, checksumSha256, input.fileName);
     await this.storage.putObject({
       key: fileKey,
       body: input.buffer,
@@ -253,6 +264,7 @@ export class DocumentService {
       if (existingDocument) {
         const version = await tx.documentVersion.create({
           data: {
+            id: documentVersionId,
             documentId: existingDocument.id,
             projectId: input.projectId,
             fileKey,
@@ -293,6 +305,7 @@ export class DocumentService {
 
       const version = await tx.documentVersion.create({
         data: {
+          id: documentVersionId,
           documentId: document.id,
           projectId: input.projectId,
           fileKey,
