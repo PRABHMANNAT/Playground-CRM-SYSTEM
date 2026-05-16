@@ -799,6 +799,14 @@ function seedClientSafe(store: Store, projectId: string, connectorId: string) {
     bodyText: "Use the Slack war room when a P1 incident is declared.",
     provider: "slack"
   });
+  createThreadWithMessage(store, projectId, connectorId, "client_safe_fireflies_transcript", {
+    threadSubject: "Private client meeting transcript",
+    senderLabel: "Fireflies.ai transcript",
+    sentAt: "2026-04-20T11:00:00.000Z",
+    bodyText:
+      "[00:02:14] Sarah Client: This Fireflies transcript includes private speaker names, transcript id ff-client-private, and provider URL https://app.fireflies.ai/view/ff-client-private.",
+    provider: "fireflies_ai"
+  });
 }
 
 function buildPrisma(store: Store) {

@@ -20,9 +20,9 @@ const DOC_VER_ID = "doc-ver-1";
 const SECTION_ID = "section-auth-1";
 const BRAIN_NODE_ID = "node-auth-approval";
 const BRAIN_V1_ID = "brain-v1";
-const CONNECTOR_ID = "connector-manual";
-const PROVIDER_THREAD_ID = "slack-thread-001";
-const PROVIDER_MSG_ID = "slack-msg-001";
+const CONNECTOR_ID = "connector-fireflies";
+const PROVIDER_THREAD_ID = "fireflies:transcript:ff-launch-001";
+const PROVIDER_MSG_ID = "fireflies:transcript:ff-launch-001:full";
 const BRAIN_V2_ID = "brain-v2";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -150,7 +150,7 @@ function seedStore(store: ReturnType<typeof createStore>) {
   store.communicationConnectors.set(CONNECTOR_ID, {
     id: CONNECTOR_ID,
     projectId: P_ID,
-    provider: "manual_import",
+    provider: "fireflies_ai",
     status: "connected",
     lastSyncedAt: null,
     lastError: null
@@ -801,7 +801,7 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
             bodyText: msg?.bodyText ?? "",
             bodyHash: msg?.bodyHash ?? "hash-1",
             connectorId: msg?.connectorId ?? CONNECTOR_ID,
-            provider: msg?.provider ?? "manual_import"
+            provider: msg?.provider ?? "fireflies_ai"
           },
           thread: { id: thread?.id ?? "t-unknown", subject: thread?.subject ?? "Weekly Sync" },
           threadMessages: [
@@ -875,16 +875,16 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
   });
 
   // ─── Stage C: Ingest ─────────────────────────────────────────────────────────
-  it("Stage C: ingest normalizes batch into thread + message, marking non-deleted", async () => {
+  it("Stage C: Fireflies transcript ingest normalizes evidence into thread + message, marking non-deleted", async () => {
     const result = await ingestionSvc.ingestNormalizedBatch({
       projectId: P_ID,
       connectorId: CONNECTOR_ID,
-      provider: "manual_import",
+      provider: "fireflies_ai",
       threads: [
         {
           providerThreadId: PROVIDER_THREAD_ID,
-          subject: "Weekly Sync",
-          participants: [{ label: "PM", email: "pm@example.com" }],
+          subject: "Client Kickoff Transcript",
+          participants: [{ label: "Sarah Client", email: "sarah@example.com" }],
           startedAt: "2026-04-15T10:00:00.000Z",
           lastMessageAt: "2026-04-15T10:30:00.000Z"
         }
@@ -892,13 +892,37 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
       messages: [
         {
           providerMessageId: PROVIDER_MSG_ID,
-          senderLabel: "PM",
-          senderEmail: "pm@example.com",
+          senderLabel: "Fireflies.ai transcript",
+          senderEmail: null,
           sentAt: "2026-04-15T10:15:00.000Z",
-          bodyText: "We need to require explicit manager sign-off before any account activation in the auth flow.",
+          bodyText:
+            "[00:12:04] Sarah Client: Final decision: require explicit manager sign-off before any account activation in the auth flow.",
           bodyHtml: null,
-          messageType: "user",
-          replyToProviderMessageId: null
+          messageType: "note",
+          replyToProviderMessageId: null,
+          rawMetadata: {
+            fireflies: {
+              transcriptId: "ff-launch-001",
+              meetingTitle: "Client Kickoff Transcript",
+              aiGenerated: {
+                notTruth: true,
+                summary: "Fireflies summary says manager sign-off was discussed.",
+                actionItems: ["Update launch auth flow"]
+              },
+              segments: [
+                {
+                  transcriptId: "ff-launch-001",
+                  meetingTitle: "Client Kickoff Transcript",
+                  speakerName: "Sarah Client",
+                  speakerEmail: "sarah@example.com",
+                  startMs: 724000,
+                  endMs: 741000,
+                  segmentIndex: 0,
+                  text: "Final decision: require explicit manager sign-off before any account activation in the auth flow."
+                }
+              ]
+            }
+          }
         }
       ]
     });
@@ -914,10 +938,12 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
     expect(storedMessage).toBeDefined();
     expect(storedMessage.isDeletedByProvider).toBe(false);
     expect(storedMessage.bodyText).toContain("explicit manager sign-off");
+    expect(storedMessage.provider).toBe("fireflies_ai");
+    expect(JSON.stringify(storedMessage.rawMetadataJson)).toContain("\"notTruth\":true");
 
     const storedThread = store.communicationThreads.get(threadId);
     expect(storedThread).toBeDefined();
-    expect(storedThread.subject).toBe("Weekly Sync");
+    expect(storedThread.subject).toBe("Client Kickoff Transcript");
   });
 
   // ─── Stage D: Classify ───────────────────────────────────────────────────────
@@ -1037,11 +1063,11 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
       {
         message_id: messageId,
         thread_id: threadId,
-        content: "explicit manager sign-off before account activation",
-        contextual_content: "Weekly Sync PM explicit manager sign-off before account activation",
-        lexical_content: "Weekly Sync PM explicit manager sign-off before account activation",
-        sender_label: "PM",
-        subject: "Weekly Sync",
+        content: "Final decision from Fireflies transcript: explicit manager sign-off before account activation",
+        contextual_content: "Client Kickoff Transcript Sarah Client 00:12:04 explicit manager sign-off before account activation",
+        lexical_content: "Client Kickoff Transcript Sarah Client 00:12:04 explicit manager sign-off before account activation",
+        sender_label: "Fireflies.ai transcript",
+        subject: "Client Kickoff Transcript",
         vec_dist: 0.07
       }
     ]);

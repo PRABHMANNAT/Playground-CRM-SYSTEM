@@ -102,4 +102,22 @@ describe("production environment safety", () => {
     applyBaseProductionEnv({ FIREFLIES_READINESS_MODE: "webhook", FIREFLIES_WEBHOOK_SECRET: "" });
     expectEnvIssue("FIREFLIES_WEBHOOK_SECRET");
   });
+
+  it("accepts blank optional Fireflies smoke placeholders from copied env examples", () => {
+    applyBaseProductionEnv({
+      FIREFLIES_SMOKE_BASE_URL: "",
+      FIREFLIES_SMOKE_MANAGER_EMAIL: "",
+      FIREFLIES_SMOKE_MANAGER_PASSWORD: "",
+      FIREFLIES_SMOKE_PROJECT_ID: "",
+      FIREFLIES_SMOKE_TRANSCRIPT_ID: ""
+    });
+
+    expect(getEnv()).toMatchObject({
+      FIREFLIES_SMOKE_BASE_URL: undefined,
+      FIREFLIES_SMOKE_MANAGER_EMAIL: undefined,
+      FIREFLIES_SMOKE_MANAGER_PASSWORD: undefined,
+      FIREFLIES_SMOKE_PROJECT_ID: undefined,
+      FIREFLIES_SMOKE_TRANSCRIPT_ID: undefined
+    });
+  });
 });

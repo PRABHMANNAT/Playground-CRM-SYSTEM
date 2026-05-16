@@ -117,10 +117,11 @@ Fireflies live sync uses GraphQL at `FIREFLIES_API_BASE_URL` with `Authorization
 Sync behavior:
 
 - Lists transcripts with `fromDate`, `toDate`, `limit`, and `skip`.
-- Pages through `skip` until the provider returns fewer transcripts than requested.
-- Fetches transcript details before normalization.
+- Uses `FIREFLIES_SYNC_BATCH_SIZE` as both the Fireflies list page size and the maximum transcript-detail fan-out per sync run.
+- Fetches transcript details with bounded concurrency before normalization; later sync runs continue from persisted cursor state.
 - Stores cursor state as `lastSeenDateString` and same-date `lastSeenTranscriptIds`.
-- Advances cursor only after persistence succeeds.
+- Advances pull/backfill cursor only after persistence succeeds.
+- Targeted webhook syncs do not advance the pull/backfill cursor.
 - Retries provider rate limits through the shared communication sync retry policy.
 - Redacts provider errors before persistence.
 
@@ -141,6 +142,8 @@ Webhook behavior:
 - Signature verification uses the raw request body. Missing raw body is rejected instead of rebuilding JSON for verification.
 - Accepts completed transcript event types implemented by the provider adapter.
 - Dedupes by provider event id through `provider_webhook_events`.
+- Treats processed events as final duplicates; queued/failed events can be retried so transient enqueue failures do not drop provider retries.
+- Enqueues targeted sync only when the Fireflies event can be scoped to exactly one active connector. Ambiguous multi-connector delivery is ignored safely instead of importing the transcript into unrelated projects.
 - Does not ingest raw transcript bodies inline.
 - In `api_and_webhook` mode, enqueues targeted `sync_communication_connector` work.
 - In `webhook` mode, verifies and records delivery but does not fetch transcript details because API mode is not enabled.
@@ -270,7 +273,7 @@ npm run smoke:connectors:fireflies:dry-run
 npm run smoke:connectors:fireflies:mock
 ```
 
-Dry-run and mock smoke only prove diagnostics. They are not live Fireflies API proof. Live provider proof requires `npm run smoke:connectors:fireflies:http` with real backend infrastructure, manager smoke credentials, and Fireflies API readiness configured.
+Dry-run, mock, and shallow HTTP diagnostics are not live Fireflies launch proof. Live provider proof requires `npm run smoke:connectors:fireflies:http` with real backend infrastructure, manager smoke credentials, Fireflies API readiness configured, and a report whose full-proof checklist is exercised before `canBeUsedForFirefliesLaunchProof=true`.
 
 ## Troubleshooting
 

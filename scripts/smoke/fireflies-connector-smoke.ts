@@ -6,7 +6,7 @@ import { FirefliesProvider, verifyFirefliesSignature } from "../../src/modules/c
 
 type FirefliesSmokeMode = "dry-run" | "mock" | "http";
 type FirefliesProofLevel = "diagnostic" | "mock" | "http";
-type FirefliesSmokeStatus = "diagnostic" | "mock_passed" | "passed" | "failed" | "readiness_gated";
+type FirefliesSmokeStatus = "diagnostic" | "diagnostic_passed" | "mock_passed" | "passed" | "failed" | "readiness_gated";
 
 interface FirefliesSmokeConfig {
   mode: FirefliesSmokeMode;
@@ -305,9 +305,9 @@ async function runMock(report: FirefliesSmokeReport) {
       maxBackfillDays: 30
     });
     assertStep(step, calls.every((call) => call.authorization === "Bearer mock-fireflies-api-key"), "GraphQL requests use Bearer API-key auth");
-    assertStep(step, calls.filter((call) => call.query.includes("FirefliesTranscripts")).map((call) => call.variables.skip).join(",") === "0,2", "transcript list paginates with skip");
-    assertStep(step, result.batches?.length === 3, "mock sync normalizes all paginated transcript details");
-    assertStep(step, result.cursorAfter?.lastSeenTranscriptIds?.length === 3, "cursor records fetched transcript ids after sync normalization");
+    assertStep(step, calls.filter((call) => call.query.includes("FirefliesTranscripts")).map((call) => call.variables.skip).join(",") === "0", "transcript list respects per-run detail cap");
+    assertStep(step, result.batches?.length === 2, "mock sync normalizes only the bounded per-run transcript details");
+    assertStep(step, result.cursorAfter?.lastSeenTranscriptIds?.length === 2, "cursor records fetched transcript ids after sync normalization");
   });
 
   await runStep(report, "Webhook signature and unsupported event handling", async (step) => {
@@ -398,6 +398,22 @@ function assertNoSecrets(value: unknown) {
 }
 
 async function runHttp(report: FirefliesSmokeReport, config: FirefliesSmokeConfig) {
+  const diagnostics = {
+    managerLogin: false,
+    readiness: false,
+    connect: false,
+    connectorDetail: false,
+    syncEnqueued: false,
+    timelineEvidence: false,
+    dashboard: false,
+    webhook: false
+  };
+  report.proof.httpDiagnostics = diagnostics;
+  report.proof.fullLaunchProofChecklist = {
+    exercised: false,
+    reason: "HTTP smoke currently proves live-provider diagnostics only; full launch proof requires transcript chunks, idempotency, classification, proposal review, manager acceptance, Product Brain versioning, Socrates citation/open target, client-safe leak checks, and revoke verification."
+  };
+
   const blockers = [];
   if (!config.managerEmail) blockers.push("FIREFLIES_SMOKE_MANAGER_EMAIL");
   if (!config.managerPassword) blockers.push("FIREFLIES_SMOKE_MANAGER_PASSWORD");
@@ -422,6 +438,7 @@ async function runHttp(report: FirefliesSmokeReport, config: FirefliesSmokeConfi
     assertStep(step, login.response.ok, `manager login returned ${login.response.status}`);
     token = String((getData(login.body) as { accessToken?: string })?.accessToken ?? "");
     assertStep(step, token.length > 0, "manager access token returned");
+    diagnostics.managerLogin = true;
   });
 
   await runStep(report, "Fireflies readiness and connect", async (step) => {
@@ -431,22 +448,26 @@ async function runHttp(report: FirefliesSmokeReport, config: FirefliesSmokeConfi
     const fireflies = items.find((item) => item.provider === "fireflies_ai");
     assertStep(step, Boolean(fireflies), "readiness includes fireflies_ai");
     assertNoSecrets(readiness.body);
+    diagnostics.readiness = true;
 
     const connected = await requestJson(config, "POST", `/v1/projects/${config.projectId}/connectors/fireflies_ai/connect`, undefined, token);
     assertStep(step, connected.response.ok, `connect returned ${connected.response.status}`);
     connectorId = String((getData(connected.body) as { connectorId?: string })?.connectorId ?? "");
     assertStep(step, connectorId.length > 0, "Fireflies connector id returned");
     assertNoSecrets(connected.body);
+    diagnostics.connect = true;
 
     const detail = await requestJson(config, "GET", `/v1/projects/${config.projectId}/connectors/${connectorId}`, undefined, token);
     assertStep(step, detail.response.ok, `connector detail returned ${detail.response.status}`);
     assertNoSecrets(detail.body);
+    diagnostics.connectorDetail = true;
   });
 
   await runStep(report, "Fireflies connector sync and internal evidence", async (step) => {
     const sync = await requestJson(config, "POST", `/v1/projects/${config.projectId}/connectors/${connectorId}/sync`, { syncType: "manual" }, token);
     assertStep(step, sync.response.ok, `sync enqueue returned ${sync.response.status}`);
     assertNoSecrets(sync.body);
+    diagnostics.syncEnqueued = true;
 
     const timeline = await requestJson(
       config,
@@ -463,6 +484,7 @@ async function runHttp(report: FirefliesSmokeReport, config: FirefliesSmokeConfi
     } else if (!transcriptEvidenceFound) {
       step.assertions.push("Fireflies timeline evidence not required because FIREFLIES_SMOKE_EXPECT_LIVE_API=false");
     }
+    diagnostics.timelineEvidence = transcriptEvidenceFound;
     assertNoSecrets(timeline.body);
   });
 
@@ -473,12 +495,24 @@ async function runHttp(report: FirefliesSmokeReport, config: FirefliesSmokeConfi
     const serialized = JSON.stringify(dashboard.body).toLowerCase();
     assertStep(step, !serialized.includes("fireflies_api_key"), "dashboard does not expose Fireflies secret names");
     assertStep(step, !serialized.includes("credentialsref"), "dashboard does not expose credential refs");
+    diagnostics.dashboard = true;
   });
 
+  if (config.expectWebhook) {
+    report.failures.push(
+      "Fireflies webhook live proof requested, but this HTTP smoke does not send a signed provider webhook yet"
+    );
+  }
+
   report.proofLevel = "http";
-  report.firefliesLiveProviderProven = report.failures.length === 0 && config.expectLiveApi && transcriptEvidenceFound;
-  report.canBeUsedForFirefliesLaunchProof = report.firefliesLiveProviderProven;
-  report.status = report.failures.length > 0 ? "failed" : report.firefliesLiveProviderProven ? "passed" : "readiness_gated";
+  report.firefliesLiveProviderProven = false;
+  report.canBeUsedForFirefliesLaunchProof = false;
+  report.status =
+    report.failures.length > 0
+      ? "failed"
+      : config.expectLiveApi
+        ? "readiness_gated"
+        : "diagnostic_passed";
 }
 
 function buildMarkdownReport(report: FirefliesSmokeReport) {
@@ -497,7 +531,7 @@ function buildMarkdownReport(report: FirefliesSmokeReport) {
 - Started: ${report.startedAt}
 - Finished: ${report.finishedAt}
 
-Dry-run and mock reports are diagnostics only. HTTP mode is Fireflies launch proof only when it uses real backend infrastructure and real Fireflies provider credentials and the report sets \`canBeUsedForFirefliesLaunchProof=true\`.
+Dry-run and mock reports are diagnostics only. HTTP mode is Fireflies launch proof only when it uses real backend infrastructure and real Fireflies provider credentials, exercises the full launch-proof checklist, and the report sets \`canBeUsedForFirefliesLaunchProof=true\`.
 
 ## Environment Blockers
 ${report.environmentBlockers.length ? report.environmentBlockers.map((item) => `- ${item}`).join("\n") : "- none"}

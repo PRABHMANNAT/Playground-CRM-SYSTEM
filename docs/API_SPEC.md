@@ -1080,8 +1080,9 @@ Unauthenticated Fireflies.ai webhook endpoint protected by provider signature ve
 - verifies the `X-Hub-Signature` HMAC-SHA256 signature with `FIREFLIES_WEBHOOK_SECRET` against the raw request body
 - rejects Fireflies webhook requests when the raw body is unavailable because reconstructed JSON is not a valid signature base
 - accepts Fireflies V2 `meeting.transcribed` and `meeting.summarized` events, plus legacy `Transcription completed`
-- dedupes events through `provider_webhook_events`
-- enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled
+- dedupes processed events through `provider_webhook_events`; queued/failed event rows remain retryable so transient enqueue failures do not drop provider retries
+- enqueues targeted `sync_communication_connector` work for Fireflies connectors only when API sync mode is enabled and the event can be scoped to exactly one active Fireflies connector
+- ignores ambiguous multi-connector delivery safely instead of importing the same transcript into unrelated projects
 - does not ingest transcript bodies inline and does not log webhook secrets or raw transcript content
 - ignores status/noise events that are not completed transcript evidence
 
@@ -1089,7 +1090,7 @@ Unauthenticated Fireflies.ai webhook endpoint protected by provider signature ve
 - This route is not a frontend route.
 - `FIREFLIES_READINESS_MODE=webhook` verifies and records provider event delivery but does not fetch transcripts because Fireflies webhook payloads are not treated as source evidence inline.
 - A valid webhook proves only event delivery. Launch proof still requires the normal backend HTTP smoke contract, and Fireflies live sync requires configured API credentials.
-- Provider-specific Fireflies smoke is available through `npm run smoke:connectors:fireflies:*`; dry-run/mock modes are diagnostics only, and only HTTP mode with `canBeUsedForFirefliesLaunchProof=true` proves live provider behavior.
+- Provider-specific Fireflies smoke is available through `npm run smoke:connectors:fireflies:*`; dry-run/mock/shallow HTTP modes are diagnostics only, and only HTTP mode with the full-proof checklist exercised and `canBeUsedForFirefliesLaunchProof=true` proves live provider behavior.
 
 ---
 

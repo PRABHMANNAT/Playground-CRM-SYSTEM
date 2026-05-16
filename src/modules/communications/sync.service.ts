@@ -227,8 +227,14 @@ export class SyncService {
         credential,
         syncType: input.syncType,
         webhookPayload: input.webhookPayload,
-        batchSize: this.env.CONNECTOR_SYNC_BATCH_SIZE,
-        maxBackfillDays: this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS
+        batchSize:
+          connector.provider === "fireflies_ai"
+            ? this.env.FIREFLIES_SYNC_BATCH_SIZE
+            : this.env.CONNECTOR_SYNC_BATCH_SIZE,
+        maxBackfillDays:
+          connector.provider === "fireflies_ai"
+            ? this.env.FIREFLIES_SYNC_MAX_BACKFILL_DAYS
+            : this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS
       });
 
       let createdMessageCount = 0;

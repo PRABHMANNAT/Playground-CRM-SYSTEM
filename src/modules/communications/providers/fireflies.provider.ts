@@ -206,9 +206,10 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     const apiKey = this.requireApiKey(input.credential);
     const transcriptIds =
       typeof input.webhookPayload?.meetingId === "string" ? [input.webhookPayload.meetingId] : [];
+    const isTargetedWebhookSync = transcriptIds.length > 0;
 
     const transcripts =
-      transcriptIds.length > 0
+      isTargetedWebhookSync
         ? await Promise.all(transcriptIds.map((id) => this.fetchTranscript(apiKey, id)))
         : await this.fetchTranscriptBackfill(
             apiKey,
@@ -231,18 +232,20 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     return {
       queued: false,
       batches,
-      cursorAfter: {
-        lastSeenDateString: latestDate ?? new Date().toISOString(),
-        lastSeenTranscriptIds: transcripts.map((transcript) => transcript?.id).filter(Boolean),
-        providerLimitations: {
-          updatedAtUnavailable: true,
-          deleteFeedUnavailable: true
-        }
-      },
+      cursorAfter: isTargetedWebhookSync
+        ? null
+        : {
+            lastSeenDateString: latestDate ?? new Date().toISOString(),
+            lastSeenTranscriptIds: transcripts.map((transcript) => transcript?.id).filter(Boolean),
+            providerLimitations: {
+              updatedAtUnavailable: true,
+              deleteFeedUnavailable: true
+            }
+          },
       summary: {
         provider: "fireflies_ai",
         transcriptCount: batches.length,
-        mode: transcriptIds.length > 0 ? "targeted_webhook_sync" : "pull_sync"
+        mode: isTargetedWebhookSync ? "targeted_webhook_sync" : "pull_sync"
       }
     };
   }
@@ -288,10 +291,23 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       };
     }
 
+    if (input.connectors.length !== 1) {
+      return {
+        handledImmediately: {
+          statusCode: 202,
+          body: {
+            ok: true,
+            ignored: true,
+            reason: "ambiguous_fireflies_connector_scope"
+          }
+        }
+      };
+    }
+
     return {
       providerEventId: providerEventId!,
       eventType,
-      connectorIds: input.connectors.map((connector) => connector.id),
+      connectorIds: [input.connectors[0].id],
       jobPayload: {
         meetingId
       }
@@ -480,6 +496,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
         : new Date(Date.now() - maxBackfillDays * 24 * 60 * 60 * 1000).toISOString();
     const toDate = new Date().toISOString();
     const limit = Math.max(1, Math.min(batchSize, this.env.FIREFLIES_SYNC_BATCH_SIZE, 50));
+    const maxTranscriptDetailsPerRun = limit;
     const previouslySeenAtCursor = new Set(
       Array.isArray(cursorObj.lastSeenTranscriptIds)
         ? cursorObj.lastSeenTranscriptIds.filter((value): value is string => typeof value === "string")
@@ -505,6 +522,9 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
       );
       const page = list.transcripts ?? [];
       for (const transcript of page) {
+        if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
+          break;
+        }
         if (!transcript?.id || fetchedTranscriptIds.has(transcript.id)) {
           continue;
         }
@@ -521,12 +541,15 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
         fetchedTranscriptIds.add(transcript.id);
         transcriptSummaries.push(transcript);
       }
+      if (transcriptSummaries.length >= maxTranscriptDetailsPerRun) {
+        break;
+      }
       if (page.length < limit) {
         break;
       }
     }
 
-    return Promise.all(transcriptSummaries.map((transcript) => this.fetchTranscript(apiKey, transcript.id)));
+    return mapWithConcurrency(transcriptSummaries, 4, (transcript) => this.fetchTranscript(apiKey, transcript.id));
   }
 
   private async fetchTranscript(apiKey: string, transcriptId: string) {
@@ -616,6 +639,27 @@ function normalizeUnknownArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
   if (value == null || value === "") return [];
   return [value];
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = [];
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const currentIndex = nextIndex++;
+        results[currentIndex] = await mapper(items[currentIndex]);
+      }
+    })
+  );
+
+  return results;
 }
 
 export function formatMs(ms: number) {

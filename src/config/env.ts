@@ -30,6 +30,14 @@ function isUnsafeProductionModel(value: string | undefined) {
   return normalized === "mock" || normalized.includes("placeholder") || normalized.includes("test-model");
 }
 
+function blankToUndefined(value: unknown) {
+  return value === "" ? undefined : value;
+}
+
+function optionalBlankString(schema: z.ZodString) {
+  return z.preprocess(blankToUndefined, schema.optional());
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -118,11 +126,11 @@ const envSchema = z.object({
     .string()
     .default("false")
     .transform((value) => value === "true"),
-  FIREFLIES_SMOKE_BASE_URL: z.string().url().optional(),
-  FIREFLIES_SMOKE_MANAGER_EMAIL: z.string().email().optional(),
-  FIREFLIES_SMOKE_MANAGER_PASSWORD: z.string().optional(),
-  FIREFLIES_SMOKE_PROJECT_ID: z.string().uuid().optional(),
-  FIREFLIES_SMOKE_TRANSCRIPT_ID: z.string().optional(),
+  FIREFLIES_SMOKE_BASE_URL: optionalBlankString(z.string().url()),
+  FIREFLIES_SMOKE_MANAGER_EMAIL: optionalBlankString(z.string().email()),
+  FIREFLIES_SMOKE_MANAGER_PASSWORD: optionalBlankString(z.string()),
+  FIREFLIES_SMOKE_PROJECT_ID: optionalBlankString(z.string().uuid()),
+  FIREFLIES_SMOKE_TRANSCRIPT_ID: optionalBlankString(z.string()),
   FIREFLIES_SMOKE_EXPECT_LIVE_API: z
     .string()
     .default("false")

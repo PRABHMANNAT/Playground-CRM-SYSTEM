@@ -10,7 +10,7 @@ This directory contains the Day 6 backend smoke harness for proving the Orchestr
 - `npm run smoke:backend` defaults to HTTP mode.
 - `npm run smoke:connectors:fireflies:dry-run` checks Fireflies env/docs/route-plan diagnostics without network calls.
 - `npm run smoke:connectors:fireflies:mock` verifies Fireflies normalization, GraphQL pagination/auth, webhook signing, and report redaction with mock provider responses only.
-- `npm run smoke:connectors:fireflies:http` is the optional live Fireflies provider smoke and requires real backend infrastructure, manager smoke credentials, and Fireflies API readiness.
+- `npm run smoke:connectors:fireflies:http` is optional Fireflies live-provider diagnostics today and requires real backend infrastructure, manager smoke credentials, and Fireflies API readiness.
 
 ## What HTTP Mode Proves
 
@@ -20,7 +20,7 @@ The route loop covers auth, projects/members, documents/list/detail/view/search/
 
 Dry-run and mock diagnostics list Fireflies.ai readiness/import/webhook surfaces when present, but they do not prove live Fireflies API behavior. Fireflies manual transcript import is part of the communication evidence contract; live Fireflies GraphQL sync requires `FIREFLIES_READINESS_MODE=api` or `api_and_webhook`, server-side `FIREFLIES_API_KEY`, and a real provider account.
 
-Fireflies provider smoke is separate from the baseline backend launch-loop smoke. A Fireflies HTTP report is provider proof only when it reports `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, and `canBeUsedForFirefliesLaunchProof=true`. Dry-run/mock Fireflies reports must not be cited as live provider proof.
+Fireflies provider smoke is separate from the baseline backend launch-loop smoke. A Fireflies HTTP report is provider proof only when it reports `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, `canBeUsedForFirefliesLaunchProof=true`, and the full-proof checklist has been exercised. Dry-run/mock/shallow HTTP Fireflies reports must not be cited as live provider proof.
 
 ## Required HTTP Dependencies
 

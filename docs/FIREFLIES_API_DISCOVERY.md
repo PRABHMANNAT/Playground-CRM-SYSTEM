@@ -41,7 +41,7 @@ Sentence timestamps are documented as strings. The connector accepts documented 
 
 ## Rate Limits
 
-Fireflies.ai documents plan-based API rate limits. Free/Pro plans are documented at a low daily request cap, while Business/Enterprise plans are documented at a per-minute rate. Orchestra therefore keeps Fireflies batch size capped at `50`, honors `Retry-After` on HTTP `429`, retries through the existing provider retry policy, and keeps live Fireflies smoke outside baseline CI.
+Fireflies.ai documents plan-based API rate limits. Free/Pro plans are documented at a low daily request cap, while Business/Enterprise plans are documented at a per-minute rate. Orchestra therefore keeps Fireflies batch size capped at `50`, caps transcript-detail fan-out per sync run to the configured Fireflies batch size, fetches transcript details with bounded concurrency, honors `Retry-After` on HTTP `429`, retries through the existing provider retry policy, and keeps live Fireflies smoke outside baseline CI.
 
 ## Webhooks V2
 
@@ -55,7 +55,7 @@ The V2 payload format includes `meeting_id`, `event`, and `timestamp`. Legacy pa
 
 When a signing secret is configured, Fireflies sends `X-Hub-Signature`. Verification must compute HMAC-SHA256 over the raw request body, prefix the hex digest with `sha256=`, and compare using timing-safe equality. Orchestra must reject Fireflies webhook requests when the raw body is unavailable, because reconstructed JSON is not a valid signature base.
 
-Webhook-only mode proves event delivery only. Fireflies webhook payloads are not ingested inline as transcript evidence; transcript detail fetch requires API mode plus `FIREFLIES_API_KEY`.
+Webhook-only mode proves event delivery only. Fireflies webhook payloads are not ingested inline as transcript evidence; transcript detail fetch requires API mode plus `FIREFLIES_API_KEY`. Because the reviewed Fireflies webhook payload does not include an Orchestra project/account binding, Orchestra enqueues targeted webhook sync only when the event can be scoped to exactly one active Fireflies connector; ambiguous multi-connector delivery is ignored safely.
 
 ## Unsupported Or Deferred Provider Behavior
 

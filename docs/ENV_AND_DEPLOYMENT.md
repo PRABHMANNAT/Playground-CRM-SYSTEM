@@ -33,7 +33,7 @@ Smoke reports are mode-specific:
 - `artifacts/smoke/backend-launch-loop-dry-run-report.*` is diagnostic only.
 - `artifacts/smoke/backend-launch-loop-mock-report.*` is mock-only diagnostic output.
 - `artifacts/smoke/backend-launch-loop-http-report.*` is launch proof only when `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and executed HTTP requests plus created IDs/version/citation/dashboard/client-leak proof are present.
-- `artifacts/smoke/fireflies-connector-http-report.*` is Fireflies live-provider proof only when `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, and `canBeUsedForFirefliesLaunchProof=true`.
+- `artifacts/smoke/fireflies-connector-http-report.*` is Fireflies live-provider proof only when `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, `canBeUsedForFirefliesLaunchProof=true`, and the full-proof checklist has been exercised.
 
 ## Socrates CHR-RAG Part 2 environment
 

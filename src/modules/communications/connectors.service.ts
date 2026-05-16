@@ -480,57 +480,79 @@ export class ConnectorsService {
         }
       }
     });
-    if (existing) {
+    if (existing && ["processed", "ignored_duplicate"].includes(existing.status)) {
       this.telemetry.increment("communication_webhook_duplicates_total", { provider });
       return { statusCode: 200, body: { ok: true, duplicate: true } };
     }
 
-    const created = await this.prisma.providerWebhookEvent.create({
-      data: {
-        provider,
-        providerEventId: verification.providerEventId,
-        connectorId: verification.connectorIds?.[0] ?? null,
-        projectId: null,
-        eventType: verification.eventType ?? "webhook_event",
-        rawPayloadHash: hashOAuthNonce(input.rawBody),
-        status: "queued",
-        receivedAt: new Date(),
-        processedAt: null
-      }
-    });
+    const webhookEvent = existing
+      ? await this.prisma.providerWebhookEvent.update({
+          where: { id: existing.id },
+          data: {
+            connectorId: verification.connectorIds?.[0] ?? existing.connectorId ?? null,
+            eventType: verification.eventType ?? existing.eventType ?? "webhook_event",
+            rawPayloadHash: hashOAuthNonce(input.rawBody),
+            status: "queued",
+            processedAt: null
+          }
+        })
+      : await this.prisma.providerWebhookEvent.create({
+          data: {
+            provider,
+            providerEventId: verification.providerEventId,
+            connectorId: verification.connectorIds?.[0] ?? null,
+            projectId: null,
+            eventType: verification.eventType ?? "webhook_event",
+            rawPayloadHash: hashOAuthNonce(input.rawBody),
+            status: "queued",
+            receivedAt: new Date(),
+            processedAt: null
+          }
+        });
 
     if (!this.syncService) {
       throw new AppError(500, "Communication sync service is unavailable", "communication_sync_service_missing");
     }
 
-    for (const connectorId of verification.connectorIds ?? []) {
-      const connector = connectors.find((item) => item.id === connectorId);
-      if (!connector) {
-        continue;
+    try {
+      for (const connectorId of verification.connectorIds ?? []) {
+        const connector = connectors.find((item) => item.id === connectorId);
+        if (!connector) {
+          continue;
+        }
+
+        await this.syncService.enqueueSync({
+          projectId: connector.projectId,
+          connectorId,
+          syncType: "webhook",
+          webhookPayload: {
+            providerEventId: verification.providerEventId,
+            eventType: verification.eventType ?? "webhook_event",
+            ...(verification.jobPayload ?? {})
+          }
+        });
       }
 
-      await this.syncService.enqueueSync({
-        projectId: connector.projectId,
-        connectorId,
-        syncType: "webhook",
-        webhookPayload: {
-          providerEventId: verification.providerEventId,
-          eventType: verification.eventType ?? "webhook_event",
-          ...(verification.jobPayload ?? {})
+      await this.prisma.providerWebhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: { status: "processed", processedAt: new Date() }
+      });
+    } catch (error) {
+      await this.prisma.providerWebhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: {
+          status: "failed",
+          processedAt: null
         }
       });
+      throw error;
     }
-
-    await this.prisma.providerWebhookEvent.update({
-      where: { id: created.id },
-      data: { status: "processed", processedAt: new Date() }
-    });
     this.telemetry.increment("communication_webhook_events_total", {
       provider,
       event_type: verification.eventType ?? "webhook_event"
     });
 
-    return { statusCode: 200, body: { ok: true } };
+    return { statusCode: 200, body: { ok: true, ...(existing ? { retried: true } : {}) } };
   }
 
   private async createOAuthState(
