@@ -26,7 +26,7 @@ Generate body:
 }
 ```
 
-Only typed context refs are supported in Part 3: `document:<uuid>` and `responsibility:<uuid>`. Untyped refs are rejected. Generated documents are internal by default, use `sourceLabel=generated_by_socrates`, and appear in document list/viewer immediately with processing status `queued` until parse/chunk/embed jobs finish.
+Only typed context refs are supported in Part 3: `document:<uuid>` and `responsibility:<uuid>`. Untyped refs are rejected. Generated titles are trimmed, bounded, and sanitized before they are returned or persisted. Generated documents are internal by default, use `sourceLabel=generated_by_socrates`, and appear in document list/viewer immediately with processing status `queued` until parse/chunk/embed jobs finish.
 
 Response:
 

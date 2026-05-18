@@ -896,6 +896,15 @@ describe("route contracts", () => {
       { method: "GET", url: "/v1/projects" },
       { method: "GET", url: `/v1/projects/${projectId}/brain/current` },
       { method: "GET", url: `/v1/projects/${projectId}/documents` },
+      {
+        method: "POST",
+        url: `/v1/projects/${projectId}/documents/generate`,
+        payload: {
+          kind: "prd",
+          template: "basic_mvp",
+          prompt: "Build a rental management MVP for landlords and tenants"
+        }
+      },
       { method: "POST", url: `/v1/projects/${projectId}/socrates/sessions`, payload: { pageContext: "brain_overview" } },
       { method: "GET", url: `/v1/projects/${projectId}/communications/timeline` },
       { method: "GET", url: `/v1/projects/${projectId}/live-doc/current` },
@@ -909,6 +918,7 @@ describe("route contracts", () => {
     vi.mocked(context.services.projectService.listProjects).mockClear();
     vi.mocked(context.services.brainService.getCurrentBrain).mockClear();
     vi.mocked(context.services.documentService.listDocuments).mockClear();
+    vi.mocked(context.services.documentGenerationService.generateDocument).mockClear();
     vi.mocked(context.services.socratesService.createSession).mockClear();
     vi.mocked(context.services.communicationsService.timeline.getTimeline).mockClear();
     vi.mocked(context.services.liveDocService.getCurrent).mockClear();
@@ -938,6 +948,7 @@ describe("route contracts", () => {
     expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
     expect(context.services.brainService.getCurrentBrain).not.toHaveBeenCalled();
     expect(context.services.documentService.listDocuments).not.toHaveBeenCalled();
+    expect(context.services.documentGenerationService.generateDocument).not.toHaveBeenCalled();
     expect(context.services.socratesService.createSession).not.toHaveBeenCalled();
     expect(context.services.communicationsService.timeline.getTimeline).not.toHaveBeenCalled();
     expect(context.services.liveDocService.getCurrent).not.toHaveBeenCalled();

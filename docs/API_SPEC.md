@@ -2061,6 +2061,7 @@ Rules:
 - `prompt` is trimmed and bounded.
 - `contextIds` currently supports only typed `document:<uuid>` and `responsibility:<uuid>` refs in the same project.
 - Unknown, untyped, or cross-project context refs return `invalid_generation_context_ref`.
+- `title` is trimmed, bounded, and sanitized before persistence, response, and audit payloads.
 - Generated content is sanitized markdown with required PRD/SRS sections; HTML/script and Mermaid are not persisted.
 
 Response:

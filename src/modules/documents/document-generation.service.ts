@@ -16,6 +16,7 @@ import {
   buildFallbackGeneratedMarkdown,
   DOCUMENT_GENERATION_TEMPLATES,
   getDocumentGenerationTemplate,
+  sanitizeGeneratedTitle,
   type DocumentGenerationKind,
   type DocumentGenerationTemplateId,
   validateGeneratedPrdSrsMarkdown
@@ -97,7 +98,7 @@ export class ProjectDocumentGenerationService {
       timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS
     });
 
-    const title = (input.title ?? generated.title ?? fallbackTitle).trim();
+    const title = sanitizeGeneratedTitle(input.title ?? generated.title ?? fallbackTitle, fallbackTitle);
     const markdown = this.validateGeneratedPrdSrs(input.kind, input.template, generated.markdown, input.includeCodingHints);
     const persisted = await this.persistGeneratedDocument(projectId, actorUserId, {
       kind: input.kind,

@@ -219,6 +219,46 @@ describe("ProjectDocumentGenerationService", () => {
     expect(prompt).toContain("Landlords need a simpler maintenance request workflow.");
   });
 
+  it("rejects typed context refs that do not belong to the project", async () => {
+    const { service, prisma, generationProvider, documentService } = createDeps();
+    prisma.document.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.generateDocument(projectId, actorUserId, {
+        kind: "prd",
+        template: "basic_mvp",
+        prompt: "Build a rental management MVP for landlords and tenants",
+        contextIds: [`document:${documentId}`],
+        tone: "plain",
+        includeCodingHints: true,
+        rebuildBrain: false
+      })
+    ).rejects.toMatchObject({ statusCode: 422, code: "invalid_generation_context_ref" });
+
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(documentService.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("rejects responsibility refs that do not belong to the project", async () => {
+    const { service, prisma, generationProvider, documentService } = createDeps();
+    prisma.projectResponsibility.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.generateDocument(projectId, actorUserId, {
+        kind: "prd",
+        template: "basic_mvp",
+        prompt: "Build a rental management MVP for landlords and tenants",
+        contextIds: [`responsibility:${responsibilityId}`],
+        tone: "plain",
+        includeCodingHints: true,
+        rebuildBrain: false
+      })
+    ).rejects.toMatchObject({ statusCode: 422, code: "invalid_generation_context_ref" });
+
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(documentService.uploadFile).not.toHaveBeenCalled();
+  });
+
   it("sanitizes generated markdown before persistence", async () => {
     const { service, generationProvider, documentService } = createDeps();
     generationProvider.generateObject.mockImplementationOnce(async (input: any) => input.schema.parse({
@@ -241,6 +281,50 @@ describe("ProjectDocumentGenerationService", () => {
     expect(persistedMarkdown).not.toContain("<script");
     expect(persistedMarkdown).not.toContain("<div>");
     expect(persistedMarkdown).toContain("remove tags but keep text");
+  });
+
+  it("sanitizes generated titles before persistence and audit", async () => {
+    const { service, generationProvider, documentService, auditService } = createDeps();
+    generationProvider.generateObject.mockImplementationOnce(async (input: any) => input.schema.parse({
+      title: "<script>alert('x')</script><strong>Generated Safe PRD</strong>",
+      markdown: markdown("prd"),
+      model: "test"
+    }));
+
+    const result = await service.generateDocument(projectId, actorUserId, {
+      kind: "prd",
+      template: "basic_mvp",
+      prompt: "Build a rental management MVP for landlords and tenants",
+      contextIds: [],
+      tone: "plain",
+      includeCodingHints: true,
+      rebuildBrain: false
+    });
+
+    expect(result.title).toBe("Generated Safe PRD");
+    expect(documentService.uploadFile.mock.calls[0][0].title).toBe("Generated Safe PRD");
+    expect(auditService.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          title: "Generated Safe PRD"
+        })
+      })
+    );
+  });
+
+  it("allows generated PRD markdown without optional coding hints when not requested", () => {
+    const { service } = createDeps();
+    const generated = buildFallbackGeneratedMarkdown({
+      kind: "prd",
+      templateId: "basic_mvp",
+      title: "Generated PRD",
+      prompt: "Build a rental management MVP for landlords and tenants",
+      includeCodingHints: false,
+      contextSummary: []
+    });
+
+    expect(generated).not.toContain("## Coding Hints");
+    expect(service.validateGeneratedPrdSrs("prd", "basic_mvp", generated, false)).toBe(generated);
   });
 
   it("produces markdown that parses into document sections for viewer and RAG", () => {

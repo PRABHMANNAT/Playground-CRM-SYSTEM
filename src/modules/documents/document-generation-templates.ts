@@ -77,6 +77,19 @@ export function sanitizeGeneratedMarkdown(markdown: string) {
     .trim();
 }
 
+export function sanitizeGeneratedTitle(title: string, fallback = "Generated Document") {
+  const normalize = (value: string) =>
+    sanitizeGeneratedMarkdown(value)
+      .replace(/[\u0000-\u001F\u007F]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160);
+  const sanitized = normalize(title);
+  if (sanitized.length >= 2) return sanitized;
+  const sanitizedFallback = normalize(fallback);
+  return sanitizedFallback.length >= 2 ? sanitizedFallback : "Generated Document";
+}
+
 export function validateGeneratedPrdSrsMarkdown(
   kind: DocumentGenerationKind,
   templateId: DocumentGenerationTemplateId,
