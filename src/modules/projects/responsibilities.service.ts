@@ -43,7 +43,7 @@ export class ProjectResponsibilitiesService {
   ) {}
 
   async listResponsibilities(projectId: string, actorUserId: string, query: ListResponsibilitiesQuery) {
-    await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
     const page = Math.max(query.page ?? 1, 1);
     const pageSize = Math.min(query.pageSize ?? 25, 100);
     const where = this.buildListWhere(projectId, query);
@@ -70,7 +70,7 @@ export class ProjectResponsibilitiesService {
   }
 
   async getResponsibility(projectId: string, responsibilityId: string, actorUserId: string) {
-    await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
     const row = await this.prisma.projectResponsibility.findFirst({
       where: { id: responsibilityId, projectId },
       include: this.assigneeInclude()
@@ -86,39 +86,42 @@ export class ProjectResponsibilitiesService {
     const project = await this.loadProject(projectId);
     const member = input.memberId ? await this.ensureAssignableMember(projectId, input.memberId) : null;
 
-    const created = await this.prisma.projectResponsibility.create({
-      data: {
+    const created = await this.withTransaction(async (tx) => {
+      const row = await tx.projectResponsibility.create({
+        data: {
+          orgId: project.orgId,
+          projectId,
+          memberId: member?.id ?? null,
+          assigneeName: input.assigneeName ?? null,
+          title: input.title,
+          description: input.description ?? null,
+          area: input.area,
+          status: input.status,
+          source: input.source,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId
+        },
+        include: this.assigneeInclude()
+      });
+
+      await this.recordAudit(tx, {
         orgId: project.orgId,
         projectId,
-        memberId: member?.id ?? null,
-        assigneeName: input.assigneeName ?? null,
-        title: input.title,
-        description: input.description ?? null,
-        area: input.area,
-        status: input.status,
-        source: input.source,
-        createdByUserId: actorUserId,
-        updatedByUserId: actorUserId
-      },
-      include: this.assigneeInclude()
-    });
-
-    await this.auditService.record({
-      orgId: project.orgId,
-      projectId,
-      actorUserId,
-      eventType: "responsibility_created",
-      entityType: "project_responsibility",
-      entityId: created.id,
-      payload: {
-        responsibilityId: created.id,
-        title: created.title,
-        area: created.area,
-        status: created.status,
-        memberId: created.memberId,
-        assigneeName: created.assigneeName,
-        source: created.source
-      }
+        actorUserId,
+        eventType: "responsibility_created",
+        entityType: "project_responsibility",
+        entityId: row.id,
+        payload: {
+          responsibilityId: row.id,
+          title: row.title,
+          area: row.area,
+          status: row.status,
+          memberId: row.memberId,
+          assigneeName: row.assigneeName,
+          source: row.source
+        }
+      });
+      return row;
     });
     await this.enqueueDashboardRefresh(projectId, "responsibility_created");
 
@@ -143,6 +146,7 @@ export class ProjectResponsibilitiesService {
     const member = Object.prototype.hasOwnProperty.call(input, "memberId") && input.memberId
       ? await this.ensureAssignableMember(projectId, input.memberId)
       : null;
+    this.assertResponsiblePartyRemains(existing, input);
     const data: Prisma.ProjectResponsibilityUpdateInput = {
       updatedBy: { connect: { id: actorUserId } }
     };
@@ -155,24 +159,27 @@ export class ProjectResponsibilitiesService {
     if (input.area !== undefined) data.area = input.area;
     if (input.status !== undefined) data.status = input.status;
 
-    const updated = await this.prisma.projectResponsibility.update({
-      where: { id: existing.id },
-      data,
-      include: this.assigneeInclude()
-    });
+    const updated = await this.withTransaction(async (tx) => {
+      const row = await tx.projectResponsibility.update({
+        where: { id: existing.id },
+        data,
+        include: this.assigneeInclude()
+      });
 
-    await this.auditService.record({
-      orgId: existing.orgId,
-      projectId,
-      actorUserId,
-      eventType: "responsibility_updated",
-      entityType: "project_responsibility",
-      entityId: updated.id,
-      payload: {
-        responsibilityId: updated.id,
-        before: this.auditSnapshot(existing),
-        after: this.auditSnapshot(updated)
-      }
+      await this.recordAudit(tx, {
+        orgId: existing.orgId,
+        projectId,
+        actorUserId,
+        eventType: "responsibility_updated",
+        entityType: "project_responsibility",
+        entityId: row.id,
+        payload: {
+          responsibilityId: row.id,
+          before: this.auditSnapshot(existing),
+          after: this.auditSnapshot(row)
+        }
+      });
+      return row;
     });
     await this.enqueueDashboardRefresh(projectId, "responsibility_updated");
 
@@ -189,18 +196,20 @@ export class ProjectResponsibilitiesService {
       throw new AppError(404, "Responsibility not found", "responsibility_not_found");
     }
 
-    await this.prisma.projectResponsibility.delete({ where: { id: existing.id } });
-    await this.auditService.record({
-      orgId: existing.orgId,
-      projectId,
-      actorUserId,
-      eventType: "responsibility_deleted",
-      entityType: "project_responsibility",
-      entityId: existing.id,
-      payload: {
-        responsibilityId: existing.id,
-        deleted: this.auditSnapshot(existing)
-      }
+    await this.withTransaction(async (tx) => {
+      await tx.projectResponsibility.delete({ where: { id: existing.id } });
+      await this.recordAudit(tx, {
+        orgId: existing.orgId,
+        projectId,
+        actorUserId,
+        eventType: "responsibility_deleted",
+        entityType: "project_responsibility",
+        entityId: existing.id,
+        payload: {
+          responsibilityId: existing.id,
+          deleted: this.auditSnapshot(existing)
+        }
+      });
     });
     await this.enqueueDashboardRefresh(projectId, "responsibility_deleted");
 
@@ -280,6 +289,45 @@ export class ProjectResponsibilitiesService {
 
   private async enqueueDashboardRefresh(projectId: string, reason: string) {
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, reason);
+  }
+
+  private async withTransaction<T>(callback: (tx: Prisma.TransactionClient) => Promise<T>) {
+    if (typeof this.prisma.$transaction === "function") {
+      return this.prisma.$transaction(callback);
+    }
+    return callback(this.prisma as unknown as Prisma.TransactionClient);
+  }
+
+  private async recordAudit(
+    tx: Prisma.TransactionClient,
+    input: {
+      orgId: string;
+      eventType: string;
+      entityType: string;
+      entityId?: string | null;
+      projectId?: string | null;
+      actorUserId?: string | null;
+      payload: unknown;
+    }
+  ) {
+    if (typeof this.auditService.recordWithClient === "function") {
+      await this.auditService.recordWithClient(tx as unknown as Pick<PrismaClient, "auditEvent">, input);
+      return;
+    }
+    await this.auditService.record(input);
+  }
+
+  private assertResponsiblePartyRemains(existing: ResponsibilityWithAssignee, input: UpdateResponsibilityInput) {
+    const nextMemberId = Object.prototype.hasOwnProperty.call(input, "memberId")
+      ? input.memberId ?? null
+      : existing.memberId;
+    const nextAssigneeName = Object.prototype.hasOwnProperty.call(input, "assigneeName")
+      ? input.assigneeName ?? null
+      : existing.assigneeName;
+
+    if (!nextMemberId && !nextAssigneeName) {
+      throw new AppError(422, "Responsibility requires an assignee member or assigneeName", "responsibility_assignee_required");
+    }
   }
 
   private assigneeInclude() {

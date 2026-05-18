@@ -1401,7 +1401,7 @@ Indexes cover org, project/status, project/area, project/member, and project/cre
 
 Design rules:
 
-- At least one of `memberId` or `assigneeName` is required at creation.
+- At least one of `memberId` or `assigneeName` is required at creation and must remain after updates.
 - `memberId` must belong to the same project and be active.
 - Deletion is hard delete in Part 2; `responsibility_deleted` audit events preserve the deleted snapshot.
 - Responsibility rows feed dashboard snapshots and Socrates retrieval as `project_responsibility` evidence.

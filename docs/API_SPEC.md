@@ -1993,7 +1993,7 @@ Routes:
 
 List query supports `status`, `area`, `memberId`, `q`, `page`, and `pageSize`.
 
-Create body requires `title`, `area`, and at least one of `memberId` or `assigneeName`. Optional fields are `description`, `status`, and `source`. `source` is `manual | socrates`; `socrates` is reserved for future action creation.
+Create body requires `title`, `area`, and at least one of `memberId` or `assigneeName`. PATCH cannot clear both `memberId` and `assigneeName`. Optional fields are `description`, `status`, and `source`. `source` is `manual | socrates`; `socrates` is reserved for future action creation.
 
 Response DTO:
 

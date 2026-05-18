@@ -73,6 +73,7 @@ function createDeps() {
   } as any;
   const projectService = {
     ensureProjectAccess: vi.fn().mockResolvedValue({ id: "member-1", projectRole: "dev", isActive: true }),
+    ensureProjectMemberCanUseSocrates: vi.fn().mockResolvedValue({ id: "member-1", projectRole: "dev", isActive: true }),
     ensureProjectMemberCanManageTeamContext: vi.fn().mockResolvedValue({ id: "member-1", projectRole: "manager", isActive: true })
   } as any;
   const auditService = { record: vi.fn().mockResolvedValue(undefined) } as any;
@@ -158,7 +159,7 @@ describe("ProjectResponsibilitiesService", () => {
       pageSize: 10
     });
 
-    expect(projectService.ensureProjectAccess).toHaveBeenCalledWith("project-1", "dev-1");
+    expect(projectService.ensureProjectMemberCanUseSocrates).toHaveBeenCalledWith("project-1", "dev-1");
     expect(prisma.projectResponsibility.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -170,6 +171,37 @@ describe("ProjectResponsibilitiesService", () => {
     );
     expect(result.items[0]).toMatchObject({ id: "resp-1", title: "Own frontend onboarding" });
     expect(result.meta).toMatchObject({ page: 1, pageSize: 10, totalCount: 1 });
+  });
+
+  it("denies project-role clients from internal responsibility reads", async () => {
+    const { prisma, projectService, auditService, jobs } = createDeps();
+    projectService.ensureProjectMemberCanUseSocrates.mockRejectedValue(
+      new AppError(403, "Project access denied", "project_access_denied")
+    );
+    const service = new ProjectResponsibilitiesService(prisma, projectService, auditService, jobs);
+
+    await expect(service.listResponsibilities("project-1", "client-1", { page: 1, pageSize: 25 })).rejects.toMatchObject({
+      statusCode: 403,
+      code: "project_access_denied"
+    });
+    expect(prisma.projectResponsibility.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects member assignments outside the active project", async () => {
+    const { prisma, projectService, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst.mockResolvedValue(null);
+    const service = new ProjectResponsibilitiesService(prisma, projectService, auditService, jobs);
+
+    await expect(
+      service.createResponsibility("project-1", "manager-1", {
+        memberId: "outside-member",
+        title: "Own frontend",
+        area: "frontend",
+        status: "open",
+        source: "manual"
+      })
+    ).rejects.toMatchObject({ statusCode: 422, code: "invalid_responsibility_member" });
+    expect(prisma.projectResponsibility.create).not.toHaveBeenCalled();
   });
 
   it("updates and deletes with before/after audit snapshots", async () => {
@@ -199,6 +231,19 @@ describe("ProjectResponsibilitiesService", () => {
         })
       })
     );
+  });
+
+  it("does not allow updates to clear both memberId and assigneeName", async () => {
+    const { prisma, projectService, auditService, jobs } = createDeps();
+    prisma.projectResponsibility.findFirst.mockResolvedValue(makeRow({ memberId: null, assigneeName: "Sara", member: null }));
+    const service = new ProjectResponsibilitiesService(prisma, projectService, auditService, jobs);
+
+    await expect(
+      service.updateResponsibility("project-1", "resp-1", "manager-1", {
+        assigneeName: null
+      })
+    ).rejects.toMatchObject({ statusCode: 422, code: "responsibility_assignee_required" });
+    expect(prisma.projectResponsibility.update).not.toHaveBeenCalled();
   });
 
   it("builds bounded team responsibility summary counts", () => {

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-18
 
-Git commit: 362e445
+Git commit: d60b910
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4208,19 +4208,19 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/app/build-app.ts | GET | /health | public or route-local validation |
 | src/app/build-app.ts | GET | /metrics | public or route-local validation |
 | src/modules/auth/routes.ts | POST | /login | public or route-local validation |
-| src/modules/auth/routes.ts | POST | /logout | public or route-local validation |
-| src/modules/auth/routes.ts | GET | /me | public or route-local validation |
-| src/modules/auth/routes.ts | POST | /refresh | public or route-local validation |
+| src/modules/auth/routes.ts | POST | /logout | authGuard |
+| src/modules/auth/routes.ts | GET | /me | authGuard |
+| src/modules/auth/routes.ts | POST | /refresh | authGuard |
 | src/modules/auth/routes.ts | POST | /signup | public or route-local validation |
-| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/current | public or route-local validation |
-| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/graph/current | public or route-local validation |
-| src/modules/brain/routes.ts | POST | /projects/:projectId/brain/rebuild | public or route-local validationrequireManager |
-| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/versions | public or route-local validation |
-| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals | public or route-local validationrequireManager |
-| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals | public or route-local validationrequireManager |
-| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals/:proposalId | public or route-local validationrequireManager |
-| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/accept | public or route-local validationrequireManager |
-| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/reject | public or route-local validationrequireManager |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/current | internalAuthGuard |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/graph/current | internalAuthGuard |
+| src/modules/brain/routes.ts | POST | /projects/:projectId/brain/rebuild | internalAuthGuard + requireManager |
+| src/modules/brain/routes.ts | GET | /projects/:projectId/brain/versions | internalAuthGuard |
+| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals | internalAuthGuard + requireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals | internalAuthGuard + requireManager |
+| src/modules/changes/routes.ts | GET | /projects/:projectId/change-proposals/:proposalId | internalAuthGuard + requireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/accept | internalAuthGuard + requireManager |
+| src/modules/changes/routes.ts | POST | /projects/:projectId/change-proposals/:proposalId/reject | internalAuthGuard + requireManager |
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/bootstrap | tokenized client share |
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/brain | tokenized client share |
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/brain/graph | tokenized client share |
@@ -4230,117 +4230,117 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/search | tokenized client share |
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/documents/:documentId/view | tokenized client share |
 | src/modules/client-view/client-view.routes.ts | GET | /client/:token/project-summary | tokenized client share |
-| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares | public or route-local validationrequireManager |
-| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares | public or route-local validationrequireManager |
-| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares/:shareId | public or route-local validationrequireManager |
-| src/modules/client-view/client-view.routes.ts | PATCH | /projects/:projectId/client-shares/:shareId | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares | internalAuthGuard + requireManager |
+| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares | internalAuthGuard + requireManager |
+| src/modules/client-view/client-view.routes.ts | GET | /projects/:projectId/client-shares/:shareId | internalAuthGuard + requireManager |
+| src/modules/client-view/client-view.routes.ts | PATCH | /projects/:projectId/client-shares/:shareId | internalAuthGuard + requireManager |
 | src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/revoke | tokenized client share |
-| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/rotate-token | public or route-local validationrequireManager |
+| src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/rotate-token | internalAuthGuard + requireManager |
 | src/modules/communications/communications.routes.ts | GET | /oauth/google/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /oauth/microsoft/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /oauth/slack/callback | OAuth callback/state verification |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communication-review | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/communications/import | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communications/timeline | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | PATCH | /projects/:projectId/connectors/:connectorId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/revoke | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/sync | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId/sync-runs | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:provider/connect | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/readiness | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/job-runs | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights/:insightId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/create-proposal | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/ignore | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/messages/:messageId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/messages/:messageId/classify | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads/:threadId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communication-review | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/communications/import | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communications/timeline | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | PATCH | /projects/:projectId/connectors/:connectorId | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/revoke | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/sync | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId/sync-runs | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:provider/connect | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/readiness | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/job-runs | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights/:insightId | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/create-proposal | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/ignore | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/messages/:messageId | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/messages/:messageId/classify | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads/:threadId | internalAuthGuard |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | internalAuthGuard |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/fireflies | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/outlook | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/slack | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/teams | provider webhook verification |
 | src/modules/communications/communications.routes.ts | GET | /webhooks/whatsapp-business | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/whatsapp-business | provider webhook verification |
-| src/modules/dashboard/routes.ts | GET | /dashboard/general | public or route-local validationrequireManager |
-| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard | public or route-local validationrequireManager |
-| src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/refresh | public or route-local validationrequireManager |
-| src/modules/dashboard/routes.ts | GET | /projects/:projectId/team-summary | public or route-local validationrequireManager |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents | public or route-local validation |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId | public or route-local validation |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId | public or route-local validation |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId/provenance | public or route-local validationrequireManager |
-| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/:documentId/reprocess | public or route-local validationrequireManager |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/search | public or route-local validation |
-| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/view | public or route-local validation |
-| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | public or route-local validationrequireManager |
-| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/comments | public or route-local validation |
-| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | public or route-local validation |
-| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/current | public or route-local validation |
-| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/diagrams/generate | public or route-local validation |
-| src/modules/live-doc/routes.ts | PATCH | /projects/:projectId/live-doc/sections/:sectionKey | public or route-local validation |
-| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/history | public or route-local validation |
-| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/provenance | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /calendar | public or route-local validationrequireManager |
+| src/modules/dashboard/routes.ts | GET | /dashboard/general | internalAuthGuard + requireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard | internalAuthGuard + requireManager |
+| src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/refresh | internalAuthGuard + requireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/team-summary | internalAuthGuard + requireManager |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents | internalAuthGuard |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId | internalAuthGuard |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId | internalAuthGuard |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId/provenance | internalAuthGuard + requireManager |
+| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/:documentId/reprocess | internalAuthGuard + requireManager |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/search | internalAuthGuard |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/view | internalAuthGuard |
+| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | internalAuthGuard + requireManager |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/comments | internalAuthGuard |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/current | internalAuthGuard |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/diagrams/generate | internalAuthGuard |
+| src/modules/live-doc/routes.ts | PATCH | /projects/:projectId/live-doc/sections/:sectionKey | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/history | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/provenance | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /calendar | internalAuthGuard + requireManager |
 | src/modules/project-ops/routes.ts | GET | /oauth/google-calendar/callback | OAuth callback/state verification |
 | src/modules/project-ops/routes.ts | GET | /oauth/outlook-calendar/callback | OAuth callback/state verification |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections/:connectionId | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/revoke | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/sync | public or route-local validation |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections/:connectionId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/revoke | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:connectionId/sync | internalAuthGuard |
 | src/modules/project-ops/routes.ts | GET | /projects/:projectId/calendar-connections/:connectionId/sync-runs | OAuth callback/state verification |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:provider/connect | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/cost-entries | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
-| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
-| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/cost-entries/:entryId | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/deadlines | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
-| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
-| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/deadlines/:deadlineId | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials | public or route-local validation |
-| src/modules/project-ops/routes.ts | PUT | /projects/:projectId/financials | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials/breakdown | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meeting-series | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
-| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
-| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meeting-series/:seriesId | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meetings | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings/:meetingId | public or route-local validation |
-| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meetings/:meetingId | public or route-local validation |
-| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meetings/:meetingId | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/ops-summary | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions | public or route-local validation |
-| src/modules/project-ops/routes.ts | POST | /projects/:projectId/subscriptions | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
-| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
-| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
-| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | public or route-local validation |
-| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | public or route-local validation |
-| src/modules/projects/responsibilities.routes.ts | POST | /projects/:projectId/responsibilities | public or route-local validation |
-| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
-| src/modules/projects/responsibilities.routes.ts | PATCH | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
-| src/modules/projects/responsibilities.routes.ts | DELETE | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
-| src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
-| src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
-| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validation |
-| src/modules/projects/routes.ts | GET | /projects/:projectId/audit-events | public or route-local validationrequireManager |
-| src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validationrequireManager |
-| src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validationrequireManager |
-| src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | public or route-local validationrequireManager |
-| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions | public or route-local validation |
-| src/modules/socrates/routes.ts | PATCH | /projects/:projectId/socrates/sessions/:sessionId/context | public or route-local validation |
-| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/messages | public or route-local validation |
-| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions/:sessionId/messages/stream | public or route-local validation |
-| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/suggestions | public or route-local validation |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/calendar-connections/:provider/connect | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/cost-entries | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/cost-entries/:entryId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/cost-entries/:entryId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/cost-entries/:entryId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/deadlines | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/deadlines/:deadlineId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/deadlines/:deadlineId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/deadlines/:deadlineId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PUT | /projects/:projectId/financials | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/financials/breakdown | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meeting-series | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meeting-series/:seriesId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meeting-series/:seriesId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meeting-series/:seriesId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/meetings | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/meetings/:meetingId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/meetings/:meetingId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/meetings/:meetingId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/ops-summary | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions | internalAuthGuard |
+| src/modules/project-ops/routes.ts | POST | /projects/:projectId/subscriptions | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/:subscriptionId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/subscriptions/:subscriptionId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/subscriptions/:subscriptionId | internalAuthGuard |
+| src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | internalAuthGuard |
+| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | internalAuthGuard |
+| src/modules/projects/responsibilities.routes.ts | POST | /projects/:projectId/responsibilities | internalAuthGuard |
+| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities/:responsibilityId | internalAuthGuard |
+| src/modules/projects/responsibilities.routes.ts | PATCH | /projects/:projectId/responsibilities/:responsibilityId | internalAuthGuard |
+| src/modules/projects/responsibilities.routes.ts | DELETE | /projects/:projectId/responsibilities/:responsibilityId | internalAuthGuard |
+| src/modules/projects/routes.ts | POST | /projects | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | GET | /projects | internalAuthGuard |
+| src/modules/projects/routes.ts | GET | /projects/:projectId | internalAuthGuard |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/audit-events | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/members | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | POST | /projects/:projectId/members | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | internalAuthGuard + requireManager |
+| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions | internalAuthGuard |
+| src/modules/socrates/routes.ts | PATCH | /projects/:projectId/socrates/sessions/:sessionId/context | internalAuthGuard |
+| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/messages | internalAuthGuard |
+| src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions/:sessionId/messages/stream | internalAuthGuard |
+| src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/suggestions | internalAuthGuard |
 
 ### Exported Zod schemas
 

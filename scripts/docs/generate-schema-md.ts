@@ -198,12 +198,17 @@ function extractRoutes(routeFiles: string[]): RouteRow[] {
   const rows: RouteRow[] = [];
   for (const file of routeFiles) {
     const content = read(file);
+    const internalAuthGuardAlias = /internalAuthGuard\s+as\s+authGuard/.test(content);
     const regex = /app\.(get|post|patch|put|delete)\(\s*(?:\{[^}]*\}\s*,\s*)?["']([^"']+)["']/gs;
     let match: RegExpExecArray | null;
     while ((match = regex.exec(content))) {
       const window = content.slice(match.index, Math.min(content.length, match.index + 900));
       let auth = "public or route-local validation";
-      if (window.includes("internalAuthGuard")) auth = "internalAuthGuard";
+      if (window.includes("internalAuthGuard") || (internalAuthGuardAlias && window.includes("authGuard("))) {
+        auth = "internalAuthGuard";
+      } else if (window.includes("authGuard(")) {
+        auth = "authGuard";
+      }
       if (window.includes("requireManager")) auth += auth === "public or route-local validation" ? "requireManager" : " + requireManager";
       if (window.includes("verifyClientShareAccess") || window.includes("/client/:token")) auth = "tokenized client share";
       if (window.includes("/webhooks/")) auth = "provider webhook verification";

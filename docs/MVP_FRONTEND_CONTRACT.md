@@ -28,7 +28,7 @@ Create body:
 }
 ```
 
-At least one of `memberId` or `assigneeName` is required. `source=socrates` is reserved for future Socrates-created suggestions; Part 2 does not add Socrates action creation.
+At least one of `memberId` or `assigneeName` is required. PATCH requests cannot clear both fields. `source=socrates` is reserved for future Socrates-created suggestions; Part 2 does not add Socrates action creation.
 
 Response DTOs expose only safe fields: responsibility IDs, project/member IDs, assignee display data, title, description, area, status, source, created/updated actor IDs, and timestamps. They do not expose passwords, connector credentials, provider refs, audit internals, or client-token state.
 

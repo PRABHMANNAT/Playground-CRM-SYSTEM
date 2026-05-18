@@ -15,7 +15,22 @@ export class AuditService {
     actorUserId?: string | null;
     payload: unknown;
   }) {
-    await this.prisma.auditEvent.create({
+    await this.recordWithClient(this.prisma, input);
+  }
+
+  async recordWithClient(
+    prisma: Pick<PrismaClient, "auditEvent">,
+    input: {
+      orgId: string;
+      eventType: string;
+      entityType: string;
+      entityId?: string | null;
+      projectId?: string | null;
+      actorUserId?: string | null;
+      payload: unknown;
+    }
+  ) {
+    await prisma.auditEvent.create({
       data: {
         orgId: input.orgId,
         eventType: input.eventType,

@@ -3650,6 +3650,7 @@ Body: `{ memberId?, assigneeName?, title, description?, area, status?, source? }
 `PATCH /v1/projects/:projectId/responsibilities/:responsibilityId`
 Body: partial `{ memberId?, assigneeName?, title?, description?, area?, status? }`
 → `ProjectResponsibilityItem`
+Cannot clear both `memberId` and `assigneeName`.
 
 `DELETE /v1/projects/:projectId/responsibilities/:responsibilityId`
 → `{ ok: true, deletedId }`
