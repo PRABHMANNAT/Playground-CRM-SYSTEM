@@ -11,6 +11,7 @@ import type { AuditService } from "../modules/audit/service.js";
 import type { AuthService } from "../modules/auth/service.js";
 import type { BrainService } from "../modules/brain/service.js";
 import type { ChangeProposalService } from "../modules/changes/service.js";
+import type { ProjectDocumentGenerationService } from "../modules/documents/document-generation.service.js";
 import type { DocumentService } from "../modules/documents/service.js";
 import type { DashboardService } from "../modules/dashboard/service.js";
 import type { LiveDocService } from "../modules/live-doc/service.js";
@@ -31,6 +32,7 @@ export interface AppServices {
   projectService: ProjectService;
   projectResponsibilitiesService: ProjectResponsibilitiesService;
   documentService: DocumentService;
+  documentGenerationService: ProjectDocumentGenerationService;
   brainService: BrainService;
   changeProposalService: ChangeProposalService;
   auditService: AuditService;

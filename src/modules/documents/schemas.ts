@@ -60,3 +60,34 @@ export const documentSearchQuerySchema = z.object({
   versionId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20)
 });
+
+export const documentGenerationKindSchema = z.enum(["prd", "srs"]);
+export const documentGenerationTemplateSchema = z.enum(["basic_mvp", "basic_srs"]);
+
+export const documentGenerationBodySchema = z.object({
+  kind: documentGenerationKindSchema,
+  template: documentGenerationTemplateSchema,
+  prompt: z.string().trim().min(10).max(4000),
+  contextIds: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
+  tone: z.enum(["plain"]).default("plain"),
+  includeCodingHints: z.boolean().default(true),
+  title: z.string().trim().min(2).max(160).optional(),
+  rebuildBrain: z.boolean().default(false)
+}).superRefine((value, context) => {
+  if (value.kind === "prd" && value.template !== "basic_mvp") {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Template basic_mvp must be used for PRD generation",
+      path: ["template"]
+    });
+  }
+  if (value.kind === "srs" && value.template !== "basic_srs") {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Template basic_srs must be used for SRS generation",
+      path: ["template"]
+    });
+  }
+});
+
+export type DocumentGenerationBody = z.infer<typeof documentGenerationBodySchema>;

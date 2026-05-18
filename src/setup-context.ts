@@ -22,6 +22,7 @@ import { CostEntriesService } from "./modules/project-ops/cost-entries.service.j
 import { RollupsService } from "./modules/project-ops/rollups.service.js";
 import { ProjectService } from "./modules/projects/service.js";
 import { ProjectResponsibilitiesService } from "./modules/projects/responsibilities.service.js";
+import { ProjectDocumentGenerationService } from "./modules/documents/document-generation.service.js";
 import { SocratesService } from "./modules/socrates/service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
 import { ClientViewService } from "./modules/client-view/client-view.service.js";
@@ -64,6 +65,17 @@ export function buildContext(input: {
     input.transcriptionProvider,
     projectService,
     auditService,
+    input.telemetry
+  );
+  const documentGenerationService = new ProjectDocumentGenerationService(
+    input.prisma,
+    input.env,
+    input.generationProvider,
+    projectService,
+    documentService,
+    auditService,
+    jobs,
+    brainService,
     input.telemetry
   );
   const changeProposalService = new ChangeProposalService(
@@ -143,6 +155,7 @@ export function buildContext(input: {
     projectService,
     projectResponsibilitiesService,
     documentService,
+    documentGenerationService,
     brainService,
     changeProposalService,
     liveDocService,

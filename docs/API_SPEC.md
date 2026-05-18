@@ -1977,7 +1977,7 @@ Public Socrates route paths, SSE event names, citation shapes, and open-target s
 
 In MVP mode with equal access enabled, active internal `manager` and `dev` project members can use selected MVP-safe mutation routes that remain manager-only in normal mode. Client-token routes stay separate. Disabled provider operations return `communication_provider_disabled_in_mvp`; disabled advanced feature routes return `feature_disabled`.
 
-Part 1 does not add new PRD generation, context-entry, diagram-persistence, coding-requirements, Socrates-action, or MVP-smoke endpoints.
+Part 3 adds generated PRD/SRS endpoints. Context-entry, diagram-persistence, coding-requirements, Socrates-action, and MVP-smoke endpoints remain deferred.
 
 ## MVP Part 2 Responsibilities API
 
@@ -2025,3 +2025,63 @@ Response DTO:
 Normal mode preserves manager-only mutations. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal `manager` and `dev` project members to mutate responsibility context. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
 
 Dashboard project payloads include `responsibilities` with active/blocked counts, `byArea`, `byStatus`, member highlights, and `quickLinks.responsibilitiesPath`. Socrates can cite `project_responsibility` evidence and return a `project_responsibility` open target, but responsibilities remain team context and are not accepted Product Brain truth.
+
+## MVP Part 3 Generated PRD/SRS API
+
+Part 3 persists generated PRD/SRS output as normal source documents. It does not leave generated content only in Socrates chat state.
+
+Routes:
+
+- `GET /v1/projects/:projectId/documents/generation-templates`
+- `POST /v1/projects/:projectId/documents/generate`
+
+Templates:
+
+- `basic_mvp` with `kind=prd`
+- `basic_srs` with `kind=srs`
+
+Generate request:
+
+```json
+{
+  "kind": "prd",
+  "template": "basic_mvp",
+  "prompt": "Build a rental management MVP for landlords and tenants",
+  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid"],
+  "tone": "plain",
+  "includeCodingHints": true,
+  "title": "Rental Management MVP PRD",
+  "rebuildBrain": false
+}
+```
+
+Rules:
+
+- `template` must match `kind`; mismatches return validation errors.
+- `prompt` is trimmed and bounded.
+- `contextIds` currently supports only typed `document:<uuid>` and `responsibility:<uuid>` refs in the same project.
+- Unknown, untyped, or cross-project context refs return `invalid_generation_context_ref`.
+- Generated content is sanitized markdown with required PRD/SRS sections; HTML/script and Mermaid are not persisted.
+
+Response:
+
+```json
+{
+  "documentId": "document-uuid",
+  "documentVersionId": "version-uuid",
+  "status": "queued",
+  "title": "Rental Management MVP PRD",
+  "kind": "prd",
+  "next": {
+    "viewerUrl": "/v1/projects/project-uuid/documents/document-uuid/view",
+    "rebuildBrainRecommended": true,
+    "brainRebuildQueued": false
+  }
+}
+```
+
+Auth: normal mode mirrors source upload behavior and remains manager-only. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal `manager` and `dev` project members. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
+
+Persistence: generated output is stored through `DocumentService.uploadFile` as `Document.kind=prd|srs`, `visibility=internal`, `mimeType=text/markdown`, and `sourceLabel=generated_by_socrates`. The existing parse/chunk/embed worker chain makes it available to document viewer/search, Socrates retrieval, Product Brain source package generation, and Live Doc after normal rebuild/refresh. Generated documents are source evidence, not accepted current truth by themselves.
+
+Audit: `generated_document_created` records document/version ids, kind, template, title, prompt hash/length, context ref count, rebuild status, actor, project, and timestamp. Full prompts and raw context are not stored in audit payloads.

@@ -67,6 +67,7 @@ From a user perspective, Feature 1 enables:
 
 - creating a project
 - uploading PRDs, SRS files, notes, pasted text, or recorded voice-note style source input
+- generating MVP PRD/SRS markdown through the Part 3 document generation route, which persists the output as a normal source document with `sourceLabel=generated_by_socrates`
 - having those sources parsed and indexed
 - generating a current Product Brain backed by evidence
 - viewing a structural graph of flows/modules/constraints

@@ -48,6 +48,12 @@ It is not just an API list. It documents how the frontend should wire the produc
 
 Use this file when building the frontend shell, the page data layer, the Socrates panel integration, viewer navigation, communication review surfaces, and cache invalidation behavior.
 
+## MVP Generated PRD/SRS
+
+The MVP frontend can call `GET /v1/projects/:projectId/documents/generation-templates` and `POST /v1/projects/:projectId/documents/generate` to create basic PRD/SRS documents. Use `basic_mvp` for PRD and `basic_srs` for SRS. The response returns `documentId`, `documentVersionId`, processing `status`, and `next.viewerUrl`.
+
+When `status=queued`, poll the normal document detail endpoint before opening viewer-dependent flows. Generated documents are source context and must be shown like uploaded PRD/SRS files, not as accepted Product Brain truth. If `next.rebuildBrainRecommended=true`, prompt the user to rebuild Product Brain or call generation with `rebuildBrain=true`.
+
 If this file conflicts with old planning docs, **the backend code wins**.
 
 ---

@@ -3664,3 +3664,34 @@ Sources: `manual`, `socrates`.
 Auth: normal mode keeps mutations manager-only. MVP mode with equal access enabled allows active internal `manager`/`dev` members to mutate. Client JWTs and tokenized client routes remain blocked from these internal routes.
 
 Dashboard: project dashboard responses include `responsibilities` summary. Socrates: ownership/task questions can return `project_responsibility` citations/open targets. Responsibility rows are team context only and do not become Product Brain truth automatically.
+
+### MVP Part 3 generated PRD/SRS endpoints
+
+`GET /v1/projects/:projectId/documents/generation-templates`
+→ `{ templates: [{ id, kind, label, description, sections }] }`
+
+`POST /v1/projects/:projectId/documents/generate`
+Body:
+
+```json
+{
+  "kind": "prd",
+  "template": "basic_mvp",
+  "prompt": "Build a rental management MVP for landlords and tenants",
+  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid"],
+  "tone": "plain",
+  "includeCodingHints": true,
+  "title": "Rental Management MVP PRD",
+  "rebuildBrain": false
+}
+```
+
+→ `{ documentId, documentVersionId, status, title, kind, next }`
+
+Rules:
+
+- `basic_mvp` is the PRD template; `basic_srs` is the SRS template.
+- `contextIds` must be typed same-project refs: `document:<uuid>` or `responsibility:<uuid>`.
+- Generated markdown is saved as an internal `Document`/`DocumentVersion` with `sourceLabel=generated_by_socrates`.
+- Status `queued` means parse/chunk/embed is still running; status `ready` means processing completed inline or the existing version was already ready.
+- Generated docs feed Socrates/Product Brain/Live Doc only through the normal document processing and rebuild path; they are not accepted Product Brain truth automatically.

@@ -946,6 +946,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 
 ### Feature 3 — Live Doc Viewer and Live Doc Surface
 - The `open_targets` returned by Socrates include `document_section` targets with `anchorId`.
+- Part 3 generated PRD/SRS documents enter Socrates retrieval only after they are persisted, parsed, chunked, and embedded through the normal document pipeline.
 - Feature 3's viewer now resolves those targets through:
   - `GET /v1/projects/:projectId/documents/:documentId/view?versionId=...&anchorId=...`
   - `GET /v1/projects/:projectId/documents/:documentId/view?highlightCitationId=...`

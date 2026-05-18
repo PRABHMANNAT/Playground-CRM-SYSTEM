@@ -42,6 +42,8 @@ It validates more than answer text. The gate scores:
 
 Fireflies.ai coverage is part of the communication and Socrates eval surface. Meeting transcript cases validate false-positive resistance, explicit requirement-change language, explicit approval/decision language, blocker/risk/action-item classification, ambiguous discussion handling, invalid-ref suppression, duplicate/edited transcript behavior, timestamped segment citations, current-truth precedence over raw transcripts, provenance citation to the original meeting segment, and client-safe transcript leakage denial.
 
+MVP Part 3 generated PRD/SRS coverage is tested in the backend unit/route suites. Generated markdown is persisted as a normal document version, then becomes Socrates/Product Brain evidence through the existing parse/chunk/embed and rebuild paths. Future eval fixtures may add generated-document cases, but dry-run/mock evals must not claim live AI launch proof.
+
 ## Fixture model
 
 Golden project fixtures live under `docs/fixtures/evals/golden_projects/`:

@@ -762,3 +762,9 @@ Examples:
 - “What backend responsibilities are open?”
 
 Responsibility retrieval is project-scoped and disabled for client context. Evidence cards may include `responsibilityId`, title, description, area, status, assignee display data, and a `project_responsibility` citation/open target. These rows are team context only; Socrates must not promote them to Product Brain truth, create proposals from them automatically, or expose them through tokenized client-share routes.
+
+## MVP Generated PRD/SRS Evidence
+
+Part 3 adds generated PRD/SRS documents through `POST /v1/projects/:projectId/documents/generate`. Socrates assists generation through the backend generation provider, but the generated output is persisted as a normal immutable `Document`/`DocumentVersion` with `sourceLabel=generated_by_socrates`.
+
+After the existing parse/chunk/embed pipeline completes, generated PRD/SRS content is retrieved by Socrates through the same `document_chunk` and `document_section` evidence paths as uploaded PRDs/SRS files. Citations/open-targets therefore use the existing document viewer target shapes. Generated documents are source evidence only; they do not become accepted Product Brain truth until the normal Product Brain rebuild and acceptance path uses the processed document evidence.

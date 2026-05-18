@@ -201,6 +201,37 @@ function createContext() {
     reprocess: vi.fn(async () => ({ ok: true }))
   };
 
+  const documentGenerationService = {
+    listGenerationTemplates: vi.fn(() => [
+      {
+        id: "basic_mvp",
+        kind: "prd",
+        label: "Basic MVP PRD",
+        description: "Plain-language MVP PRD for early product scoping.",
+        sections: ["Title", "Project Summary", "Assumptions", "Open Questions", "Coding Hints"]
+      },
+      {
+        id: "basic_srs",
+        kind: "srs",
+        label: "Basic SRS",
+        description: "Simple software requirements specification.",
+        sections: ["Title", "Purpose", "Assumptions", "Open Questions", "Implementation Notes"]
+      }
+    ]),
+    generateDocument: vi.fn(async () => ({
+      documentId: "doc-1",
+      documentVersionId: "ver-1",
+      status: "queued",
+      title: "Generated PRD",
+      kind: "prd",
+      next: {
+        viewerUrl: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/doc-1/view",
+        rebuildBrainRecommended: true,
+        brainRebuildQueued: false
+      }
+    }))
+  };
+
   const brainService = {
     rebuild: vi.fn(async () => ({ queued: true })),
     getCurrentBrain: vi.fn(async () => ({ currentBrain: { id: "brain-1" } })),
@@ -765,6 +796,7 @@ function createContext() {
       projectService,
       projectResponsibilitiesService,
       documentService,
+      documentGenerationService,
       brainService,
       changeProposalService,
       auditService,
@@ -1215,6 +1247,105 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(403);
     expect(context.services.documentService.uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("lists document generation templates for authorized project members", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/generation-templates",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.templates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "basic_mvp", kind: "prd" }),
+        expect.objectContaining({ id: "basic_srs", kind: "srs" })
+      ])
+    );
+    expect(context.services.projectService.ensureProjectMemberCanUploadContext).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "user-1"
+    );
+  });
+
+  it("generates PRD documents with the standard envelope", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/generate",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        kind: "prd",
+        template: "basic_mvp",
+        prompt: "Build a rental management MVP for landlords and tenants",
+        contextIds: [],
+        rebuildBrain: false
+      }
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      data: {
+        documentId: "doc-1",
+        documentVersionId: "ver-1",
+        status: "queued",
+        title: "Generated PRD",
+        kind: "prd",
+        next: {
+          rebuildBrainRecommended: true,
+          brainRebuildQueued: false
+        }
+      },
+      meta: null,
+      error: null
+    });
+    expect(context.services.documentGenerationService.generateDocument).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "user-1",
+      expect.objectContaining({ kind: "prd", template: "basic_mvp" })
+    );
+  });
+
+  it("rejects template kind mismatches before dispatching generation", async () => {
+    vi.mocked(context.services.documentGenerationService.generateDocument).mockClear();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/generate",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      },
+      payload: {
+        kind: "prd",
+        template: "basic_srs",
+        prompt: "Build a rental management MVP for landlords and tenants"
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(context.services.documentGenerationService.generateDocument).not.toHaveBeenCalled();
+  });
+
+  it("rejects dev users from document generation in normal mode", async () => {
+    vi.mocked(context.services.documentGenerationService.generateDocument).mockClear();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/documents/generate",
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      },
+      payload: {
+        kind: "prd",
+        template: "basic_mvp",
+        prompt: "Build a rental management MVP for landlords and tenants"
+      }
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(context.services.documentGenerationService.generateDocument).not.toHaveBeenCalled();
   });
 
   it("supports document search", async () => {
@@ -2181,6 +2312,23 @@ describe("MVP route policy", () => {
         }
       });
       expect(upload.statusCode).toBe(200);
+
+      const generate = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/documents/generate`,
+        headers: devHeaders,
+        payload: {
+          kind: "prd",
+          template: "basic_mvp",
+          prompt: "Build a rental management MVP for landlords and tenants"
+        }
+      });
+      expect(generate.statusCode).toBe(200);
+      expect(context.services.documentGenerationService.generateDocument).toHaveBeenCalledWith(
+        projectId,
+        "dev-user-1",
+        expect.objectContaining({ kind: "prd", template: "basic_mvp" })
+      );
 
       const rebuild = await app.inject({
         method: "POST",

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-18
 
-Git commit: d60b910
+Git commit: c54055a
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4277,6 +4277,8 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/:documentId/reprocess | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/search | internalAuthGuard |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/view | internalAuthGuard |
+| src/modules/documents/routes.ts | POST | /projects/:projectId/documents/generate | internalAuthGuard + requireManager |
+| src/modules/documents/routes.ts | GET | /projects/:projectId/documents/generation-templates | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | internalAuthGuard + requireManager |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/comments | internalAuthGuard |
 | src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | internalAuthGuard |
@@ -4421,6 +4423,9 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/schemas.ts | viewerQuerySchema |
 | src/modules/documents/schemas.ts | anchorQuerySchema |
 | src/modules/documents/schemas.ts | documentSearchQuerySchema |
+| src/modules/documents/schemas.ts | documentGenerationKindSchema |
+| src/modules/documents/schemas.ts | documentGenerationTemplateSchema |
+| src/modules/documents/schemas.ts | documentGenerationBodySchema |
 | src/modules/live-doc/schemas.ts | projectParamsSchema |
 | src/modules/live-doc/schemas.ts | sectionParamsSchema |
 | src/modules/live-doc/schemas.ts | liveDocCurrentQuerySchema |
@@ -4489,6 +4494,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | auditEventsQuerySchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectRoleSchema | inline route/service schema |
 | src/modules/projects/routes.ts | addProjectMemberSchema | inline route/service schema |
+| src/modules/documents/document-generation.service.ts | generatedDocumentSchema | inline route/service schema |
 | src/modules/socrates/service.ts | suggestionsOutputSchema | inline route/service schema |
 
 ### Service-shaped DTO sources
@@ -4513,6 +4519,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | communications | src/modules/communications/thread-insights.service.ts |
 | communications | src/modules/communications/timeline.service.ts |
 | dashboard | src/modules/dashboard/service.ts |
+| documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
 | live-doc | src/modules/live-doc/service.ts |
 | project-ops | src/modules/project-ops/calendar-connections.service.ts |
@@ -4558,6 +4565,7 @@ Validation and DTO sources:
 
 | Module/source | File |
 | --- | --- |
+| documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/schemas.ts |
 | documents | src/modules/documents/service.ts |
 | live-doc | src/modules/live-doc/schemas.ts |

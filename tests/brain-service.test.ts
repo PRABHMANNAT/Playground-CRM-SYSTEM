@@ -227,6 +227,18 @@ describe("BrainService", () => {
       status: "partial",
       document: { id: "doc-2", title: "Support SRS", kind: "srs" }
     };
+    const generatedVersion = {
+      id: "ver-generated-current",
+      documentId: "doc-generated",
+      projectId: "project-1",
+      checksumSha256: "generated-checksum",
+      parseRevision: 1,
+      processedAt: now,
+      createdAt: now,
+      status: "ready",
+      sourceLabel: "generated_by_socrates",
+      document: { id: "doc-generated", title: "Generated MVP PRD", kind: "prd" }
+    };
 
     const artifactCreate = vi.fn().mockResolvedValue({
       id: "source-new",
@@ -244,13 +256,14 @@ describe("BrainService", () => {
         findMany: vi.fn().mockResolvedValue([
           { id: "doc-1", title: "Core PRD", kind: "prd", currentVersionId: "ver-current" },
           { id: "doc-2", title: "Support SRS", kind: "srs", currentVersionId: "ver-partial-current" },
+          { id: "doc-generated", title: "Generated MVP PRD", kind: "prd", currentVersionId: "ver-generated-current" },
           { id: "doc-3", title: "Failed Draft", kind: "prd", currentVersionId: "ver-failed" }
         ])
       },
       documentVersion: {
         findMany: vi.fn(async (args?: any) => {
           if (args?.where?.id?.in) {
-            return [currentVersion, partialVersion];
+            return [currentVersion, partialVersion, generatedVersion];
           }
           return [oldVersion, currentVersion];
         })
@@ -277,6 +290,13 @@ describe("BrainService", () => {
             parseRevision: 1,
             anchorText: "Partial dispatch",
             normalizedText: "Partial current parsed section should feed the source package."
+          },
+          {
+            id: "sec-generated",
+            documentVersionId: "ver-generated-current",
+            parseRevision: 1,
+            anchorText: "Generated onboarding",
+            normalizedText: "Generated onboarding section should feed the source package after processing."
           }
         ])
       },
@@ -320,11 +340,13 @@ describe("BrainService", () => {
     const prompt = (generateObject.mock.calls[0]?.[0] as unknown as { prompt: string }).prompt;
     expect(prompt).toContain("Current billing section should feed the source package");
     expect(prompt).toContain("Partial current parsed section should feed the source package");
+    expect(prompt).toContain("Generated onboarding section should feed the source package");
     expect(prompt).not.toContain("Old stale billing section");
     expect(artifactCreate.mock.calls[0][0].data.sourceRefsJson).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ documentVersionId: "ver-current", sectionId: "sec-current" }),
-        expect.objectContaining({ documentVersionId: "ver-partial-current", sectionId: "sec-partial" })
+        expect.objectContaining({ documentVersionId: "ver-partial-current", sectionId: "sec-partial" }),
+        expect.objectContaining({ documentVersionId: "ver-generated-current", sectionId: "sec-generated" })
       ])
     );
   });

@@ -5,6 +5,7 @@ import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   anchorParamsSchema,
   anchorQuerySchema,
+  documentGenerationBodySchema,
   documentParamsSchema,
   documentSearchQuerySchema,
   multipartUploadMetadataSchema,
@@ -14,6 +15,40 @@ import {
 } from "./schemas.js";
 
 export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    "/projects/:projectId/documents/generation-templates",
+    authGuard(async (request) => {
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
+      const projectId = documentParamsSchema.shape.projectId.parse((request.params as { projectId: string }).projectId);
+      await request.appContext.services.projectService.ensureProjectMemberCanUploadContext(
+        projectId,
+        request.authUser!.userId
+      );
+      const result = request.appContext.services.documentGenerationService.listGenerationTemplates();
+      return { data: { templates: result }, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/documents/generate",
+    rateLimitRouteOptions(app.appContext.env, "upload"),
+    authGuard(async (request) => {
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
+      const projectId = documentParamsSchema.shape.projectId.parse((request.params as { projectId: string }).projectId);
+      const body = documentGenerationBodySchema.parse(request.body);
+      const result = await request.appContext.services.documentGenerationService.generateDocument(
+        projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
   app.post(
     "/projects/:projectId/documents/upload",
     rateLimitRouteOptions(app.appContext.env, "upload"),
