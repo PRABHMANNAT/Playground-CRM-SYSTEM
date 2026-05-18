@@ -37,12 +37,15 @@ export function isMvpEqualProjectAccessEnabled(env?: MvpPolicyEnv | null) {
 }
 
 export function getMvpEnabledCommunicationProviders(env?: MvpPolicyEnv | null): CommunicationProvider[] {
-  return env?.MVP_ENABLED_COMMUNICATION_PROVIDERS?.length
+  return env?.MVP_ENABLED_COMMUNICATION_PROVIDERS != null
     ? [...env.MVP_ENABLED_COMMUNICATION_PROVIDERS]
     : DEFAULT_MVP_PROVIDERS;
 }
 
 export function canProjectMemberMutate(env: MvpPolicyEnv | null | undefined, membershipOrRole: MvpMembershipLike) {
+  if (isMvpEqualProjectAccessEnabled(env) && typeof membershipOrRole === "string") {
+    return false;
+  }
   const membership = normalizeMembership(membershipOrRole);
   if (!membership.isActive || membership.workspaceRoleDefault === "client") {
     return false;
@@ -56,6 +59,9 @@ export function canProjectMemberMutate(env: MvpPolicyEnv | null | undefined, mem
 }
 
 export function canProjectMemberUseSocrates(env: MvpPolicyEnv | null | undefined, membershipOrRole: MvpMembershipLike) {
+  if (isMvpEqualProjectAccessEnabled(env) && typeof membershipOrRole === "string") {
+    return false;
+  }
   const membership = normalizeMembership(membershipOrRole);
   if (!membership.isActive || membership.workspaceRoleDefault === "client") {
     return false;

@@ -154,6 +154,28 @@ describe("ProjectService membership management", () => {
     ).resolves.toMatchObject({ id: "member-2", projectRole: "dev" });
   });
 
+  it("does not elevate workspace client users through service-level MVP equal access", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst.mockResolvedValue({
+      id: "client-workspace-member",
+      projectRole: "dev",
+      isActive: true,
+      user: {
+        workspaceRoleDefault: "client"
+      }
+    });
+
+    const service = new ProjectService(prisma, auditService, jobs, {
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    } as any);
+
+    await expect(
+      service.ensureProjectMemberCanMutate("project-1", "client-user-1", "mvp_mutation")
+    ).rejects.toMatchObject({ statusCode: 403, code: "manager_access_required" });
+  });
+
   it("blocks adding a user from another organization", async () => {
     const { prisma, auditService, jobs } = createDeps();
     prisma.projectMember.findFirst.mockResolvedValue({ id: "manager-member", projectRole: "manager" });

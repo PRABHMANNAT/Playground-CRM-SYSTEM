@@ -96,13 +96,25 @@ describe("MVP environment flags", () => {
     applyBaseTestEnv({
       MVP_MODE: "true",
       MVP_EQUAL_PROJECT_ACCESS: "true",
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import, fireflies_ai"
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import, fireflies_ai, manual_import"
     });
 
     expect(getEnv()).toMatchObject({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
       MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    });
+  });
+
+  it("parses an explicit empty MVP provider list as empty", () => {
+    applyBaseTestEnv({
+      MVP_MODE: "true",
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: " "
+    });
+
+    expect(getEnv()).toMatchObject({
+      MVP_MODE: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: []
     });
   });
 

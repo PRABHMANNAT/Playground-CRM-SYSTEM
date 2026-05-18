@@ -327,6 +327,13 @@ export class ProjectService {
         projectId,
         userId,
         isActive: true
+      },
+      include: {
+        user: {
+          select: {
+            workspaceRoleDefault: true
+          }
+        }
       }
     });
 
@@ -348,7 +355,7 @@ export class ProjectService {
 
   async ensureProjectMemberCanMutate(projectId: string, userId: string, _action = "mutate_project") {
     const member = await this.ensureProjectAccess(projectId, userId);
-    if (!canProjectMemberMutate(this.env, member)) {
+    if (!canProjectMemberMutate(this.env, this.toPolicyMembership(member))) {
       throw new AppError(403, "Manager access required", "manager_access_required");
     }
     return member;
@@ -356,7 +363,7 @@ export class ProjectService {
 
   async ensureProjectMemberCanUploadContext(projectId: string, userId: string) {
     const member = await this.ensureProjectAccess(projectId, userId);
-    if (!canProjectMemberUploadContext(this.env, member)) {
+    if (!canProjectMemberUploadContext(this.env, this.toPolicyMembership(member))) {
       throw new AppError(403, "Manager access required", "manager_access_required");
     }
     return member;
@@ -364,7 +371,7 @@ export class ProjectService {
 
   async ensureProjectMemberCanUseSocrates(projectId: string, userId: string) {
     const member = await this.ensureProjectAccess(projectId, userId);
-    if (!canProjectMemberUseSocrates(this.env, member)) {
+    if (!canProjectMemberUseSocrates(this.env, this.toPolicyMembership(member))) {
       throw new AppError(403, "Project access denied", "project_access_denied");
     }
     return member;
@@ -372,7 +379,7 @@ export class ProjectService {
 
   async ensureProjectMemberCanManageTeamContext(projectId: string, userId: string) {
     const member = await this.ensureProjectAccess(projectId, userId);
-    if (!canProjectMemberManageTeamContext(this.env, member)) {
+    if (!canProjectMemberManageTeamContext(this.env, this.toPolicyMembership(member))) {
       throw new AppError(403, "Manager access required", "manager_access_required");
     }
     return member;
@@ -405,6 +412,20 @@ export class ProjectService {
       suffix += 1;
       candidate = `${baseSlug}-${suffix}`;
     }
+  }
+
+  private toPolicyMembership(member: {
+    projectRole: ProjectRole;
+    isActive?: boolean | null;
+    user?: {
+      workspaceRoleDefault?: "manager" | "dev" | "client" | null;
+    } | null;
+  }) {
+    return {
+      projectRole: member.projectRole,
+      isActive: member.isActive ?? true,
+      workspaceRoleDefault: member.user?.workspaceRoleDefault ?? null
+    };
   }
 
   private toProjectMemberDto(member: {

@@ -213,6 +213,40 @@ describe("communication layer C3 providers", () => {
     });
   });
 
+  it("rejects disabled provider sync attempts in MVP mode", async () => {
+    const env = createEnv({
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: false
+    });
+    const sync = new SyncService(
+      {
+        communicationConnector: {
+          findFirstOrThrow: vi.fn(async () => ({
+            id: "connector-1",
+            projectId: "project-1",
+            provider: "slack",
+            status: "connected",
+            providerCursorJson: {}
+          }))
+        }
+      } as any,
+      env,
+      { ensureProjectMemberCanMutate: vi.fn(async () => ({ projectRole: "dev", isActive: true })) } as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      new CredentialVault(env),
+      new Map([["slack", { provider: "slack", sync: vi.fn() } as any]]),
+      {} as MessageIngestionService,
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(sync.queueSync("project-1", "connector-1", "dev-1", "manual")).rejects.toMatchObject({
+      code: "communication_provider_disabled_in_mvp"
+    });
+  });
+
   it("blocks production inline queue mode and exposes retry policy metadata", () => {
     expect(() => assertProductionQueueMode(createEnv({ NODE_ENV: "production", QUEUE_MODE: "inline" }))).toThrow(
       /QUEUE_MODE=bullmq/

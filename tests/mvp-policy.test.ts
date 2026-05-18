@@ -71,10 +71,13 @@ describe("MVP policy", () => {
       isActive: true,
       workspaceRoleDefault: "client"
     })).toBe(false);
+    expect(canProjectMemberMutate(mvpMode, "dev")).toBe(false);
+    expect(canProjectMemberUseSocrates(mvpMode, "dev")).toBe(false);
   });
 
   it("gates communication providers for MVP mode", () => {
     expect(getMvpEnabledCommunicationProviders(mvpMode)).toEqual(["manual_import", "fireflies_ai"]);
+    expect(getMvpEnabledCommunicationProviders({ ...mvpMode, MVP_ENABLED_COMMUNICATION_PROVIDERS: [] })).toEqual([]);
     expect(isProviderEnabledForMvp(mvpMode, "manual_import")).toBe(true);
     expect(isProviderEnabledForMvp(mvpMode, "fireflies_ai")).toBe(true);
     expect(isProviderEnabledForMvp(mvpMode, "slack")).toBe(false);

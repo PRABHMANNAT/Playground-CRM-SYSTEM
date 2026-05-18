@@ -29,6 +29,8 @@ MVP mode simplifies the UI-facing model: active internal project members with ro
 - Live Doc version-history visibility gate.
 - Finance, subscription, and external-calendar visibility gates.
 
+Socrates Q&A keeps its existing project-access behavior in Part 1. The new MVP policy exposes `canProjectMemberUseSocrates` for later action-layer work, but Part 1 does not widen or replace Socrates route authorization.
+
 ## Deferred MVP Steps
 
 Later MVP parts should add PRD/SRS generation, structured context entries, diagram persistence, coding requirements extraction, Socrates actions, MVP-specific smoke, and simple apply UX if required. Those features should reuse `src/lib/mvp/policy.ts` rather than adding scattered `MVP_MODE` checks.
