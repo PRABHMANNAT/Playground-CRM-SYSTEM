@@ -32,6 +32,7 @@ export function domainsFromPlan(plan: RetrievalPlan): RetrievalDomains {
     includeChanges: plan.roleSafety.allowInternalChanges && hasDomain(plan, ["accepted_changes"]),
     includeDecisions: plan.roleSafety.allowInternalDecisions && hasDomain(plan, ["decisions"]),
     includeDashboard: hasDomain(plan, ["dashboard_snapshots"]),
+    includeProjectContext: hasDomain(plan, ["project_context"]),
     includeCommunications:
       plan.roleSafety.allowInternalMessages &&
       plan.requiresCommunicationEvidence &&
@@ -49,6 +50,7 @@ const CLIENT_FORBIDDEN_DOMAINS: RetrievalDomain[] = [
   "internal_accepted_change_details",
   "internal_decision_metadata",
   "connector_metadata",
+  "project_context",
 ];
 
 function unique<T>(values: T[]): T[] {
@@ -66,7 +68,7 @@ function pageContextBoosts(pageContext: SocratesPageContext): Record<string, num
   switch (pageContext) {
     case "dashboard_general":
     case "dashboard_project":
-      return { dashboard_snapshots: 2.2, project_responsibilities: 1.8, product_brain: 1.2, accepted_changes: 1.2 };
+      return { dashboard_snapshots: 2.2, project_responsibilities: 1.8, project_context: 1.5, product_brain: 1.2, accepted_changes: 1.2 };
     case "brain_graph":
       return { brain_nodes: 2.2, brain_edges: 1.8, product_brain: 1.4, document_sections: 1.2 };
     case "brain_overview":
@@ -143,8 +145,8 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
   switch (intent) {
     case "current_truth":
       plan.primaryDomains = ["product_brain", "accepted_changes", "decisions", "brain_nodes", "brain_edges"];
-      plan.supportingDomains = ["document_sections", "document_chunks", "communication_messages", "communication_message_chunks"];
-      plan.sourcePrecedence = ["accepted_truth", "accepted_changes", "accepted_decisions", "brain_graph", "source_evidence", "communication_evidence"];
+      plan.supportingDomains = ["document_sections", "document_chunks", "project_context", "communication_messages", "communication_message_chunks"];
+      plan.sourcePrecedence = ["accepted_truth", "accepted_changes", "accepted_decisions", "brain_graph", "source_evidence", "manual_context", "communication_evidence"];
       plan.mustInclude = ["product_brain"];
       plan.shouldInclude = ["accepted_changes", "decisions", "brain_nodes", "document_sections"];
       plan.requiresAcceptedTruth = true;
@@ -154,9 +156,9 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
       plan.explanation = "Current-truth retrieval starts from the latest accepted Product Brain, then accepted changes, decisions, graph context, and supporting source evidence.";
       break;
     case "original_source":
-      plan.primaryDomains = ["document_sections", "document_chunks", "communication_messages", "communication_message_chunks"];
+      plan.primaryDomains = ["document_sections", "document_chunks", "project_context", "communication_messages", "communication_message_chunks"];
       plan.supportingDomains = ["accepted_changes", "decisions", "product_brain", "brain_nodes"];
-      plan.sourcePrecedence = ["source_evidence", "communication_evidence", "accepted_changes", "accepted_truth"];
+      plan.sourcePrecedence = ["source_evidence", "communication_evidence", "manual_context", "accepted_changes", "accepted_truth"];
       plan.mustInclude = ["document_sections", "document_chunks"];
       plan.shouldInclude = ["communication_messages", "accepted_changes", "product_brain"];
       plan.requiresOriginalEvidence = true;
@@ -195,6 +197,16 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
       plan.requiresCommunicationEvidence = !input.isClientContext;
       plan.explanation = "Communication lookup starts with original messages/threads and then linked accepted changes/doc sections.";
       break;
+    case "manual_context":
+      plan.primaryDomains = ["project_context"];
+      plan.supportingDomains = ["document_sections", "communication_messages", "project_responsibilities", "product_brain"];
+      plan.sourcePrecedence = ["manual_context", "source_evidence", "communication_evidence", "team_context", "accepted_truth"];
+      plan.mustInclude = ["project_context"];
+      plan.shouldInclude = ["project_context", "project_responsibilities", "document_sections"];
+      plan.requiresOriginalEvidence = true;
+      plan.requiresCommunicationEvidence = !input.isClientContext;
+      plan.explanation = "Manual-context retrieval starts from explicitly added notes, decisions, transcripts, captions, and team/task context.";
+      break;
     case "doc_local":
       plan.primaryDomains = ["document_sections", "document_chunks"];
       plan.supportingDomains = ["accepted_changes", "communication_messages", "product_brain", "brain_nodes"];
@@ -219,19 +231,19 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
       break;
     case "dashboard_status":
       plan.primaryDomains = ["dashboard_snapshots"];
-      plan.supportingDomains = ["project_responsibilities", "product_brain", "accepted_changes", "decisions", "communication_messages"];
-      plan.sourcePrecedence = ["dashboard_facts", "team_context", "accepted_changes", "accepted_truth", "source_evidence"];
+      plan.supportingDomains = ["project_responsibilities", "project_context", "product_brain", "accepted_changes", "decisions", "communication_messages"];
+      plan.sourcePrecedence = ["dashboard_facts", "team_context", "manual_context", "accepted_changes", "accepted_truth", "source_evidence"];
       plan.mustInclude = ["dashboard_snapshots"];
-      plan.shouldInclude = ["project_responsibilities", "accepted_changes", "product_brain"];
+      plan.shouldInclude = ["project_responsibilities", "project_context", "accepted_changes", "product_brain"];
       plan.requiresDashboardSnapshot = true;
       plan.explanation = "Dashboard retrieval starts with the latest dashboard snapshot and only adds accepted truth/source support if needed.";
       break;
     case "team_responsibility":
       plan.primaryDomains = ["project_responsibilities"];
-      plan.supportingDomains = ["dashboard_snapshots", "product_brain"];
-      plan.sourcePrecedence = ["team_context", "dashboard_facts", "accepted_truth"];
+      plan.supportingDomains = ["project_context", "dashboard_snapshots", "product_brain"];
+      plan.sourcePrecedence = ["team_context", "manual_context", "dashboard_facts", "accepted_truth"];
       plan.mustInclude = ["project_responsibilities"];
-      plan.shouldInclude = ["dashboard_snapshots"];
+      plan.shouldInclude = ["project_context", "dashboard_snapshots"];
       plan.explanation = "Team-responsibility retrieval starts from manually tracked project responsibilities and uses dashboard facts only as summary context.";
       break;
     case "comparison_or_diff":
@@ -283,7 +295,7 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
   if (input.pageContext === "dashboard_general" || input.pageContext === "dashboard_project") {
     plan.requiresDashboardSnapshot = true;
     plan.mustInclude = unique(["dashboard_snapshots", ...plan.mustInclude]);
-    plan.shouldInclude = unique(["project_responsibilities", ...plan.shouldInclude]);
+    plan.shouldInclude = unique(["project_responsibilities", "project_context", ...plan.shouldInclude]);
   }
 
   return applyClientProjection({

@@ -4,6 +4,8 @@ export const evidenceRefSchema = z.object({
   documentId: z.string().optional(),
   documentVersionId: z.string().optional(),
   sectionId: z.string().optional(),
+  contextId: z.string().optional(),
+  contextChunkId: z.string().optional(),
   excerpt: z.string()
 }).strict();
 

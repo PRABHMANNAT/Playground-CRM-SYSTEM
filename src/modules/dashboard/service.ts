@@ -12,6 +12,7 @@ import { AuditService } from "../audit/service.js";
 import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
 import type { ProjectResponsibilitiesService } from "../projects/responsibilities.service.js";
+import type { ProjectContextService } from "../projects/context.service.js";
 
 type WorkloadLabel = "normal" | "watch" | "overloaded" | "unknown";
 type AttentionLabel = "healthy" | "watch" | "attention";
@@ -62,6 +63,19 @@ type ResponsibilitySummary = {
   }>;
   quickLinks: {
     responsibilitiesPath: string;
+  };
+};
+
+type ManualContextSummary = {
+  totalCount: number;
+  highImportanceCount: number;
+  decisionNoteCount: number;
+  manualTranscriptCount: number;
+  latestContextAt: string | null;
+  teamNoteCount: number;
+  taskNoteCount: number;
+  quickLinks: {
+    contextPath: string;
   };
 };
 
@@ -260,6 +274,7 @@ type ProjectDashboardPayload = {
   decisions: DecisionSummary;
   communication: CommunicationSummary;
   responsibilities: ResponsibilitySummary;
+  manualContext: ManualContextSummary;
   meetings: {
     upcoming: Array<{
       id: string;
@@ -335,7 +350,8 @@ export class DashboardService {
     private readonly auditService: AuditService,
     private readonly telemetry: TelemetryService,
     private readonly projectOpsService?: ProjectOpsService,
-    private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService
+    private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService,
+    private readonly projectContextService?: ProjectContextService
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -810,9 +826,10 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, projectOps] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, projectOps] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
+      this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
       this.projectOpsService?.buildProjectSummary(projectId) ??
         Promise.resolve({
           meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
@@ -871,6 +888,7 @@ export class DashboardService {
       decisions,
       communication,
       responsibilities: responsibilitySummary,
+      manualContext: manualContextSummary,
       meetings: projectOps.meetings,
       deadlines: projectOps.deadlines,
       financials: projectOps.financials,
@@ -1010,6 +1028,21 @@ export class DashboardService {
       memberHighlights: [],
       quickLinks: {
         responsibilitiesPath: `/projects/${projectId}/responsibilities`
+      }
+    };
+  }
+
+  private emptyManualContextSummary(projectId: string): ManualContextSummary {
+    return {
+      totalCount: 0,
+      highImportanceCount: 0,
+      decisionNoteCount: 0,
+      manualTranscriptCount: 0,
+      latestContextAt: null,
+      teamNoteCount: 0,
+      taskNoteCount: 0,
+      quickLinks: {
+        contextPath: `/projects/${projectId}/context`
       }
     };
   }

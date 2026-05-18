@@ -3678,7 +3678,7 @@ Body:
   "kind": "prd",
   "template": "basic_mvp",
   "prompt": "Build a rental management MVP for landlords and tenants",
-  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid"],
+  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid", "context:context-uuid"],
   "tone": "plain",
   "includeCodingHints": true,
   "title": "Rental Management MVP PRD",
@@ -3691,7 +3691,53 @@ Body:
 Rules:
 
 - `basic_mvp` is the PRD template; `basic_srs` is the SRS template.
-- `contextIds` must be typed same-project refs: `document:<uuid>` or `responsibility:<uuid>`.
+- `contextIds` must be typed same-project refs: `document:<uuid>`, `responsibility:<uuid>`, or `context:<uuid>`.
 - Generated markdown is saved as an internal `Document`/`DocumentVersion` with `sourceLabel=generated_by_socrates`.
 - Status `queued` means parse/chunk/embed is still running; status `ready` means processing completed inline or the existing version was already ready.
 - Generated docs feed Socrates/Product Brain/Live Doc only through the normal document processing and rebuild path; they are not accepted Product Brain truth automatically.
+
+### MVP Part 4 manual context endpoints
+
+Manual context is internal source evidence for notes, decisions, chat exports, manual transcripts, meeting notes, task/team context, and text-only chart/screenshot captions. It is not accepted Product Brain truth and does not implement Part 5 image/OCR/vision or audio transcription.
+
+`GET /v1/projects/:projectId/context`
+
+→ `{ data: ProjectContextItem[], meta: { page, pageSize, totalCount, totalPages }, error: null }`
+
+`POST /v1/projects/:projectId/context`
+
+```json
+{
+  "type": "decision_note",
+  "title": "KYC onboarding decision",
+  "body": "Client PM said onboarding must support KYC before payment setup.",
+  "sourceDate": "2026-05-01T00:00:00.000Z",
+  "participants": ["Client PM"],
+  "tags": ["kyc"],
+  "linkedMemberId": "optional-project-member-uuid",
+  "importance": "high",
+  "attachments": []
+}
+```
+
+`GET /v1/projects/:projectId/context/:contextId`
+
+→ `ProjectContextItem`
+
+`PATCH /v1/projects/:projectId/context/:contextId`
+
+→ `ProjectContextItem`
+
+`DELETE /v1/projects/:projectId/context/:contextId`
+
+→ `{ ok: true, deletedId }`
+
+`POST /v1/projects/:projectId/context/:contextId/reindex`
+
+→ `{ ok: true, contextId, status: "queued" }`
+
+`ProjectContextItem`: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`.
+
+Allowed user-created types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, `other`. `generated_prd` and `generated_srs` are reserved.
+
+Dashboard: project dashboard responses include `manualContext` summary. Socrates: manual-context questions can return `project_context` citations/open targets. Deleted context is hidden from list/RAG/dashboard by default. Frontend must render bodies as text/sanitized markdown, not trusted HTML.

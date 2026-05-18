@@ -151,6 +151,87 @@ function createContext() {
     }))
   };
 
+  const projectContextService = {
+    listContext: vi.fn(async () => ({
+      items: [
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+          type: "decision_note",
+          title: "KYC onboarding decision",
+          body: "Client PM said onboarding must support KYC before payment setup.",
+          sourceDate: null,
+          participants: ["Client PM"],
+          tags: ["kyc"],
+          linkedMemberId: null,
+          linkedMember: null,
+          importance: "high",
+          source: "manual",
+          status: "active",
+          createdByUserId: "user-1",
+          updatedByUserId: "user-1",
+          createdAt: "2026-05-01T00:00:00.000Z",
+          updatedAt: "2026-05-01T00:00:00.000Z",
+          deletedAt: null,
+          attachments: [],
+          chunksSummary: { count: 1, lastIndexedAt: "2026-05-01T00:00:00.000Z" }
+        }
+      ],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    createContext: vi.fn(async () => ({
+      id: "22222222-2222-4222-8222-222222222222",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      type: "decision_note",
+      title: "KYC onboarding decision",
+      body: "Client PM said onboarding must support KYC before payment setup.",
+      sourceDate: null,
+      participants: ["Client PM"],
+      tags: ["kyc"],
+      linkedMemberId: null,
+      linkedMember: null,
+      importance: "high",
+      source: "manual",
+      status: "active",
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z",
+      deletedAt: null,
+      attachments: [],
+      chunksSummary: { count: 0, lastIndexedAt: null }
+    })),
+    getContext: vi.fn(async () => ({
+      id: "22222222-2222-4222-8222-222222222222",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      type: "decision_note",
+      title: "KYC onboarding decision",
+      body: "Client PM said onboarding must support KYC before payment setup.",
+      sourceDate: null,
+      participants: ["Client PM"],
+      tags: ["kyc"],
+      linkedMemberId: null,
+      linkedMember: null,
+      importance: "high",
+      source: "manual",
+      status: "active",
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z",
+      deletedAt: null,
+      attachments: [],
+      chunksSummary: { count: 1, lastIndexedAt: "2026-05-01T00:00:00.000Z" }
+    })),
+    updateContext: vi.fn(async () => ({
+      ok: true,
+      id: "22222222-2222-4222-8222-222222222222",
+      title: "Updated decision"
+    })),
+    deleteContext: vi.fn(async () => ({ ok: true, deletedId: "22222222-2222-4222-8222-222222222222" })),
+    reindexContext: vi.fn(async () => ({ ok: true, contextId: "22222222-2222-4222-8222-222222222222", status: "queued" }))
+  };
+
   const documentService = {
     uploadFile: vi.fn(async () => ({ documentId: "doc-1", documentVersionId: "ver-1", status: "pending" })),
     listDocuments: vi.fn(async () => ({
@@ -793,9 +874,10 @@ function createContext() {
     } as any,
     services: {
       authService,
-      projectService,
-      projectResponsibilitiesService,
-      documentService,
+    projectService,
+    projectResponsibilitiesService,
+    projectContextService,
+    documentService,
       documentGenerationService,
       brainService,
       changeProposalService,
@@ -911,6 +993,7 @@ describe("route contracts", () => {
       { method: "GET", url: "/v1/dashboard/general" },
       { method: "GET", url: `/v1/projects/${projectId}/dashboard` },
       { method: "GET", url: `/v1/projects/${projectId}/responsibilities` },
+      { method: "GET", url: `/v1/projects/${projectId}/context` },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -925,6 +1008,7 @@ describe("route contracts", () => {
     vi.mocked(context.services.dashboardService.getGeneralDashboard).mockClear();
     vi.mocked(context.services.dashboardService.getProjectDashboard).mockClear();
     vi.mocked(context.services.projectResponsibilitiesService.listResponsibilities).mockClear();
+    vi.mocked(context.services.projectContextService.listContext).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -955,6 +1039,7 @@ describe("route contracts", () => {
     expect(context.services.dashboardService.getGeneralDashboard).not.toHaveBeenCalled();
     expect(context.services.dashboardService.getProjectDashboard).not.toHaveBeenCalled();
     expect(context.services.projectResponsibilitiesService.listResponsibilities).not.toHaveBeenCalled();
+    expect(context.services.projectContextService.listContext).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -1122,6 +1207,116 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(400);
     expect(context.services.projectResponsibilitiesService.createResponsibility).not.toHaveBeenCalled();
+  });
+
+  it("supports manual project context CRUD and reindex routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const contextId = "22222222-2222-4222-8222-222222222222";
+
+    vi.mocked(context.services.projectContextService.listContext).mockClear();
+    vi.mocked(context.services.projectContextService.createContext).mockClear();
+    vi.mocked(context.services.projectContextService.getContext).mockClear();
+    vi.mocked(context.services.projectContextService.updateContext).mockClear();
+    vi.mocked(context.services.projectContextService.deleteContext).mockClear();
+    vi.mocked(context.services.projectContextService.reindexContext).mockClear();
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/context?type=decision_note&tag=KYC&page=1&pageSize=10`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.listContext).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ type: "decision_note", tag: "kyc", page: 1, pageSize: 10 })
+    );
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/context`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        type: "decision_note",
+        title: "KYC onboarding decision",
+        body: "Client PM said onboarding must support KYC before payment setup.",
+        participants: ["Client PM"],
+        tags: ["KYC"],
+        importance: "high"
+      }
+    });
+    expect(createResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.createContext).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ type: "decision_note", tags: ["kyc"], importance: "high" })
+    );
+
+    const detailResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/context/${contextId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(detailResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.getContext).toHaveBeenCalledWith(projectId, contextId, "user-1");
+
+    const patchResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/context/${contextId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { title: "Updated decision" }
+    });
+    expect(patchResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.updateContext).toHaveBeenCalledWith(
+      projectId,
+      contextId,
+      "user-1",
+      { title: "Updated decision" }
+    );
+
+    const reindexResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/context/${contextId}/reindex`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(reindexResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.reindexContext).toHaveBeenCalledWith(projectId, contextId, "user-1");
+
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/v1/projects/${projectId}/context/${contextId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.deleteContext).toHaveBeenCalledWith(projectId, contextId, "user-1");
+  });
+
+  it("rejects unsafe or reserved manual context payloads before service dispatch", async () => {
+    vi.mocked(context.services.projectContextService.createContext).mockClear();
+    const reserved = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/context",
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        type: "generated_prd",
+        title: "Generated PRD",
+        body: "Generated documents stay in DocumentVersion."
+      }
+    });
+    expect(reserved.statusCode).toBe(400);
+
+    const unsafe = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/context",
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        type: "manual_note",
+        title: "Unsafe note",
+        body: "<script>alert(1)</script>"
+      }
+    });
+    expect(unsafe.statusCode).toBe(400);
+    expect(context.services.projectContextService.createContext).not.toHaveBeenCalled();
   });
 
   it("blocks dev users from project membership mutations", async () => {

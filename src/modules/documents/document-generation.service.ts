@@ -222,12 +222,14 @@ export class ProjectDocumentGenerationService {
     for (const ref of contextIds) {
       const parsed = parseContextRef(ref);
       if (!parsed) {
-        throw new AppError(422, "contextIds must use document:<uuid> or responsibility:<uuid>", "invalid_generation_context_ref", { ref });
+        throw new AppError(422, "contextIds must use document:<uuid>, responsibility:<uuid>, or context:<uuid>", "invalid_generation_context_ref", { ref });
       }
       if (parsed.type === "document") {
         items.push(await this.resolveDocumentContext(projectId, ref, parsed.id));
-      } else {
+      } else if (parsed.type === "responsibility") {
         items.push(await this.resolveResponsibilityContext(projectId, ref, parsed.id));
+      } else {
+        items.push(await this.resolveManualContext(projectId, ref, parsed.id));
       }
     }
     return items;
@@ -275,13 +277,49 @@ export class ProjectDocumentGenerationService {
       ].filter(Boolean).join("\n")
     };
   }
+
+  private async resolveManualContext(projectId: string, ref: string, contextId: string) {
+    const context = await this.prisma.projectContextEntry.findFirst({
+      where: { id: contextId, projectId, status: "active" },
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        body: true,
+        participantsJson: true,
+        tagsJson: true,
+        sourceDate: true,
+        importance: true
+      }
+    });
+    if (!context) {
+      throw new AppError(422, "Manual context ref was not found as active context in this project", "invalid_generation_context_ref", { ref });
+    }
+    const participants = Array.isArray(context.participantsJson)
+      ? context.participantsJson.filter((value): value is string => typeof value === "string")
+      : [];
+    const tags = Array.isArray(context.tagsJson)
+      ? context.tagsJson.filter((value): value is string => typeof value === "string")
+      : [];
+    return {
+      ref,
+      label: `Manual context: ${context.title} (${context.type})`,
+      text: [
+        participants.length ? `Participants: ${participants.join(", ")}` : null,
+        tags.length ? `Tags: ${tags.join(", ")}` : null,
+        context.sourceDate ? `Source date: ${context.sourceDate.toISOString()}` : null,
+        `Importance: ${context.importance}`,
+        context.body.slice(0, 1600)
+      ].filter(Boolean).join("\n")
+    };
+  }
 }
 
 function parseContextRef(ref: string) {
-  const match = /^(document|responsibility):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(ref);
+  const match = /^(document|responsibility|context):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(ref);
   if (!match) return null;
   return {
-    type: match[1] as "document" | "responsibility",
+    type: match[1] as "document" | "responsibility" | "context",
     id: match[2]
   };
 }

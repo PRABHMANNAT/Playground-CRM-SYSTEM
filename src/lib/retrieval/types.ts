@@ -11,7 +11,8 @@ export type RetrievalSourceType =
   | "decision_record"
   | "dashboard_snapshot"
   | "communication_message"
-  | "project_responsibility";
+  | "project_responsibility"
+  | "project_context";
 
 export type SocratesPageContext =
   | "dashboard_general"
@@ -41,6 +42,7 @@ export type RetrievalIntent =
   | "brain_local"
   | "dashboard_status"
   | "team_responsibility"
+  | "manual_context"
   | "comparison_or_diff"
   | "explain_for_role"
   | "no_evidence_or_ambiguous";
@@ -58,6 +60,7 @@ export type RetrievalDomain =
   | "communication_message_chunks"
   | "dashboard_snapshots"
   | "project_responsibilities"
+  | "project_context"
   | "live_doc_sections"
   | "client_safe_brain"
   | "client_safe_documents"
@@ -74,6 +77,7 @@ export type SourcePrecedence =
   | "communication_evidence"
   | "dashboard_facts"
   | "team_context"
+  | "manual_context"
   | "client_safe_projection";
 
 export interface RetrievalPlan {
@@ -158,6 +162,9 @@ export interface RetrievalCandidate {
   decisionRecordId?: string;
   dashboardSnapshotId?: string;
   responsibilityId?: string;
+  contextId?: string;
+  contextChunkId?: string;
+  contextType?: string;
   linkedSectionIds?: string[];
   linkedMessageIds?: string[];
   linkedChangeProposalIds?: string[];
@@ -172,6 +179,7 @@ export interface RetrievalCandidate {
     | "linked_evidence"
     | "dashboard_fact"
     | "team_context"
+    | "manual_context"
     | "client_safe_projection";
   citationRef?: {
     type: string;
@@ -204,4 +212,5 @@ export interface RetrievalDomains {
   includeDashboard: boolean;
   includeCommunications: boolean;
   includeResponsibilities?: boolean;
+  includeProjectContext?: boolean;
 }

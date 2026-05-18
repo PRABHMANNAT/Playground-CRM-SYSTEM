@@ -24,6 +24,8 @@ type EvidenceRef = {
   documentId?: string;
   documentVersionId?: string;
   sectionId?: string;
+  contextId?: string;
+  contextChunkId?: string;
   excerpt: string;
 };
 
@@ -236,22 +238,33 @@ export class BrainService {
   }
 
   async generateSourcePackage(projectId: string, actorUserId?: string | null) {
-    const sourceVersions = await this.getCurrentSourceDocumentVersions(projectId);
+    const [sourceVersions, manualContextChunks] = await Promise.all([
+      this.getCurrentSourceDocumentVersions(projectId),
+      this.getActiveManualContextChunks(projectId)
+    ]);
 
     const signature = this.computeHash(
-      sourceVersions.map((version) => ({
-        id: version.id,
-        checksumSha256: version.checksumSha256,
-        parseRevision: version.parseRevision,
-        processedAt: version.processedAt?.toISOString() ?? null
-      }))
+      {
+        documents: sourceVersions.map((version) => ({
+          id: version.id,
+          checksumSha256: version.checksumSha256,
+          parseRevision: version.parseRevision,
+          processedAt: version.processedAt?.toISOString() ?? null
+        })),
+        manualContext: manualContextChunks.map((chunk) => ({
+          id: chunk.id,
+          contextEntryId: chunk.contextEntryId,
+          updatedAt: chunk.updatedAt.toISOString(),
+          bodyHash: chunk.contextEntry.bodyHash
+        }))
+      }
     );
     const jobKey = jobKeys.generateSourcePackage(projectId, signature);
     await this.startJob(JobNames.generateSourcePackage, jobKey, { projectId });
 
     try {
-      if (sourceVersions.length === 0) {
-        throw new AppError(400, "No current parsed documents found", "no_current_parsed_documents");
+      if (sourceVersions.length === 0 && manualContextChunks.length === 0) {
+        throw new AppError(400, "No current parsed documents or indexed manual context found", "no_current_source_evidence");
       }
 
       const sections = await this.getCurrentSectionsForVersions(
@@ -266,7 +279,8 @@ export class BrainService {
           document: { id: version.document.id, title: version.document.title, kind: version.document.kind },
           id: version.id,
           sections: sections.filter((section) => section.documentVersionId === version.id)
-        }))
+        })),
+        manualContextChunks
       );
 
       const result = await this.generationProvider.generateObject({
@@ -472,7 +486,17 @@ export class BrainService {
       document: { id: string; title: string; kind: string };
       id: string;
       sections: Array<{ id: string; anchorText: string | null; normalizedText: string }>;
-    }>
+    }>,
+    manualContextChunks: Array<{
+      id: string;
+      contextEntryId: string;
+      contextualText: string;
+      contextEntry: {
+        id: string;
+        title: string;
+        type: string;
+      };
+    }> = []
   ) {
     const allSections = readyVersions.flatMap((version) =>
       version.sections.map((section) => ({
@@ -484,36 +508,54 @@ export class BrainService {
         kind: version.document.kind
       }))
     );
+    const manualContextSections = manualContextChunks.map((chunk) => ({
+      contextId: chunk.contextEntryId,
+      contextChunkId: chunk.id,
+      title: chunk.contextEntry.title,
+      text: chunk.contextualText,
+      kind: chunk.contextEntry.type
+    }));
+    const allEvidence = [...allSections, ...manualContextSections];
 
     const features = allSections
+      .concat(manualContextSections as any)
       .filter((section) => /feature|module|scope|requirement|workflow/i.test(section.title + " " + section.text))
       .map((section) => section.title);
-    const constraints = allSections
+    const constraints = allEvidence
       .filter((section) => /constraint|must|should|limit|cannot|only/i.test(section.text))
       .slice(0, 12)
       .map((section) => section.text.slice(0, 180));
-    const integrations = allSections
+    const integrations = allEvidence
       .filter((section) => /integration|api|slack|gmail|whatsapp|s3|postgres|redis/i.test(section.text))
       .map((section) => section.title);
-    const contradictions = allSections
+    const contradictions = allEvidence
       .filter((section) => /however|but|conflict|contradict/i.test(section.text))
       .map((section) => section.title);
-    const unknowns = allSections
+    const unknowns = allEvidence
       .filter((section) => /\?/.test(section.text) || /unknown|tbd|unclear|unresolved|later/i.test(section.text))
       .map((section) => section.title);
-    const actors = allSections
+    const actors = allEvidence
       .filter((section) => /actor|user|client|manager|dev/i.test(section.text))
       .map((section) => section.title);
 
-    const evidenceRefs: EvidenceRef[] = allSections.slice(0, 20).map((section) => ({
+    const documentEvidenceRefs: EvidenceRef[] = allSections.slice(0, 16).map((section) => ({
       documentId: section.documentId,
       documentVersionId: section.documentVersionId,
       sectionId: section.sectionId,
       excerpt: section.text.slice(0, 220)
     }));
+    const contextEvidenceRefs: EvidenceRef[] = manualContextSections.slice(0, 8).map((section) => ({
+      contextId: section.contextId,
+      contextChunkId: section.contextChunkId,
+      excerpt: section.text.slice(0, 220)
+    }));
+    const evidenceRefs = [...documentEvidenceRefs, ...contextEvidenceRefs].slice(0, 20);
 
     return {
-      projectSummary: unique(readyVersions.map((version) => version.document.title)).join(", "),
+      projectSummary: unique([
+        ...readyVersions.map((version) => version.document.title),
+        ...manualContextSections.map((section) => section.title)
+      ]).join(", "),
       actors: unique(actors),
       features: unique(features),
       constraints: unique(constraints),
@@ -521,7 +563,7 @@ export class BrainService {
       contradictions: unique(contradictions),
       unknowns: unique(unknowns),
       risks: unique([...unknowns, ...contradictions]).slice(0, 8),
-      sourceConfidence: Math.min(1, 0.35 + readyVersions.length * 0.15),
+      sourceConfidence: Math.min(1, 0.35 + readyVersions.length * 0.15 + manualContextSections.length * 0.05),
       evidenceRefs
     };
   }
@@ -945,15 +987,50 @@ export class BrainService {
   }
 
   private async buildSourcePackageSignature(projectId: string) {
-    const sourceVersions = await this.getCurrentSourceDocumentVersions(projectId);
+    const [sourceVersions, manualContextChunks] = await Promise.all([
+      this.getCurrentSourceDocumentVersions(projectId),
+      this.getActiveManualContextChunks(projectId)
+    ]);
     return this.computeHash(
-      sourceVersions.map((version) => ({
-        id: version.id,
-        checksumSha256: version.checksumSha256,
-        parseRevision: version.parseRevision,
-        processedAt: version.processedAt?.toISOString() ?? null
-      }))
+      {
+        documents: sourceVersions.map((version) => ({
+          id: version.id,
+          checksumSha256: version.checksumSha256,
+          parseRevision: version.parseRevision,
+          processedAt: version.processedAt?.toISOString() ?? null
+        })),
+        manualContext: manualContextChunks.map((chunk) => ({
+          id: chunk.id,
+          contextEntryId: chunk.contextEntryId,
+          updatedAt: chunk.updatedAt.toISOString(),
+          bodyHash: chunk.contextEntry.bodyHash
+        }))
+      }
     );
+  }
+
+  private async getActiveManualContextChunks(projectId: string) {
+    if (!("projectContextChunk" in this.prisma)) {
+      return [];
+    }
+    return this.prisma.projectContextChunk.findMany({
+      where: {
+        projectId,
+        contextEntry: { status: "active" }
+      },
+      include: {
+        contextEntry: {
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            bodyHash: true
+          }
+        }
+      },
+      orderBy: [{ updatedAt: "desc" }],
+      take: 60
+    });
   }
 
   private async getCurrentSourceDocumentVersions(projectId: string) {
@@ -1098,7 +1175,7 @@ export class BrainService {
       ).map((document) => document.id)
     );
 
-    return evidenceRefs.filter((ref) => !ref.documentId || visibleDocumentIds.has(ref.documentId));
+    return evidenceRefs.filter((ref) => !ref.contextId && (!ref.documentId || visibleDocumentIds.has(ref.documentId)));
   }
 
   private async getClientSafeNodeIds(projectId: string, artifactVersionId: string) {

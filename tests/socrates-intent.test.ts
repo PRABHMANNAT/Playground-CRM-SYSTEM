@@ -38,6 +38,14 @@ describe("classifyIntent", () => {
     expect(classifyIntent("Which tasks are blocked?")).toBe("team_responsibility");
   });
 
+  it("classifies manually added notes, decisions, transcripts, and captions as manual_context", () => {
+    expect(classifyIntent("What did we manually record about onboarding?")).toBe("manual_context");
+    expect(classifyIntent("What decisions have we added manually?")).toBe("manual_context");
+    expect(classifyIntent("Who said the KYC decision?")).toBe("manual_context");
+    expect(classifyIntent("What manual transcript mentioned authentication?")).toBe("manual_context");
+    expect(classifyIntent("Show chart caption context about onboarding")).toBe("manual_context");
+  });
+
   it("classifies comparison queries as comparison_or_diff", () => {
     expect(classifyIntent("Compare the original and current requirement")).toBe("comparison_or_diff");
     expect(classifyIntent("Compare original PRD vs current truth")).toBe("comparison_or_diff");

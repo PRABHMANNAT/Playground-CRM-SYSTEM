@@ -9,6 +9,8 @@ const messageId = "33333333-3333-3333-3333-333333333333";
 const proposalId = "44444444-4444-4444-4444-444444444444";
 const snapshotId = "55555555-5555-5555-5555-555555555555";
 const responsibilityId = "55555555-6666-5555-5555-555555555555";
+const contextId = "55555555-7777-5555-5555-555555555555";
+const contextChunkId = "55555555-8888-5555-5555-555555555555";
 const brainNodeId = "66666666-1111-1111-1111-666666666666";
 const currentGraphId = "66666666-2222-2222-2222-666666666666";
 const oldGraphId = "66666666-3333-3333-3333-666666666666";
@@ -119,6 +121,20 @@ function prismaMock() {
     projectResponsibility: {
       findFirst: vi.fn().mockResolvedValue({
         id: responsibilityId,
+        projectId,
+      }),
+    },
+    projectContextEntry: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: contextId,
+        projectId,
+        status: "active",
+      }),
+    },
+    projectContextChunk: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: contextChunkId,
+        contextEntryId: contextId,
         projectId,
       }),
     },
@@ -278,6 +294,55 @@ describe("CitationValidationService", () => {
     expect(result.valid).toEqual([
       expect.objectContaining({ type: "project_responsibility", refId: responsibilityId, label: "Sara owns frontend" })
     ]);
+  });
+
+  it("validates active manual context citations and open targets for internal evidence only", async () => {
+    const prisma = prismaMock();
+    const citationService = new CitationValidationService(prisma as never);
+    const targetService = new OpenTargetValidationService(prisma as never);
+    const evidenceCards = [
+      card({
+        evidenceId: "ev_context",
+        sourceType: "project_context",
+        title: "KYC onboarding decision",
+        citationRef: { type: "project_context", id: contextId, label: "KYC onboarding decision" },
+        openTarget: {
+          targetType: "project_context",
+          targetRef: { projectId, contextId, contextChunkId }
+        },
+        trace: { contextId, contextChunkId }
+      })
+    ];
+
+    const citations = await citationService.validate({
+      citations: [{ type: "project_context", refId: contextId, label: "KYC onboarding decision" }],
+      evidenceCards,
+      projectId,
+      isClientContext: false,
+      intent: "manual_context",
+    });
+    expect(citations.valid).toEqual([
+      expect.objectContaining({ type: "project_context", refId: contextId, label: "KYC onboarding decision" })
+    ]);
+
+    const targets = await targetService.validate({
+      targets: [{ targetType: "project_context", targetRef: { projectId, contextId, contextChunkId } }],
+      citations: citations.valid,
+      evidenceCards,
+      projectId,
+      isClientContext: false
+    });
+    expect(targets.valid).toHaveLength(1);
+
+    const client = await citationService.validate({
+      citations: [{ type: "project_context", refId: contextId, label: "KYC onboarding decision" }],
+      evidenceCards,
+      projectId,
+      isClientContext: true,
+      intent: "manual_context",
+    });
+    expect(client.valid).toHaveLength(0);
+    expect(client.dropped[0]?.reason).toBe("client_forbidden");
   });
 
   it("drops general dashboard snapshot citations that are not in the active project org", async () => {

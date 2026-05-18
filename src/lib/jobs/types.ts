@@ -13,6 +13,7 @@ export const JobNames = {
   syncCommunicationConnector: "sync_communication_connector",
   ingestCommunicationBatch: "ingest_communication_batch",
   indexCommunicationMessage: "index_communication_message",
+  indexProjectContextEntry: "index_project_context_entry",
   classifyMessageInsight: "classify_message_insight",
   classifyThreadInsight: "classify_thread_insight",
   generateChangeProposalFromInsight: "generate_change_proposal_from_insight",

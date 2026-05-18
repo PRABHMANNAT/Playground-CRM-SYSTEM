@@ -114,6 +114,7 @@ export const citationSchema = z.object({
     "decision_record",
     "dashboard_snapshot",
     "project_responsibility",
+    "project_context",
   ]),
   refId: z.string().min(1).max(200),
   label: z.string(),
@@ -164,6 +165,14 @@ export const openTargetRefSchema = z.union([
   z.object({
     targetType: z.literal("project_responsibility"),
     targetRef: z.object({ projectId: z.string().uuid(), responsibilityId: z.string().uuid() }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("project_context"),
+    targetRef: z.object({
+      projectId: z.string().uuid(),
+      contextId: z.string().uuid(),
+      contextChunkId: z.string().uuid().optional(),
+    }).strict(),
   }).strict(),
 ]);
 

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-18
 
-Git commit: c54055a
+Git commit: fdcb3b1
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -107,6 +107,7 @@ Source files used:
 - `prisma/migrations/0015_fireflies_ai_provider/migration.sql`
 - `prisma/migrations/0016_enterprise_audit_indexes/migration.sql`
 - `prisma/migrations/0017_mvp_project_responsibilities/migration.sql`
+- `prisma/migrations/0018_mvp_manual_context/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -192,6 +193,8 @@ Source files used:
 - `src/modules/project-ops/routes.ts`
 - `src/modules/project-ops/schemas.ts`
 - `src/modules/project-ops/service.ts`
+- `src/modules/projects/context.routes.ts`
+- `src/modules/projects/context.schemas.ts`
 - `src/modules/projects/responsibilities.routes.ts`
 - `src/modules/projects/responsibilities.schemas.ts`
 - `src/modules/projects/routes.ts`
@@ -210,11 +213,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 48
+Prisma model count: 51
 
-Prisma enum count: 55
+Prisma enum count: 59
 
-Migration count: 17
+Migration count: 18
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -257,6 +260,9 @@ model Organization {
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
   projectResponsibilities ProjectResponsibility[]
+  projectContextEntries   ProjectContextEntry[]
+  projectContextChunks    ProjectContextChunk[]
+  projectContextAttachments ProjectContextAttachment[]
 
   @@map("organizations")
 }
@@ -285,6 +291,9 @@ model Organization {
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
 | projectResponsibilities | projectResponsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
+| projectContextEntries | projectContextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
+| projectContextChunks | projectContextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
+| projectContextAttachments | projectContextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
 
 Constraints and mappings:
 
@@ -336,6 +345,9 @@ model User {
   createdCostEntries         ProjectCostEntry[]        @relation("created_cost_entries")
   createdProjectResponsibilities ProjectResponsibility[] @relation("created_project_responsibilities")
   updatedProjectResponsibilities ProjectResponsibility[] @relation("updated_project_responsibilities")
+  createdProjectContextEntries ProjectContextEntry[] @relation("created_project_context_entries")
+  updatedProjectContextEntries ProjectContextEntry[] @relation("updated_project_context_entries")
+  deletedProjectContextEntries ProjectContextEntry[] @relation("deleted_project_context_entries")
 
   @@unique([orgId, email])
   @@map("users")
@@ -381,6 +393,9 @@ model User {
 | createdCostEntries | createdCostEntries | ProjectCostEntry[] | no | yes | - | - | @relation("created_cost_entries") | @relation("created_cost_entries") |
 | createdProjectResponsibilities | createdProjectResponsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("created_project_responsibilities") | @relation("created_project_responsibilities") |
 | updatedProjectResponsibilities | updatedProjectResponsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("updated_project_responsibilities") | @relation("updated_project_responsibilities") |
+| createdProjectContextEntries | createdProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("created_project_context_entries") | @relation("created_project_context_entries") |
+| updatedProjectContextEntries | updatedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("updated_project_context_entries") | @relation("updated_project_context_entries") |
+| deletedProjectContextEntries | deletedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("deleted_project_context_entries") | @relation("deleted_project_context_entries") |
 
 Constraints and mappings:
 
@@ -486,6 +501,9 @@ model Project {
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
   responsibilities      ProjectResponsibility[]
+  contextEntries        ProjectContextEntry[]
+  contextChunks         ProjectContextChunk[]
+  contextAttachments    ProjectContextAttachment[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -545,6 +563,9 @@ model Project {
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
 | responsibilities | responsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
+| contextEntries | contextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
+| contextChunks | contextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
+| contextAttachments | contextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
 
 Constraints and mappings:
 
@@ -573,6 +594,7 @@ model ProjectMember {
   project             Project     @relation(fields: [projectId], references: [id])
   user                User        @relation(fields: [userId], references: [id])
   responsibilities     ProjectResponsibility[] @relation("member_project_responsibilities")
+  linkedContextEntries ProjectContextEntry[] @relation("linked_project_context_entries")
 
   @@unique([projectId, userId])
   @@map("project_members")
@@ -594,6 +616,7 @@ model ProjectMember {
 | project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 | user | user | User | no | no | - | - | @relation(fields: [userId], references: [id]) | @relation(fields: [userId], references: [id]) |
 | responsibilities | responsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("member_project_responsibilities") | @relation("member_project_responsibilities") |
+| linkedContextEntries | linkedContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("linked_project_context_entries") | @relation("linked_project_context_entries") |
 
 Constraints and mappings:
 
@@ -669,6 +692,214 @@ Constraints and mappings:
 - `@@index([projectId, memberId])`
 - `@@index([projectId, createdAt])`
 - `@@map("project_responsibilities")`
+
+
+### ProjectContextEntry
+
+DB table: `project_context_entries`
+
+Primary key: `id`
+
+```prisma
+model ProjectContextEntry {
+  id              String                   @id @default(uuid()) @db.Uuid
+  orgId           String                   @map("org_id") @db.Uuid
+  projectId       String                   @map("project_id") @db.Uuid
+  type            ProjectContextType
+  title           String
+  body            String
+  sourceDate      DateTime?                @map("source_date") @db.Timestamptz(6)
+  participantsJson Json                    @default("[]") @map("participants_json")
+  tagsJson        Json                     @default("[]") @map("tags_json")
+  linkedMemberId  String?                  @map("linked_member_id") @db.Uuid
+  importance      ProjectContextImportance @default(normal)
+  source          ProjectContextSource     @default(manual)
+  status          ProjectContextStatus     @default(active)
+  bodyHash        String                   @map("body_hash")
+  createdByUserId String                   @map("created_by_user_id") @db.Uuid
+  updatedByUserId String                   @map("updated_by_user_id") @db.Uuid
+  deletedAt       DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId String?                  @map("deleted_by_user_id") @db.Uuid
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization             @relation(fields: [orgId], references: [id])
+  project         Project                  @relation(fields: [projectId], references: [id])
+  linkedMember    ProjectMember?           @relation("linked_project_context_entries", fields: [linkedMemberId], references: [id])
+  createdBy       User                     @relation("created_project_context_entries", fields: [createdByUserId], references: [id])
+  updatedBy       User                     @relation("updated_project_context_entries", fields: [updatedByUserId], references: [id])
+  deletedBy       User?                    @relation("deleted_project_context_entries", fields: [deletedByUserId], references: [id])
+  chunks          ProjectContextChunk[]
+  attachments     ProjectContextAttachment[]
+
+  @@index([orgId])
+  @@index([projectId, type])
+  @@index([projectId, status])
+  @@index([projectId, importance])
+  @@index([projectId, sourceDate])
+  @@index([projectId, linkedMemberId])
+  @@index([projectId, createdAt])
+  @@map("project_context_entries")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| type | type | ProjectContextType | no | no | - | - | - | - |
+| title | title | String | no | no | - | - | - | - |
+| body | body | String | no | no | - | - | - | - |
+| sourceDate | source_date | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("source_date") @db.Timestamptz(6) |
+| participantsJson | participants_json | Json | no | no | @default("[]") @map("participants_json") | - | - | @default("[]") @map("participants_json") |
+| tagsJson | tags_json | Json | no | no | @default("[]") @map("tags_json") | - | - | @default("[]") @map("tags_json") |
+| linkedMemberId | linked_member_id | String? | yes | no | - | @db.Uuid | - | @map("linked_member_id") @db.Uuid |
+| importance | importance | ProjectContextImportance | no | no | @default(normal) | - | - | @default(normal) |
+| source | source | ProjectContextSource | no | no | @default(manual) | - | - | @default(manual) |
+| status | status | ProjectContextStatus | no | no | @default(active) | - | - | @default(active) |
+| bodyHash | body_hash | String | no | no | - | - | - | @map("body_hash") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String | no | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| deletedAt | deleted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("deleted_at") @db.Timestamptz(6) |
+| deletedByUserId | deleted_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("deleted_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| linkedMember | linkedMember | ProjectMember? | yes | no | - | - | @relation("linked_project_context_entries", fields: [linkedMemberId], references: [id]) | @relation("linked_project_context_entries", fields: [linkedMemberId], references: [id]) |
+| createdBy | createdBy | User | no | no | - | - | @relation("created_project_context_entries", fields: [createdByUserId], references: [id]) | @relation("created_project_context_entries", fields: [createdByUserId], references: [id]) |
+| updatedBy | updatedBy | User | no | no | - | - | @relation("updated_project_context_entries", fields: [updatedByUserId], references: [id]) | @relation("updated_project_context_entries", fields: [updatedByUserId], references: [id]) |
+| deletedBy | deletedBy | User? | yes | no | - | - | @relation("deleted_project_context_entries", fields: [deletedByUserId], references: [id]) | @relation("deleted_project_context_entries", fields: [deletedByUserId], references: [id]) |
+| chunks | chunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
+| attachments | attachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([projectId, type])`
+- `@@index([projectId, status])`
+- `@@index([projectId, importance])`
+- `@@index([projectId, sourceDate])`
+- `@@index([projectId, linkedMemberId])`
+- `@@index([projectId, createdAt])`
+- `@@map("project_context_entries")`
+
+
+### ProjectContextChunk
+
+DB table: `project_context_chunks`
+
+Primary key: `id`
+
+```prisma
+model ProjectContextChunk {
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @map("org_id") @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  contextEntryId  String              @map("context_entry_id") @db.Uuid
+  chunkIndex      Int                 @map("chunk_index")
+  rawText         String              @map("raw_text")
+  contextualText  String              @map("contextual_text")
+  lexicalText     String?             @map("lexical_text")
+  embedding       Unsupported("vector(1536)")?
+  tokenEstimate   Int?                @map("token_estimate")
+  metadataJson    Json                @default("{}") @map("metadata_json")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [orgId], references: [id])
+  project         Project             @relation(fields: [projectId], references: [id])
+  contextEntry    ProjectContextEntry @relation(fields: [contextEntryId], references: [id])
+
+  @@unique([contextEntryId, chunkIndex])
+  @@index([projectId])
+  @@index([projectId, contextEntryId])
+  @@map("project_context_chunks")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| contextEntryId | context_entry_id | String | no | no | - | @db.Uuid | - | @map("context_entry_id") @db.Uuid |
+| chunkIndex | chunk_index | Int | no | no | - | - | - | @map("chunk_index") |
+| rawText | raw_text | String | no | no | - | - | - | @map("raw_text") |
+| contextualText | contextual_text | String | no | no | - | - | - | @map("contextual_text") |
+| lexicalText | lexical_text | String? | yes | no | - | - | - | @map("lexical_text") |
+| embedding | embedding | Unsupported("vector(1536)")? | yes | no | - | - | - | - |
+| tokenEstimate | token_estimate | Int? | yes | no | - | - | - | @map("token_estimate") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| contextEntry | contextEntry | ProjectContextEntry | no | no | - | - | @relation(fields: [contextEntryId], references: [id]) | @relation(fields: [contextEntryId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([contextEntryId, chunkIndex])`
+- `@@index([projectId])`
+- `@@index([projectId, contextEntryId])`
+- `@@map("project_context_chunks")`
+
+
+### ProjectContextAttachment
+
+DB table: `project_context_attachments`
+
+Primary key: `id`
+
+```prisma
+model ProjectContextAttachment {
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @map("org_id") @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  contextEntryId  String              @map("context_entry_id") @db.Uuid
+  filename        String?
+  mimeType        String?             @map("mime_type")
+  fileSize        BigInt?             @map("file_size")
+  storageKey      String?             @map("storage_key")
+  providerUrl     String?             @map("provider_url")
+  storageStatus   String              @default("metadata_only") @map("storage_status")
+  metadataJson    Json                @default("{}") @map("metadata_json")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [orgId], references: [id])
+  project         Project             @relation(fields: [projectId], references: [id])
+  contextEntry    ProjectContextEntry @relation(fields: [contextEntryId], references: [id])
+
+  @@index([projectId])
+  @@index([contextEntryId])
+  @@map("project_context_attachments")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| contextEntryId | context_entry_id | String | no | no | - | @db.Uuid | - | @map("context_entry_id") @db.Uuid |
+| filename | filename | String? | yes | no | - | - | - | - |
+| mimeType | mime_type | String? | yes | no | - | - | - | @map("mime_type") |
+| fileSize | file_size | BigInt? | yes | no | - | - | - | @map("file_size") |
+| storageKey | storage_key | String? | yes | no | - | - | - | @map("storage_key") |
+| providerUrl | provider_url | String? | yes | no | - | - | - | @map("provider_url") |
+| storageStatus | storage_status | String | no | no | @default("metadata_only") @map("storage_status") | - | - | @default("metadata_only") @map("storage_status") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| contextEntry | contextEntry | ProjectContextEntry | no | no | - | - | @relation(fields: [contextEntryId], references: [id]) | @relation(fields: [contextEntryId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([projectId])`
+- `@@index([contextEntryId])`
+- `@@map("project_context_attachments")`
 
 
 ### Document
@@ -3248,6 +3479,66 @@ enum ProjectResponsibilitySource {
 ```
 
 
+### ProjectContextType
+
+Values: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, `generated_prd`, `generated_srs`, `other`
+
+```prisma
+enum ProjectContextType {
+  manual_note
+  decision_note
+  team_note
+  task_note
+  chat_export
+  manual_transcript
+  meeting_note
+  chart_caption
+  screenshot_caption
+  generated_prd
+  generated_srs
+  other
+}
+```
+
+
+### ProjectContextImportance
+
+Values: `normal`, `high`
+
+```prisma
+enum ProjectContextImportance {
+  normal
+  high
+}
+```
+
+
+### ProjectContextSource
+
+Values: `manual`, `socrates`, `generated`, `imported`
+
+```prisma
+enum ProjectContextSource {
+  manual
+  socrates
+  generated
+  imported
+}
+```
+
+
+### ProjectContextStatus
+
+Values: `active`, `deleted`
+
+```prisma
+enum ProjectContextStatus {
+  active
+  deleted
+}
+```
+
+
 ### DocumentKind
 
 Values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`
@@ -3683,7 +3974,7 @@ enum SocratesResponseStatus {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`
 
 ```prisma
 enum SocratesCitationType {
@@ -3697,13 +3988,14 @@ enum SocratesCitationType {
   decision_record
   dashboard_snapshot
   project_responsibility
+  project_context
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -3716,6 +4008,7 @@ enum SocratesOpenTargetType {
   decision_record
   dashboard_filter
   project_responsibility
+  project_context
 }
 ```
 
@@ -3965,12 +4258,15 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 16 |
-| User | users | 9 | 26 |
+| Organization | organizations | 2 | 19 |
+| User | users | 9 | 29 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 41 |
-| ProjectMember | project_members | 9 | 3 |
+| Project | projects | 5 | 44 |
+| ProjectMember | project_members | 9 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
+| ProjectContextEntry | project_context_entries | 13 | 8 |
+| ProjectContextChunk | project_context_chunks | 11 | 3 |
+| ProjectContextAttachment | project_context_attachments | 10 | 3 |
 | Document | documents | 5 | 3 |
 | DocumentVersion | document_versions | 13 | 5 |
 | DocumentSection | document_sections | 16 | 4 |
@@ -4035,6 +4331,21 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | ProjectResponsibility | @@index([projectId, memberId]) |
 | ProjectResponsibility | @@index([projectId, createdAt]) |
 | ProjectResponsibility | @@map("project_responsibilities") |
+| ProjectContextEntry | @@index([orgId]) |
+| ProjectContextEntry | @@index([projectId, type]) |
+| ProjectContextEntry | @@index([projectId, status]) |
+| ProjectContextEntry | @@index([projectId, importance]) |
+| ProjectContextEntry | @@index([projectId, sourceDate]) |
+| ProjectContextEntry | @@index([projectId, linkedMemberId]) |
+| ProjectContextEntry | @@index([projectId, createdAt]) |
+| ProjectContextEntry | @@map("project_context_entries") |
+| ProjectContextChunk | @@unique([contextEntryId, chunkIndex]) |
+| ProjectContextChunk | @@index([projectId]) |
+| ProjectContextChunk | @@index([projectId, contextEntryId]) |
+| ProjectContextChunk | @@map("project_context_chunks") |
+| ProjectContextAttachment | @@index([projectId]) |
+| ProjectContextAttachment | @@index([contextEntryId]) |
+| ProjectContextAttachment | @@map("project_context_attachments") |
 | Document | @@map("documents") |
 | DocumentVersion | @@unique([documentId, checksumSha256]) |
 | DocumentVersion | @@index([documentId, createdAt(sort: Desc)]) |
@@ -4195,6 +4506,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0015_fireflies_ai_provider | prisma/migrations/0015_fireflies_ai_provider/migration.sql | 75 |
 | 0016_enterprise_audit_indexes | prisma/migrations/0016_enterprise_audit_indexes/migration.sql | 488 |
 | 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2735 |
+| 0018_mvp_manual_context | prisma/migrations/0018_mvp_manual_context/migration.sql | 6361 |
 
 
 ## 7. API Request/Response Schemas
@@ -4326,6 +4638,12 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/subscriptions/:subscriptionId | internalAuthGuard |
 | src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/subscriptions/:subscriptionId | internalAuthGuard |
 | src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | internalAuthGuard |
+| src/modules/projects/context.routes.ts | POST | /projects/:projectId/context | internalAuthGuard |
+| src/modules/projects/context.routes.ts | GET | /projects/:projectId/context | internalAuthGuard |
+| src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId | internalAuthGuard |
+| src/modules/projects/context.routes.ts | PATCH | /projects/:projectId/context/:contextId | internalAuthGuard |
+| src/modules/projects/context.routes.ts | DELETE | /projects/:projectId/context/:contextId | internalAuthGuard |
+| src/modules/projects/context.routes.ts | POST | /projects/:projectId/context/:contextId/reindex | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | POST | /projects/:projectId/responsibilities | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities/:responsibilityId | internalAuthGuard |
@@ -4461,6 +4779,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/schemas.ts | costEntryListQuerySchema |
 | src/modules/project-ops/schemas.ts | financialBreakdownQuerySchema |
 | src/modules/project-ops/schemas.ts | renewalsQuerySchema |
+| src/modules/projects/context.schemas.ts | projectContextTypeSchema |
+| src/modules/projects/context.schemas.ts | userCreatableProjectContextTypeSchema |
+| src/modules/projects/context.schemas.ts | projectContextImportanceSchema |
+| src/modules/projects/context.schemas.ts | projectContextParamsSchema |
+| src/modules/projects/context.schemas.ts | projectContextEntryParamsSchema |
+| src/modules/projects/context.schemas.ts | createProjectContextEntrySchema |
+| src/modules/projects/context.schemas.ts | updateProjectContextEntrySchema |
+| src/modules/projects/context.schemas.ts | listProjectContextEntriesQuerySchema |
 | src/modules/projects/responsibilities.schemas.ts | responsibilityAreaSchema |
 | src/modules/projects/responsibilities.schemas.ts | responsibilityStatusSchema |
 | src/modules/projects/responsibilities.schemas.ts | responsibilitySourceSchema |
@@ -4527,6 +4853,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | project-ops | src/modules/project-ops/recurring.service.ts |
 | project-ops | src/modules/project-ops/rollups.service.ts |
 | project-ops | src/modules/project-ops/service.ts |
+| projects | src/modules/projects/context.service.ts |
 | projects | src/modules/projects/responsibilities.service.ts |
 | projects | src/modules/projects/service.ts |
 | socrates | src/modules/socrates/service.ts |
@@ -4951,6 +5278,7 @@ Implemented jobs from `JobNames`:
 | sync_communication_connector | syncCommunicationConnector |
 | ingest_communication_batch | ingestCommunicationBatch |
 | index_communication_message | indexCommunicationMessage |
+| index_project_context_entry | indexProjectContextEntry |
 | classify_message_insight | classifyMessageInsight |
 | classify_thread_insight | classifyThreadInsight |
 | generate_change_proposal_from_insight | generateChangeProposalFromInsight |
@@ -4974,6 +5302,7 @@ Payload schemas from `src/lib/jobs/handlers.ts`:
 | sync_communication_connector | connectorSyncPayloadSchema | { connectorId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? } |
 | ingest_communication_batch | ingestBatchPayloadSchema | { projectId: uuid, connectorId: uuid, provider, syncRunId?: uuid, threads: provider refs, messages: provider refs } |
 | index_communication_message | messagePayloadSchema | { messageId: uuid, idempotencyKey? } |
+| index_project_context_entry | projectContextPayloadSchema | { contextId: uuid, idempotencyKey? } |
 | classify_message_insight | messageClassificationPayloadSchema | { messageId: uuid, projectId: uuid, idempotencyKey? } |
 | classify_thread_insight | threadClassificationPayloadSchema | { threadId: uuid, projectId: uuid, idempotencyKey? } |
 | generate_change_proposal_from_insight | proposalFromInsightPayloadSchema | { projectId: uuid, insightId?: uuid xor threadInsightId?: uuid } |

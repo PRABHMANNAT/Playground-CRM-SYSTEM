@@ -278,6 +278,7 @@ function extractJobPayloadNotes() {
     ["sync_communication_connector", "connectorSyncPayloadSchema", "{ connectorId: uuid, projectId: uuid, syncType, syncRunId: uuid, idempotencyKey? }"],
     ["ingest_communication_batch", "ingestBatchPayloadSchema", "{ projectId: uuid, connectorId: uuid, provider, syncRunId?: uuid, threads: provider refs, messages: provider refs }"],
     ["index_communication_message", "messagePayloadSchema", "{ messageId: uuid, idempotencyKey? }"],
+    ["index_project_context_entry", "projectContextPayloadSchema", "{ contextId: uuid, idempotencyKey? }"],
     ["classify_message_insight", "messageClassificationPayloadSchema", "{ messageId: uuid, projectId: uuid, idempotencyKey? }"],
     ["classify_thread_insight", "threadClassificationPayloadSchema", "{ threadId: uuid, projectId: uuid, idempotencyKey? }"],
     ["generate_change_proposal_from_insight", "proposalFromInsightPayloadSchema", "{ projectId: uuid, insightId?: uuid xor threadInsightId?: uuid }"],

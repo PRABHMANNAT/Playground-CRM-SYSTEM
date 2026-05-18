@@ -1212,6 +1212,7 @@ export class SocratesService {
             "brain_local",
             "dashboard_status",
             "team_responsibility",
+            "manual_context",
             "comparison_or_diff",
             "explain_for_role",
             "no_evidence_or_ambiguous"
@@ -1226,6 +1227,7 @@ export class SocratesService {
     return {
       dashboard_status: this.env.SOCRATES_DASHBOARD_EVIDENCE_LIMIT,
       team_responsibility: this.env.SOCRATES_DASHBOARD_EVIDENCE_LIMIT,
+      manual_context: this.env.SOCRATES_PROVENANCE_EVIDENCE_LIMIT,
       current_truth: this.env.SOCRATES_CURRENT_TRUTH_EVIDENCE_LIMIT,
       original_source: this.env.SOCRATES_PROVENANCE_EVIDENCE_LIMIT,
       change_history: this.env.SOCRATES_HISTORY_EVIDENCE_LIMIT,
@@ -1318,6 +1320,7 @@ export class SocratesService {
       brain_local: ["brain_node", "product_brain", "document_chunk"],
       dashboard_status: ["dashboard_snapshot", "product_brain", "change_proposal"],
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
+      manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message"],
       communication_lookup: ["communication_message", "change_proposal", "document_chunk"],
       comparison_or_diff: ["change_proposal", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "document_chunk", "change_proposal", "decision_record"]
@@ -1399,6 +1402,7 @@ export class SocratesService {
       brain_local: ["brain_node", "brain_edge", "document_section", "accepted_change", "message"],
       dashboard_status: ["dashboard_snapshot", "accepted_change", "product_brain"],
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
+      manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message", "message"],
       communication_lookup: ["communication_message", "message", "message_chunk", "accepted_change", "document_chunk"],
       comparison_or_diff: ["accepted_change", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "brain_node", "accepted_change", "decision_record", "document_chunk"]
@@ -1470,6 +1474,9 @@ export class SocratesService {
     if (intent === "team_responsibility") {
       return "Team responsibility evidence indicates:";
     }
+    if (intent === "manual_context") {
+      return "Manual context evidence indicates:";
+    }
     if (intent !== "current_truth") {
       return "Grounded evidence indicates:";
     }
@@ -1501,7 +1508,8 @@ export class SocratesService {
         "change_proposal",
         "decision_record",
         "dashboard_snapshot",
-        "project_responsibility"
+        "project_responsibility",
+        "project_context"
       ].includes(citationType)
     ) {
       return citationType as CitationSchema["type"];
@@ -1525,6 +1533,8 @@ export class SocratesService {
         return "dashboard_snapshot";
       case "project_responsibility":
         return "project_responsibility";
+      case "project_context":
+        return "project_context";
     }
   }
 
@@ -1576,6 +1586,15 @@ export class SocratesService {
         return {
           targetType: "project_responsibility",
           targetRef: { projectId: candidate.containerId ?? "", responsibilityId: candidate.id }
+        };
+      case "project_context":
+        return {
+          targetType: "project_context",
+          targetRef: {
+            projectId: (candidate.openTarget?.targetRef.projectId as string | undefined) ?? candidate.containerId ?? "",
+            contextId: candidate.contextId ?? candidate.id,
+            ...(candidate.contextChunkId ? { contextChunkId: candidate.contextChunkId } : {})
+          }
         };
       case "product_brain":
         return null;
@@ -1729,6 +1748,20 @@ export class SocratesService {
           (citation) => citation.type === "project_responsibility" && citation.refId === responsibility.id
         );
       }
+      case "project_context": {
+        if (isClientContext) return false;
+        const context = await this.prisma.projectContextEntry.findFirst({
+          where: { id: target.targetRef.contextId, projectId, status: "active" }
+        });
+        if (!context) return false;
+        if (target.targetRef.contextChunkId) {
+          const chunk = await this.prisma.projectContextChunk.findFirst({
+            where: { id: target.targetRef.contextChunkId, contextEntryId: context.id, projectId }
+          });
+          if (!chunk) return false;
+        }
+        return citations.some((citation) => citation.type === "project_context" && citation.refId === context.id);
+      }
       default:
         return false;
     }
@@ -1834,6 +1867,10 @@ export class SocratesService {
         return !isClientContext && Boolean(await this.prisma.projectResponsibility.findFirst({
           where: { id: citation.refId, projectId }
         }));
+      case "project_context":
+        return !isClientContext && Boolean(await this.prisma.projectContextEntry.findFirst({
+          where: { id: citation.refId, projectId, status: "active" }
+        }));
       default:
         return false;
     }
@@ -1870,6 +1907,10 @@ export class SocratesService {
         case "project_responsibility": {
           const responsibility = await this.prisma.projectResponsibility.findFirst({ where: { id: refId, projectId } });
           return responsibility?.title ?? undefined;
+        }
+        case "project_context": {
+          const context = await this.prisma.projectContextEntry.findFirst({ where: { id: refId, projectId, status: "active" } });
+          return context?.title ?? undefined;
         }
         case "document": {
           const doc = await this.prisma.document.findFirst({ where: { id: refId, projectId } });

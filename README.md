@@ -41,7 +41,8 @@ Production frontend source is intentionally not included here. The previous mock
 - MVP mode keeps role fields, migrations, Product Brain versioning, audit, and truth-gating internals; it hides advanced surfaces through feature flags instead of deleting code.
 - Part 2 adds lightweight team responsibility context through `ProjectResponsibility`; it is internal project context for dashboard/Socrates, not a full task-management system.
 - Part 3 adds generated PRD/SRS documents that persist as normal immutable source documents with `sourceLabel=generated_by_socrates`.
-- Richer context models, Mermaid persistence, coding requirements extraction, Socrates actions, and MVP smoke remain later MVP parts.
+- Part 4 adds internal manual context entries for notes, decisions, meeting notes, chat exports, manual transcripts, team/task notes, and text-only chart/screenshot captions. Manual context is source evidence for Socrates/Product Brain rebuilds and dashboard summaries; it is not accepted Product Brain truth by itself.
+- Full image/chart upload, OCR/vision, Mermaid persistence, coding requirements extraction, Socrates actions, and MVP smoke remain later MVP parts.
 - Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.

@@ -18,7 +18,7 @@ Generate body:
   "kind": "prd",
   "template": "basic_mvp",
   "prompt": "Build a rental management MVP for landlords and tenants",
-  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid"],
+  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid", "context:context-uuid"],
   "tone": "plain",
   "includeCodingHints": true,
   "title": "Rental Management MVP PRD",
@@ -26,7 +26,7 @@ Generate body:
 }
 ```
 
-Only typed context refs are supported in Part 3: `document:<uuid>` and `responsibility:<uuid>`. Untyped refs are rejected. Generated titles are trimmed, bounded, and sanitized before they are returned or persisted. Generated documents are internal by default, use `sourceLabel=generated_by_socrates`, and appear in document list/viewer immediately with processing status `queued` until parse/chunk/embed jobs finish.
+Typed context refs supported after Part 4 are `document:<uuid>`, `responsibility:<uuid>`, and `context:<uuid>`. Untyped refs are rejected. Generated titles are trimmed, bounded, and sanitized before they are returned or persisted. Generated documents are internal by default, use `sourceLabel=generated_by_socrates`, and appear in document list/viewer immediately with processing status `queued` until parse/chunk/embed jobs finish.
 
 Response:
 
@@ -46,6 +46,41 @@ Response:
 ```
 
 Generated PRD/SRS content is project source context, not accepted Product Brain truth by itself. Frontend should show the returned next step and recommend Product Brain rebuild when `rebuildBrainRecommended=true`.
+
+## Part 4 Manual Context
+
+Part 4 adds internal manual context entries for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text-only chart/screenshot captions. It is evidence, not accepted Product Brain truth, and it does not implement image upload, OCR, audio transcription, Mermaid persistence, coding extraction, or Socrates action creation.
+
+Routes:
+
+- `GET /v1/projects/:projectId/context`
+- `POST /v1/projects/:projectId/context`
+- `GET /v1/projects/:projectId/context/:contextId`
+- `PATCH /v1/projects/:projectId/context/:contextId`
+- `DELETE /v1/projects/:projectId/context/:contextId`
+- `POST /v1/projects/:projectId/context/:contextId/reindex`
+
+Create body:
+
+```json
+{
+  "type": "decision_note",
+  "title": "KYC onboarding decision",
+  "body": "Client PM said onboarding must support KYC before payment setup.",
+  "sourceDate": "2026-05-01T00:00:00.000Z",
+  "participants": ["Client PM", "Internal PM"],
+  "tags": ["kyc", "onboarding"],
+  "linkedMemberId": "optional-project-member-uuid",
+  "importance": "high",
+  "attachments": []
+}
+```
+
+Allowed `type` values are `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, and `other`. `generated_prd` and `generated_srs` are reserved; generated documents remain `Document`/`DocumentVersion`.
+
+The frontend must render `body` as text or sanitized markdown, never trusted HTML. `<script` is rejected by the backend. Attachments are metadata-only in Part 4; the backend never fetches `providerUrl`.
+
+Soft delete returns `{ ok: true, deletedId }`, hides entries from normal list/RAG/dashboard results, and removes chunks. `includeDeleted=true` is manager/manage-context only.
 
 ## Part 2 Team And Responsibilities
 
@@ -81,6 +116,23 @@ Response DTOs expose only safe fields: responsibility IDs, project/member IDs, a
 
 Project dashboard payloads include a bounded `responsibilities` block with active/blocked counts, counts by area/status, top member highlights, and `quickLinks.responsibilitiesPath`.
 
+Project dashboard payloads also include a bounded `manualContext` block:
+
+```json
+{
+  "totalCount": 3,
+  "highImportanceCount": 1,
+  "decisionNoteCount": 1,
+  "manualTranscriptCount": 1,
+  "latestContextAt": "2026-05-04T00:00:00.000Z",
+  "teamNoteCount": 1,
+  "taskNoteCount": 0,
+  "quickLinks": { "contextPath": "/projects/project-uuid/context" }
+}
+```
+
+No full manual context bodies are returned in dashboard summaries.
+
 The frontend should render this as a simple team/responsibility summary, not a task-management board.
 
 ## Socrates
@@ -101,6 +153,23 @@ Citation/open-target type:
 
 Responsibilities are team context only. They do not become Product Brain truth, proposals, or accepted requirements automatically.
 
+Socrates can use manual context as internal evidence for questions like “What did we manually record about onboarding?”, “What decisions have we added manually?”, “Who said the KYC decision?”, and “What manual transcript mentioned authentication?”.
+
+Manual context citation/open-target type:
+
+```json
+{
+  "targetType": "project_context",
+  "targetRef": {
+    "projectId": "project-uuid",
+    "contextId": "context-uuid",
+    "contextChunkId": "optional-context-chunk-uuid"
+  }
+}
+```
+
+Manual context is internal only in Part 4. It is not exposed through tokenized client-share routes and is stripped from client-safe Socrates contexts.
+
 ## Auth
 
-Normal mode keeps manager-only responsibility mutations. In MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true`, active internal `manager` and `dev` project members can create/update/delete responsibility rows. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
+Normal mode keeps manager-only responsibility and manual-context mutations. In MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true`, active internal `manager` and `dev` project members can create/update/delete responsibility and manual-context rows. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.

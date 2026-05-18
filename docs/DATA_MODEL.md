@@ -986,6 +986,18 @@ Optional but strongly recommended for the Doc Viewer.
 
 ---
 
+## MVP Part 4 Manual Context Models
+
+Part 4 adds internal manual context evidence tables:
+
+- `project_context_entries`: project/org scoped manual notes, decisions, meeting notes, chat exports, manual transcripts, team/task notes, text-only chart/screenshot captions, type/source/status/importance, participants/tags JSON, optional linked project member, body hash, creator/updater/deleter fields, and soft-delete timestamps.
+- `project_context_chunks`: dedicated RAG chunks for active context entries, including raw/contextual/lexical text, token estimate, metadata JSON, and optional pgvector embedding.
+- `project_context_attachments`: metadata-only attachment references for future Part 5 upload/OCR/vision work. Part 4 does not fetch or process provider URLs.
+
+Manual context entries are internal source evidence. They can support Socrates answers, generated PRD/SRS context refs, Product Brain source-package generation, Live Doc provenance/support, and dashboard awareness. They do not become accepted Product Brain truth automatically and are not exposed through tokenized client routes.
+
+Deleted context is represented by `status=deleted`, `deleted_at`, and `deleted_by_user_id`. Deleted context chunks are removed and deleted entries are hidden from default list, RAG, Product Brain evidence, and dashboard summary queries.
+
 ## 10. Socrates
 
 ## 10.1 socrates_sessions

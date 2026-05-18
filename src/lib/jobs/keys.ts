@@ -38,6 +38,9 @@ export const jobKeys = {
   indexCommunicationMessage(messageId: string, bodyHash: string) {
     return `index-message:${messageId}:${bodyHash}`;
   },
+  indexProjectContextEntry(contextId: string, bodyHash: string) {
+    return `context-entry:${contextId}:${bodyHash}`;
+  },
   classifyMessageInsight(messageId: string, bodyHash: string) {
     return `classify-message:${messageId}:${bodyHash}`;
   },

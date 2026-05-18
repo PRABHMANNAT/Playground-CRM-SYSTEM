@@ -737,6 +737,186 @@ async function retrieveResponsibilities(
 }
 
 // ---------------------------------------------------------------------------
+// Manual project context retrieval
+// ---------------------------------------------------------------------------
+async function retrieveProjectContext(
+  prisma: PrismaClient,
+  projectId: string,
+  queryEmbedding: number[],
+  query: string,
+  topK: number
+): Promise<RetrievalCandidate[]> {
+  const dense = queryEmbedding.length
+    ? await prisma.$queryRawUnsafe<
+        Array<{
+          id: string;
+          context_entry_id: string;
+          raw_text: string;
+          contextual_text: string;
+          lexical_text: string | null;
+          type: string;
+          title: string;
+          participants_json: unknown;
+          tags_json: unknown;
+          source_date: Date | null;
+          linked_member_id: string | null;
+          importance: string;
+          vec_dist: number | null;
+        }>
+      >(
+        `
+        SELECT
+          pcc.id,
+          pcc.context_entry_id,
+          pcc.raw_text,
+          pcc.contextual_text,
+          pcc.lexical_text,
+          pce.type,
+          pce.title,
+          pce.participants_json,
+          pce.tags_json,
+          pce.source_date,
+          pce.linked_member_id,
+          pce.importance,
+          (pcc.embedding <=> $2::vector) AS vec_dist
+        FROM project_context_chunks pcc
+        JOIN project_context_entries pce ON pce.id = pcc.context_entry_id
+        WHERE pcc.project_id = $1
+          AND pce.status = 'active'
+          AND pcc.embedding IS NOT NULL
+        ORDER BY pcc.embedding <=> $2::vector
+        LIMIT $3
+      `,
+        projectId,
+        `[${queryEmbedding.join(",")}]`,
+        topK * 2
+      )
+    : [];
+
+  const lexicalRows = await prisma.projectContextChunk.findMany({
+    where: {
+      projectId,
+      contextEntry: { status: "active" }
+    },
+    include: {
+      contextEntry: true
+    },
+    orderBy: { updatedAt: "desc" },
+    take: Math.max(topK * 4, 20)
+  });
+
+  const fromDense = dense.map((chunk) => {
+    const lex = lexicalScore(query, [chunk.lexical_text ?? "", chunk.contextual_text].join(" "));
+    const vecSim = vectorDistanceToSimilarity(chunk.vec_dist, 0.4);
+    return mapProjectContextCandidate({
+      id: chunk.id,
+      projectId,
+      contextEntryId: chunk.context_entry_id,
+      rawText: chunk.raw_text,
+      contextualText: chunk.contextual_text,
+      lexicalText: chunk.lexical_text,
+      type: chunk.type,
+      title: chunk.title,
+      participantsJson: chunk.participants_json,
+      tagsJson: chunk.tags_json,
+      sourceDate: chunk.source_date,
+      linkedMemberId: chunk.linked_member_id,
+      importance: chunk.importance,
+      lexicalScore: lex,
+      vectorScore: vecSim,
+      stage: "dense"
+    });
+  });
+
+  const fromLexical = lexicalRows.map((chunk) => {
+    const lex = lexicalScore(query, [chunk.lexicalText ?? "", chunk.contextualText].join(" "));
+    return mapProjectContextCandidate({
+      id: chunk.id,
+      projectId,
+      contextEntryId: chunk.contextEntryId,
+      rawText: chunk.rawText,
+      contextualText: chunk.contextualText,
+      lexicalText: chunk.lexicalText,
+      type: chunk.contextEntry.type,
+      title: chunk.contextEntry.title,
+      participantsJson: chunk.contextEntry.participantsJson,
+      tagsJson: chunk.contextEntry.tagsJson,
+      sourceDate: chunk.contextEntry.sourceDate,
+      linkedMemberId: chunk.contextEntry.linkedMemberId,
+      importance: chunk.contextEntry.importance,
+      lexicalScore: lex,
+      vectorScore: 0,
+      stage: "lexical"
+    });
+  });
+
+  return mergeCandidates([...fromDense, ...fromLexical])
+    .filter((candidate) => candidate.finalScore > 0.2)
+    .sort((left, right) => right.finalScore - left.finalScore)
+    .slice(0, topK);
+}
+
+function mapProjectContextCandidate(input: {
+  id: string;
+  projectId: string;
+  contextEntryId: string;
+  rawText: string;
+  contextualText: string;
+  lexicalText: string | null;
+  type: string;
+  title: string;
+  participantsJson: unknown;
+  tagsJson: unknown;
+  sourceDate: Date | null;
+  linkedMemberId: string | null;
+  importance: string;
+  lexicalScore: number;
+  vectorScore: number;
+  stage: "dense" | "lexical";
+}): RetrievalCandidate {
+  const participants = jsonStringArray(input.participantsJson);
+  const tags = jsonStringArray(input.tagsJson);
+  const importanceBoost = input.importance === "high" ? 0.2 : 0;
+  const finalScore = weightedHybridScore({
+    vectorScore: input.vectorScore,
+    lexicalScore: input.lexicalScore
+  }) + importanceBoost + 0.35;
+  const label = `${input.title} (${input.type})`;
+  return {
+    id: input.id,
+    sourceType: "project_context",
+    domain: "project_context",
+    content: input.rawText,
+    contextualContent: input.contextualText,
+    label,
+    containerId: input.contextEntryId,
+    contextId: input.contextEntryId,
+    contextChunkId: input.id,
+    contextType: input.type,
+    sourcePrecedence: "manual_context",
+    evidenceRole: "manual_context",
+    openTarget: {
+      targetType: "project_context",
+      targetRef: { projectId: input.projectId, contextId: input.contextEntryId, contextChunkId: input.id }
+    },
+    citationRef: { type: "project_context", id: input.contextEntryId, label },
+    vectorScore: input.vectorScore,
+    lexicalScore: input.lexicalScore,
+    citationAvailabilityScore: 1,
+    retrievalStage: input.stage,
+    whySelected: `manual context; type=${input.type}; lexical=${input.lexicalScore.toFixed(3)}${input.vectorScore ? ` vector=${input.vectorScore.toFixed(3)}` : ""}`,
+    finalScore,
+    isClientSafe: false,
+    isInternalOnly: true,
+    evidenceCompleteness: "complete"
+  };
+}
+
+function jsonStringArray(value: unknown) {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+// ---------------------------------------------------------------------------
 // Communication message retrieval (embedding-based when chunks exist)
 // ---------------------------------------------------------------------------
 async function retrieveMessages(
@@ -1670,6 +1850,17 @@ export async function hybridRetrieveDetailed(
     planAllows(input.plan, ["project_responsibilities"])
   ) {
     addTask(["project_responsibilities"], retrieveResponsibilities(prisma, input.projectId, input.query, input.topK));
+  }
+
+  if (
+    input.domains.includeProjectContext &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["project_context"])
+  ) {
+    addTask(
+      ["project_context"],
+      retrieveProjectContext(prisma, input.projectId, input.queryEmbedding, input.query, input.topK)
+    );
   }
 
   if (

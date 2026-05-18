@@ -124,6 +124,10 @@ const messagePayloadSchema = optionalIdempotencySchema.extend({
   messageId: uuidSchema
 });
 
+const projectContextPayloadSchema = optionalIdempotencySchema.extend({
+  contextId: uuidSchema
+});
+
 const messageClassificationPayloadSchema = messagePayloadSchema.extend({
   projectId: uuidSchema
 });
@@ -243,6 +247,10 @@ export function createJobHandlers(context: HandlerContext): Record<JobName, JobH
       await context.services.communicationsService.indexing.runIndexJob(
         parseJobPayload(JobNames.indexCommunicationMessage, messagePayloadSchema, payload)
       );
+    },
+    [JobNames.indexProjectContextEntry]: async (payload) => {
+      const { contextId } = parseJobPayload(JobNames.indexProjectContextEntry, projectContextPayloadSchema, payload);
+      await context.services.projectContextService.indexContextEntry(contextId);
     },
     [JobNames.classifyMessageInsight]: async (payload) => {
       await context.services.communicationsService.messageInsights.runClassificationJob(

@@ -17,6 +17,7 @@ export type QueryIntent =
   | "brain_local"
   | "dashboard_status"
   | "team_responsibility"
+  | "manual_context"
   | "communication_lookup"
   | "comparison_or_diff"
   | "explain_for_role";
@@ -70,6 +71,20 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bprovenance\b/i,
       /\bsource (of|for) (this|that|the)\b/i,
       /\bwhere was (this|it) originally\b/i,
+    ],
+  },
+  {
+    intent: "manual_context",
+    patterns: [
+      /\bmanual (context|note|notes|transcript|transcripts|record|recorded|decision|decisions)\b/i,
+      /\bwhat did we manually (record|add|capture)\b/i,
+      /\b(manually added|added manually)\b/i,
+      /\bwho said\b/i,
+      /\bchat export\b/i,
+      /\bmeeting note\b/i,
+      /\b(chart|screenshot) caption\b/i,
+      /\bteam notes?\b/i,
+      /\btask context\b/i,
     ],
   },
   {

@@ -300,6 +300,22 @@ describe("BrainService", () => {
           }
         ])
       },
+      projectContextChunk: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "context-chunk-1",
+            contextEntryId: "context-1",
+            contextualText: "Manual context: decision_note / KYC onboarding decision — Client PM said onboarding must support KYC before payment setup.",
+            updatedAt: now,
+            contextEntry: {
+              id: "context-1",
+              title: "KYC onboarding decision",
+              type: "decision_note",
+              bodyHash: "context-hash-1"
+            }
+          }
+        ])
+      },
       artifactVersion: {
         findFirst: vi.fn()
       },
@@ -341,12 +357,14 @@ describe("BrainService", () => {
     expect(prompt).toContain("Current billing section should feed the source package");
     expect(prompt).toContain("Partial current parsed section should feed the source package");
     expect(prompt).toContain("Generated onboarding section should feed the source package");
+    expect(prompt).toContain("KYC onboarding decision");
     expect(prompt).not.toContain("Old stale billing section");
     expect(artifactCreate.mock.calls[0][0].data.sourceRefsJson).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ documentVersionId: "ver-current", sectionId: "sec-current" }),
         expect.objectContaining({ documentVersionId: "ver-partial-current", sectionId: "sec-partial" }),
-        expect.objectContaining({ documentVersionId: "ver-generated-current", sectionId: "sec-generated" })
+        expect.objectContaining({ documentVersionId: "ver-generated-current", sectionId: "sec-generated" }),
+        expect.objectContaining({ contextId: "context-1", contextChunkId: "context-chunk-1" })
       ])
     );
   });

@@ -342,6 +342,19 @@ describe("DashboardService", () => {
     const projectResponsibilitiesService = {
       buildProjectResponsibilitySummary: vi.fn().mockResolvedValue(responsibilities)
     };
+    const manualContext = {
+      totalCount: 3,
+      highImportanceCount: 1,
+      decisionNoteCount: 1,
+      manualTranscriptCount: 1,
+      latestContextAt: "2026-05-04T00:00:00.000Z",
+      teamNoteCount: 1,
+      taskNoteCount: 0,
+      quickLinks: { contextPath: "/projects/project-1/context" }
+    };
+    const projectContextService = {
+      buildContextSummary: vi.fn().mockResolvedValue(manualContext)
+    };
 
     const service = new DashboardService(
       prisma,
@@ -352,16 +365,20 @@ describe("DashboardService", () => {
       { record: vi.fn() } as any,
       { increment: vi.fn(), observeDuration: vi.fn() } as any,
       undefined,
-      projectResponsibilitiesService as any
+      projectResponsibilitiesService as any,
+      projectContextService as any
     );
 
     const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
 
     expect(projectResponsibilitiesService.buildProjectResponsibilitySummary).toHaveBeenCalledWith("project-1");
+    expect(projectContextService.buildContextSummary).toHaveBeenCalledWith("project-1");
     expect(payload.responsibilities).toEqual(responsibilities);
+    expect(payload.manualContext).toEqual(manualContext);
     expect(payload.teamSummary.responsibilities).toEqual(responsibilities);
     expect(payload.responsibilities.memberHighlights).toHaveLength(1);
     expect(JSON.stringify(payload.responsibilities)).not.toContain("passwordHash");
+    expect(JSON.stringify(payload.manualContext)).not.toContain("Client PM said");
   });
 
   it("marks brain stale from accepted changes or decisions newer than the accepted brain", async () => {

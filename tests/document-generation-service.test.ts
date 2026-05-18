@@ -8,6 +8,7 @@ const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
 const actorUserId = "3322717f-2c10-4239-b525-6fbc9158f4fb";
 const documentId = "4c753b88-5cd1-42aa-aae1-88ee5e7800c1";
 const responsibilityId = "5a6f06ba-0580-4b56-9f98-bcbac014a9b1";
+const contextId = "22222222-2222-4222-8222-222222222222";
 
 function markdown(kind: "prd" | "srs", prompt = "Build a rental management MVP for landlords and tenants") {
   return buildFallbackGeneratedMarkdown({
@@ -54,6 +55,18 @@ function createDeps() {
         status: "open",
         assigneeName: "Sara",
         description: "Build the Live Doc shell"
+      }))
+    },
+    projectContextEntry: {
+      findFirst: vi.fn(async () => ({
+        id: contextId,
+        type: "decision_note",
+        title: "KYC onboarding decision",
+        body: "Client PM said onboarding must support KYC before payment setup.",
+        participantsJson: ["Client PM"],
+        tagsJson: ["kyc"],
+        sourceDate: new Date("2026-05-01T00:00:00.000Z"),
+        importance: "high"
       }))
     },
     jobRun: {
@@ -217,6 +230,47 @@ describe("ProjectDocumentGenerationService", () => {
     expect(prompt).toContain("Document: Existing PRD");
     expect(prompt).toContain("Responsibility: Own frontend");
     expect(prompt).toContain("Landlords need a simpler maintenance request workflow.");
+  });
+
+  it("includes same-project active manual context refs in generation prompt", async () => {
+    const { service, generationProvider, prisma } = createDeps();
+
+    await service.generateDocument(projectId, actorUserId, {
+      kind: "prd",
+      template: "basic_mvp",
+      prompt: "Build a rental management MVP for landlords and tenants",
+      contextIds: [`context:${contextId}`],
+      tone: "plain",
+      includeCodingHints: true,
+      rebuildBrain: false
+    });
+
+    expect(prisma.projectContextEntry.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: contextId, projectId, status: "active" } })
+    );
+    const prompt = generationProvider.generateObject.mock.calls[0][0].prompt;
+    expect(prompt).toContain("Manual context: KYC onboarding decision");
+    expect(prompt).toContain("Client PM said onboarding must support KYC before payment setup.");
+  });
+
+  it("rejects deleted or wrong-project manual context refs", async () => {
+    const { service, prisma, generationProvider, documentService } = createDeps();
+    prisma.projectContextEntry.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.generateDocument(projectId, actorUserId, {
+        kind: "prd",
+        template: "basic_mvp",
+        prompt: "Build a rental management MVP for landlords and tenants",
+        contextIds: [`context:${contextId}`],
+        tone: "plain",
+        includeCodingHints: true,
+        rebuildBrain: false
+      })
+    ).rejects.toMatchObject({ statusCode: 422, code: "invalid_generation_context_ref" });
+
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(documentService.uploadFile).not.toHaveBeenCalled();
   });
 
   it("rejects typed context refs that do not belong to the project", async () => {

@@ -64,6 +64,24 @@ Generated PRD/SRS documents are source context. They are not accepted Product Br
 
 Later MVP parts should add structured context entries beyond responsibilities, diagram persistence, coding requirements extraction, Socrates actions, MVP-specific smoke, and simple apply UX if required. Those features should reuse `src/lib/mvp/policy.ts` rather than adding scattered `MVP_MODE` checks.
 
+## Part 4 Manual Context
+
+Part 4 adds first-class internal manual context evidence:
+
+- `ProjectContextEntry`, `ProjectContextChunk`, and metadata-only `ProjectContextAttachment` Prisma models plus migration `0018_mvp_manual_context`.
+- CRUD/reindex routes at `/v1/projects/:projectId/context`.
+- Soft delete with deleted rows hidden from default list, RAG, and dashboard summaries.
+- Indexing job `index_project_context_entry` that stores contextual chunks for notes, decisions, meeting notes, chat exports, manual transcripts, task/team notes, and text-only captions.
+- Audit events `project_context_created`, `project_context_updated`, `project_context_deleted`, and `project_context_reindexed`.
+- Dashboard `manualContext` summary with bounded counts and no full bodies.
+- Socrates/RAG source type `project_context`, intent `manual_context`, citations, and open targets.
+- Product Brain source-package fallback can use active manual context chunks as supporting evidence without accepting them as truth automatically.
+- Generated PRD/SRS `contextIds` now also accept `context:<uuid>` for same-project active context entries.
+
+Normal mode keeps manual-context mutations manager-only through `ProjectService.ensureProjectMemberCanManageTeamContext`. MVP mode with equal access enabled lets active internal `manager` and `dev` project members mutate and reindex manual context. Reads require active project membership. JWT workspace clients, tokenized client routes, inactive members, non-members, and wrong-project refs remain blocked.
+
+Part 4 does not implement full image/chart upload, OCR/vision, audio transcription, Mermaid persistence, coding-requirements extraction, Socrates action creation, rollback/history restore, or automatic Product Brain truth mutation.
+
 ## Release Boundary
 
 Dry-run and mock tests are not live launch proof. HTTP launch proof still requires a deployed API, migrated Postgres, worker, storage, AI provider, and configured provider credentials where applicable.

@@ -1732,3 +1732,33 @@ Part 2 adds internal lightweight responsibilities:
 - Audit: create/update/delete emit responsibility audit events
 
 Render this as simple ownership/task context for MVP setup. Do not expose it as a full task board, do not imply rollback/history restore, and do not treat responsibility rows as Product Brain truth. Normal mode remains manager-only for mutations; MVP equal-access mode permits active internal `manager`/`dev` project members.
+
+## MVP Part 4 Manual Context Contract
+
+Manual context routes are internal project routes:
+
+- `GET /v1/projects/:projectId/context`
+- `POST /v1/projects/:projectId/context`
+- `GET /v1/projects/:projectId/context/:contextId`
+- `PATCH /v1/projects/:projectId/context/:contextId`
+- `DELETE /v1/projects/:projectId/context/:contextId`
+- `POST /v1/projects/:projectId/context/:contextId/reindex`
+
+Use these for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text-only chart/screenshot captions. Do not use these routes for binary image/audio upload, OCR, vision, Mermaid persistence, coding extraction, or Socrates action creation.
+
+Render `body` as text or sanitized markdown only. The backend rejects `<script`, but the frontend must still not trust context body HTML.
+
+Project dashboard responses include `manualContext` summary counts and a `quickLinks.contextPath`; they do not include full context bodies. Socrates answers may return `project_context` citations/open targets:
+
+```json
+{
+  "targetType": "project_context",
+  "targetRef": {
+    "projectId": "project-uuid",
+    "contextId": "context-uuid",
+    "contextChunkId": "optional-context-chunk-uuid"
+  }
+}
+```
+
+Manual context is internal source evidence and is not accepted Product Brain truth automatically. Deleted context is hidden from default list/RAG/dashboard responses. Tokenized client-share routes must not expose manual context.

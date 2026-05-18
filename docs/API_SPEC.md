@@ -2047,7 +2047,7 @@ Generate request:
   "kind": "prd",
   "template": "basic_mvp",
   "prompt": "Build a rental management MVP for landlords and tenants",
-  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid"],
+  "contextIds": ["document:document-uuid", "responsibility:responsibility-uuid", "context:context-uuid"],
   "tone": "plain",
   "includeCodingHints": true,
   "title": "Rental Management MVP PRD",
@@ -2059,7 +2059,7 @@ Rules:
 
 - `template` must match `kind`; mismatches return validation errors.
 - `prompt` is trimmed and bounded.
-- `contextIds` currently supports only typed `document:<uuid>` and `responsibility:<uuid>` refs in the same project.
+- `contextIds` supports typed `document:<uuid>`, `responsibility:<uuid>`, and `context:<uuid>` refs in the same project. Deleted or wrong-project manual context refs are rejected with `invalid_generation_context_ref`.
 - Unknown, untyped, or cross-project context refs return `invalid_generation_context_ref`.
 - `title` is trimmed, bounded, and sanitized before persistence, response, and audit payloads.
 - Generated content is sanitized markdown with required PRD/SRS sections; HTML/script and Mermaid are not persisted.
@@ -2084,5 +2084,46 @@ Response:
 Auth: normal mode mirrors source upload behavior and remains manager-only. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal `manager` and `dev` project members. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
 
 Persistence: generated output is stored through `DocumentService.uploadFile` as `Document.kind=prd|srs`, `visibility=internal`, `mimeType=text/markdown`, and `sourceLabel=generated_by_socrates`. The existing parse/chunk/embed worker chain makes it available to document viewer/search, Socrates retrieval, Product Brain source package generation, and Live Doc after normal rebuild/refresh. Generated documents are source evidence, not accepted current truth by themselves.
+
+## MVP Part 4 Manual Context API
+
+Part 4 adds first-class internal manual context evidence. Manual context supports Socrates/RAG, generated PRD/SRS context refs, Product Brain source-package evidence, Live Doc provenance support through the normal Product Brain/Live Doc path, and bounded dashboard summaries. It is not accepted Product Brain truth by itself.
+
+Routes:
+
+- `GET /v1/projects/:projectId/context`
+- `POST /v1/projects/:projectId/context`
+- `GET /v1/projects/:projectId/context/:contextId`
+- `PATCH /v1/projects/:projectId/context/:contextId`
+- `DELETE /v1/projects/:projectId/context/:contextId`
+- `POST /v1/projects/:projectId/context/:contextId/reindex`
+
+Create body:
+
+```json
+{
+  "type": "decision_note",
+  "title": "KYC onboarding decision",
+  "body": "Client PM said onboarding must support KYC before payment setup.",
+  "sourceDate": "2026-05-01T00:00:00.000Z",
+  "participants": ["Client PM", "Internal PM"],
+  "tags": ["kyc", "onboarding"],
+  "linkedMemberId": "project-member-uuid",
+  "importance": "high",
+  "attachments": []
+}
+```
+
+Types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, and `other`. `generated_prd` and `generated_srs` are reserved. Chart/screenshot captions are text-only; Part 4 does not upload or parse images.
+
+List query supports `type`, `importance`, `linkedMemberId`, `q`, `tag`, `page`, `pageSize`, and `includeDeleted`. Deleted rows are hidden by default. `includeDeleted=true` requires manage-context permission.
+
+Manual context DTO fields: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`. DTOs do not expose password hashes, provider credentials, audit internals, or raw embedding vectors.
+
+Reindex returns `{ ok: true, contextId, status: "queued" }` and enqueues `index_project_context_entry`. Create/update/delete/reindex emit `project_context_created`, `project_context_updated`, `project_context_deleted`, and `project_context_reindexed` audit events with body hash/body length, not full body.
+
+Project dashboard payloads include `manualContext` with total/high/decision/transcript counts, latest timestamp, team/task note counts, and `quickLinks.contextPath`. No manual context body is included in dashboard summaries.
+
+Socrates can cite `project_context` and return `project_context` open targets. Manual context is internal only and client-safe contexts/tokenized client routes do not expose it.
 
 Audit: `generated_document_created` records document/version ids, kind, template, title, prompt hash/length, context ref count, rebuild status, actor, project, and timestamp. Full prompts and raw context are not stored in audit payloads.

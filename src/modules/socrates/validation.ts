@@ -53,6 +53,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "decision_record",
   "dashboard_snapshot",
   "project_responsibility",
+  "project_context",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -63,6 +64,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "decision_record",
   "dashboard_filter",
   "project_responsibility",
+  "project_context",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -267,6 +269,13 @@ export class CitationValidationService {
         });
         return responsibility ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
+      case "project_context": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const context = await this.prisma.projectContextEntry.findFirst({
+          where: { id: citation.refId, projectId, status: "active" },
+        });
+        return context ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
     }
   }
 }
@@ -439,6 +448,30 @@ export class OpenTargetValidationService {
           }
         });
         return responsibility ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "project_context": {
+        if (!this.hasCitation(input, "project_context", target.targetRef.contextId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const context = await this.prisma.projectContextEntry.findFirst({
+          where: {
+            id: target.targetRef.contextId,
+            projectId: input.projectId,
+            status: "active"
+          }
+        });
+        if (!context) return { valid: false, reason: "missing_or_deleted" };
+        if (target.targetRef.contextChunkId) {
+          const chunk = await this.prisma.projectContextChunk.findFirst({
+            where: {
+              id: target.targetRef.contextChunkId,
+              contextEntryId: context.id,
+              projectId: input.projectId
+            }
+          });
+          return chunk ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+        }
+        return { valid: true };
       }
     }
   }

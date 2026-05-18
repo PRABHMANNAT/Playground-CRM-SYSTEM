@@ -56,6 +56,38 @@ enum ProjectResponsibilitySource {
   socrates
 }
 
+enum ProjectContextType {
+  manual_note
+  decision_note
+  team_note
+  task_note
+  chat_export
+  manual_transcript
+  meeting_note
+  chart_caption
+  screenshot_caption
+  generated_prd
+  generated_srs
+  other
+}
+
+enum ProjectContextImportance {
+  normal
+  high
+}
+
+enum ProjectContextSource {
+  manual
+  socrates
+  generated
+  imported
+}
+
+enum ProjectContextStatus {
+  active
+  deleted
+}
+
 enum DocumentKind {
   prd
   srs
@@ -297,6 +329,7 @@ enum SocratesCitationType {
   decision_record
   dashboard_snapshot
   project_responsibility
+  project_context
 }
 
 enum SocratesOpenTargetType {
@@ -309,6 +342,7 @@ enum SocratesOpenTargetType {
   decision_record
   dashboard_filter
   project_responsibility
+  project_context
 }
 
 enum DashboardSnapshotScope {
@@ -449,6 +483,9 @@ model Organization {
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
   projectResponsibilities ProjectResponsibility[]
+  projectContextEntries   ProjectContextEntry[]
+  projectContextChunks    ProjectContextChunk[]
+  projectContextAttachments ProjectContextAttachment[]
 
   @@map("organizations")
 }
@@ -491,6 +528,9 @@ model User {
   createdCostEntries         ProjectCostEntry[]        @relation("created_cost_entries")
   createdProjectResponsibilities ProjectResponsibility[] @relation("created_project_responsibilities")
   updatedProjectResponsibilities ProjectResponsibility[] @relation("updated_project_responsibilities")
+  createdProjectContextEntries ProjectContextEntry[] @relation("created_project_context_entries")
+  updatedProjectContextEntries ProjectContextEntry[] @relation("updated_project_context_entries")
+  deletedProjectContextEntries ProjectContextEntry[] @relation("deleted_project_context_entries")
 
   @@unique([orgId, email])
   @@map("users")
@@ -562,6 +602,9 @@ model Project {
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
   responsibilities      ProjectResponsibility[]
+  contextEntries        ProjectContextEntry[]
+  contextChunks         ProjectContextChunk[]
+  contextAttachments    ProjectContextAttachment[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -581,6 +624,7 @@ model ProjectMember {
   project             Project     @relation(fields: [projectId], references: [id])
   user                User        @relation(fields: [userId], references: [id])
   responsibilities     ProjectResponsibility[] @relation("member_project_responsibilities")
+  linkedContextEntries ProjectContextEntry[] @relation("linked_project_context_entries")
 
   @@unique([projectId, userId])
   @@map("project_members")
@@ -614,6 +658,95 @@ model ProjectResponsibility {
   @@index([projectId, memberId])
   @@index([projectId, createdAt])
   @@map("project_responsibilities")
+}
+
+model ProjectContextEntry {
+  id              String                   @id @default(uuid()) @db.Uuid
+  orgId           String                   @map("org_id") @db.Uuid
+  projectId       String                   @map("project_id") @db.Uuid
+  type            ProjectContextType
+  title           String
+  body            String
+  sourceDate      DateTime?                @map("source_date") @db.Timestamptz(6)
+  participantsJson Json                    @default("[]") @map("participants_json")
+  tagsJson        Json                     @default("[]") @map("tags_json")
+  linkedMemberId  String?                  @map("linked_member_id") @db.Uuid
+  importance      ProjectContextImportance @default(normal)
+  source          ProjectContextSource     @default(manual)
+  status          ProjectContextStatus     @default(active)
+  bodyHash        String                   @map("body_hash")
+  createdByUserId String                   @map("created_by_user_id") @db.Uuid
+  updatedByUserId String                   @map("updated_by_user_id") @db.Uuid
+  deletedAt       DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId String?                  @map("deleted_by_user_id") @db.Uuid
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization             @relation(fields: [orgId], references: [id])
+  project         Project                  @relation(fields: [projectId], references: [id])
+  linkedMember    ProjectMember?           @relation("linked_project_context_entries", fields: [linkedMemberId], references: [id])
+  createdBy       User                     @relation("created_project_context_entries", fields: [createdByUserId], references: [id])
+  updatedBy       User                     @relation("updated_project_context_entries", fields: [updatedByUserId], references: [id])
+  deletedBy       User?                    @relation("deleted_project_context_entries", fields: [deletedByUserId], references: [id])
+  chunks          ProjectContextChunk[]
+  attachments     ProjectContextAttachment[]
+
+  @@index([orgId])
+  @@index([projectId, type])
+  @@index([projectId, status])
+  @@index([projectId, importance])
+  @@index([projectId, sourceDate])
+  @@index([projectId, linkedMemberId])
+  @@index([projectId, createdAt])
+  @@map("project_context_entries")
+}
+
+model ProjectContextChunk {
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @map("org_id") @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  contextEntryId  String              @map("context_entry_id") @db.Uuid
+  chunkIndex      Int                 @map("chunk_index")
+  rawText         String              @map("raw_text")
+  contextualText  String              @map("contextual_text")
+  lexicalText     String?             @map("lexical_text")
+  embedding       Unsupported("vector(1536)")?
+  tokenEstimate   Int?                @map("token_estimate")
+  metadataJson    Json                @default("{}") @map("metadata_json")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [orgId], references: [id])
+  project         Project             @relation(fields: [projectId], references: [id])
+  contextEntry    ProjectContextEntry @relation(fields: [contextEntryId], references: [id])
+
+  @@unique([contextEntryId, chunkIndex])
+  @@index([projectId])
+  @@index([projectId, contextEntryId])
+  @@map("project_context_chunks")
+}
+
+model ProjectContextAttachment {
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @map("org_id") @db.Uuid
+  projectId       String              @map("project_id") @db.Uuid
+  contextEntryId  String              @map("context_entry_id") @db.Uuid
+  filename        String?
+  mimeType        String?             @map("mime_type")
+  fileSize        BigInt?             @map("file_size")
+  storageKey      String?             @map("storage_key")
+  providerUrl     String?             @map("provider_url")
+  storageStatus   String              @default("metadata_only") @map("storage_status")
+  metadataJson    Json                @default("{}") @map("metadata_json")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [orgId], references: [id])
+  project         Project             @relation(fields: [projectId], references: [id])
+  contextEntry    ProjectContextEntry @relation(fields: [contextEntryId], references: [id])
+
+  @@index([projectId])
+  @@index([contextEntryId])
+  @@map("project_context_attachments")
 }
 
 model Document {

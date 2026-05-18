@@ -33,6 +33,9 @@ function createContext() {
     socratesService: {
       precomputeSuggestions: vi.fn()
     },
+    projectContextService: {
+      indexContextEntry: vi.fn()
+    },
     dashboardService: {
       refreshSnapshotJob: vi.fn()
     },
@@ -111,6 +114,17 @@ describe("createJobHandlers", () => {
         }
       ]
     });
+  });
+
+  it("routes project context indexing to the manual context service", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+    const contextId = "55555555-5555-4555-8555-555555555555";
+
+    await handlers[JobNames.indexProjectContextEntry]?.({ contextId });
+
+    expect(context.services.projectContextService.indexContextEntry).toHaveBeenCalledWith(contextId);
+    expect(jobKeys.indexProjectContextEntry(contextId, "hash-1")).toBe(`context-entry:${contextId}:hash-1`);
   });
 
   it("rejects malformed internal DB ids while allowing provider refs and idempotency keys", async () => {

@@ -18,6 +18,7 @@ const HEAVY_JOBS = new Set<JobName>([
 
 const LIGHT_JOBS = new Set<JobName>([
   JobNames.indexCommunicationMessage,
+  JobNames.indexProjectContextEntry,
   JobNames.classifyMessageInsight,
   JobNames.classifyThreadInsight,
   JobNames.generateChangeProposalFromInsight,
@@ -70,6 +71,7 @@ function getConcurrencyGroup(jobName: JobName): JobExecutionPolicy["concurrencyG
     jobName === JobNames.syncCommunicationConnector ||
     jobName === JobNames.ingestCommunicationBatch ||
     jobName === JobNames.indexCommunicationMessage ||
+    jobName === JobNames.indexProjectContextEntry ||
     jobName === JobNames.classifyMessageInsight ||
     jobName === JobNames.classifyThreadInsight ||
     jobName === JobNames.generateChangeProposalFromInsight

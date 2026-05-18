@@ -13,6 +13,7 @@ import { rateLimitErrorResponse, rateLimitKeyGenerator } from "./security.js";
 import { registerAuthRoutes } from "../modules/auth/routes.js";
 import { registerProjectRoutes } from "../modules/projects/routes.js";
 import { registerProjectResponsibilityRoutes } from "../modules/projects/responsibilities.routes.js";
+import { registerProjectContextRoutes } from "../modules/projects/context.routes.js";
 import { registerDocumentRoutes } from "../modules/documents/routes.js";
 import { registerCommunicationRoutes } from "../modules/communications/communications.routes.js";
 import { registerBrainRoutes } from "../modules/brain/routes.js";
@@ -120,6 +121,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
   await app.register(registerProjectRoutes, { prefix: "/v1" });
   await app.register(registerProjectResponsibilityRoutes, { prefix: "/v1" });
+  await app.register(registerProjectContextRoutes, { prefix: "/v1" });
   await app.register(registerDocumentRoutes, { prefix: "/v1" });
   await app.register(registerCommunicationRoutes, { prefix: "/v1" });
   await app.register(registerBrainRoutes, { prefix: "/v1" });
