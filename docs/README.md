@@ -11,14 +11,15 @@ Use this order for launch onboarding:
 1. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - practical setup, integration, and launch checklist.
 2. [Root README](PROJECT_README.md) - repo overview, commands, and owner map.
 3. [Frontend Handoff](FRONTEND_HANDOFF.md) and [Frontend Contract](FRONTEND_CONTRACT.md) - frontend ownership boundary and screen-by-screen integration contract.
-4. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
-5. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
-6. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
-7. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
-8. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
-9. [Fireflies Integration](FIREFLIES_INTEGRATION.md) and [Fireflies API Discovery](FIREFLIES_API_DISCOVERY.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, client-safe rules, and official API verification.
-10. [Production Readiness](PRODUCTION_READINESS.md), [Operations Runbook](OPERATIONS_RUNBOOK.md), [Observability](OBSERVABILITY.md), [Data Governance](DATA_GOVERNANCE.md), [API Compatibility](API_COMPATIBILITY.md), [Worker Reliability](WORKER_RELIABILITY.md), [SLOs](SLOS.md), [Load Testing](LOAD_TESTING.md), and [Staging Release Rehearsal](STAGING_RELEASE_REHEARSAL.md) - provider-neutral P0/P1/P2 operations handoff.
-11. [Architecture Decision Records](adr/) and [Surface Threat Models](threat-models/) - production quality bar decisions and per-surface security model.
+4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), and [MVP Backend Plan](MVP_BACKEND_PLAN.md) - opt-in `mvp-v0` runtime profile and equal-access policy.
+5. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
+6. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
+7. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
+8. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
+9. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
+10. [Fireflies Integration](FIREFLIES_INTEGRATION.md) and [Fireflies API Discovery](FIREFLIES_API_DISCOVERY.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, client-safe rules, and official API verification.
+11. [Production Readiness](PRODUCTION_READINESS.md), [Operations Runbook](OPERATIONS_RUNBOOK.md), [Observability](OBSERVABILITY.md), [Data Governance](DATA_GOVERNANCE.md), [API Compatibility](API_COMPATIBILITY.md), [Worker Reliability](WORKER_RELIABILITY.md), [SLOs](SLOS.md), [Load Testing](LOAD_TESTING.md), and [Staging Release Rehearsal](STAGING_RELEASE_REHEARSAL.md) - provider-neutral P0/P1/P2 operations handoff.
+12. [Architecture Decision Records](adr/) and [Surface Threat Models](threat-models/) - production quality bar decisions and per-surface security model.
 
 ## Frontend Team Docs
 
@@ -29,6 +30,7 @@ Use this order for launch onboarding:
 - [auth.md](auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) is the permission matrix for manager, dev, and client behavior.
+- [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), and [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md) define the opt-in MVP runtime profile. `mvp-v0` keeps the same backend, schema, migrations, roles, audit, versioning, and truth-gating; it hides or relaxes selected behavior through policy flags.
 - [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md) explains how Fireflies.ai transcript evidence appears in internal communication pages and why it is excluded from client-safe views.
 - [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md) records the official Fireflies GraphQL, auth, pagination, rate-limit, and webhook contract used by the connector.
 

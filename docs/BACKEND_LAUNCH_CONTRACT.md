@@ -598,3 +598,11 @@ Backend launch readiness now requires the normal release gates plus AI ops evide
 - `npm run smoke:backend:mock -- --assert-telemetry --simulate-ai-provider-failure --simulate-rerank-failure --simulate-low-evidence` must validate a strict degraded Socrates payload shape, validated citation/open-target preservation, and AI ops latency/model/cost fields.
 - HTTP smoke is launch proof only when live API, DB, Redis/worker, storage, pgvector, and provider infrastructure are available.
 - Production must configure explicit non-placeholder Socrates model tiers, non-zero model/embedding prices, fallback enabled, evidence-only degraded mode enabled, and Redis-backed rate/concurrency/cost limits.
+
+## MVP Runtime Launch Contract
+
+`mvp-v0` launch uses the same backend launch contract plus MVP flag verification. The branch keeps the full backend and schema; `MVP_MODE=true` changes selected authorization and feature visibility only through runtime policy.
+
+MVP launch proof must still run real HTTP smoke against deployed API, migrated DB, worker, storage, and AI infrastructure. Part 1 does not add `smoke:mvp:*`; until that exists, use the normal backend smoke plus targeted route tests and document that MVP-specific HTTP proof is pending later parts.
+
+Do not claim MVP public launch readiness from dry-run/mock results alone.

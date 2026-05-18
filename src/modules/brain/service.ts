@@ -65,7 +65,7 @@ export class BrainService {
   ) {}
 
   async rebuild(projectId: string, actorUserId: string) {
-    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    await this.projectService.ensureProjectMemberCanMutate(projectId, actorUserId, "brain_rebuild");
     const signature = await this.buildSourcePackageSignature(projectId);
     await this.enqueue(
       JobNames.generateSourcePackage,

@@ -46,7 +46,7 @@ export function buildContext(input: {
     prefix: `${input.env.QUEUE_PREFIX}:ai-limits`,
     nodeEnv: input.env.NODE_ENV
   });
-  const projectService = new ProjectService(input.prisma, auditService, jobs);
+  const projectService = new ProjectService(input.prisma, auditService, jobs, input.env);
 
   const brainService = new BrainService(input.prisma, input.generationProvider, jobs, projectService, auditService);
   const documentService = new DocumentService(

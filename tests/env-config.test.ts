@@ -61,6 +61,60 @@ function expectEnvIssue(path: string) {
   throw new Error(`Expected env validation issue for ${path}`);
 }
 
+function applyBaseTestEnv(overrides: NodeJS.ProcessEnv = {}) {
+  process.env = {
+    ...originalEnv,
+    NODE_ENV: "test",
+    APP_BASE_URL: "http://localhost:3000",
+    DATABASE_URL: "postgresql://user:pass@localhost:5432/orchestra",
+    JWT_ACCESS_SECRET: "test_access_secret_32_chars_minimum",
+    JWT_REFRESH_SECRET: "test_refresh_secret_32_chars_minimum",
+    ...overrides
+  };
+}
+
+describe("MVP environment flags", () => {
+  it("defaults to full-backend behavior", () => {
+    applyBaseTestEnv();
+
+    expect(getEnv()).toMatchObject({
+      MVP_MODE: false,
+      MVP_EQUAL_PROJECT_ACCESS: false,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: true,
+      MVP_ENABLE_CLIENT_PORTAL: true,
+      MVP_ENABLE_PROJECT_FINANCE: true,
+      MVP_ENABLE_PROJECT_SUBSCRIPTIONS: true,
+      MVP_ENABLE_CALENDAR_SYNC: true,
+      MVP_SIMPLE_CHANGE_APPLY: false,
+      MVP_REQUIRE_MANAGER_APPROVAL: true,
+      MVP_SHOW_VERSION_HISTORY: true
+    });
+  });
+
+  it("parses MVP mode, equal access, and provider list flags", () => {
+    applyBaseTestEnv({
+      MVP_MODE: "true",
+      MVP_EQUAL_PROJECT_ACCESS: "true",
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import, fireflies_ai"
+    });
+
+    expect(getEnv()).toMatchObject({
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    });
+  });
+
+  it("rejects unknown MVP communication providers", () => {
+    applyBaseTestEnv({
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import,firefly_ai"
+    });
+
+    expectEnvIssue("MVP_ENABLED_COMMUNICATION_PROVIDERS");
+  });
+});
+
 describe("production environment safety", () => {
   it("rejects local storage in production", () => {
     applyBaseProductionEnv({ STORAGE_DRIVER: "local" });

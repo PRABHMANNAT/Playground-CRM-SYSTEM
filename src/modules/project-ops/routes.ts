@@ -1,5 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { AppError } from "../../app/errors.js";
+import {
+  shouldExposeCalendarSync,
+  shouldExposeFinance,
+  shouldExposeSubscriptions
+} from "../../lib/mvp/policy.js";
 import {
   calendarQuerySchema,
   calendarProviderParamsSchema,
@@ -29,6 +35,22 @@ import {
 } from "./schemas.js";
 
 export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
+  const assertFinanceEnabled = () => {
+    if (!shouldExposeFinance(app.appContext.env)) {
+      throw new AppError(403, "Project finance is disabled in MVP mode", "feature_disabled");
+    }
+  };
+  const assertSubscriptionsEnabled = () => {
+    if (!shouldExposeSubscriptions(app.appContext.env)) {
+      throw new AppError(403, "Project subscriptions are disabled in MVP mode", "feature_disabled");
+    }
+  };
+  const assertCalendarSyncEnabled = () => {
+    if (!shouldExposeCalendarSync(app.appContext.env)) {
+      throw new AppError(403, "External calendar sync is disabled in MVP mode", "feature_disabled");
+    }
+  };
+
   app.get(
     "/calendar",
     authGuard(async (request) => {
@@ -189,6 +211,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/financials",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = projectParamsSchema.parse(request.params);
       const data = await request.appContext.services.projectOpsService.getFinancialSummary(
         params.projectId,
@@ -201,6 +224,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.put(
     "/projects/:projectId/financials",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = projectParamsSchema.parse(request.params);
       const body = updateFinancialSummarySchema.parse(request.body);
       const data = await request.appContext.services.projectOpsService.updateFinancialSummary(
@@ -215,6 +239,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/subscriptions",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const data = await request.appContext.services.projectOpsService.listSubscriptions(
         params.projectId,
@@ -227,6 +252,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/subscriptions",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const body = createSubscriptionSchema.parse(request.body);
       const data = await request.appContext.services.projectOpsService.createSubscription(
@@ -243,6 +269,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/subscriptions/renewals",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const query = renewalsQuerySchema.parse(request.query);
       const data = await request.appContext.services.rollupsService.getRenewals(
@@ -257,6 +284,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/subscriptions/:subscriptionId",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = subscriptionParamsSchema.parse(request.params);
       const data = await request.appContext.services.projectOpsService.getSubscription(
         params.projectId,
@@ -270,6 +298,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/subscriptions/:subscriptionId",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = subscriptionParamsSchema.parse(request.params);
       const body = updateSubscriptionSchema.parse(request.body);
       const data = await request.appContext.services.projectOpsService.updateSubscription(
@@ -285,6 +314,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.delete(
     "/projects/:projectId/subscriptions/:subscriptionId",
     authGuard(async (request) => {
+      assertSubscriptionsEnabled();
       const params = subscriptionParamsSchema.parse(request.params);
       const data = await request.appContext.services.projectOpsService.deleteSubscription(
         params.projectId,
@@ -369,6 +399,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/calendar-connections",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = projectParamsSchema.parse(request.params);
       const data = await request.appContext.services.calendarConnectionsService.listConnections(
         params.projectId,
@@ -381,6 +412,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/calendar-connections/:connectionId",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = connectionParamsSchema.parse(request.params);
       const data = await request.appContext.services.calendarConnectionsService.getConnection(
         params.projectId,
@@ -394,6 +426,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/calendar-connections/:provider/connect",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = calendarProviderParamsSchema.parse(request.params);
       const data = await request.appContext.services.calendarConnectionsService.initiateConnect(
         params.projectId,
@@ -407,6 +440,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/calendar-connections/:connectionId/sync",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = connectionParamsSchema.parse(request.params);
       const data = await request.appContext.services.calendarConnectionsService.triggerSync(
         params.projectId,
@@ -420,6 +454,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/calendar-connections/:connectionId/revoke",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = connectionParamsSchema.parse(request.params);
       const data = await request.appContext.services.calendarConnectionsService.revokeConnection(
         params.projectId,
@@ -433,6 +468,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/calendar-connections/:connectionId/sync-runs",
     authGuard(async (request) => {
+      assertCalendarSyncEnabled();
       const params = connectionParamsSchema.parse(request.params);
       const query = syncRunsQuerySchema.parse(request.query);
       const data = await request.appContext.services.calendarConnectionsService.listSyncRuns(
@@ -449,6 +485,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/oauth/google-calendar/callback",
     async (request, reply) => {
+      assertCalendarSyncEnabled();
       const { code, state, error } = request.query as Record<string, string>;
       if (error) {
         return reply.redirect(
@@ -469,6 +506,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/oauth/outlook-calendar/callback",
     async (request, reply) => {
+      assertCalendarSyncEnabled();
       const { code, state, error } = request.query as Record<string, string>;
       if (error) {
         return reply.redirect(
@@ -491,6 +529,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/cost-entries",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = projectParamsSchema.parse(request.params);
       const query = costEntryListQuerySchema.parse(request.query);
       const data = await request.appContext.services.costEntriesService.listEntries(
@@ -505,6 +544,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/cost-entries",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = projectParamsSchema.parse(request.params);
       const body = createCostEntrySchema.parse(request.body);
       const data = await request.appContext.services.costEntriesService.createEntry(
@@ -519,6 +559,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/cost-entries/:entryId",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = costEntryParamsSchema.parse(request.params);
       const data = await request.appContext.services.costEntriesService.getEntry(
         params.projectId,
@@ -532,6 +573,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/cost-entries/:entryId",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = costEntryParamsSchema.parse(request.params);
       const body = updateCostEntrySchema.parse(request.body);
       const data = await request.appContext.services.costEntriesService.updateEntry(
@@ -547,6 +589,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.delete(
     "/projects/:projectId/cost-entries/:entryId",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = costEntryParamsSchema.parse(request.params);
       const data = await request.appContext.services.costEntriesService.deleteEntry(
         params.projectId,
@@ -562,6 +605,7 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/financials/breakdown",
     authGuard(async (request) => {
+      assertFinanceEnabled();
       const params = projectParamsSchema.parse(request.params);
       const query = financialBreakdownQuerySchema.parse(request.query);
       const data = await request.appContext.services.rollupsService.getFinancialBreakdown(

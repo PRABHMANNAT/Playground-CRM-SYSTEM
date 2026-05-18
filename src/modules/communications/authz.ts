@@ -6,7 +6,10 @@ export async function ensureCommunicationManager(
   projectId: string,
   actorUserId: string
 ) {
-  return projectService.ensureProjectManager(projectId, actorUserId);
+  if (typeof projectService.ensureProjectMemberCanMutate !== "function") {
+    return projectService.ensureProjectManager(projectId, actorUserId);
+  }
+  return projectService.ensureProjectMemberCanMutate(projectId, actorUserId, "communication_mutation");
 }
 
 export async function ensureCommunicationReadAccess(

@@ -339,8 +339,8 @@ export class DashboardService {
     const startedAt = process.hrtime.bigint();
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     this.assertProjectDashboardRole(member.projectRole);
-    if (options.forceRefresh && member.projectRole !== "manager") {
-      throw new AppError(403, "Manager access required", "manager_access_required");
+    if (options.forceRefresh) {
+      await this.ensureProjectDashboardMutation(projectId, actorUserId, "dashboard_force_refresh", member.projectRole);
     }
 
     const payload = await this.getOrBuildProjectSnapshot(projectId, options.forceRefresh ?? false);
@@ -367,7 +367,7 @@ export class DashboardService {
   }
 
   async refreshProjectDashboard(projectId: string, actorUserId: string) {
-    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    await this.ensureProjectDashboardMutation(projectId, actorUserId, "dashboard_refresh");
     const payload = await this.buildAndPersistProjectSnapshot(projectId);
 
     await this.auditService.record({
@@ -1347,6 +1347,21 @@ export class DashboardService {
     if (projectRole === "client") {
       throw new AppError(403, "Client dashboard access is not available", "client_dashboard_access_forbidden");
     }
+  }
+
+  private async ensureProjectDashboardMutation(
+    projectId: string,
+    actorUserId: string,
+    action: string,
+    knownProjectRole?: ProjectRole
+  ) {
+    if (typeof this.projectService.ensureProjectMemberCanMutate === "function") {
+      return this.projectService.ensureProjectMemberCanMutate(projectId, actorUserId, action);
+    }
+    if (knownProjectRole && knownProjectRole !== "manager") {
+      throw new AppError(403, "Manager access required", "manager_access_required");
+    }
+    return this.projectService.ensureProjectManager(projectId, actorUserId);
   }
 
   private async ensureOrgManager(orgId: string, actorUserId: string) {

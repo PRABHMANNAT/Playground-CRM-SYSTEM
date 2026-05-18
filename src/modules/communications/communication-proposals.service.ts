@@ -50,7 +50,7 @@ export class CommunicationProposalsService {
     }
   ) {
     if (actorUserId) {
-      await this.projectService.ensureProjectManager(projectId, actorUserId);
+      await this.ensureProposalMutation(projectId, actorUserId);
     }
 
     if (input.insight.projectId !== projectId) {
@@ -298,6 +298,13 @@ export class CommunicationProposalsService {
         nodeIds.some((id) => input.brainNodeIds.includes(id))
       );
     });
+  }
+
+  private async ensureProposalMutation(projectId: string, actorUserId: string) {
+    if (typeof this.projectService.ensureProjectMemberCanMutate === "function") {
+      return this.projectService.ensureProjectMemberCanMutate(projectId, actorUserId, "communication_proposal_create");
+    }
+    return this.projectService.ensureProjectManager(projectId, actorUserId);
   }
 
   private mapProposalType(insightType: string): ProposalType {

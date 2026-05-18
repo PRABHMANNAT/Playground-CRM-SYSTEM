@@ -42,6 +42,38 @@ function booleanString(defaultValue: "true" | "false") {
   return z.enum(["true", "false"]).default(defaultValue).transform((value) => value === "true");
 }
 
+const communicationProviderValues = [
+  "manual_import",
+  "slack",
+  "gmail",
+  "outlook",
+  "microsoft_teams",
+  "whatsapp_business",
+  "fireflies_ai"
+] as const;
+
+function communicationProviderList(defaultValue: string) {
+  return z
+    .string()
+    .default(defaultValue)
+    .transform((value, context) => {
+      const providers = value
+        .split(",")
+        .map((provider) => provider.trim())
+        .filter(Boolean);
+      const allowed = new Set<string>(communicationProviderValues);
+      const invalid = providers.filter((provider) => !allowed.has(provider));
+      if (invalid.length > 0) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Unknown communication provider(s): ${invalid.join(", ")}`
+        });
+        return z.NEVER;
+      }
+      return Array.from(new Set(providers)) as Array<(typeof communicationProviderValues)[number]>;
+    });
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -68,6 +100,19 @@ const envSchema = z.object({
   TRACE_EXPORTER_OTLP_ENDPOINT: optionalBlankString(z.string().url()),
   ERROR_AGGREGATION_DSN: optionalBlankString(z.string().url()),
   UPTIME_CHECK_URLS: z.string().default(""),
+  MVP_MODE: booleanString("false"),
+  MVP_EQUAL_PROJECT_ACCESS: booleanString("false"),
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai"),
+  MVP_ENABLE_ADVANCED_CONNECTORS: booleanString("true"),
+  MVP_ENABLE_CLIENT_PORTAL: booleanString("true"),
+  MVP_ENABLE_AUDIO_TRANSCRIPTION: booleanString("false"),
+  MVP_ENABLE_PROJECT_FINANCE: booleanString("true"),
+  MVP_ENABLE_PROJECT_SUBSCRIPTIONS: booleanString("true"),
+  MVP_ENABLE_CALENDAR_SYNC: booleanString("true"),
+  MVP_ENABLE_CALENDLY: booleanString("false"),
+  MVP_SIMPLE_CHANGE_APPLY: booleanString("false"),
+  MVP_REQUIRE_MANAGER_APPROVAL: booleanString("true"),
+  MVP_SHOW_VERSION_HISTORY: booleanString("true"),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().optional(),
   REDIS_URL: z.string().default("redis://localhost:6379"),

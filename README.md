@@ -11,6 +11,9 @@ Production frontend source is intentionally not included here. The previous mock
 - [Frontend and DB Launch Guide](docs/FRONTEND_DB_LAUNCH_GUIDE.md)
 - [Frontend Handoff](docs/FRONTEND_HANDOFF.md)
 - [Frontend Contract](docs/FRONTEND_CONTRACT.md)
+- [MVP Scope](docs/MVP_SCOPE.md)
+- [MVP Feature Flags](docs/MVP_FEATURE_FLAGS.md)
+- [MVP Backend Plan](docs/MVP_BACKEND_PLAN.md)
 - [Fireflies Integration](docs/FIREFLIES_INTEGRATION.md)
 - [Fireflies API Discovery](docs/FIREFLIES_API_DISCOVERY.md)
 - [API Specification](docs/API_SPEC.md)
@@ -32,6 +35,10 @@ Production frontend source is intentionally not included here. The previous mock
 ## Quick Rules
 
 - Backend code, Prisma schema, route schemas, and generated `docs/schema.md` are authoritative.
+- `mvp-v0` is the same backend codebase with an opt-in runtime profile, not a separate backend repo or stripped file copy.
+- `MVP_MODE=true` with `MVP_EQUAL_PROJECT_ACCESS=true` lets active internal `manager`/`dev` project members share selected MVP-safe actions; normal mode keeps the existing role model unchanged.
+- MVP mode keeps role fields, migrations, Product Brain versioning, audit, and truth-gating internals; it hides advanced surfaces through feature flags instead of deleting code.
+- Part 1 MVP mode does not add PRD generation, new context models, Mermaid persistence, coding requirements extraction, Socrates actions, or MVP smoke.
 - Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.

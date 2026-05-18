@@ -61,7 +61,12 @@ function createContext() {
     getProject: vi.fn(async () => ({ id: "project-1" })),
     getMembers: vi.fn(async () => ({ members: [], summary: { headcount: 0, roleSummary: {} } })),
     addMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: true })),
-    updateMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: false }))
+    updateMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: false })),
+    ensureProjectMemberCanViewProjectAudit: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
+    ensureProjectMemberCanMutate: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
+    ensureProjectMemberCanUploadContext: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
+    ensureProjectMemberCanUseSocrates: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
+    ensureProjectMemberCanManageTeamContext: vi.fn(async () => ({ projectRole: "manager", isActive: true }))
   };
 
   const documentService = {
@@ -577,6 +582,19 @@ function createContext() {
       UPLOAD_RATE_LIMIT_WINDOW_MS: 60000,
       SOCRATES_STREAM_RATE_LIMIT_MAX: 60,
       SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS: 60000,
+      MVP_MODE: false,
+      MVP_EQUAL_PROJECT_ACCESS: false,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: true,
+      MVP_ENABLE_CLIENT_PORTAL: true,
+      MVP_ENABLE_AUDIO_TRANSCRIPTION: false,
+      MVP_ENABLE_PROJECT_FINANCE: true,
+      MVP_ENABLE_PROJECT_SUBSCRIPTIONS: true,
+      MVP_ENABLE_CALENDAR_SYNC: true,
+      MVP_ENABLE_CALENDLY: false,
+      MVP_SIMPLE_CHANGE_APPLY: false,
+      MVP_REQUIRE_MANAGER_APPROVAL: true,
+      MVP_SHOW_VERSION_HISTORY: true,
       DATABASE_URL: "postgresql://test",
       DIRECT_URL: "postgresql://test",
       REDIS_URL: "redis://localhost:6379",
@@ -1951,6 +1969,109 @@ describe("route contracts", () => {
     });
 
     expect(devIgnoreResponse.statusCode).toBe(403);
+  });
+});
+
+describe("MVP route policy", () => {
+  it("allows active dev project members through selected MVP mutation routes", async () => {
+    const context = createContext();
+    context.env.MVP_MODE = true;
+    context.env.MVP_EQUAL_PROJECT_ACCESS = true;
+    context.env.MVP_ENABLE_ADVANCED_CONNECTORS = false;
+    const app = await buildApp(context);
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const devHeaders = { authorization: `Bearer ${createToken("dev")}` };
+
+    try {
+      const upload = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/documents/upload`,
+        headers: { ...devHeaders, "content-type": "application/json" },
+        payload: {
+          kind: "prd",
+          title: "MVP PRD",
+          visibility: "internal",
+          pastedText: "MVP project context"
+        }
+      });
+      expect(upload.statusCode).toBe(200);
+
+      const rebuild = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/brain/rebuild`,
+        headers: devHeaders
+      });
+      expect(rebuild.statusCode).toBe(200);
+
+      const addMember = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/members`,
+        headers: devHeaders,
+        payload: {
+          email: "dev2@example.com",
+          projectRole: "dev"
+        }
+      });
+      expect(addMember.statusCode).toBe(200);
+
+      const importResponse = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/communications/import`,
+        headers: devHeaders,
+        payload: {
+          provider: "manual_import",
+          thread: { providerThreadId: "mvp-thread", participants: [{ label: "Client" }] },
+          messages: [
+            {
+              providerMessageId: "mvp-message",
+              senderLabel: "Client",
+              sentAt: "2026-04-19T10:01:00.000Z",
+              bodyText: "Need weekly reporting",
+              messageType: "user"
+            }
+          ]
+        }
+      });
+      expect(importResponse.statusCode).toBe(200);
+
+      const dashboardRefresh = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/dashboard/refresh`,
+        headers: devHeaders
+      });
+      expect(dashboardRefresh.statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns feature_disabled for hidden MVP advanced surfaces", async () => {
+    const context = createContext();
+    context.env.MVP_MODE = true;
+    context.env.MVP_EQUAL_PROJECT_ACCESS = true;
+    context.env.MVP_ENABLE_PROJECT_FINANCE = false;
+    context.env.MVP_ENABLE_PROJECT_SUBSCRIPTIONS = false;
+    context.env.MVP_ENABLE_CALENDAR_SYNC = false;
+    context.env.MVP_SHOW_VERSION_HISTORY = false;
+    const app = await buildApp(context);
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const managerHeaders = { authorization: `Bearer ${createToken("manager")}` };
+
+    try {
+      for (const url of [
+        `/v1/projects/${projectId}/financials`,
+        `/v1/projects/${projectId}/subscriptions`,
+        `/v1/projects/${projectId}/calendar-connections`,
+        `/v1/projects/${projectId}/brain/versions`,
+        `/v1/projects/${projectId}/live-doc/sections/overview/history`
+      ]) {
+        const response = await app.inject({ method: "GET", url, headers: managerHeaders });
+        expect(response.statusCode).toBe(403);
+        expect(response.json().error.code).toBe("feature_disabled");
+      }
+    } finally {
+      await app.close();
+    }
   });
 });
 

@@ -167,6 +167,52 @@ describe("communication layer C3 providers", () => {
     });
   });
 
+  it("marks advanced providers disabled in MVP mode while keeping manual import and Fireflies available", () => {
+    const env = createEnv({
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: false
+    });
+
+    expect(getProviderReadiness(env, "manual_import")).toMatchObject({
+      state: "enabled",
+      canManualImport: true
+    });
+    expect(getProviderReadiness(env, "fireflies_ai")).toMatchObject({
+      state: "readiness_gated",
+      canManualImport: true
+    });
+    expect(getProviderReadiness(env, "slack")).toMatchObject({
+      state: "disabled",
+      canConnect: false,
+      reasons: ["disabled_in_mvp_mode"]
+    });
+  });
+
+  it("rejects disabled provider connect attempts in MVP mode", async () => {
+    const env = createEnv({
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: false
+    });
+    const service = new ConnectorsService(
+      {} as any,
+      env,
+      { ensureProjectMemberCanMutate: vi.fn(async () => ({ projectRole: "dev", isActive: true })) } as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      {} as any,
+      new Map([["slack", new SlackProvider(env)]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(service.connect("project-1", "slack", "dev-1")).rejects.toMatchObject({
+      code: "communication_provider_disabled_in_mvp"
+    });
+  });
+
   it("blocks production inline queue mode and exposes retry policy metadata", () => {
     expect(() => assertProductionQueueMode(createEnv({ NODE_ENV: "production", QUEUE_MODE: "inline" }))).toThrow(
       /QUEUE_MODE=bullmq/

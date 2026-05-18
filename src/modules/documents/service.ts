@@ -204,7 +204,7 @@ export class DocumentService {
   ) {}
 
   async uploadFile(input: UploadInput) {
-    await this.projectService.ensureProjectManager(input.projectId, input.actorUserId);
+    await this.projectService.ensureProjectMemberCanUploadContext(input.projectId, input.actorUserId);
 
     const checksumSha256 = createHash("sha256").update(input.buffer).digest("hex");
     const project = await this.prisma.project.findUniqueOrThrow({
@@ -1072,7 +1072,7 @@ export class DocumentService {
   }
 
   async reprocess(projectId: string, documentId: string, actorUserId: string) {
-    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    await this.projectService.ensureProjectMemberCanUploadContext(projectId, actorUserId);
     const document = await this.prisma.document.findFirstOrThrow({
       where: {
         id: documentId,

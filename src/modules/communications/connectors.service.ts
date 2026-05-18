@@ -14,6 +14,7 @@ import type { SyncService } from "./sync.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { getProviderReadiness } from "./provider-readiness.js";
 import { sanitizeCommunicationErrorMessage } from "./redaction.js";
+import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
 
 const ALL_PROVIDERS: CommunicationProvider[] = [
   "manual_import",
@@ -148,6 +149,7 @@ export class ConnectorsService {
 
   async connect(projectId: string, provider: string, actorUserId: string) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    this.assertProviderEnabledForMvp(provider as CommunicationProvider);
     const adapter = this.adapters.get(provider);
     if (!adapter) {
       throw new AppError(404, "Communication provider is not supported", "communication_provider_not_supported");
@@ -229,6 +231,7 @@ export class ConnectorsService {
   }
 
   async handleOAuthCallback(provider: CommunicationProvider, query: { code?: string; state?: string; error?: string }) {
+    this.assertProviderEnabledForMvp(provider);
     if (query.error) {
       throw new AppError(400, `OAuth authorization failed: ${query.error}`, "oauth_callback_failed");
     }
@@ -340,6 +343,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderEnabledForMvp(connector.provider);
 
     const updated = await this.prisma.communicationConnector.update({
       where: { id: connector.id },
@@ -366,6 +370,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderEnabledForMvp(connector.provider);
     const adapter = this.adapters.get(connector.provider);
     const credential = await this.credentialVault.getCredential(connector.provider, connector.id, connector.credentialsRef);
     await adapter?.revoke?.({ connector, credential });
@@ -597,6 +602,14 @@ export class ConnectorsService {
       return this.env.MICROSOFT_REDIRECT_URI ?? `${this.env.APP_BASE_URL}/v1/oauth/microsoft/callback`;
     }
     throw new AppError(400, "Unsupported OAuth provider", "oauth_provider_not_supported");
+  }
+
+  private assertProviderEnabledForMvp(provider: CommunicationProvider) {
+    if (!isProviderEnabledForMvp(this.env, provider)) {
+      throw new AppError(403, "Communication provider is disabled in MVP mode", "communication_provider_disabled_in_mvp", {
+        provider
+      });
+    }
   }
 
   private async upsertConnectedConnector(input: {

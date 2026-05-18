@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   generalDashboardQuerySchema,
   projectDashboardQuerySchema,
@@ -26,7 +27,7 @@ export const registerDashboardRoutes: FastifyPluginAsync = async (app) => {
     authGuard(async (request) => {
       const params = projectParamsSchema.parse(request.params);
       const query = projectDashboardQuerySchema.parse(request.query);
-      if (query.forceRefresh) {
+      if (query.forceRefresh && !isMvpEqualProjectAccessEnabled(request.appContext.env)) {
         requireManager(request);
       }
       const result = await request.appContext.services.dashboardService.getProjectDashboard(
@@ -53,7 +54,9 @@ export const registerDashboardRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/dashboard/refresh",
     authGuard(async (request) => {
-      requireManager(request);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
       const params = projectParamsSchema.parse(request.params);
       const result = await request.appContext.services.dashboardService.refreshProjectDashboard(
         params.projectId,

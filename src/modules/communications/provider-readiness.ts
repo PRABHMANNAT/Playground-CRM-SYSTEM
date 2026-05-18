@@ -1,5 +1,6 @@
 import type { CommunicationConnectorStatus, CommunicationProvider } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
+import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
 
 export type ProviderReadinessState = "enabled" | "disabled" | "readiness_gated" | "error" | "revoked";
 
@@ -57,6 +58,19 @@ function baseReadiness(
     configJson?: unknown;
   }
 ): ProviderReadiness {
+  if (!isProviderEnabledForMvp(env, provider)) {
+    return {
+      state: "disabled",
+      canConnect: false,
+      canSync: false,
+      canManualImport: false,
+      canWebhook: false,
+      reasons: ["disabled_in_mvp_mode"],
+      missingConfig: [],
+      deferredFeatures: ["provider_disabled_by_mvp_profile"]
+    };
+  }
+
   if (provider === "manual_import") {
     return {
       state: "enabled",

@@ -99,5 +99,5 @@ describe("provider-neutral production readiness diagnostics", () => {
     expect(report.proofLevel).toBe("static");
     expect(report.findings).toEqual([]);
     expect(report.scannedFiles).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });

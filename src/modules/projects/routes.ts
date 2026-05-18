@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(2),
@@ -102,8 +103,14 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/audit-events",
     authGuard(async (request) => {
-      requireManager(request);
       const params = projectParamsSchema.parse(request.params);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
+      await request.appContext.services.projectService.ensureProjectMemberCanViewProjectAudit(
+        params.projectId,
+        request.authUser!.userId
+      );
       const query = auditEventsQuerySchema.parse(request.query);
       const result = await request.appContext.services.auditService.listProjectEvents({
         orgId: request.authUser!.orgId,
@@ -124,7 +131,9 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/members",
     authGuard(async (request) => {
-      requireManager(request);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
       const params = projectParamsSchema.parse(request.params);
       const body = addProjectMemberSchema.parse(request.body);
       const result = await request.appContext.services.projectService.addMember(
@@ -139,7 +148,9 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/members/:memberId",
     authGuard(async (request) => {
-      requireManager(request);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
       const params = memberParamsSchema.parse(request.params);
       const body = updateProjectMemberSchema.parse(request.body);
       const result = await request.appContext.services.projectService.updateMember(

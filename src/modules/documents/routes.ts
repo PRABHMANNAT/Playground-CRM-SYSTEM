@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { rateLimitRouteOptions } from "../../app/security.js";
+import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   anchorParamsSchema,
   anchorQuerySchema,
@@ -17,7 +18,9 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
     "/projects/:projectId/documents/upload",
     rateLimitRouteOptions(app.appContext.env, "upload"),
     authGuard(async (request) => {
-      requireManager(request);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
       const projectId = documentParamsSchema.shape.projectId.parse((request.params as { projectId: string }).projectId);
       const contentType = request.headers["content-type"] ?? "";
 
@@ -159,7 +162,9 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/documents/:documentId/reprocess",
     authGuard(async (request) => {
-      requireManager(request);
+      if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+        requireManager(request);
+      }
       const params = documentParamsSchema.parse(request.params);
       const result = await request.appContext.services.documentService.reprocess(
         params.projectId,

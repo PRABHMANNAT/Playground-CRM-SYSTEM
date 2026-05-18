@@ -115,6 +115,45 @@ describe("ProjectService membership management", () => {
     expect(prisma.projectMember.upsert).not.toHaveBeenCalled();
   });
 
+  it("allows active dev project members to manage team context in MVP equal-access mode", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst
+      .mockResolvedValueOnce({ id: "dev-member", projectRole: "dev", isActive: true })
+      .mockResolvedValueOnce(null);
+    prisma.project.findUnique.mockResolvedValue({ id: "project-1", orgId: "org-1" });
+    prisma.user.findFirst.mockResolvedValue({ id: "new-dev", email: "new@example.com", orgId: "org-1" });
+    prisma.projectMember.upsert.mockResolvedValue({
+      id: "member-2",
+      projectId: "project-1",
+      userId: "new-dev",
+      projectRole: "dev",
+      isActive: true,
+      joinedAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      user: {
+        id: "new-dev",
+        email: "new@example.com",
+        displayName: "New Dev",
+        jobTitle: null,
+        isActive: true
+      }
+    });
+    prisma.jobRun.upsert.mockResolvedValue({});
+
+    const service = new ProjectService(prisma, auditService, jobs, {
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    } as any);
+
+    await expect(
+      service.addMember("project-1", "dev-1", {
+        email: "new@example.com",
+        projectRole: "dev"
+      })
+    ).resolves.toMatchObject({ id: "member-2", projectRole: "dev" });
+  });
+
   it("blocks adding a user from another organization", async () => {
     const { prisma, auditService, jobs } = createDeps();
     prisma.projectMember.findFirst.mockResolvedValue({ id: "manager-member", projectRole: "manager" });

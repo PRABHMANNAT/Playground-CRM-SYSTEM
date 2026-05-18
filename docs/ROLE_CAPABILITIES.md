@@ -428,3 +428,11 @@ These should land in `audit_events`.
 If a role can change the accepted truth, it must be explicit in this document.
 
 If it is not explicitly allowed here, it should be denied by default.
+
+## MVP Runtime Role Profile
+
+Normal mode keeps this manager/dev/client matrix unchanged.
+
+When `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`, the backend may allow active internal project members with role `manager` or `dev` to perform selected MVP-safe actions equally. This is a runtime policy layer only: role fields stay in the database, audit still records actor/time/action, Product Brain truth-gating remains intact, and accepted truth still moves through the existing safe backend pathways.
+
+MVP equal access does not apply to tokenized client-share routes, JWT users with `workspaceRoleDefault=client`, project-role `client`, inactive members, non-members, wrong-org users, or wrong-project users.

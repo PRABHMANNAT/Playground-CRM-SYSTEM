@@ -45,6 +45,7 @@ const SECRET_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
       /(^|\s)(\$env:)?(FIREFLIES_API_KEY|FIREFLIES_WEBHOOK_SECRET|CONNECTOR_CREDENTIAL_ENCRYPTION_KEY|CLIENT_SHARE_TOKEN_SECRET|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET)\s*=(?!=)\s*[^\s#]+/
   }
 ];
+const SCAN_CONCURRENCY = 32;
 
 function isExcluded(file: string) {
   return (
@@ -118,21 +119,13 @@ export async function runLocalSecurityScan(): Promise<SecurityScanReport> {
     report.findings.push(`Forbidden tracked secret/runtime file: ${forbidden}`);
   }
 
-  for (const file of files) {
-    const content = await readFile(path.resolve(repoRoot, file), "utf8");
-    const lines = content.split(/\r?\n/);
-    for (const [index, line] of lines.entries()) {
-      for (const { name, pattern } of SECRET_PATTERNS) {
-        if (!pattern.test(line)) continue;
-        const match: SecretMatch = {
-          file,
-          line: index + 1,
-          pattern: name,
-          allowed: isAllowedMatch(file, line),
-          text: line.trim().slice(0, 240)
-        };
+  for (let index = 0; index < files.length; index += SCAN_CONCURRENCY) {
+    const batch = files.slice(index, index + SCAN_CONCURRENCY);
+    const batchMatches = await Promise.all(batch.map((file) => scanFile(file)));
+    for (const matches of batchMatches) {
+      for (const match of matches) {
         if (match.allowed) report.allowedMatches.push(match);
-        else report.findings.push(`${file}:${index + 1} matched ${name}`);
+        else report.findings.push(`${match.file}:${match.line} matched ${match.pattern}`);
       }
     }
   }
@@ -141,6 +134,25 @@ export async function runLocalSecurityScan(): Promise<SecurityScanReport> {
   report.status = report.findings.length > 0 ? "failed" : "passed";
   await writeReport(report);
   return report;
+}
+
+async function scanFile(file: string): Promise<SecretMatch[]> {
+  const content = await readFile(path.resolve(repoRoot, file), "utf8");
+  const matches: SecretMatch[] = [];
+  const lines = content.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
+    for (const { name, pattern } of SECRET_PATTERNS) {
+      if (!pattern.test(line)) continue;
+      matches.push({
+        file,
+        line: index + 1,
+        pattern: name,
+        allowed: isAllowedMatch(file, line),
+        text: line.trim().slice(0, 240)
+      });
+    }
+  }
+  return matches;
 }
 
 async function main() {

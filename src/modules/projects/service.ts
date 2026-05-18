@@ -1,8 +1,15 @@
 import type { PrismaClient } from "@prisma/client";
 import type { ProjectRole } from "@prisma/client";
+import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
+import {
+  canProjectMemberManageTeamContext,
+  canProjectMemberMutate,
+  canProjectMemberUploadContext,
+  canProjectMemberUseSocrates
+} from "../../lib/mvp/policy.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
 
@@ -18,7 +25,8 @@ export class ProjectService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly auditService: AuditService,
-    private readonly jobs: JobDispatcher
+    private readonly jobs: JobDispatcher,
+    private readonly env?: AppEnv
   ) {}
 
   async createProject(input: {
@@ -129,7 +137,7 @@ export class ProjectService {
       weeklyCapacityHours?: number | null;
     }
   ) {
-    await this.ensureProjectManager(projectId, actorUserId);
+    await this.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       select: { id: true, orgId: true }
@@ -226,7 +234,7 @@ export class ProjectService {
       isActive?: boolean;
     }
   ) {
-    await this.ensureProjectManager(projectId, actorUserId);
+    await this.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
 
     const existing = await this.prisma.projectMember.findFirst({
       where: {
@@ -336,6 +344,42 @@ export class ProjectService {
     }
 
     return member;
+  }
+
+  async ensureProjectMemberCanMutate(projectId: string, userId: string, _action = "mutate_project") {
+    const member = await this.ensureProjectAccess(projectId, userId);
+    if (!canProjectMemberMutate(this.env, member)) {
+      throw new AppError(403, "Manager access required", "manager_access_required");
+    }
+    return member;
+  }
+
+  async ensureProjectMemberCanUploadContext(projectId: string, userId: string) {
+    const member = await this.ensureProjectAccess(projectId, userId);
+    if (!canProjectMemberUploadContext(this.env, member)) {
+      throw new AppError(403, "Manager access required", "manager_access_required");
+    }
+    return member;
+  }
+
+  async ensureProjectMemberCanUseSocrates(projectId: string, userId: string) {
+    const member = await this.ensureProjectAccess(projectId, userId);
+    if (!canProjectMemberUseSocrates(this.env, member)) {
+      throw new AppError(403, "Project access denied", "project_access_denied");
+    }
+    return member;
+  }
+
+  async ensureProjectMemberCanManageTeamContext(projectId: string, userId: string) {
+    const member = await this.ensureProjectAccess(projectId, userId);
+    if (!canProjectMemberManageTeamContext(this.env, member)) {
+      throw new AppError(403, "Manager access required", "manager_access_required");
+    }
+    return member;
+  }
+
+  async ensureProjectMemberCanViewProjectAudit(projectId: string, userId: string) {
+    return this.ensureProjectMemberCanManageTeamContext(projectId, userId);
   }
 
   private async generateUniqueProjectSlug(orgId: string, name: string) {

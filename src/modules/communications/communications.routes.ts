@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { AppError } from "../../app/errors.js";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { withRateLimit } from "../../app/security.js";
+import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   connectorListQuerySchema,
   connectorParamsSchema,
@@ -24,6 +25,11 @@ import {
 
 export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   const webhookRateLimit = (options = {}) => withRateLimit(options, app.appContext.env, "webhook");
+  const requireCommunicationMutationAccess = (request: Parameters<typeof requireManager>[0]) => {
+    if (!isMvpEqualProjectAccessEnabled(request.appContext.env)) {
+      requireManager(request);
+    }
+  };
 
   app.get("/oauth/slack/callback", async (request) => {
     const query = oauthCallbackQuerySchema.parse(request.query);
@@ -170,7 +176,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/connectors/:connectorId",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = connectorParamsSchema.parse(request.params);
       const body = connectorPatchBodySchema.parse(request.body);
       const data = await request.appContext.services.communicationsService.connectors.update(
@@ -186,7 +192,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:provider/connect",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = providerConnectParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.connectors.connect(
         params.projectId,
@@ -200,7 +206,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:connectorId/sync",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = connectorParamsSchema.parse(request.params);
       const body = connectorSyncBodySchema.parse(request.body ?? {});
       const data = await request.appContext.services.communicationsService.sync.queueSync(
@@ -216,7 +222,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/connectors/:connectorId/revoke",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = connectorParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.connectors.revoke(
         params.projectId,
@@ -245,7 +251,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/job-runs",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = projectParamsSchema.parse(request.params);
       const query = jobRunQuerySchema.parse(request.query);
       const data = await request.appContext.services.communicationsService.connectors.listProjectJobRuns(
@@ -260,7 +266,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/communications/import",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = projectParamsSchema.parse(request.params);
       const body = communicationImportBodySchema.parse(request.body);
       const adapter = request.appContext.services.communicationsService.getAdapter(body.provider);
@@ -308,7 +314,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/message-insights/:insightId/ignore",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = messageInsightParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.ignore(
         params.projectId,
@@ -322,7 +328,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/message-insights/:insightId/create-proposal",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = messageInsightParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.createProposal(
         params.projectId,
@@ -336,7 +342,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/messages/:messageId/classify",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = messageParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.messageInsights.classifyMessage(
         params.projectId,
@@ -350,7 +356,7 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/threads/:threadId/classify",
     authGuard(async (request) => {
-      requireManager(request);
+      requireCommunicationMutationAccess(request);
       const params = threadParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.threadInsights.classifyThread(
         params.projectId,

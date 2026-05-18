@@ -13,6 +13,7 @@ import type { CommunicationProviderAdapter } from "./providers/provider.interfac
 import { MessageIngestionService } from "./message-ingestion.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { errorMessageForPersistence } from "./redaction.js";
+import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
 
 export class SyncService {
   constructor(
@@ -41,6 +42,7 @@ export class SyncService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: input.connectorId, projectId: input.projectId }
     });
+    this.assertProviderEnabledForMvp(connector.provider);
     if (connector.status === "revoked") {
       throw new AppError(409, "Revoked connector cannot sync", "communication_connector_revoked");
     }
@@ -143,6 +145,7 @@ export class SyncService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: input.connectorId, projectId: input.projectId }
     });
+    this.assertProviderEnabledForMvp(connector.provider);
     if (connector.status === "revoked") {
       throw new AppError(409, "Revoked connector cannot sync", "communication_connector_revoked");
     }
@@ -468,5 +471,13 @@ export class SyncService {
     }
     const retryAfterMs = (error.details as { retryAfterMs?: unknown }).retryAfterMs;
     return typeof retryAfterMs === "number" && Number.isFinite(retryAfterMs) ? retryAfterMs : 1000;
+  }
+
+  private assertProviderEnabledForMvp(provider: string) {
+    if (!isProviderEnabledForMvp(this.env, provider as never)) {
+      throw new AppError(403, "Communication provider is disabled in MVP mode", "communication_provider_disabled_in_mvp", {
+        provider
+      });
+    }
   }
 }

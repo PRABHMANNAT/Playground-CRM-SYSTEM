@@ -140,3 +140,9 @@ Public-launch auth, share-link, and credential policy must also be explicit: `SI
 - Fireflies owner: use [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md), [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md), [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md). Manual transcript import is the fallback when live Fireflies credentials are not configured.
 
 If two docs disagree, treat code, Prisma schema, route schemas, and generated `schema.md` as authoritative. Then update the stale doc in the same change.
+
+## MVP Runtime Profile
+
+The `mvp-v0` branch is the same backend codebase with runtime flags, not a separate backend repo. Use [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), and [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md) for MVP launch handoff.
+
+When `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`, active internal project members with project role `manager` or `dev` can perform selected MVP-safe actions equally. Client workspace users, project-role clients, client-share tokens, inactive members, non-members, and wrong-project users remain blocked. The DB team still uses the same Prisma schema and migrations; role fields, audit, Product Brain versions, and truth-gating internals remain intact.

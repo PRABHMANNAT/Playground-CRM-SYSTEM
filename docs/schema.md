@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-17
+Generated: 2026-05-18
 
-Git commit: 8b87ce6
+Git commit: 8b72ae6
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4040,7 +4040,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 
 | Migration | SQL file | Bytes |
 | --- | --- | --- |
-| 0001_init | prisma/migrations/0001_init/migration.sql | 25594 |
+| 0001_init | prisma/migrations/0001_init/migration.sql | 25071 |
 | 0002_socrates_and_dashboard | prisma/migrations/0002_socrates_and_dashboard/migration.sql | 4618 |
 | 0003_socrates_perf_indexes | prisma/migrations/0003_socrates_perf_indexes/migration.sql | 500 |
 | 0004_socrates_hardening | prisma/migrations/0004_socrates_hardening/migration.sql | 865 |
@@ -4101,26 +4101,26 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/communications/communications.routes.ts | GET | /oauth/microsoft/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /oauth/slack/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communication-review | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/communications/import | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/communications/import | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/communications/timeline | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | PATCH | /projects/:projectId/connectors/:connectorId | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/revoke | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/sync | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId/sync-runs | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:provider/connect | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId | public or route-local validation |
+| src/modules/communications/communications.routes.ts | PATCH | /projects/:projectId/connectors/:connectorId | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/revoke | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:connectorId/sync | public or route-local validation |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/:connectorId/sync-runs | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/connectors/:provider/connect | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/connectors/readiness | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/job-runs | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/job-runs | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights | public or route-local validation |
-| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights/:insightId | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/create-proposal | public or route-local validationrequireManager |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/ignore | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | GET | /projects/:projectId/message-insights/:insightId | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/create-proposal | public or route-local validation |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/message-insights/:insightId/ignore | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/messages/:messageId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/messages/:messageId/classify | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/messages/:messageId/classify | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads | public or route-local validation |
 | src/modules/communications/communications.routes.ts | GET | /projects/:projectId/threads/:threadId | public or route-local validation |
-| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | public or route-local validationrequireManager |
+| src/modules/communications/communications.routes.ts | POST | /projects/:projectId/threads/:threadId/classify | public or route-local validation |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/fireflies | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/outlook | provider webhook verification |
 | src/modules/communications/communications.routes.ts | POST | /webhooks/slack | provider webhook verification |
@@ -4187,7 +4187,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | public or route-local validation |
 | src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
-| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validation |
 | src/modules/projects/routes.ts | GET | /projects/:projectId/audit-events | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validationrequireManager |
@@ -4858,6 +4858,19 @@ Source: `src/config/env.ts`.
 | TRACE_EXPORTER_OTLP_ENDPOINT | optionalBlankString(z.string().url()) | - | yes | no |
 | ERROR_AGGREGATION_DSN | optionalBlankString(z.string().url()) | - | yes | no |
 | UPTIME_CHECK_URLS | z.string().default("") | "" | no | no |
+| MVP_MODE | booleanString("false") | - | yes | no |
+| MVP_EQUAL_PROJECT_ACCESS | booleanString("false") | - | yes | no |
+| MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai") | - | yes | no |
+| MVP_ENABLE_ADVANCED_CONNECTORS | booleanString("true") | - | yes | no |
+| MVP_ENABLE_CLIENT_PORTAL | booleanString("true") | - | yes | no |
+| MVP_ENABLE_AUDIO_TRANSCRIPTION | booleanString("false") | - | yes | no |
+| MVP_ENABLE_PROJECT_FINANCE | booleanString("true") | - | yes | no |
+| MVP_ENABLE_PROJECT_SUBSCRIPTIONS | booleanString("true") | - | yes | no |
+| MVP_ENABLE_CALENDAR_SYNC | booleanString("true") | - | yes | no |
+| MVP_ENABLE_CALENDLY | booleanString("false") | - | yes | no |
+| MVP_SIMPLE_CHANGE_APPLY | booleanString("false") | - | yes | no |
+| MVP_REQUIRE_MANAGER_APPROVAL | booleanString("true") | - | yes | no |
+| MVP_SHOW_VERSION_HISTORY | booleanString("true") | - | yes | no |
 | DATABASE_URL | z.string().min(1) | - | yes | yes |
 | DIRECT_URL | z.string().optional() | - | no | yes |
 | REDIS_URL | z.string().default("redis://localhost:6379") | "redis://localhost:6379" | no | yes |

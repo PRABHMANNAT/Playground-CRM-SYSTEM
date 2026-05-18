@@ -1,5 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireWorkspaceRole } from "../../app/auth.js";
+import { AppError } from "../../app/errors.js";
+import { shouldShowVersionHistory } from "../../lib/mvp/policy.js";
 import {
   createCommentBodySchema,
   generateDiagramBodySchema,
@@ -75,6 +77,9 @@ export const registerLiveDocRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/live-doc/sections/:sectionKey/history",
     authGuard(async (request) => {
+      if (!shouldShowVersionHistory(request.appContext.env)) {
+        throw new AppError(403, "Version history is disabled in MVP mode", "feature_disabled");
+      }
       requireWorkspaceRole(request, ["manager", "dev"]);
       const params = sectionParamsSchema.parse(request.params);
       const result = await request.appContext.services.liveDocService.getSectionHistory(

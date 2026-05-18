@@ -1705,3 +1705,11 @@ The backend now has configurable Socrates budgets (`SOCRATES_MAX_CONTEXT_TOKENS`
 # Part 5 AI Ops Contract
 
 No frontend wire-shape change is required for Part 5. Socrates SSE event names and final answer schema remain stable. When generation is unavailable after retrieval, the backend can still emit a low-confidence degraded `done` payload using the same schema with backend-validated citations/open targets. The backend enforces citation/open-target caps and drops invalid targets before returning them; the frontend should render only returned citations/open targets and should not attempt to reconstruct hidden internal telemetry.
+
+## MVP Runtime Frontend Contract
+
+The MVP frontend should consume [MVP_SCOPE.md](MVP_SCOPE.md) and [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md) before rendering navigation. `mvp-v0` is not a stripped backend: the frontend hides advanced UX while the backend keeps the full schema, route code, role data, audit, versioning, and truth-gating.
+
+When `MVP_MODE=true`, do not show role hierarchy or approval complexity as primary UX. When `MVP_EQUAL_PROJECT_ACCESS=true`, active internal project members can share selected MVP-safe actions. Continue using internal JWT routes only for authenticated internal users, and tokenized `/v1/client/:token/*` routes only for client portal experiences.
+
+Manual import and Fireflies.ai are MVP communication sources. Do not render disabled direct Slack/Gmail/Outlook/Teams/WhatsApp connectors unless the provider is explicitly enabled by backend readiness.

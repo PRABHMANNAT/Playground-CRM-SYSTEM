@@ -1970,3 +1970,11 @@ If an endpoint returns derived understanding without enough provenance for the f
 # Part 5 AI Ops Notes
 
 Public Socrates route paths, SSE event names, citation shapes, and open-target shapes remain stable. A degraded Socrates answer still uses the normal `done` payload schema and may be returned after successful retrieval when generation is unavailable. AI ops telemetry is internal/redacted and appears in eval/debug/smoke reports, not as a required frontend payload field. Limit errors use stable codes such as `socrates_rate_limited`, `socrates_project_rate_limited`, `socrates_stream_limit_exceeded`, `socrates_cost_budget_exceeded`, `socrates_generation_timeout`, and `socrates_evidence_budget_exceeded`.
+
+## MVP Runtime API Profile
+
+`mvp-v0` uses the same API surface with opt-in runtime flags. `MVP_MODE=true` does not create a second backend, remove routes, or fork the schema. It changes selected route authorization and feature visibility through `src/lib/mvp/policy.ts`.
+
+In MVP mode with equal access enabled, active internal `manager` and `dev` project members can use selected MVP-safe mutation routes that remain manager-only in normal mode. Client-token routes stay separate. Disabled provider operations return `communication_provider_disabled_in_mvp`; disabled advanced feature routes return `feature_disabled`.
+
+Part 1 does not add new PRD generation, context-entry, diagram-persistence, coding-requirements, Socrates-action, or MVP-smoke endpoints.
