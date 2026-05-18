@@ -73,6 +73,8 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     FIREFLIES_ALLOW_RECORDING_URLS: false,
     FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS: false,
     CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
+    CONNECTOR_MANAGED_SECRET_PROVIDER: "external_reference",
+    CONNECTOR_MANAGED_SECRET_PREFIX: "orchestra/",
     CONNECTOR_OAUTH_STATE_SECRET: "test-connector-oauth-state-secret",
     CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "test-connector-credential-encryption-key",
     CONNECTOR_SYNC_BATCH_SIZE: 100,
@@ -246,6 +248,42 @@ describe("communication layer C3 providers", () => {
       process.chdir(originalCwd);
       await rm(tempRoot, { recursive: true, force: true });
     }
+  });
+
+  it("requires external managed secret references in managed credential-vault mode", async () => {
+    const vault = new CredentialVault(
+      createEnv({
+        CONNECTOR_CREDENTIAL_VAULT_MODE: "managed_reference",
+        CONNECTOR_MANAGED_SECRET_PREFIX: "orchestra/prod/"
+      })
+    );
+
+    await expect(
+      vault.putCredential({
+        provider: "slack",
+        connectorId: "connector-managed",
+        credential: { accessToken: "xoxb-secret-token" }
+      })
+    ).rejects.toMatchObject({ code: "managed_credential_reference_required" });
+
+    await expect(
+      vault.putCredential({
+        provider: "slack",
+        connectorId: "connector-managed",
+        credential: { managedSecretRef: "other/slack/connector-managed" }
+      })
+    ).rejects.toMatchObject({ code: "managed_credential_reference_invalid" });
+
+    const stored = await vault.putCredential({
+      provider: "slack",
+      connectorId: "connector-managed",
+      credential: { managedSecretRef: "orchestra/prod/slack/connector-managed" }
+    });
+
+    expect(stored.ref).toBe("orchestra/prod/slack/connector-managed");
+    await expect(vault.getCredential("slack", "connector-managed", stored.ref)).rejects.toMatchObject({
+      code: "managed_credential_resolution_unavailable"
+    });
   });
 
   it("builds Slack OAuth URLs and exchanges callbacks into credentials", async () => {
@@ -1031,6 +1069,15 @@ describe("communication layer C3 providers", () => {
       statusCode: 422,
       code: "connector_config_contains_secret"
     });
+
+    await expect(
+      service.update("project-1", "connector-1", "manager-1", {
+        config: { channelIds: ["C123"], apiKey: "provider-api-key", headers: { authorization: "Bearer provider-token" } }
+      })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: "connector_config_contains_secret"
+    });
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -1046,7 +1093,8 @@ describe("communication layer C3 providers", () => {
       configJson: {
         channelIds: ["C123"],
         accessToken: "xoxb-should-not-leak",
-        nested: { refreshToken: "secret-refresh" }
+        apiKey: "provider-api-key",
+        nested: { refreshToken: "secret-refresh", authorization: "Bearer provider-token" }
       },
       credentialsRef: "vault:slack:connector-1",
       lastSyncedAt: null,
@@ -1109,6 +1157,8 @@ describe("communication layer C3 providers", () => {
     expect(JSON.stringify(listed)).not.toContain("credentialsRef");
     expect(JSON.stringify(listed)).not.toContain("connector.secret.token");
     expect(JSON.stringify(detail)).not.toContain("xoxb-should-not-leak");
+    expect(JSON.stringify(detail)).not.toContain("provider-api-key");
+    expect(JSON.stringify(detail)).not.toContain("provider-token");
     expect(JSON.stringify(detail)).not.toContain("secret-refresh");
     expect(JSON.stringify(detail)).not.toContain("connector.secret.token");
     expect(JSON.stringify(detail)).not.toContain("xoxb-sync-secret");

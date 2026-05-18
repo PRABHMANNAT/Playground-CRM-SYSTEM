@@ -19,3 +19,6 @@ evals/outputs/*.md
 artifacts/smoke/*.json
 artifacts/smoke/*.md
 !artifacts/smoke/.gitkeep
+artifacts/ops/*.json
+artifacts/ops/*.md
+!artifacts/ops/.gitkeep

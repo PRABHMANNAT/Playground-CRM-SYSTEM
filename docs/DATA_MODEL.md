@@ -1148,6 +1148,12 @@ Global auditable event stream.
 - `payload_json` jsonb
 - `created_at` timestamptz
 
+### Indexes
+- `project_id, created_at desc` for manager project audit visibility
+- `org_id, created_at desc` for org-level incident review
+- `actor_user_id, created_at desc` for actor investigations
+- `org_id, event_type, created_at desc` for event-type filtering
+
 ### Examples
 - `document_uploaded`
 - `document_processed`

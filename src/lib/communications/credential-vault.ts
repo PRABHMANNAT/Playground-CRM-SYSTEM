@@ -35,6 +35,20 @@ export class CredentialVault {
     }
 
     const ref = `vault:${input.provider}:${input.connectorId}`;
+
+    if (this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "managed_reference") {
+      const managedSecretRef = this.extractManagedSecretRef(input.credential);
+      if (!managedSecretRef) {
+        throw new AppError(
+          500,
+          "Managed credential vault mode requires a pre-provisioned external secret reference",
+          "managed_credential_reference_required"
+        );
+      }
+
+      return { ref: managedSecretRef };
+    }
+
     const record: StoredEnvelope = {
       provider: input.provider,
       connectorId: input.connectorId,
@@ -66,6 +80,15 @@ export class CredentialVault {
     }
 
     const ref = credentialsRef ?? `vault:${provider}:${connectorId}`;
+
+    if (this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "managed_reference") {
+      throw new AppError(
+        503,
+        "Managed credential resolution is not configured in this deployment",
+        "managed_credential_resolution_unavailable"
+      );
+    }
+
     const stored =
       this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "memory"
         ? memoryVault.get(ref) ?? null
@@ -84,6 +107,10 @@ export class CredentialVault {
     }
 
     const ref = credentialsRef ?? `vault:${provider}:${connectorId}`;
+    if (this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "managed_reference") {
+      return;
+    }
+
     if (this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "memory") {
       memoryVault.delete(ref);
       return;
@@ -135,5 +162,37 @@ export class CredentialVault {
 
       throw error;
     }
+  }
+
+  private extractManagedSecretRef(credential: CredentialValue) {
+    if (!credential || typeof credential !== "object") {
+      return null;
+    }
+
+    const managedSecretRef = credential["managedSecretRef"];
+    if (typeof managedSecretRef !== "string") {
+      return null;
+    }
+
+    if (!managedSecretRef.startsWith(this.env.CONNECTOR_MANAGED_SECRET_PREFIX)) {
+      throw new AppError(
+        500,
+        "Managed credential reference does not match the configured prefix",
+        "managed_credential_reference_invalid"
+      );
+    }
+
+    const disallowedSecretKeys = Object.keys(credential).filter((key) =>
+      /token|secret|password|credential|api[_-]?key|authorization|private/i.test(key) && key !== "managedSecretRef"
+    );
+    if (disallowedSecretKeys.length > 0) {
+      throw new AppError(
+        500,
+        "Managed credential references must not include raw secret material",
+        "managed_credential_contains_secret_material"
+      );
+    }
+
+    return managedSecretRef;
   }
 }

@@ -17,21 +17,22 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 11. Public-launch env keeps `SIGNUP_MODE=invite_only` with allowed domains or `SIGNUP_MODE=disabled`.
 12. `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` points to the frontend/client portal domain used in generated share links.
 13. `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` is strong and separate from `CONNECTOR_OAUTH_STATE_SECRET`.
-14. Document chunk vector indexes exist.
-15. Communication message chunk vector indexes exist.
-16. Document lexical indexes exist.
-17. Communication lexical indexes exist.
-18. Communication connector/sync indexes exist.
-19. `CommunicationProvider` enum includes `fireflies_ai`.
-20. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
-21. Dashboard snapshot indexes exist.
-22. Project Ops Feature 7 indexes exist.
-23. Feature 8 calendar/cost/recurrence indexes exist.
-24. `job_runs` indexes exist.
-25. `audit_events` indexes exist.
-26. Client portal token/share indexes exist.
-27. Backup/restore smoke is complete.
-28. A fresh DB can run `npm run smoke:backend:http` successfully.
+14. Production connector credentials use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` with platform-managed secret storage/KMS; local encrypted files are dev/pilot-only.
+15. Document chunk vector indexes exist.
+16. Communication message chunk vector indexes exist.
+17. Document lexical indexes exist.
+18. Communication lexical indexes exist.
+19. Communication connector/sync indexes exist.
+20. `CommunicationProvider` enum includes `fireflies_ai`.
+21. Fireflies.ai transcript evidence uses existing communication tables; no Fireflies-specific primary tables are required.
+22. Dashboard snapshot indexes exist.
+23. Project Ops Feature 7 indexes exist.
+24. Feature 8 calendar/cost/recurrence indexes exist.
+25. `job_runs` indexes exist.
+26. `audit_events` indexes exist.
+27. Client portal token/share indexes exist.
+28. Backup/restore smoke is complete.
+29. A fresh DB can run `npm run smoke:backend:http` successfully.
 
 Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 
@@ -49,14 +50,24 @@ npm test
 npm run eval:socrates
 npm run eval:messages
 npm run eval:all
+npm run ops:db:static-audit
+npm run ops:worker:dry-run
+npm run ops:staging-seed:dry-run
+npm run ops:release-rehearsal:dry-run
+npm run ops:load:dry-run
 npm run smoke:backend:http
 ```
+
+`npm run prisma:deploy` wraps `prisma migrate deploy`; attach both command output and `_prisma_migrations` proof to the handoff packet.
 
 ## Expected Evidence From DB Owner
 
 - Migration log from a fresh database.
 - `pgvector` proof query, for example `select extname from pg_extension where extname = 'vector';`.
 - Index listing for document chunks, communication chunks, connector syncs, dashboard snapshots, job runs, audit events, project ops, Feature 8, and client shares.
+- Static local index audit report from `npm run ops:db:static-audit`, plus live `EXPLAIN`/slow-query evidence from the target database.
+- P2 dry-run reports from `npm run ops:staging-seed:dry-run` and `npm run ops:release-rehearsal:dry-run`; these validate the seed/rehearsal contract but do not apply data.
+- Load dry-run report from `npm run ops:load:dry-run`, plus teammate-run live load evidence from [LOAD_TESTING.md](LOAD_TESTING.md) after HTTP smoke passes.
 - Seed output showing the demo org, three smoke users, and sample project.
 - API `/health` proof.
 - Worker startup proof and at least one completed `job_runs` row.

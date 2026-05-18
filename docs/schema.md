@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-16
+Generated: 2026-05-17
 
-Git commit: a53d947
+Git commit: 8b87ce6
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -105,6 +105,7 @@ Source files used:
 - `prisma/migrations/0013_feature8_project_ops_automation/migration.sql`
 - `prisma/migrations/0014_part3_socrates_answer_payload/migration.sql`
 - `prisma/migrations/0015_fireflies_ai_provider/migration.sql`
+- `prisma/migrations/0016_enterprise_audit_indexes/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -210,7 +211,7 @@ Prisma model count: 47
 
 Prisma enum count: 52
 
-Migration count: 15
+Migration count: 16
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -1988,6 +1989,10 @@ model AuditEvent {
   organization Organization @relation(fields: [orgId], references: [id])
   actor       User?       @relation(fields: [actorUserId], references: [id])
 
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([orgId, eventType, createdAt(sort: Desc)])
   @@map("audit_events")
 }
 ```
@@ -2009,6 +2014,10 @@ model AuditEvent {
 
 Constraints and mappings:
 
+- `@@index([projectId, createdAt(sort: Desc)])`
+- `@@index([orgId, createdAt(sort: Desc)])`
+- `@@index([actorUserId, createdAt(sort: Desc)])`
+- `@@index([orgId, eventType, createdAt(sort: Desc)])`
 - `@@map("audit_events")`
 
 
@@ -3959,6 +3968,10 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | ThreadInsight | @@index([projectId, status, createdAt(sort: Desc)]) |
 | ThreadInsight | @@index([threadId, createdAt(sort: Desc)]) |
 | ThreadInsight | @@map("thread_insights") |
+| AuditEvent | @@index([projectId, createdAt(sort: Desc)]) |
+| AuditEvent | @@index([orgId, createdAt(sort: Desc)]) |
+| AuditEvent | @@index([actorUserId, createdAt(sort: Desc)]) |
+| AuditEvent | @@index([orgId, eventType, createdAt(sort: Desc)]) |
 | AuditEvent | @@map("audit_events") |
 | SocratesSession | @@index([projectId, pageContext]) |
 | SocratesSession | @@map("socrates_sessions") |
@@ -4042,6 +4055,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0013_feature8_project_ops_automation | prisma/migrations/0013_feature8_project_ops_automation/migration.sql | 9282 |
 | 0014_part3_socrates_answer_payload | prisma/migrations/0014_part3_socrates_answer_payload/migration.sql | 72 |
 | 0015_fireflies_ai_provider | prisma/migrations/0015_fireflies_ai_provider/migration.sql | 75 |
+| 0016_enterprise_audit_indexes | prisma/migrations/0016_enterprise_audit_indexes/migration.sql | 488 |
 
 
 ## 7. API Request/Response Schemas
@@ -4174,6 +4188,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
 | src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validationrequireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/audit-events | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects/:projectId/members | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | POST | /projects/:projectId/members | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | public or route-local validationrequireManager |
@@ -4208,6 +4223,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/client-view/client-view.schemas.ts | updateClientShareBodySchema |
 | src/modules/client-view/client-view.schemas.ts | managerShareParamsSchema |
 | src/modules/client-view/client-view.schemas.ts | managerShareIdParamsSchema |
+| src/modules/client-view/client-view.schemas.ts | clientShareTokenParamSchema |
 | src/modules/client-view/client-view.schemas.ts | clientTokenParamsSchema |
 | src/modules/client-view/client-view.schemas.ts | clientDocumentParamsSchema |
 | src/modules/client-view/client-view.schemas.ts | clientAnchorParamsSchema |
@@ -4318,6 +4334,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/brain/routes.ts | projectParamsSchema | inline route/service schema |
 | src/modules/projects/routes.ts | createProjectSchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectParamsSchema | inline route/service schema |
+| src/modules/projects/routes.ts | auditEventsQuerySchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectRoleSchema | inline route/service schema |
 | src/modules/projects/routes.ts | addProjectMemberSchema | inline route/service schema |
 | src/modules/socrates/service.ts | suggestionsOutputSchema | inline route/service schema |
@@ -4838,6 +4855,9 @@ Source: `src/config/env.ts`.
 | UPLOAD_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
 | SOCRATES_STREAM_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(10000).default(60) | 60 | no | no |
 | SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
+| TRACE_EXPORTER_OTLP_ENDPOINT | optionalBlankString(z.string().url()) | - | yes | no |
+| ERROR_AGGREGATION_DSN | optionalBlankString(z.string().url()) | - | yes | no |
+| UPTIME_CHECK_URLS | z.string().default("") | "" | no | no |
 | DATABASE_URL | z.string().min(1) | - | yes | yes |
 | DIRECT_URL | z.string().optional() | - | no | yes |
 | REDIS_URL | z.string().default("redis://localhost:6379") | "redis://localhost:6379" | no | yes |
@@ -4916,7 +4936,9 @@ Source: `src/config/env.ts`.
 | FIREFLIES_SMOKE_EXPECT_LIVE_API | z | - | yes | no |
 | FIREFLIES_SMOKE_EXPECT_WEBHOOK | z | - | yes | no |
 | FIREFLIES_SMOKE_KEEP_DATA | z | - | yes | no |
-| CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file"]).default("encrypted_file") | "encrypted_file" | no | no |
+| CONNECTOR_CREDENTIAL_VAULT_MODE | z.enum(["memory", "encrypted_file", "managed_reference"]).default("encrypted_file") | "encrypted_file" | no | no |
+| CONNECTOR_MANAGED_SECRET_PROVIDER | z.enum(["external_reference"]).default("external_reference") | "external_reference" | no | yes |
+| CONNECTOR_MANAGED_SECRET_PREFIX | z.string().min(1).default("orchestra/") | "orchestra/" | no | yes |
 | CONNECTOR_OAUTH_STATE_SECRET | z.string().min(16).default("change_me_connector_state_secret") | "change_me_connector_state_secret" | no | yes |
 | CONNECTOR_CREDENTIAL_ENCRYPTION_KEY | z.string().min(16).default("change_me_connector_credential_encryption_key") | "change_me_connector_credential_encryption_key" | no | yes |
 | CONNECTOR_SYNC_BATCH_SIZE | z.coerce.number().int().min(1).max(500).default(100) | 100 | no | no |
@@ -4981,7 +5003,7 @@ Production fail-fast rules implemented in `src/config/env.ts` include:
 - `STORAGE_DRIVER=local` is rejected in production.
 - Wildcard CORS origins are rejected in production.
 - Weak/default JWT, connector OAuth state, client share token, and metrics token secrets are rejected in production.
-- `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file` is required in production.
+- `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` is required in production so provider credentials live in managed secret storage/KMS instead of local encrypted files.
 - Placeholder Socrates model names and zero-cost production AI telemetry are rejected.
 
 
@@ -4993,7 +5015,7 @@ Runtime invariants:
 
 - Provider OAuth credentials are vault data, not API DTO data.
 - Prisma rows may persist an internal credential reference, but connector DTOs must strip it.
-- Production requires encrypted-file credential vault mode by env validation.
+- Production requires managed-reference credential vault mode by env validation; encrypted-file vaulting remains dev/pilot-only.
 
 
 ## 25. OAuth State/Webhook Schemas

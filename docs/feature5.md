@@ -50,7 +50,7 @@ Fireflies.ai provider details are maintained in [FIREFLIES_INTEGRATION.md](FIREF
 
 - provider-agnostic connectors and sync runs
 - manual import for normalized threads/messages
-- encrypted/file-backed or in-memory credential vaulting behind `CredentialVault`
+- managed-reference, encrypted-file, or in-memory credential vaulting behind `CredentialVault`; production requires managed references
 - one-time OAuth state verification
 - Slack OAuth callback handling
 - verified Slack webhook handling
@@ -259,8 +259,8 @@ Intelligence/review:
 
 - `CredentialVault` is the only storage path for live provider credentials
 - development/test may use `memory` mode
-- production requires `encrypted_file` mode
-- connector update config is metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected before Prisma persistence
+- production requires `managed_reference` mode; local encrypted files are dev/pilot-only
+- connector update config is metadata-only; token/secret/credential/password/API-key/authorization/private-key/signing-key fields and obvious OAuth/Bearer token values are rejected before Prisma persistence
 - OAuth state is HMAC-signed, one-time-use, and expires quickly
 - Slack webhook verification uses signed raw-body validation
 - Gmail is currently implemented with safe polling/manual sync instead of push notifications

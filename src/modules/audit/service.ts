@@ -1,5 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 
+const REDACTED = "[redacted]";
+const SECRET_KEY_PATTERN = /token|secret|password|credential|credentialsRef|apiKey|api[_-]?key|authorization|privateKey|signingKey|rawBody|bodyText|transcript/i;
+
 export class AuditService {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -24,4 +27,105 @@ export class AuditService {
       }
     });
   }
+
+  async listProjectEvents(input: {
+    orgId: string;
+    projectId: string;
+    actorUserId?: string;
+    eventType?: string;
+    entityType?: string;
+    from?: Date;
+    to?: Date;
+    cursor?: Date;
+    limit: number;
+  }) {
+    const where = {
+      orgId: input.orgId,
+      projectId: input.projectId,
+      ...(input.actorUserId ? { actorUserId: input.actorUserId } : {}),
+      ...(input.eventType ? { eventType: input.eventType } : {}),
+      ...(input.entityType ? { entityType: input.entityType } : {}),
+      ...(input.from || input.to || input.cursor
+        ? {
+            createdAt: {
+              ...(input.from ? { gte: input.from } : {}),
+              ...(input.to ? { lte: input.to } : {}),
+              ...(input.cursor ? { lt: input.cursor } : {})
+            }
+          }
+        : {})
+    };
+
+    const rows = await this.prisma.auditEvent.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: input.limit + 1,
+      select: {
+        id: true,
+        projectId: true,
+        orgId: true,
+        actorUserId: true,
+        eventType: true,
+        entityType: true,
+        entityId: true,
+        payloadJson: true,
+        createdAt: true,
+        actor: {
+          select: {
+            id: true,
+            email: true,
+            displayName: true,
+            workspaceRoleDefault: true
+          }
+        }
+      }
+    });
+
+    const hasMore = rows.length > input.limit;
+    const items = rows.slice(0, input.limit).map((row) => ({
+      id: row.id,
+      projectId: row.projectId,
+      orgId: row.orgId,
+      actorUserId: row.actorUserId,
+      actor: row.actor
+        ? {
+            id: row.actor.id,
+            email: row.actor.email,
+            displayName: row.actor.displayName,
+            workspaceRoleDefault: row.actor.workspaceRoleDefault
+          }
+        : null,
+      eventType: row.eventType,
+      entityType: row.entityType,
+      entityId: row.entityId,
+      payload: redactAuditPayload(row.payloadJson),
+      createdAt: row.createdAt.toISOString()
+    }));
+
+    return {
+      items,
+      meta: {
+        limit: input.limit,
+        hasMore,
+        nextCursor: hasMore ? items.at(-1)?.createdAt ?? null : null
+      }
+    };
+  }
+}
+
+export function redactAuditPayload(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactAuditPayload(item));
+  }
+
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+      key,
+      SECRET_KEY_PATTERN.test(key) ? REDACTED : redactAuditPayload(item)
+    ])
+  );
 }

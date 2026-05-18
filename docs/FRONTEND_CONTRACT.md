@@ -134,6 +134,8 @@ Recommended behavior:
 
 `POST /v1/auth/signup` is controlled by backend `SIGNUP_MODE`. Production deployments must hide open signup unless the backend is explicitly changed later to support a full public SaaS signup policy. Invite-only deployments return `403 signup_invite_required` for non-allowed domains; disabled deployments return `403 signup_disabled`.
 
+The backend trims and lowercases auth emails before signup policy checks, persistence, and login lookup. Frontend may still normalize for UX, but backend canonicalization is authoritative.
+
 ## 3.2 Token model
 
 - Access token: Bearer JWT for all authenticated routes
@@ -804,10 +806,11 @@ Frontend rule:
 | Communication timeline | `/projects/:id/communications/timeline` | `/connectors` |
 | Review queue | `/projects/:id/communication-review` | `/message-insights`, insight detail |
 | Connector mgmt | `/projects/:id/connectors` | readiness, detail, sync-runs, job-runs |
+| Audit visibility | `/projects/:id/audit-events` | manager-only redacted audit history |
 
 Connector payloads are intentionally credential-safe. The frontend must never expect `credentialsRef`, OAuth access tokens, refresh tokens, webhook secrets, provider request secrets, or vault metadata in connector list/detail/update/revoke/readiness responses.
 
-Connector update `config` is metadata-only. Do not send tokens, secrets, credential refs, passwords, OAuth query strings, or Bearer token values in `PATCH /v1/projects/:projectId/connectors/:connectorId`; the backend rejects those payloads with `422 connector_config_contains_secret`.
+Connector update `config` is metadata-only. Do not send tokens, API keys, authorization headers, private/signing keys, secrets, credential refs, passwords, OAuth query strings, or Bearer token values in `PATCH /v1/projects/:projectId/connectors/:connectorId`; the backend rejects those payloads with `422 connector_config_contains_secret`.
 
 Timeline filters for linked proposals, open decisions, blocker insights, and insight type are backend-resolved against a bounded candidate window before pagination. The frontend should treat `meta.nextCursor` as opaque and should not try to re-filter raw thread pages client-side to compensate for sparse matches.
 
@@ -827,6 +830,8 @@ type ProviderReadiness = {
 Use `GET /v1/projects/:projectId/connectors/readiness` for the manager setup matrix. It includes every provider, including providers with no connector row yet. Manual import is the pilot fallback and should render as available without external provider credentials.
 
 Manager-only job visibility is available at `GET /v1/projects/:projectId/job-runs?status=&jobType=&limit=`. Render it as operational status only: job type, status, attempt count, timestamps, and last error. Do not expect payload bodies or credential/debug material.
+
+Manager-only audit visibility is available at `GET /v1/projects/:projectId/audit-events?eventType=&entityType=&actorUserId=&from=&to=&cursor=&limit=`. Render it as a redacted operational/history feed for truth acceptance, client-share lifecycle, transcript import, connector revocation/sync, and retention/admin review. Do not expect raw tokens, credential refs, raw transcript text, webhook secrets, or provider credentials.
 
 ---
 
@@ -1261,6 +1266,7 @@ POST /v1/projects/:projectId/client-shares/:shareId/revoke
 The client receives a URL like `https://app.example.com/client/{rawToken}`.
 
 The frontend must embed the raw token in every API call as a path segment — never as a header or cookie.
+The raw token must remain the backend-generated shape `cs_` plus 43 URL-safe base64url characters; malformed token paths are rejected before client-share lookup.
 
 **Step 1 — Bootstrap** (on first load, before rendering anything):
 ```

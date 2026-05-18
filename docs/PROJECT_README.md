@@ -22,6 +22,8 @@ Read these files in order when onboarding a frontend, database, QA, or deploymen
 5. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, PostgreSQL, pgvector, migrations, and DB proof.
 6. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology and environment variables.
 7. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md) and [Smoke Harness README](smoke/README.md) - launch proof rules.
+8. [Production Readiness](PRODUCTION_READINESS.md), [Operations Runbook](OPERATIONS_RUNBOOK.md), [Observability](OBSERVABILITY.md), [Data Governance](DATA_GOVERNANCE.md), [API Compatibility](API_COMPATIBILITY.md), [Worker Reliability](WORKER_RELIABILITY.md), [SLOs](SLOS.md), [Load Testing](LOAD_TESTING.md), and [Staging Release Rehearsal](STAGING_RELEASE_REHEARSAL.md) - provider-neutral operations handoff.
+9. [Architecture Decision Records](adr/) and [Surface Threat Models](threat-models/) - P2 quality bar decisions and security model.
 
 Historical plans, duplicate communication-layer build notes, and stale audit reports have been removed from the active tree so the team does not confuse old status with current runtime contracts. Git history remains the archive.
 
@@ -104,6 +106,15 @@ npm run smoke:backend:dry-run
 npm run smoke:backend:mock
 npm run smoke:connectors:fireflies:dry-run
 npm run smoke:connectors:fireflies:mock
+npm run ops:readiness:dry-run
+npm run ops:retention:dry-run
+npm run ops:metrics:dry-run
+npm run ops:db:static-audit
+npm run ops:worker:dry-run
+npm run ops:staging-seed:dry-run
+npm run ops:release-rehearsal:dry-run
+npm run ops:load:dry-run
+npm run security:scan:local
 npm run prisma:generate
 npx prisma validate
 ```
@@ -112,15 +123,19 @@ npx prisma validate
 
 `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are also diagnostics only. Real Fireflies live-provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies API credentials and provider-ready backend infrastructure.
 
+The ops/security dry-runs are P1/P2 handoff diagnostics that require no live database or API keys. They prepare the repo for the infrastructure owner; they do not replace `smoke:backend:http`.
+
 Public-launch env must keep `SECURITY_HEADERS_ENABLED=true` and `RATE_LIMIT_ENABLED=true`. The API process applies generic Fastify security headers and rate limits, with stricter profiles for auth, tokenized client portal, webhooks, document upload, and Socrates SSE streaming. Multi-instance public deployments should also keep shared gateway/WAF controls in front of the API.
 
-Public-launch auth and share-link policy must also be explicit: `SIGNUP_MODE=open` is rejected in production, `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` is required for client share links, and `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` must be a separate strong secret from `CONNECTOR_OAUTH_STATE_SECRET`.
+Public-launch auth, share-link, and credential policy must also be explicit: `SIGNUP_MODE=open` is rejected in production, `CLIENT_PORTAL_BASE_URL` or `FRONTEND_BASE_URL` is required for client share links, `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` must be separate from `CONNECTOR_OAUTH_STATE_SECRET`, and production connector secrets must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` with platform-managed secret storage/KMS.
 
 ## Launch Ownership
 
 - Frontend owner: use [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), and [auth.md](auth.md).
 - Database owner: use [schema.md](schema.md), [DATA_MODEL.md](DATA_MODEL.md), [DB_HANDOFF.md](DB_HANDOFF.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - QA/release owner: use [EVALS.md](EVALS.md), [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md), and [smoke/README.md](smoke/README.md).
+- Operations owner: use [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md), [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md), [OBSERVABILITY.md](OBSERVABILITY.md), [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md), [WORKER_RELIABILITY.md](WORKER_RELIABILITY.md), [SLOS.md](SLOS.md), [LOAD_TESTING.md](LOAD_TESTING.md), and [STAGING_RELEASE_REHEARSAL.md](STAGING_RELEASE_REHEARSAL.md).
+- Security owner: use [threat-models/](threat-models/) and [adr/](adr/) before public launch review.
 - Connector/security owner: use [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), [feature5.md](feature5.md), and [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md).
 - Fireflies owner: use [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md), [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md), [COMMUNICATION_CONNECTORS_RUNBOOK.md](COMMUNICATION_CONNECTORS_RUNBOOK.md), and [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md). Manual transcript import is the fallback when live Fireflies credentials are not configured.
 

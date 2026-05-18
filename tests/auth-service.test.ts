@@ -7,6 +7,7 @@ const env = {
   JWT_REFRESH_SECRET: "test-refresh-secret-with-enough-length",
   JWT_ACCESS_TTL: "15m",
   JWT_REFRESH_TTL: "30d",
+  PASSWORD_HASH_COST: 8,
   SIGNUP_MODE: "open",
   SIGNUP_ALLOWED_EMAIL_DOMAINS: ""
 } as any;
@@ -16,6 +17,48 @@ function createRefreshToken(payload: Record<string, unknown>) {
 }
 
 describe("AuthService refresh token safety", () => {
+  it("normalizes signup and login emails before policy and lookup checks", async () => {
+    const prisma = {
+      user: {
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async () => []),
+        create: vi.fn(async (args) => ({
+          id: "user-1",
+          orgId: args.data.orgId,
+          email: args.data.email,
+          displayName: args.data.displayName,
+          globalRole: args.data.globalRole,
+          workspaceRoleDefault: args.data.workspaceRoleDefault
+        }))
+      },
+      organization: {
+        create: vi.fn(async () => ({ id: "org-1", name: "Acme", slug: "acme" }))
+      },
+      refreshToken: { create: vi.fn(async () => undefined) }
+    } as any;
+    const service = new AuthService(
+      prisma,
+      { ...env, SIGNUP_MODE: "invite_only", SIGNUP_ALLOWED_EMAIL_DOMAINS: "trusted.example" },
+      { record: vi.fn() } as any
+    );
+
+    await service.signup({
+      orgName: "Acme",
+      email: " Owner@Trusted.Example ",
+      password: "Password123!",
+      displayName: "Owner"
+    });
+
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { email: "owner@trusted.example" } });
+    expect(prisma.user.create.mock.calls[0][0].data.email).toBe("owner@trusted.example");
+
+    await expect(service.login({ email: " Owner@Trusted.Example ", password: "Password123!" })).rejects.toMatchObject({
+      statusCode: 401,
+      code: "invalid_credentials"
+    });
+    expect(prisma.user.findMany).toHaveBeenCalledWith({ where: { email: "owner@trusted.example", isActive: true } });
+  });
+
   it("blocks public signup when signup mode is disabled before creating orgs or users", async () => {
     const prisma = {
       user: { findFirst: vi.fn() },

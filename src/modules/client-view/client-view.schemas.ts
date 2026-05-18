@@ -45,17 +45,21 @@ export const managerShareIdParamsSchema = z.object({
 
 // ─── Public client route params ──────────────────────────────────────────────
 
+export const clientShareTokenParamSchema = z
+  .string()
+  .regex(/^cs_[A-Za-z0-9_-]{43}$/, "Invalid client share token format");
+
 export const clientTokenParamsSchema = z.object({
-  token: z.string().min(1)
+  token: clientShareTokenParamSchema
 });
 
 export const clientDocumentParamsSchema = z.object({
-  token: z.string().min(1),
+  token: clientShareTokenParamSchema,
   documentId: z.string().uuid()
 });
 
 export const clientAnchorParamsSchema = z.object({
-  token: z.string().min(1),
+  token: clientShareTokenParamSchema,
   documentId: z.string().uuid(),
   anchorId: z.string().min(1)
 });
@@ -68,7 +72,7 @@ export const clientDocumentSearchQuerySchema = z.object({
 // ─── Client-safe Socrates ────────────────────────────────────────────────────
 
 export const clientSessionParamsSchema = z.object({
-  token: z.string().min(1),
+  token: clientShareTokenParamSchema,
   sessionId: z.string().uuid()
 });
 

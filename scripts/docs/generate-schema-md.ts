@@ -707,7 +707,7 @@ Production fail-fast rules implemented in \`src/config/env.ts\` include:
 - \`STORAGE_DRIVER=local\` is rejected in production.
 - Wildcard CORS origins are rejected in production.
 - Weak/default JWT, connector OAuth state, client share token, and metrics token secrets are rejected in production.
-- \`CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file\` is required in production.
+- \`CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference\` is required in production so provider credentials live in managed secret storage/KMS instead of local encrypted files.
 - Placeholder Socrates model names and zero-cost production AI telemetry are rejected.
 `);
 
@@ -719,7 +719,7 @@ Runtime invariants:
 
 - Provider OAuth credentials are vault data, not API DTO data.
 - Prisma rows may persist an internal credential reference, but connector DTOs must strip it.
-- Production requires encrypted-file credential vault mode by env validation.
+- Production requires managed-reference credential vault mode by env validation; encrypted-file vaulting remains dev/pilot-only.
 `);
 
 sections.push(`## 25. OAuth State/Webhook Schemas

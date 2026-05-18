@@ -218,6 +218,7 @@ Create user in an organization.
 - `SIGNUP_MODE=disabled` rejects public org creation; users/orgs must be provisioned out of band.
 - Production env validation rejects `SIGNUP_MODE=open`.
 - Rejections return `403 signup_disabled` or `403 signup_invite_required`.
+- Auth email addresses are trimmed and lowercased before invite-domain checks, duplicate checks, persistence, and login lookup.
 
 ---
 
@@ -913,6 +914,7 @@ Manager-only connector list.
 
 ### Security notes
 - connector list payloads never include `credentialsRef`, OAuth tokens, webhook secrets, or vault internals
+- production credential-vault mode is `managed_reference`; API DTOs still never expose the managed secret reference
 
 ---
 
@@ -929,7 +931,7 @@ Manager-only connector detail.
 ### Security notes
 - `credentialsRef` is internal-only and never returned
 - raw OAuth access tokens and refresh tokens are never returned
-- config keys containing token/secret/credential/password material are stripped before returning
+- config keys containing token/secret/credential/password/API-key/authorization/private-key/signing-key material are stripped before returning
 
 ---
 
@@ -977,7 +979,7 @@ Manager-only connector update.
 ### Notes
 - provider cannot be changed
 - C1 allows metadata/config updates only
-- `config` is credential-safe metadata only; keys containing token/secret/credential/password material or obvious OAuth/Bearer token values are rejected with `422 connector_config_contains_secret`
+- `config` is credential-safe metadata only; keys containing token/secret/credential/password/API-key/authorization/private-key/signing-key material or obvious OAuth/Bearer token values are rejected with `422 connector_config_contains_secret`
 - provider credentials must enter only through OAuth/provider adapters and `CredentialVault`, never through this patch route
 
 ---
@@ -1200,6 +1202,20 @@ Manager-only project job-run visibility.
 ### Security notes
 - only job runs whose `payloadJson.projectId` matches the route project are returned
 - job payload bodies, provider credentials, raw tokens, and vault internals are never returned
+
+## 8.8 GET /v1/projects/:projectId/audit-events
+Manager-only project audit visibility.
+
+Query:
+- `eventType`
+- `entityType`
+- `actorUserId`
+- `from`
+- `to`
+- `cursor`
+- `limit` default `50`, max `100`
+
+Returns redacted audit event rows with actor summary, event/entity metadata, created timestamp, and safe payload. Payload fields matching token/secret/password/credential/API-key/authorization/private-key/signing-key/raw-body/transcript patterns are redacted before response. Dev and client users cannot call this route.
 - clients and devs are blocked
 
 ---
@@ -1735,6 +1751,8 @@ Manager-only internal/admin route to force refresh snapshot.
 ---
 
 ## 12. Client view routes
+
+All public client route `:token` params must match generated share-token shape before service lookup: `cs_` plus 43 URL-safe base64url characters. Malformed token paths are rejected at the route boundary before HMAC lookup, share lookup, or client-safe projection work.
 
 ## 12.1 GET /v1/client/:token/bootstrap
 Read-only filtered bootstrap payload for the tokenized client portal.

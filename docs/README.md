@@ -17,6 +17,8 @@ Use this order for launch onboarding:
 7. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
 8. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
 9. [Fireflies Integration](FIREFLIES_INTEGRATION.md) and [Fireflies API Discovery](FIREFLIES_API_DISCOVERY.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, client-safe rules, and official API verification.
+10. [Production Readiness](PRODUCTION_READINESS.md), [Operations Runbook](OPERATIONS_RUNBOOK.md), [Observability](OBSERVABILITY.md), [Data Governance](DATA_GOVERNANCE.md), [API Compatibility](API_COMPATIBILITY.md), [Worker Reliability](WORKER_RELIABILITY.md), [SLOs](SLOS.md), [Load Testing](LOAD_TESTING.md), and [Staging Release Rehearsal](STAGING_RELEASE_REHEARSAL.md) - provider-neutral P0/P1/P2 operations handoff.
+11. [Architecture Decision Records](adr/) and [Surface Threat Models](threat-models/) - production quality bar decisions and per-surface security model.
 
 ## Frontend Team Docs
 
@@ -52,19 +54,25 @@ Database rules that must not be bypassed:
 - `pgvector` is required for vector retrieval.
 - Migrations must apply from zero in order.
 - Old migrations must not be edited as a shortcut; add a new migration for intentional schema changes.
-- Provider OAuth credentials belong in the credential vault, not raw Prisma rows or API responses.
+- Provider OAuth/API credentials belong in the credential vault, not raw Prisma rows or API responses; production requires managed secret references rather than local encrypted files.
 
 ## QA And Release Docs
 
 - [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md) defines what must be true before launch.
 - [EVALS.md](EVALS.md) defines Socrates and message-intelligence evals.
 - [smoke/README.md](smoke/README.md) defines dry-run, mock, and HTTP smoke modes.
+- [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) defines local P1/P2 diagnostics and teammate-owned live P0 proof.
+- [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md), [OBSERVABILITY.md](OBSERVABILITY.md), [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md), [API_COMPATIBILITY.md](API_COMPATIBILITY.md), and [WORKER_RELIABILITY.md](WORKER_RELIABILITY.md) define operational handoff and incident response.
+- [SLOS.md](SLOS.md), [LOAD_TESTING.md](LOAD_TESTING.md), and [STAGING_RELEASE_REHEARSAL.md](STAGING_RELEASE_REHEARSAL.md) define production SLO targets, load scenarios, and repeatable staging release rehearsal proof.
+- [adr/](adr/) records auth, truth-gating, client-safe filtering, connector credential, and Fireflies readiness decisions.
+- [threat-models/](threat-models/) records per-surface threat models for auth, client portal, connectors, documents, AI/RAG, and workers.
 
 Release proof rules:
 
 - `npm run smoke:backend:dry-run` is diagnostic only.
 - `npm run smoke:backend:mock` is diagnostic/mock only.
 - `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are provider diagnostics only.
+- `npm run ops:readiness:dry-run`, `npm run ops:retention:dry-run`, `npm run ops:metrics:dry-run`, `npm run ops:db:static-audit`, `npm run ops:worker:dry-run`, `npm run ops:staging-seed:dry-run`, `npm run ops:release-rehearsal:dry-run`, `npm run ops:load:dry-run`, and `npm run security:scan:local` are provider-neutral diagnostics only.
 - `npm run smoke:backend:http` is the only backend launch-loop proof.
 - `npm run smoke:connectors:fireflies:http` is Fireflies live-provider proof only when real backend infrastructure and Fireflies credentials are configured.
 - HTTP smoke is launch proof only when the report has `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.

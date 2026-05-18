@@ -254,7 +254,7 @@ Backend: hash incoming token
 |----------|---------------|
 | Entropy | `randomBytes(32)` → 256 bits |
 | Encoding | `base64url` → URL-safe opaque string |
-| Format | `cs_<base64url>` |
+| Format | `cs_<base64url>`; public route params require `cs_` plus 43 URL-safe base64url characters before token lookup |
 | Hash | HMAC-SHA256 with `CLIENT_SHARE_TOKEN_SECRET` |
 | Storage | Only `tokenHash` stored; raw token discarded after generation |
 | Display | `tokenPrefix` (first 10 chars) for UI identification |

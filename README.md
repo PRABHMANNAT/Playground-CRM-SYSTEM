@@ -19,6 +19,15 @@ Production frontend source is intentionally not included here. The previous mock
 - [DB Handoff](docs/DB_HANDOFF.md)
 - [Environment and Deployment](docs/ENV_AND_DEPLOYMENT.md)
 - [Backend Launch Contract](docs/BACKEND_LAUNCH_CONTRACT.md)
+- [Production Readiness](docs/PRODUCTION_READINESS.md)
+- [Operations Runbook](docs/OPERATIONS_RUNBOOK.md)
+- [Observability](docs/OBSERVABILITY.md)
+- [Data Governance](docs/DATA_GOVERNANCE.md)
+- [API Compatibility](docs/API_COMPATIBILITY.md)
+- [Worker Reliability](docs/WORKER_RELIABILITY.md)
+- [SLOs](docs/SLOS.md)
+- [Load Testing](docs/LOAD_TESTING.md)
+- [Staging Release Rehearsal](docs/STAGING_RELEASE_REHEARSAL.md)
 
 ## Quick Rules
 
@@ -34,3 +43,6 @@ Production frontend source is intentionally not included here. The previous mock
 - Client portal work must use tokenized `/v1/client/:token/*` routes only.
 - Dry-run/mock smoke is diagnostic only.
 - Real launch proof requires HTTP smoke against ready API, DB, worker, storage, and AI infrastructure.
+- Provider-neutral ops dry-runs (`ops:readiness:dry-run`, `ops:retention:dry-run`, `ops:metrics:dry-run`, `ops:db:static-audit`, `ops:worker:dry-run`, `ops:staging-seed:dry-run`, `ops:release-rehearsal:dry-run`, `ops:load:dry-run`) are handoff diagnostics only; your DB/infrastructure owner must still run real migration, backup/restore, worker, storage, AI, HTTP smoke, and load proof.
+- Production connector credentials require managed secret references (`CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`); local encrypted credential files are dev/pilot-only.
+- Architecture decisions live under `docs/adr/`, surface threat models live under `docs/threat-models/`, and SLO/rehearsal docs define what the teammate must prove once live infrastructure exists.

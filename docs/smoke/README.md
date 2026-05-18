@@ -11,6 +11,7 @@ This directory contains the Day 6 backend smoke harness for proving the Orchestr
 - `npm run smoke:connectors:fireflies:dry-run` checks Fireflies env/docs/route-plan diagnostics without network calls.
 - `npm run smoke:connectors:fireflies:mock` verifies Fireflies normalization, GraphQL auth, continuation-cursor behavior for capped provider pages, connector-scoped webhook signing, and report redaction with mock provider responses only.
 - `npm run smoke:connectors:fireflies:http` is optional Fireflies live-provider diagnostics today and requires real backend infrastructure, manager smoke credentials, and Fireflies API readiness.
+- `npm run ops:readiness:dry-run`, `npm run ops:retention:dry-run`, `npm run ops:metrics:dry-run`, `npm run ops:db:static-audit`, `npm run ops:worker:dry-run`, `npm run ops:staging-seed:dry-run`, `npm run ops:release-rehearsal:dry-run`, `npm run ops:load:dry-run`, and `npm run security:scan:local` are provider-neutral P1/P2 diagnostics that do not contact live DB/API/provider services.
 
 ## What HTTP Mode Proves
 
@@ -50,6 +51,8 @@ The script writes mode-specific reports:
 - `artifacts/smoke/fireflies-connector-http-report.md`
 
 Do not cite stale generic `backend-launch-loop-report.*` files as launch proof. Generated reports are ignored by Git; keep `artifacts/smoke/.gitkeep` tracked.
+
+Ops dry-run reports are written under `artifacts/ops/` and are also ignored by Git. They support handoff, not launch proof.
 
 Reports redact access tokens, refresh tokens, raw client share tokens, authorization headers, OAuth state, credential refs, API keys, provider tokens, and secret-like fields.
 

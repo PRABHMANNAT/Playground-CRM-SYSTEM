@@ -314,11 +314,30 @@ The CI workflow runs:
 
 ```powershell
 npm ci
+npm run prisma:generate
+npx prisma validate
 npm run typecheck
 npm run build
+npm audit --audit-level=moderate
 npm test
 npm run eval:all
+npm run smoke:backend:dry-run
+npm run smoke:backend:mock
+npm run smoke:connectors:fireflies:dry-run
+npm run smoke:connectors:fireflies:mock
+npm run ops:readiness:dry-run
+npm run ops:retention:dry-run
+npm run ops:metrics:dry-run
+npm run ops:db:static-audit
+npm run ops:worker:dry-run
+npm run ops:staging-seed:dry-run
+npm run ops:release-rehearsal:dry-run
+npm run ops:load:dry-run
+npm run security:scan:local
+git diff --check
 ```
+
+The P2 ops checks validate ADRs, surface threat models, SLOs, load-test coverage, staging seed contracts, and release rehearsal docs without contacting live DB/API/provider services. They give eval results an operational release context but do not replace HTTP smoke or live load proof.
 
 Recommended local release loop:
 

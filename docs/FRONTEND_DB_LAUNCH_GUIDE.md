@@ -221,7 +221,7 @@ Production should use:
 - Managed secret store.
 - Explicit CORS origins.
 - Real AI model names and AI cost variables.
-- `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file` or a stronger deployed vault implementation supported by code.
+- `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` in production with platform-managed secret storage/KMS; `encrypted_file` is dev/pilot-only.
 
 See [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md) for the full environment matrix.
 
@@ -331,6 +331,22 @@ Frontend should poll documented status routes or respond to returned job/status 
 
 ## 9. Smoke And Launch Proof
 
+Provider-neutral P1 diagnostics can be run before live DB/API setup:
+
+```powershell
+npm run ops:readiness:dry-run
+npm run ops:retention:dry-run
+npm run ops:metrics:dry-run
+npm run ops:db:static-audit
+npm run ops:worker:dry-run
+npm run ops:staging-seed:dry-run
+npm run ops:release-rehearsal:dry-run
+npm run ops:load:dry-run
+npm run security:scan:local
+```
+
+These commands are for handoff confidence only. They do not connect to the teammate-owned live database, deployed API, object storage, AI providers, or Fireflies account. The P2 dry-runs validate ADRs, threat models, SLOs, load-test coverage, staging seed fixtures, and release rehearsal docs so frontend/DB QA has a repeatable live-proof script once infrastructure exists.
+
 Diagnostic commands:
 
 ```powershell
@@ -398,6 +414,8 @@ npm run smoke:backend:http
 ```
 
 If HTTP smoke is blocked by missing DB/API/worker/storage/AI, document the blocker and do not claim launch proof.
+
+The DB owner must also archive migration, backup/restore, worker, storage, and AI-provider proof using [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ## 11. Troubleshooting Checklist
 

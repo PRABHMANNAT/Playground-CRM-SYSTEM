@@ -5,6 +5,8 @@ import { buildApp, redactSensitiveUrlForLogging } from "../src/app/build-app.js"
 import { AppError } from "../src/app/errors.js";
 import type { AppContext } from "../src/types/index.js";
 
+const VALID_CLIENT_SHARE_TOKEN = `cs_${"a".repeat(43)}`;
+
 function createToken(role: "manager" | "dev" | "client") {
   const userIdByRole = {
     manager: "user-1",
@@ -522,6 +524,37 @@ function createContext() {
     getAnchorProvenance: vi.fn(async () => ({}))
   };
 
+  const auditService = {
+    record: vi.fn(),
+    listProjectEvents: vi.fn(async () => ({
+      items: [
+        {
+          id: "audit-1",
+          projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+          orgId: "org-1",
+          actorUserId: "user-1",
+          actor: {
+            id: "user-1",
+            email: "manager@example.com",
+            displayName: "Manager",
+            workspaceRoleDefault: "manager"
+          },
+          eventType: "proposal_accepted",
+          entityType: "spec_change_proposal",
+          entityId: "proposal-1",
+          payload: {
+            proposalId: "proposal-1",
+            transcriptId: "[redacted]",
+            credentialsRef: "[redacted]",
+            rawBody: "[redacted]"
+          },
+          createdAt: "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      meta: { limit: 25, hasMore: false, nextCursor: null }
+    }))
+  };
+
   return {
     env: {
       NODE_ENV: "test",
@@ -579,6 +612,8 @@ function createContext() {
       WHATSAPP_APP_SECRET: "whatsapp-app-secret",
       WHATSAPP_READINESS_MODE: "webhook_inbound",
       CONNECTOR_CREDENTIAL_VAULT_MODE: "memory",
+      CONNECTOR_MANAGED_SECRET_PROVIDER: "external_reference",
+      CONNECTOR_MANAGED_SECRET_PREFIX: "orchestra/",
       CONNECTOR_OAUTH_STATE_SECRET: "test-connector-oauth-state-secret",
       CONNECTOR_SYNC_BATCH_SIZE: 100,
       CONNECTOR_SYNC_MAX_BACKFILL_DAYS: 30,
@@ -631,7 +666,7 @@ function createContext() {
       documentService,
       brainService,
       changeProposalService,
-      auditService: { record: vi.fn() },
+      auditService,
       socratesService,
       dashboardService,
       liveDocService,
@@ -872,6 +907,47 @@ describe("route contracts", () => {
     expect(updateResponse.statusCode).toBe(403);
     expect(context.services.projectService.addMember).not.toHaveBeenCalled();
     expect(context.services.projectService.updateMember).not.toHaveBeenCalled();
+  });
+
+  it("exposes redacted project audit events to managers only", async () => {
+    vi.mocked(context.services.auditService.listProjectEvents).mockClear();
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/audit-events?eventType=proposal_accepted&limit=25`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(context.services.auditService.listProjectEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: "org-1",
+        projectId,
+        eventType: "proposal_accepted",
+        limit: 25
+      })
+    );
+    const body = JSON.parse(response.body);
+    expect(JSON.stringify(body)).not.toContain("raw transcript body");
+    expect(body.data[0].payload).toMatchObject({
+      transcriptId: "[redacted]",
+      credentialsRef: "[redacted]",
+      rawBody: "[redacted]"
+    });
+
+    vi.mocked(context.services.auditService.listProjectEvents).mockClear();
+    const devResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/audit-events`,
+      headers: {
+        authorization: `Bearer ${createToken("dev")}`
+      }
+    });
+
+    expect(devResponse.statusCode).toBe(403);
+    expect(context.services.auditService.listProjectEvents).not.toHaveBeenCalled();
   });
 
   it("redacts client-share bearer tokens before logging request URLs", () => {
@@ -1919,17 +1995,34 @@ describe("public route security middleware", () => {
     try {
       const first = await app.inject({
         method: "GET",
-        url: "/v1/client/raw-client-token/bootstrap"
+        url: `/v1/client/${VALID_CLIENT_SHARE_TOKEN}/bootstrap`
       });
       const second = await app.inject({
         method: "GET",
-        url: "/v1/client/raw-client-token/bootstrap"
+        url: `/v1/client/${VALID_CLIENT_SHARE_TOKEN}/bootstrap`
       });
 
       expect(first.statusCode).toBe(200);
       expect(second.statusCode).toBe(429);
       expect(second.json().error.code).toBe("rate_limited");
       expect(context.services.clientViewService.getBootstrap).toHaveBeenCalledTimes(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects malformed public client tokens before token lookup", async () => {
+    const context = createContext();
+    const app = await buildApp(context);
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/client/raw-client-token/bootstrap"
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(context.services.clientViewService.getBootstrap).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

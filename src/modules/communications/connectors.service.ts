@@ -672,7 +672,19 @@ export class ConnectorsService {
   }
 }
 
-const SECRET_CONFIG_KEY_PARTS = ["token", "secret", "credential", "password"];
+const SECRET_CONFIG_KEY_PATTERNS = [
+  /token/i,
+  /secret/i,
+  /credential/i,
+  /password/i,
+  /^credentialsref$/i,
+  /apikey/i,
+  /api[_-]?key/i,
+  /authorization/i,
+  /auth[_-]?header/i,
+  /private[_-]?key/i,
+  /signing[_-]?key/i
+];
 const SECRET_CONFIG_VALUE_PATTERNS = [
   /xox[baprs]-[A-Za-z0-9-]+/i,
   /\b(access_token|refresh_token|client_secret|webhook_secret)=/i,
@@ -702,8 +714,7 @@ function assertConnectorConfigIsCredentialSafe(value: unknown, path: string[] = 
   }
 
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    const normalizedKey = key.toLowerCase();
-    if (SECRET_CONFIG_KEY_PARTS.some((part) => normalizedKey.includes(part)) || normalizedKey === "credentialsref") {
+    if (SECRET_CONFIG_KEY_PATTERNS.some((pattern) => pattern.test(key))) {
       throw new AppError(422, "Connector config must not contain credential material", "connector_config_contains_secret", {
         path: [...path, key].join(".")
       });
@@ -722,14 +733,7 @@ function sanitizeConnectorConfig(value: unknown): unknown {
 
   const sanitized: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    const normalizedKey = key.toLowerCase();
-    if (
-      normalizedKey.includes("token") ||
-      normalizedKey.includes("secret") ||
-      normalizedKey.includes("credential") ||
-      normalizedKey.includes("password") ||
-      normalizedKey === "credentialsref"
-    ) {
+    if (SECRET_CONFIG_KEY_PATTERNS.some((pattern) => pattern.test(key))) {
       continue;
     }
     sanitized[key] = sanitizeConnectorConfig(child);

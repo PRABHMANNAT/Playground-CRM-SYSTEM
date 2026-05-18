@@ -12,6 +12,8 @@ This file documents the implemented backend auth behavior. It is not an invitati
 
 Auth responses return safe user fields only: `id`, `orgId`, `email`, `displayName`, `globalRole`, and `workspaceRoleDefault`. They do not return `passwordHash` or stored refresh-token hashes.
 
+Signup and login canonicalize email addresses with trim + lowercase before allowlist checks, duplicate checks, persistence, and login lookup.
+
 ## Token Storage
 
 - Access tokens are JWTs signed with `JWT_ACCESS_SECRET`.
@@ -25,7 +27,7 @@ Auth responses return safe user fields only: `id`, `orgId`, `email`, `displayNam
 
 The JWT payload carries `userId`, `orgId`, `workspaceRoleDefault`, and `globalRole`. The role claims are a signed hint only; the backend authorizes with the current active user record on each authenticated request.
 
-- `manager`: can create projects, manage members, upload/reprocess source documents, rebuild Product Brain, manage connectors, run review actions, accept/reject proposals, manage client shares, and mutate Project Ops.
+- `manager`: can create projects, manage members, upload/reprocess source documents, rebuild Product Brain, manage connectors, run review actions, accept/reject proposals, manage client shares, view redacted project audit events, and mutate Project Ops.
 - `dev`: can read assigned internal project surfaces where documented, use Socrates on internal surfaces, and write Live Doc drafts/comments, but cannot mutate authoritative truth, source documents, connectors, project membership, client shares, or Project Ops.
 - `client`: cannot use internal authenticated project routes. Clients must use tokenized `/v1/client/:token/*` routes, which return server-filtered projections only.
 

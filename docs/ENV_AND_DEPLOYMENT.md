@@ -130,6 +130,22 @@ Feature 8 adds two new optional external integrations (Google Calendar, Outlook 
 
 ## 3. Recommended production topology
 
+Provider-neutral P1/P2 handoff checks are available without live DB/API keys:
+
+```powershell
+npm run ops:readiness:dry-run
+npm run ops:retention:dry-run
+npm run ops:metrics:dry-run
+npm run ops:db:static-audit
+npm run ops:worker:dry-run
+npm run ops:staging-seed:dry-run
+npm run ops:release-rehearsal:dry-run
+npm run ops:load:dry-run
+npm run security:scan:local
+```
+
+These commands verify repo contracts, docs, metrics protection, retention policy coverage, local secret patterns, ADRs, threat models, SLOs, load-test coverage, staging seed contracts, and release rehearsal docs. They are not launch proof and do not replace live `smoke:backend:http` or live load testing.
+
 Use separate deployable units.
 
 ```text
@@ -417,7 +433,9 @@ FIREFLIES_SMOKE_EXPECT_LIVE_API=false
 FIREFLIES_SMOKE_EXPECT_WEBHOOK=false
 FIREFLIES_SMOKE_KEEP_DATA=false
 
-CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file
+CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference
+CONNECTOR_MANAGED_SECRET_PROVIDER=external_reference
+CONNECTOR_MANAGED_SECRET_PREFIX=orchestra/prod/
 CONNECTOR_OAUTH_STATE_SECRET=replace_with_long_random_secret
 CONNECTOR_CREDENTIAL_ENCRYPTION_KEY=replace_with_separate_long_random_secret
 CONNECTOR_SYNC_BATCH_SIZE=100
@@ -481,12 +499,14 @@ This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `
 Production JWT, connector OAuth state, connector credential encryption, client-share token, and metrics-token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
 
 ## 8.5 No plaintext connector credentials in DB
-Use a secret manager or encrypted credential references.
+Use managed secret storage/KMS references in staging/production.
 
 The current repo stores provider credentials only through `CredentialVault`.
 
 - development/test may use `CONNECTOR_CREDENTIAL_VAULT_MODE=memory`
-- production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
+- local pilot/dev may use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
+- production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`
+- `CONNECTOR_MANAGED_SECRET_PROVIDER=external_reference` means Prisma stores only an external secret reference; the platform owner must wire that reference to the deployment's managed secret/KMS system before live connector proof
 - OAuth state signing uses `CONNECTOR_OAUTH_STATE_SECRET`
 - credential encryption uses the separate `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY`; production fails fast if it is weak or equals `CONNECTOR_OAUTH_STATE_SECRET`
 - encrypted credential-vault directories/files are created with restrictive modes where the host filesystem supports POSIX permissions

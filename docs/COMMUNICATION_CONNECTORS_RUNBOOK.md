@@ -46,12 +46,14 @@ Microsoft:
 
 Connector security:
 - `CONNECTOR_CREDENTIAL_VAULT_MODE`
+- `CONNECTOR_MANAGED_SECRET_PROVIDER`
+- `CONNECTOR_MANAGED_SECRET_PREFIX`
 - `CONNECTOR_OAUTH_STATE_SECRET`
 - `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY`
 - `CONNECTOR_SYNC_BATCH_SIZE`
 - `CONNECTOR_SYNC_MAX_BACKFILL_DAYS`
 
-`CONNECTOR_OAUTH_STATE_SECRET` signs OAuth state. `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` encrypts CredentialVault payloads. They must be separate strong secrets in production.
+`CONNECTOR_OAUTH_STATE_SECRET` signs OAuth state. `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` encrypts local CredentialVault payloads for dev/pilot only. Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` so Prisma rows store only external managed-secret references.
 
 Worker/queue:
 - `QUEUE_MODE`
@@ -124,9 +126,11 @@ Webhooks:
 - Never store raw provider tokens in Prisma rows.
 - `communication_connectors.credentials_ref` is a vault pointer only.
 - Connector API responses must never expose `credentialsRef`; list/detail/update/revoke routes return DTO-sanitized connector payloads.
-- Connector config patches are metadata-only; token/secret/credential/password keys and obvious OAuth/Bearer token values are rejected before Prisma persistence.
+- Connector config patches are metadata-only; token/secret/credential/password/API-key/authorization/private-key/signing-key fields and obvious OAuth/Bearer token values are rejected before Prisma persistence.
 - Provider sync failure text is redacted before persistence to `communication_sync_runs.error_message`, `communication_connectors.last_error`, `job_runs.last_error`, and sync-failure audit payloads.
-- Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`.
+- Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`.
+- `managed_reference` accepts only pre-provisioned references under `CONNECTOR_MANAGED_SECRET_PREFIX`; it rejects raw OAuth/API credentials because the platform secret manager/KMS must own the secret material.
+- `encrypted_file` mode is local pilot/dev only.
 - `memory` mode is dev/test only.
 
 ## Safe connect flow
@@ -135,7 +139,7 @@ Webhooks:
 2. Orchestra creates signed one-time OAuth state where applicable.
 3. Provider redirects back to Orchestra callback.
 4. Orchestra verifies and consumes state.
-5. Credentials are written through `CredentialVault`.
+5. Credentials are written through `CredentialVault`; in production this must resolve to an external managed-secret reference, not a local encrypted file.
 6. Initial backfill sync is enqueued.
 
 ## Safe sync flow

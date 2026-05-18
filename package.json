@@ -27,7 +27,16 @@
     "smoke:connectors:fireflies": "tsx scripts/smoke/fireflies-connector-smoke.ts",
     "smoke:connectors:fireflies:http": "tsx scripts/smoke/fireflies-connector-smoke.ts --mode=http",
     "smoke:connectors:fireflies:mock": "tsx scripts/smoke/fireflies-connector-smoke.ts --mode=mock",
-    "smoke:connectors:fireflies:dry-run": "tsx scripts/smoke/fireflies-connector-smoke.ts --dry-run"
+    "smoke:connectors:fireflies:dry-run": "tsx scripts/smoke/fireflies-connector-smoke.ts --dry-run",
+    "ops:readiness:dry-run": "tsx scripts/ops/production-readiness.ts --check=readiness",
+    "ops:retention:dry-run": "tsx scripts/ops/production-readiness.ts --check=retention",
+    "ops:metrics:dry-run": "tsx scripts/ops/production-readiness.ts --check=metrics",
+    "ops:db:static-audit": "tsx scripts/ops/production-readiness.ts --check=db-static-audit",
+    "ops:worker:dry-run": "tsx scripts/ops/production-readiness.ts --check=worker",
+    "ops:staging-seed:dry-run": "tsx scripts/ops/production-readiness.ts --check=staging-seed",
+    "ops:release-rehearsal:dry-run": "tsx scripts/ops/production-readiness.ts --check=release-rehearsal",
+    "ops:load:dry-run": "tsx scripts/ops/production-readiness.ts --check=load",
+    "security:scan:local": "tsx scripts/ops/security-scan-local.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

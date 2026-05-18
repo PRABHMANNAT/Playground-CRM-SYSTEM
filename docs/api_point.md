@@ -166,6 +166,7 @@ The role is stored as `workspaceRoleDefault` in the JWT payload, but the backend
 | `POST .../dashboard/refresh` | Yes | No | No |
 | `GET /v1/projects/:id/connectors*` | Yes | Yes (read) | No |
 | connector update/connect/sync/revoke | Yes | No | No |
+| `GET /v1/projects/:id/audit-events` | Yes | No | No |
 | `/v1/projects/:id/communications/import` | Yes | No | No |
 | `GET /v1/projects/:id/message-insights*` | Yes | Yes | No |
 | message insight ignore/create-proposal/classify | Yes | No | No |
@@ -385,6 +386,8 @@ All auth routes are prefixed `/v1/auth/`.
 - `403 signup_disabled` — public signup is disabled
 - `403 signup_invite_required` — `SIGNUP_MODE=invite_only` and email domain is not allowed
 - `409 user_exists` — email already registered
+
+Backend canonicalizes signup/login email addresses with trim + lowercase before policy checks and lookup.
 
 **Frontend integration notes:**
 - Store both tokens. Use `accessToken` for API calls, `refreshToken` for token renewal.
@@ -2084,7 +2087,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `accountLabel` | string (1–200 chars) | Optional |
 | `config` | Record<string, unknown> | Optional. Provider-specific config |
 
-`config` is metadata-only. Payloads containing token/secret/credential/password keys, OAuth token query strings, or Bearer token values are rejected with `422 connector_config_contains_secret` before persistence.
+`config` is metadata-only. Payloads containing token/secret/credential/password/API-key/authorization/private-key/signing-key fields, OAuth token query strings, or Bearer token values are rejected with `422 connector_config_contains_secret` before persistence.
 
 **Response:** Updated connector object.
 
@@ -2216,6 +2219,18 @@ Socrates routes use session-based context. Create a session per page mount. Upda
   "error": null
 }
 ```
+
+---
+
+#### `GET /v1/projects/:projectId/audit-events`
+
+**Purpose:** Manager-only audit visibility for accepted truth changes, client-share lifecycle, transcript imports, connector revokes/syncs, and operational investigations.
+
+**Auth:** Bearer token, project manager
+
+**Query params:** `eventType`, `entityType`, `actorUserId`, `from`, `to`, `cursor`, `limit`.
+
+**Response:** cursor-paginated audit events with actor summary and redacted payload. Payloads never include raw tokens, credential refs, provider credentials, raw transcript text, raw request bodies, or webhook secrets.
 
 ---
 
@@ -3420,6 +3435,7 @@ All routes implemented in `src/modules/client-view/client-view.routes.ts`. Regis
 #### Token security model
 
 - Raw token format: `cs_<32 random bytes base64url>` (prefix + 43 chars)
+- Public client route params reject malformed tokens before token hash lookup; accepted token shape is `cs_` plus 43 URL-safe base64url characters.
 - Only `tokenHash` (HMAC-SHA256 keyed on `CLIENT_SHARE_TOKEN_SECRET`) stored in DB
 - Raw token returned **only** at create and rotate time
 - Lookup: hash incoming token → find by `tokenHash` → `timingSafeEqual` verify

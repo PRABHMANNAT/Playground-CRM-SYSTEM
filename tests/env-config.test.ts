@@ -27,11 +27,16 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     JWT_REFRESH_SECRET: "prod_refresh_secret_32_chars_minimum",
     SIGNUP_MODE: "invite_only",
     SIGNUP_ALLOWED_EMAIL_DOMAINS: "orchestra.example",
-    CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+    CONNECTOR_CREDENTIAL_VAULT_MODE: "managed_reference",
+    CONNECTOR_MANAGED_SECRET_PROVIDER: "external_reference",
+    CONNECTOR_MANAGED_SECRET_PREFIX: "orchestra/",
     CONNECTOR_OAUTH_STATE_SECRET: "prod_connector_state_32_chars_minimum",
     CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "prod_connector_encryption_32_chars_minimum",
     CLIENT_SHARE_TOKEN_SECRET: "prod_client_share_32_chars_minimum",
     METRICS_TOKEN: "prod_metrics_token_32_chars_minimum",
+    TRACE_EXPORTER_OTLP_ENDPOINT: "https://otel.example/v1/traces",
+    ERROR_AGGREGATION_DSN: "https://errors.example/project",
+    UPTIME_CHECK_URLS: "https://api.orchestra.example/health,https://api.orchestra.example/metrics",
     SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0.25",
     SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: "1.25",
     SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: "3",
@@ -91,17 +96,23 @@ describe("production environment safety", () => {
     }
   });
 
-  it("accepts explicit production storage, CORS, queue, vault, and strong secrets", () => {
+  it("accepts explicit production storage, CORS, queue, managed vault, and strong secrets", () => {
     applyBaseProductionEnv();
 
     expect(getEnv()).toMatchObject({
       NODE_ENV: "production",
       QUEUE_MODE: "bullmq",
       STORAGE_DRIVER: "s3",
-      CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+      CONNECTOR_CREDENTIAL_VAULT_MODE: "managed_reference",
       SECURITY_HEADERS_ENABLED: true,
       RATE_LIMIT_ENABLED: true
     });
+  });
+
+  it("rejects local encrypted credential-vault mode in production", () => {
+    applyBaseProductionEnv({ CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file" });
+
+    expectEnvIssue("CONNECTOR_CREDENTIAL_VAULT_MODE");
   });
 
   it("requires security headers and generic rate limiting in production", () => {
@@ -110,6 +121,17 @@ describe("production environment safety", () => {
 
     applyBaseProductionEnv({ RATE_LIMIT_ENABLED: "false" });
     expectEnvIssue("RATE_LIMIT_ENABLED");
+  });
+
+  it("requires production observability sinks and uptime checks", () => {
+    applyBaseProductionEnv({ TRACE_EXPORTER_OTLP_ENDPOINT: "" });
+    expectEnvIssue("TRACE_EXPORTER_OTLP_ENDPOINT");
+
+    applyBaseProductionEnv({ ERROR_AGGREGATION_DSN: "" });
+    expectEnvIssue("ERROR_AGGREGATION_DSN");
+
+    applyBaseProductionEnv({ UPTIME_CHECK_URLS: "" });
+    expectEnvIssue("UPTIME_CHECK_URLS");
   });
 
   it("rejects open signup and missing client portal URL policy in production", () => {

@@ -21,9 +21,20 @@ jobs:
           DATABASE_URL: postgresql://user:pass@localhost:5432/orchestra
       - run: npm run typecheck
       - run: npm run build
+      - run: npm audit --audit-level=moderate
       - run: npm test
       - run: npm run eval:all
       - run: npm run smoke:backend:dry-run
       - run: npm run smoke:backend:mock
       - run: npm run smoke:connectors:fireflies:dry-run
       - run: npm run smoke:connectors:fireflies:mock
+      - run: npm run ops:readiness:dry-run
+      - run: npm run ops:retention:dry-run
+      - run: npm run ops:metrics:dry-run
+      - run: npm run ops:db:static-audit
+      - run: npm run ops:worker:dry-run
+      - run: npm run ops:staging-seed:dry-run
+      - run: npm run ops:release-rehearsal:dry-run
+      - run: npm run ops:load:dry-run
+      - run: npm run security:scan:local
+      - run: git diff --check

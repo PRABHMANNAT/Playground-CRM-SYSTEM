@@ -20,11 +20,12 @@ export class AuthService {
     password: string;
     displayName: string;
   }) {
-    this.assertSignupAllowed(input.email);
+    const email = normalizeEmail(input.email);
+    this.assertSignupAllowed(email);
 
     const existing = await this.prisma.user.findFirst({
       where: {
-        email: input.email
+        email
       }
     });
 
@@ -44,7 +45,7 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: {
         orgId: organization.id,
-        email: input.email,
+        email,
         passwordHash,
         displayName: input.displayName,
         globalRole: "owner",
@@ -76,9 +77,10 @@ export class AuthService {
   }
 
   async login(input: { email: string; password: string }) {
+    const email = normalizeEmail(input.email);
     const users = await this.prisma.user.findMany({
       where: {
-        email: input.email,
+        email,
         isActive: true
       }
     });
@@ -223,4 +225,8 @@ export class AuthService {
       throw new AppError(403, "Signup requires an invitation or approved email domain", "signup_invite_required");
     }
   }
+}
+
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
 }

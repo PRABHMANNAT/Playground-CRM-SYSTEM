@@ -12,6 +12,16 @@ const projectParamsSchema = z.object({
   projectId: z.string().uuid()
 });
 
+const auditEventsQuerySchema = z.object({
+  actorUserId: z.string().uuid().optional(),
+  eventType: z.string().trim().min(1).max(120).optional(),
+  entityType: z.string().trim().min(1).max(120).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  cursor: z.string().datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50)
+});
+
 const memberParamsSchema = projectParamsSchema.extend({
   memberId: z.string().uuid()
 });
@@ -86,6 +96,28 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
         request.authUser!.userId
       );
       return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/audit-events",
+    authGuard(async (request) => {
+      requireManager(request);
+      const params = projectParamsSchema.parse(request.params);
+      const query = auditEventsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.auditService.listProjectEvents({
+        orgId: request.authUser!.orgId,
+        projectId: params.projectId,
+        actorUserId: query.actorUserId,
+        eventType: query.eventType,
+        entityType: query.entityType,
+        from: query.from ? new Date(query.from) : undefined,
+        to: query.to ? new Date(query.to) : undefined,
+        cursor: query.cursor ? new Date(query.cursor) : undefined,
+        limit: query.limit
+      });
+
+      return { data: result.items, meta: result.meta, error: null };
     })
   );
 

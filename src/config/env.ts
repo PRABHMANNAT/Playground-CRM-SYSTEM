@@ -65,6 +65,9 @@ const envSchema = z.object({
   UPLOAD_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   SOCRATES_STREAM_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(60),
   SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
+  TRACE_EXPORTER_OTLP_ENDPOINT: optionalBlankString(z.string().url()),
+  ERROR_AGGREGATION_DSN: optionalBlankString(z.string().url()),
+  UPTIME_CHECK_URLS: z.string().default(""),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().optional(),
   REDIS_URL: z.string().default("redis://localhost:6379"),
@@ -166,7 +169,9 @@ const envSchema = z.object({
     .string()
     .default("false")
     .transform((value) => value === "true"),
-  CONNECTOR_CREDENTIAL_VAULT_MODE: z.enum(["memory", "encrypted_file"]).default("encrypted_file"),
+  CONNECTOR_CREDENTIAL_VAULT_MODE: z.enum(["memory", "encrypted_file", "managed_reference"]).default("encrypted_file"),
+  CONNECTOR_MANAGED_SECRET_PROVIDER: z.enum(["external_reference"]).default("external_reference"),
+  CONNECTOR_MANAGED_SECRET_PREFIX: z.string().min(1).default("orchestra/"),
   CONNECTOR_OAUTH_STATE_SECRET: z.string().min(16).default("change_me_connector_state_secret"),
   CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: z.string().min(16).default("change_me_connector_credential_encryption_key"),
   CONNECTOR_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
@@ -373,11 +378,11 @@ const envSchema = z.object({
       }
     }
 
-    if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "encrypted_file") {
+    if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "managed_reference") {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["CONNECTOR_CREDENTIAL_VAULT_MODE"],
-        message: "Production requires CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file"
+        message: "Production requires CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference so provider credentials live in managed secret storage/KMS, not local files"
       });
     }
 
@@ -418,6 +423,30 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["METRICS_TOKEN"],
         message: "METRICS_TOKEN must be set to a non-placeholder value of at least 32 characters in production"
+      });
+    }
+
+    if (!value.TRACE_EXPORTER_OTLP_ENDPOINT) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["TRACE_EXPORTER_OTLP_ENDPOINT"],
+        message: "Production requires TRACE_EXPORTER_OTLP_ENDPOINT so request/job traces are exported"
+      });
+    }
+
+    if (!value.ERROR_AGGREGATION_DSN) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ERROR_AGGREGATION_DSN"],
+        message: "Production requires ERROR_AGGREGATION_DSN so request/job failures reach error aggregation"
+      });
+    }
+
+    if (!value.UPTIME_CHECK_URLS.trim()) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["UPTIME_CHECK_URLS"],
+        message: "Production requires UPTIME_CHECK_URLS for external uptime checks"
       });
     }
 

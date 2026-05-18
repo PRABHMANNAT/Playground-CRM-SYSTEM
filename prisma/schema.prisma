@@ -1137,6 +1137,10 @@ model AuditEvent {
   organization Organization @relation(fields: [orgId], references: [id])
   actor       User?       @relation(fields: [actorUserId], references: [id])
 
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([orgId, eventType, createdAt(sort: Desc)])
   @@map("audit_events")
 }
 
