@@ -40,7 +40,7 @@ Output schema (required, no extra keys, no markdown):
   ],
   "open_targets": [
     {
-      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter",
+      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter | project_responsibility",
       "targetRef": { ... }     // shape depends on targetType
     }
   ],

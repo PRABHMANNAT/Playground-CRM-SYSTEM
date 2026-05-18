@@ -282,6 +282,88 @@ describe("DashboardService", () => {
     expect(payload.quickLinks.brainViewerState.pageContext).toBe("brain_overview");
   });
 
+  it("includes bounded responsibility summary in project dashboard snapshots", async () => {
+    const snapshotCreate = vi.fn(async ({ data }) => ({
+      id: "snap-project-responsibilities",
+      computedAt: new Date("2026-05-01T00:00:00.000Z"),
+      payloadJson: data.payloadJson
+    }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [
+            {
+              id: "pm-1",
+              projectRole: "dev",
+              roleInProject: "Frontend",
+              allocationPercent: 60,
+              weeklyCapacityHours: 20,
+              user: { id: "user-1", displayName: "Sara", workspaceRoleDefault: "dev" }
+            }
+          ],
+          documents: [],
+          changeProposals: [],
+          decisions: [],
+          artifacts: [],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: snapshotCreate,
+        update: vi.fn()
+      }
+    } as any;
+    const responsibilities = {
+      activeCount: 2,
+      blockedCount: 1,
+      byArea: { frontend: 1, backend: 1 },
+      byStatus: { open: 1, blocked: 1, done: 1 },
+      memberHighlights: [
+        {
+          memberId: "pm-1",
+          displayName: "Sara",
+          activeCount: 2,
+          blockedCount: 1,
+          primaryAreas: ["frontend", "backend"]
+        }
+      ],
+      quickLinks: { responsibilitiesPath: "/projects/project-1/responsibilities" }
+    };
+    const projectResponsibilitiesService = {
+      buildProjectResponsibilitySummary: vi.fn().mockResolvedValue(responsibilities)
+    };
+
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      undefined,
+      projectResponsibilitiesService as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+
+    expect(projectResponsibilitiesService.buildProjectResponsibilitySummary).toHaveBeenCalledWith("project-1");
+    expect(payload.responsibilities).toEqual(responsibilities);
+    expect(payload.teamSummary.responsibilities).toEqual(responsibilities);
+    expect(payload.responsibilities.memberHighlights).toHaveLength(1);
+    expect(JSON.stringify(payload.responsibilities)).not.toContain("passwordHash");
+  });
+
   it("marks brain stale from accepted changes or decisions newer than the accepted brain", async () => {
     const olderAccepted = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
     const newerAccepted = new Date(Date.now() - 24 * 60 * 60 * 1000);

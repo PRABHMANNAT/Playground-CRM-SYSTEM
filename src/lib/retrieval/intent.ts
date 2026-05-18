@@ -16,6 +16,7 @@ export type QueryIntent =
   | "doc_local"
   | "brain_local"
   | "dashboard_status"
+  | "team_responsibility"
   | "communication_lookup"
   | "comparison_or_diff"
   | "explain_for_role";
@@ -86,6 +87,16 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bsomeone (said|mentioned|wrote)\b/i,
       /\bconversation\b/i,
       /\bclient (said|mentioned|asked|wrote)\b/i,
+    ],
+  },
+  {
+    intent: "team_responsibility",
+    patterns: [
+      /\bwho (owns|owner|responsible for|is responsible for)\b/i,
+      /\b(responsible|responsibility|responsibilities|task|tasks|working on|assigned to|assignee)\b/i,
+      /\bwhich (tasks|responsibilities) are (blocked|open|in progress|done)\b/i,
+      /\bwhat is .{0,40}\bworking on\b/i,
+      /\b(frontend|backend|api|ai|design|qa|docs|devops|product) owner\b/i,
     ],
   },
   {

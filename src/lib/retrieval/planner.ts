@@ -36,6 +36,7 @@ export function domainsFromPlan(plan: RetrievalPlan): RetrievalDomains {
       plan.roleSafety.allowInternalMessages &&
       plan.requiresCommunicationEvidence &&
       hasDomain(plan, ["communication_threads", "communication_messages", "communication_message_chunks"]),
+    includeResponsibilities: hasDomain(plan, ["project_responsibilities"]),
   };
 }
 
@@ -65,7 +66,7 @@ function pageContextBoosts(pageContext: SocratesPageContext): Record<string, num
   switch (pageContext) {
     case "dashboard_general":
     case "dashboard_project":
-      return { dashboard_snapshots: 2.2, product_brain: 1.2, accepted_changes: 1.2 };
+      return { dashboard_snapshots: 2.2, project_responsibilities: 1.8, product_brain: 1.2, accepted_changes: 1.2 };
     case "brain_graph":
       return { brain_nodes: 2.2, brain_edges: 1.8, product_brain: 1.4, document_sections: 1.2 };
     case "brain_overview":
@@ -218,12 +219,20 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
       break;
     case "dashboard_status":
       plan.primaryDomains = ["dashboard_snapshots"];
-      plan.supportingDomains = ["product_brain", "accepted_changes", "decisions", "communication_messages"];
-      plan.sourcePrecedence = ["dashboard_facts", "accepted_changes", "accepted_truth", "source_evidence"];
+      plan.supportingDomains = ["project_responsibilities", "product_brain", "accepted_changes", "decisions", "communication_messages"];
+      plan.sourcePrecedence = ["dashboard_facts", "team_context", "accepted_changes", "accepted_truth", "source_evidence"];
       plan.mustInclude = ["dashboard_snapshots"];
-      plan.shouldInclude = ["accepted_changes", "product_brain"];
+      plan.shouldInclude = ["project_responsibilities", "accepted_changes", "product_brain"];
       plan.requiresDashboardSnapshot = true;
       plan.explanation = "Dashboard retrieval starts with the latest dashboard snapshot and only adds accepted truth/source support if needed.";
+      break;
+    case "team_responsibility":
+      plan.primaryDomains = ["project_responsibilities"];
+      plan.supportingDomains = ["dashboard_snapshots", "product_brain"];
+      plan.sourcePrecedence = ["team_context", "dashboard_facts", "accepted_truth"];
+      plan.mustInclude = ["project_responsibilities"];
+      plan.shouldInclude = ["dashboard_snapshots"];
+      plan.explanation = "Team-responsibility retrieval starts from manually tracked project responsibilities and uses dashboard facts only as summary context.";
       break;
     case "comparison_or_diff":
       plan.primaryDomains = ["product_brain", "accepted_changes", "document_sections", "communication_messages"];
@@ -274,6 +283,7 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
   if (input.pageContext === "dashboard_general" || input.pageContext === "dashboard_project") {
     plan.requiresDashboardSnapshot = true;
     plan.mustInclude = unique(["dashboard_snapshots", ...plan.mustInclude]);
+    plan.shouldInclude = unique(["project_responsibilities", ...plan.shouldInclude]);
   }
 
   return applyClientProjection({

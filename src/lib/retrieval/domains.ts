@@ -45,6 +45,10 @@ export function selectDomains(pageContext: PageContext, intent: QueryIntent): Re
   if (!isClientContext && intent === "dashboard_status") {
     overrides.includeDashboard = true;
   }
+  if (!isClientContext && intent === "team_responsibility") {
+    overrides.includeResponsibilities = true;
+    overrides.includeDashboard = true;
+  }
   if (intent === "brain_local") {
     overrides.includeBrainNodes = true;
   }
@@ -72,6 +76,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: false,
     includeDashboard: true,
     includeCommunications: false,
+    includeResponsibilities: false,
   },
   dashboard_project: {
     includeDocuments: false,
@@ -81,6 +86,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: true,
     includeDashboard: true,
     includeCommunications: false,
+    includeResponsibilities: false,
   },
   brain_overview: {
     includeDocuments: true,
@@ -90,6 +96,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: true,
     includeDashboard: false,
     includeCommunications: false,
+    includeResponsibilities: false,
   },
   brain_graph: {
     includeDocuments: true,
@@ -99,6 +106,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: false,
     includeDashboard: false,
     includeCommunications: false,
+    includeResponsibilities: false,
   },
   doc_viewer: {
     includeDocuments: true,
@@ -108,6 +116,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: false,
     includeDashboard: false,
     includeCommunications: true,
+    includeResponsibilities: false,
   },
   live_doc: {
     includeDocuments: true,
@@ -117,6 +126,7 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: true,
     includeDashboard: false,
     includeCommunications: true,
+    includeResponsibilities: false,
   },
   client_view: {
     includeDocuments: true,
@@ -126,5 +136,6 @@ const BASE_DOMAINS: Record<PageContext, RetrievalDomains> = {
     includeDecisions: false,
     includeDashboard: false,
     includeCommunications: false,
+    includeResponsibilities: false,
   },
 };

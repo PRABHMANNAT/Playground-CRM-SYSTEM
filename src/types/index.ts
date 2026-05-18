@@ -15,6 +15,7 @@ import type { DocumentService } from "../modules/documents/service.js";
 import type { DashboardService } from "../modules/dashboard/service.js";
 import type { LiveDocService } from "../modules/live-doc/service.js";
 import type { ProjectService } from "../modules/projects/service.js";
+import type { ProjectResponsibilitiesService } from "../modules/projects/responsibilities.service.js";
 import type { CommunicationsService } from "../modules/communications/communications.service.js";
 import type { SocratesService } from "../modules/socrates/service.js";
 import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
@@ -28,6 +29,7 @@ import type { RollupsService } from "../modules/project-ops/rollups.service.js";
 export interface AppServices {
   authService: AuthService;
   projectService: ProjectService;
+  projectResponsibilitiesService: ProjectResponsibilitiesService;
   documentService: DocumentService;
   brainService: BrainService;
   changeProposalService: ChangeProposalService;

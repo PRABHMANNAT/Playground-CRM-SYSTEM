@@ -107,6 +107,15 @@ export class ProjectService {
       include: {
         user: {
           select: safeProjectMemberUserSelect
+        },
+        responsibilities: {
+          where: {
+            status: { in: ["open", "in_progress", "blocked"] }
+          },
+          select: {
+            area: true,
+            status: true
+          }
         }
       }
     });
@@ -439,6 +448,10 @@ export class ProjectService {
     isActive: boolean;
     joinedAt?: Date;
     updatedAt?: Date;
+    responsibilities?: Array<{
+      area: string;
+      status: string;
+    }>;
     user?: {
       id: string;
       email: string;
@@ -458,6 +471,10 @@ export class ProjectService {
       isActive: member.isActive,
       joinedAt: member.joinedAt,
       updatedAt: member.updatedAt,
+      activeResponsibilitiesCount: member.responsibilities?.length ?? 0,
+      blockedResponsibilitiesCount:
+        member.responsibilities?.filter((responsibility) => responsibility.status === "blocked").length ?? 0,
+      primaryResponsibilityAreas: this.primaryResponsibilityAreas(member.responsibilities ?? []),
       user: member.user
         ? {
             id: member.user.id,
@@ -468,5 +485,17 @@ export class ProjectService {
           }
         : null
     };
+  }
+
+  private primaryResponsibilityAreas(responsibilities: Array<{ area: string }>) {
+    return Object.entries(
+      responsibilities.reduce<Record<string, number>>((accumulator, responsibility) => {
+        accumulator[responsibility.area] = (accumulator[responsibility.area] ?? 0) + 1;
+        return accumulator;
+      }, {})
+    )
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+      .slice(0, 3)
+      .map(([area]) => area);
   }
 }

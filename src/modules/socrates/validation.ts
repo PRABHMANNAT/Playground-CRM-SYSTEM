@@ -52,6 +52,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "change_proposal",
   "decision_record",
   "dashboard_snapshot",
+  "project_responsibility",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -61,6 +62,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "change_proposal",
   "decision_record",
   "dashboard_filter",
+  "project_responsibility",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -258,6 +260,13 @@ export class CitationValidationService {
         });
         return snapshot ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
+      case "project_responsibility": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const responsibility = await this.prisma.projectResponsibility.findFirst({
+          where: { id: citation.refId, projectId },
+        });
+        return responsibility ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
     }
   }
 }
@@ -418,6 +427,18 @@ export class OpenTargetValidationService {
         return this.hasCitation(input, "dashboard_snapshot")
           ? { valid: true }
           : { valid: false, reason: "not_backed_by_citation" };
+      }
+      case "project_responsibility": {
+        if (!this.hasCitation(input, "project_responsibility", target.targetRef.responsibilityId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const responsibility = await this.prisma.projectResponsibility.findFirst({
+          where: {
+            id: target.targetRef.responsibilityId,
+            projectId: input.projectId
+          }
+        });
+        return responsibility ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }

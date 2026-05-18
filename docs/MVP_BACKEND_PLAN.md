@@ -31,9 +31,24 @@ MVP mode simplifies the UI-facing model: active internal project members with ro
 
 Socrates Q&A keeps its existing project-access behavior in Part 1. The new MVP policy exposes `canProjectMemberUseSocrates` for later action-layer work, but Part 1 does not widen or replace Socrates route authorization.
 
+## Part 2 Status
+
+Part 2 adds lightweight team/responsibility context:
+
+- `ProjectResponsibility` Prisma model and migration.
+- CRUD routes at `/v1/projects/:projectId/responsibilities`.
+- Audit events `responsibility_created`, `responsibility_updated`, and `responsibility_deleted`.
+- Project member DTO responsibility counts and primary areas.
+- Project dashboard `responsibilities` summary with bounded counts/highlights.
+- Socrates/RAG evidence type `project_responsibility` for ownership and blocked-task questions.
+
+This is intentionally not a full project-management system. There is no Jira/Linear-style board, workflow automation, rollback, or history restore in Part 2.
+
+Normal mode keeps mutations manager-only through the existing project authorization policy. MVP mode with equal access enabled lets active internal `manager` and `dev` project members mutate responsibility context. Client-token routes and JWT workspace clients remain separate and blocked from internal responsibility routes.
+
 ## Deferred MVP Steps
 
-Later MVP parts should add PRD/SRS generation, structured context entries, diagram persistence, coding requirements extraction, Socrates actions, MVP-specific smoke, and simple apply UX if required. Those features should reuse `src/lib/mvp/policy.ts` rather than adding scattered `MVP_MODE` checks.
+Later MVP parts should add PRD/SRS generation, structured context entries beyond responsibilities, diagram persistence, coding requirements extraction, Socrates actions, MVP-specific smoke, and simple apply UX if required. Those features should reuse `src/lib/mvp/policy.ts` rather than adding scattered `MVP_MODE` checks.
 
 ## Release Boundary
 

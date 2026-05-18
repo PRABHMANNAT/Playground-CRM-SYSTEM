@@ -749,3 +749,16 @@ If the system returns pretty text without grounded citations and open-targets, t
 Every Socrates answer emits redacted AI telemetry for request/session context, intent, page context, retrieval domains, candidate counts, rerank results, final evidence ids/types, citations/open targets returned, dropped citation/open-target reasons, token estimates, model tier/name/provider, cache status, embedding/retrieval/rerank/generation/validation latency, estimated cost, degraded mode and degradation reason, schema repair attempts, low/no-evidence status, no-citation status, role-safety drops, and budget truncation.
 
 Model selection is configured through Socrates model tiers. Hard current-truth, provenance, selected-section/node, and ambiguous evidence questions use the high-quality tier; suggestions and lower-risk work use the fast tier; failures use fallback or deterministic evidence-only degraded output. Missing generation credentials do not bypass retrieval; Socrates retrieves first and returns a schema-valid degraded evidence-only answer when safe evidence exists. The model is never allowed to cite outside the final evidence pack, and degraded responses retain only backend-validated citations/open targets.
+
+## MVP Responsibility Evidence
+
+Part 2 adds `project_responsibility` as an internal Socrates evidence type for lightweight team ownership/task questions.
+
+Examples:
+
+- “Who owns frontend?”
+- “What is Sara working on?”
+- “Which tasks are blocked?”
+- “What backend responsibilities are open?”
+
+Responsibility retrieval is project-scoped and disabled for client context. Evidence cards may include `responsibilityId`, title, description, area, status, assignee display data, and a `project_responsibility` citation/open target. These rows are team context only; Socrates must not promote them to Product Brain truth, create proposals from them automatically, or expose them through tokenized client-share routes.

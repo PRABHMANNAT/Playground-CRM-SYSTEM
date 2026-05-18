@@ -2,7 +2,7 @@
 
 Generated: 2026-05-18
 
-Git commit: 8b72ae6
+Git commit: 362e445
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -106,6 +106,7 @@ Source files used:
 - `prisma/migrations/0014_part3_socrates_answer_payload/migration.sql`
 - `prisma/migrations/0015_fireflies_ai_provider/migration.sql`
 - `prisma/migrations/0016_enterprise_audit_indexes/migration.sql`
+- `prisma/migrations/0017_mvp_project_responsibilities/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -191,6 +192,8 @@ Source files used:
 - `src/modules/project-ops/routes.ts`
 - `src/modules/project-ops/schemas.ts`
 - `src/modules/project-ops/service.ts`
+- `src/modules/projects/responsibilities.routes.ts`
+- `src/modules/projects/responsibilities.schemas.ts`
 - `src/modules/projects/routes.ts`
 - `src/modules/socrates/answer-finalizer.ts`
 - `src/modules/socrates/evidence.ts`
@@ -207,11 +210,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 47
+Prisma model count: 48
 
-Prisma enum count: 52
+Prisma enum count: 55
 
-Migration count: 16
+Migration count: 17
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -253,6 +256,7 @@ model Organization {
   calendarConnections    ProjectCalendarConnection[]
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
+  projectResponsibilities ProjectResponsibility[]
 
   @@map("organizations")
 }
@@ -280,6 +284,7 @@ model Organization {
 | calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+| projectResponsibilities | projectResponsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
 
 Constraints and mappings:
 
@@ -329,6 +334,8 @@ model User {
   createdEventSeries         ProjectEventSeries[]      @relation("created_event_series")
   createdCalendarConnections ProjectCalendarConnection[] @relation("created_calendar_connections")
   createdCostEntries         ProjectCostEntry[]        @relation("created_cost_entries")
+  createdProjectResponsibilities ProjectResponsibility[] @relation("created_project_responsibilities")
+  updatedProjectResponsibilities ProjectResponsibility[] @relation("updated_project_responsibilities")
 
   @@unique([orgId, email])
   @@map("users")
@@ -372,6 +379,8 @@ model User {
 | createdEventSeries | createdEventSeries | ProjectEventSeries[] | no | yes | - | - | @relation("created_event_series") | @relation("created_event_series") |
 | createdCalendarConnections | createdCalendarConnections | ProjectCalendarConnection[] | no | yes | - | - | @relation("created_calendar_connections") | @relation("created_calendar_connections") |
 | createdCostEntries | createdCostEntries | ProjectCostEntry[] | no | yes | - | - | @relation("created_cost_entries") | @relation("created_cost_entries") |
+| createdProjectResponsibilities | createdProjectResponsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("created_project_responsibilities") | @relation("created_project_responsibilities") |
+| updatedProjectResponsibilities | updatedProjectResponsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("updated_project_responsibilities") | @relation("updated_project_responsibilities") |
 
 Constraints and mappings:
 
@@ -476,6 +485,7 @@ model Project {
   calendarConnections  ProjectCalendarConnection[]
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
+  responsibilities      ProjectResponsibility[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -534,6 +544,7 @@ model Project {
 | calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+| responsibilities | responsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
 
 Constraints and mappings:
 
@@ -561,6 +572,7 @@ model ProjectMember {
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
   project             Project     @relation(fields: [projectId], references: [id])
   user                User        @relation(fields: [userId], references: [id])
+  responsibilities     ProjectResponsibility[] @relation("member_project_responsibilities")
 
   @@unique([projectId, userId])
   @@map("project_members")
@@ -581,11 +593,82 @@ model ProjectMember {
 | updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
 | project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 | user | user | User | no | no | - | - | @relation(fields: [userId], references: [id]) | @relation(fields: [userId], references: [id]) |
+| responsibilities | responsibilities | ProjectResponsibility[] | no | yes | - | - | @relation("member_project_responsibilities") | @relation("member_project_responsibilities") |
 
 Constraints and mappings:
 
 - `@@unique([projectId, userId])`
 - `@@map("project_members")`
+
+
+### ProjectResponsibility
+
+DB table: `project_responsibilities`
+
+Primary key: `id`
+
+```prisma
+model ProjectResponsibility {
+  id              String                      @id @default(uuid()) @db.Uuid
+  orgId           String                      @map("org_id") @db.Uuid
+  projectId       String                      @map("project_id") @db.Uuid
+  memberId        String?                     @map("member_id") @db.Uuid
+  assigneeName    String?                     @map("assignee_name")
+  title           String
+  description     String?
+  area            ProjectResponsibilityArea
+  status          ProjectResponsibilityStatus @default(open)
+  source          ProjectResponsibilitySource @default(manual)
+  createdByUserId String                      @map("created_by_user_id") @db.Uuid
+  updatedByUserId String                      @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization                @relation(fields: [orgId], references: [id])
+  project         Project                     @relation(fields: [projectId], references: [id])
+  member          ProjectMember?              @relation("member_project_responsibilities", fields: [memberId], references: [id])
+  createdBy       User                        @relation("created_project_responsibilities", fields: [createdByUserId], references: [id])
+  updatedBy       User                        @relation("updated_project_responsibilities", fields: [updatedByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([projectId, status])
+  @@index([projectId, area])
+  @@index([projectId, memberId])
+  @@index([projectId, createdAt])
+  @@map("project_responsibilities")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| memberId | member_id | String? | yes | no | - | @db.Uuid | - | @map("member_id") @db.Uuid |
+| assigneeName | assignee_name | String? | yes | no | - | - | - | @map("assignee_name") |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| area | area | ProjectResponsibilityArea | no | no | - | - | - | - |
+| status | status | ProjectResponsibilityStatus | no | no | @default(open) | - | - | @default(open) |
+| source | source | ProjectResponsibilitySource | no | no | @default(manual) | - | - | @default(manual) |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String | no | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| member | member | ProjectMember? | yes | no | - | - | @relation("member_project_responsibilities", fields: [memberId], references: [id]) | @relation("member_project_responsibilities", fields: [memberId], references: [id]) |
+| createdBy | createdBy | User | no | no | - | - | @relation("created_project_responsibilities", fields: [createdByUserId], references: [id]) | @relation("created_project_responsibilities", fields: [createdByUserId], references: [id]) |
+| updatedBy | updatedBy | User | no | no | - | - | @relation("updated_project_responsibilities", fields: [updatedByUserId], references: [id]) | @relation("updated_project_responsibilities", fields: [updatedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([projectId, status])`
+- `@@index([projectId, area])`
+- `@@index([projectId, memberId])`
+- `@@index([projectId, createdAt])`
+- `@@map("project_responsibilities")`
 
 
 ### Document
@@ -3119,6 +3202,52 @@ enum ProjectRole {
 ```
 
 
+### ProjectResponsibilityArea
+
+Values: `frontend`, `backend`, `api`, `ai`, `design`, `qa`, `docs`, `devops`, `product`, `other`
+
+```prisma
+enum ProjectResponsibilityArea {
+  frontend
+  backend
+  api
+  ai
+  design
+  qa
+  docs
+  devops
+  product
+  other
+}
+```
+
+
+### ProjectResponsibilityStatus
+
+Values: `open`, `in_progress`, `done`, `blocked`
+
+```prisma
+enum ProjectResponsibilityStatus {
+  open
+  in_progress
+  done
+  blocked
+}
+```
+
+
+### ProjectResponsibilitySource
+
+Values: `manual`, `socrates`
+
+```prisma
+enum ProjectResponsibilitySource {
+  manual
+  socrates
+}
+```
+
+
 ### DocumentKind
 
 Values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`
@@ -3554,7 +3683,7 @@ enum SocratesResponseStatus {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`
 
 ```prisma
 enum SocratesCitationType {
@@ -3567,13 +3696,14 @@ enum SocratesCitationType {
   change_proposal
   decision_record
   dashboard_snapshot
+  project_responsibility
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -3585,6 +3715,7 @@ enum SocratesOpenTargetType {
   change_proposal
   decision_record
   dashboard_filter
+  project_responsibility
 }
 ```
 
@@ -3834,11 +3965,12 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 15 |
-| User | users | 9 | 24 |
+| Organization | organizations | 2 | 16 |
+| User | users | 9 | 26 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 40 |
-| ProjectMember | project_members | 9 | 2 |
+| Project | projects | 5 | 41 |
+| ProjectMember | project_members | 9 | 3 |
+| ProjectResponsibility | project_responsibilities | 8 | 5 |
 | Document | documents | 5 | 3 |
 | DocumentVersion | document_versions | 13 | 5 |
 | DocumentSection | document_sections | 16 | 4 |
@@ -3897,6 +4029,12 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | Project | @@map("projects") |
 | ProjectMember | @@unique([projectId, userId]) |
 | ProjectMember | @@map("project_members") |
+| ProjectResponsibility | @@index([orgId]) |
+| ProjectResponsibility | @@index([projectId, status]) |
+| ProjectResponsibility | @@index([projectId, area]) |
+| ProjectResponsibility | @@index([projectId, memberId]) |
+| ProjectResponsibility | @@index([projectId, createdAt]) |
+| ProjectResponsibility | @@map("project_responsibilities") |
 | Document | @@map("documents") |
 | DocumentVersion | @@unique([documentId, checksumSha256]) |
 | DocumentVersion | @@index([documentId, createdAt(sort: Desc)]) |
@@ -4056,6 +4194,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0014_part3_socrates_answer_payload | prisma/migrations/0014_part3_socrates_answer_payload/migration.sql | 72 |
 | 0015_fireflies_ai_provider | prisma/migrations/0015_fireflies_ai_provider/migration.sql | 75 |
 | 0016_enterprise_audit_indexes | prisma/migrations/0016_enterprise_audit_indexes/migration.sql | 488 |
+| 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2735 |
 
 
 ## 7. API Request/Response Schemas
@@ -4185,6 +4324,11 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/routes.ts | PATCH | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
 | src/modules/project-ops/routes.ts | DELETE | /projects/:projectId/subscriptions/:subscriptionId | public or route-local validation |
 | src/modules/project-ops/routes.ts | GET | /projects/:projectId/subscriptions/renewals | public or route-local validation |
+| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | public or route-local validation |
+| src/modules/projects/responsibilities.routes.ts | POST | /projects/:projectId/responsibilities | public or route-local validation |
+| src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
+| src/modules/projects/responsibilities.routes.ts | PATCH | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
+| src/modules/projects/responsibilities.routes.ts | DELETE | /projects/:projectId/responsibilities/:responsibilityId | public or route-local validation |
 | src/modules/projects/routes.ts | POST | /projects | public or route-local validationrequireManager |
 | src/modules/projects/routes.ts | GET | /projects | public or route-local validation |
 | src/modules/projects/routes.ts | GET | /projects/:projectId | public or route-local validation |
@@ -4312,6 +4456,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/project-ops/schemas.ts | costEntryListQuerySchema |
 | src/modules/project-ops/schemas.ts | financialBreakdownQuerySchema |
 | src/modules/project-ops/schemas.ts | renewalsQuerySchema |
+| src/modules/projects/responsibilities.schemas.ts | responsibilityAreaSchema |
+| src/modules/projects/responsibilities.schemas.ts | responsibilityStatusSchema |
+| src/modules/projects/responsibilities.schemas.ts | responsibilitySourceSchema |
+| src/modules/projects/responsibilities.schemas.ts | responsibilityParamsSchema |
+| src/modules/projects/responsibilities.schemas.ts | projectResponsibilitiesParamsSchema |
+| src/modules/projects/responsibilities.schemas.ts | listResponsibilitiesQuerySchema |
+| src/modules/projects/responsibilities.schemas.ts | createResponsibilitySchema |
+| src/modules/projects/responsibilities.schemas.ts | updateResponsibilitySchema |
 | src/modules/socrates/schemas.ts | pageContextEnum |
 | src/modules/socrates/schemas.ts | selectedRefTypeEnum |
 | src/modules/socrates/schemas.ts | viewerStateSchema |
@@ -4368,6 +4520,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | project-ops | src/modules/project-ops/recurring.service.ts |
 | project-ops | src/modules/project-ops/rollups.service.ts |
 | project-ops | src/modules/project-ops/service.ts |
+| projects | src/modules/projects/responsibilities.service.ts |
 | projects | src/modules/projects/service.ts |
 | socrates | src/modules/socrates/service.ts |
 

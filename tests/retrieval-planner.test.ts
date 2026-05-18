@@ -63,6 +63,15 @@ describe("buildRetrievalPlan", () => {
     expect(plan.mustInclude[0]).toBe("dashboard_snapshots");
   });
 
+  it("routes team responsibility questions through project responsibility context first", () => {
+    const plan = makePlan({ intent: "team_responsibility", pageContext: "dashboard_project" });
+
+    expect(plan.primaryDomains[0]).toBe("project_responsibilities");
+    expect(plan.sourcePrecedence[0]).toBe("team_context");
+    expect(plan.mustInclude).toContain("project_responsibilities");
+    expect(domainsFromPlan(plan).includeResponsibilities).toBe(true);
+  });
+
   it("hard-filters internal communication and proposal domains in client view", () => {
     const plan = makePlan({
       intent: "communication_lookup",

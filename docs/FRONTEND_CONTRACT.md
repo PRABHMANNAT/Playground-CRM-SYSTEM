@@ -1713,3 +1713,16 @@ The MVP frontend should consume [MVP_SCOPE.md](MVP_SCOPE.md) and [MVP_FEATURE_FL
 When `MVP_MODE=true`, do not show role hierarchy or approval complexity as primary UX. When `MVP_EQUAL_PROJECT_ACCESS=true`, active internal project members can share selected MVP-safe actions. Continue using internal JWT routes only for authenticated internal users, and tokenized `/v1/client/:token/*` routes only for client portal experiences.
 
 Manual import and Fireflies.ai are MVP communication sources. Do not render disabled direct Slack/Gmail/Outlook/Teams/WhatsApp connectors unless the provider is explicitly enabled by backend readiness.
+
+## MVP Part 2 Team Responsibility Contract
+
+Use [MVP_FRONTEND_CONTRACT.md](MVP_FRONTEND_CONTRACT.md) for the focused MVP route contract.
+
+Part 2 adds internal lightweight responsibilities:
+
+- CRUD: `/v1/projects/:projectId/responsibilities`
+- Dashboard: project dashboard payloads include a bounded `responsibilities` summary
+- Socrates: responsibility questions may return `project_responsibility` citations/open targets
+- Audit: create/update/delete emit responsibility audit events
+
+Render this as simple ownership/task context for MVP setup. Do not expose it as a full task board, do not imply rollback/history restore, and do not treat responsibility rows as Product Brain truth. Normal mode remains manager-only for mutations; MVP equal-access mode permits active internal `manager`/`dev` project members.

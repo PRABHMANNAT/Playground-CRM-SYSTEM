@@ -21,6 +21,7 @@ import { CalendarConnectionsService } from "./modules/project-ops/calendar-conne
 import { CostEntriesService } from "./modules/project-ops/cost-entries.service.js";
 import { RollupsService } from "./modules/project-ops/rollups.service.js";
 import { ProjectService } from "./modules/projects/service.js";
+import { ProjectResponsibilitiesService } from "./modules/projects/responsibilities.service.js";
 import { SocratesService } from "./modules/socrates/service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
 import { ClientViewService } from "./modules/client-view/client-view.service.js";
@@ -47,6 +48,12 @@ export function buildContext(input: {
     nodeEnv: input.env.NODE_ENV
   });
   const projectService = new ProjectService(input.prisma, auditService, jobs, input.env);
+  const projectResponsibilitiesService = new ProjectResponsibilitiesService(
+    input.prisma,
+    projectService,
+    auditService,
+    jobs
+  );
 
   const brainService = new BrainService(input.prisma, input.generationProvider, jobs, projectService, auditService);
   const documentService = new DocumentService(
@@ -101,7 +108,8 @@ export function buildContext(input: {
     projectService,
     auditService,
     input.telemetry,
-    projectOpsService
+    projectOpsService,
+    projectResponsibilitiesService
   );
   const communicationsService = new CommunicationsService(
     input.prisma,
@@ -133,6 +141,7 @@ export function buildContext(input: {
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),
     projectService,
+    projectResponsibilitiesService,
     documentService,
     brainService,
     changeProposalService,

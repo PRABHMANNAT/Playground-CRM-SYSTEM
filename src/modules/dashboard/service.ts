@@ -11,6 +11,7 @@ import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { AuditService } from "../audit/service.js";
 import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
+import type { ProjectResponsibilitiesService } from "../projects/responsibilities.service.js";
 
 type WorkloadLabel = "normal" | "watch" | "overloaded" | "unknown";
 type AttentionLabel = "healthy" | "watch" | "attention";
@@ -38,11 +39,29 @@ type TeamSummary = {
   headcount: number;
   roleBreakdown: Record<string, number>;
   members: TeamMember[];
+  responsibilities: ResponsibilitySummary;
   workload: {
     label: "healthy" | "watch" | "attention" | "unknown";
     overloadedCount: number;
     watchCount: number;
     unknownCount: number;
+  };
+};
+
+type ResponsibilitySummary = {
+  activeCount: number;
+  blockedCount: number;
+  byArea: Record<string, number>;
+  byStatus: Record<string, number>;
+  memberHighlights: Array<{
+    memberId: string;
+    displayName: string;
+    activeCount: number;
+    blockedCount: number;
+    primaryAreas: string[];
+  }>;
+  quickLinks: {
+    responsibilitiesPath: string;
   };
 };
 
@@ -240,6 +259,7 @@ type ProjectDashboardPayload = {
   changes: ChangeSummary;
   decisions: DecisionSummary;
   communication: CommunicationSummary;
+  responsibilities: ResponsibilitySummary;
   meetings: {
     upcoming: Array<{
       id: string;
@@ -314,7 +334,8 @@ export class DashboardService {
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
     private readonly telemetry: TelemetryService,
-    private readonly projectOpsService?: ProjectOpsService
+    private readonly projectOpsService?: ProjectOpsService,
+    private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -789,8 +810,9 @@ export class DashboardService {
       }
     });
 
-    const [teamSummary, projectOps] = await Promise.all([
-      Promise.resolve(this.buildTeamSummary(project.members)),
+    const [responsibilitySummary, projectOps] = await Promise.all([
+      this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
+        Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectOpsService?.buildProjectSummary(projectId) ??
         Promise.resolve({
           meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
@@ -807,6 +829,7 @@ export class DashboardService {
           subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
         })
     ]);
+    const teamSummary = this.buildTeamSummary(project.members, responsibilitySummary);
     const documents = this.buildDocumentReadiness(project.documents);
     const brain = this.buildBrainFreshness(project.artifacts[0] ?? null, documents, project.changeProposals, project.decisions);
     const changes = this.buildChangeSummary(project.changeProposals);
@@ -847,6 +870,7 @@ export class DashboardService {
       changes,
       decisions,
       communication,
+      responsibilities: responsibilitySummary,
       meetings: projectOps.meetings,
       deadlines: projectOps.deadlines,
       financials: projectOps.financials,
@@ -933,7 +957,8 @@ export class DashboardService {
       allocationPercent: number | null;
       weeklyCapacityHours: number | null;
       user: { id: string; displayName: string };
-    }>
+    }>,
+    responsibilitySummary?: ResponsibilitySummary
   ): TeamSummary {
     const roleBreakdown = members.reduce<Record<string, number>>((accumulator, member) => {
       accumulator[member.projectRole] = (accumulator[member.projectRole] ?? 0) + 1;
@@ -959,6 +984,7 @@ export class DashboardService {
       headcount: mappedMembers.length,
       roleBreakdown,
       members: mappedMembers,
+      responsibilities: responsibilitySummary ?? this.emptyResponsibilitySummary(""),
       workload: {
         label:
           overloadedCount > 0
@@ -971,6 +997,19 @@ export class DashboardService {
         overloadedCount,
         watchCount,
         unknownCount
+      }
+    };
+  }
+
+  private emptyResponsibilitySummary(projectId: string): ResponsibilitySummary {
+    return {
+      activeCount: 0,
+      blockedCount: 0,
+      byArea: {},
+      byStatus: {},
+      memberHighlights: [],
+      quickLinks: {
+        responsibilitiesPath: `/projects/${projectId}/responsibilities`
       }
     };
   }

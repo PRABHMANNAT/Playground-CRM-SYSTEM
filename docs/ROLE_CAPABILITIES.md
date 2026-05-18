@@ -436,3 +436,11 @@ Normal mode keeps this manager/dev/client matrix unchanged.
 When `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`, the backend may allow active internal project members with role `manager` or `dev` to perform selected MVP-safe actions equally. This is a runtime policy layer only: role fields stay in the database, audit still records actor/time/action, Product Brain truth-gating remains intact, and accepted truth still moves through the existing safe backend pathways.
 
 MVP equal access does not apply to tokenized client-share routes, JWT users with `workspaceRoleDefault=client`, project-role `client`, inactive members, non-members, wrong-org users, or wrong-project users.
+
+## MVP Part 2 Responsibility Roles
+
+Normal mode keeps responsibility mutations manager-only, matching the existing full-backend role model.
+
+When `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`, active internal `manager` and `dev` project members can create, update, and delete lightweight responsibility rows. Reads require active project membership. JWT workspace clients, project-role clients, tokenized client shares, inactive members, non-members, and wrong-project users remain denied.
+
+Responsibility changes emit audit events with actor, project, entity id, before/after or deleted snapshot, and timestamp via `audit_events`. These rows are team context for dashboard/Socrates only and do not change accepted Product Brain truth.

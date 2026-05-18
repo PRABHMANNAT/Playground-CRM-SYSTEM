@@ -8,6 +8,7 @@ const chunkId = "22222222-2222-2222-2222-222222222222";
 const messageId = "33333333-3333-3333-3333-333333333333";
 const proposalId = "44444444-4444-4444-4444-444444444444";
 const snapshotId = "55555555-5555-5555-5555-555555555555";
+const responsibilityId = "55555555-6666-5555-5555-555555555555";
 const brainNodeId = "66666666-1111-1111-1111-666666666666";
 const currentGraphId = "66666666-2222-2222-2222-666666666666";
 const oldGraphId = "66666666-3333-3333-3333-666666666666";
@@ -113,6 +114,12 @@ function prismaMock() {
         id: snapshotId,
         projectId,
         scope: "project",
+      }),
+    },
+    projectResponsibility: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: responsibilityId,
+        projectId,
       }),
     },
   };
@@ -243,6 +250,34 @@ describe("CitationValidationService", () => {
         ],
       },
     });
+  });
+
+  it("validates project responsibility citations for internal evidence only", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+
+    const result = await service.validate({
+      citations: [{ type: "project_responsibility", refId: responsibilityId, label: "Sara owns frontend" }],
+      evidenceCards: [
+        card({
+          evidenceId: "ev_resp",
+          sourceType: "project_responsibility",
+          title: "Sara owns frontend",
+          citationRef: { type: "project_responsibility", id: responsibilityId, label: "Sara owns frontend" },
+          openTarget: {
+            targetType: "project_responsibility",
+            targetRef: { projectId, responsibilityId }
+          },
+          trace: { responsibilityId }
+        })
+      ],
+      projectId,
+      isClientContext: false,
+      intent: "team_responsibility",
+    });
+
+    expect(result.valid).toEqual([
+      expect.objectContaining({ type: "project_responsibility", refId: responsibilityId, label: "Sara owns frontend" })
+    ]);
   });
 
   it("drops general dashboard snapshot citations that are not in the active project org", async () => {

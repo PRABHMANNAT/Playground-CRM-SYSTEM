@@ -281,6 +281,75 @@ describe("brain-centric retrieval orchestration", () => {
     expect(ranked[0].sourceType).toBe("dashboard_snapshot");
   });
 
+  it("retrieves project responsibilities first for team ownership questions", async () => {
+    const prisma = {
+      ...makePrisma(),
+      projectResponsibility: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "resp-frontend",
+            projectId: "project-1",
+            title: "Own frontend shell",
+            description: "Sara owns the MVP frontend shell and onboarding page.",
+            area: "frontend",
+            status: "open",
+            assigneeName: null,
+            memberId: "member-sara",
+            createdAt: new Date("2026-05-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-05-02T00:00:00.000Z"),
+            member: {
+              id: "member-sara",
+              userId: "user-sara",
+              user: { displayName: "Sara", email: "sara@example.com" }
+            }
+          }
+        ])
+      }
+    } as any;
+    const plan = buildRetrievalPlan({
+      intent: "team_responsibility",
+      pageContext: "dashboard_project",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: false,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+
+    const raw = await hybridRetrieveDetailed(prisma, {} as any, "org-1", {
+      ...baseInput,
+      query: "Who owns frontend?",
+      intent: "team_responsibility",
+      domains: domainsFromPlan(plan),
+      plan,
+    });
+    const ranked = rerank({
+      candidates: raw.candidates,
+      pageContext: "dashboard_project",
+      intent: "team_responsibility",
+      topK: 8,
+      isClientContext: false,
+      plan,
+    });
+
+    expect(prisma.projectResponsibility.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: "project-1" }
+      })
+    );
+    expect(ranked[0]).toMatchObject({
+      sourceType: "project_responsibility",
+      responsibilityId: "resp-frontend",
+      sourcePrecedence: "team_context",
+      citationRef: { type: "project_responsibility", id: "resp-frontend" },
+      openTarget: {
+        targetType: "project_responsibility",
+        targetRef: { projectId: "project-1", responsibilityId: "resp-frontend" }
+      }
+    });
+  });
+
   it("does not use flat chunks as the universal first path", async () => {
     const plan = buildRetrievalPlan({
       intent: "current_truth",

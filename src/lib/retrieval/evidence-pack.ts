@@ -28,6 +28,7 @@ export interface EvidenceCard {
     changeProposalId?: string;
     decisionRecordId?: string;
     dashboardSnapshotId?: string;
+    responsibilityId?: string;
   };
 }
 
@@ -71,6 +72,7 @@ export function estimateTokens(text: string): number {
 function defaultIntentLimit(intent: RetrievalIntent): number {
   switch (intent) {
     case "dashboard_status":
+    case "team_responsibility":
       return 5;
     case "current_truth":
     case "doc_local":
@@ -107,6 +109,7 @@ function citationRefForCandidate(candidate: RetrievalCandidate): EvidenceCard["c
   if (candidate.changeProposalId) return { type: "change_proposal", id: candidate.changeProposalId, label: candidate.label };
   if (candidate.decisionRecordId) return { type: "decision_record", id: candidate.decisionRecordId, label: candidate.label };
   if (candidate.dashboardSnapshotId) return { type: "dashboard_snapshot", id: candidate.dashboardSnapshotId, label: candidate.label };
+  if (candidate.responsibilityId) return { type: "project_responsibility", id: candidate.responsibilityId, label: candidate.label };
   if (candidate.artifactVersionId && candidate.sourceType === "product_brain") {
     return { type: "product_brain", id: candidate.artifactVersionId, label: candidate.label };
   }
@@ -149,7 +152,8 @@ export function buildEvidenceCards(input: {
             artifactVersionId: candidate.domain === "client_safe_brain" ? candidate.artifactVersionId : undefined,
             documentSectionId: candidate.documentSectionId,
             documentChunkId: candidate.documentChunkId,
-            dashboardSnapshotId: candidate.dashboardSnapshotId
+            dashboardSnapshotId: candidate.dashboardSnapshotId,
+            responsibilityId: candidate.responsibilityId
           }
         : {
             artifactVersionId: candidate.artifactVersionId,
@@ -161,7 +165,8 @@ export function buildEvidenceCards(input: {
             threadId: candidate.threadId,
             changeProposalId: candidate.changeProposalId,
             decisionRecordId: candidate.decisionRecordId,
-            dashboardSnapshotId: candidate.dashboardSnapshotId
+            dashboardSnapshotId: candidate.dashboardSnapshotId,
+            responsibilityId: candidate.responsibilityId
           };
 
       return {

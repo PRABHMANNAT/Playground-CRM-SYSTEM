@@ -1978,3 +1978,50 @@ Public Socrates route paths, SSE event names, citation shapes, and open-target s
 In MVP mode with equal access enabled, active internal `manager` and `dev` project members can use selected MVP-safe mutation routes that remain manager-only in normal mode. Client-token routes stay separate. Disabled provider operations return `communication_provider_disabled_in_mvp`; disabled advanced feature routes return `feature_disabled`.
 
 Part 1 does not add new PRD generation, context-entry, diagram-persistence, coding-requirements, Socrates-action, or MVP-smoke endpoints.
+
+## MVP Part 2 Responsibilities API
+
+Part 2 adds lightweight internal responsibility context. It is not a full task-management product and does not alter Product Brain truth by itself.
+
+Routes:
+
+- `GET /v1/projects/:projectId/responsibilities`
+- `POST /v1/projects/:projectId/responsibilities`
+- `GET /v1/projects/:projectId/responsibilities/:responsibilityId`
+- `PATCH /v1/projects/:projectId/responsibilities/:responsibilityId`
+- `DELETE /v1/projects/:projectId/responsibilities/:responsibilityId`
+
+List query supports `status`, `area`, `memberId`, `q`, `page`, and `pageSize`.
+
+Create body requires `title`, `area`, and at least one of `memberId` or `assigneeName`. Optional fields are `description`, `status`, and `source`. `source` is `manual | socrates`; `socrates` is reserved for future action creation.
+
+Response DTO:
+
+```json
+{
+  "id": "uuid",
+  "projectId": "uuid",
+  "memberId": "uuid-or-null",
+  "assigneeName": "manual label or null",
+  "title": "Own frontend",
+  "description": "Optional bounded text",
+  "area": "frontend",
+  "status": "open",
+  "source": "manual",
+  "assignee": {
+    "memberId": "uuid",
+    "userId": "uuid",
+    "displayName": "Sara",
+    "email": "sara@example.com",
+    "roleInProject": "Frontend"
+  },
+  "createdByUserId": "uuid",
+  "updatedByUserId": "uuid",
+  "createdAt": "ISO datetime",
+  "updatedAt": "ISO datetime"
+}
+```
+
+Normal mode preserves manager-only mutations. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal `manager` and `dev` project members to mutate responsibility context. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
+
+Dashboard project payloads include `responsibilities` with active/blocked counts, `byArea`, `byStatus`, member highlights, and `quickLinks.responsibilitiesPath`. Socrates can cite `project_responsibility` evidence and return a `project_responsibility` open target, but responsibilities remain team context and are not accepted Product Brain truth.

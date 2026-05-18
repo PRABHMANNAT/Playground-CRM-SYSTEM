@@ -3633,3 +3633,33 @@ The backend now enforces Socrates-specific prompt/evidence budgets through `SOCR
 For `mvp-v0`, endpoint paths remain the same. Runtime flags control whether selected manager-only MVP actions can be performed by active internal project members and whether advanced provider/finance/subscription/calendar/version-history surfaces are visible.
 
 Default MVP providers are `manual_import` and `fireflies_ai`. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp provider actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Finance/subscription/external-calendar/version-history routes can return `feature_disabled` when their MVP flags are off.
+
+### MVP Part 2 responsibility endpoints
+
+`GET /v1/projects/:projectId/responsibilities`
+Query: `status`, `area`, `memberId`, `q`, `page`, `pageSize`
+→ `{ data: ProjectResponsibilityItem[], meta: { page, pageSize, totalCount, totalPages }, error: null }`
+
+`POST /v1/projects/:projectId/responsibilities`
+Body: `{ memberId?, assigneeName?, title, description?, area, status?, source? }`
+→ `ProjectResponsibilityItem`
+
+`GET /v1/projects/:projectId/responsibilities/:responsibilityId`
+→ `ProjectResponsibilityItem`
+
+`PATCH /v1/projects/:projectId/responsibilities/:responsibilityId`
+Body: partial `{ memberId?, assigneeName?, title?, description?, area?, status? }`
+→ `ProjectResponsibilityItem`
+
+`DELETE /v1/projects/:projectId/responsibilities/:responsibilityId`
+→ `{ ok: true, deletedId }`
+
+`ProjectResponsibilityItem`: `{ id, projectId, memberId, assigneeName, title, description, area, status, source, assignee, createdByUserId, updatedByUserId, createdAt, updatedAt }`
+
+Areas: `frontend`, `backend`, `api`, `ai`, `design`, `qa`, `docs`, `devops`, `product`, `other`.
+Statuses: `open`, `in_progress`, `done`, `blocked`.
+Sources: `manual`, `socrates`.
+
+Auth: normal mode keeps mutations manager-only. MVP mode with equal access enabled allows active internal `manager`/`dev` members to mutate. Client JWTs and tokenized client routes remain blocked from these internal routes.
+
+Dashboard: project dashboard responses include `responsibilities` summary. Socrates: ownership/task questions can return `project_responsibility` citations/open targets. Responsibility rows are team context only and do not become Product Brain truth automatically.

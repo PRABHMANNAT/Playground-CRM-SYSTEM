@@ -32,6 +32,12 @@ describe("classifyIntent", () => {
     expect(classifyIntent("What projects need attention?")).toBe("dashboard_status");
   });
 
+  it("classifies responsibility ownership and blocked-task questions", () => {
+    expect(classifyIntent("Who owns frontend?")).toBe("team_responsibility");
+    expect(classifyIntent("What is Sara working on?")).toBe("team_responsibility");
+    expect(classifyIntent("Which tasks are blocked?")).toBe("team_responsibility");
+  });
+
   it("classifies comparison queries as comparison_or_diff", () => {
     expect(classifyIntent("Compare the original and current requirement")).toBe("comparison_or_diff");
     expect(classifyIntent("Compare original PRD vs current truth")).toBe("comparison_or_diff");

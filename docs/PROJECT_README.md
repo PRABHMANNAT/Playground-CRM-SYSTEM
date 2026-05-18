@@ -38,6 +38,7 @@ The current backend supports:
 - Communication ingestion, connector readiness, normalized immutable evidence, conservative message intelligence, review-gated proposals, and manager-only truth acceptance.
 - Fireflies.ai meeting transcript connector support through `fireflies_ai`: manual completed-transcript import is implemented, API sync requires server-side `FIREFLIES_API_KEY`, webhook delivery requires `FIREFLIES_WEBHOOK_SECRET`, and live provider proof remains separate from baseline launch smoke.
 - Fireflies.ai official API discovery is tracked in [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md), and provider-specific smoke diagnostics run through `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock`.
+- MVP `mvp-v0` runtime profile with lightweight `ProjectResponsibility` routes for team ownership/task context, dashboard summaries, Socrates responsibility evidence, and audit-backed change tracking.
 - Client portal routes with server-side safe projections.
 - Project Ops and Feature 8 calendar/cost support where implemented.
 

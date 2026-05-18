@@ -1376,3 +1376,34 @@ Indexes: `(projectId, occurredAt)`, `(projectId, category, occurredAt)`.
 - calendar imports normalize into `ProjectEvent` with `source=imported` and `externalCalendarRef` for idempotency
 - cost entries are a simple ledger; `spentAmount` in `ProjectFinancialSummary` tracks the manager-maintained figure; ops summary takes `max(spentAmount, ledgerTotal)` as the authoritative number
 - all F8 models are org/project scoped and feed dashboard snapshots via the same refresh hook used in F7
+
+---
+
+## 18. MVP project responsibility context
+
+Part 2 adds `ProjectResponsibility` as lightweight internal project context for team setup, dashboard summaries, and Socrates responsibility questions.
+
+Enums:
+
+- `ProjectResponsibilityArea`: `frontend`, `backend`, `api`, `ai`, `design`, `qa`, `docs`, `devops`, `product`, `other`
+- `ProjectResponsibilityStatus`: `open`, `in_progress`, `done`, `blocked`
+- `ProjectResponsibilitySource`: `manual`, `socrates`
+
+Key fields:
+
+- `orgId`, `projectId` for tenant/project scoping
+- optional `memberId` for an internal `ProjectMember`
+- optional `assigneeName` for a manual label when the assignee is not yet an internal member
+- `title`, `description`, `area`, `status`, `source`
+- `createdByUserId`, `updatedByUserId`, `createdAt`, `updatedAt`
+
+Indexes cover org, project/status, project/area, project/member, and project/createdAt.
+
+Design rules:
+
+- At least one of `memberId` or `assigneeName` is required at creation.
+- `memberId` must belong to the same project and be active.
+- Deletion is hard delete in Part 2; `responsibility_deleted` audit events preserve the deleted snapshot.
+- Responsibility rows feed dashboard snapshots and Socrates retrieval as `project_responsibility` evidence.
+- Responsibility rows do not become Product Brain truth, proposals, accepted changes, or requirements automatically.
+- This is not a full task-management system; no workflow automation, rollback, or history restore is included in Part 2.

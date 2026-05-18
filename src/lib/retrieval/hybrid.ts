@@ -659,6 +659,84 @@ async function retrieveDashboard(
 }
 
 // ---------------------------------------------------------------------------
+// Project responsibility retrieval
+// ---------------------------------------------------------------------------
+async function retrieveResponsibilities(
+  prisma: PrismaClient,
+  projectId: string,
+  query: string,
+  topK: number
+): Promise<RetrievalCandidate[]> {
+  const tokens = tokenizeQuery(query);
+  const responsibilities = await prisma.projectResponsibility.findMany({
+    where: { projectId },
+    include: {
+      member: {
+        include: {
+          user: {
+            select: { displayName: true, email: true }
+          }
+        }
+      }
+    },
+    orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+    take: Math.max(topK * 4, 20)
+  });
+
+  return responsibilities
+    .map((responsibility) => {
+      const assignee = responsibility.member?.user.displayName ?? responsibility.assigneeName ?? "Unassigned";
+      const content = [
+        `Title: ${responsibility.title}`,
+        `Assignee: ${assignee}`,
+        `Area: ${responsibility.area}`,
+        `Status: ${responsibility.status}`,
+        responsibility.description ? `Description: ${responsibility.description}` : null
+      ].filter(Boolean).join("\n");
+      const scoreText = [
+        responsibility.title,
+        responsibility.description ?? "",
+        responsibility.area,
+        responsibility.status,
+        assignee,
+        responsibility.member?.user.email ?? ""
+      ].join(" ");
+      const lex = lexicalScore(query, scoreText);
+      const statusBoost = tokens.includes("blocked") && responsibility.status === "blocked" ? 0.8 : 0;
+      const areaBoost = tokens.includes(responsibility.area) ? 0.5 : 0;
+      const finalScore = lex + statusBoost + areaBoost + 0.4;
+
+      return {
+        id: responsibility.id,
+        sourceType: "project_responsibility" as const,
+        domain: "project_responsibilities" as const,
+        content,
+        contextualContent: `Project responsibility\n${content}`,
+        label: `${responsibility.title} (${assignee})`,
+        containerId: responsibility.projectId,
+        responsibilityId: responsibility.id,
+        sourcePrecedence: "team_context" as const,
+        evidenceRole: "team_context" as const,
+        openTarget: {
+          targetType: "project_responsibility",
+          targetRef: { projectId, responsibilityId: responsibility.id }
+        },
+        citationRef: { type: "project_responsibility", id: responsibility.id, label: responsibility.title },
+        lexicalScore: lex,
+        citationAvailabilityScore: 1,
+        retrievalStage: "structured" as const,
+        whySelected: `project responsibility; lexical=${lex.toFixed(3)}`,
+        finalScore,
+        isClientSafe: false,
+        isInternalOnly: true
+      } satisfies RetrievalCandidate;
+    })
+    .filter((candidate) => candidate.finalScore > 0.35)
+    .sort((left, right) => right.finalScore - left.finalScore)
+    .slice(0, topK);
+}
+
+// ---------------------------------------------------------------------------
 // Communication message retrieval (embedding-based when chunks exist)
 // ---------------------------------------------------------------------------
 async function retrieveMessages(
@@ -1373,6 +1451,7 @@ function mergeCandidates(candidates: RetrievalCandidate[]): RetrievalCandidate[]
         candidate.changeProposalId ??
         candidate.decisionRecordId ??
         candidate.dashboardSnapshotId ??
+        candidate.responsibilityId ??
         candidate.artifactVersionId ??
         candidate.id,
     ].join(":");
@@ -1583,6 +1662,14 @@ export async function hybridRetrieveDetailed(
 
   if (input.domains.includeDashboard && planAllows(input.plan, ["dashboard_snapshots"])) {
     addTask(["dashboard_snapshots"], retrieveDashboard(prisma, input.projectId, orgId, input.pageContext));
+  }
+
+  if (
+    input.domains.includeResponsibilities &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["project_responsibilities"])
+  ) {
+    addTask(["project_responsibilities"], retrieveResponsibilities(prisma, input.projectId, input.query, input.topK));
   }
 
   if (

@@ -28,6 +28,7 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
   },
   dashboard_project: {
     dashboard_snapshot: 1.8,
+    project_responsibility: 1.7,
     change_proposal: 1.5,
     decision_record: 1.3,
     product_brain: 1.5,
@@ -98,6 +99,10 @@ const INTENT_BOOST: Record<QueryIntent, Partial<Record<RetrievalSourceType, numb
   communication_lookup: {
     communication_message: 2.0,
   },
+  team_responsibility: {
+    project_responsibility: 2.4,
+    dashboard_snapshot: 1.2,
+  },
   comparison_or_diff: {
     live_doc_section: 1.4,
     change_proposal: 1.8,
@@ -137,6 +142,7 @@ const PRECEDENCE_BOOST: Record<SourcePrecedence, number> = {
   source_evidence: 1.5,
   communication_evidence: 1.4,
   dashboard_facts: 2.4,
+  team_context: 2.3,
   client_safe_projection: 2.0,
 };
 
@@ -149,6 +155,7 @@ const SOURCE_TO_PRECEDENCE: Record<RetrievalSourceType, SourcePrecedence> = {
   decision_record: "accepted_decisions",
   dashboard_snapshot: "dashboard_facts",
   communication_message: "communication_evidence",
+  project_responsibility: "team_context",
 };
 
 function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): number {
@@ -163,7 +170,7 @@ function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): n
 function citationAvailability(candidate: RetrievalCandidate): number {
   if (candidate.citationRef?.id && candidate.openTarget) return 1;
   if (candidate.openTarget) return 0.85;
-  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId) {
+  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId || candidate.responsibilityId) {
     return 0.65;
   }
   return 0.35;

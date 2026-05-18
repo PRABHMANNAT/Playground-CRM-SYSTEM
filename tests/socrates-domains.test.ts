@@ -51,4 +51,15 @@ describe("selectDomains", () => {
     const domains = selectDomains("dashboard_project", "communication_lookup");
     expect(domains.includeCommunications).toBe(true);
   });
+
+  it("team responsibility intent enables responsibility context for internal users", () => {
+    const domains = selectDomains("dashboard_project", "team_responsibility");
+    expect(domains.includeResponsibilities).toBe(true);
+    expect(domains.includeDashboard).toBe(true);
+  });
+
+  it("client_view never enables internal responsibility context", () => {
+    const domains = selectDomains("client_view", "team_responsibility");
+    expect(domains.includeResponsibilities).toBe(false);
+  });
 });

@@ -31,6 +31,31 @@ enum ProjectRole {
   client
 }
 
+enum ProjectResponsibilityArea {
+  frontend
+  backend
+  api
+  ai
+  design
+  qa
+  docs
+  devops
+  product
+  other
+}
+
+enum ProjectResponsibilityStatus {
+  open
+  in_progress
+  done
+  blocked
+}
+
+enum ProjectResponsibilitySource {
+  manual
+  socrates
+}
+
 enum DocumentKind {
   prd
   srs
@@ -271,6 +296,7 @@ enum SocratesCitationType {
   change_proposal
   decision_record
   dashboard_snapshot
+  project_responsibility
 }
 
 enum SocratesOpenTargetType {
@@ -282,6 +308,7 @@ enum SocratesOpenTargetType {
   change_proposal
   decision_record
   dashboard_filter
+  project_responsibility
 }
 
 enum DashboardSnapshotScope {
@@ -421,6 +448,7 @@ model Organization {
   calendarConnections    ProjectCalendarConnection[]
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
+  projectResponsibilities ProjectResponsibility[]
 
   @@map("organizations")
 }
@@ -461,6 +489,8 @@ model User {
   createdEventSeries         ProjectEventSeries[]      @relation("created_event_series")
   createdCalendarConnections ProjectCalendarConnection[] @relation("created_calendar_connections")
   createdCostEntries         ProjectCostEntry[]        @relation("created_cost_entries")
+  createdProjectResponsibilities ProjectResponsibility[] @relation("created_project_responsibilities")
+  updatedProjectResponsibilities ProjectResponsibility[] @relation("updated_project_responsibilities")
 
   @@unique([orgId, email])
   @@map("users")
@@ -531,6 +561,7 @@ model Project {
   calendarConnections  ProjectCalendarConnection[]
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
+  responsibilities      ProjectResponsibility[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -549,9 +580,40 @@ model ProjectMember {
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
   project             Project     @relation(fields: [projectId], references: [id])
   user                User        @relation(fields: [userId], references: [id])
+  responsibilities     ProjectResponsibility[] @relation("member_project_responsibilities")
 
   @@unique([projectId, userId])
   @@map("project_members")
+}
+
+model ProjectResponsibility {
+  id              String                      @id @default(uuid()) @db.Uuid
+  orgId           String                      @map("org_id") @db.Uuid
+  projectId       String                      @map("project_id") @db.Uuid
+  memberId        String?                     @map("member_id") @db.Uuid
+  assigneeName    String?                     @map("assignee_name")
+  title           String
+  description     String?
+  area            ProjectResponsibilityArea
+  status          ProjectResponsibilityStatus @default(open)
+  source          ProjectResponsibilitySource @default(manual)
+  createdByUserId String                      @map("created_by_user_id") @db.Uuid
+  updatedByUserId String                      @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization                @relation(fields: [orgId], references: [id])
+  project         Project                     @relation(fields: [projectId], references: [id])
+  member          ProjectMember?              @relation("member_project_responsibilities", fields: [memberId], references: [id])
+  createdBy       User                        @relation("created_project_responsibilities", fields: [createdByUserId], references: [id])
+  updatedBy       User                        @relation("updated_project_responsibilities", fields: [updatedByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([projectId, status])
+  @@index([projectId, area])
+  @@index([projectId, memberId])
+  @@index([projectId, createdAt])
+  @@map("project_responsibilities")
 }
 
 model Document {

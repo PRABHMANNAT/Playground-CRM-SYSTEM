@@ -69,6 +69,88 @@ function createContext() {
     ensureProjectMemberCanManageTeamContext: vi.fn(async () => ({ projectRole: "manager", isActive: true }))
   };
 
+  const projectResponsibilitiesService = {
+    listResponsibilities: vi.fn(async () => ({
+      items: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+          memberId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+          assigneeName: null,
+          title: "Own frontend",
+          description: "Build the MVP frontend shell.",
+          area: "frontend",
+          status: "open",
+          source: "manual",
+          assignee: {
+            memberId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+            userId: "dev-user-1",
+            displayName: "Dev",
+            email: "dev@example.com",
+            roleInProject: "Frontend"
+          },
+          createdByUserId: "user-1",
+          updatedByUserId: "user-1",
+          createdAt: "2026-05-01T00:00:00.000Z",
+          updatedAt: "2026-05-01T00:00:00.000Z"
+        }
+      ],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    createResponsibility: vi.fn(async () => ({
+      id: "11111111-1111-1111-1111-111111111111",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      memberId: null,
+      assigneeName: "Sara",
+      title: "Own frontend",
+      description: null,
+      area: "frontend",
+      status: "open",
+      source: "manual",
+      assignee: null,
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z"
+    })),
+    getResponsibility: vi.fn(async () => ({
+      id: "11111111-1111-1111-1111-111111111111",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      memberId: null,
+      assigneeName: "Sara",
+      title: "Own frontend",
+      description: null,
+      area: "frontend",
+      status: "open",
+      source: "manual",
+      assignee: null,
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z"
+    })),
+    updateResponsibility: vi.fn(async () => ({
+      id: "11111111-1111-1111-1111-111111111111",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      memberId: null,
+      assigneeName: "Sara",
+      title: "Own frontend",
+      description: null,
+      area: "frontend",
+      status: "blocked",
+      source: "manual",
+      assignee: null,
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-02T00:00:00.000Z"
+    })),
+    deleteResponsibility: vi.fn(async () => ({
+      ok: true,
+      deletedId: "11111111-1111-1111-1111-111111111111"
+    }))
+  };
+
   const documentService = {
     uploadFile: vi.fn(async () => ({ documentId: "doc-1", documentVersionId: "ver-1", status: "pending" })),
     listDocuments: vi.fn(async () => ({
@@ -681,6 +763,7 @@ function createContext() {
     services: {
       authService,
       projectService,
+      projectResponsibilitiesService,
       documentService,
       brainService,
       changeProposalService,
@@ -786,6 +869,7 @@ describe("route contracts", () => {
       { method: "GET", url: `/v1/projects/${projectId}/live-doc/current` },
       { method: "GET", url: "/v1/dashboard/general" },
       { method: "GET", url: `/v1/projects/${projectId}/dashboard` },
+      { method: "GET", url: `/v1/projects/${projectId}/responsibilities` },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -798,6 +882,7 @@ describe("route contracts", () => {
     vi.mocked(context.services.liveDocService.getCurrent).mockClear();
     vi.mocked(context.services.dashboardService.getGeneralDashboard).mockClear();
     vi.mocked(context.services.dashboardService.getProjectDashboard).mockClear();
+    vi.mocked(context.services.projectResponsibilitiesService.listResponsibilities).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -826,6 +911,7 @@ describe("route contracts", () => {
     expect(context.services.liveDocService.getCurrent).not.toHaveBeenCalled();
     expect(context.services.dashboardService.getGeneralDashboard).not.toHaveBeenCalled();
     expect(context.services.dashboardService.getProjectDashboard).not.toHaveBeenCalled();
+    expect(context.services.projectResponsibilitiesService.listResponsibilities).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -893,6 +979,106 @@ describe("route contracts", () => {
       "user-1",
       { isActive: false }
     );
+  });
+
+  it("supports lightweight project responsibility CRUD routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const responsibilityId = "11111111-1111-1111-1111-111111111111";
+
+    vi.mocked(context.services.projectResponsibilitiesService.listResponsibilities).mockClear();
+    vi.mocked(context.services.projectResponsibilitiesService.createResponsibility).mockClear();
+    vi.mocked(context.services.projectResponsibilitiesService.getResponsibility).mockClear();
+    vi.mocked(context.services.projectResponsibilitiesService.updateResponsibility).mockClear();
+    vi.mocked(context.services.projectResponsibilitiesService.deleteResponsibility).mockClear();
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/responsibilities?area=frontend&page=1&pageSize=10`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(context.services.projectResponsibilitiesService.listResponsibilities).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ area: "frontend", page: 1, pageSize: 10 })
+    );
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/responsibilities`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        assigneeName: "Sara",
+        title: "Own frontend",
+        area: "frontend"
+      }
+    });
+    expect(createResponse.statusCode).toBe(200);
+    expect(context.services.projectResponsibilitiesService.createResponsibility).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({
+        assigneeName: "Sara",
+        title: "Own frontend",
+        area: "frontend",
+        status: "open",
+        source: "manual"
+      })
+    );
+
+    const detailResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/responsibilities/${responsibilityId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(detailResponse.statusCode).toBe(200);
+    expect(context.services.projectResponsibilitiesService.getResponsibility).toHaveBeenCalledWith(
+      projectId,
+      responsibilityId,
+      "user-1"
+    );
+
+    const patchResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/responsibilities/${responsibilityId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { status: "blocked" }
+    });
+    expect(patchResponse.statusCode).toBe(200);
+    expect(context.services.projectResponsibilitiesService.updateResponsibility).toHaveBeenCalledWith(
+      projectId,
+      responsibilityId,
+      "user-1",
+      { status: "blocked" }
+    );
+
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/v1/projects/${projectId}/responsibilities/${responsibilityId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(context.services.projectResponsibilitiesService.deleteResponsibility).toHaveBeenCalledWith(
+      projectId,
+      responsibilityId,
+      "user-1"
+    );
+  });
+
+  it("rejects invalid responsibility payloads before service dispatch", async () => {
+    vi.mocked(context.services.projectResponsibilitiesService.createResponsibility).mockClear();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/responsibilities",
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        title: "Own frontend",
+        area: "frontend"
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(context.services.projectResponsibilitiesService.createResponsibility).not.toHaveBeenCalled();
   });
 
   it("blocks dev users from project membership mutations", async () => {
