@@ -243,7 +243,8 @@ describe("ProjectContextService", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           projectId: "project-1",
-          status: "active"
+          status: "active",
+          tagsJson: { array_contains: ["onboarding"] }
         }),
         take: 10
       })
@@ -329,6 +330,18 @@ describe("ProjectContextService", () => {
       expect.stringContaining("["),
       chunkId
     );
+  });
+
+  it("does not replace existing chunks if embedding preparation fails", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
+    embeddings.embedText.mockRejectedValueOnce(new Error("embedding unavailable"));
+    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+
+    await expect(service.indexContextEntry(contextId)).rejects.toThrow("embedding unavailable");
+
+    expect(prisma.projectContextChunk.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.projectContextChunk.create).not.toHaveBeenCalled();
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
   });
 
   it("does not index deleted context entries", async () => {

@@ -310,9 +310,16 @@ export class ProjectContextService {
     }
 
     const chunks = buildContextChunks(entry);
+    const chunksWithEmbeddings = await Promise.all(
+      chunks.map(async (chunk) => ({
+        ...chunk,
+        embedding: await this.embeddingProvider.embedText(chunk.contextualText)
+      }))
+    );
+
     await this.withTransaction(async (tx) => {
       await tx.projectContextChunk.deleteMany({ where: { contextEntryId: contextId } });
-      for (const chunk of chunks) {
+      for (const chunk of chunksWithEmbeddings) {
         const created = await tx.projectContextChunk.create({
           data: {
             orgId: entry.orgId,
@@ -326,10 +333,9 @@ export class ProjectContextService {
             metadataJson: chunk.metadataJson
           }
         });
-        const embedding = await this.embeddingProvider.embedText(chunk.contextualText);
         await tx.$executeRawUnsafe(
           "UPDATE project_context_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
-          `[${embedding.join(",")}]`,
+          `[${chunk.embedding.join(",")}]`,
           created.id
         );
       }
@@ -378,13 +384,14 @@ export class ProjectContextService {
   }
 
   private buildListWhere(projectId: string, query: ListProjectContextEntriesQuery): Prisma.ProjectContextEntryWhereInput {
+    const tag = query.tag?.trim().toLowerCase();
     return {
       projectId,
       ...(query.includeDeleted ? {} : { status: "active" as ProjectContextStatus }),
       ...(query.type ? { type: query.type } : {}),
       ...(query.importance ? { importance: query.importance } : {}),
       ...(query.linkedMemberId ? { linkedMemberId: query.linkedMemberId } : {}),
-      ...(query.tag ? { tagsJson: { array_contains: query.tag } } : {}),
+      ...(tag ? { tagsJson: { array_contains: [tag] } } : {}),
       ...(query.q
         ? {
             OR: [
