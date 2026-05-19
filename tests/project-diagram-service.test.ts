@@ -235,4 +235,29 @@ describe("ProjectDiagramService", () => {
       })
     ).rejects.toThrow(/linked references/);
   });
+
+  it("rejects multiple artifact_version source refs instead of silently dropping provenance", async () => {
+    const deps = createDeps();
+    const service = new ProjectDiagramService(
+      deps.prisma,
+      deps.generationProvider,
+      deps.projectService,
+      deps.auditService,
+      deps.jobs
+    );
+
+    await expect(
+      service.generateDiagram(projectId, actorUserId, {
+        diagramType: "flowchart",
+        prompt: "Generate architecture diagram",
+        sourceRefs: [
+          { type: "artifact_version", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+          { type: "artifact_version", id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }
+        ],
+        save: true
+      })
+    ).rejects.toMatchObject({ code: "invalid_diagram_reference" });
+    expect(deps.generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(deps.prisma.projectDiagram.create).not.toHaveBeenCalled();
+  });
 });

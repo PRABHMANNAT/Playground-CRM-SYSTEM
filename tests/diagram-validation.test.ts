@@ -37,4 +37,25 @@ describe("Mermaid validation", () => {
       validateMermaidSource({ diagramType: "sequence", mermaidSource: "flowchart TD\n  A --> B" })
     ).toThrow(/Sequence diagrams/);
   });
+
+  it("rejects active-content and unsafe protocol vectors", () => {
+    const unsafeSources = [
+      "flowchart TD\n  A[<iframe src='https://example.com'></iframe>]",
+      "flowchart TD\n  A[<object data='x'></object>]",
+      "flowchart TD\n  A[<embed src='x'>]",
+      "flowchart TD\n  A[<img src=x onerror=alert(1)>]",
+      "flowchart TD\n  A[<svg><foreignObject>bad</foreignObject></svg>]",
+      "flowchart TD\n  A[data:text/html,alert(1)]",
+      "flowchart TD\n  A[vbscript:msgbox(1)]",
+      "flowchart TD\n  A[Label onload=alert(1)]",
+      "flowchart TD\n  A[Label onclick=alert(1)]",
+      "flowchart TD\n  A[Label style=color:red]",
+      "flowchart TD\n  A[Label href=https://example.com]",
+      "%%{config: { securityLevel: 'loose' }}%%\nflowchart TD\n  A --> B"
+    ];
+
+    for (const mermaidSource of unsafeSources) {
+      expect(() => validateMermaidSource({ diagramType: "flowchart", mermaidSource })).toThrow(/unsafe/);
+    }
+  });
 });

@@ -511,6 +511,11 @@ export class ProjectDiagramService {
   }
 
   private async resolveSourceRefs(projectId: string, refs: DiagramSourceRef[]) {
+    const artifactVersionRefCount = refs.filter((ref) => ref.type === "artifact_version").length;
+    if (artifactVersionRefCount > 1) {
+      throw new AppError(422, "Only one artifact_version source reference can be linked to a diagram", "invalid_diagram_reference");
+    }
+
     const linkedDocumentSectionIds: string[] = [];
     const linkedBrainNodeIds: string[] = [];
     const linkedContextEntryIds: string[] = [];

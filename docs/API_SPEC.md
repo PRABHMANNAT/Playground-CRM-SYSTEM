@@ -2179,6 +2179,8 @@ Generate body:
 
 `save=false` returns `{ proposed, validation, next: { canSave: true } }` and does not persist. `save=true` validates and persists the result with `source=socrates_generated`.
 
+`sourceRefs` accepts up to 20 validated same-project references. Because the MVP diagram model stores only one `linkedArtifactVersionId`, generation rejects requests containing more than one `artifact_version` ref with `invalid_diagram_reference` instead of silently dropping provenance.
+
 Supported `diagramType` values: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, and `architecture`. Flow-style diagrams must start with `flowchart` or `graph`; sequence diagrams must start with `sequenceDiagram`. The backend rejects empty/oversized Mermaid, HTML/script/embed/SVG/image tags, event handlers, unsafe URL protocols, and Mermaid init/config directives. The backend stores Mermaid source only; the frontend renders Mermaid safely.
 
 Live Doc `GET /v1/projects/:projectId/live-doc/current` includes `section.diagrams[]` for active embedded diagrams sorted by `sortOrder`. Deleted or unembedded diagrams are omitted. Socrates can cite diagrams with citation type `project_diagram` and open target `{ "targetType": "project_diagram", "targetRef": { "projectId": "project-uuid", "diagramId": "diagram-uuid" } }`.

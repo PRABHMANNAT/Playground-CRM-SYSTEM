@@ -1455,5 +1455,5 @@ Design rules:
 - Diagrams are internal visual artifacts/evidence. They do not become accepted Product Brain truth automatically.
 - Mermaid source is stored, validated, and returned for frontend rendering. The backend does not render Mermaid.
 - Deleted diagrams are hidden from list/retrieval and omitted from Live Doc section payloads.
-- Source links are service-validated to the same project; wrong-project document sections, brain nodes, manual context entries, and artifact versions are rejected.
+- Source links are service-validated to the same project; wrong-project document sections, brain nodes, manual context entries, and artifact versions are rejected. Generation may reference at most one `artifact_version` because the MVP model stores one `linkedArtifactVersionId`.
 - Socrates citations/open targets use `project_diagram`.
