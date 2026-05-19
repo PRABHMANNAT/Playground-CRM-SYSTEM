@@ -3175,6 +3175,8 @@ describe("MVP route policy", () => {
         `/v1/projects/${projectId}/financials`,
         `/v1/projects/${projectId}/subscriptions`,
         `/v1/projects/${projectId}/cost-entries`,
+        `/v1/projects/${projectId}/financials/breakdown`,
+        `/v1/projects/${projectId}/ops-summary`,
         `/v1/projects/${projectId}/meeting-series`,
         `/v1/projects/${projectId}/calendar-connections`,
         `/v1/projects/${projectId}/brain/versions`,

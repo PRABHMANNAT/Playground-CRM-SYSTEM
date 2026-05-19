@@ -619,7 +619,14 @@ describe("DashboardService", () => {
           artifacts: [],
           communicationConnectors: [
             { id: "connector-manual", provider: "manual_import", status: "connected", lastSyncedAt: null, lastError: null },
-            { id: "connector-fireflies", provider: "fireflies_ai", status: "pending_auth", lastSyncedAt: null, lastError: null }
+            { id: "connector-fireflies", provider: "fireflies_ai", status: "pending_auth", lastSyncedAt: null, lastError: null },
+            {
+              id: "connector-slack",
+              provider: "slack",
+              status: "connected",
+              lastSyncedAt: new Date("2026-05-19T00:00:00.000Z"),
+              lastError: "Bearer slack.secret.token failed"
+            }
           ],
           messageInsights: []
         })
@@ -693,6 +700,12 @@ describe("DashboardService", () => {
     const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
 
     expect(payload.communication.enabledProviders).toEqual(["manual_import", "fireflies_ai"]);
+    expect(payload.communication.connectedProviders).toEqual(["manual_import"]);
+    expect(payload.communication.providerCount).toBe(1);
+    expect(payload.communication.connectorStatuses.map((connector: { provider: string }) => connector.provider)).toEqual([
+      "manual_import",
+      "fireflies_ai"
+    ]);
     expect(payload.communication.manualImportAvailable).toBe(true);
     expect(payload.communication.firefliesState).toBe("pending_auth");
     expect(payload.calendar).toMatchObject({
@@ -704,6 +717,8 @@ describe("DashboardService", () => {
     expect(payload).not.toHaveProperty("subscriptions");
     expect(JSON.stringify(payload)).not.toContain("budgetAmount");
     expect(JSON.stringify(payload)).not.toContain("monthlyCost");
+    expect(JSON.stringify(payload.communication)).not.toContain("slack");
+    expect(JSON.stringify(payload.communication)).not.toContain("slack.secret.token");
   });
 
   it("marks refresh dashboard jobs as running then completed", async () => {

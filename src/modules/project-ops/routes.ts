@@ -631,6 +631,9 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/ops-summary",
     authGuard(async (request) => {
+      assertFinanceEnabled();
+      assertSubscriptionsEnabled();
+      assertAdvancedProjectOpsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const data = await request.appContext.services.rollupsService.getOpsSummary(
         params.projectId,

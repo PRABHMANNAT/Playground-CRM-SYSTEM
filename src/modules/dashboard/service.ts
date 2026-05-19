@@ -1,5 +1,6 @@
 import type {
   ArtifactVersion,
+  CommunicationProvider,
   DashboardSnapshotScope,
   DecisionStatus,
   PrismaClient,
@@ -9,7 +10,13 @@ import type {
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
-import { getMvpEnabledCommunicationProviders, isMvpMode, shouldExposeFinance, shouldExposeSubscriptions } from "../../lib/mvp/policy.js";
+import {
+  getMvpEnabledCommunicationProviders,
+  isMvpMode,
+  isProviderEnabledForMvp,
+  shouldExposeFinance,
+  shouldExposeSubscriptions
+} from "../../lib/mvp/policy.js";
 import { AuditService } from "../audit/service.js";
 import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
@@ -1486,23 +1493,25 @@ export class DashboardService {
     connectors: Array<{ id: string; provider: string; status: string; lastSyncedAt: Date | null; lastError: string | null }>,
     insights: Array<{ id: string; insightType: string; status: string; generatedProposalId: string | null }>
   ): CommunicationSummary {
-    const lastSyncedAt = connectors
+    const visibleConnectors = this.getDashboardVisibleCommunicationConnectors(connectors);
+    const enabledProviders = this.getDashboardEnabledCommunicationProviders();
+    const lastSyncedAt = visibleConnectors
       .map((connector) => connector.lastSyncedAt?.toISOString() ?? null)
       .filter((value): value is string => Boolean(value))
       .sort((left, right) => right.localeCompare(left))[0] ?? null;
 
     return {
-      connectedProviders: connectors.filter((connector) => connector.status === "connected").map((connector) => connector.provider),
-      enabledProviders: this.getDashboardEnabledCommunicationProviders(),
-      providerCount: connectors.filter((connector) => connector.status === "connected").length,
-      manualImportAvailable: this.getDashboardEnabledCommunicationProviders().includes("manual_import"),
-      firefliesState: connectors.find((connector) => connector.provider === "fireflies_ai")?.status ?? "not_connected",
+      connectedProviders: visibleConnectors.filter((connector) => connector.status === "connected").map((connector) => connector.provider),
+      enabledProviders,
+      providerCount: visibleConnectors.filter((connector) => connector.status === "connected").length,
+      manualImportAvailable: enabledProviders.includes("manual_import"),
+      firefliesState: visibleConnectors.find((connector) => connector.provider === "fireflies_ai")?.status ?? "not_connected",
       lastSyncedAt,
       insightCount: insights.length,
       needsReviewCount: insights.filter((insight) => insight.status === "detected").length,
       blockerCount: insights.filter((insight) => insight.insightType === "blocker").length,
       contradictionCount: insights.filter((insight) => insight.insightType === "contradiction").length,
-      connectorStatuses: connectors.map((connector) => ({
+      connectorStatuses: visibleConnectors.map((connector) => ({
         connectorId: connector.id,
         provider: connector.provider,
         status: connector.status,
@@ -1510,6 +1519,17 @@ export class DashboardService {
         lastError: sanitizeProviderError(connector.lastError)
       }))
     };
+  }
+
+  private getDashboardVisibleCommunicationConnectors(
+    connectors: Array<{ id: string; provider: string; status: string; lastSyncedAt: Date | null; lastError: string | null }>
+  ) {
+    if (!isMvpMode(this.env)) {
+      return connectors;
+    }
+    return connectors.filter((connector) =>
+      isProviderEnabledForMvp(this.env, connector.provider as CommunicationProvider)
+    );
   }
 
   private getDashboardEnabledCommunicationProviders() {
