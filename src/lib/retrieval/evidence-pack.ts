@@ -31,6 +31,7 @@ export interface EvidenceCard {
     responsibilityId?: string;
     contextId?: string;
     contextChunkId?: string;
+    diagramId?: string;
   };
 }
 
@@ -85,6 +86,7 @@ function defaultIntentLimit(intent: RetrievalIntent): number {
     case "decision_history":
     case "communication_lookup":
     case "manual_context":
+    case "diagram_lookup":
       return 10;
     case "change_history":
     case "comparison_or_diff":
@@ -114,6 +116,7 @@ function citationRefForCandidate(candidate: RetrievalCandidate): EvidenceCard["c
   if (candidate.dashboardSnapshotId) return { type: "dashboard_snapshot", id: candidate.dashboardSnapshotId, label: candidate.label };
   if (candidate.responsibilityId) return { type: "project_responsibility", id: candidate.responsibilityId, label: candidate.label };
   if (candidate.contextId) return { type: "project_context", id: candidate.contextId, label: candidate.label };
+  if (candidate.diagramId) return { type: "project_diagram", id: candidate.diagramId, label: candidate.label };
   if (candidate.artifactVersionId && candidate.sourceType === "product_brain") {
     return { type: "product_brain", id: candidate.artifactVersionId, label: candidate.label };
   }
@@ -172,7 +175,8 @@ export function buildEvidenceCards(input: {
             dashboardSnapshotId: candidate.dashboardSnapshotId,
             responsibilityId: candidate.responsibilityId,
             contextId: candidate.contextId,
-            contextChunkId: candidate.contextChunkId
+            contextChunkId: candidate.contextChunkId,
+            diagramId: candidate.diagramId
           };
 
       return {

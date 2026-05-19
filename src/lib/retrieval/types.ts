@@ -12,7 +12,8 @@ export type RetrievalSourceType =
   | "dashboard_snapshot"
   | "communication_message"
   | "project_responsibility"
-  | "project_context";
+  | "project_context"
+  | "project_diagram";
 
 export type SocratesPageContext =
   | "dashboard_general"
@@ -30,7 +31,8 @@ export type SocratesSelectedRefType =
   | "brain_node"
   | "change_proposal"
   | "decision_record"
-  | "dashboard_scope";
+  | "dashboard_scope"
+  | "project_diagram";
 
 export type RetrievalIntent =
   | "current_truth"
@@ -43,6 +45,7 @@ export type RetrievalIntent =
   | "dashboard_status"
   | "team_responsibility"
   | "manual_context"
+  | "diagram_lookup"
   | "comparison_or_diff"
   | "explain_for_role"
   | "no_evidence_or_ambiguous";
@@ -61,6 +64,7 @@ export type RetrievalDomain =
   | "dashboard_snapshots"
   | "project_responsibilities"
   | "project_context"
+  | "project_diagrams"
   | "live_doc_sections"
   | "client_safe_brain"
   | "client_safe_documents"
@@ -78,6 +82,7 @@ export type SourcePrecedence =
   | "dashboard_facts"
   | "team_context"
   | "manual_context"
+  | "visual_artifact"
   | "client_safe_projection";
 
 export interface RetrievalPlan {
@@ -165,6 +170,8 @@ export interface RetrievalCandidate {
   contextId?: string;
   contextChunkId?: string;
   contextType?: string;
+  diagramId?: string;
+  diagramType?: string;
   linkedSectionIds?: string[];
   linkedMessageIds?: string[];
   linkedChangeProposalIds?: string[];
@@ -180,6 +187,7 @@ export interface RetrievalCandidate {
     | "dashboard_fact"
     | "team_context"
     | "manual_context"
+    | "visual_artifact"
     | "client_safe_projection";
   citationRef?: {
     type: string;
@@ -213,4 +221,5 @@ export interface RetrievalDomains {
   includeCommunications: boolean;
   includeResponsibilities?: boolean;
   includeProjectContext?: boolean;
+  includeProjectDiagrams?: boolean;
 }

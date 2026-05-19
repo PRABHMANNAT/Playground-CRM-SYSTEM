@@ -96,6 +96,20 @@ Part 5 extends manual context with stored context attachments:
 
 Part 5 does not implement OCR-heavy behavior, fake AI vision summaries, raw audio/MP3 transcription, direct WhatsApp provider import, Mermaid persistence, coding-requirements extraction, Socrates action creation, rollback/history restore, or automatic Product Brain truth mutation.
 
+## Part 6 Persisted Mermaid Diagrams
+
+Part 6 adds first-class persisted diagram artifacts:
+
+- Migration `0020_mvp_project_diagrams` adds `ProjectDiagram`, `LiveDocSectionDiagram`, and diagram enums.
+- Internal diagram CRUD/generation routes live under `/v1/projects/:projectId/diagrams`.
+- Live Doc embed/unembed routes link active diagrams to accepted Live Doc section keys without rewriting section text.
+- Mermaid validation rejects unsafe content and enforces flowchart/sequence starts by diagram type.
+- Socrates/RAG can retrieve and cite active diagrams as `project_diagram` evidence with valid open targets.
+- Project dashboard payloads include a bounded `diagrams` summary and never include Mermaid source in dashboard cards.
+- Audit events track diagram create/update/delete/generate and Live Doc embed/remove without storing full Mermaid source.
+
+Diagrams are internal visual artifacts/evidence. They do not become accepted Product Brain truth automatically, and the backend does not render Mermaid server-side.
+
 ## Release Boundary
 
 Dry-run and mock tests are not live launch proof. HTTP launch proof still requires a deployed API, migrated Postgres, worker, storage, AI provider, and configured provider credentials where applicable.

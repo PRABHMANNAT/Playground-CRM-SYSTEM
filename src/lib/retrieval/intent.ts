@@ -18,6 +18,7 @@ export type QueryIntent =
   | "dashboard_status"
   | "team_responsibility"
   | "manual_context"
+  | "diagram_lookup"
   | "communication_lookup"
   | "comparison_or_diff"
   | "explain_for_role";
@@ -71,6 +72,21 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bprovenance\b/i,
       /\bsource (of|for) (this|that|the)\b/i,
       /\bwhere was (this|it) originally\b/i,
+    ],
+  },
+  {
+    intent: "diagram_lookup",
+    patterns: [
+      /\bdiagrams?\b/i,
+      /\bmermaid\b/i,
+      /\bflowchart\b/i,
+      /\bsequence diagram\b/i,
+      /\bcoding flow\b/i,
+      /\brequirement flow\b/i,
+      /\barchitecture diagram\b/i,
+      /\bmodule dependenc(y|ies)\b/i,
+      /\bshow me .* flow\b/i,
+      /\bwhich live doc section contains .*diagram\b/i,
     ],
   },
   {

@@ -206,3 +206,41 @@ Manual and image context are internal only. They are not exposed through tokeniz
 ## Auth
 
 Normal mode keeps manager-only responsibility and manual-context mutations. In MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true`, active internal `manager` and `dev` project members can create/update/delete responsibility and manual-context rows. JWT workspace clients, project-role clients, inactive members, non-members, wrong-project users, and tokenized client-share routes remain blocked.
+
+## Persisted Mermaid Diagrams
+
+Part 6 exposes internal persisted diagram artifacts for Mermaid source. The frontend renders Mermaid; the backend never renders Mermaid server-side.
+
+Routes:
+
+- `POST /v1/projects/:projectId/diagrams/generate`
+- `POST /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams/:diagramId`
+- `PATCH /v1/projects/:projectId/diagrams/:diagramId`
+- `DELETE /v1/projects/:projectId/diagrams/:diagramId`
+- `POST /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed`
+- `DELETE /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId`
+
+Diagram DTOs include `id`, `projectId`, `title`, `description`, `diagramType`, `mermaidSource`, `source`, `status`, linked ids, created/updated actor ids, timestamps, and `embeddedInLiveDoc`. Live Doc sections include:
+
+```json
+{
+  "diagrams": [
+    {
+      "id": "diagram-uuid",
+      "title": "Onboarding flow",
+      "description": "Flowchart for onboarding.",
+      "diagramType": "flowchart",
+      "mermaidSource": "flowchart TD\n  A --> B",
+      "source": "user_created",
+      "embeddedAt": "2026-05-19T00:00:00.000Z",
+      "sortOrder": 0
+    }
+  ]
+}
+```
+
+Mermaid validation is conservative: flow-style diagrams must start with `flowchart` or `graph`; sequence diagrams must start with `sequenceDiagram`; HTML/script/embed/SVG/image tags, event handlers, unsafe URL protocols, and Mermaid init/config directives are rejected. Diagrams are internal evidence/artifacts, not accepted Product Brain truth by themselves.
+
+Project dashboard payloads include a bounded `diagrams` summary with `totalCount`, `embeddedCount`, `byType`, `latestDiagramAt`, and `quickLinks.diagramsPath`. Dashboard summaries never include Mermaid source.

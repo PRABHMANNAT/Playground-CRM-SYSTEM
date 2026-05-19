@@ -204,4 +204,66 @@ describe("hybrid retrieval independent lexical branches", () => {
     );
     expect(result.telemetry.lexicalCandidateCount).toBeGreaterThan(0);
   });
+
+  it("retrieves persisted diagrams as internal visual artifacts", async () => {
+    const plan = buildRetrievalPlan({
+      intent: "diagram_lookup",
+      pageContext: "live_doc",
+      selectedRefType: null,
+      selectedRefId: null,
+      viewerState: null,
+      isClientContext: false,
+      retrievalTopK: 32,
+      rerankTopK: 8,
+    });
+
+    const prisma = {
+      artifactVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentSection: { findMany: vi.fn().mockResolvedValue([]) },
+      specChangeLink: { findMany: vi.fn().mockResolvedValue([]) },
+      specChangeProposal: { findMany: vi.fn().mockResolvedValue([]) },
+      decisionRecord: { findMany: vi.fn().mockResolvedValue([]) },
+      communicationMessage: { findMany: vi.fn().mockResolvedValue([]) },
+      dashboardSnapshot: { findFirst: vi.fn().mockResolvedValue(null) },
+      projectContextChunk: { findMany: vi.fn().mockResolvedValue([]) },
+      projectDiagram: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "diagram-1",
+            projectId: "project-1",
+            title: "Onboarding flow",
+            description: "Flowchart for KYC onboarding.",
+            diagramType: "flowchart",
+            mermaidSource: "flowchart TD\n  KYC[KYC step] --> Approval[Approval]",
+            source: "user_created",
+            status: "active",
+            updatedAt: new Date("2026-05-01T00:00:00.000Z"),
+            liveDocEmbeds: [{ sectionKey: "overview", sortOrder: 1, embeddedAt: new Date("2026-05-01T00:00:00.000Z") }],
+          },
+        ]),
+      },
+      $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    } as any;
+
+    const result = await hybridRetrieveDetailed(prisma, {} as any, "org-1", {
+      ...baseInput,
+      query: "Show the KYC onboarding flow diagram",
+      intent: "diagram_lookup",
+      domains: domainsFromPlan(plan),
+      plan,
+    });
+
+    expect(result.candidates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceType: "project_diagram",
+          domain: "project_diagrams",
+          diagramId: "diagram-1",
+          evidenceRole: "visual_artifact",
+          citationRef: { type: "project_diagram", id: "diagram-1", label: "Onboarding flow" },
+          openTarget: { targetType: "project_diagram", targetRef: { projectId: "project-1", diagramId: "diagram-1" } },
+        }),
+      ])
+    );
+  });
 });

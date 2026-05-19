@@ -977,6 +977,81 @@ function jsonStringArray(value: unknown) {
 }
 
 // ---------------------------------------------------------------------------
+// Persisted diagram retrieval
+// ---------------------------------------------------------------------------
+async function retrieveProjectDiagrams(
+  prisma: PrismaClient,
+  projectId: string,
+  query: string,
+  topK: number
+): Promise<RetrievalCandidate[]> {
+  const rows = await prisma.projectDiagram.findMany({
+    where: { projectId, status: "active" },
+    include: { liveDocEmbeds: true },
+    orderBy: { updatedAt: "desc" },
+    take: Math.max(topK * 4, 20)
+  });
+
+  return rows
+    .map((diagram) => {
+      const embeddedSections = diagram.liveDocEmbeds.map((embed) => embed.sectionKey);
+      const text = [
+        diagram.title,
+        diagram.description ?? "",
+        diagram.diagramType,
+        diagram.source,
+        diagram.mermaidSource,
+        embeddedSections.join(" ")
+      ].join(" ");
+      const lex = lexicalScore(query, text);
+      const embeddedBoost = embeddedSections.length ? 0.2 : 0;
+      const finalScore = lex + embeddedBoost + 0.35;
+      const content = [
+        `Diagram: ${diagram.diagramType} / ${diagram.title}`,
+        diagram.description ? `Description: ${diagram.description}` : null,
+        embeddedSections.length ? `Embedded Live Doc sections: ${embeddedSections.join(", ")}` : null,
+        `Mermaid excerpt: ${truncateForRetrieval(diagram.mermaidSource, 900)}`
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return {
+        id: diagram.id,
+        sourceType: "project_diagram" as const,
+        domain: "project_diagrams" as const,
+        content,
+        contextualContent: content,
+        label: `${diagram.title} (${diagram.diagramType})`,
+        containerId: diagram.projectId,
+        diagramId: diagram.id,
+        diagramType: diagram.diagramType,
+        sourcePrecedence: "visual_artifact" as const,
+        evidenceRole: "visual_artifact" as const,
+        openTarget: {
+          targetType: "project_diagram",
+          targetRef: { projectId, diagramId: diagram.id }
+        },
+        citationRef: { type: "project_diagram", id: diagram.id, label: diagram.title },
+        lexicalScore: lex,
+        citationAvailabilityScore: 1,
+        retrievalStage: "structured" as const,
+        whySelected: `persisted diagram; type=${diagram.diagramType}; lexical=${lex.toFixed(3)}`,
+        finalScore,
+        isClientSafe: false,
+        isInternalOnly: true,
+        evidenceCompleteness: "complete" as const
+      } satisfies RetrievalCandidate;
+    })
+    .filter((candidate) => candidate.finalScore > 0.35)
+    .sort((left, right) => right.finalScore - left.finalScore)
+    .slice(0, topK);
+}
+
+function truncateForRetrieval(value: string, maxLength: number) {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1)}…` : normalized;
+}
+
+// ---------------------------------------------------------------------------
 // Communication message retrieval (embedding-based when chunks exist)
 // ---------------------------------------------------------------------------
 async function retrieveMessages(
@@ -1921,6 +1996,14 @@ export async function hybridRetrieveDetailed(
       ["project_context"],
       retrieveProjectContext(prisma, input.projectId, input.queryEmbedding, input.query, input.topK)
     );
+  }
+
+  if (
+    input.domains.includeProjectDiagrams &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["project_diagrams"])
+  ) {
+    addTask(["project_diagrams"], retrieveProjectDiagrams(prisma, input.projectId, input.query, input.topK));
   }
 
   if (

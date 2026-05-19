@@ -332,6 +332,90 @@ function createContext() {
     reprocess: vi.fn(async () => ({ ok: true }))
   };
 
+  const projectDiagramService = {
+    generateDiagram: vi.fn(async ({}, actorUserId?: string) => ({
+      proposed: {
+        title: "Onboarding flow",
+        description: "Generated diagram",
+        diagramType: "flowchart",
+        mermaidSource: "flowchart TD\n  A[Start] --> B[Done]",
+        source: "socrates_generated",
+        linkedRefs: []
+      },
+      validation: { ok: true },
+      next: { canSave: true },
+      actorUserId
+    })),
+    createDiagram: vi.fn(async () => ({
+      id: "44444444-4444-4444-8444-444444444444",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      title: "Onboarding flow",
+      description: null,
+      diagramType: "flowchart",
+      mermaidSource: "flowchart TD\n  A[Start] --> B[Done]",
+      source: "user_created",
+      status: "active",
+      linkedDocumentSectionIds: [],
+      linkedBrainNodeIds: [],
+      linkedContextEntryIds: [],
+      linkedArtifactVersionId: null,
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z",
+      deletedAt: null,
+      embeddedInLiveDoc: []
+    })),
+    listDiagrams: vi.fn(async () => ({
+      items: [
+        {
+          id: "44444444-4444-4444-8444-444444444444",
+          projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+          title: "Onboarding flow",
+          description: null,
+          diagramType: "flowchart",
+          mermaidSource: "flowchart TD\n  A[Start] --> B[Done]",
+          source: "user_created",
+          status: "active",
+          linkedDocumentSectionIds: [],
+          linkedBrainNodeIds: [],
+          linkedContextEntryIds: [],
+          linkedArtifactVersionId: null,
+          createdByUserId: "user-1",
+          updatedByUserId: "user-1",
+          createdAt: "2026-05-01T00:00:00.000Z",
+          updatedAt: "2026-05-01T00:00:00.000Z",
+          deletedAt: null,
+          embeddedInLiveDoc: []
+        }
+      ],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    getDiagram: vi.fn(async () => ({
+      id: "44444444-4444-4444-8444-444444444444",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      title: "Onboarding flow",
+      diagramType: "flowchart",
+      mermaidSource: "flowchart TD\n  A[Start] --> B[Done]",
+      status: "active"
+    })),
+    updateDiagram: vi.fn(async () => ({ id: "44444444-4444-4444-8444-444444444444", title: "Updated flow" })),
+    deleteDiagram: vi.fn(async () => ({ ok: true, deletedId: "44444444-4444-4444-8444-444444444444" })),
+    embedDiagramInLiveDoc: vi.fn(async () => ({
+      id: "55555555-5555-4555-8555-555555555555",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      sectionKey: "overview",
+      diagramId: "44444444-4444-4444-8444-444444444444",
+      sortOrder: 1,
+      embeddedAt: "2026-05-01T00:00:00.000Z"
+    })),
+    removeDiagramFromLiveDoc: vi.fn(async () => ({
+      ok: true,
+      diagramId: "44444444-4444-4444-8444-444444444444",
+      sectionKey: "overview"
+    }))
+  };
+
   const documentGenerationService = {
     listGenerationTemplates: vi.fn(() => [
       {
@@ -927,6 +1011,7 @@ function createContext() {
     projectService,
     projectResponsibilitiesService,
     projectContextService,
+    projectDiagramService,
     documentService,
       documentGenerationService,
       brainService,
@@ -1339,6 +1424,120 @@ describe("route contracts", () => {
     });
     expect(deleteResponse.statusCode).toBe(200);
     expect(context.services.projectContextService.deleteContext).toHaveBeenCalledWith(projectId, contextId, "user-1");
+  });
+
+  it("supports persisted diagram CRUD, generation, and Live Doc embed routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const diagramId = "44444444-4444-4444-8444-444444444444";
+
+    vi.mocked(context.services.projectDiagramService.generateDiagram).mockClear();
+    vi.mocked(context.services.projectDiagramService.createDiagram).mockClear();
+    vi.mocked(context.services.projectDiagramService.listDiagrams).mockClear();
+    vi.mocked(context.services.projectDiagramService.getDiagram).mockClear();
+    vi.mocked(context.services.projectDiagramService.updateDiagram).mockClear();
+    vi.mocked(context.services.projectDiagramService.deleteDiagram).mockClear();
+    vi.mocked(context.services.projectDiagramService.embedDiagramInLiveDoc).mockClear();
+    vi.mocked(context.services.projectDiagramService.removeDiagramFromLiveDoc).mockClear();
+
+    const generateResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/diagrams/generate`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { diagramType: "flowchart", prompt: "Generate onboarding flow", save: false }
+    });
+    expect(generateResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.generateDiagram).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ diagramType: "flowchart", save: false })
+    );
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/diagrams`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: {
+        title: "Onboarding flow",
+        diagramType: "flowchart",
+        mermaidSource: "flowchart TD\n  A[Start] --> B[Done]"
+      }
+    });
+    expect(createResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.createDiagram).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ title: "Onboarding flow", diagramType: "flowchart" })
+    );
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/diagrams?diagramType=flowchart&page=1&pageSize=10`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.listDiagrams).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ diagramType: "flowchart", page: 1, pageSize: 10 })
+    );
+
+    const detailResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/diagrams/${diagramId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(detailResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.getDiagram).toHaveBeenCalledWith(projectId, diagramId, "user-1");
+
+    const patchResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/diagrams/${diagramId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { title: "Updated flow" }
+    });
+    expect(patchResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.updateDiagram).toHaveBeenCalledWith(
+      projectId,
+      diagramId,
+      "user-1",
+      { title: "Updated flow" }
+    );
+
+    const embedResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/live-doc/sections/overview/diagrams/${diagramId}/embed`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { sortOrder: 1 }
+    });
+    expect(embedResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.embedDiagramInLiveDoc).toHaveBeenCalledWith(
+      projectId,
+      "overview",
+      diagramId,
+      "user-1",
+      { sortOrder: 1 }
+    );
+
+    const unembedResponse = await app.inject({
+      method: "DELETE",
+      url: `/v1/projects/${projectId}/live-doc/sections/overview/diagrams/${diagramId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(unembedResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.removeDiagramFromLiveDoc).toHaveBeenCalledWith(
+      projectId,
+      "overview",
+      diagramId,
+      "user-1"
+    );
+
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/v1/projects/${projectId}/diagrams/${diagramId}`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(context.services.projectDiagramService.deleteDiagram).toHaveBeenCalledWith(projectId, diagramId, "user-1");
   });
 
   it("supports multipart image context upload and signed attachment URL routes", async () => {

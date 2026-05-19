@@ -55,6 +55,9 @@ describe("LiveDocService", () => {
         create: vi.fn(),
         findMany: vi.fn(async () => [])
       },
+      liveDocSectionDiagram: {
+        findMany: vi.fn(async () => [])
+      },
       project: {
         findUniqueOrThrow: vi.fn(async () => ({ id: "project-1", orgId: "org-1", name: "Project Alpha" }))
       },
@@ -267,6 +270,57 @@ describe("LiveDocService", () => {
       expect.arrayContaining(["accepted_change", "accepted_decision", "pending_review_internal_only"])
     );
     expect(section.overlayMarkers.find((marker: any) => marker.markerType === "pending_review_internal_only")?.visibility).toBe("internal");
+  });
+
+  it("includes active embedded diagrams in current Live Doc sections", async () => {
+    vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
+      id: "live-doc-1",
+      versionNumber: 1,
+      acceptedAt: new Date("2026-01-04T00:00:00.000Z"),
+      createdAt: new Date("2026-01-04T00:00:00.000Z"),
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-1111-1111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "overview",
+            anchorId: "overview",
+            sectionLabel: "Product Overview",
+            type: "body",
+            content: "Current truth.",
+            highlight: null,
+            sourceRefs: []
+          }
+        ]
+      }
+    });
+    prisma.liveDocSectionDiagram.findMany.mockResolvedValue([
+      {
+        id: "embed-1",
+        sectionKey: "overview",
+        sortOrder: 1,
+        embeddedAt: new Date("2026-01-05T00:00:00.000Z"),
+        diagram: {
+          id: "diagram-1",
+          title: "Overview flow",
+          description: "Embedded diagram",
+          diagramType: "flowchart",
+          mermaidSource: "flowchart TD\n  A --> B",
+          source: "user_created"
+        }
+      }
+    ]);
+
+    const current = await service.getCurrent("project-1", "user-1");
+
+    expect(current.sections[0].diagrams).toEqual([
+      expect.objectContaining({
+        id: "diagram-1",
+        title: "Overview flow",
+        mermaidSource: "flowchart TD\n  A --> B",
+        sortOrder: 1
+      })
+    ]);
   });
 
   it("excludes provider-deleted source messages from generated live doc provenance refs", async () => {

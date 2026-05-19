@@ -374,6 +374,18 @@ When a case fails:
 5. Fix the product bug or the eval expectation if the expectation is stale and the implementation is correct.
 
 Do not weaken deterministic safety or precedence cases to force the suite green.
+
+## Part 6 Diagram Eval Coverage
+
+Part 6 adds deterministic tests/evals for:
+
+- `diagram_lookup` intent classification for diagram, Mermaid, flowchart, sequence, coding-flow, architecture-diagram, and module-dependency questions.
+- `project_diagram` retrieval as internal visual artifact evidence.
+- `project_diagram` citations and open targets, including embedded Live Doc section open targets.
+- Deleted/wrong-project/client-safe exclusion through backend validation paths.
+- Mermaid safety validation for empty, oversized, HTML/script, unsafe URL, init/config directive, and type/source mismatch cases.
+
+Diagrams remain evidence/artifacts and are not accepted Product Brain truth unless a later reviewed path explicitly applies product changes.
 # Part 5 AI Ops Report Fields
 
 Socrates eval reports now gate on AI ops metadata in addition to answer/citation/open-target scoring. Each Socrates case records model tier, model name, model provider, estimated input/output tokens, estimated cost, cache status, degraded mode, degradation reason, schema repair attempts, low/no-evidence flags, no-citation flag, dropped validation counts, retrieval domains, final evidence count, budget truncation, and embedding/retrieval/rerank/generation/validation latency breakdowns. `eval:all` fails if these mandatory AI ops fields are absent.

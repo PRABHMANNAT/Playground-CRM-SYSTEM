@@ -920,3 +920,11 @@ Feature 3 integration confirmed:
 - `loadSectionOverlays()` correctly filters `specChangeLink` by `linkType: "document_section"` and `proposal.status: "accepted"`
 - Non-client users see `linkedMessageRefs` with message + thread provenance
 - `hasCurrentTruthOverlay: true` is set for sections with accepted change markers
+
+## Part 6 Update — Persisted Diagrams
+
+The earlier deferred item "Persisted accepted diagrams" is superseded for MVP Part 6: diagrams are now persisted as internal `ProjectDiagram` artifacts and can be embedded into Live Doc sections with `LiveDocSectionDiagram`.
+
+Live Doc current payloads include `section.diagrams[]` for active embedded diagrams. Each item contains safe Mermaid source and metadata (`id`, `title`, `description`, `diagramType`, `mermaidSource`, `source`, `embeddedAt`, `sortOrder`) for frontend rendering. The backend does not render Mermaid server-side.
+
+Diagrams remain evidence/visual artifacts only. Embedding a diagram does not rewrite accepted Live Doc text or Product Brain truth. Unsafe Mermaid source is rejected before persistence.

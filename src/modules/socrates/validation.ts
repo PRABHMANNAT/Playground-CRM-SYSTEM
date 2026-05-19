@@ -54,6 +54,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "dashboard_snapshot",
   "project_responsibility",
   "project_context",
+  "project_diagram",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -65,6 +66,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "dashboard_filter",
   "project_responsibility",
   "project_context",
+  "project_diagram",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -276,6 +278,13 @@ export class CitationValidationService {
         });
         return context ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
+      case "project_diagram": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const diagram = await this.prisma.projectDiagram.findFirst({
+          where: { id: citation.refId, projectId, status: "active" },
+        });
+        return diagram ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
     }
   }
 }
@@ -319,7 +328,10 @@ export class OpenTargetValidationService {
   ): Promise<{ valid: true } | { valid: false; reason: ValidationDropReason }> {
     switch (target.targetType) {
       case "live_doc_section": {
-        if (!this.hasCitation(input, "live_doc_section", target.targetRef.sectionKey)) {
+        if (
+          !this.hasCitation(input, "live_doc_section", target.targetRef.sectionKey) &&
+          !(target.targetRef.diagramId && this.hasCitation(input, "project_diagram", target.targetRef.diagramId))
+        ) {
           return { valid: false, reason: "not_backed_by_citation" };
         }
         const artifact = await this.prisma.artifactVersion.findFirst({
@@ -328,9 +340,20 @@ export class OpenTargetValidationService {
         });
         if (!artifact) return { valid: false, reason: "missing_or_deleted" };
         const payload = liveDocArtifactSchema.parse(artifact.payloadJson);
-        return payload.sections.some((section) => section.sectionKey === target.targetRef.sectionKey)
-          ? { valid: true }
-          : { valid: false, reason: "missing_or_deleted" };
+        const sectionExists = payload.sections.some((section) => section.sectionKey === target.targetRef.sectionKey);
+        if (!sectionExists) return { valid: false, reason: "missing_or_deleted" };
+        if (target.targetRef.diagramId) {
+          const embed = await this.prisma.liveDocSectionDiagram.findFirst({
+            where: {
+              projectId: input.projectId,
+              sectionKey: target.targetRef.sectionKey,
+              diagramId: target.targetRef.diagramId,
+              diagram: { status: "active" }
+            }
+          });
+          return embed ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+        }
+        return { valid: true };
       }
       case "document_section": {
         const sections = await this.prisma.documentSection.findMany({
@@ -482,6 +505,19 @@ export class OpenTargetValidationService {
           if (!attachment) return { valid: false, reason: "missing_or_deleted" };
         }
         return { valid: true };
+      }
+      case "project_diagram": {
+        if (!this.hasCitation(input, "project_diagram", target.targetRef.diagramId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const diagram = await this.prisma.projectDiagram.findFirst({
+          where: {
+            id: target.targetRef.diagramId,
+            projectId: input.projectId,
+            status: "active"
+          }
+        });
+        return diagram ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }

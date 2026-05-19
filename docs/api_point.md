@@ -3767,3 +3767,41 @@ Allowed user-created types: `manual_note`, `decision_note`, `team_note`, `task_n
 Attachment items expose safe metadata only: id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, metadata, and open target. Raw storage keys and raw local filesystem paths are not returned. S3 uses short-lived signed URLs; local/dev storage returns the authenticated content route path. Image context bodies include the evidence limitation: “This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.”
 
 Dashboard: project dashboard responses include `manualContext` summary plus image/chart/screenshot counts, never bodies/captions/storage URLs. Socrates: manual-context questions can return `project_context` citations/open targets with optional `attachmentId` and should state caption-only limitations. Deleted context is hidden from list/RAG/dashboard by default. Frontend must render bodies as text/sanitized markdown, not trusted HTML.
+
+## Diagrams
+
+`POST /v1/projects/:projectId/diagrams/generate`
+
+→ `save=false`: `{ proposed, validation, next }`; `save=true`: `ProjectDiagramItem`
+
+`POST /v1/projects/:projectId/diagrams`
+
+→ `ProjectDiagramItem`
+
+`GET /v1/projects/:projectId/diagrams`
+
+→ paginated `ProjectDiagramItem[]`
+
+`GET /v1/projects/:projectId/diagrams/:diagramId`
+
+→ `ProjectDiagramItem`
+
+`PATCH /v1/projects/:projectId/diagrams/:diagramId`
+
+→ `ProjectDiagramItem`
+
+`DELETE /v1/projects/:projectId/diagrams/:diagramId`
+
+→ `{ ok: true, deletedId }`
+
+`POST /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed`
+
+→ live doc section embed DTO
+
+`DELETE /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId`
+
+→ `{ ok: true, diagramId, sectionKey }`
+
+`ProjectDiagramItem`: `{ id, projectId, title, description, diagramType, mermaidSource, source, status, linkedDocumentSectionIds, linkedBrainNodeIds, linkedContextEntryIds, linkedArtifactVersionId, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, embeddedInLiveDoc }`.
+
+Allowed diagram types: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, `architecture`. Backend validates Mermaid source and rejects unsafe HTML/script/link/directive content. Frontend renders Mermaid; backend does not render it. Socrates cites diagrams as `project_diagram`; diagrams are internal evidence/artifacts and do not become accepted Product Brain truth automatically.

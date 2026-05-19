@@ -101,6 +101,26 @@ enum ProjectContextAttachmentStorageStatus {
   failed
 }
 
+enum ProjectDiagramType {
+  flowchart
+  coding_flow
+  requirement_flow
+  system_process
+  sequence
+  module_dependency
+  architecture
+}
+
+enum ProjectDiagramSource {
+  user_created
+  socrates_generated
+}
+
+enum ProjectDiagramStatus {
+  active
+  deleted
+}
+
 enum DocumentKind {
   prd
   srs
@@ -318,6 +338,7 @@ enum SocratesSelectedRefType {
   change_proposal
   decision_record
   dashboard_scope
+  project_diagram
 }
 
 enum SocratesMessageRole {
@@ -343,6 +364,7 @@ enum SocratesCitationType {
   dashboard_snapshot
   project_responsibility
   project_context
+  project_diagram
 }
 
 enum SocratesOpenTargetType {
@@ -356,6 +378,7 @@ enum SocratesOpenTargetType {
   dashboard_filter
   project_responsibility
   project_context
+  project_diagram
 }
 
 enum DashboardSnapshotScope {
@@ -499,6 +522,8 @@ model Organization {
   projectContextEntries   ProjectContextEntry[]
   projectContextChunks    ProjectContextChunk[]
   projectContextAttachments ProjectContextAttachment[]
+  projectDiagrams         ProjectDiagram[]
+  liveDocSectionDiagrams  LiveDocSectionDiagram[]
 
   @@map("organizations")
 }
@@ -545,6 +570,10 @@ model User {
   updatedProjectContextEntries ProjectContextEntry[] @relation("updated_project_context_entries")
   deletedProjectContextEntries ProjectContextEntry[] @relation("deleted_project_context_entries")
   createdProjectContextAttachments ProjectContextAttachment[] @relation("created_project_context_attachments")
+  createdProjectDiagrams ProjectDiagram[] @relation("created_project_diagrams")
+  updatedProjectDiagrams ProjectDiagram[] @relation("updated_project_diagrams")
+  deletedProjectDiagrams ProjectDiagram[] @relation("deleted_project_diagrams")
+  embeddedLiveDocSectionDiagrams LiveDocSectionDiagram[] @relation("embedded_live_doc_section_diagrams")
 
   @@unique([orgId, email])
   @@map("users")
@@ -619,6 +648,8 @@ model Project {
   contextEntries        ProjectContextEntry[]
   contextChunks         ProjectContextChunk[]
   contextAttachments    ProjectContextAttachment[]
+  diagrams              ProjectDiagram[]
+  liveDocSectionDiagrams LiveDocSectionDiagram[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -772,6 +803,64 @@ model ProjectContextAttachment {
   @@map("project_context_attachments")
 }
 
+model ProjectDiagram {
+  id                           String               @id @default(uuid()) @db.Uuid
+  orgId                        String               @map("org_id") @db.Uuid
+  projectId                    String               @map("project_id") @db.Uuid
+  title                        String
+  description                  String?
+  diagramType                  ProjectDiagramType   @map("diagram_type")
+  mermaidSource                String               @map("mermaid_source")
+  source                       ProjectDiagramSource @default(user_created)
+  status                       ProjectDiagramStatus @default(active)
+  linkedDocumentSectionIdsJson Json                 @default("[]") @map("linked_document_section_ids_json")
+  linkedBrainNodeIdsJson       Json                 @default("[]") @map("linked_brain_node_ids_json")
+  linkedContextEntryIdsJson    Json                 @default("[]") @map("linked_context_entry_ids_json")
+  linkedArtifactVersionId      String?              @map("linked_artifact_version_id") @db.Uuid
+  createdByUserId              String               @map("created_by_user_id") @db.Uuid
+  updatedByUserId              String               @map("updated_by_user_id") @db.Uuid
+  deletedAt                    DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId              String?              @map("deleted_by_user_id") @db.Uuid
+  createdAt                    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization                 Organization         @relation(fields: [orgId], references: [id])
+  project                      Project              @relation(fields: [projectId], references: [id])
+  linkedArtifactVersion        ArtifactVersion?      @relation("linked_project_diagram_artifact_versions", fields: [linkedArtifactVersionId], references: [id])
+  createdBy                    User                 @relation("created_project_diagrams", fields: [createdByUserId], references: [id])
+  updatedBy                    User                 @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id])
+  deletedBy                    User?                @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id])
+  liveDocEmbeds                LiveDocSectionDiagram[]
+
+  @@index([orgId])
+  @@index([projectId, status])
+  @@index([projectId, diagramType])
+  @@index([projectId, source])
+  @@index([projectId, createdAt])
+  @@map("project_diagrams")
+}
+
+model LiveDocSectionDiagram {
+  id               String         @id @default(uuid()) @db.Uuid
+  orgId            String         @map("org_id") @db.Uuid
+  projectId        String         @map("project_id") @db.Uuid
+  sectionKey       String         @map("section_key")
+  diagramId        String         @map("diagram_id") @db.Uuid
+  sortOrder        Int            @default(0) @map("sort_order")
+  embeddedByUserId String         @map("embedded_by_user_id") @db.Uuid
+  embeddedAt       DateTime       @default(now()) @map("embedded_at") @db.Timestamptz(6)
+
+  organization     Organization   @relation(fields: [orgId], references: [id])
+  project          Project        @relation(fields: [projectId], references: [id])
+  diagram          ProjectDiagram @relation(fields: [diagramId], references: [id])
+  embeddedBy       User           @relation("embedded_live_doc_section_diagrams", fields: [embeddedByUserId], references: [id])
+
+  @@unique([projectId, sectionKey, diagramId])
+  @@index([projectId, sectionKey])
+  @@index([diagramId])
+  @@map("live_doc_section_diagrams")
+}
+
 model Document {
   id               String              @id @default(uuid()) @db.Uuid
   projectId        String              @map("project_id") @db.Uuid
@@ -896,6 +985,7 @@ model ArtifactVersion {
   acceptedProposals SpecChangeProposal[] @relation("accepted_brain_versions")
   liveDocDrafts     LiveDocSectionDraft[]
   liveDocRevisions  LiveDocSectionRevision[]
+  linkedProjectDiagrams ProjectDiagram[] @relation("linked_project_diagram_artifact_versions")
 
   @@unique([projectId, artifactType, versionNumber])
   @@map("artifact_versions")

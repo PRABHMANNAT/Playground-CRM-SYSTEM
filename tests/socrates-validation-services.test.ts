@@ -12,6 +12,7 @@ const responsibilityId = "55555555-6666-5555-5555-555555555555";
 const contextId = "55555555-7777-5555-5555-555555555555";
 const contextChunkId = "55555555-8888-5555-5555-555555555555";
 const contextAttachmentId = "55555555-9999-5555-5555-555555555555";
+const diagramId = "55555555-aaaa-4555-8555-555555555555";
 const brainNodeId = "66666666-1111-1111-1111-666666666666";
 const currentGraphId = "66666666-2222-2222-2222-666666666666";
 const oldGraphId = "66666666-3333-3333-3333-666666666666";
@@ -146,6 +147,21 @@ function prismaMock() {
         projectId,
       }),
     },
+    projectDiagram: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: diagramId,
+        projectId,
+        status: "active",
+      }),
+    },
+    liveDocSectionDiagram: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "55555555-bbbb-4555-8555-555555555555",
+        projectId,
+        sectionKey: "overview",
+        diagramId,
+      }),
+    },
   };
 }
 
@@ -218,6 +234,35 @@ describe("CitationValidationService", () => {
 
     expect(result.valid).toHaveLength(0);
     expect(result.dropped[0]?.reason).toBe("client_forbidden");
+  });
+
+  it("validates active project diagram citations and blocks them from client context", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+    const evidence = card({
+      sourceType: "project_diagram",
+      citationRef: { type: "project_diagram", id: diagramId, label: "Overview flow" },
+      trace: { diagramId },
+    });
+
+    const internalResult = await service.validate({
+      citations: [{ type: "project_diagram", refId: diagramId, label: "Model label" }],
+      evidenceCards: [evidence],
+      projectId,
+      isClientContext: false,
+      intent: "diagram_lookup",
+    });
+    expect(internalResult.valid).toHaveLength(1);
+    expect(internalResult.valid[0]?.label).toBe("Overview flow");
+
+    const clientResult = await service.validate({
+      citations: [{ type: "project_diagram", refId: diagramId, label: "Overview flow" }],
+      evidenceCards: [evidence],
+      projectId,
+      isClientContext: true,
+      intent: "diagram_lookup",
+    });
+    expect(clientResult.valid).toHaveLength(0);
+    expect(clientResult.dropped[0]?.reason).toBe("client_forbidden");
   });
 
   it("drops dashboard snapshot citations in client context", async () => {
@@ -706,5 +751,48 @@ describe("OpenTargetValidationService", () => {
 
     expect(result.valid).toHaveLength(0);
     expect(result.dropped[0]?.reason).toBe("stale_or_not_current");
+  });
+
+  it("validates project diagram and embedded Live Doc open targets", async () => {
+    const prisma = prismaMock();
+    prisma.artifactVersion.findFirst.mockResolvedValue({
+      id: "live-doc-1",
+      projectId,
+      artifactType: "live_doc",
+      status: "accepted",
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-4111-8111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "overview",
+            anchorId: "overview",
+            sectionLabel: "Overview",
+            type: "body",
+            content: "Current truth.",
+            sourceRefs: [],
+          },
+        ],
+      },
+    });
+    const service = new OpenTargetValidationService(prisma as never);
+    const result = await service.validate({
+      targets: [
+        { targetType: "project_diagram", targetRef: { projectId, diagramId } },
+        { targetType: "live_doc_section", targetRef: { sectionKey: "overview", diagramId } },
+      ],
+      citations: [{ type: "project_diagram", refId: diagramId, label: "Overview flow" }],
+      evidenceCards: [
+        card({
+          sourceType: "project_diagram",
+          citationRef: { type: "project_diagram", id: diagramId, label: "Overview flow" },
+          trace: { diagramId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(2);
   });
 });

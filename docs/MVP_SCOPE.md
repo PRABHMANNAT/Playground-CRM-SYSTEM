@@ -26,14 +26,30 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 
 These remain later MVP steps. The Part 1 branch only adds the runtime profile and policy foundation.
 
-## Included Through Part 5 On `mvp-v0`
+## Included Through Part 6 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.
 - Part 3: generated PRD/SRS documents persisted through immutable `Document`/`DocumentVersion` flow and normal parse/chunk/embed/Product Brain rebuild paths.
 - Part 4: internal manual context entries (`ProjectContextEntry`) with dedicated chunks, metadata-only attachments, soft delete, audit/change tracking, Socrates `project_context` evidence, dashboard `manualContext` summary, and generated-document `context:<uuid>` refs.
 - Part 5: multipart context uploads for charts, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image bytes are stored safely but only caption/description/manual summary is indexed; audio transcription, OCR-heavy behavior, direct WhatsApp integration, and fake vision summaries remain out of scope.
+- Part 6: persisted Mermaid diagrams as internal `ProjectDiagram` artifacts with Live Doc section embedding, Socrates `project_diagram` citations/open targets, safe Mermaid validation, and dashboard diagram summaries.
 
-Manual and image context remain source evidence only. They do not automatically mutate accepted Product Brain or Live Doc truth.
+Manual/image context and persisted diagrams remain source evidence/artifacts only. They do not automatically mutate accepted Product Brain or Live Doc truth.
+
+## MVP Part 6 Diagram Contract
+
+Persisted diagrams are internal project routes:
+
+- `POST /v1/projects/:projectId/diagrams/generate`
+- `POST /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams/:diagramId`
+- `PATCH /v1/projects/:projectId/diagrams/:diagramId`
+- `DELETE /v1/projects/:projectId/diagrams/:diagramId`
+- `POST /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed`
+- `DELETE /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId`
+
+Supported types are `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, and `architecture`. Unsafe Mermaid is rejected. The backend stores Mermaid source and the frontend renders it. Part 6 does not implement server-side Mermaid rendering, image export, PDF export, collaboration editing, rollback/version restore, coding extraction, or Socrates action application.
 
 ## Safety Boundaries
 

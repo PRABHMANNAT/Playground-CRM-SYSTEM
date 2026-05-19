@@ -13,6 +13,7 @@ import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
 import type { ProjectResponsibilitiesService } from "../projects/responsibilities.service.js";
 import type { ProjectContextService } from "../projects/context.service.js";
+import type { ProjectDiagramService } from "../diagrams/service.js";
 
 type WorkloadLabel = "normal" | "watch" | "overloaded" | "unknown";
 type AttentionLabel = "healthy" | "watch" | "attention";
@@ -76,6 +77,16 @@ type ManualContextSummary = {
   taskNoteCount: number;
   quickLinks: {
     contextPath: string;
+  };
+};
+
+type DiagramSummary = {
+  totalCount: number;
+  embeddedCount: number;
+  byType: Record<string, number>;
+  latestDiagramAt: string | null;
+  quickLinks: {
+    diagramsPath: string;
   };
 };
 
@@ -275,6 +286,7 @@ type ProjectDashboardPayload = {
   communication: CommunicationSummary;
   responsibilities: ResponsibilitySummary;
   manualContext: ManualContextSummary;
+  diagrams: DiagramSummary;
   meetings: {
     upcoming: Array<{
       id: string;
@@ -351,7 +363,8 @@ export class DashboardService {
     private readonly telemetry: TelemetryService,
     private readonly projectOpsService?: ProjectOpsService,
     private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService,
-    private readonly projectContextService?: ProjectContextService
+    private readonly projectContextService?: ProjectContextService,
+    private readonly projectDiagramService?: ProjectDiagramService
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -826,10 +839,11 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, manualContextSummary, projectOps] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, diagramSummary, projectOps] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
+      this.projectDiagramService?.buildDiagramSummary(projectId) ?? Promise.resolve(this.emptyDiagramSummary(projectId)),
       this.projectOpsService?.buildProjectSummary(projectId) ??
         Promise.resolve({
           meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
@@ -889,6 +903,7 @@ export class DashboardService {
       communication,
       responsibilities: responsibilitySummary,
       manualContext: manualContextSummary,
+      diagrams: diagramSummary,
       meetings: projectOps.meetings,
       deadlines: projectOps.deadlines,
       financials: projectOps.financials,
@@ -1043,6 +1058,18 @@ export class DashboardService {
       taskNoteCount: 0,
       quickLinks: {
         contextPath: `/projects/${projectId}/context`
+      }
+    };
+  }
+
+  private emptyDiagramSummary(projectId: string): DiagramSummary {
+    return {
+      totalCount: 0,
+      embeddedCount: 0,
+      byType: {},
+      latestDiagramAt: null,
+      quickLinks: {
+        diagramsPath: `/projects/${projectId}/diagrams`
       }
     };
   }

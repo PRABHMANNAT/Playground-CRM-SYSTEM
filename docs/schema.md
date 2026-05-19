@@ -2,7 +2,7 @@
 
 Generated: 2026-05-19
 
-Git commit: 78ede56
+Git commit: 4800828
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -109,6 +109,7 @@ Source files used:
 - `prisma/migrations/0017_mvp_project_responsibilities/migration.sql`
 - `prisma/migrations/0018_mvp_manual_context/migration.sql`
 - `prisma/migrations/0019_mvp_image_context_attachments/migration.sql`
+- `prisma/migrations/0020_mvp_project_diagrams/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -181,6 +182,8 @@ Source files used:
 - `src/modules/communications/timeline.service.ts`
 - `src/modules/dashboard/routes.ts`
 - `src/modules/dashboard/schemas.ts`
+- `src/modules/diagrams/routes.ts`
+- `src/modules/diagrams/schemas.ts`
 - `src/modules/documents/routes.ts`
 - `src/modules/documents/schemas.ts`
 - `src/modules/live-doc/routes.ts`
@@ -214,11 +217,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 51
+Prisma model count: 53
 
-Prisma enum count: 61
+Prisma enum count: 64
 
-Migration count: 19
+Migration count: 20
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -264,6 +267,8 @@ model Organization {
   projectContextEntries   ProjectContextEntry[]
   projectContextChunks    ProjectContextChunk[]
   projectContextAttachments ProjectContextAttachment[]
+  projectDiagrams         ProjectDiagram[]
+  liveDocSectionDiagrams  LiveDocSectionDiagram[]
 
   @@map("organizations")
 }
@@ -295,6 +300,8 @@ model Organization {
 | projectContextEntries | projectContextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
 | projectContextChunks | projectContextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
 | projectContextAttachments | projectContextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
+| projectDiagrams | projectDiagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
+| liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 
 Constraints and mappings:
 
@@ -350,6 +357,10 @@ model User {
   updatedProjectContextEntries ProjectContextEntry[] @relation("updated_project_context_entries")
   deletedProjectContextEntries ProjectContextEntry[] @relation("deleted_project_context_entries")
   createdProjectContextAttachments ProjectContextAttachment[] @relation("created_project_context_attachments")
+  createdProjectDiagrams ProjectDiagram[] @relation("created_project_diagrams")
+  updatedProjectDiagrams ProjectDiagram[] @relation("updated_project_diagrams")
+  deletedProjectDiagrams ProjectDiagram[] @relation("deleted_project_diagrams")
+  embeddedLiveDocSectionDiagrams LiveDocSectionDiagram[] @relation("embedded_live_doc_section_diagrams")
 
   @@unique([orgId, email])
   @@map("users")
@@ -399,6 +410,10 @@ model User {
 | updatedProjectContextEntries | updatedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("updated_project_context_entries") | @relation("updated_project_context_entries") |
 | deletedProjectContextEntries | deletedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("deleted_project_context_entries") | @relation("deleted_project_context_entries") |
 | createdProjectContextAttachments | createdProjectContextAttachments | ProjectContextAttachment[] | no | yes | - | - | @relation("created_project_context_attachments") | @relation("created_project_context_attachments") |
+| createdProjectDiagrams | createdProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("created_project_diagrams") | @relation("created_project_diagrams") |
+| updatedProjectDiagrams | updatedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("updated_project_diagrams") | @relation("updated_project_diagrams") |
+| deletedProjectDiagrams | deletedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("deleted_project_diagrams") | @relation("deleted_project_diagrams") |
+| embeddedLiveDocSectionDiagrams | embeddedLiveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | @relation("embedded_live_doc_section_diagrams") | @relation("embedded_live_doc_section_diagrams") |
 
 Constraints and mappings:
 
@@ -507,6 +522,8 @@ model Project {
   contextEntries        ProjectContextEntry[]
   contextChunks         ProjectContextChunk[]
   contextAttachments    ProjectContextAttachment[]
+  diagrams              ProjectDiagram[]
+  liveDocSectionDiagrams LiveDocSectionDiagram[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -569,6 +586,8 @@ model Project {
 | contextEntries | contextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
 | contextChunks | contextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
 | contextAttachments | contextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
+| diagrams | diagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
+| liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 
 Constraints and mappings:
 
@@ -923,6 +942,142 @@ Constraints and mappings:
 - `@@map("project_context_attachments")`
 
 
+### ProjectDiagram
+
+DB table: `project_diagrams`
+
+Primary key: `id`
+
+```prisma
+model ProjectDiagram {
+  id                           String               @id @default(uuid()) @db.Uuid
+  orgId                        String               @map("org_id") @db.Uuid
+  projectId                    String               @map("project_id") @db.Uuid
+  title                        String
+  description                  String?
+  diagramType                  ProjectDiagramType   @map("diagram_type")
+  mermaidSource                String               @map("mermaid_source")
+  source                       ProjectDiagramSource @default(user_created)
+  status                       ProjectDiagramStatus @default(active)
+  linkedDocumentSectionIdsJson Json                 @default("[]") @map("linked_document_section_ids_json")
+  linkedBrainNodeIdsJson       Json                 @default("[]") @map("linked_brain_node_ids_json")
+  linkedContextEntryIdsJson    Json                 @default("[]") @map("linked_context_entry_ids_json")
+  linkedArtifactVersionId      String?              @map("linked_artifact_version_id") @db.Uuid
+  createdByUserId              String               @map("created_by_user_id") @db.Uuid
+  updatedByUserId              String               @map("updated_by_user_id") @db.Uuid
+  deletedAt                    DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId              String?              @map("deleted_by_user_id") @db.Uuid
+  createdAt                    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization                 Organization         @relation(fields: [orgId], references: [id])
+  project                      Project              @relation(fields: [projectId], references: [id])
+  linkedArtifactVersion        ArtifactVersion?      @relation("linked_project_diagram_artifact_versions", fields: [linkedArtifactVersionId], references: [id])
+  createdBy                    User                 @relation("created_project_diagrams", fields: [createdByUserId], references: [id])
+  updatedBy                    User                 @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id])
+  deletedBy                    User?                @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id])
+  liveDocEmbeds                LiveDocSectionDiagram[]
+
+  @@index([orgId])
+  @@index([projectId, status])
+  @@index([projectId, diagramType])
+  @@index([projectId, source])
+  @@index([projectId, createdAt])
+  @@map("project_diagrams")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| diagramType | diagram_type | ProjectDiagramType | no | no | - | - | - | @map("diagram_type") |
+| mermaidSource | mermaid_source | String | no | no | - | - | - | @map("mermaid_source") |
+| source | source | ProjectDiagramSource | no | no | @default(user_created) | - | - | @default(user_created) |
+| status | status | ProjectDiagramStatus | no | no | @default(active) | - | - | @default(active) |
+| linkedDocumentSectionIdsJson | linked_document_section_ids_json | Json | no | no | @default("[]") @map("linked_document_section_ids_json") | - | - | @default("[]") @map("linked_document_section_ids_json") |
+| linkedBrainNodeIdsJson | linked_brain_node_ids_json | Json | no | no | @default("[]") @map("linked_brain_node_ids_json") | - | - | @default("[]") @map("linked_brain_node_ids_json") |
+| linkedContextEntryIdsJson | linked_context_entry_ids_json | Json | no | no | @default("[]") @map("linked_context_entry_ids_json") | - | - | @default("[]") @map("linked_context_entry_ids_json") |
+| linkedArtifactVersionId | linked_artifact_version_id | String? | yes | no | - | @db.Uuid | - | @map("linked_artifact_version_id") @db.Uuid |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String | no | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| deletedAt | deleted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("deleted_at") @db.Timestamptz(6) |
+| deletedByUserId | deleted_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("deleted_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| linkedArtifactVersion | linkedArtifactVersion | ArtifactVersion? | yes | no | - | - | @relation("linked_project_diagram_artifact_versions", fields: [linkedArtifactVersionId], references: [id]) | @relation("linked_project_diagram_artifact_versions", fields: [linkedArtifactVersionId], references: [id]) |
+| createdBy | createdBy | User | no | no | - | - | @relation("created_project_diagrams", fields: [createdByUserId], references: [id]) | @relation("created_project_diagrams", fields: [createdByUserId], references: [id]) |
+| updatedBy | updatedBy | User | no | no | - | - | @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id]) | @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id]) |
+| deletedBy | deletedBy | User? | yes | no | - | - | @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id]) | @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id]) |
+| liveDocEmbeds | liveDocEmbeds | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([projectId, status])`
+- `@@index([projectId, diagramType])`
+- `@@index([projectId, source])`
+- `@@index([projectId, createdAt])`
+- `@@map("project_diagrams")`
+
+
+### LiveDocSectionDiagram
+
+DB table: `live_doc_section_diagrams`
+
+Primary key: `id`
+
+```prisma
+model LiveDocSectionDiagram {
+  id               String         @id @default(uuid()) @db.Uuid
+  orgId            String         @map("org_id") @db.Uuid
+  projectId        String         @map("project_id") @db.Uuid
+  sectionKey       String         @map("section_key")
+  diagramId        String         @map("diagram_id") @db.Uuid
+  sortOrder        Int            @default(0) @map("sort_order")
+  embeddedByUserId String         @map("embedded_by_user_id") @db.Uuid
+  embeddedAt       DateTime       @default(now()) @map("embedded_at") @db.Timestamptz(6)
+
+  organization     Organization   @relation(fields: [orgId], references: [id])
+  project          Project        @relation(fields: [projectId], references: [id])
+  diagram          ProjectDiagram @relation(fields: [diagramId], references: [id])
+  embeddedBy       User           @relation("embedded_live_doc_section_diagrams", fields: [embeddedByUserId], references: [id])
+
+  @@unique([projectId, sectionKey, diagramId])
+  @@index([projectId, sectionKey])
+  @@index([diagramId])
+  @@map("live_doc_section_diagrams")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
+| diagramId | diagram_id | String | no | no | - | @db.Uuid | - | @map("diagram_id") @db.Uuid |
+| sortOrder | sort_order | Int | no | no | @default(0) @map("sort_order") | - | - | @default(0) @map("sort_order") |
+| embeddedByUserId | embedded_by_user_id | String | no | no | - | @db.Uuid | - | @map("embedded_by_user_id") @db.Uuid |
+| embeddedAt | embedded_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("embedded_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| diagram | diagram | ProjectDiagram | no | no | - | - | @relation(fields: [diagramId], references: [id]) | @relation(fields: [diagramId], references: [id]) |
+| embeddedBy | embeddedBy | User | no | no | - | - | @relation("embedded_live_doc_section_diagrams", fields: [embeddedByUserId], references: [id]) | @relation("embedded_live_doc_section_diagrams", fields: [embeddedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([projectId, sectionKey, diagramId])`
+- `@@index([projectId, sectionKey])`
+- `@@index([diagramId])`
+- `@@map("live_doc_section_diagrams")`
+
+
 ### Document
 
 DB table: `documents`
@@ -1199,6 +1354,7 @@ model ArtifactVersion {
   acceptedProposals SpecChangeProposal[] @relation("accepted_brain_versions")
   liveDocDrafts     LiveDocSectionDraft[]
   liveDocRevisions  LiveDocSectionRevision[]
+  linkedProjectDiagrams ProjectDiagram[] @relation("linked_project_diagram_artifact_versions")
 
   @@unique([projectId, artifactType, versionNumber])
   @@map("artifact_versions")
@@ -1229,6 +1385,7 @@ model ArtifactVersion {
 | acceptedProposals | acceptedProposals | SpecChangeProposal[] | no | yes | - | - | @relation("accepted_brain_versions") | @relation("accepted_brain_versions") |
 | liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | LiveDocSectionDraft | - |
 | liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | LiveDocSectionRevision | - |
+| linkedProjectDiagrams | linkedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("linked_project_diagram_artifact_versions") | @relation("linked_project_diagram_artifact_versions") |
 
 Constraints and mappings:
 
@@ -3587,6 +3744,47 @@ enum ProjectContextAttachmentStorageStatus {
 ```
 
 
+### ProjectDiagramType
+
+Values: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, `architecture`
+
+```prisma
+enum ProjectDiagramType {
+  flowchart
+  coding_flow
+  requirement_flow
+  system_process
+  sequence
+  module_dependency
+  architecture
+}
+```
+
+
+### ProjectDiagramSource
+
+Values: `user_created`, `socrates_generated`
+
+```prisma
+enum ProjectDiagramSource {
+  user_created
+  socrates_generated
+}
+```
+
+
+### ProjectDiagramStatus
+
+Values: `active`, `deleted`
+
+```prisma
+enum ProjectDiagramStatus {
+  active
+  deleted
+}
+```
+
+
 ### DocumentKind
 
 Values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`
@@ -3980,7 +4178,7 @@ enum SocratesPageContext {
 
 ### SocratesSelectedRefType
 
-Values: `document`, `document_section`, `live_doc_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`
+Values: `document`, `document_section`, `live_doc_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`, `project_diagram`
 
 ```prisma
 enum SocratesSelectedRefType {
@@ -3991,6 +4189,7 @@ enum SocratesSelectedRefType {
   change_proposal
   decision_record
   dashboard_scope
+  project_diagram
 }
 ```
 
@@ -4022,7 +4221,7 @@ enum SocratesResponseStatus {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`
 
 ```prisma
 enum SocratesCitationType {
@@ -4037,13 +4236,14 @@ enum SocratesCitationType {
   dashboard_snapshot
   project_responsibility
   project_context
+  project_diagram
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -4057,6 +4257,7 @@ enum SocratesOpenTargetType {
   dashboard_filter
   project_responsibility
   project_context
+  project_diagram
 }
 ```
 
@@ -4306,20 +4507,22 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 19 |
-| User | users | 9 | 30 |
+| Organization | organizations | 2 | 21 |
+| User | users | 9 | 34 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 44 |
+| Project | projects | 5 | 46 |
 | ProjectMember | project_members | 9 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
 | ProjectContextChunk | project_context_chunks | 11 | 3 |
 | ProjectContextAttachment | project_context_attachments | 15 | 4 |
+| ProjectDiagram | project_diagrams | 14 | 7 |
+| LiveDocSectionDiagram | live_doc_section_diagrams | 7 | 4 |
 | Document | documents | 5 | 3 |
 | DocumentVersion | document_versions | 13 | 5 |
 | DocumentSection | document_sections | 16 | 4 |
 | DocumentChunk | document_chunks | 11 | 3 |
-| ArtifactVersion | artifact_versions | 10 | 10 |
+| ArtifactVersion | artifact_versions | 10 | 11 |
 | BrainNode | brain_nodes | 6 | 5 |
 | BrainEdge | brain_edges | 7 | 4 |
 | BrainSectionLink | brain_section_links | 5 | 4 |
@@ -4395,6 +4598,16 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | ProjectContextAttachment | @@index([contextEntryId]) |
 | ProjectContextAttachment | @@index([projectId, attachmentKind]) |
 | ProjectContextAttachment | @@map("project_context_attachments") |
+| ProjectDiagram | @@index([orgId]) |
+| ProjectDiagram | @@index([projectId, status]) |
+| ProjectDiagram | @@index([projectId, diagramType]) |
+| ProjectDiagram | @@index([projectId, source]) |
+| ProjectDiagram | @@index([projectId, createdAt]) |
+| ProjectDiagram | @@map("project_diagrams") |
+| LiveDocSectionDiagram | @@unique([projectId, sectionKey, diagramId]) |
+| LiveDocSectionDiagram | @@index([projectId, sectionKey]) |
+| LiveDocSectionDiagram | @@index([diagramId]) |
+| LiveDocSectionDiagram | @@map("live_doc_section_diagrams") |
 | Document | @@map("documents") |
 | DocumentVersion | @@unique([documentId, checksumSha256]) |
 | DocumentVersion | @@index([documentId, createdAt(sort: Desc)]) |
@@ -4557,6 +4770,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2735 |
 | 0018_mvp_manual_context | prisma/migrations/0018_mvp_manual_context/migration.sql | 6361 |
 | 0019_mvp_image_context_attachments | prisma/migrations/0019_mvp_image_context_attachments/migration.sql | 2292 |
+| 0020_mvp_project_diagrams | prisma/migrations/0020_mvp_project_diagrams/migration.sql | 4462 |
 
 
 ## 7. API Request/Response Schemas
@@ -4632,6 +4846,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard | internalAuthGuard + requireManager |
 | src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/refresh | internalAuthGuard + requireManager |
 | src/modules/dashboard/routes.ts | GET | /projects/:projectId/team-summary | internalAuthGuard + requireManager |
+| src/modules/diagrams/routes.ts | POST | /projects/:projectId/diagrams | internalAuthGuard |
+| src/modules/diagrams/routes.ts | GET | /projects/:projectId/diagrams | internalAuthGuard |
+| src/modules/diagrams/routes.ts | GET | /projects/:projectId/diagrams/:diagramId | internalAuthGuard |
+| src/modules/diagrams/routes.ts | PATCH | /projects/:projectId/diagrams/:diagramId | internalAuthGuard |
+| src/modules/diagrams/routes.ts | DELETE | /projects/:projectId/diagrams/:diagramId | internalAuthGuard |
+| src/modules/diagrams/routes.ts | POST | /projects/:projectId/diagrams/generate | internalAuthGuard |
+| src/modules/diagrams/routes.ts | DELETE | /projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId | internalAuthGuard |
+| src/modules/diagrams/routes.ts | POST | /projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed | internalAuthGuard |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents | internalAuthGuard |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId | internalAuthGuard |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/:documentId/anchors/:anchorId | internalAuthGuard |
@@ -4785,6 +5007,17 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/dashboard/schemas.ts | projectParamsSchema |
 | src/modules/dashboard/schemas.ts | generalDashboardQuerySchema |
 | src/modules/dashboard/schemas.ts | projectDashboardQuerySchema |
+| src/modules/diagrams/schemas.ts | projectDiagramTypeSchema |
+| src/modules/diagrams/schemas.ts | projectDiagramSourceSchema |
+| src/modules/diagrams/schemas.ts | projectDiagramParamsSchema |
+| src/modules/diagrams/schemas.ts | projectDiagramEntryParamsSchema |
+| src/modules/diagrams/schemas.ts | liveDocDiagramParamsSchema |
+| src/modules/diagrams/schemas.ts | createDiagramSchema |
+| src/modules/diagrams/schemas.ts | updateDiagramSchema |
+| src/modules/diagrams/schemas.ts | diagramSourceRefSchema |
+| src/modules/diagrams/schemas.ts | generateDiagramSchema |
+| src/modules/diagrams/schemas.ts | listDiagramsQuerySchema |
+| src/modules/diagrams/schemas.ts | embedDiagramSchema |
 | src/modules/documents/schemas.ts | pastedTextUploadSchema |
 | src/modules/documents/schemas.ts | multipartUploadMetadataSchema |
 | src/modules/documents/schemas.ts | documentParamsSchema |
@@ -4875,6 +5108,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | auditEventsQuerySchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectRoleSchema | inline route/service schema |
 | src/modules/projects/routes.ts | addProjectMemberSchema | inline route/service schema |
+| src/modules/diagrams/service.ts | generatedDiagramSchema | inline route/service schema |
 | src/modules/documents/document-generation.service.ts | generatedDocumentSchema | inline route/service schema |
 | src/modules/socrates/service.ts | suggestionsOutputSchema | inline route/service schema |
 
@@ -4900,6 +5134,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | communications | src/modules/communications/thread-insights.service.ts |
 | communications | src/modules/communications/timeline.service.ts |
 | dashboard | src/modules/dashboard/service.ts |
+| diagrams | src/modules/diagrams/service.ts |
 | documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
 | live-doc | src/modules/live-doc/service.ts |

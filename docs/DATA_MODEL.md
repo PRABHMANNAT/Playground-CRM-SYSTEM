@@ -1421,3 +1421,39 @@ Design rules:
 - Responsibility rows feed dashboard snapshots and Socrates retrieval as `project_responsibility` evidence.
 - Responsibility rows do not become Product Brain truth, proposals, accepted changes, or requirements automatically.
 - This is not a full task-management system; no workflow automation, rollback, or history restore is included in Part 2.
+
+---
+
+## 20. MVP persisted Mermaid diagrams
+
+Part 6 adds persisted Mermaid diagram artifacts and Live Doc section embedding.
+
+Enums:
+
+- `ProjectDiagramType`: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, `architecture`
+- `ProjectDiagramSource`: `user_created`, `socrates_generated`
+- `ProjectDiagramStatus`: `active`, `deleted`
+
+`ProjectDiagram` key fields:
+
+- `orgId`, `projectId`
+- `title`, `description`, `diagramType`, `mermaidSource`
+- `source`, `status`
+- `linkedDocumentSectionIdsJson`, `linkedBrainNodeIdsJson`, `linkedContextEntryIdsJson`, `linkedArtifactVersionId`
+- `createdByUserId`, `updatedByUserId`, `deletedAt`, `deletedByUserId`, `createdAt`, `updatedAt`
+
+Indexes cover org, project/status, project/type, project/source, and project/createdAt.
+
+`LiveDocSectionDiagram` key fields:
+
+- `orgId`, `projectId`, `sectionKey`, `diagramId`, `sortOrder`, `embeddedByUserId`, `embeddedAt`
+- unique `(projectId, sectionKey, diagramId)`
+- indexes on `(projectId, sectionKey)` and `diagramId`
+
+Design rules:
+
+- Diagrams are internal visual artifacts/evidence. They do not become accepted Product Brain truth automatically.
+- Mermaid source is stored, validated, and returned for frontend rendering. The backend does not render Mermaid.
+- Deleted diagrams are hidden from list/retrieval and omitted from Live Doc section payloads.
+- Source links are service-validated to the same project; wrong-project document sections, brain nodes, manual context entries, and artifact versions are rejected.
+- Socrates citations/open targets use `project_diagram`.

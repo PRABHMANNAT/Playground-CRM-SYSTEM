@@ -1767,3 +1767,10 @@ Project dashboard responses include `manualContext` summary counts, optional ima
 ```
 
 Manual/image context is internal source evidence and is not accepted Product Brain truth automatically. Deleted context is hidden from default list/RAG/dashboard responses. Tokenized client-share routes must not expose manual/image context. For caption-only image evidence, Socrates should state that only the user-provided caption/description is available.
+## Persisted Diagrams
+
+Internal project frontends can use persisted Mermaid diagrams through `/v1/projects/:projectId/diagrams` and Live Doc embed routes. The backend returns Mermaid source; the frontend is responsible for safe Mermaid rendering and must not treat Mermaid as trusted HTML.
+
+Live Doc current section DTOs may include `diagrams[]` with `id`, `title`, `description`, `diagramType`, `mermaidSource`, `source`, `embeddedAt`, and `sortOrder`. Deleted diagrams are omitted. Dashboard payloads include only bounded diagram counts and quick links, never Mermaid source.
+
+Diagrams are internal visual artifacts/evidence. They do not automatically update accepted Product Brain or Live Doc truth.

@@ -18,6 +18,7 @@ import type { LiveDocService } from "../modules/live-doc/service.js";
 import type { ProjectService } from "../modules/projects/service.js";
 import type { ProjectResponsibilitiesService } from "../modules/projects/responsibilities.service.js";
 import type { ProjectContextService } from "../modules/projects/context.service.js";
+import type { ProjectDiagramService } from "../modules/diagrams/service.js";
 import type { CommunicationsService } from "../modules/communications/communications.service.js";
 import type { SocratesService } from "../modules/socrates/service.js";
 import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
@@ -33,6 +34,7 @@ export interface AppServices {
   projectService: ProjectService;
   projectResponsibilitiesService: ProjectResponsibilitiesService;
   projectContextService: ProjectContextService;
+  projectDiagramService: ProjectDiagramService;
   documentService: DocumentService;
   documentGenerationService: ProjectDocumentGenerationService;
   brainService: BrainService;

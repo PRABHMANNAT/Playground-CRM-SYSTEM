@@ -181,7 +181,7 @@ export class LiveDocService {
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
     const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, options?.forceRefresh ?? false);
     const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
-    const [drafts, comments, revisions] = await Promise.all([
+    const [drafts, comments, revisions, diagramEmbeds] = await Promise.all([
       this.prisma.liveDocSectionDraft.findMany({
         where: { projectId },
         include: {
@@ -205,6 +205,14 @@ export class LiveDocService {
         },
         orderBy: { createdAt: "desc" },
         take: 25
+      }),
+      this.prisma.liveDocSectionDiagram.findMany({
+        where: {
+          projectId,
+          diagram: { status: "active" }
+        },
+        include: { diagram: true },
+        orderBy: [{ sectionKey: "asc" }, { sortOrder: "asc" }, { embeddedAt: "asc" }]
       })
     ]);
 
@@ -213,6 +221,12 @@ export class LiveDocService {
       unique(revisions, (revision) => revision.sectionKey).map((revision) => [revision.sectionKey, revision])
     );
     const draftBySection = new Map(drafts.map((draft) => [draft.sectionKey, draft]));
+    const diagramsBySection = new Map<string, typeof diagramEmbeds>();
+    for (const embed of diagramEmbeds) {
+      const existing = diagramsBySection.get(embed.sectionKey) ?? [];
+      existing.push(embed);
+      diagramsBySection.set(embed.sectionKey, existing);
+    }
 
     return {
       projectName: project.name,
@@ -241,6 +255,16 @@ export class LiveDocService {
             .filter((ref) => ref.refType === "change_proposal")
             .map((ref) => ref.label),
           overlayMarkers: buildOverlayMarkers({ section, draft, latestRevision }),
+          diagrams: (diagramsBySection.get(section.sectionKey) ?? []).map((embed) => ({
+            id: embed.diagram.id,
+            title: embed.diagram.title,
+            description: embed.diagram.description,
+            diagramType: embed.diagram.diagramType,
+            mermaidSource: embed.diagram.mermaidSource,
+            source: embed.diagram.source,
+            embeddedAt: embed.embeddedAt.toISOString(),
+            sortOrder: embed.sortOrder
+          })),
           lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
           lastEditedBy: actor
             ? {

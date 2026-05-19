@@ -2135,3 +2135,52 @@ Project dashboard payloads include `manualContext` with total/high/decision/tran
 Socrates can cite `project_context` and return `project_context` open targets with optional `attachmentId`. For caption-only image evidence, Socrates should state: `I only have the user-provided caption/description for this screenshot.` Manual/image context is internal only and client-safe contexts/tokenized client routes do not expose it.
 
 Audit: `generated_document_created` records document/version ids, kind, template, title, prompt hash/length, context ref count, rebuild status, actor, project, and timestamp. Full prompts and raw context are not stored in audit payloads.
+
+## MVP Part 6 Persisted Mermaid Diagrams API
+
+Part 6 adds persisted internal diagram artifacts. Diagrams are evidence/visual artifacts only; creating, generating, or embedding a diagram does not mutate accepted Product Brain truth or accepted Live Doc content.
+
+Routes:
+
+- `POST /v1/projects/:projectId/diagrams/generate`
+- `POST /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams`
+- `GET /v1/projects/:projectId/diagrams/:diagramId`
+- `PATCH /v1/projects/:projectId/diagrams/:diagramId`
+- `DELETE /v1/projects/:projectId/diagrams/:diagramId`
+- `POST /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed`
+- `DELETE /v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId`
+
+Create body:
+
+```json
+{
+  "title": "Onboarding flow",
+  "description": "Flowchart for the onboarding process.",
+  "diagramType": "flowchart",
+  "mermaidSource": "flowchart TD\n  A[Start] --> B[Done]",
+  "linkedDocumentSectionIds": [],
+  "linkedBrainNodeIds": [],
+  "linkedContextEntryIds": [],
+  "linkedArtifactVersionId": null
+}
+```
+
+Generate body:
+
+```json
+{
+  "diagramType": "flowchart",
+  "prompt": "Generate the onboarding flow",
+  "sourceRefs": [{ "type": "project_context", "id": "context-uuid" }],
+  "save": false
+}
+```
+
+`save=false` returns `{ proposed, validation, next: { canSave: true } }` and does not persist. `save=true` validates and persists the result with `source=socrates_generated`.
+
+Supported `diagramType` values: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, and `architecture`. Flow-style diagrams must start with `flowchart` or `graph`; sequence diagrams must start with `sequenceDiagram`. The backend rejects empty/oversized Mermaid, HTML/script/embed/SVG/image tags, event handlers, unsafe URL protocols, and Mermaid init/config directives. The backend stores Mermaid source only; the frontend renders Mermaid safely.
+
+Live Doc `GET /v1/projects/:projectId/live-doc/current` includes `section.diagrams[]` for active embedded diagrams sorted by `sortOrder`. Deleted or unembedded diagrams are omitted. Socrates can cite diagrams with citation type `project_diagram` and open target `{ "targetType": "project_diagram", "targetRef": { "projectId": "project-uuid", "diagramId": "diagram-uuid" } }`.
+
+Auth: internal routes use internal auth. Normal mode keeps manager-only persisted diagram mutation/embed behavior. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal project members. Client JWT users and tokenized client-share routes cannot access internal diagrams.

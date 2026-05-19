@@ -772,3 +772,24 @@ Responsibility retrieval is project-scoped and disabled for client context. Evid
 Part 3 adds generated PRD/SRS documents through `POST /v1/projects/:projectId/documents/generate`. Socrates assists generation through the backend generation provider, but the generated output is persisted as a normal immutable `Document`/`DocumentVersion` with `sourceLabel=generated_by_socrates`.
 
 After the existing parse/chunk/embed pipeline completes, generated PRD/SRS content is retrieved by Socrates through the same `document_chunk` and `document_section` evidence paths as uploaded PRDs/SRS files. Citations/open-targets therefore use the existing document viewer target shapes. Generated documents are source evidence only; they do not become accepted Product Brain truth until the normal Product Brain rebuild and acceptance path uses the processed document evidence.
+## Part 6 Diagram Evidence
+
+Persisted Mermaid diagrams participate in internal Socrates/RAG as `project_diagram` evidence. Diagram lookup questions route to the `diagram_lookup` intent and retrieve active `ProjectDiagram` rows. Deleted diagrams and wrong-project diagrams are excluded.
+
+Citation type: `project_diagram`.
+
+Open target:
+
+```json
+{
+  "targetType": "project_diagram",
+  "targetRef": {
+    "projectId": "project-uuid",
+    "diagramId": "diagram-uuid"
+  }
+}
+```
+
+Embedded diagram targets may also use `live_doc_section` with `{ "sectionKey": "...", "diagramId": "..." }` when the diagram is actively embedded in that section.
+
+Diagrams are visual artifacts/evidence, not accepted Product Brain truth by themselves. Current-truth answers should prefer accepted Product Brain/changes/decisions for product facts and cite diagrams directly only for diagram/artifact questions or supporting provenance.

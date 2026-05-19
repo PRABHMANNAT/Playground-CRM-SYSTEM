@@ -20,6 +20,9 @@ function safeCitationType(type: string): CitationSchema["type"] | null {
       "change_proposal",
       "decision_record",
       "dashboard_snapshot",
+      "project_responsibility",
+      "project_context",
+      "project_diagram",
     ])
     .safeParse(type);
   return parsed.success ? parsed.data : null;

@@ -30,6 +30,7 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
     dashboard_snapshot: 1.8,
     project_responsibility: 1.7,
     project_context: 1.45,
+    project_diagram: 1.25,
     change_proposal: 1.5,
     decision_record: 1.3,
     product_brain: 1.5,
@@ -56,6 +57,7 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
   },
   live_doc: {
     live_doc_section: 2.2,
+    project_diagram: 1.8,
     product_brain: 1.6,
     change_proposal: 1.3,
     decision_record: 1.2,
@@ -108,6 +110,13 @@ const INTENT_BOOST: Record<QueryIntent, Partial<Record<RetrievalSourceType, numb
     document_chunk: 1.1,
     communication_message: 1.1,
   },
+  diagram_lookup: {
+    project_diagram: 2.8,
+    live_doc_section: 1.5,
+    product_brain: 1.2,
+    brain_node: 1.2,
+    document_chunk: 1.1,
+  },
   team_responsibility: {
     project_responsibility: 2.4,
     project_context: 1.5,
@@ -154,6 +163,7 @@ const PRECEDENCE_BOOST: Record<SourcePrecedence, number> = {
   communication_evidence: 1.4,
   dashboard_facts: 2.4,
   team_context: 2.3,
+  visual_artifact: 2.1,
   client_safe_projection: 2.0,
 };
 
@@ -168,6 +178,7 @@ const SOURCE_TO_PRECEDENCE: Record<RetrievalSourceType, SourcePrecedence> = {
   communication_message: "communication_evidence",
   project_responsibility: "team_context",
   project_context: "manual_context",
+  project_diagram: "visual_artifact",
 };
 
 function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): number {
@@ -182,7 +193,7 @@ function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): n
 function citationAvailability(candidate: RetrievalCandidate): number {
   if (candidate.citationRef?.id && candidate.openTarget) return 1;
   if (candidate.openTarget) return 0.85;
-  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId || candidate.responsibilityId || candidate.contextId) {
+  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId || candidate.responsibilityId || candidate.contextId || candidate.diagramId) {
     return 0.65;
   }
   return 0.35;

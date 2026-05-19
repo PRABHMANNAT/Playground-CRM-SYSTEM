@@ -1321,6 +1321,7 @@ export class SocratesService {
       dashboard_status: ["dashboard_snapshot", "product_brain", "change_proposal"],
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
       manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message"],
+      diagram_lookup: ["project_diagram", "live_doc_section", "product_brain", "brain_node", "document_chunk"],
       communication_lookup: ["communication_message", "change_proposal", "document_chunk"],
       comparison_or_diff: ["change_proposal", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "document_chunk", "change_proposal", "decision_record"]
@@ -1406,6 +1407,7 @@ export class SocratesService {
       dashboard_status: ["dashboard_snapshot", "accepted_change", "product_brain"],
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
       manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message", "message"],
+      diagram_lookup: ["project_diagram", "live_doc_section", "product_brain", "brain_node", "document_chunk"],
       communication_lookup: ["communication_message", "message", "message_chunk", "accepted_change", "document_chunk"],
       comparison_or_diff: ["accepted_change", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "brain_node", "accepted_change", "decision_record", "document_chunk"]
@@ -1513,7 +1515,8 @@ export class SocratesService {
         "decision_record",
         "dashboard_snapshot",
         "project_responsibility",
-        "project_context"
+        "project_context",
+        "project_diagram"
       ].includes(citationType)
     ) {
       return citationType as CitationSchema["type"];
@@ -1539,6 +1542,8 @@ export class SocratesService {
         return "project_responsibility";
       case "project_context":
         return "project_context";
+      case "project_diagram":
+        return "project_diagram";
     }
   }
 
@@ -1598,6 +1603,14 @@ export class SocratesService {
             projectId: (candidate.openTarget?.targetRef.projectId as string | undefined) ?? candidate.containerId ?? "",
             contextId: candidate.contextId ?? candidate.id,
             ...(candidate.contextChunkId ? { contextChunkId: candidate.contextChunkId } : {})
+          }
+        };
+      case "project_diagram":
+        return {
+          targetType: "project_diagram",
+          targetRef: {
+            projectId: (candidate.openTarget?.targetRef.projectId as string | undefined) ?? candidate.containerId ?? "",
+            diagramId: candidate.diagramId ?? candidate.id
           }
         };
       case "product_brain":
@@ -1772,6 +1785,14 @@ export class SocratesService {
         }
         return citations.some((citation) => citation.type === "project_context" && citation.refId === context.id);
       }
+      case "project_diagram": {
+        if (isClientContext) return false;
+        const diagram = await this.prisma.projectDiagram.findFirst({
+          where: { id: target.targetRef.diagramId, projectId, status: "active" }
+        });
+        if (!diagram) return false;
+        return citations.some((citation) => citation.type === "project_diagram" && citation.refId === diagram.id);
+      }
       default:
         return false;
     }
@@ -1881,6 +1902,10 @@ export class SocratesService {
         return !isClientContext && Boolean(await this.prisma.projectContextEntry.findFirst({
           where: { id: citation.refId, projectId, status: "active" }
         }));
+      case "project_diagram":
+        return !isClientContext && Boolean(await this.prisma.projectDiagram.findFirst({
+          where: { id: citation.refId, projectId, status: "active" }
+        }));
       default:
         return false;
     }
@@ -1921,6 +1946,10 @@ export class SocratesService {
         case "project_context": {
           const context = await this.prisma.projectContextEntry.findFirst({ where: { id: refId, projectId, status: "active" } });
           return context?.title ?? undefined;
+        }
+        case "project_diagram": {
+          const diagram = await this.prisma.projectDiagram.findFirst({ where: { id: refId, projectId, status: "active" } });
+          return diagram?.title ?? undefined;
         }
         case "document": {
           const doc = await this.prisma.document.findFirst({ where: { id: refId, projectId } });
@@ -2070,6 +2099,18 @@ export class SocratesService {
         });
         if (!decision) {
           throw new AppError(422, "Selected decision record does not belong to the project", "invalid_selected_ref");
+        }
+        return;
+      }
+      case "project_diagram": {
+        if (isClientContext) {
+          throw new AppError(403, "Client context cannot select internal diagrams", "client_context_ref_forbidden");
+        }
+        const diagram = await this.prisma.projectDiagram.findFirst({
+          where: { id: selectedRefId, projectId, status: "active" }
+        });
+        if (!diagram) {
+          throw new AppError(422, "Selected diagram does not belong to the project", "invalid_selected_ref");
         }
         return;
       }

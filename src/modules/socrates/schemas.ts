@@ -23,6 +23,7 @@ export const selectedRefTypeEnum = z.enum([
   "change_proposal",
   "decision_record",
   "dashboard_scope",
+  "project_diagram",
 ]);
 
 export const viewerStateSchema = z.object({
@@ -115,6 +116,7 @@ export const citationSchema = z.object({
     "dashboard_snapshot",
     "project_responsibility",
     "project_context",
+    "project_diagram",
   ]),
   refId: z.string().min(1).max(200),
   label: z.string(),
@@ -127,6 +129,7 @@ export const openTargetRefSchema = z.union([
     targetType: z.literal("live_doc_section"),
     targetRef: z.object({
       sectionKey: z.string().min(1).max(200),
+      diagramId: z.string().uuid().optional(),
     }).strict(),
   }).strict(),
   z.object({
@@ -173,6 +176,13 @@ export const openTargetRefSchema = z.union([
       contextId: z.string().uuid(),
       contextChunkId: z.string().uuid().optional(),
       attachmentId: z.string().uuid().optional(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("project_diagram"),
+    targetRef: z.object({
+      projectId: z.string().uuid(),
+      diagramId: z.string().uuid(),
     }).strict(),
   }).strict(),
 ]);

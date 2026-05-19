@@ -55,7 +55,13 @@ describe("classifyIntent", () => {
   it("classifies brain structure queries as brain_local", () => {
     expect(classifyIntent("What does this module depend on?")).toBe("brain_local");
     expect(classifyIntent("What depends on this node?")).toBe("brain_local");
-    expect(classifyIntent("Show the brain graph architecture")).toBe("brain_local");
+    expect(classifyIntent("Show the brain graph structure")).toBe("brain_local");
+  });
+
+  it("classifies persisted Mermaid diagram questions as diagram_lookup", () => {
+    expect(classifyIntent("Show me the onboarding flow diagram")).toBe("diagram_lookup");
+    expect(classifyIntent("What diagrams exist for backend architecture?")).toBe("diagram_lookup");
+    expect(classifyIntent("Generate a Mermaid flowchart for this feature")).toBe("diagram_lookup");
   });
 
   it("classifies communication queries as communication_lookup", () => {
