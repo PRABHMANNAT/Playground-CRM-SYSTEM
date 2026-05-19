@@ -386,6 +386,19 @@ Part 6 adds deterministic tests/evals for:
 - Mermaid safety validation for empty, oversized, HTML/script, unsafe URL, init/config directive, and type/source mismatch cases.
 
 Diagrams remain evidence/artifacts and are not accepted Product Brain truth unless a later reviewed path explicitly applies product changes.
+
+## Part 7 Coding Requirements Eval Coverage
+
+Part 7 adds deterministic tests/eval expectations for:
+
+- `coding_requirements` intent classification for “what needs to be coded,” build-order, module dependency, implementation-flow, and main coding-flow questions.
+- structured coding requirements payload validation, including modules, APIs/data models, dependencies, risks, assumptions, unknowns, build order, citations/openTargets, and evidence summary.
+- no-hallucinated-plan behavior: low-evidence projects must include explicit unknowns/limitations and must not invent a tech stack.
+- Mermaid flowchart validation for `flowchart TD|LR` and unsafe content rejection.
+- `coding_requirements` retrieval, citation, and open-target validation.
+- client-safe exclusion of internal coding requirements evidence.
+
+These tests do not prove live model quality. They prove backend grounding, schema validation, persistence, and navigation safety.
 # Part 5 AI Ops Report Fields
 
 Socrates eval reports now gate on AI ops metadata in addition to answer/citation/open-target scoring. Each Socrates case records model tier, model name, model provider, estimated input/output tokens, estimated cost, cache status, degraded mode, degradation reason, schema repair attempts, low/no-evidence flags, no-citation flag, dropped validation counts, retrieval domains, final evidence count, budget truncation, and embedding/retrieval/rerank/generation/validation latency breakdowns. `eval:all` fails if these mandatory AI ops fields are absent.

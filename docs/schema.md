@@ -2,7 +2,7 @@
 
 Generated: 2026-05-19
 
-Git commit: 4800828
+Git commit: f5f4e79
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -110,6 +110,7 @@ Source files used:
 - `prisma/migrations/0018_mvp_manual_context/migration.sql`
 - `prisma/migrations/0019_mvp_image_context_attachments/migration.sql`
 - `prisma/migrations/0020_mvp_project_diagrams/migration.sql`
+- `prisma/migrations/0021_mvp_coding_requirements/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -154,6 +155,8 @@ Source files used:
 - `src/modules/changes/schemas.ts`
 - `src/modules/client-view/client-view.routes.ts`
 - `src/modules/client-view/client-view.schemas.ts`
+- `src/modules/coding-requirements/routes.ts`
+- `src/modules/coding-requirements/schemas.ts`
 - `src/modules/communications/authz.ts`
 - `src/modules/communications/communication-proposals.service.ts`
 - `src/modules/communications/communication-truth-policy.ts`
@@ -217,11 +220,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 53
+Prisma model count: 54
 
 Prisma enum count: 64
 
-Migration count: 20
+Migration count: 21
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -269,6 +272,7 @@ model Organization {
   projectContextAttachments ProjectContextAttachment[]
   projectDiagrams         ProjectDiagram[]
   liveDocSectionDiagrams  LiveDocSectionDiagram[]
+  projectCodingRequirements ProjectCodingRequirements[]
 
   @@map("organizations")
 }
@@ -302,6 +306,7 @@ model Organization {
 | projectContextAttachments | projectContextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
 | projectDiagrams | projectDiagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
+| projectCodingRequirements | projectCodingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
 
 Constraints and mappings:
 
@@ -361,6 +366,7 @@ model User {
   updatedProjectDiagrams ProjectDiagram[] @relation("updated_project_diagrams")
   deletedProjectDiagrams ProjectDiagram[] @relation("deleted_project_diagrams")
   embeddedLiveDocSectionDiagrams LiveDocSectionDiagram[] @relation("embedded_live_doc_section_diagrams")
+  generatedCodingRequirements ProjectCodingRequirements[] @relation("generated_coding_requirements")
 
   @@unique([orgId, email])
   @@map("users")
@@ -414,6 +420,7 @@ model User {
 | updatedProjectDiagrams | updatedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("updated_project_diagrams") | @relation("updated_project_diagrams") |
 | deletedProjectDiagrams | deletedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("deleted_project_diagrams") | @relation("deleted_project_diagrams") |
 | embeddedLiveDocSectionDiagrams | embeddedLiveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | @relation("embedded_live_doc_section_diagrams") | @relation("embedded_live_doc_section_diagrams") |
+| generatedCodingRequirements | generatedCodingRequirements | ProjectCodingRequirements[] | no | yes | - | - | @relation("generated_coding_requirements") | @relation("generated_coding_requirements") |
 
 Constraints and mappings:
 
@@ -524,6 +531,7 @@ model Project {
   contextAttachments    ProjectContextAttachment[]
   diagrams              ProjectDiagram[]
   liveDocSectionDiagrams LiveDocSectionDiagram[]
+  codingRequirements    ProjectCodingRequirements[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -588,6 +596,7 @@ model Project {
 | contextAttachments | contextAttachments | ProjectContextAttachment[] | no | yes | - | - | ProjectContextAttachment | - |
 | diagrams | diagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
+| codingRequirements | codingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
 
 Constraints and mappings:
 
@@ -977,6 +986,7 @@ model ProjectDiagram {
   updatedBy                    User                 @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id])
   deletedBy                    User?                @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id])
   liveDocEmbeds                LiveDocSectionDiagram[]
+  codingRequirements           ProjectCodingRequirements[] @relation("coding_requirements_mermaid_diagrams")
 
   @@index([orgId])
   @@index([projectId, status])
@@ -1015,6 +1025,7 @@ model ProjectDiagram {
 | updatedBy | updatedBy | User | no | no | - | - | @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id]) | @relation("updated_project_diagrams", fields: [updatedByUserId], references: [id]) |
 | deletedBy | deletedBy | User? | yes | no | - | - | @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id]) | @relation("deleted_project_diagrams", fields: [deletedByUserId], references: [id]) |
 | liveDocEmbeds | liveDocEmbeds | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
+| codingRequirements | codingRequirements | ProjectCodingRequirements[] | no | yes | - | - | @relation("coding_requirements_mermaid_diagrams") | @relation("coding_requirements_mermaid_diagrams") |
 
 Constraints and mappings:
 
@@ -1076,6 +1087,62 @@ Constraints and mappings:
 - `@@index([projectId, sectionKey])`
 - `@@index([diagramId])`
 - `@@map("live_doc_section_diagrams")`
+
+
+### ProjectCodingRequirements
+
+DB table: `project_coding_requirements`
+
+Primary key: `id`
+
+```prisma
+model ProjectCodingRequirements {
+  id                String          @id @default(uuid()) @db.Uuid
+  orgId             String          @map("org_id") @db.Uuid
+  projectId         String          @map("project_id") @db.Uuid
+  artifactVersionId String          @map("artifact_version_id") @db.Uuid
+  mermaidDiagramId  String?         @map("mermaid_diagram_id") @db.Uuid
+  generatedByUserId String          @map("generated_by_user_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization      Organization    @relation(fields: [orgId], references: [id])
+  project           Project         @relation(fields: [projectId], references: [id])
+  artifactVersion   ArtifactVersion @relation("coding_requirements_artifact_versions", fields: [artifactVersionId], references: [id])
+  mermaidDiagram    ProjectDiagram? @relation("coding_requirements_mermaid_diagrams", fields: [mermaidDiagramId], references: [id])
+  generatedBy       User            @relation("generated_coding_requirements", fields: [generatedByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([projectId, createdAt])
+  @@index([projectId, artifactVersionId])
+  @@index([projectId, mermaidDiagramId])
+  @@map("project_coding_requirements")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| mermaidDiagramId | mermaid_diagram_id | String? | yes | no | - | @db.Uuid | - | @map("mermaid_diagram_id") @db.Uuid |
+| generatedByUserId | generated_by_user_id | String | no | no | - | @db.Uuid | - | @map("generated_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation("coding_requirements_artifact_versions", fields: [artifactVersionId], references: [id]) | @relation("coding_requirements_artifact_versions", fields: [artifactVersionId], references: [id]) |
+| mermaidDiagram | mermaidDiagram | ProjectDiagram? | yes | no | - | - | @relation("coding_requirements_mermaid_diagrams", fields: [mermaidDiagramId], references: [id]) | @relation("coding_requirements_mermaid_diagrams", fields: [mermaidDiagramId], references: [id]) |
+| generatedBy | generatedBy | User | no | no | - | - | @relation("generated_coding_requirements", fields: [generatedByUserId], references: [id]) | @relation("generated_coding_requirements", fields: [generatedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([projectId, createdAt])`
+- `@@index([projectId, artifactVersionId])`
+- `@@index([projectId, mermaidDiagramId])`
+- `@@map("project_coding_requirements")`
 
 
 ### Document
@@ -1355,6 +1422,7 @@ model ArtifactVersion {
   liveDocDrafts     LiveDocSectionDraft[]
   liveDocRevisions  LiveDocSectionRevision[]
   linkedProjectDiagrams ProjectDiagram[] @relation("linked_project_diagram_artifact_versions")
+  codingRequirements ProjectCodingRequirements[] @relation("coding_requirements_artifact_versions")
 
   @@unique([projectId, artifactType, versionNumber])
   @@map("artifact_versions")
@@ -1386,6 +1454,7 @@ model ArtifactVersion {
 | liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | LiveDocSectionDraft | - |
 | liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | LiveDocSectionRevision | - |
 | linkedProjectDiagrams | linkedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("linked_project_diagram_artifact_versions") | @relation("linked_project_diagram_artifact_versions") |
+| codingRequirements | codingRequirements | ProjectCodingRequirements[] | no | yes | - | - | @relation("coding_requirements_artifact_versions") | @relation("coding_requirements_artifact_versions") |
 
 Constraints and mappings:
 
@@ -3831,7 +3900,7 @@ enum DocumentVersionStatus {
 
 ### ArtifactType
 
-Values: `source_package`, `clarified_brief`, `brain_graph`, `product_brain`, `live_doc`, `dashboard_snapshot`
+Values: `source_package`, `clarified_brief`, `brain_graph`, `product_brain`, `live_doc`, `dashboard_snapshot`, `engineering_requirements`
 
 ```prisma
 enum ArtifactType {
@@ -3841,6 +3910,7 @@ enum ArtifactType {
   product_brain
   live_doc
   dashboard_snapshot
+  engineering_requirements
 }
 ```
 
@@ -4161,7 +4231,7 @@ enum JobRunStatus {
 
 ### SocratesPageContext
 
-Values: `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `client_view`
+Values: `dashboard_general`, `dashboard_project`, `brain_overview`, `brain_graph`, `doc_viewer`, `live_doc`, `coding_requirements`, `client_view`
 
 ```prisma
 enum SocratesPageContext {
@@ -4171,6 +4241,7 @@ enum SocratesPageContext {
   brain_graph
   doc_viewer
   live_doc
+  coding_requirements
   client_view
 }
 ```
@@ -4178,7 +4249,7 @@ enum SocratesPageContext {
 
 ### SocratesSelectedRefType
 
-Values: `document`, `document_section`, `live_doc_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`, `project_diagram`
+Values: `document`, `document_section`, `live_doc_section`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_scope`, `project_diagram`, `coding_requirements`
 
 ```prisma
 enum SocratesSelectedRefType {
@@ -4190,6 +4261,7 @@ enum SocratesSelectedRefType {
   decision_record
   dashboard_scope
   project_diagram
+  coding_requirements
 }
 ```
 
@@ -4221,7 +4293,7 @@ enum SocratesResponseStatus {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`
 
 ```prisma
 enum SocratesCitationType {
@@ -4237,13 +4309,14 @@ enum SocratesCitationType {
   project_responsibility
   project_context
   project_diagram
+  coding_requirements
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -4258,6 +4331,7 @@ enum SocratesOpenTargetType {
   project_responsibility
   project_context
   project_diagram
+  coding_requirements
 }
 ```
 
@@ -4507,22 +4581,23 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 21 |
-| User | users | 9 | 34 |
+| Organization | organizations | 2 | 22 |
+| User | users | 9 | 35 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 46 |
+| Project | projects | 5 | 47 |
 | ProjectMember | project_members | 9 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
 | ProjectContextChunk | project_context_chunks | 11 | 3 |
 | ProjectContextAttachment | project_context_attachments | 15 | 4 |
-| ProjectDiagram | project_diagrams | 14 | 7 |
+| ProjectDiagram | project_diagrams | 14 | 8 |
 | LiveDocSectionDiagram | live_doc_section_diagrams | 7 | 4 |
+| ProjectCodingRequirements | project_coding_requirements | 7 | 5 |
 | Document | documents | 5 | 3 |
 | DocumentVersion | document_versions | 13 | 5 |
 | DocumentSection | document_sections | 16 | 4 |
 | DocumentChunk | document_chunks | 11 | 3 |
-| ArtifactVersion | artifact_versions | 10 | 11 |
+| ArtifactVersion | artifact_versions | 10 | 12 |
 | BrainNode | brain_nodes | 6 | 5 |
 | BrainEdge | brain_edges | 7 | 4 |
 | BrainSectionLink | brain_section_links | 5 | 4 |
@@ -4608,6 +4683,11 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | LiveDocSectionDiagram | @@index([projectId, sectionKey]) |
 | LiveDocSectionDiagram | @@index([diagramId]) |
 | LiveDocSectionDiagram | @@map("live_doc_section_diagrams") |
+| ProjectCodingRequirements | @@index([orgId]) |
+| ProjectCodingRequirements | @@index([projectId, createdAt]) |
+| ProjectCodingRequirements | @@index([projectId, artifactVersionId]) |
+| ProjectCodingRequirements | @@index([projectId, mermaidDiagramId]) |
+| ProjectCodingRequirements | @@map("project_coding_requirements") |
 | Document | @@map("documents") |
 | DocumentVersion | @@unique([documentId, checksumSha256]) |
 | DocumentVersion | @@index([documentId, createdAt(sort: Desc)]) |
@@ -4771,6 +4851,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0018_mvp_manual_context | prisma/migrations/0018_mvp_manual_context/migration.sql | 6361 |
 | 0019_mvp_image_context_attachments | prisma/migrations/0019_mvp_image_context_attachments/migration.sql | 2292 |
 | 0020_mvp_project_diagrams | prisma/migrations/0020_mvp_project_diagrams/migration.sql | 4462 |
+| 0021_mvp_coding_requirements | prisma/migrations/0021_mvp_coding_requirements/migration.sql | 2266 |
 
 
 ## 7. API Request/Response Schemas
@@ -4812,6 +4893,10 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/client-view/client-view.routes.ts | PATCH | /projects/:projectId/client-shares/:shareId | internalAuthGuard + requireManager |
 | src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/revoke | tokenized client share |
 | src/modules/client-view/client-view.routes.ts | POST | /projects/:projectId/client-shares/:shareId/rotate-token | internalAuthGuard + requireManager |
+| src/modules/coding-requirements/routes.ts | GET | /projects/:projectId/coding-requirements/current | internalAuthGuard |
+| src/modules/coding-requirements/routes.ts | GET | /projects/:projectId/coding-requirements/flowchart | internalAuthGuard |
+| src/modules/coding-requirements/routes.ts | POST | /projects/:projectId/coding-requirements/generate | internalAuthGuard |
+| src/modules/coding-requirements/routes.ts | GET | /projects/:projectId/coding-requirements/history | internalAuthGuard |
 | src/modules/communications/communications.routes.ts | GET | /oauth/google/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /oauth/microsoft/callback | OAuth callback/state verification |
 | src/modules/communications/communications.routes.ts | GET | /oauth/slack/callback | OAuth callback/state verification |
@@ -4969,6 +5054,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/client-view/client-view.schemas.ts | clientSessionParamsSchema |
 | src/modules/client-view/client-view.schemas.ts | clientCreateSessionBodySchema |
 | src/modules/client-view/client-view.schemas.ts | clientStreamBodySchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementsFocusSchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementsSourceRefSchema |
+| src/modules/coding-requirements/schemas.ts | generateCodingRequirementsSchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementsParamsSchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementsHistoryQuerySchema |
+| src/modules/coding-requirements/schemas.ts | codingBuildOrderItemSchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementModuleSchema |
+| src/modules/coding-requirements/schemas.ts | codingRequirementsPayloadSchema |
 | src/modules/communications/insight-classifier.prompt.ts | insightRefSchema |
 | src/modules/communications/insight-classifier.prompt.ts | communicationInsightOutputSchema |
 | src/modules/communications/schemas.ts | communicationProviderSchema |
@@ -5122,6 +5215,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | changes | src/modules/changes/service.ts |
 | client-view | src/modules/client-view/client-shares.service.ts |
 | client-view | src/modules/client-view/client-view.service.ts |
+| coding-requirements | src/modules/coding-requirements/service.ts |
 | communications | src/modules/communications/communication-proposals.service.ts |
 | communications | src/modules/communications/communications.service.ts |
 | communications | src/modules/communications/connectors.service.ts |
@@ -5349,6 +5443,8 @@ Runtime invariants:
 Source: `src/modules/socrates/schemas.ts`.
 
 Current citation types and open target unions are defined by `citationSchema` and `openTargetRefSchema`. Backend validation drops hallucinated citations and open targets that do not resolve to project-scoped evidence. Client contexts block internal communication, change, and decision targets.
+
+Part 7 adds internal `coding_requirements` citations/open-targets for accepted engineering-requirements artifacts. Open targets resolve to `ProjectCodingRequirements` plus its accepted `engineering_requirements` `ArtifactVersion`; client contexts block them.
 
 
 ## 17. RAG/Retrieval/Evidence Schemas

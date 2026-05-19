@@ -1774,3 +1774,18 @@ Internal project frontends can use persisted Mermaid diagrams through `/v1/proje
 Live Doc current section DTOs may include `diagrams[]` with `id`, `title`, `description`, `diagramType`, `mermaidSource`, `source`, `embeddedAt`, and `sortOrder`. Deleted diagrams are omitted. Dashboard payloads include only bounded diagram counts and quick links, never Mermaid source.
 
 Diagrams are internal visual artifacts/evidence. They do not automatically update accepted Product Brain or Live Doc truth.
+
+## MVP Part 7 Coding Requirements Contract
+
+The frontend can use internal coding requirements routes for developer-facing MVP pages:
+
+- `POST /v1/projects/:projectId/coding-requirements/generate`
+- `GET /v1/projects/:projectId/coding-requirements/current`
+- `GET /v1/projects/:projectId/coding-requirements/history`
+- `GET /v1/projects/:projectId/coding-requirements/flowchart`
+
+The current payload is persisted as `engineering_requirements` artifact data and linked by `ProjectCodingRequirements`. Treat it as derived engineering evidence, not accepted Product Brain truth. It includes modules, APIs, data models, dependencies, risks, build order, assumptions, unknowns, citations/openTargets, and a safe Mermaid `flowchart TD|LR`.
+
+When a flowchart is saved, it is a normal `ProjectDiagram` with `diagramType=coding_flow`. The frontend renders Mermaid; the backend does not render diagrams server-side.
+
+Live Doc current responses may include derived read-only sections for `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`. Dashboard project payloads include only bounded `engineering` summary fields and quick links, never full requirements or Mermaid source. Client-safe surfaces must not expose `coding_requirements` citations or targets.

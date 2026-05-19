@@ -1457,3 +1457,34 @@ Design rules:
 - Deleted diagrams are hidden from list/retrieval and omitted from Live Doc section payloads.
 - Source links are service-validated to the same project; wrong-project document sections, brain nodes, manual context entries, and artifact versions are rejected. Generation may reference at most one `artifact_version` because the MVP model stores one `linkedArtifactVersionId`.
 - Socrates citations/open targets use `project_diagram`.
+
+---
+
+## 21. MVP coding requirements extraction
+
+Part 7 adds persisted engineering requirements as derived internal evidence.
+
+Artifact:
+
+- `ArtifactType.engineering_requirements`
+- full structured payload stored in `ArtifactVersion.payloadJson`
+- latest accepted version is current; prior accepted versions are superseded and remain history
+
+`ProjectCodingRequirements` key fields:
+
+- `orgId`, `projectId`
+- `artifactVersionId`
+- optional `mermaidDiagramId`
+- `generatedByUserId`, `createdAt`, `updatedAt`
+
+Indexes cover org, project/createdAt, project/artifactVersion, and project/diagram.
+
+Design rules:
+
+- Coding requirements are derived engineering artifacts, not accepted Product Brain truth.
+- Output is evidence-backed and separates assumptions/unknowns from facts.
+- Citations/openTargets are validated against the evidence pack and project-scoped backend objects.
+- Main coding flowchart Mermaid must be safe `flowchart TD` or `flowchart LR`.
+- If `saveFlowchart=true`, the flowchart is persisted as `ProjectDiagram.diagramType=coding_flow` linked to the engineering requirements artifact.
+- Live Doc uses read-only derived sections and does not rewrite accepted Live Doc text.
+- Socrates citations/open targets use `coding_requirements`; client-safe contexts block them.

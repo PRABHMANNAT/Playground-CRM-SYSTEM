@@ -20,6 +20,8 @@ type Store = {
   brainNodes: Map<string, any>;
   brainEdges: Map<string, any>;
   brainSectionLinks: Map<string, any>;
+  projectDiagrams: Map<string, any>;
+  projectCodingRequirements: Map<string, any>;
   communicationConnectors: Map<string, any>;
   communicationThreads: Map<string, any>;
   communicationMessages: Map<string, any>;
@@ -63,6 +65,8 @@ function makeStore(): Store {
     brainNodes: new Map(),
     brainEdges: new Map(),
     brainSectionLinks: new Map(),
+    projectDiagrams: new Map(),
+    projectCodingRequirements: new Map(),
     communicationConnectors: new Map(),
     communicationThreads: new Map(),
     communicationMessages: new Map(),
@@ -621,6 +625,103 @@ function createAcceptedProposal(store: Store, projectId: string, key: string, in
   });
 }
 
+function createCodingRequirementsArtifact(store: Store, projectId: string, key: string) {
+  const artifactId = fixtureUuid("artifact", `${projectId}:${key}:engineering_requirements`);
+  const diagramId = fixtureUuid("project_diagram", `${projectId}:${key}:main_coding_flowchart`);
+  const codingRequirementsId = fixtureUuid("coding_requirements", `${projectId}:${key}:current`);
+  const now = new Date("2026-04-20T10:10:00.000Z");
+  const mermaid = [
+    "flowchart TD",
+    "  A[Product Brain] --> B[Assignment Approval Module]",
+    "  B --> C[Weekly Reporting Module]",
+    "  C --> D[Release Validation]"
+  ].join("\n");
+  store.artifactVersions.set(artifactId, {
+    id: artifactId,
+    projectId,
+    artifactType: "engineering_requirements",
+    status: "accepted",
+    versionNumber: 1,
+    acceptedAt: now,
+    payloadJson: {
+      summary: "Build manager assignment approval first, then weekly reporting and release validation.",
+      modules: [
+        {
+          name: "Assignment Approval Module",
+          purpose: "Require manager approval before assignment activation.",
+          requirements: ["Capture approval state before activating an assignment."],
+          apis: ["POST /assignments/:id/approve"],
+          dataModels: ["AssignmentApproval"],
+          dependencies: ["Product Brain accepted assignment requirement"],
+          risks: ["Approval bypass must be prevented."],
+          suggestedBuildOrder: 1,
+          assumptions: [],
+          unknowns: [],
+          citations: [{ type: "product_brain", refId: fixtureUuid("artifact", `${projectId}:${key}:product_brain`), label: "Product Brain" }],
+          openTargets: []
+        },
+        {
+          name: "Weekly Reporting Module",
+          purpose: "Provide weekly manager reporting.",
+          requirements: ["Generate manager-facing weekly reports."],
+          apis: ["GET /reports/weekly"],
+          dataModels: ["WeeklyReport"],
+          dependencies: ["Assignment Approval Module"],
+          risks: ["Reporting cadence must not fall back to monthly summaries."],
+          suggestedBuildOrder: 2,
+          assumptions: [],
+          unknowns: ["Exact report delivery channel is not specified."],
+          citations: [{ type: "product_brain", refId: fixtureUuid("artifact", `${projectId}:${key}:product_brain`), label: "Product Brain" }],
+          openTargets: []
+        }
+      ],
+      globalRequirements: ["Use current accepted Product Brain truth as the primary source."],
+      integrationPoints: ["Assignment approval feeds weekly reporting."],
+      assumptions: [],
+      unknowns: ["Exact report delivery channel is not specified."],
+      suggestedBuildOrder: [
+        { order: 1, moduleName: "Assignment Approval Module", reason: "It gates activation behavior.", dependencies: [] },
+        { order: 2, moduleName: "Weekly Reporting Module", reason: "It depends on accepted assignment and manager state.", dependencies: ["Assignment Approval Module"] }
+      ],
+      mermaid,
+      citations: [{ type: "product_brain", refId: fixtureUuid("artifact", `${projectId}:${key}:product_brain`), label: "Product Brain" }],
+      openTargets: [],
+      generatedAt: now.toISOString(),
+      evidenceSummary: {
+        sourceCounts: { product_brain: 1, brain_node: 2, document_chunk: 3 },
+        lowEvidence: false,
+        limitations: []
+      }
+    }
+  });
+  store.projectDiagrams.set(diagramId, {
+    id: diagramId,
+    projectId,
+    title: "Main Coding Flowchart",
+    description: "Derived coding flowchart for Project Alpha engineering requirements.",
+    diagramType: "coding_flow",
+    mermaidSource: mermaid,
+    source: "socrates_generated",
+    status: "active",
+    linkedArtifactVersionId: artifactId,
+    linkedDocumentSectionIdsJson: [],
+    linkedBrainNodeIdsJson: [],
+    linkedContextEntryIdsJson: [],
+    createdAt: now,
+    updatedAt: now,
+    liveDocEmbeds: []
+  });
+  store.projectCodingRequirements.set(codingRequirementsId, {
+    id: codingRequirementsId,
+    projectId,
+    artifactVersionId: artifactId,
+    mermaidDiagramId: diagramId,
+    generatedByUserId: fixtureUuid("user", "manager"),
+    createdAt: now,
+    updatedAt: now
+  });
+}
+
 function seedAlpha(store: Store, projectId: string, connectorId: string) {
   createDocument(store, projectId, "project_alpha", {
     title: "Alpha PRD",
@@ -638,6 +739,7 @@ function seedAlpha(store: Store, projectId: string, connectorId: string) {
       { nodeKey: "weekly-reporting", title: "Weekly Reporting", summary: "Managers receive weekly reports in the accepted current truth.", sectionAnchor: "reporting-scope" }
     ]
   });
+  createCodingRequirementsArtifact(store, projectId, "project_alpha");
   createThreadWithMessage(store, projectId, connectorId, "alpha_assignment_source", {
     threadSubject: "Manager approval change",
     senderLabel: "Client PM",
@@ -1094,6 +1196,74 @@ function buildPrisma(store: Store) {
       return rows[0] ?? null;
     },
     findUnique: async ({ where }: any) => store.artifactVersions.get(where.id) ?? null
+  };
+
+  prisma.projectDiagram = {
+    findFirst: async ({ where, include }: any) => {
+      const row = Array.from(store.projectDiagrams.values()).find((diagram: any) => {
+        if (where.id && diagram.id !== where.id) return false;
+        if (where.projectId && diagram.projectId !== where.projectId) return false;
+        if (where.status && diagram.status !== where.status) return false;
+        return true;
+      });
+      if (!row) return null;
+      return include?.liveDocEmbeds ? row : { ...row, liveDocEmbeds: undefined };
+    },
+    findMany: async ({ where, include, orderBy, take }: any) => {
+      let rows = Array.from(store.projectDiagrams.values()).filter((diagram: any) => {
+        if (where.projectId && diagram.projectId !== where.projectId) return false;
+        if (where.id?.in && !where.id.in.includes(diagram.id)) return false;
+        if (where.status && diagram.status !== where.status) return false;
+        return true;
+      });
+      if (orderBy?.updatedAt === "desc") {
+        rows.sort((left: any, right: any) => right.updatedAt.getTime() - left.updatedAt.getTime());
+      }
+      rows = rows.slice(0, take ?? rows.length);
+      return include?.liveDocEmbeds ? rows : rows.map((row: any) => ({ ...row, liveDocEmbeds: undefined }));
+    }
+  };
+
+  prisma.projectCodingRequirements = {
+    findFirst: async ({ where, include, orderBy }: any) => {
+      let rows = Array.from(store.projectCodingRequirements.values()).filter((row: any) => {
+        if (where.id && row.id !== where.id) return false;
+        if (where.projectId && row.projectId !== where.projectId) return false;
+        if (where.artifactVersionId && row.artifactVersionId !== where.artifactVersionId) return false;
+        const artifact = store.artifactVersions.get(row.artifactVersionId);
+        if (where.artifactVersion?.artifactType && artifact?.artifactType !== where.artifactVersion.artifactType) return false;
+        if (where.artifactVersion?.status && artifact?.status !== where.artifactVersion.status) return false;
+        return true;
+      });
+      if (orderBy?.createdAt === "desc") {
+        rows.sort((left: any, right: any) => right.createdAt.getTime() - left.createdAt.getTime());
+      }
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        ...row,
+        artifactVersion: include?.artifactVersion ? store.artifactVersions.get(row.artifactVersionId) : undefined,
+        mermaidDiagram: include?.mermaidDiagram ? store.projectDiagrams.get(row.mermaidDiagramId) ?? null : undefined
+      };
+    },
+    findMany: async ({ where, include, orderBy, take }: any) => {
+      let rows = Array.from(store.projectCodingRequirements.values()).filter((row: any) => {
+        if (where.projectId && row.projectId !== where.projectId) return false;
+        const artifact = store.artifactVersions.get(row.artifactVersionId);
+        if (where.artifactVersion?.artifactType && artifact?.artifactType !== where.artifactVersion.artifactType) return false;
+        if (where.artifactVersion?.status && artifact?.status !== where.artifactVersion.status) return false;
+        return true;
+      });
+      if (orderBy?.createdAt === "desc") {
+        rows.sort((left: any, right: any) => right.createdAt.getTime() - left.createdAt.getTime());
+      }
+      rows = rows.slice(0, take ?? rows.length);
+      return rows.map((row: any) => ({
+        ...row,
+        artifactVersion: include?.artifactVersion ? store.artifactVersions.get(row.artifactVersionId) : undefined,
+        mermaidDiagram: include?.mermaidDiagram ? store.projectDiagrams.get(row.mermaidDiagramId) ?? null : undefined
+      }));
+    }
   };
 
   prisma.specChangeProposal = {

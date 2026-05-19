@@ -16,6 +16,7 @@ type PageContext =
   | "brain_graph"
   | "doc_viewer"
   | "live_doc"
+  | "coding_requirements"
   | "client_view";
 
 /** Source-type boost multipliers per page context. */
@@ -31,6 +32,7 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
     project_responsibility: 1.7,
     project_context: 1.45,
     project_diagram: 1.25,
+    coding_requirements: 1.5,
     change_proposal: 1.5,
     decision_record: 1.3,
     product_brain: 1.5,
@@ -58,11 +60,20 @@ const PAGE_BOOST: Record<PageContext, Partial<Record<RetrievalSourceType, number
   live_doc: {
     live_doc_section: 2.2,
     project_diagram: 1.8,
+    coding_requirements: 1.7,
     product_brain: 1.6,
     change_proposal: 1.3,
     decision_record: 1.2,
     communication_message: 1.1,
     document_chunk: 1.0,
+  },
+  coding_requirements: {
+    coding_requirements: 2.4,
+    project_diagram: 1.8,
+    product_brain: 1.5,
+    brain_node: 1.3,
+    document_chunk: 1.2,
+    project_context: 1.2,
   },
   client_view: {
     document_chunk: 1.5,
@@ -117,6 +128,14 @@ const INTENT_BOOST: Record<QueryIntent, Partial<Record<RetrievalSourceType, numb
     brain_node: 1.2,
     document_chunk: 1.1,
   },
+  coding_requirements: {
+    coding_requirements: 3.0,
+    product_brain: 1.5,
+    brain_node: 1.3,
+    document_chunk: 1.2,
+    project_context: 1.2,
+    project_diagram: 1.1,
+  },
   team_responsibility: {
     project_responsibility: 2.4,
     project_context: 1.5,
@@ -164,6 +183,7 @@ const PRECEDENCE_BOOST: Record<SourcePrecedence, number> = {
   dashboard_facts: 2.4,
   team_context: 2.3,
   visual_artifact: 2.1,
+  engineering_artifact: 2.5,
   client_safe_projection: 2.0,
 };
 
@@ -179,6 +199,7 @@ const SOURCE_TO_PRECEDENCE: Record<RetrievalSourceType, SourcePrecedence> = {
   project_responsibility: "team_context",
   project_context: "manual_context",
   project_diagram: "visual_artifact",
+  coding_requirements: "engineering_artifact",
 };
 
 function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): number {
@@ -193,7 +214,7 @@ function planSourceBoost(candidate: RetrievalCandidate, plan?: RetrievalPlan): n
 function citationAvailability(candidate: RetrievalCandidate): number {
   if (candidate.citationRef?.id && candidate.openTarget) return 1;
   if (candidate.openTarget) return 0.85;
-  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId || candidate.responsibilityId || candidate.contextId || candidate.diagramId) {
+  if (candidate.documentChunkId || candidate.documentSectionId || candidate.messageId || candidate.changeProposalId || candidate.decisionRecordId || candidate.artifactVersionId || candidate.responsibilityId || candidate.contextId || candidate.diagramId || candidate.codingRequirementsId) {
     return 0.65;
   }
   return 0.35;

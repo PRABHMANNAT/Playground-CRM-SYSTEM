@@ -23,6 +23,7 @@ function safeCitationType(type: string): CitationSchema["type"] | null {
       "project_responsibility",
       "project_context",
       "project_diagram",
+      "coding_requirements",
     ])
     .safeParse(type);
   return parsed.success ? parsed.data : null;

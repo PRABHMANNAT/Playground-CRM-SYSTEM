@@ -928,3 +928,16 @@ The earlier deferred item "Persisted accepted diagrams" is superseded for MVP Pa
 Live Doc current payloads include `section.diagrams[]` for active embedded diagrams. Each item contains safe Mermaid source and metadata (`id`, `title`, `description`, `diagramType`, `mermaidSource`, `source`, `embeddedAt`, `sortOrder`) for frontend rendering. The backend does not render Mermaid server-side.
 
 Diagrams remain evidence/visual artifacts only. Embedding a diagram does not rewrite accepted Live Doc text or Product Brain truth. Unsafe Mermaid source is rejected before persistence.
+
+## Part 7 Update — Coding Requirements Sections
+
+Live Doc current payloads may include read-only derived engineering sections when a current coding requirements artifact exists:
+
+- `coding_requirements`
+- `main_coding_flowchart`
+- `module_breakdown`
+- `implementation_unknowns`
+
+These sections are generated from the latest accepted `engineering_requirements` artifact and linked `ProjectCodingRequirements` row. The main flowchart section can include the linked `ProjectDiagram` with `diagramType=coding_flow`.
+
+These derived sections do not rewrite accepted Live Doc artifact text. They are display/evidence support for developer-facing MVP pages and future coding flow surfaces.

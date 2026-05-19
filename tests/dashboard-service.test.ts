@@ -358,6 +358,20 @@ describe("DashboardService", () => {
     const projectContextService = {
       buildContextSummary: vi.fn().mockResolvedValue(manualContext)
     };
+    const engineering = {
+      hasCodingRequirements: true,
+      latestGeneratedAt: "2026-05-19T00:00:00.000Z",
+      moduleCount: 4,
+      unknownCount: 2,
+      flowchartAvailable: true,
+      quickLinks: {
+        codingRequirementsPath: "/projects/project-1/coding-requirements",
+        flowchartPath: "/projects/project-1/coding-requirements/flowchart"
+      }
+    };
+    const codingRequirementsService = {
+      buildEngineeringSummary: vi.fn().mockResolvedValue(engineering)
+    };
 
     const service = new DashboardService(
       prisma,
@@ -369,19 +383,24 @@ describe("DashboardService", () => {
       { increment: vi.fn(), observeDuration: vi.fn() } as any,
       undefined,
       projectResponsibilitiesService as any,
-      projectContextService as any
+      projectContextService as any,
+      undefined,
+      codingRequirementsService as any
     );
 
     const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
 
     expect(projectResponsibilitiesService.buildProjectResponsibilitySummary).toHaveBeenCalledWith("project-1");
     expect(projectContextService.buildContextSummary).toHaveBeenCalledWith("project-1");
+    expect(codingRequirementsService.buildEngineeringSummary).toHaveBeenCalledWith("project-1");
     expect(payload.responsibilities).toEqual(responsibilities);
     expect(payload.manualContext).toEqual(manualContext);
+    expect(payload.engineering).toEqual(engineering);
     expect(payload.teamSummary.responsibilities).toEqual(responsibilities);
     expect(payload.responsibilities.memberHighlights).toHaveLength(1);
     expect(JSON.stringify(payload.responsibilities)).not.toContain("passwordHash");
     expect(JSON.stringify(payload.manualContext)).not.toContain("Client PM said");
+    expect(JSON.stringify(payload.engineering)).not.toContain("flowchart TD");
   });
 
   it("marks brain stale from accepted changes or decisions newer than the accepted brain", async () => {

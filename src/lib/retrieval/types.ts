@@ -13,7 +13,8 @@ export type RetrievalSourceType =
   | "communication_message"
   | "project_responsibility"
   | "project_context"
-  | "project_diagram";
+  | "project_diagram"
+  | "coding_requirements";
 
 export type SocratesPageContext =
   | "dashboard_general"
@@ -22,6 +23,7 @@ export type SocratesPageContext =
   | "brain_graph"
   | "doc_viewer"
   | "live_doc"
+  | "coding_requirements"
   | "client_view";
 
 export type SocratesSelectedRefType =
@@ -32,7 +34,8 @@ export type SocratesSelectedRefType =
   | "change_proposal"
   | "decision_record"
   | "dashboard_scope"
-  | "project_diagram";
+  | "project_diagram"
+  | "coding_requirements";
 
 export type RetrievalIntent =
   | "current_truth"
@@ -46,6 +49,7 @@ export type RetrievalIntent =
   | "team_responsibility"
   | "manual_context"
   | "diagram_lookup"
+  | "coding_requirements"
   | "comparison_or_diff"
   | "explain_for_role"
   | "no_evidence_or_ambiguous";
@@ -65,6 +69,7 @@ export type RetrievalDomain =
   | "project_responsibilities"
   | "project_context"
   | "project_diagrams"
+  | "coding_requirements"
   | "live_doc_sections"
   | "client_safe_brain"
   | "client_safe_documents"
@@ -83,6 +88,7 @@ export type SourcePrecedence =
   | "team_context"
   | "manual_context"
   | "visual_artifact"
+  | "engineering_artifact"
   | "client_safe_projection";
 
 export interface RetrievalPlan {
@@ -172,6 +178,7 @@ export interface RetrievalCandidate {
   contextType?: string;
   diagramId?: string;
   diagramType?: string;
+  codingRequirementsId?: string;
   linkedSectionIds?: string[];
   linkedMessageIds?: string[];
   linkedChangeProposalIds?: string[];
@@ -188,6 +195,7 @@ export interface RetrievalCandidate {
     | "team_context"
     | "manual_context"
     | "visual_artifact"
+    | "engineering_artifact"
     | "client_safe_projection";
   citationRef?: {
     type: string;
@@ -222,4 +230,5 @@ export interface RetrievalDomains {
   includeResponsibilities?: boolean;
   includeProjectContext?: boolean;
   includeProjectDiagrams?: boolean;
+  includeCodingRequirements?: boolean;
 }

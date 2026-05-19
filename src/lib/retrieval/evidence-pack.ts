@@ -32,6 +32,7 @@ export interface EvidenceCard {
     contextId?: string;
     contextChunkId?: string;
     diagramId?: string;
+    codingRequirementsId?: string;
   };
 }
 
@@ -87,6 +88,7 @@ function defaultIntentLimit(intent: RetrievalIntent): number {
     case "communication_lookup":
     case "manual_context":
     case "diagram_lookup":
+    case "coding_requirements":
       return 10;
     case "change_history":
     case "comparison_or_diff":
@@ -117,6 +119,9 @@ function citationRefForCandidate(candidate: RetrievalCandidate): EvidenceCard["c
   if (candidate.responsibilityId) return { type: "project_responsibility", id: candidate.responsibilityId, label: candidate.label };
   if (candidate.contextId) return { type: "project_context", id: candidate.contextId, label: candidate.label };
   if (candidate.diagramId) return { type: "project_diagram", id: candidate.diagramId, label: candidate.label };
+  if (candidate.codingRequirementsId) {
+    return { type: "coding_requirements", id: candidate.codingRequirementsId, label: candidate.label };
+  }
   if (candidate.artifactVersionId && candidate.sourceType === "product_brain") {
     return { type: "product_brain", id: candidate.artifactVersionId, label: candidate.label };
   }
@@ -176,7 +181,8 @@ export function buildEvidenceCards(input: {
             responsibilityId: candidate.responsibilityId,
             contextId: candidate.contextId,
             contextChunkId: candidate.contextChunkId,
-            diagramId: candidate.diagramId
+            diagramId: candidate.diagramId,
+            codingRequirementsId: candidate.codingRequirementsId
           };
 
       return {

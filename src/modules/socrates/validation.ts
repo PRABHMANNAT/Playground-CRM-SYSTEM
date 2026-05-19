@@ -55,6 +55,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "project_responsibility",
   "project_context",
   "project_diagram",
+  "coding_requirements",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -67,6 +68,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "project_responsibility",
   "project_context",
   "project_diagram",
+  "coding_requirements",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -284,6 +286,17 @@ export class CitationValidationService {
           where: { id: citation.refId, projectId, status: "active" },
         });
         return diagram ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "coding_requirements": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const requirements = await this.prisma.projectCodingRequirements.findFirst({
+          where: {
+            id: citation.refId,
+            projectId,
+            artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+          },
+        });
+        return requirements ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }
@@ -518,6 +531,20 @@ export class OpenTargetValidationService {
           }
         });
         return diagram ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "coding_requirements": {
+        if (!this.hasCitation(input, "coding_requirements", target.targetRef.codingRequirementsId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const requirements = await this.prisma.projectCodingRequirements.findFirst({
+          where: {
+            id: target.targetRef.codingRequirementsId,
+            projectId: input.projectId,
+            artifactVersionId: target.targetRef.artifactVersionId,
+            artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+          }
+        });
+        return requirements ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }

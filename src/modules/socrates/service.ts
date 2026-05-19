@@ -270,6 +270,7 @@ export class SocratesService {
       brain_graph: ["What does this node depend on?", "Which source docs support this?", "What changed recently here?"],
       doc_viewer: ["When was this feature first mentioned?", "Show changes affecting this section.", "Explain this section for engineering."],
       live_doc: ["What is the current truth here?", "Who changed this section?", "Show provenance for this section."],
+      coding_requirements: ["What needs to be coded first?", "Show the main coding flowchart.", "What implementation unknowns remain?"],
       client_view: ["Summarize shared scope.", "What changed recently?", "What should the client know next?"],
     };
     return defaults[pageContext];
@@ -1322,6 +1323,7 @@ export class SocratesService {
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
       manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message"],
       diagram_lookup: ["project_diagram", "live_doc_section", "product_brain", "brain_node", "document_chunk"],
+      coding_requirements: ["coding_requirements", "project_diagram", "product_brain", "brain_node", "document_chunk", "project_context"],
       communication_lookup: ["communication_message", "change_proposal", "document_chunk"],
       comparison_or_diff: ["change_proposal", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "document_chunk", "change_proposal", "decision_record"]
@@ -1408,6 +1410,7 @@ export class SocratesService {
       team_responsibility: ["project_responsibility", "dashboard_snapshot", "product_brain"],
       manual_context: ["project_context", "project_responsibility", "document_chunk", "communication_message", "message"],
       diagram_lookup: ["project_diagram", "live_doc_section", "product_brain", "brain_node", "document_chunk"],
+      coding_requirements: ["coding_requirements", "project_diagram", "product_brain", "brain_node", "document_chunk", "project_context"],
       communication_lookup: ["communication_message", "message", "message_chunk", "accepted_change", "document_chunk"],
       comparison_or_diff: ["accepted_change", "decision_record", "product_brain", "document_chunk"],
       explain_for_role: ["product_brain", "brain_node", "accepted_change", "decision_record", "document_chunk"]
@@ -1516,7 +1519,8 @@ export class SocratesService {
         "dashboard_snapshot",
         "project_responsibility",
         "project_context",
-        "project_diagram"
+        "project_diagram",
+        "coding_requirements"
       ].includes(citationType)
     ) {
       return citationType as CitationSchema["type"];
@@ -1544,6 +1548,8 @@ export class SocratesService {
         return "project_context";
       case "project_diagram":
         return "project_diagram";
+      case "coding_requirements":
+        return "coding_requirements";
     }
   }
 
@@ -1611,6 +1617,15 @@ export class SocratesService {
           targetRef: {
             projectId: (candidate.openTarget?.targetRef.projectId as string | undefined) ?? candidate.containerId ?? "",
             diagramId: candidate.diagramId ?? candidate.id
+          }
+        };
+      case "coding_requirements":
+        return {
+          targetType: "coding_requirements",
+          targetRef: {
+            projectId: (candidate.openTarget?.targetRef.projectId as string | undefined) ?? candidate.containerId ?? "",
+            codingRequirementsId: candidate.codingRequirementsId ?? candidate.id,
+            artifactVersionId: candidate.artifactVersionId ?? ""
           }
         };
       case "product_brain":
@@ -1793,6 +1808,21 @@ export class SocratesService {
         if (!diagram) return false;
         return citations.some((citation) => citation.type === "project_diagram" && citation.refId === diagram.id);
       }
+      case "coding_requirements": {
+        if (isClientContext) return false;
+        const requirements = await this.prisma.projectCodingRequirements.findFirst({
+          where: {
+            id: target.targetRef.codingRequirementsId,
+            projectId,
+            artifactVersionId: target.targetRef.artifactVersionId,
+            artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+          }
+        });
+        if (!requirements) return false;
+        return citations.some(
+          (citation) => citation.type === "coding_requirements" && citation.refId === requirements.id
+        );
+      }
       default:
         return false;
     }
@@ -1906,6 +1936,14 @@ export class SocratesService {
         return !isClientContext && Boolean(await this.prisma.projectDiagram.findFirst({
           where: { id: citation.refId, projectId, status: "active" }
         }));
+      case "coding_requirements":
+        return !isClientContext && Boolean(await this.prisma.projectCodingRequirements.findFirst({
+          where: {
+            id: citation.refId,
+            projectId,
+            artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+          }
+        }));
       default:
         return false;
     }
@@ -1950,6 +1988,16 @@ export class SocratesService {
         case "project_diagram": {
           const diagram = await this.prisma.projectDiagram.findFirst({ where: { id: refId, projectId, status: "active" } });
           return diagram?.title ?? undefined;
+        }
+        case "coding_requirements": {
+          const requirements = await this.prisma.projectCodingRequirements.findFirst({
+            where: {
+              id: refId,
+              projectId,
+              artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+            }
+          });
+          return requirements ? "Current Coding Requirements" : undefined;
         }
         case "document": {
           const doc = await this.prisma.document.findFirst({ where: { id: refId, projectId } });
@@ -2111,6 +2159,22 @@ export class SocratesService {
         });
         if (!diagram) {
           throw new AppError(422, "Selected diagram does not belong to the project", "invalid_selected_ref");
+        }
+        return;
+      }
+      case "coding_requirements": {
+        if (isClientContext) {
+          throw new AppError(403, "Client context cannot select internal coding requirements", "client_context_ref_forbidden");
+        }
+        const requirements = await this.prisma.projectCodingRequirements.findFirst({
+          where: {
+            id: selectedRefId,
+            projectId,
+            artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+          }
+        });
+        if (!requirements) {
+          throw new AppError(422, "Selected coding requirements do not belong to the project", "invalid_selected_ref");
         }
         return;
       }

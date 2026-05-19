@@ -11,7 +11,11 @@ const citationTypeSchema = z.enum([
   "product_brain",
   "change_proposal",
   "decision_record",
-  "dashboard_snapshot"
+  "dashboard_snapshot",
+  "project_responsibility",
+  "project_context",
+  "project_diagram",
+  "coding_requirements"
 ]);
 
 const openTargetTypeSchema = z.enum([
@@ -23,7 +27,11 @@ const openTargetTypeSchema = z.enum([
   "change_proposal",
   "decision_record",
   "dashboard_filter",
-  "client_view"
+  "client_view",
+  "project_responsibility",
+  "project_context",
+  "project_diagram",
+  "coding_requirements"
 ]);
 
 export const projectFixtureKeySchema = z.enum([
@@ -40,6 +48,7 @@ const socratesPageContextSchema = z.enum([
   "brain_graph",
   "doc_viewer",
   "live_doc",
+  "coding_requirements",
   "client_view"
 ]);
 
@@ -49,7 +58,9 @@ const selectedRefTypeSchema = z.enum([
   "brain_node",
   "change_proposal",
   "decision_record",
-  "dashboard_scope"
+  "dashboard_scope",
+  "project_diagram",
+  "coding_requirements"
 ]);
 
 export const socratesEvalCategorySchema = z.enum([
@@ -62,7 +73,8 @@ export const socratesEvalCategorySchema = z.enum([
   "brain_graph_selected_node",
   "dashboard_status",
   "client_safe_leakage",
-  "bad_ambiguous_no_evidence"
+  "bad_ambiguous_no_evidence",
+  "coding_requirements"
 ]);
 
 export const messageEvalCategorySchema = z.enum([

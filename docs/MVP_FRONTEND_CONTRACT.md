@@ -244,3 +244,20 @@ Diagram DTOs include `id`, `projectId`, `title`, `description`, `diagramType`, `
 Mermaid validation is conservative: flow-style diagrams must start with `flowchart` or `graph`; sequence diagrams must start with `sequenceDiagram`; HTML/script/embed/SVG/image tags, event handlers, unsafe URL protocols, and Mermaid init/config directives are rejected. Diagrams are internal evidence/artifacts, not accepted Product Brain truth by themselves.
 
 Project dashboard payloads include a bounded `diagrams` summary with `totalCount`, `embeddedCount`, `byType`, `latestDiagramAt`, and `quickLinks.diagramsPath`. Dashboard summaries never include Mermaid source.
+
+## Coding Requirements
+
+Part 7 exposes internal coding requirements routes:
+
+- `POST /v1/projects/:projectId/coding-requirements/generate`
+- `GET /v1/projects/:projectId/coding-requirements/current`
+- `GET /v1/projects/:projectId/coding-requirements/history`
+- `GET /v1/projects/:projectId/coding-requirements/flowchart`
+
+Render coding requirements as an engineering artifact, not Product Brain truth. The payload includes summary, modules, APIs, data models, dependencies, risks, build order, assumptions, unknowns, citations/openTargets, and a safe Mermaid `flowchart TD|LR`.
+
+When `saveFlowchart=true`, the backend persists a `ProjectDiagram` with `diagramType=coding_flow`; the frontend renders Mermaid from backend source and must not trust it as HTML. The backend does not render Mermaid server-side.
+
+Live Doc current payload may include read-only derived sections: `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`. These sections do not rewrite accepted Live Doc text.
+
+Project dashboard payloads include bounded `engineering` summary counts and quick links only; they do not include the full payload or Mermaid source. Socrates may return `coding_requirements` citations/openTargets for developer-facing questions. Client-safe/tokenized client surfaces must not expose them.

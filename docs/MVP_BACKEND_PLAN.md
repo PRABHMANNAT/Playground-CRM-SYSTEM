@@ -62,7 +62,21 @@ Generated PRD/SRS documents are source context. They are not accepted Product Br
 
 ## Deferred MVP Steps
 
-Later MVP parts should add structured context entries beyond responsibilities, diagram persistence, coding requirements extraction, Socrates actions, MVP-specific smoke, and simple apply UX if required. Those features should reuse `src/lib/mvp/policy.ts` rather than adding scattered `MVP_MODE` checks.
+Later MVP parts should add Socrates actions, MVP-specific smoke, and simple apply UX if required. Structured context entries, diagram persistence, and coding requirements extraction are implemented on `mvp-v0` and reuse `src/lib/mvp/policy.ts`/project access helpers rather than scattered `MVP_MODE` checks.
+
+## Part 7 Coding Requirements Extraction
+
+Part 7 adds evidence-backed engineering requirements as a persisted internal artifact:
+
+- `ArtifactType.engineering_requirements` stores the immutable structured payload in `ArtifactVersion.payloadJson`.
+- `ProjectCodingRequirements` points to the accepted engineering artifact and optional `ProjectDiagram` main coding flowchart.
+- Routes: `POST /v1/projects/:projectId/coding-requirements/generate`, `GET /current`, `GET /history`, and `GET /flowchart`.
+- Generation uses current Product Brain, documents, manual/image context, responsibilities, communications, decisions/changes, and diagrams as bounded evidence. It separates facts, assumptions, and unknowns and validates citations/openTargets against the evidence pack.
+- The main flowchart must be valid safe Mermaid `flowchart TD` or `flowchart LR`; when `saveFlowchart=true`, it is persisted as a `ProjectDiagram` with `diagramType=coding_flow`.
+- Live Doc exposes read-only derived sections for coding requirements, main coding flowchart, module breakdown, and implementation unknowns. It does not rewrite accepted Live Doc text.
+- Socrates can retrieve/cite/open `coding_requirements` for developer-facing questions. Client-safe contexts strip this internal artifact.
+
+Coding requirements are derived engineering evidence only. They never silently mutate accepted Product Brain truth.
 
 ## Part 4 Manual Context
 

@@ -14,6 +14,7 @@ import { ProjectService } from "../projects/service.js";
 import type { ProjectResponsibilitiesService } from "../projects/responsibilities.service.js";
 import type { ProjectContextService } from "../projects/context.service.js";
 import type { ProjectDiagramService } from "../diagrams/service.js";
+import type { CodingRequirementsService } from "../coding-requirements/service.js";
 
 type WorkloadLabel = "normal" | "watch" | "overloaded" | "unknown";
 type AttentionLabel = "healthy" | "watch" | "attention";
@@ -87,6 +88,18 @@ type DiagramSummary = {
   latestDiagramAt: string | null;
   quickLinks: {
     diagramsPath: string;
+  };
+};
+
+type EngineeringSummary = {
+  hasCodingRequirements: boolean;
+  latestGeneratedAt: string | null;
+  moduleCount: number;
+  unknownCount: number;
+  flowchartAvailable: boolean;
+  quickLinks: {
+    codingRequirementsPath: string;
+    flowchartPath: string;
   };
 };
 
@@ -287,6 +300,7 @@ type ProjectDashboardPayload = {
   responsibilities: ResponsibilitySummary;
   manualContext: ManualContextSummary;
   diagrams: DiagramSummary;
+  engineering: EngineeringSummary;
   meetings: {
     upcoming: Array<{
       id: string;
@@ -364,7 +378,8 @@ export class DashboardService {
     private readonly projectOpsService?: ProjectOpsService,
     private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService,
     private readonly projectContextService?: ProjectContextService,
-    private readonly projectDiagramService?: ProjectDiagramService
+    private readonly projectDiagramService?: ProjectDiagramService,
+    private readonly codingRequirementsService?: CodingRequirementsService
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -839,11 +854,13 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, manualContextSummary, diagramSummary, projectOps] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
       this.projectDiagramService?.buildDiagramSummary(projectId) ?? Promise.resolve(this.emptyDiagramSummary(projectId)),
+      this.codingRequirementsService?.buildEngineeringSummary(projectId) ??
+        Promise.resolve(this.emptyEngineeringSummary(projectId)),
       this.projectOpsService?.buildProjectSummary(projectId) ??
         Promise.resolve({
           meetings: { upcoming: [], todayCount: 0, thisWeekCount: 0 },
@@ -904,6 +921,7 @@ export class DashboardService {
       responsibilities: responsibilitySummary,
       manualContext: manualContextSummary,
       diagrams: diagramSummary,
+      engineering: engineeringSummary,
       meetings: projectOps.meetings,
       deadlines: projectOps.deadlines,
       financials: projectOps.financials,
@@ -1070,6 +1088,20 @@ export class DashboardService {
       latestDiagramAt: null,
       quickLinks: {
         diagramsPath: `/projects/${projectId}/diagrams`
+      }
+    };
+  }
+
+  private emptyEngineeringSummary(projectId: string): EngineeringSummary {
+    return {
+      hasCodingRequirements: false,
+      latestGeneratedAt: null,
+      moduleCount: 0,
+      unknownCount: 0,
+      flowchartAvailable: false,
+      quickLinks: {
+        codingRequirementsPath: `/projects/${projectId}/coding-requirements`,
+        flowchartPath: `/projects/${projectId}/coding-requirements/flowchart`
       }
     };
   }

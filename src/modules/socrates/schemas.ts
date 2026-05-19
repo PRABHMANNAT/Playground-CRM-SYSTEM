@@ -11,6 +11,7 @@ export const pageContextEnum = z.enum([
   "brain_graph",
   "doc_viewer",
   "live_doc",
+  "coding_requirements",
   "client_view",
 ]);
 export type PageContext = z.infer<typeof pageContextEnum>;
@@ -24,6 +25,7 @@ export const selectedRefTypeEnum = z.enum([
   "decision_record",
   "dashboard_scope",
   "project_diagram",
+  "coding_requirements",
 ]);
 
 export const viewerStateSchema = z.object({
@@ -117,6 +119,7 @@ export const citationSchema = z.object({
     "project_responsibility",
     "project_context",
     "project_diagram",
+    "coding_requirements",
   ]),
   refId: z.string().min(1).max(200),
   label: z.string(),
@@ -183,6 +186,14 @@ export const openTargetRefSchema = z.union([
     targetRef: z.object({
       projectId: z.string().uuid(),
       diagramId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("coding_requirements"),
+    targetRef: z.object({
+      projectId: z.string().uuid(),
+      codingRequirementsId: z.string().uuid(),
+      artifactVersionId: z.string().uuid(),
     }).strict(),
   }).strict(),
 ]);

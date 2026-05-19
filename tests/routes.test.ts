@@ -416,6 +416,79 @@ function createContext() {
     }))
   };
 
+  const codingRequirementsService = {
+    generate: vi.fn(async () => ({
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      artifactVersionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      artifactVersionNumber: 1,
+      mermaidDiagramId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      generatedByUserId: "user-1",
+      createdAt: "2026-05-19T00:00:00.000Z",
+      updatedAt: "2026-05-19T00:00:00.000Z",
+      moduleCount: 2,
+      unknownCount: 1,
+      lowEvidence: false,
+      flowchartAvailable: true,
+      payload: {
+        summary: "Build authentication and dashboard modules.",
+        modules: [],
+        globalRequirements: [],
+        integrationPoints: [],
+        assumptions: [],
+        unknowns: ["Confirm deployment target."],
+        suggestedBuildOrder: [],
+        mermaid: "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]",
+        citations: [],
+        openTargets: [],
+        generatedAt: "2026-05-19T00:00:00.000Z",
+        evidenceSummary: { sourceCounts: {}, lowEvidence: false, limitations: [] }
+      },
+      next: {
+        flowchartPath: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/coding-requirements/flowchart",
+        liveDocRecommendedSections: ["coding_requirements", "main_coding_flowchart", "module_breakdown", "implementation_unknowns"]
+      }
+    })),
+    getCurrent: vi.fn(async () => ({
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      artifactVersionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      artifactVersionNumber: 1,
+      mermaidDiagramId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      moduleCount: 2,
+      unknownCount: 1,
+      lowEvidence: false,
+      flowchartAvailable: true,
+      payload: { summary: "Build authentication and dashboard modules." }
+    })),
+    getHistory: vi.fn(async () => ({
+      items: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", artifactVersionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
+      meta: { page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }
+    })),
+    getFlowchart: vi.fn(async () => ({
+      mermaid: "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]",
+      diagram: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        title: "Main Coding Flowchart",
+        diagramType: "coding_flow",
+        mermaidSource: "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]"
+      },
+      artifactVersionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      generatedAt: "2026-05-19T00:00:00.000Z"
+    })),
+    buildEngineeringSummary: vi.fn(async () => ({
+      hasCodingRequirements: true,
+      latestGeneratedAt: "2026-05-19T00:00:00.000Z",
+      moduleCount: 2,
+      unknownCount: 1,
+      flowchartAvailable: true,
+      quickLinks: {
+        codingRequirementsPath: "/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/coding-requirements",
+        flowchartPath: "/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/coding-requirements/flowchart"
+      }
+    }))
+  };
+
   const documentGenerationService = {
     listGenerationTemplates: vi.fn(() => [
       {
@@ -1012,6 +1085,7 @@ function createContext() {
     projectResponsibilitiesService,
     projectContextService,
     projectDiagramService,
+    codingRequirementsService,
     documentService,
       documentGenerationService,
       brainService,
@@ -1538,6 +1612,56 @@ describe("route contracts", () => {
     });
     expect(deleteResponse.statusCode).toBe(200);
     expect(context.services.projectDiagramService.deleteDiagram).toHaveBeenCalledWith(projectId, diagramId, "user-1");
+  });
+
+  it("supports coding requirements generation, current, history, and flowchart routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    vi.mocked(context.services.codingRequirementsService.generate).mockClear();
+    vi.mocked(context.services.codingRequirementsService.getCurrent).mockClear();
+    vi.mocked(context.services.codingRequirementsService.getHistory).mockClear();
+    vi.mocked(context.services.codingRequirementsService.getFlowchart).mockClear();
+
+    const generateResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/coding-requirements/generate`,
+      headers: { authorization: `Bearer ${createToken("manager")}` },
+      payload: { focus: "backend", includeMermaid: true, saveFlowchart: true }
+    });
+    expect(generateResponse.statusCode).toBe(200);
+    expect(context.services.codingRequirementsService.generate).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ focus: "backend", includeMermaid: true, saveFlowchart: true })
+    );
+
+    const currentResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/coding-requirements/current`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(currentResponse.statusCode).toBe(200);
+    expect(context.services.codingRequirementsService.getCurrent).toHaveBeenCalledWith(projectId, "user-1");
+
+    const historyResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/coding-requirements/history?page=1&pageSize=10`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(historyResponse.statusCode).toBe(200);
+    expect(context.services.codingRequirementsService.getHistory).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      { page: 1, pageSize: 10 }
+    );
+
+    const flowchartResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/coding-requirements/flowchart`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(flowchartResponse.statusCode).toBe(200);
+    expect(context.services.codingRequirementsService.getFlowchart).toHaveBeenCalledWith(projectId, "user-1");
+    expect(JSON.parse(flowchartResponse.body).data.mermaid).toContain("flowchart TD");
   });
 
   it("supports multipart image context upload and signed attachment URL routes", async () => {

@@ -40,7 +40,7 @@ Output schema (required, no extra keys, no markdown):
   ],
   "open_targets": [
     {
-      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter | project_responsibility | project_context | project_diagram",
+      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter | project_responsibility | project_context | project_diagram | coding_requirements",
       "targetRef": { ... }     // shape depends on targetType
     }
   ],
@@ -214,6 +214,11 @@ const PAGE_SUGGESTION_EXAMPLES: Record<PageContext, string[]> = {
     "What is the current truth for this section?",
     "Who changed this recently?",
     "Show provenance behind this live doc section.",
+  ],
+  coding_requirements: [
+    "What needs to be coded first?",
+    "Show the main coding flowchart.",
+    "What implementation unknowns remain?",
   ],
   client_view: [
     "Summarize current shared scope.",

@@ -793,3 +793,34 @@ Open target:
 Embedded diagram targets may also use `live_doc_section` with `{ "sectionKey": "...", "diagramId": "..." }` when the diagram is actively embedded in that section.
 
 Diagrams are visual artifacts/evidence, not accepted Product Brain truth by themselves. Current-truth answers should prefer accepted Product Brain/changes/decisions for product facts and cite diagrams directly only for diagram/artifact questions or supporting provenance.
+
+## Part 7 Coding Requirements Evidence
+
+Coding requirements participate in internal Socrates/RAG as `coding_requirements` evidence for developer-facing questions such as:
+
+- “What needs to be coded?”
+- “What should we build first?”
+- “What are the backend modules?”
+- “What are the implementation unknowns?”
+- “Show me the main coding flow.”
+
+Retrieval intent: `coding_requirements`.
+
+Citation type: `coding_requirements`.
+
+Open target:
+
+```json
+{
+  "targetType": "coding_requirements",
+  "targetRef": {
+    "projectId": "project-uuid",
+    "codingRequirementsId": "coding-requirements-uuid",
+    "artifactVersionId": "artifact-version-uuid"
+  }
+}
+```
+
+The evidence card includes the current engineering requirements summary, module names, unknowns, Mermaid excerpt, `artifactVersionId`, and `codingRequirementsId`. Deleted/stale behavior is modeled by accepted artifact status: only `ProjectCodingRequirements` rows linked to accepted `ArtifactType.engineering_requirements` versions are retrieved/citable. Superseded versions remain history but are not current retrieval evidence.
+
+Client-safe contexts block `coding_requirements` citations/open targets. Coding requirements are derived engineering artifacts only; current-truth product questions should still prefer Product Brain and reviewed changes/decisions.

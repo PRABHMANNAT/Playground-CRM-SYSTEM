@@ -58,6 +58,9 @@ describe("LiveDocService", () => {
       liveDocSectionDiagram: {
         findMany: vi.fn(async () => [])
       },
+      projectCodingRequirements: {
+        findFirst: vi.fn(async () => null)
+      },
       project: {
         findUniqueOrThrow: vi.fn(async () => ({ id: "project-1", orgId: "org-1", name: "Project Alpha" }))
       },
@@ -321,6 +324,87 @@ describe("LiveDocService", () => {
         sortOrder: 1
       })
     ]);
+  });
+
+  it("injects read-only coding requirements sections without rewriting accepted Live Doc content", async () => {
+    vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
+      id: "live-doc-1",
+      versionNumber: 1,
+      acceptedAt: new Date("2026-01-04T00:00:00.000Z"),
+      createdAt: new Date("2026-01-04T00:00:00.000Z"),
+      payloadJson: {
+        generatedFromProductBrainId: "11111111-1111-1111-1111-111111111111",
+        sourceRefs: [],
+        sections: [
+          {
+            sectionKey: "overview",
+            anchorId: "overview",
+            sectionLabel: "Product Overview",
+            type: "body",
+            content: "Accepted Live Doc content.",
+            highlight: null,
+            sourceRefs: []
+          }
+        ]
+      }
+    });
+    prisma.projectCodingRequirements.findFirst.mockResolvedValue({
+      id: "coding-1",
+      projectId: "project-1",
+      artifactVersionId: "artifact-1",
+      mermaidDiagramId: "diagram-1",
+      createdAt: new Date("2026-01-05T00:00:00.000Z"),
+      artifactVersion: {
+        id: "artifact-1",
+        payloadJson: {
+          summary: "Build authentication before dashboard.",
+          modules: [
+            {
+              name: "Authentication",
+              purpose: "Protect internal routes.",
+              requirements: ["Require internal auth."],
+              apis: [],
+              dataModels: [],
+              dependencies: [],
+              risks: [],
+              suggestedBuildOrder: 1,
+              assumptions: [],
+              unknowns: [],
+              citations: [],
+              openTargets: []
+            }
+          ],
+          globalRequirements: [],
+          integrationPoints: [],
+          assumptions: [],
+          unknowns: ["Confirm deployment target."],
+          suggestedBuildOrder: [{ order: 1, moduleName: "Authentication", reason: "Auth gates internal routes.", dependencies: [] }],
+          mermaid: "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]",
+          citations: [],
+          openTargets: [],
+          generatedAt: "2026-05-19T00:00:00.000Z",
+          evidenceSummary: { sourceCounts: {}, lowEvidence: false, limitations: [] }
+        }
+      },
+      mermaidDiagram: {
+        id: "diagram-1",
+        title: "Main Coding Flowchart",
+        diagramType: "coding_flow",
+        mermaidSource: "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]",
+        source: "socrates_generated",
+        description: "Derived flowchart."
+      }
+    });
+
+    const current = await service.getCurrent("project-1", "user-1");
+
+    expect(current.sections.find((section: any) => section.id === "overview")?.content).toBe("Accepted Live Doc content.");
+    expect(current.sections.find((section: any) => section.id === "coding_requirements")?.content).toContain("Build authentication");
+    expect(current.sections.find((section: any) => section.id === "main_coding_flowchart")?.diagrams[0]).toMatchObject({
+      id: "diagram-1",
+      diagramType: "coding_flow"
+    });
+    expect(current.sections.find((section: any) => section.id === "implementation_unknowns")?.content).toContain("Confirm deployment target");
   });
 
   it("excludes provider-deleted source messages from generated live doc provenance refs", async () => {

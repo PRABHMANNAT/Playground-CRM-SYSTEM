@@ -7,6 +7,7 @@ import { AuditService } from "../audit/service.js";
 import { productBrainSchema } from "../brain/schemas.js";
 import { ChangeProposalService } from "../changes/service.js";
 import { ProjectService } from "../projects/service.js";
+import { codingRequirementsPayloadSchema } from "../coding-requirements/schemas.js";
 import {
   liveDocArtifactSchema,
   type LiveDocArtifact,
@@ -181,7 +182,7 @@ export class LiveDocService {
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
     const artifact = await this.ensureCurrentArtifact(projectId, actorUserId, options?.forceRefresh ?? false);
     const parsed = liveDocArtifactSchema.parse(artifact.payloadJson);
-    const [drafts, comments, revisions, diagramEmbeds] = await Promise.all([
+    const [drafts, comments, revisions, diagramEmbeds, codingRequirements] = await Promise.all([
       this.prisma.liveDocSectionDraft.findMany({
         where: { projectId },
         include: {
@@ -213,6 +214,14 @@ export class LiveDocService {
         },
         include: { diagram: true },
         orderBy: [{ sectionKey: "asc" }, { sortOrder: "asc" }, { embeddedAt: "asc" }]
+      }),
+      this.prisma.projectCodingRequirements.findFirst({
+        where: {
+          projectId,
+          artifactVersion: { artifactType: "engineering_requirements", status: "accepted" }
+        },
+        include: { artifactVersion: true, mermaidDiagram: true },
+        orderBy: { createdAt: "desc" }
       })
     ]);
 
@@ -228,6 +237,49 @@ export class LiveDocService {
       diagramsBySection.set(embed.sectionKey, existing);
     }
 
+    const baseSections = parsed.sections.map((section) => {
+      const draft = draftBySection.get(section.sectionKey);
+      const latestRevision = latestRevisionBySection.get(section.sectionKey);
+      const actor = draft?.creator ?? latestRevision?.actor ?? null;
+      return {
+        id: section.sectionKey,
+        anchorId: section.anchorId,
+        sectionLabel: section.sectionLabel,
+        type: section.type,
+        content: draft?.status === "draft" || draft?.status === "needs_review" ? draft.proposedContent : section.content,
+        highlight: section.highlight ?? null,
+        sourceIds: unique(section.sourceRefs, (ref) => `${ref.refType}:${ref.refId}`).map((ref) => ref.refId),
+        openTargets: section.sourceRefs.map((ref) => this.mapSourceRefToOpenTarget(ref)),
+        hasPendingDraft: Boolean(draft && (draft.status === "draft" || draft.status === "needs_review")),
+        acceptedChangeSummaries: section.sourceRefs
+          .filter((ref) => ref.refType === "change_proposal")
+          .map((ref) => ref.label),
+        overlayMarkers: buildOverlayMarkers({ section, draft, latestRevision }),
+        diagrams: (diagramsBySection.get(section.sectionKey) ?? []).map((embed) => ({
+          id: embed.diagram.id,
+          title: embed.diagram.title,
+          description: embed.diagram.description,
+          diagramType: embed.diagram.diagramType,
+          mermaidSource: embed.diagram.mermaidSource,
+          source: embed.diagram.source,
+          embeddedAt: embed.embeddedAt.toISOString(),
+          sortOrder: embed.sortOrder
+        })),
+        lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
+        lastEditedBy: actor
+          ? {
+              userId: actor.id,
+              displayName: actor.displayName,
+              initials: toInitials(actor.displayName)
+            }
+          : null,
+        hasHistory: revisions.some((revision) => revision.sectionKey === section.sectionKey)
+      };
+    });
+    const derivedCodingSections = codingRequirements
+      ? buildCodingRequirementLiveDocSections(codingRequirements)
+      : [];
+
     return {
       projectName: project.name,
       docType: "LIVE_DOC",
@@ -237,45 +289,7 @@ export class LiveDocService {
         generatedAt: artifact.acceptedAt ?? artifact.createdAt
       },
       status,
-      sections: parsed.sections.map((section) => {
-        const draft = draftBySection.get(section.sectionKey);
-        const latestRevision = latestRevisionBySection.get(section.sectionKey);
-        const actor = draft?.creator ?? latestRevision?.actor ?? null;
-        return {
-          id: section.sectionKey,
-          anchorId: section.anchorId,
-          sectionLabel: section.sectionLabel,
-          type: section.type,
-          content: draft?.status === "draft" || draft?.status === "needs_review" ? draft.proposedContent : section.content,
-          highlight: section.highlight ?? null,
-          sourceIds: unique(section.sourceRefs, (ref) => `${ref.refType}:${ref.refId}`).map((ref) => ref.refId),
-          openTargets: section.sourceRefs.map((ref) => this.mapSourceRefToOpenTarget(ref)),
-          hasPendingDraft: Boolean(draft && (draft.status === "draft" || draft.status === "needs_review")),
-          acceptedChangeSummaries: section.sourceRefs
-            .filter((ref) => ref.refType === "change_proposal")
-            .map((ref) => ref.label),
-          overlayMarkers: buildOverlayMarkers({ section, draft, latestRevision }),
-          diagrams: (diagramsBySection.get(section.sectionKey) ?? []).map((embed) => ({
-            id: embed.diagram.id,
-            title: embed.diagram.title,
-            description: embed.diagram.description,
-            diagramType: embed.diagram.diagramType,
-            mermaidSource: embed.diagram.mermaidSource,
-            source: embed.diagram.source,
-            embeddedAt: embed.embeddedAt.toISOString(),
-            sortOrder: embed.sortOrder
-          })),
-          lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
-          lastEditedBy: actor
-            ? {
-                userId: actor.id,
-                displayName: actor.displayName,
-                initials: toInitials(actor.displayName)
-              }
-            : null,
-          hasHistory: revisions.some((revision) => revision.sectionKey === section.sectionKey)
-        };
-      }),
+      sections: [...baseSections, ...derivedCodingSections],
       comments: comments.map((comment) => ({
         id: comment.id,
         authorInitials: toInitials(comment.author?.displayName ?? comment.sourceLabel ?? "System"),
@@ -1350,4 +1364,93 @@ export class LiveDocService {
       });
     }
   }
+}
+
+function buildCodingRequirementLiveDocSections(row: {
+  id: string;
+  projectId: string;
+  artifactVersionId: string;
+  mermaidDiagramId: string | null;
+  createdAt: Date;
+  artifactVersion: { payloadJson: unknown };
+  mermaidDiagram: {
+    id: string;
+    title: string;
+    description: string | null;
+    diagramType: string;
+    mermaidSource: string;
+    source: string;
+  } | null;
+}) {
+  const payload = codingRequirementsPayloadSchema.parse(row.artifactVersion.payloadJson);
+  const base = {
+    sourceIds: [row.artifactVersionId],
+    openTargets: [
+      {
+        targetType: "coding_requirements",
+        targetRef: { projectId: row.projectId, codingRequirementsId: row.id, artifactVersionId: row.artifactVersionId }
+      }
+    ],
+    hasPendingDraft: false,
+    acceptedChangeSummaries: [],
+    overlayMarkers: [],
+    lastEditedAt: row.createdAt,
+    lastEditedBy: null,
+    hasHistory: false
+  };
+  return [
+    {
+      id: "coding_requirements",
+      anchorId: "coding_requirements",
+      sectionLabel: "Coding Requirements",
+      type: "body",
+      content: payload.summary,
+      highlight: null,
+      diagrams: [],
+      ...base
+    },
+    {
+      id: "main_coding_flowchart",
+      anchorId: "main_coding_flowchart",
+      sectionLabel: "Main Coding Flowchart",
+      type: "body",
+      content: "Derived main coding flowchart for frontend Mermaid rendering.",
+      highlight: null,
+      diagrams: row.mermaidDiagram
+        ? [
+            {
+              id: row.mermaidDiagram.id,
+              title: row.mermaidDiagram.title,
+              description: row.mermaidDiagram.description,
+              diagramType: row.mermaidDiagram.diagramType,
+              mermaidSource: row.mermaidDiagram.mermaidSource,
+              source: row.mermaidDiagram.source,
+              embeddedAt: row.createdAt.toISOString(),
+              sortOrder: 0
+            }
+          ]
+        : [],
+      ...base
+    },
+    {
+      id: "module_breakdown",
+      anchorId: "module_breakdown",
+      sectionLabel: "Module Breakdown",
+      type: "body",
+      content: payload.modules.map((module) => `${module.name}: ${module.purpose}`).join("\n"),
+      highlight: null,
+      diagrams: [],
+      ...base
+    },
+    {
+      id: "implementation_unknowns",
+      anchorId: "implementation_unknowns",
+      sectionLabel: "Implementation Unknowns",
+      type: "body",
+      content: payload.unknowns.length ? payload.unknowns.join("\n") : "No global implementation unknowns were generated.",
+      highlight: null,
+      diagrams: [],
+      ...base
+    }
+  ];
 }

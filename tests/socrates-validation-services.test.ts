@@ -13,6 +13,8 @@ const contextId = "55555555-7777-5555-5555-555555555555";
 const contextChunkId = "55555555-8888-5555-5555-555555555555";
 const contextAttachmentId = "55555555-9999-5555-5555-555555555555";
 const diagramId = "55555555-aaaa-4555-8555-555555555555";
+const codingRequirementsId = "55555555-cccc-4555-8555-555555555555";
+const engineeringArtifactId = "55555555-dddd-4555-8555-555555555555";
 const brainNodeId = "66666666-1111-1111-1111-666666666666";
 const currentGraphId = "66666666-2222-2222-2222-666666666666";
 const oldGraphId = "66666666-3333-3333-3333-666666666666";
@@ -154,6 +156,19 @@ function prismaMock() {
         status: "active",
       }),
     },
+    projectCodingRequirements: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: codingRequirementsId,
+        projectId,
+        artifactVersionId: engineeringArtifactId,
+        artifactVersion: {
+          id: engineeringArtifactId,
+          projectId,
+          artifactType: "engineering_requirements",
+          status: "accepted",
+        },
+      }),
+    },
     liveDocSectionDiagram: {
       findFirst: vi.fn().mockResolvedValue({
         id: "55555555-bbbb-4555-8555-555555555555",
@@ -260,6 +275,35 @@ describe("CitationValidationService", () => {
       projectId,
       isClientContext: true,
       intent: "diagram_lookup",
+    });
+    expect(clientResult.valid).toHaveLength(0);
+    expect(clientResult.dropped[0]?.reason).toBe("client_forbidden");
+  });
+
+  it("validates coding requirements citations and blocks them from client context", async () => {
+    const service = new CitationValidationService(prismaMock() as never);
+    const evidence = card({
+      sourceType: "coding_requirements",
+      citationRef: { type: "coding_requirements", id: codingRequirementsId, label: "Current Coding Requirements" },
+      trace: { codingRequirementsId, artifactVersionId: engineeringArtifactId },
+    });
+
+    const internalResult = await service.validate({
+      citations: [{ type: "coding_requirements", refId: codingRequirementsId, label: "Model label" }],
+      evidenceCards: [evidence],
+      projectId,
+      isClientContext: false,
+      intent: "coding_requirements",
+    });
+    expect(internalResult.valid).toHaveLength(1);
+    expect(internalResult.valid[0]).toMatchObject({ type: "coding_requirements", refId: codingRequirementsId, label: "Current Coding Requirements" });
+
+    const clientResult = await service.validate({
+      citations: [{ type: "coding_requirements", refId: codingRequirementsId, label: "Current Coding Requirements" }],
+      evidenceCards: [evidence],
+      projectId,
+      isClientContext: true,
+      intent: "coding_requirements",
     });
     expect(clientResult.valid).toHaveLength(0);
     expect(clientResult.dropped[0]?.reason).toBe("client_forbidden");
@@ -794,5 +838,44 @@ describe("OpenTargetValidationService", () => {
     });
 
     expect(result.valid).toHaveLength(2);
+  });
+
+  it("validates coding requirements open targets against accepted engineering artifacts", async () => {
+    const service = new OpenTargetValidationService(prismaMock() as never);
+    const result = await service.validate({
+      targets: [
+        {
+          targetType: "coding_requirements",
+          targetRef: { projectId, codingRequirementsId, artifactVersionId: engineeringArtifactId }
+        }
+      ],
+      citations: [{ type: "coding_requirements", refId: codingRequirementsId, label: "Current Coding Requirements" }],
+      evidenceCards: [
+        card({
+          sourceType: "coding_requirements",
+          citationRef: { type: "coding_requirements", id: codingRequirementsId, label: "Current Coding Requirements" },
+          trace: { codingRequirementsId, artifactVersionId: engineeringArtifactId },
+        }),
+      ],
+      projectId,
+      isClientContext: false,
+    });
+
+    expect(result.valid).toHaveLength(1);
+
+    const unbacked = await service.validate({
+      targets: [
+        {
+          targetType: "coding_requirements",
+          targetRef: { projectId, codingRequirementsId, artifactVersionId: engineeringArtifactId }
+        }
+      ],
+      citations: [],
+      evidenceCards: [],
+      projectId,
+      isClientContext: false,
+    });
+    expect(unbacked.valid).toHaveLength(0);
+    expect(unbacked.dropped[0]?.reason).toBe("not_backed_by_citation");
   });
 });

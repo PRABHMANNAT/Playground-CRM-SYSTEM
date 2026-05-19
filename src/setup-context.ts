@@ -24,6 +24,7 @@ import { ProjectService } from "./modules/projects/service.js";
 import { ProjectResponsibilitiesService } from "./modules/projects/responsibilities.service.js";
 import { ProjectContextService } from "./modules/projects/context.service.js";
 import { ProjectDiagramService } from "./modules/diagrams/service.js";
+import { CodingRequirementsService } from "./modules/coding-requirements/service.js";
 import { ProjectDocumentGenerationService } from "./modules/documents/document-generation.service.js";
 import { SocratesService } from "./modules/socrates/service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
@@ -68,6 +69,13 @@ export function buildContext(input: {
     input.telemetry
   );
   const projectDiagramService = new ProjectDiagramService(
+    input.prisma,
+    input.generationProvider,
+    projectService,
+    auditService,
+    jobs
+  );
+  const codingRequirementsService = new CodingRequirementsService(
     input.prisma,
     input.generationProvider,
     projectService,
@@ -142,7 +150,8 @@ export function buildContext(input: {
     projectOpsService,
     projectResponsibilitiesService,
     projectContextService,
-    projectDiagramService
+    projectDiagramService,
+    codingRequirementsService
   );
   const communicationsService = new CommunicationsService(
     input.prisma,
@@ -177,6 +186,7 @@ export function buildContext(input: {
     projectResponsibilitiesService,
     projectContextService,
     projectDiagramService,
+    codingRequirementsService,
     documentService,
     documentGenerationService,
     brainService,

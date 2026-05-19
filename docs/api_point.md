@@ -3805,3 +3805,37 @@ Dashboard: project dashboard responses include `manualContext` summary plus imag
 `ProjectDiagramItem`: `{ id, projectId, title, description, diagramType, mermaidSource, source, status, linkedDocumentSectionIds, linkedBrainNodeIds, linkedContextEntryIds, linkedArtifactVersionId, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, embeddedInLiveDoc }`.
 
 Allowed diagram types: `flowchart`, `coding_flow`, `requirement_flow`, `system_process`, `sequence`, `module_dependency`, `architecture`. Backend validates Mermaid source and rejects unsafe HTML/script/link/directive content. Diagram generation accepts at most one `artifact_version` source ref because the persisted DTO has a single `linkedArtifactVersionId`; additional artifact refs are rejected as `invalid_diagram_reference`. Frontend renders Mermaid; backend does not render it. Socrates cites diagrams as `project_diagram`; diagrams are internal evidence/artifacts and do not become accepted Product Brain truth automatically.
+
+## Coding Requirements
+
+`POST /v1/projects/:projectId/coding-requirements/generate`
+
+→ `CodingRequirementsItem` with full `payload` and `next`
+
+Body:
+
+```json
+{
+  "prompt": "Focus on backend build order.",
+  "focus": "backend",
+  "includeMermaid": true,
+  "saveFlowchart": true,
+  "sourceRefs": [{ "type": "project_context", "id": "context-uuid" }]
+}
+```
+
+`GET /v1/projects/:projectId/coding-requirements/current`
+
+→ current `CodingRequirementsItem` with full `payload`, or `404 coding_requirements_not_found`
+
+`GET /v1/projects/:projectId/coding-requirements/history?page=1&pageSize=20`
+
+→ paginated prior/current `CodingRequirementsItem[]` without full payload
+
+`GET /v1/projects/:projectId/coding-requirements/flowchart`
+
+→ `{ mermaid, diagram, artifactVersionId, generatedAt }`
+
+`CodingRequirementsPayload`: `{ summary, modules, globalRequirements, integrationPoints, assumptions, unknowns, suggestedBuildOrder, mermaid, citations, openTargets, generatedAt, evidenceSummary }`.
+
+The payload is persisted as accepted `ArtifactType.engineering_requirements`; `ProjectCodingRequirements` links to that artifact and optional main flowchart `ProjectDiagram`. Mermaid must be safe `flowchart TD` or `flowchart LR`. Citations/openTargets are backend-filtered to validated evidence. Low-evidence output includes explicit unknowns/limitations rather than invented implementation plans. Socrates cites this as `coding_requirements`; client-safe contexts block it.

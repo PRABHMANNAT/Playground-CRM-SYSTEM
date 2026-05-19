@@ -19,6 +19,7 @@ export type QueryIntent =
   | "team_responsibility"
   | "manual_context"
   | "diagram_lookup"
+  | "coding_requirements"
   | "communication_lookup"
   | "comparison_or_diff"
   | "explain_for_role";
@@ -72,6 +73,20 @@ const INTENT_PATTERNS: Array<{ intent: QueryIntent; patterns: RegExp[] }> = [
       /\bprovenance\b/i,
       /\bsource (of|for) (this|that|the)\b/i,
       /\bwhere was (this|it) originally\b/i,
+    ],
+  },
+  {
+    intent: "coding_requirements",
+    patterns: [
+      /\bwhat needs to be (built|coded|implemented)\b/i,
+      /\bwhat should (developers|engineering|we) build first\b/i,
+      /\bimplementation flow\b/i,
+      /\bimplementation unknowns\b/i,
+      /\bbackend modules?\b/i,
+      /\bfrontend modules?\b/i,
+      /\bmodule dependencies\b/i,
+      /\bmain coding flow\b/i,
+      /\bcoding requirements\b/i
     ],
   },
   {

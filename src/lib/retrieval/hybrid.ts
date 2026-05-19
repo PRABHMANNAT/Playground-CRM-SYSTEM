@@ -23,6 +23,7 @@ import type { RetrievalCandidate, RetrievalDomains, RetrievalPlan } from "./type
 import type { QueryIntent } from "./intent.js";
 import { AppError } from "../../app/errors.js";
 import { liveDocArtifactSchema } from "../../modules/live-doc/schemas.js";
+import { codingRequirementsPayloadSchema } from "../../modules/coding-requirements/schemas.js";
 import { lexicalScore, tokenizeQuery } from "./lexical.js";
 import { vectorDistanceToSimilarity, weightedHybridScore } from "./vector.js";
 import {
@@ -1052,6 +1053,78 @@ function truncateForRetrieval(value: string, maxLength: number) {
 }
 
 // ---------------------------------------------------------------------------
+// Persisted coding requirements retrieval
+// ---------------------------------------------------------------------------
+async function retrieveCodingRequirements(
+  prisma: PrismaClient,
+  projectId: string,
+  query: string,
+  topK: number
+): Promise<RetrievalCandidate[]> {
+  const rows = await prisma.projectCodingRequirements.findMany({
+    where: { projectId, artifactVersion: { artifactType: "engineering_requirements", status: "accepted" } },
+    include: { artifactVersion: true, mermaidDiagram: true },
+    orderBy: { createdAt: "desc" },
+    take: Math.max(topK * 4, 12)
+  });
+
+  return rows
+    .map((row) => {
+      const payload = codingRequirementsPayloadSchema.parse(row.artifactVersion.payloadJson);
+      const text = [
+        payload.summary,
+        payload.globalRequirements.join(" "),
+        payload.integrationPoints.join(" "),
+        payload.modules.map((module) => `${module.name} ${module.purpose} ${module.requirements.join(" ")} ${module.dependencies.join(" ")}`).join(" "),
+        payload.unknowns.join(" "),
+        payload.mermaid
+      ].join(" ");
+      const lex = lexicalScore(query, text);
+      const recencyBoost = row.createdAt.getTime() / Math.max(Date.now(), 1) > 0.95 ? 0.1 : 0;
+      const finalScore = lex + 0.55 + recencyBoost;
+      const content = [
+        `Coding requirements: ${payload.summary}`,
+        `Modules: ${payload.modules.map((module) => module.name).join(", ")}`,
+        payload.unknowns.length ? `Unknowns: ${payload.unknowns.join("; ")}` : null,
+        row.mermaidDiagram ? `Flowchart diagram: ${row.mermaidDiagram.title}` : null,
+        `Mermaid excerpt: ${truncateForRetrieval(payload.mermaid, 700)}`
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return {
+        id: row.id,
+        sourceType: "coding_requirements" as const,
+        domain: "coding_requirements" as const,
+        content,
+        contextualContent: content,
+        label: "Current Coding Requirements",
+        containerId: projectId,
+        artifactVersionId: row.artifactVersionId,
+        codingRequirementsId: row.id,
+        diagramId: row.mermaidDiagramId ?? undefined,
+        sourcePrecedence: "engineering_artifact" as const,
+        evidenceRole: "engineering_artifact" as const,
+        openTarget: {
+          targetType: "coding_requirements",
+          targetRef: { projectId, codingRequirementsId: row.id, artifactVersionId: row.artifactVersionId }
+        },
+        citationRef: { type: "coding_requirements", id: row.id, label: "Current Coding Requirements" },
+        lexicalScore: lex,
+        citationAvailabilityScore: 1,
+        retrievalStage: "structured" as const,
+        whySelected: `persisted engineering requirements; lexical=${lex.toFixed(3)}`,
+        finalScore,
+        isClientSafe: false,
+        isInternalOnly: true,
+        evidenceCompleteness: payload.evidenceSummary.lowEvidence ? "partial" as const : "complete" as const
+      } satisfies RetrievalCandidate;
+    })
+    .filter((candidate) => candidate.finalScore >= 0.55)
+    .sort((left, right) => right.finalScore - left.finalScore)
+    .slice(0, topK);
+}
+
+// ---------------------------------------------------------------------------
 // Communication message retrieval (embedding-based when chunks exist)
 // ---------------------------------------------------------------------------
 async function retrieveMessages(
@@ -2004,6 +2077,14 @@ export async function hybridRetrieveDetailed(
     planAllows(input.plan, ["project_diagrams"])
   ) {
     addTask(["project_diagrams"], retrieveProjectDiagrams(prisma, input.projectId, input.query, input.topK));
+  }
+
+  if (
+    input.domains.includeCodingRequirements &&
+    !input.isClientContext &&
+    planAllows(input.plan, ["coding_requirements"])
+  ) {
+    addTask(["coding_requirements"], retrieveCodingRequirements(prisma, input.projectId, input.query, input.topK));
   }
 
   if (

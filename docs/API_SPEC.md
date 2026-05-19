@@ -2186,3 +2186,99 @@ Supported `diagramType` values: `flowchart`, `coding_flow`, `requirement_flow`, 
 Live Doc `GET /v1/projects/:projectId/live-doc/current` includes `section.diagrams[]` for active embedded diagrams sorted by `sortOrder`. Deleted or unembedded diagrams are omitted. Socrates can cite diagrams with citation type `project_diagram` and open target `{ "targetType": "project_diagram", "targetRef": { "projectId": "project-uuid", "diagramId": "diagram-uuid" } }`.
 
 Auth: internal routes use internal auth. Normal mode keeps manager-only persisted diagram mutation/embed behavior. MVP mode with `MVP_EQUAL_PROJECT_ACCESS=true` allows active internal project members. Client JWT users and tokenized client-share routes cannot access internal diagrams.
+
+## MVP Part 7 Coding Requirements API
+
+Part 7 adds persisted, evidence-backed engineering requirements for developer-facing questions such as “What needs to be coded?” and “Generate the main coding flowchart.” Coding requirements are derived internal artifacts, not accepted Product Brain truth.
+
+Routes:
+
+- `POST /v1/projects/:projectId/coding-requirements/generate`
+- `GET /v1/projects/:projectId/coding-requirements/current`
+- `GET /v1/projects/:projectId/coding-requirements/history`
+- `GET /v1/projects/:projectId/coding-requirements/flowchart`
+
+Generate body:
+
+```json
+{
+  "prompt": "Focus on backend implementation order.",
+  "focus": "backend",
+  "includeMermaid": true,
+  "saveFlowchart": true,
+  "sourceRefs": [
+    { "type": "project_context", "id": "context-uuid" },
+    { "type": "project_diagram", "id": "diagram-uuid" }
+  ]
+}
+```
+
+Supported `focus` values: `full_project`, `frontend`, `backend`, `api`, `ai`, `data_model`, `integrations`, `testing`, and `deployment`. Supported `sourceRefs` are `document`, `document_section`, `brain_node`, `project_context`, `project_responsibility`, `project_diagram`, and selected `artifact_version` refs. References are same-project validated; unsupported artifact versions return `invalid_coding_requirements_source_ref`.
+
+Response shape:
+
+```json
+{
+  "id": "coding-requirements-uuid",
+  "artifactVersionId": "artifact-version-uuid",
+  "mermaidDiagramId": "diagram-uuid-or-null",
+  "payload": {
+    "summary": "...",
+    "modules": [
+      {
+        "name": "Authentication",
+        "purpose": "...",
+        "requirements": ["..."],
+        "apis": ["..."],
+        "dataModels": ["..."],
+        "dependencies": [],
+        "risks": [],
+        "suggestedBuildOrder": 1,
+        "assumptions": [],
+        "unknowns": [],
+        "citations": [],
+        "openTargets": []
+      }
+    ],
+    "globalRequirements": [],
+    "integrationPoints": [],
+    "assumptions": [],
+    "unknowns": [],
+    "suggestedBuildOrder": [],
+    "mermaid": "flowchart TD\n  auth[Authentication] --> dashboard[Dashboard]",
+    "citations": [],
+    "openTargets": [],
+    "generatedAt": "2026-05-19T00:00:00.000Z",
+    "evidenceSummary": {
+      "sourceCounts": { "product_brain": 1 },
+      "lowEvidence": false,
+      "limitations": []
+    }
+  },
+  "next": {
+    "flowchartPath": "/v1/projects/project-uuid/coding-requirements/flowchart",
+    "liveDocRecommendedSections": ["coding_requirements", "main_coding_flowchart", "module_breakdown", "implementation_unknowns"]
+  }
+}
+```
+
+The payload is persisted as an accepted `ArtifactVersion` with `artifactType=engineering_requirements`, and `ProjectCodingRequirements` points to the current artifact. Previous accepted engineering-requirements artifacts are superseded but remain in history. If `saveFlowchart=true`, the backend creates a `ProjectDiagram` with `diagramType=coding_flow`, `source=socrates_generated`, and `linkedArtifactVersionId` set to the engineering artifact.
+
+Mermaid must be a safe `flowchart TD` or `flowchart LR`. Unsafe Mermaid/HTML/script content is rejected. Generated citations/openTargets are kept only if they refer to the evidence pack and resolve to project-scoped backend objects. Low-evidence projects return explicit unknowns/limitations instead of invented coding plans or tech stacks.
+
+Socrates citation type: `coding_requirements`.
+
+Open target:
+
+```json
+{
+  "targetType": "coding_requirements",
+  "targetRef": {
+    "projectId": "project-uuid",
+    "codingRequirementsId": "coding-requirements-uuid",
+    "artifactVersionId": "artifact-version-uuid"
+  }
+}
+```
+
+Auth: reads use active internal project membership. Generation is manager-only in normal mode and MVP equal-access for active internal project members when enabled. Client JWTs and tokenized client-share routes cannot access coding requirements.

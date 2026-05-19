@@ -609,6 +609,8 @@ sections.push(`## 16. Citation/Open-Target Schemas
 Source: \`src/modules/socrates/schemas.ts\`.
 
 Current citation types and open target unions are defined by \`citationSchema\` and \`openTargetRefSchema\`. Backend validation drops hallucinated citations and open targets that do not resolve to project-scoped evidence. Client contexts block internal communication, change, and decision targets.
+
+Part 7 adds internal \`coding_requirements\` citations/open-targets for accepted engineering-requirements artifacts. Open targets resolve to \`ProjectCodingRequirements\` plus its accepted \`engineering_requirements\` \`ArtifactVersion\`; client contexts block them.
 `);
 
 sections.push(`## 17. RAG/Retrieval/Evidence Schemas

@@ -1013,6 +1013,12 @@ Feature 2 integration confirmed:
 - `hybridRetrieve()` with `includeCommunications: true` returns the ingested message with `sourceType: "communication_message"`
 - Communication message chunks are created during retrieval indexing
 - `isDeletedByProvider: false` filter is applied at the `findMany` level and in raw SQL
+
+## Part 7 Coding Requirements Integration
+
+Socrates now treats persisted engineering requirements as internal `coding_requirements` evidence. The `coding_requirements` intent routes developer-facing questions to the latest accepted `engineering_requirements` artifact plus supporting Product Brain, document, manual context, responsibility, communication, and diagram evidence.
+
+Citation/open-target validation supports `coding_requirements` and resolves only same-project `ProjectCodingRequirements` rows linked to accepted engineering requirement artifacts. Client-safe contexts block this source.
 # Part 5 AI Ops Update
 
 Socrates now records production AI telemetry for each answer, including model tier/name/provider, token and cost estimates, embedding/retrieval/rerank/generation/validation latency, degraded-mode status and reason, schema repair attempts, low/no-evidence flags, no-citation flag, citation/open-target validation drops, and final evidence counts. The runtime enforces configured answer, context, retrieval, rerank, evidence, citation, open-target, same-source citation, repair, timeout, request, concurrency, classification, and optional daily cost limits. Socrates-specific reranker config is `SOCRATES_RERANK_*`; legacy `RERANK_*` remains fallback compatibility only.

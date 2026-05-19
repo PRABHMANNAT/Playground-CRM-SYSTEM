@@ -34,6 +34,7 @@ export function domainsFromPlan(plan: RetrievalPlan): RetrievalDomains {
     includeDashboard: hasDomain(plan, ["dashboard_snapshots"]),
     includeProjectContext: hasDomain(plan, ["project_context"]),
     includeProjectDiagrams: hasDomain(plan, ["project_diagrams"]),
+    includeCodingRequirements: hasDomain(plan, ["coding_requirements"]),
     includeCommunications:
       plan.roleSafety.allowInternalMessages &&
       plan.requiresCommunicationEvidence &&
@@ -53,6 +54,7 @@ const CLIENT_FORBIDDEN_DOMAINS: RetrievalDomain[] = [
   "connector_metadata",
   "project_context",
   "project_diagrams",
+  "coding_requirements",
 ];
 
 function unique<T>(values: T[]): T[] {
@@ -70,7 +72,7 @@ function pageContextBoosts(pageContext: SocratesPageContext): Record<string, num
   switch (pageContext) {
     case "dashboard_general":
     case "dashboard_project":
-      return { dashboard_snapshots: 2.2, project_responsibilities: 1.8, project_context: 1.5, project_diagrams: 1.2, product_brain: 1.2, accepted_changes: 1.2 };
+      return { dashboard_snapshots: 2.2, project_responsibilities: 1.8, project_context: 1.5, project_diagrams: 1.2, coding_requirements: 1.4, product_brain: 1.2, accepted_changes: 1.2 };
     case "brain_graph":
       return { brain_nodes: 2.2, brain_edges: 1.8, product_brain: 1.4, document_sections: 1.2 };
     case "brain_overview":
@@ -78,7 +80,9 @@ function pageContextBoosts(pageContext: SocratesPageContext): Record<string, num
     case "doc_viewer":
       return { document_sections: 2.2, document_chunks: 2.0, accepted_changes: 1.3 };
     case "live_doc":
-      return { live_doc_sections: 2.2, project_diagrams: 1.8, product_brain: 1.5, accepted_changes: 1.3 };
+      return { live_doc_sections: 2.2, project_diagrams: 1.8, coding_requirements: 1.6, product_brain: 1.5, accepted_changes: 1.3 };
+    case "coding_requirements":
+      return { coding_requirements: 2.4, project_diagrams: 1.8, product_brain: 1.6, brain_nodes: 1.4, document_sections: 1.2, project_context: 1.2 };
     case "client_view":
       return { client_safe_brain: 1.8, client_safe_documents: 1.8, dashboard_snapshots: 1.1 };
   }
@@ -218,6 +222,17 @@ export function buildRetrievalPlan(input: BuildRetrievalPlanInput): RetrievalPla
       plan.requiresOriginalEvidence = true;
       plan.requiresBrainGraph = true;
       plan.explanation = "Diagram lookup starts from persisted Mermaid diagrams and uses Live Doc/Product Brain/source context as supporting evidence.";
+      break;
+    case "coding_requirements":
+      plan.primaryDomains = ["coding_requirements"];
+      plan.supportingDomains = ["product_brain", "brain_nodes", "document_sections", "project_context", "project_responsibilities", "project_diagrams"];
+      plan.sourcePrecedence = ["engineering_artifact", "accepted_truth", "brain_graph", "source_evidence", "manual_context", "team_context", "visual_artifact"];
+      plan.mustInclude = ["coding_requirements"];
+      plan.shouldInclude = ["product_brain", "brain_nodes", "document_sections", "project_context"];
+      plan.requiresAcceptedTruth = true;
+      plan.requiresOriginalEvidence = true;
+      plan.requiresBrainGraph = true;
+      plan.explanation = "Coding-requirements retrieval starts from the persisted engineering artifact and uses Product Brain/source evidence as support.";
       break;
     case "doc_local":
       plan.primaryDomains = ["document_sections", "document_chunks"];

@@ -26,15 +26,33 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 
 These remain later MVP steps. The Part 1 branch only adds the runtime profile and policy foundation.
 
-## Included Through Part 6 On `mvp-v0`
+## Included Through Part 7 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.
 - Part 3: generated PRD/SRS documents persisted through immutable `Document`/`DocumentVersion` flow and normal parse/chunk/embed/Product Brain rebuild paths.
 - Part 4: internal manual context entries (`ProjectContextEntry`) with dedicated chunks, metadata-only attachments, soft delete, audit/change tracking, Socrates `project_context` evidence, dashboard `manualContext` summary, and generated-document `context:<uuid>` refs.
 - Part 5: multipart context uploads for charts, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image bytes are stored safely but only caption/description/manual summary is indexed; audio transcription, OCR-heavy behavior, direct WhatsApp integration, and fake vision summaries remain out of scope.
 - Part 6: persisted Mermaid diagrams as internal `ProjectDiagram` artifacts with Live Doc section embedding, Socrates `project_diagram` citations/open targets, safe Mermaid validation, and dashboard diagram summaries.
+- Part 7: persisted engineering requirements extraction as `ArtifactType.engineering_requirements` plus `ProjectCodingRequirements`, with evidence-backed structured output, a validated Mermaid main coding flowchart, Live Doc derived sections, Socrates `coding_requirements` citations/open targets, dashboard engineering summary, audit events, and history/current/flowchart routes.
 
-Manual/image context and persisted diagrams remain source evidence/artifacts only. They do not automatically mutate accepted Product Brain or Live Doc truth.
+Manual/image context, persisted diagrams, and coding requirements remain source evidence/artifacts only. They do not automatically mutate accepted Product Brain or Live Doc truth.
+
+## MVP Part 7 Coding Requirements Contract
+
+Internal project routes:
+
+- `POST /v1/projects/:projectId/coding-requirements/generate`
+- `GET /v1/projects/:projectId/coding-requirements/current`
+- `GET /v1/projects/:projectId/coding-requirements/history`
+- `GET /v1/projects/:projectId/coding-requirements/flowchart`
+
+Generation request fields: optional `prompt`, `focus` (`full_project`, `frontend`, `backend`, `api`, `ai`, `data_model`, `integrations`, `testing`, `deployment`), `includeMermaid`, `saveFlowchart`, and up to 20 same-project `sourceRefs`.
+
+Output includes summary, modules, global requirements, integration points, assumptions, unknowns, suggested build order, safe Mermaid `flowchart TD|LR`, citations/openTargets, generated timestamp, and evidence summary. The backend validates Mermaid and drops hallucinated citations/openTargets not present in the evidence pack.
+
+When `saveFlowchart=true`, the main coding flowchart is persisted as `ProjectDiagram.diagramType=coding_flow`. Live Doc current payload may include read-only derived sections `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`.
+
+Normal mode keeps manager-only generation. MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes cannot access coding requirements.
 
 ## MVP Part 6 Diagram Contract
 
