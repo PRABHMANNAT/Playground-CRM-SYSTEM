@@ -149,7 +149,7 @@ function createDeps() {
   const telemetry = { increment: vi.fn() } as any;
   const storage = {
     putObject: vi.fn().mockImplementation(async ({ key, body }: any) => ({ key, size: body.length })),
-    getObject: vi.fn(),
+    getObject: vi.fn().mockResolvedValue(Buffer.from("stored-image")),
     getSignedUrl: vi.fn().mockResolvedValue("signed://context-attachment")
   } as any;
   const env = {
@@ -160,6 +160,7 @@ function createDeps() {
     MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: 25 * 1024 * 1024,
     MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/jpeg", "image/webp"],
     MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown"],
+    STORAGE_DRIVER: "s3",
     SIGNED_URL_TTL_SECONDS: 3600
   } as any;
   return { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env };
@@ -436,6 +437,77 @@ describe("ProjectContextService", () => {
     expect(storage.putObject).not.toHaveBeenCalled();
   });
 
+  it("rejects MIME and extension spoofing, unsupported files, binary octet streams, and oversized uploads", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    const base = {
+      type: "screenshot" as const,
+      title: "Spoofed upload",
+      caption: "Caption for validation."
+    };
+
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        ...base,
+        file: { filename: "screen.png", mimeType: "text/plain", size: 4, buffer: Buffer.from("text") }
+      })
+    ).rejects.toMatchObject({ code: "unsupported_context_file_type" });
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        ...base,
+        file: { filename: "vector.svg", mimeType: "image/svg+xml", size: 4, buffer: Buffer.from("<svg") }
+      })
+    ).rejects.toMatchObject({ code: "unsupported_context_file_type" });
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        ...base,
+        file: { filename: "tool.exe", mimeType: "application/octet-stream", size: 4, buffer: Buffer.from("MZ..") }
+      })
+    ).rejects.toMatchObject({ code: "unsupported_context_file_type" });
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        ...base,
+        type: "chat_export",
+        file: { filename: "chat.txt", mimeType: "application/octet-stream", size: 4, buffer: Buffer.from([0, 1, 2, 3]) }
+      })
+    ).rejects.toMatchObject({ code: "unsupported_context_file_type" });
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        ...base,
+        file: {
+          filename: "large.png",
+          mimeType: "image/png",
+          size: env.MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES + 1,
+          buffer: Buffer.from("png")
+        }
+      })
+    ).rejects.toMatchObject({ code: "context_file_too_large" });
+
+    expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
+  it("accepts bounded text octet-stream context only for text-like extensions", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    const created = await service.createContextFromUpload("project-1", "manager-1", {
+      type: "chat_export",
+      title: "WhatsApp text export",
+      caption: "Manually exported WhatsApp text.",
+      file: {
+        filename: "whatsapp-export.txt",
+        mimeType: "application/octet-stream",
+        size: 28,
+        buffer: Buffer.from("Sara: KYC is the first step")
+      }
+    });
+
+    expect(created.type).toBe("chat_export");
+    expect(created.body).toContain("Sara: KYC is the first step");
+    expect(storage.putObject).toHaveBeenCalledWith(expect.objectContaining({ contentType: "application/octet-stream" }));
+  });
+
   it("returns signed URLs only after scoped attachment validation", async () => {
     const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
     const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
@@ -460,6 +532,40 @@ describe("ProjectContextService", () => {
       url: "signed://context-attachment",
       expiresInSeconds: 3600
     });
+  });
+
+  it("returns authenticated local content URLs instead of raw filesystem paths", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(
+      prisma,
+      { ...env, STORAGE_DRIVER: "local" },
+      storage,
+      projectService,
+      auditService,
+      jobs,
+      embeddings,
+      telemetry
+    );
+
+    const result = await service.getContextAttachmentSignedUrl("project-1", contextId, "attachment-1", "manager-1");
+
+    expect(storage.getSignedUrl).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      url: `/v1/projects/project-1/context/${contextId}/attachments/attachment-1/content`,
+      expiresInSeconds: 0
+    });
+  });
+
+  it("loads attachment content only after scoped attachment validation", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    const result = await service.getContextAttachmentFile("project-1", contextId, "attachment-1", "manager-1");
+
+    expect(projectService.ensureProjectMemberCanUseSocrates).toHaveBeenCalledWith("project-1", "manager-1");
+    expect(storage.getObject).toHaveBeenCalledWith("projects/project-1/context/ctx/attachment/hash.png");
+    expect(result.body.toString("utf8")).toBe("stored-image");
+    expect(JSON.stringify(result)).not.toContain("storageKey");
   });
 
   it("indexes active context entries into embedded chunks", async () => {

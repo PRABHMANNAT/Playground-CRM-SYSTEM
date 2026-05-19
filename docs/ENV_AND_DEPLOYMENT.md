@@ -489,7 +489,7 @@ If a dev-header auth mode exists for local iteration, production boot must fail 
 ## 8.2 No local file storage in production
 Production must fail fast if `STORAGE_DRIVER=local`.
 This is enforced by `src/config/env.ts`; production must use `STORAGE_DRIVER=s3` with the required bucket, region, and access key settings.
-The local storage driver is still path-contained for development/test: resolved object keys must stay under `STORAGE_LOCAL_ROOT`, and traversal keys are rejected before read/write.
+The local storage driver is still path-contained for development/test: resolved object keys must stay under `STORAGE_LOCAL_ROOT`, and traversal keys are rejected before read/write. Internal context attachment viewers must not expose raw local filesystem paths; local/dev context attachment access returns an authenticated backend content route instead of a filesystem path.
 
 ## 8.3 No wildcard CORS in production
 CORS must be explicit.
@@ -787,6 +787,7 @@ Part 5 image/screenshot context flags:
 - `MVP_ENABLE_IMAGE_VISION_SUMMARY=false` keeps AI vision disabled by default; production does not require a vision provider while this is false.
 - `MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES=10485760` caps image uploads.
 - `MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES=26214400` caps non-image context attachments.
+- Image/context uploads must pass both MIME and extension validation. `application/octet-stream` is accepted only for text-like TXT/Markdown after bounded sniffing; binary octet-stream content is rejected.
 - `MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES=image/png,image/jpeg,image/webp`.
 - `MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown`.
 

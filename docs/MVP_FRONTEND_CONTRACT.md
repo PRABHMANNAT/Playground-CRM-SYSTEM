@@ -60,6 +60,7 @@ Routes:
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
 - `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/content`
 
 Create body:
 
@@ -92,7 +93,7 @@ Fields:
 - `description`: optional.
 - `sourceDate`, `tags`, `participants`, `linkedMemberId`, `importance`: same meaning as JSON context.
 
-Supported image MIME types default to `image/png`, `image/jpeg`, and `image/webp`. Supported file-context MIME types default to PDF, DOCX, TXT, and Markdown. Audio files (`audio/*`, `.mp3`, `.wav`, `.m4a`, etc.) return `audio_file_context_not_supported_in_mvp`; unsupported files return `unsupported_context_file_type`.
+Supported image MIME types default to `image/png`, `image/jpeg`, and `image/webp`, and the filename extension must also be `.png`, `.jpg`, `.jpeg`, or `.webp`. Supported file-context uploads default to PDF (`.pdf`), DOCX (`.docx`), TXT (`.txt`), and Markdown (`.md`/`.markdown`) with matching MIME and extension. Binary `application/octet-stream` is accepted only for text-like TXT/Markdown after a bounded text sniff. Audio files (`audio/*`, `.mp3`, `.wav`, `.m4a`, etc.) return `audio_file_context_not_supported_in_mvp`; unsupported files return `unsupported_context_file_type`.
 
 Image body/indexing behavior:
 
@@ -104,7 +105,7 @@ Description: Optional user-provided summary.
 Evidence limitation: This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.
 ```
 
-The original file is stored internally and the DTO exposes safe attachment metadata only: attachment id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, created time, and open-target metadata. Normal context DTOs never expose raw `storageKey`. Use the signed-url route only after internal auth/project access validation when the viewer needs the original file.
+The original file is stored internally and the DTO exposes safe attachment metadata only: attachment id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, created time, and open-target metadata. Normal context DTOs never expose raw `storageKey` or raw local filesystem paths. Use the signed-url route only after internal auth/project access validation when the viewer needs the original file; S3 returns a short-lived signed URL, while local/dev storage returns the authenticated `content` route path.
 
 WhatsApp screenshot uploads are manual image context (`screenshot_caption` with metadata subtype), not direct WhatsApp ingestion. WhatsApp text exports should be uploaded as `chat_export` TXT/Markdown context. The backend does not create WhatsApp provider threads/messages from screenshots.
 

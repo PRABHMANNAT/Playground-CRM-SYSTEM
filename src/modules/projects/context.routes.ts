@@ -13,6 +13,7 @@ import {
 } from "./context.schemas.js";
 
 const unsafeMarkupPattern = /<\s*script\b/i;
+const maxMultipartFieldLength = 10_000;
 const multipartFieldSchema = z.object({
   type: projectContextUploadTypeSchema,
   title: z.string().trim().min(2).max(200).refine((value) => !unsafeMarkupPattern.test(value), {
@@ -100,6 +101,25 @@ export const registerProjectContextRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
+  app.get(
+    "/projects/:projectId/context/:contextId/attachments/:attachmentId/content",
+    authGuard(async (request, reply) => {
+      const params = projectContextAttachmentParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectContextService.getContextAttachmentFile(
+        params.projectId,
+        params.contextId,
+        params.attachmentId,
+        request.authUser!.userId
+      );
+      reply.header("Content-Type", result.mimeType ?? "application/octet-stream");
+      reply.header(
+        "Content-Disposition",
+        `inline; filename="${encodeHeaderFilename(result.originalFilename ?? "context-attachment")}"`
+      );
+      return result.body;
+    })
+  );
+
   app.patch(
     "/projects/:projectId/context/:contextId",
     authGuard(async (request) => {
@@ -148,11 +168,45 @@ function isMultipartRequest(request: FastifyRequest) {
 }
 
 async function readMultipartContextUpload(request: FastifyRequest) {
-  const file = await request.file();
+  const fields: Record<string, string> = {};
+  let file:
+    | {
+        filename: string;
+        mimeType: string;
+        size: number;
+        buffer: Buffer;
+      }
+    | null = null;
+
+  for await (const part of request.parts()) {
+    if (part.type === "file") {
+      if (part.fieldname !== "file") {
+        throw new AppError(400, "Unexpected multipart file field", "unexpected_context_upload_file_field");
+      }
+      if (file) {
+        throw new AppError(400, "Multipart context upload accepts exactly one file", "duplicate_context_upload_file");
+      }
+      const buffer = await part.toBuffer();
+      file = {
+        filename: part.filename,
+        mimeType: part.mimetype,
+        size: buffer.length,
+        buffer
+      };
+      continue;
+    }
+
+    const value = typeof part.value === "string" ? part.value : String(part.value ?? "");
+    if (value.length > maxMultipartFieldLength) {
+      throw new AppError(413, "Multipart context field exceeds size limit", "context_upload_field_too_large");
+    }
+    fields[part.fieldname] = value;
+  }
+
   if (!file) {
     throw new AppError(400, "Multipart context upload requires a file field", "context_upload_file_required");
   }
-  const fields = file.fields as Record<string, unknown>;
+
   const parsedFields = multipartFieldSchema.parse({
     type: getMultipartField(fields, "type") ?? "other",
     title: getMultipartField(fields, "title"),
@@ -164,25 +218,19 @@ async function readMultipartContextUpload(request: FastifyRequest) {
     linkedMemberId: emptyToUndefined(getMultipartField(fields, "linkedMemberId")),
     importance: getMultipartField(fields, "importance") ?? "normal"
   });
-  const buffer = await file.toBuffer();
   return {
     ...parsedFields,
     caption: parsedFields.caption ?? null,
     description: parsedFields.description ?? null,
     sourceDate: parsedFields.sourceDate ?? null,
     linkedMemberId: parsedFields.linkedMemberId ?? null,
-    file: {
-      filename: file.filename,
-      mimeType: file.mimetype,
-      size: buffer.length,
-      buffer
-    }
+    file
   };
 }
 
 function getMultipartField(fields: Record<string, unknown>, key: string) {
-  const field = fields[key] as { value?: unknown } | undefined;
-  return typeof field?.value === "string" ? field.value : undefined;
+  const field = fields[key];
+  return typeof field === "string" ? field : undefined;
 }
 
 function emptyToUndefined(value: string | undefined) {
@@ -201,4 +249,8 @@ function parseStringList(value: string | undefined) {
     }
   }
   return trimmed.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function encodeHeaderFilename(value: string) {
+  return value.replace(/["\r\n\\]/g, "_").slice(0, 180);
 }

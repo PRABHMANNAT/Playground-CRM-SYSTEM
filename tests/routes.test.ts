@@ -272,6 +272,13 @@ function createContext() {
       expiresInSeconds: 3600,
       mimeType: "image/png",
       originalFilename: "whatsapp.png"
+    })),
+    getContextAttachmentFile: vi.fn(async () => ({
+      attachmentId: "33333333-3333-4333-8333-333333333333",
+      contextId: "22222222-2222-4222-8222-222222222222",
+      body: Buffer.from("synthetic-image"),
+      mimeType: "image/png",
+      originalFilename: "whatsapp.png"
     }))
   };
 
@@ -1344,6 +1351,11 @@ describe("route contracts", () => {
     const boundary = "----orchestra-context-boundary";
     const payload = [
       `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="whatsapp.png"',
+      "Content-Type: image/png",
+      "",
+      "synthetic",
+      `--${boundary}`,
       'Content-Disposition: form-data; name="type"',
       "",
       "chat_screenshot",
@@ -1359,11 +1371,6 @@ describe("route contracts", () => {
       'Content-Disposition: form-data; name="tags"',
       "",
       '["WhatsApp"]',
-      `--${boundary}`,
-      'Content-Disposition: form-data; name="file"; filename="whatsapp.png"',
-      "Content-Type: image/png",
-      "",
-      "synthetic",
       `--${boundary}--`,
       ""
     ].join("\r\n");
@@ -1407,6 +1414,67 @@ describe("route contracts", () => {
       attachmentId,
       "user-1"
     );
+
+    const contentResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/context/${contextId}/attachments/${attachmentId}/content`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(contentResponse.statusCode).toBe(200);
+    expect(contentResponse.headers["content-type"]).toContain("image/png");
+    expect(contentResponse.body).toBe("synthetic-image");
+    expect(context.services.projectContextService.getContextAttachmentFile).toHaveBeenCalledWith(
+      projectId,
+      contextId,
+      attachmentId,
+      "user-1"
+    );
+  });
+
+  it("rejects duplicate multipart context file parts before service dispatch", async () => {
+    vi.mocked(context.services.projectContextService.createContextFromUpload).mockClear();
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const boundary = "----orchestra-context-duplicate-boundary";
+    const payload = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="type"',
+      "",
+      "screenshot",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="title"',
+      "",
+      "Duplicate screenshot",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="caption"',
+      "",
+      "Duplicate file upload should be rejected.",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="one.png"',
+      "Content-Type: image/png",
+      "",
+      "one",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="two.png"',
+      "Content-Type: image/png",
+      "",
+      "two",
+      `--${boundary}--`,
+      ""
+    ].join("\r\n");
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/context`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`,
+        "content-type": `multipart/form-data; boundary=${boundary}`
+      },
+      payload
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe("duplicate_context_upload_file");
+    expect(context.services.projectContextService.createContextFromUpload).not.toHaveBeenCalled();
   });
 
   it("rejects unsafe or reserved manual context payloads before service dispatch", async () => {

@@ -3734,7 +3734,7 @@ description=Optional user summary
 tags=["onboarding","kyc"]
 ```
 
-Image/chart/screenshot uploads require `caption`; binary image bytes are stored but not parsed as text. Audio files return `audio_file_context_not_supported_in_mvp`. Unsupported files return `unsupported_context_file_type`. WhatsApp screenshots use this manual image path; WhatsApp text exports use `chat_export`. Direct WhatsApp provider ingestion is not part of Part 5.
+Image/chart/screenshot uploads require `caption`; binary image bytes are stored but not parsed as text. Image uploads must pass both MIME and extension allowlists (`png`, `jpg/jpeg`, `webp`). PDF/DOCX/TXT/Markdown context uploads must have matching safe extensions; binary `application/octet-stream` is accepted only for text-like TXT/Markdown after a bounded text sniff. Audio files return `audio_file_context_not_supported_in_mvp`. Unsupported files return `unsupported_context_file_type`. WhatsApp screenshots use this manual image path; WhatsApp text exports use `chat_export`. Direct WhatsApp provider ingestion is not part of Part 5.
 
 `GET /v1/projects/:projectId/context/:contextId`
 
@@ -3756,10 +3756,14 @@ Image/chart/screenshot uploads require `caption`; binary image bytes are stored 
 
 → `{ attachmentId, contextId, url, expiresInSeconds, mimeType, originalFilename }`
 
+`GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/content`
+
+→ authenticated internal file bytes for local/dev storage and internal viewers.
+
 `ProjectContextItem`: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`.
 
 Allowed user-created types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, `other`. `generated_prd` and `generated_srs` are reserved.
 
-Attachment items expose safe metadata only: id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, metadata, and open target. Raw storage keys are not returned. Image context bodies include the evidence limitation: “This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.”
+Attachment items expose safe metadata only: id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, metadata, and open target. Raw storage keys and raw local filesystem paths are not returned. S3 uses short-lived signed URLs; local/dev storage returns the authenticated content route path. Image context bodies include the evidence limitation: “This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.”
 
 Dashboard: project dashboard responses include `manualContext` summary plus image/chart/screenshot counts, never bodies/captions/storage URLs. Socrates: manual-context questions can return `project_context` citations/open targets with optional `attachmentId` and should state caption-only limitations. Deleted context is hidden from list/RAG/dashboard by default. Frontend must render bodies as text/sanitized markdown, not trusted HTML.

@@ -56,6 +56,8 @@ const chunkingTypes = new Set<ProjectContextType>(["chat_export", "manual_transc
 const imageContextLimitation =
   "This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.";
 const audioExtensionPattern = /\.(mp3|wav|m4a|aac|flac|ogg|webm)$/i;
+const allowedImageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const allowedDocumentExtensions = new Set([".pdf", ".docx", ".txt", ".md", ".markdown"]);
 
 export class ProjectContextService {
   constructor(
@@ -118,36 +120,28 @@ export class ProjectContextService {
     attachmentId: string,
     actorUserId: string
   ) {
-    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
-    const attachment = await this.prisma.projectContextAttachment.findFirst({
-      where: {
-        id: attachmentId,
-        projectId,
-        contextEntryId: contextId,
-        contextEntry: { status: "active" }
-      },
-      select: {
-        id: true,
-        contextEntryId: true,
-        storageKey: true,
-        storageStatus: true,
-        mimeType: true,
-        originalFilename: true,
-        filename: true
-      }
-    });
-    if (!attachment) {
-      throw new AppError(404, "Context attachment not found", "project_context_attachment_not_found");
-    }
-    if (attachment.storageStatus !== "stored" || !attachment.storageKey) {
-      throw new AppError(422, "Context attachment is not stored", "context_attachment_not_stored");
-    }
-    const url = await this.storage.getSignedUrl(attachment.storageKey);
+    const attachment = await this.loadStoredAttachment(projectId, contextId, attachmentId, actorUserId);
+    const url =
+      this.env.STORAGE_DRIVER === "local"
+        ? `/v1/projects/${projectId}/context/${contextId}/attachments/${attachmentId}/content`
+        : await this.storage.getSignedUrl(attachment.storageKey);
     return {
       attachmentId: attachment.id,
       contextId: attachment.contextEntryId,
       url,
-      expiresInSeconds: this.env.SIGNED_URL_TTL_SECONDS,
+      expiresInSeconds: this.env.STORAGE_DRIVER === "local" ? 0 : this.env.SIGNED_URL_TTL_SECONDS,
+      mimeType: attachment.mimeType,
+      originalFilename: attachment.originalFilename ?? attachment.filename
+    };
+  }
+
+  async getContextAttachmentFile(projectId: string, contextId: string, attachmentId: string, actorUserId: string) {
+    const attachment = await this.loadStoredAttachment(projectId, contextId, attachmentId, actorUserId);
+    const body = await this.storage.getObject(attachment.storageKey);
+    return {
+      attachmentId: attachment.id,
+      contextId: attachment.contextEntryId,
+      body,
       mimeType: attachment.mimeType,
       originalFilename: attachment.originalFilename ?? attachment.filename
     };
@@ -233,9 +227,9 @@ export class ProjectContextService {
       throw new AppError(422, "audio_file_context_not_supported_in_mvp", "audio_file_context_not_supported_in_mvp");
     }
 
-    const isImage = this.isAllowedImageMime(normalizedMime);
-    const isAllowedFile = this.isAllowedContextFileMime(normalizedMime, originalFilename);
-    if (!isImage && !isAllowedFile) {
+    const fileValidation = this.validateContextUploadFile(normalizedMime, originalFilename, input.file.buffer);
+    const isImage = fileValidation.kind === "image";
+    if (fileValidation.kind === "unsupported") {
       throw new AppError(415, "unsupported_context_file_type", "unsupported_context_file_type");
     }
     if (isImage && !shouldEnableImageContext(this.env)) {
@@ -279,7 +273,8 @@ export class ProjectContextService {
           description: input.description ?? null,
           mimeType: normalizedMime,
           filename: originalFilename,
-          buffer: input.file.buffer
+          buffer: input.file.buffer,
+          parserMimeType: fileValidation.parserMimeType ?? normalizedMime
         });
 
     if (!body.trim()) {
@@ -610,19 +605,60 @@ export class ProjectContextService {
     return buildManualContextSummary(projectId, rows);
   }
 
-  private isAllowedImageMime(mimeType: string) {
-    return this.env.MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES.includes(mimeType);
+  private validateContextUploadFile(mimeType: string, fileName: string, buffer: Buffer) {
+    const ext = fileExtension(fileName);
+    const hasImageExtension = allowedImageExtensions.has(ext) || ext === ".svg";
+    const hasDocumentExtension = allowedDocumentExtensions.has(ext);
+    const isAllowedImageMime = this.env.MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES.includes(mimeType);
+
+    if (isAllowedImageMime && allowedImageExtensions.has(ext)) {
+      return { kind: "image" as const };
+    }
+    if (isAllowedImageMime || hasImageExtension || mimeType.startsWith("image/")) {
+      return { kind: "unsupported" as const };
+    }
+
+    if (!hasDocumentExtension) {
+      return { kind: "unsupported" as const };
+    }
+    if (mimeTypeMatchesDocumentExtension(mimeType, ext, this.env.MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES)) {
+      return { kind: "document" as const };
+    }
+    if (mimeType === "application/octet-stream" && isTextLikeExtension(ext) && isLikelyTextBuffer(buffer)) {
+      return { kind: "document" as const, parserMimeType: "text/plain" };
+    }
+    return { kind: "unsupported" as const };
   }
 
-  private isAllowedContextFileMime(mimeType: string, fileName: string) {
-    if (this.env.MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES.includes(mimeType)) {
-      return true;
+  private async loadStoredAttachment(projectId: string, contextId: string, attachmentId: string, actorUserId: string) {
+    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
+    const attachment = await this.prisma.projectContextAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        projectId,
+        contextEntryId: contextId,
+        contextEntry: { status: "active" }
+      },
+      select: {
+        id: true,
+        contextEntryId: true,
+        storageKey: true,
+        storageStatus: true,
+        mimeType: true,
+        originalFilename: true,
+        filename: true
+      }
+    });
+    if (!attachment) {
+      throw new AppError(404, "Context attachment not found", "project_context_attachment_not_found");
     }
-    const lower = fileName.toLowerCase();
-    return (
-      (mimeType === "application/octet-stream" || mimeType === "text/plain") &&
-      (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".markdown"))
-    );
+    if (attachment.storageStatus !== "stored" || !attachment.storageKey) {
+      throw new AppError(422, "Context attachment is not stored", "context_attachment_not_stored");
+    }
+    return {
+      ...attachment,
+      storageKey: attachment.storageKey
+    };
   }
 
   private buildListWhere(projectId: string, query: ListProjectContextEntriesQuery): Prisma.ProjectContextEntryWhereInput {
@@ -1098,10 +1134,11 @@ async function buildDocumentContextBody(input: {
   caption: string | null;
   description: string | null;
   mimeType: string;
+  parserMimeType: string;
   filename: string;
   buffer: Buffer;
 }) {
-  const parsed = await parseDocumentBuffer(input.mimeType, input.buffer, input.filename);
+  const parsed = await parseDocumentBuffer(input.parserMimeType, input.buffer, input.filename);
   const parsedText = parsed.sections.map((section) => section.text.trim()).filter(Boolean).join("\n\n");
   const pieces = [
     `Title: ${input.title}`,
@@ -1111,4 +1148,40 @@ async function buildDocumentContextBody(input: {
     parsedText ? `Parsed file text:\n${parsedText}` : null
   ].filter(Boolean);
   return pieces.join("\n\n").slice(0, 60000);
+}
+
+function fileExtension(fileName: string) {
+  const safeName = sanitizeFileName(fileName);
+  const match = safeName.match(/\.([a-z0-9]{1,12})$/);
+  return match ? `.${match[1].toLowerCase()}` : "";
+}
+
+function isTextLikeExtension(extension: string) {
+  return extension === ".txt" || extension === ".md" || extension === ".markdown";
+}
+
+function mimeTypeMatchesDocumentExtension(mimeType: string, extension: string, allowedMimeTypes: readonly string[]) {
+  if (!allowedMimeTypes.includes(mimeType)) return false;
+  if (extension === ".pdf") return mimeType === "application/pdf";
+  if (extension === ".docx") return mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (isTextLikeExtension(extension)) {
+    return mimeType === "text/plain" || mimeType === "text/markdown" || mimeType === "application/markdown";
+  }
+  return false;
+}
+
+function isLikelyTextBuffer(buffer: Buffer) {
+  if (buffer.includes(0)) return false;
+  const sample = buffer.subarray(0, Math.min(buffer.length, 8192));
+  if (sample.length === 0) return true;
+  const text = sample.toString("utf8");
+  const replacementCount = (text.match(/\uFFFD/g) ?? []).length;
+  if (replacementCount > Math.max(1, sample.length * 0.01)) return false;
+  let controlCount = 0;
+  for (const byte of sample) {
+    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d) {
+      controlCount += 1;
+    }
+  }
+  return controlCount <= Math.max(1, sample.length * 0.02);
 }

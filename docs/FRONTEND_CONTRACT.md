@@ -1744,12 +1744,13 @@ Manual context routes are internal project routes:
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
 - `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/content`
 
-Use JSON requests for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text captions. Part 5 also allows multipart `POST /context` with a `file` part for chart images, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image/chart/screenshot uploads require `caption`; description is optional. Audio files are rejected with `audio_file_context_not_supported_in_mvp`. Do not implement OCR-heavy behavior, direct WhatsApp provider ingestion, Mermaid persistence, coding extraction, or Socrates action creation on the frontend for this part.
+Use JSON requests for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text captions. Part 5 also allows multipart `POST /context` with a `file` part for chart images, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image/chart/screenshot uploads require `caption`; description is optional. Uploads must pass backend MIME plus extension validation, and binary `application/octet-stream` is accepted only for text-like TXT/Markdown after backend sniffing. Audio files are rejected with `audio_file_context_not_supported_in_mvp`. Do not implement OCR-heavy behavior, direct WhatsApp provider ingestion, Mermaid persistence, coding extraction, or Socrates action creation on the frontend for this part.
 
 Render `body` as text or sanitized markdown only. The backend rejects `<script`, but the frontend must still not trust context body HTML.
 
-Attachment DTOs expose safe metadata only and no raw storage key. Use the signed-url route only for internal member viewers after the context detail response includes an attachment id.
+Attachment DTOs expose safe metadata only and no raw storage key or raw local filesystem path. Use the signed-url route only for internal member viewers after the context detail response includes an attachment id; local/dev storage returns the authenticated content route path, and S3 returns a short-lived signed URL.
 
 Project dashboard responses include `manualContext` summary counts, optional image/chart/screenshot counts, and `quickLinks.contextPath`; they do not include full context bodies, captions, storage keys, or signed URLs. Socrates answers may return `project_context` citations/open targets:
 

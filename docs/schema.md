@@ -2,7 +2,7 @@
 
 Generated: 2026-05-19
 
-Git commit: 8a23897
+Git commit: 78ede56
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -4693,6 +4693,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId | internalAuthGuard |
 | src/modules/projects/context.routes.ts | PATCH | /projects/:projectId/context/:contextId | internalAuthGuard |
 | src/modules/projects/context.routes.ts | DELETE | /projects/:projectId/context/:contextId | internalAuthGuard |
+| src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId/attachments/:attachmentId/content | internalAuthGuard |
 | src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url | internalAuthGuard |
 | src/modules/projects/context.routes.ts | POST | /projects/:projectId/context/:contextId/reindex | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | internalAuthGuard |

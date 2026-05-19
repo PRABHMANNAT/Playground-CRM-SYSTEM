@@ -2098,6 +2098,7 @@ Routes:
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
 - `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/content`
 
 Create body:
 
@@ -2119,13 +2120,13 @@ Types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, 
 
 Multipart `POST /v1/projects/:projectId/context` accepts fields `file`, `type`, `title`, `caption`, `description`, `sourceDate`, `tags`, `participants`, `linkedMemberId`, and `importance`. Upload type aliases map `chart_image -> chart_caption`, `screenshot -> screenshot_caption`, `chat_screenshot -> screenshot_caption` with chat metadata, and `whatsapp_screenshot -> screenshot_caption` with WhatsApp screenshot metadata. Image/chart/screenshot uploads require `caption`; binary image bytes are stored but are not parsed as text. The indexed body uses caption, optional description, attachment metadata, and the limitation sentence: `This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.`
 
-Default supported image MIME types: `image/png`, `image/jpeg`, `image/webp`. Default supported context file MIME types: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `text/plain`, `text/markdown`. Audio MIME types and audio extensions return `audio_file_context_not_supported_in_mvp`; unsupported file types return `unsupported_context_file_type`.
+Default supported image MIME types: `image/png`, `image/jpeg`, `image/webp`, and the filename extension must also be `.png`, `.jpg`, `.jpeg`, or `.webp`. Default supported context file MIME types: `application/pdf` with `.pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` with `.docx`, and `text/plain`/`text/markdown` with `.txt`, `.md`, or `.markdown`. `application/octet-stream` is accepted only for text-like `.txt`/`.md`/`.markdown` files after a bounded text sniff; binary octet-stream files are rejected. Audio MIME types and audio extensions return `audio_file_context_not_supported_in_mvp`; unsupported file types return `unsupported_context_file_type`.
 
 List query supports `type`, `importance`, `linkedMemberId`, `q`, `tag`, `page`, `pageSize`, and `includeDeleted`. Deleted rows are hidden by default. `includeDeleted=true` requires manage-context permission.
 
 Manual context DTO fields: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`. Attachment DTOs expose safe metadata (`id`, `attachmentKind`, `originalFilename`, `safeFilename`, `mimeType`, `fileSize`, `checksumSha256`, `caption`, `description`, `storageStatus`, metadata, and open target) and do not expose raw `storageKey`. DTOs do not expose password hashes, provider credentials, audit internals, raw signed URLs, or raw embedding vectors.
 
-The signed-url route validates internal auth, project membership, active context, and attachment ownership before returning `{ attachmentId, contextId, url, expiresInSeconds, mimeType, originalFilename }`.
+The signed-url route validates internal auth, project membership, active context, and attachment ownership before returning `{ attachmentId, contextId, url, expiresInSeconds, mimeType, originalFilename }`. S3 storage returns a short-lived signed URL. Local/dev storage returns the authenticated internal `content` route path instead of a raw filesystem path. The content route performs the same project/context/attachment validation and returns the stored file bytes with safe response headers.
 
 Reindex returns `{ ok: true, contextId, status: "queued" }` and enqueues `index_project_context_entry`. Create/update/delete/reindex emit `project_context_created`, `project_context_updated`, `project_context_deleted`, and `project_context_reindexed` audit events with body hash/body length, not full body. Stored multipart attachments also emit `project_context_attachment_uploaded` with attachment id/kind, MIME type, file size, checksum, caption/description lengths, actor, and project; audit never stores image bytes, raw signed URLs, storage credentials, or raw storage keys.
 
