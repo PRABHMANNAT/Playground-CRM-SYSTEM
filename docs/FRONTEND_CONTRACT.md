@@ -1743,12 +1743,15 @@ Manual context routes are internal project routes:
 - `PATCH /v1/projects/:projectId/context/:contextId`
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
 
-Use these for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text-only chart/screenshot captions. Do not use these routes for binary image/audio upload, OCR, vision, Mermaid persistence, coding extraction, or Socrates action creation.
+Use JSON requests for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text captions. Part 5 also allows multipart `POST /context` with a `file` part for chart images, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image/chart/screenshot uploads require `caption`; description is optional. Audio files are rejected with `audio_file_context_not_supported_in_mvp`. Do not implement OCR-heavy behavior, direct WhatsApp provider ingestion, Mermaid persistence, coding extraction, or Socrates action creation on the frontend for this part.
 
 Render `body` as text or sanitized markdown only. The backend rejects `<script`, but the frontend must still not trust context body HTML.
 
-Project dashboard responses include `manualContext` summary counts and a `quickLinks.contextPath`; they do not include full context bodies. Socrates answers may return `project_context` citations/open targets:
+Attachment DTOs expose safe metadata only and no raw storage key. Use the signed-url route only for internal member viewers after the context detail response includes an attachment id.
+
+Project dashboard responses include `manualContext` summary counts, optional image/chart/screenshot counts, and `quickLinks.contextPath`; they do not include full context bodies, captions, storage keys, or signed URLs. Socrates answers may return `project_context` citations/open targets:
 
 ```json
 {
@@ -1756,9 +1759,10 @@ Project dashboard responses include `manualContext` summary counts and a `quickL
   "targetRef": {
     "projectId": "project-uuid",
     "contextId": "context-uuid",
-    "contextChunkId": "optional-context-chunk-uuid"
+    "contextChunkId": "optional-context-chunk-uuid",
+    "attachmentId": "optional-context-attachment-uuid"
   }
 }
 ```
 
-Manual context is internal source evidence and is not accepted Product Brain truth automatically. Deleted context is hidden from default list/RAG/dashboard responses. Tokenized client-share routes must not expose manual context.
+Manual/image context is internal source evidence and is not accepted Product Brain truth automatically. Deleted context is hidden from default list/RAG/dashboard responses. Tokenized client-share routes must not expose manual/image context. For caption-only image evidence, Socrates should state that only the user-provided caption/description is available.

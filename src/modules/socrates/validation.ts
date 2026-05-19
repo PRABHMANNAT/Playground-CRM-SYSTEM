@@ -469,7 +469,17 @@ export class OpenTargetValidationService {
               projectId: input.projectId
             }
           });
-          return chunk ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+          if (!chunk) return { valid: false, reason: "missing_or_deleted" };
+        }
+        if (target.targetRef.attachmentId) {
+          const attachment = await this.prisma.projectContextAttachment.findFirst({
+            where: {
+              id: target.targetRef.attachmentId,
+              contextEntryId: context.id,
+              projectId: input.projectId
+            }
+          });
+          if (!attachment) return { valid: false, reason: "missing_or_deleted" };
         }
         return { valid: true };
       }

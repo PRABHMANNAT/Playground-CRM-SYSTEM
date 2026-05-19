@@ -49,7 +49,7 @@ Generated PRD/SRS content is project source context, not accepted Product Brain 
 
 ## Part 4 Manual Context
 
-Part 4 adds internal manual context entries for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text-only chart/screenshot captions. It is evidence, not accepted Product Brain truth, and it does not implement image upload, OCR, audio transcription, Mermaid persistence, coding extraction, or Socrates action creation.
+Part 4 adds internal manual context entries for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text captions. Part 5 extends the same context route with stored image/chart/screenshot attachments. Manual and image context are evidence, not accepted Product Brain truth, and they do not implement OCR-heavy parsing, audio transcription, direct WhatsApp integration, Mermaid persistence, coding extraction, or Socrates action creation.
 
 Routes:
 
@@ -59,6 +59,7 @@ Routes:
 - `PATCH /v1/projects/:projectId/context/:contextId`
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
 
 Create body:
 
@@ -78,7 +79,34 @@ Create body:
 
 Allowed `type` values are `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, and `other`. `generated_prd` and `generated_srs` are reserved; generated documents remain `Document`/`DocumentVersion`.
 
-The frontend must render `body` as text or sanitized markdown, never trusted HTML. `<script` is rejected by the backend. Attachments are metadata-only in Part 4; the backend never fetches `providerUrl`.
+The frontend must render `body` as text or sanitized markdown, never trusted HTML. `<script` is rejected by the backend. JSON `attachments` remain metadata-only references; multipart uploads are the only Part 5 path that stores an original file.
+
+Multipart upload uses the same `POST /v1/projects/:projectId/context` route with `Content-Type: multipart/form-data`.
+
+Fields:
+
+- `file`: required file part.
+- `type`: `chart_image`, `screenshot`, `chat_screenshot`, `whatsapp_screenshot`, `chat_export`, `manual_transcript`, `meeting_note`, `other`, or direct `chart_caption`/`screenshot_caption`.
+- `title`: required, 2-200 chars.
+- `caption`: required for image/chart/screenshot/WhatsApp screenshot uploads.
+- `description`: optional.
+- `sourceDate`, `tags`, `participants`, `linkedMemberId`, `importance`: same meaning as JSON context.
+
+Supported image MIME types default to `image/png`, `image/jpeg`, and `image/webp`. Supported file-context MIME types default to PDF, DOCX, TXT, and Markdown. Audio files (`audio/*`, `.mp3`, `.wav`, `.m4a`, etc.) return `audio_file_context_not_supported_in_mvp`; unsupported files return `unsupported_context_file_type`.
+
+Image body/indexing behavior:
+
+```text
+Title: Onboarding KYC Chart
+Type: chart_caption
+Caption: Chart showing onboarding funnel drop-off at KYC.
+Description: Optional user-provided summary.
+Evidence limitation: This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.
+```
+
+The original file is stored internally and the DTO exposes safe attachment metadata only: attachment id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, created time, and open-target metadata. Normal context DTOs never expose raw `storageKey`. Use the signed-url route only after internal auth/project access validation when the viewer needs the original file.
+
+WhatsApp screenshot uploads are manual image context (`screenshot_caption` with metadata subtype), not direct WhatsApp ingestion. WhatsApp text exports should be uploaded as `chat_export` TXT/Markdown context. The backend does not create WhatsApp provider threads/messages from screenshots.
 
 Soft delete returns `{ ok: true, deletedId }`, hides entries from normal list/RAG/dashboard results, and removes chunks. `includeDeleted=true` is manager/manage-context only.
 
@@ -124,6 +152,9 @@ Project dashboard payloads also include a bounded `manualContext` block:
   "highImportanceCount": 1,
   "decisionNoteCount": 1,
   "manualTranscriptCount": 1,
+  "imageContextCount": 1,
+  "chartContextCount": 1,
+  "screenshotContextCount": 0,
   "latestContextAt": "2026-05-04T00:00:00.000Z",
   "teamNoteCount": 1,
   "taskNoteCount": 0,
@@ -163,12 +194,13 @@ Manual context citation/open-target type:
   "targetRef": {
     "projectId": "project-uuid",
     "contextId": "context-uuid",
-    "contextChunkId": "optional-context-chunk-uuid"
+    "contextChunkId": "optional-context-chunk-uuid",
+    "attachmentId": "optional-context-attachment-uuid"
   }
 }
 ```
 
-Manual context is internal only in Part 4. It is not exposed through tokenized client-share routes and is stripped from client-safe Socrates contexts.
+Manual and image context are internal only. They are not exposed through tokenized client-share routes and are stripped from client-safe Socrates contexts. When Socrates uses caption-only image evidence, the answer should surface the limitation: “I only have the user-provided caption/description for this screenshot.”
 
 ## Auth
 

@@ -57,6 +57,25 @@ export const projectContextEntryParamsSchema = z.object({
   contextId: z.string().uuid()
 });
 
+export const projectContextAttachmentParamsSchema = z.object({
+  projectId: z.string().uuid(),
+  contextId: z.string().uuid(),
+  attachmentId: z.string().uuid()
+});
+
+export const projectContextUploadTypeSchema = z.enum([
+  "chart_image",
+  "chart_caption",
+  "screenshot",
+  "screenshot_caption",
+  "chat_screenshot",
+  "whatsapp_screenshot",
+  "chat_export",
+  "manual_transcript",
+  "meeting_note",
+  "other"
+]);
+
 export const createProjectContextEntrySchema = z.object({
   type: userCreatableProjectContextTypeSchema,
   title: safeText("title", 2, 200),
@@ -99,3 +118,22 @@ export const listProjectContextEntriesQuerySchema = z.object({
 export type CreateProjectContextEntryInput = z.infer<typeof createProjectContextEntrySchema>;
 export type UpdateProjectContextEntryInput = z.infer<typeof updateProjectContextEntrySchema>;
 export type ListProjectContextEntriesQuery = z.infer<typeof listProjectContextEntriesQuerySchema>;
+export type ProjectContextUploadType = z.infer<typeof projectContextUploadTypeSchema>;
+
+export type CreateProjectContextUploadInput = {
+  type: ProjectContextUploadType;
+  title: string;
+  caption?: string | null;
+  description?: string | null;
+  sourceDate?: string | null;
+  participants?: string[];
+  tags?: string[];
+  linkedMemberId?: string | null;
+  importance?: z.infer<typeof projectContextImportanceSchema>;
+  file: {
+    filename: string;
+    mimeType: string;
+    size: number;
+    buffer: Buffer;
+  };
+};

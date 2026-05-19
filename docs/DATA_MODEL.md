@@ -990,11 +990,13 @@ Optional but strongly recommended for the Doc Viewer.
 
 Part 4 adds internal manual context evidence tables:
 
-- `project_context_entries`: project/org scoped manual notes, decisions, meeting notes, chat exports, manual transcripts, team/task notes, text-only chart/screenshot captions, type/source/status/importance, participants/tags JSON, optional linked project member, body hash, creator/updater/deleter fields, and soft-delete timestamps.
+- `project_context_entries`: project/org scoped manual notes, decisions, meeting notes, chat exports, manual transcripts, team/task notes, chart/screenshot captions, type/source/status/importance, participants/tags JSON, optional linked project member, body hash, creator/updater/deleter fields, and soft-delete timestamps.
 - `project_context_chunks`: dedicated RAG chunks for active context entries, including raw/contextual/lexical text, token estimate, metadata JSON, and optional pgvector embedding.
-- `project_context_attachments`: metadata-only attachment references for future Part 5 upload/OCR/vision work. Part 4 does not fetch or process provider URLs.
+- `project_context_attachments`: Part 5 stored attachment metadata for context entries. Fields include `attachment_kind` (`image`, `document`, `text`, `other`), `original_filename`, `safe_filename`, `mime_type`, `file_size`, `checksum_sha256`, `storage_key`, enum `storage_status` (`stored`, `metadata_only`, `failed`), caption, description, metadata JSON, creator, and created timestamp. JSON metadata-only references remain supported for Part 4-style entries.
 
 Manual context entries are internal source evidence. They can support Socrates answers, generated PRD/SRS context refs, Product Brain source-package generation, Live Doc provenance/support, and dashboard awareness. They do not become accepted Product Brain truth automatically and are not exposed through tokenized client routes.
+
+Image/chart/screenshot context stores the original binary file through the storage driver and indexes only the user caption/description/manual summary plus an explicit limitation note. The backend does not parse image bytes as text, does not run OCR-heavy behavior, does not transcribe audio, and does not create direct WhatsApp provider messages from screenshots in Part 5. WhatsApp screenshot inputs are `screenshot_caption` context with attachment metadata; WhatsApp text exports are `chat_export` context.
 
 Deleted context is represented by `status=deleted`, `deleted_at`, and `deleted_by_user_id`. Deleted context chunks are removed and deleted entries are hidden from default list, RAG, Product Brain evidence, and dashboard summary queries.
 

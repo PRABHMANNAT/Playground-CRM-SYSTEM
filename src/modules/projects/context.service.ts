@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type {
   Prisma,
   PrismaClient,
+  ProjectContextAttachmentKind,
   ProjectContextImportance,
   ProjectContextStatus,
   ProjectContextType
@@ -12,12 +13,16 @@ import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../../lib/jobs/types.js";
+import { shouldEnableImageContext, shouldEnableImageVisionSummary } from "../../lib/mvp/policy.js";
+import { parseDocumentBuffer } from "../../lib/parsers/index.js";
 import { chunkText, estimateTokenCount } from "../../lib/retrieval/chunking.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
+import type { StorageDriver } from "../../lib/storage/types.js";
 import { AuditService } from "../audit/service.js";
 import { ProjectService } from "./service.js";
 import type {
   CreateProjectContextEntryInput,
+  CreateProjectContextUploadInput,
   ListProjectContextEntriesQuery,
   UpdateProjectContextEntryInput
 } from "./context.schemas.js";
@@ -48,11 +53,15 @@ type ContextRow = Prisma.ProjectContextEntryGetPayload<{
 type TxClient = Prisma.TransactionClient;
 
 const chunkingTypes = new Set<ProjectContextType>(["chat_export", "manual_transcript", "meeting_note"]);
+const imageContextLimitation =
+  "This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.";
+const audioExtensionPattern = /\.(mp3|wav|m4a|aac|flac|ogg|webm)$/i;
 
 export class ProjectContextService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly env: AppEnv,
+    private readonly storage: StorageDriver,
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
     private readonly jobs: JobDispatcher,
@@ -103,6 +112,47 @@ export class ProjectContextService {
     return this.toDto(row);
   }
 
+  async getContextAttachmentSignedUrl(
+    projectId: string,
+    contextId: string,
+    attachmentId: string,
+    actorUserId: string
+  ) {
+    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
+    const attachment = await this.prisma.projectContextAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        projectId,
+        contextEntryId: contextId,
+        contextEntry: { status: "active" }
+      },
+      select: {
+        id: true,
+        contextEntryId: true,
+        storageKey: true,
+        storageStatus: true,
+        mimeType: true,
+        originalFilename: true,
+        filename: true
+      }
+    });
+    if (!attachment) {
+      throw new AppError(404, "Context attachment not found", "project_context_attachment_not_found");
+    }
+    if (attachment.storageStatus !== "stored" || !attachment.storageKey) {
+      throw new AppError(422, "Context attachment is not stored", "context_attachment_not_stored");
+    }
+    const url = await this.storage.getSignedUrl(attachment.storageKey);
+    return {
+      attachmentId: attachment.id,
+      contextId: attachment.contextEntryId,
+      url,
+      expiresInSeconds: this.env.SIGNED_URL_TTL_SECONDS,
+      mimeType: attachment.mimeType,
+      originalFilename: attachment.originalFilename ?? attachment.filename
+    };
+  }
+
   async createContext(projectId: string, actorUserId: string, input: CreateProjectContextEntryInput) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
     const project = await this.loadProject(projectId);
@@ -134,11 +184,15 @@ export class ProjectContextService {
                   data: normalized.attachments.map((attachment) => ({
                     orgId: project.orgId,
                     projectId,
+                    attachmentKind: classifyAttachmentKind(attachment.mimeType ?? null),
                     filename: attachment.filename ?? null,
+                    originalFilename: attachment.filename ?? null,
+                    safeFilename: attachment.filename ? sanitizeFileName(attachment.filename) : null,
                     mimeType: attachment.mimeType ?? null,
                     fileSize: attachment.fileSize ?? null,
                     providerUrl: attachment.providerUrl ?? null,
                     storageStatus: "metadata_only",
+                    createdByUserId: actorUserId,
                     metadataJson: (attachment.metadata ?? {}) as Prisma.InputJsonValue
                   }))
                 }
@@ -163,6 +217,175 @@ export class ProjectContextService {
     await this.enqueueIndexJob(created.id, created.bodyHash);
     await this.enqueueDashboardRefresh(projectId, "project_context_created");
     this.telemetry?.increment("project_context_created_total", { type: created.type });
+
+    return this.toDto(created);
+  }
+
+  async createContextFromUpload(projectId: string, actorUserId: string, input: CreateProjectContextUploadInput) {
+    await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    if (input.file.size <= 0) {
+      throw new AppError(422, "Context upload file is empty", "empty_context_file");
+    }
+
+    const normalizedMime = normalizeMimeType(input.file.mimeType);
+    const originalFilename = input.file.filename.trim() || "context-upload";
+    if (isAudioFile(normalizedMime, originalFilename)) {
+      throw new AppError(422, "audio_file_context_not_supported_in_mvp", "audio_file_context_not_supported_in_mvp");
+    }
+
+    const isImage = this.isAllowedImageMime(normalizedMime);
+    const isAllowedFile = this.isAllowedContextFileMime(normalizedMime, originalFilename);
+    if (!isImage && !isAllowedFile) {
+      throw new AppError(415, "unsupported_context_file_type", "unsupported_context_file_type");
+    }
+    if (isImage && !shouldEnableImageContext(this.env)) {
+      throw new AppError(403, "Image context is disabled", "image_context_disabled_in_mvp");
+    }
+    const maxSize = isImage ? this.env.MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES : this.env.MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES;
+    if (input.file.size > maxSize) {
+      throw new AppError(413, "Context file exceeds configured size limit", "context_file_too_large", { maxSize });
+    }
+
+    const type = normalizeUploadContextType(input.type, isImage);
+    if (isImage && !input.caption?.trim()) {
+      throw new AppError(422, "caption is required for image, chart, screenshot, and WhatsApp screenshot context", "image_context_caption_required");
+    }
+
+    const project = await this.loadProject(projectId);
+    const linkedMember = input.linkedMemberId ? await this.ensureActiveProjectMember(projectId, input.linkedMemberId) : null;
+    const checksumSha256 = createHash("sha256").update(input.file.buffer).digest("hex");
+    const contextId = randomUUID();
+    const attachmentId = randomUUID();
+    const safeFilename = sanitizeFileName(originalFilename);
+    const extension = safeExtensionForMime(normalizedMime, originalFilename);
+    const storageKey = `projects/${projectId}/context/${contextId}/${attachmentId}/${checksumSha256}${extension}`;
+    await this.storage.putObject({ key: storageKey, body: input.file.buffer, contentType: normalizedMime });
+
+    const attachmentKind = isImage ? "image" : classifyAttachmentKind(normalizedMime);
+    const body = isImage
+      ? buildImageContextBody({
+          title: input.title,
+          type,
+          caption: input.caption ?? "",
+          description: input.description ?? null,
+          originalFilename,
+          mimeType: normalizedMime,
+          visionSummaryEnabled: shouldEnableImageVisionSummary(this.env)
+        })
+      : await buildDocumentContextBody({
+          title: input.title,
+          type,
+          caption: input.caption ?? null,
+          description: input.description ?? null,
+          mimeType: normalizedMime,
+          filename: originalFilename,
+          buffer: input.file.buffer
+        });
+
+    if (!body.trim()) {
+      throw new AppError(422, "Context upload did not produce indexable text", "empty_context_upload_body");
+    }
+
+    const normalized = {
+      type,
+      title: input.title,
+      body,
+      sourceDate: input.sourceDate ?? null,
+      participants: input.participants ?? [],
+      tags: normalizeTags(input.tags ?? []),
+      linkedMemberId: linkedMember?.id ?? null,
+      importance: input.importance ?? "normal"
+    };
+    const bodyHash = computeProjectContextBodyHash(normalized);
+    const metadata = {
+      uploadType: input.type,
+      subtype: input.type === "whatsapp_screenshot" ? "whatsapp_screenshot" : input.type === "chat_screenshot" ? "whatsapp_or_chat_screenshot" : null,
+      visionSummaryStatus: shouldEnableImageVisionSummary(this.env) ? "not_configured" : "disabled",
+      evidenceLimitations: isImage ? [imageContextLimitation] : []
+    };
+
+    const created = await this.withTransaction(async (tx) => {
+      const row = await tx.projectContextEntry.create({
+        data: {
+          id: contextId,
+          orgId: project.orgId,
+          projectId,
+          type: normalized.type,
+          title: normalized.title,
+          body: normalized.body,
+          sourceDate: normalized.sourceDate ? new Date(normalized.sourceDate) : null,
+          participantsJson: normalized.participants,
+          tagsJson: normalized.tags,
+          linkedMemberId: normalized.linkedMemberId,
+          importance: normalized.importance,
+          source: "manual",
+          status: "active",
+          bodyHash,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId,
+          attachments: {
+            create: {
+              id: attachmentId,
+              orgId: project.orgId,
+              projectId,
+              attachmentKind,
+              filename: originalFilename,
+              originalFilename,
+              safeFilename,
+              mimeType: normalizedMime,
+              fileSize: BigInt(input.file.size),
+              checksumSha256,
+              storageKey,
+              storageStatus: "stored",
+              caption: input.caption ?? null,
+              description: input.description ?? null,
+              metadataJson: metadata as Prisma.InputJsonValue,
+              createdByUserId: actorUserId
+            }
+          }
+        },
+        include: this.contextInclude()
+      }) as ContextRow;
+
+      await this.recordAudit(tx, {
+        orgId: project.orgId,
+        projectId,
+        actorUserId,
+        eventType: "project_context_created",
+        entityType: "project_context",
+        entityId: row.id,
+        payload: this.auditSnapshot(row)
+      });
+      await this.recordAudit(tx, {
+        orgId: project.orgId,
+        projectId,
+        actorUserId,
+        eventType: "project_context_attachment_uploaded",
+        entityType: "project_context_attachment",
+        entityId: attachmentId,
+        payload: {
+          contextId: row.id,
+          attachmentId,
+          type: row.type,
+          title: row.title,
+          attachmentKind,
+          mimeType: normalizedMime,
+          fileSize: input.file.size,
+          checksumSha256,
+          captionLength: input.caption?.length ?? 0,
+          descriptionLength: input.description?.length ?? 0,
+          actorUserId,
+          projectId,
+          sourceDate: normalized.sourceDate,
+          tags: normalized.tags
+        }
+      });
+      return row;
+    });
+
+    await this.enqueueIndexJob(created.id, created.bodyHash);
+    await this.enqueueDashboardRefresh(projectId, "project_context_created");
+    this.telemetry?.increment("project_context_upload_created_total", { type: created.type, attachmentKind });
 
     return this.toDto(created);
   }
@@ -205,11 +428,15 @@ export class ProjectContextService {
                   data: input.attachments.map((attachment) => ({
                     orgId: existing.orgId,
                     projectId,
+                    attachmentKind: classifyAttachmentKind(attachment.mimeType ?? null),
                     filename: attachment.filename ?? null,
+                    originalFilename: attachment.filename ?? null,
+                    safeFilename: attachment.filename ? sanitizeFileName(attachment.filename) : null,
                     mimeType: attachment.mimeType ?? null,
                     fileSize: attachment.fileSize ?? null,
                     providerUrl: attachment.providerUrl ?? null,
                     storageStatus: "metadata_only",
+                    createdByUserId: actorUserId,
                     metadataJson: (attachment.metadata ?? {}) as Prisma.InputJsonValue
                   }))
                 }
@@ -381,6 +608,21 @@ export class ProjectContextService {
       take: 200
     });
     return buildManualContextSummary(projectId, rows);
+  }
+
+  private isAllowedImageMime(mimeType: string) {
+    return this.env.MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES.includes(mimeType);
+  }
+
+  private isAllowedContextFileMime(mimeType: string, fileName: string) {
+    if (this.env.MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES.includes(mimeType)) {
+      return true;
+    }
+    const lower = fileName.toLowerCase();
+    return (
+      (mimeType === "application/octet-stream" || mimeType === "text/plain") &&
+      (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".markdown"))
+    );
   }
 
   private buildListWhere(projectId: string, query: ListProjectContextEntriesQuery): Prisma.ProjectContextEntryWhereInput {
@@ -598,11 +840,24 @@ export class ProjectContextService {
       attachments: (Array.isArray(row.attachments) ? row.attachments : []).map((attachment) => ({
         id: attachment.id,
         filename: attachment.filename,
+        originalFilename: attachment.originalFilename ?? attachment.filename,
+        safeFilename: attachment.safeFilename,
+        attachmentKind: attachment.attachmentKind,
         mimeType: attachment.mimeType,
         fileSize: attachment.fileSize?.toString() ?? null,
-        providerUrl: attachment.providerUrl,
+        checksumSha256: attachment.checksumSha256,
+        caption: attachment.caption,
+        description: attachment.description,
         storageStatus: attachment.storageStatus,
-        metadata: attachment.metadataJson
+        metadata: attachment.metadataJson,
+        openTarget: {
+          targetType: "project_context",
+          targetRef: {
+            projectId: row.projectId,
+            contextId: row.id,
+            attachmentId: attachment.id
+          }
+        }
       })),
       chunksSummary: {
         count: row.chunks.length,
@@ -652,6 +907,9 @@ export function buildManualContextSummary(projectId: string, rows: ContextRow[])
     highImportanceCount: active.filter((row) => row.importance === "high").length,
     decisionNoteCount: active.filter((row) => row.type === "decision_note").length,
     manualTranscriptCount: active.filter((row) => row.type === "manual_transcript").length,
+    imageContextCount: active.filter((row) => row.attachments.some((attachment) => attachment.attachmentKind === "image")).length,
+    chartContextCount: active.filter((row) => row.type === "chart_caption").length,
+    screenshotContextCount: active.filter((row) => row.type === "screenshot_caption").length,
     latestContextAt,
     teamNoteCount: active.filter((row) => row.type === "team_note").length,
     taskNoteCount: active.filter((row) => row.type === "task_note").length,
@@ -665,6 +923,17 @@ export function buildContextChunks(entry: ContextRow) {
   const participants = jsonStringArray(entry.participantsJson);
   const tags = jsonStringArray(entry.tagsJson);
   const linkedMember = entry.linkedMember?.user.displayName ?? null;
+  const attachments = (entry.attachments ?? []).map((attachment) => ({
+    attachmentId: attachment.id,
+    attachmentKind: attachment.attachmentKind,
+    mimeType: attachment.mimeType,
+    originalFilename: attachment.originalFilename ?? attachment.filename,
+    caption: attachment.caption,
+    description: attachment.description
+  }));
+  const limitations = attachments.some((attachment) => attachment.attachmentKind === "image")
+    ? [imageContextLimitation]
+    : [];
   const prefixParts = [
     `Manual context: ${entry.type} / ${entry.title}`,
     participants.length ? `participants ${participants.join(", ")}` : null,
@@ -701,7 +970,9 @@ export function buildContextChunks(entry: ContextRow) {
         participants,
         tags,
         sourceDate: entry.sourceDate?.toISOString() ?? null,
-        linkedMemberId: entry.linkedMemberId
+        linkedMemberId: entry.linkedMemberId,
+        attachments,
+        limitations
       }
     };
   });
@@ -723,4 +994,121 @@ function scoreContextChunk(text: string, tokens: string[]) {
   if (tokens.length === 0) return 0.1;
   const haystack = text.toLowerCase();
   return tokens.filter((token) => haystack.includes(token)).length;
+}
+
+function normalizeMimeType(value: string | undefined | null) {
+  return (value ?? "application/octet-stream").split(";")[0].trim().toLowerCase();
+}
+
+function isAudioFile(mimeType: string, filename: string) {
+  return mimeType.startsWith("audio/") || audioExtensionPattern.test(filename);
+}
+
+function classifyAttachmentKind(mimeType: string | null): ProjectContextAttachmentKind {
+  const normalized = normalizeMimeType(mimeType);
+  if (normalized.startsWith("image/")) return "image";
+  if (normalized === "text/plain" || normalized === "text/markdown" || normalized === "application/markdown") {
+    return "text";
+  }
+  if (
+    normalized === "application/pdf" ||
+    normalized === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    return "document";
+  }
+  return "other";
+}
+
+function normalizeUploadContextType(type: CreateProjectContextUploadInput["type"], isImage: boolean): ProjectContextType {
+  switch (type) {
+    case "chart_image":
+    case "chart_caption":
+      return "chart_caption";
+    case "screenshot":
+    case "chat_screenshot":
+    case "whatsapp_screenshot":
+    case "screenshot_caption":
+      return "screenshot_caption";
+    case "chat_export":
+      return "chat_export";
+    case "manual_transcript":
+      return "manual_transcript";
+    case "meeting_note":
+      return "meeting_note";
+    case "other":
+      return isImage ? "screenshot_caption" : "other";
+    default:
+      return "other";
+  }
+}
+
+function sanitizeFileName(fileName: string) {
+  const baseName = fileName.split(/[\\/]/).pop() ?? "context-upload";
+  const sanitized = baseName
+    .normalize("NFKD")
+    .replace(/[^\w.\-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^\.+/, "")
+    .slice(0, 120)
+    .toLowerCase();
+  return sanitized || "context-upload";
+}
+
+function safeExtensionForMime(mimeType: string, fileName: string) {
+  const byMime: Record<string, string> = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "text/plain": ".txt",
+    "text/markdown": ".md",
+    "application/markdown": ".md"
+  };
+  if (byMime[mimeType]) return byMime[mimeType];
+  const match = sanitizeFileName(fileName).match(/\.([a-z0-9]{1,12})$/);
+  return match ? `.${match[1]}` : "";
+}
+
+function buildImageContextBody(input: {
+  title: string;
+  type: ProjectContextType;
+  caption: string;
+  description: string | null;
+  originalFilename: string;
+  mimeType: string;
+  visionSummaryEnabled: boolean;
+}) {
+  return [
+    `Title: ${input.title}`,
+    `Type: ${input.type}`,
+    `Caption: ${input.caption}`,
+    input.description ? `Description: ${input.description}` : null,
+    `Attachment: ${input.originalFilename} (${input.mimeType})`,
+    `Evidence limitation: ${imageContextLimitation}`,
+    `Vision summary status: ${input.visionSummaryEnabled ? "enabled_without_provider_in_part5" : "disabled"}`
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+async function buildDocumentContextBody(input: {
+  title: string;
+  type: ProjectContextType;
+  caption: string | null;
+  description: string | null;
+  mimeType: string;
+  filename: string;
+  buffer: Buffer;
+}) {
+  const parsed = await parseDocumentBuffer(input.mimeType, input.buffer, input.filename);
+  const parsedText = parsed.sections.map((section) => section.text.trim()).filter(Boolean).join("\n\n");
+  const pieces = [
+    `Title: ${input.title}`,
+    `Type: ${input.type}`,
+    input.caption ? `Caption: ${input.caption}` : null,
+    input.description ? `Description: ${input.description}` : null,
+    parsedText ? `Parsed file text:\n${parsedText}` : null
+  ].filter(Boolean);
+  return pieces.join("\n\n").slice(0, 60000);
 }

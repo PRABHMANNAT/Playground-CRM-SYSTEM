@@ -88,7 +88,18 @@ describe("MVP environment flags", () => {
       MVP_ENABLE_CALENDAR_SYNC: true,
       MVP_SIMPLE_CHANGE_APPLY: false,
       MVP_REQUIRE_MANAGER_APPROVAL: true,
-      MVP_SHOW_VERSION_HISTORY: true
+      MVP_SHOW_VERSION_HISTORY: true,
+      MVP_ENABLE_IMAGE_CONTEXT: true,
+      MVP_ENABLE_IMAGE_VISION_SUMMARY: false,
+      MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES: 10485760,
+      MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: 26214400,
+      MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/jpeg", "image/webp"],
+      MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: [
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "text/plain",
+        "text/markdown"
+      ]
     });
   });
 
@@ -124,6 +135,22 @@ describe("MVP environment flags", () => {
     });
 
     expectEnvIssue("MVP_ENABLED_COMMUNICATION_PROVIDERS");
+  });
+
+  it("parses image context flags and MIME type allow lists", () => {
+    applyBaseTestEnv({
+      MVP_ENABLE_IMAGE_CONTEXT: "false",
+      MVP_ENABLE_IMAGE_VISION_SUMMARY: "true",
+      MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: "image/png, image/webp, image/png",
+      MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: "text/plain,text/markdown"
+    });
+
+    expect(getEnv()).toMatchObject({
+      MVP_ENABLE_IMAGE_CONTEXT: false,
+      MVP_ENABLE_IMAGE_VISION_SUMMARY: true,
+      MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/webp"],
+      MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: ["text/plain", "text/markdown"]
+    });
   });
 });
 

@@ -18,6 +18,12 @@ MVP_ENABLE_CALENDLY=false
 MVP_SIMPLE_CHANGE_APPLY=false
 MVP_REQUIRE_MANAGER_APPROVAL=true
 MVP_SHOW_VERSION_HISTORY=true
+MVP_ENABLE_IMAGE_CONTEXT=true
+MVP_ENABLE_IMAGE_VISION_SUMMARY=false
+MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES=10485760
+MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES=26214400
+MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES=image/png,image/jpeg,image/webp
+MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown
 ```
 
 ## Recommended MVP Overrides
@@ -36,6 +42,8 @@ MVP_ENABLE_CALENDLY=false
 MVP_SIMPLE_CHANGE_APPLY=false
 MVP_REQUIRE_MANAGER_APPROVAL=true
 MVP_SHOW_VERSION_HISTORY=false
+MVP_ENABLE_IMAGE_CONTEXT=true
+MVP_ENABLE_IMAGE_VISION_SUMMARY=false
 ```
 
 `MVP_SIMPLE_CHANGE_APPLY` and `MVP_REQUIRE_MANAGER_APPROVAL` are parsed and exposed by policy in Part 1, but Part 1 does not add a new simple-apply route.
@@ -55,3 +63,6 @@ MVP_SHOW_VERSION_HISTORY=false
 - External calendar sync follows `MVP_ENABLE_CALENDAR_SYNC`.
 - Calendly exposure follows `MVP_ENABLE_CALENDLY`.
 - Version-history routes follow `MVP_SHOW_VERSION_HISTORY`.
+- Captioned image/chart/screenshot context follows `MVP_ENABLE_IMAGE_CONTEXT`; AI vision summaries follow `MVP_ENABLE_IMAGE_VISION_SUMMARY` and default off.
+- Image/context attachment size and MIME allow lists are controlled by `MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES`, `MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES`, `MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES`, and `MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES`.
+- Audio transcription remains disabled by `MVP_ENABLE_AUDIO_TRANSCRIPTION=false`; Part 5 context upload rejects audio files even when image context is enabled.

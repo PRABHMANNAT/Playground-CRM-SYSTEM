@@ -1365,6 +1365,9 @@ export class SocratesService {
     const lead = chosen[0];
     const summary = lead.sourceType === "communication_message" ? lead.content : (lead.contextualContent ?? lead.content);
     const answerPrefix = this.deterministicAnswerPrefix(intent, chosen.map((candidate) => candidate.sourceType));
+    const limitations = imageCaptionOnlyLimitations(
+      chosen.map((candidate) => `${candidate.contextualContent ?? ""}\n${candidate.content ?? ""}\n${candidate.whySelected ?? ""}`)
+    );
 
     const citations = chosen.map((candidate) => ({
       type: this.mapCandidateToCitationType(candidate.sourceType, candidate.citationRef?.type),
@@ -1379,12 +1382,12 @@ export class SocratesService {
       .filter((target): target is OpenTargetRef => target !== null);
 
     return {
-      answer_md: `${answerPrefix} ${summary.slice(0, 320)}`,
+      answer_md: `${limitations.length ? `${limitations[0]} ` : ""}${answerPrefix} ${summary.slice(0, 320)}`,
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
       confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
-      limitations: []
+      limitations
     };
   }
 
@@ -1444,6 +1447,7 @@ export class SocratesService {
     }
 
     const lead = chosen[0];
+    const limitations = imageCaptionOnlyLimitations(chosen.map((card) => `${card.excerpt}\n${card.whySelected ?? ""}`));
     const citations = chosen
       .filter((card) => card.citationRef?.id)
       .map((card) => ({
@@ -1458,12 +1462,12 @@ export class SocratesService {
     const answerPrefix = this.deterministicAnswerPrefix(intent, chosen.map((card) => card.sourceType));
 
     return {
-      answer_md: `${answerPrefix} ${lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320)}`,
+      answer_md: `${limitations.length ? `${limitations[0]} ` : ""}${answerPrefix} ${lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320)}`,
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
       confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
-      limitations: []
+      limitations
     };
   }
 
@@ -1759,6 +1763,12 @@ export class SocratesService {
             where: { id: target.targetRef.contextChunkId, contextEntryId: context.id, projectId }
           });
           if (!chunk) return false;
+        }
+        if (target.targetRef.attachmentId) {
+          const attachment = await this.prisma.projectContextAttachment.findFirst({
+            where: { id: target.targetRef.attachmentId, contextEntryId: context.id, projectId }
+          });
+          if (!attachment) return false;
         }
         return citations.some((citation) => citation.type === "project_context" && citation.refId === context.id);
       }
@@ -2175,4 +2185,13 @@ export class SocratesService {
     if (!version) return false;
     return section.parseRevision === version.parseRevision && this.isCurrentParsedDocumentVersion(version);
   }
+}
+
+function imageCaptionOnlyLimitations(texts: string[]) {
+  const hasCaptionOnlyImageContext = texts.some((text) =>
+    /Socrates only has the user-provided caption\/description|captioned image context|Evidence limitation:/i.test(text)
+  );
+  return hasCaptionOnlyImageContext
+    ? ["I only have the user-provided caption/description for this screenshot."]
+    : [];
 }

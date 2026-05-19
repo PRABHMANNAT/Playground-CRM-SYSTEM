@@ -59,6 +59,7 @@ export function buildContext(input: {
   const projectContextService = new ProjectContextService(
     input.prisma,
     input.env,
+    input.storage,
     projectService,
     auditService,
     jobs,

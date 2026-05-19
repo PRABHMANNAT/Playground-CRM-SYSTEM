@@ -11,6 +11,7 @@ const snapshotId = "55555555-5555-5555-5555-555555555555";
 const responsibilityId = "55555555-6666-5555-5555-555555555555";
 const contextId = "55555555-7777-5555-5555-555555555555";
 const contextChunkId = "55555555-8888-5555-5555-555555555555";
+const contextAttachmentId = "55555555-9999-5555-5555-555555555555";
 const brainNodeId = "66666666-1111-1111-1111-666666666666";
 const currentGraphId = "66666666-2222-2222-2222-666666666666";
 const oldGraphId = "66666666-3333-3333-3333-666666666666";
@@ -134,6 +135,13 @@ function prismaMock() {
     projectContextChunk: {
       findFirst: vi.fn().mockResolvedValue({
         id: contextChunkId,
+        contextEntryId: contextId,
+        projectId,
+      }),
+    },
+    projectContextAttachment: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: contextAttachmentId,
         contextEntryId: contextId,
         projectId,
       }),
@@ -308,7 +316,7 @@ describe("CitationValidationService", () => {
         citationRef: { type: "project_context", id: contextId, label: "KYC onboarding decision" },
         openTarget: {
           targetType: "project_context",
-          targetRef: { projectId, contextId, contextChunkId }
+          targetRef: { projectId, contextId, contextChunkId, attachmentId: contextAttachmentId }
         },
         trace: { contextId, contextChunkId }
       })
@@ -326,13 +334,18 @@ describe("CitationValidationService", () => {
     ]);
 
     const targets = await targetService.validate({
-      targets: [{ targetType: "project_context", targetRef: { projectId, contextId, contextChunkId } }],
+      targets: [{ targetType: "project_context", targetRef: { projectId, contextId, contextChunkId, attachmentId: contextAttachmentId } }],
       citations: citations.valid,
       evidenceCards,
       projectId,
       isClientContext: false
     });
     expect(targets.valid).toHaveLength(1);
+    expect(prisma.projectContextAttachment.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: contextAttachmentId, contextEntryId: contextId, projectId }
+      })
+    );
 
     const client = await citationService.validate({
       citations: [{ type: "project_context", refId: contextId, label: "KYC onboarding decision" }],

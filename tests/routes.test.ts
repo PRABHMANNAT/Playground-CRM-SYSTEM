@@ -201,6 +201,41 @@ function createContext() {
       attachments: [],
       chunksSummary: { count: 0, lastIndexedAt: null }
     })),
+    createContextFromUpload: vi.fn(async () => ({
+      id: "22222222-2222-4222-8222-222222222222",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      type: "screenshot_caption",
+      title: "WhatsApp onboarding screenshot",
+      body: "Caption: WhatsApp screenshot showing onboarding feedback.",
+      sourceDate: null,
+      participants: [],
+      tags: ["whatsapp"],
+      linkedMemberId: null,
+      linkedMember: null,
+      importance: "normal",
+      source: "manual",
+      status: "active",
+      createdByUserId: "user-1",
+      updatedByUserId: "user-1",
+      createdAt: "2026-05-01T00:00:00.000Z",
+      updatedAt: "2026-05-01T00:00:00.000Z",
+      deletedAt: null,
+      attachments: [
+        {
+          id: "33333333-3333-4333-8333-333333333333",
+          attachmentKind: "image",
+          originalFilename: "whatsapp.png",
+          safeFilename: "whatsapp.png",
+          mimeType: "image/png",
+          fileSize: "9",
+          checksumSha256: "hash",
+          caption: "WhatsApp screenshot showing onboarding feedback.",
+          description: null,
+          storageStatus: "stored"
+        }
+      ],
+      chunksSummary: { count: 0, lastIndexedAt: null }
+    })),
     getContext: vi.fn(async () => ({
       id: "22222222-2222-4222-8222-222222222222",
       projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
@@ -229,7 +264,15 @@ function createContext() {
       title: "Updated decision"
     })),
     deleteContext: vi.fn(async () => ({ ok: true, deletedId: "22222222-2222-4222-8222-222222222222" })),
-    reindexContext: vi.fn(async () => ({ ok: true, contextId: "22222222-2222-4222-8222-222222222222", status: "queued" }))
+    reindexContext: vi.fn(async () => ({ ok: true, contextId: "22222222-2222-4222-8222-222222222222", status: "queued" })),
+    getContextAttachmentSignedUrl: vi.fn(async () => ({
+      attachmentId: "33333333-3333-4333-8333-333333333333",
+      contextId: "22222222-2222-4222-8222-222222222222",
+      url: "signed://context-attachment",
+      expiresInSeconds: 3600,
+      mimeType: "image/png",
+      originalFilename: "whatsapp.png"
+    }))
   };
 
   const documentService = {
@@ -1289,6 +1332,81 @@ describe("route contracts", () => {
     });
     expect(deleteResponse.statusCode).toBe(200);
     expect(context.services.projectContextService.deleteContext).toHaveBeenCalledWith(projectId, contextId, "user-1");
+  });
+
+  it("supports multipart image context upload and signed attachment URL routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const contextId = "22222222-2222-4222-8222-222222222222";
+    const attachmentId = "33333333-3333-4333-8333-333333333333";
+    vi.mocked(context.services.projectContextService.createContextFromUpload).mockClear();
+    vi.mocked(context.services.projectContextService.getContextAttachmentSignedUrl).mockClear();
+
+    const boundary = "----orchestra-context-boundary";
+    const payload = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="type"',
+      "",
+      "chat_screenshot",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="title"',
+      "",
+      "WhatsApp onboarding screenshot",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="caption"',
+      "",
+      "WhatsApp screenshot showing onboarding feedback.",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="tags"',
+      "",
+      '["WhatsApp"]',
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="whatsapp.png"',
+      "Content-Type: image/png",
+      "",
+      "synthetic",
+      `--${boundary}--`,
+      ""
+    ].join("\r\n");
+
+    const uploadResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/context`,
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`,
+        "content-type": `multipart/form-data; boundary=${boundary}`
+      },
+      payload
+    });
+    expect(uploadResponse.statusCode).toBe(200);
+    expect(context.services.projectContextService.createContextFromUpload).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({
+        type: "chat_screenshot",
+        title: "WhatsApp onboarding screenshot",
+        caption: "WhatsApp screenshot showing onboarding feedback.",
+        tags: ["whatsapp"],
+        file: expect.objectContaining({
+          filename: "whatsapp.png",
+          mimeType: "image/png",
+          size: 9
+        })
+      })
+    );
+
+    const signedUrlResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/context/${contextId}/attachments/${attachmentId}/signed-url`,
+      headers: { authorization: `Bearer ${createToken("manager")}` }
+    });
+    expect(signedUrlResponse.statusCode).toBe(200);
+    expect(signedUrlResponse.json().data).toMatchObject({ url: "signed://context-attachment" });
+    expect(context.services.projectContextService.getContextAttachmentSignedUrl).toHaveBeenCalledWith(
+      projectId,
+      contextId,
+      attachmentId,
+      "user-1"
+    );
   });
 
   it("rejects unsafe or reserved manual context payloads before service dispatch", async () => {

@@ -16,7 +16,7 @@ Socrates is the AI copilot of Orchestra. It is not a generic chatbot. It is a **
 - decision records
 - communication threads and messages
 - Fireflies.ai transcript segments as internal communication evidence
-- manually added project context entries (`project_context`) for notes, decisions, manual transcripts, chat exports, meeting notes, task/team notes, and text-only captions
+- manually added project context entries (`project_context`) for notes, decisions, manual transcripts, chat exports, meeting notes, task/team notes, and captioned image/chart/screenshot context
 - dashboard snapshot facts
 
 This document should be treated as the implementation contract for:
@@ -48,7 +48,7 @@ Every substantive answer must come from one or more of:
 - `project_context`
 - `dashboard_snapshots`
 
-Manual context has source precedence `manual_context`. It is internal source evidence only. Current-truth answers may use it as supporting evidence, but it is not accepted Product Brain truth until the normal reviewed Product Brain/update path reflects it.
+Manual and image context have source precedence `manual_context`. They are internal source evidence only. Current-truth answers may use them as supporting evidence, but they are not accepted Product Brain truth until the normal reviewed Product Brain/update path reflects them. For caption-only image evidence, Socrates must not infer unseen pixels/OCR text and should include the limitation: “I only have the user-provided caption/description for this screenshot.”
 
 ### 2.2 Socrates is page-aware
 The same user question can require different evidence depending on where the user is.

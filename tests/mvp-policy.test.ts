@@ -15,6 +15,8 @@ import {
   shouldExposeClientPortal,
   shouldExposeFinance,
   shouldExposeSubscriptions,
+  shouldEnableImageContext,
+  shouldEnableImageVisionSummary,
   shouldRequireManagerApproval,
   shouldShowVersionHistory,
   shouldUseSimpleChangeApply
@@ -39,7 +41,9 @@ const mvpMode = {
   MVP_ENABLE_CALENDLY: false,
   MVP_SIMPLE_CHANGE_APPLY: true,
   MVP_REQUIRE_MANAGER_APPROVAL: false,
-  MVP_SHOW_VERSION_HISTORY: false
+  MVP_SHOW_VERSION_HISTORY: false,
+  MVP_ENABLE_IMAGE_CONTEXT: true,
+  MVP_ENABLE_IMAGE_VISION_SUMMARY: false
 } as const;
 
 describe("MVP policy", () => {
@@ -95,5 +99,9 @@ describe("MVP policy", () => {
     expect(shouldUseSimpleChangeApply(mvpMode)).toBe(true);
     expect(shouldRequireManagerApproval(mvpMode)).toBe(false);
     expect(shouldShowVersionHistory(mvpMode)).toBe(false);
+    expect(shouldEnableImageContext(mvpMode)).toBe(true);
+    expect(shouldEnableImageVisionSummary(mvpMode)).toBe(false);
+    expect(shouldEnableImageContext({ ...mvpMode, MVP_ENABLE_IMAGE_CONTEXT: false })).toBe(false);
+    expect(shouldEnableImageVisionSummary({ ...mvpMode, MVP_ENABLE_IMAGE_VISION_SUMMARY: true })).toBe(true);
   });
 });

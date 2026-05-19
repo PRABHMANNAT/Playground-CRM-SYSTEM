@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-18
+Generated: 2026-05-19
 
-Git commit: fdcb3b1
+Git commit: 8a23897
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -108,6 +108,7 @@ Source files used:
 - `prisma/migrations/0016_enterprise_audit_indexes/migration.sql`
 - `prisma/migrations/0017_mvp_project_responsibilities/migration.sql`
 - `prisma/migrations/0018_mvp_manual_context/migration.sql`
+- `prisma/migrations/0019_mvp_image_context_attachments/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -215,9 +216,9 @@ Primary source: `prisma/schema.prisma`.
 
 Prisma model count: 51
 
-Prisma enum count: 59
+Prisma enum count: 61
 
-Migration count: 18
+Migration count: 19
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -348,6 +349,7 @@ model User {
   createdProjectContextEntries ProjectContextEntry[] @relation("created_project_context_entries")
   updatedProjectContextEntries ProjectContextEntry[] @relation("updated_project_context_entries")
   deletedProjectContextEntries ProjectContextEntry[] @relation("deleted_project_context_entries")
+  createdProjectContextAttachments ProjectContextAttachment[] @relation("created_project_context_attachments")
 
   @@unique([orgId, email])
   @@map("users")
@@ -396,6 +398,7 @@ model User {
 | createdProjectContextEntries | createdProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("created_project_context_entries") | @relation("created_project_context_entries") |
 | updatedProjectContextEntries | updatedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("updated_project_context_entries") | @relation("updated_project_context_entries") |
 | deletedProjectContextEntries | deletedProjectContextEntries | ProjectContextEntry[] | no | yes | - | - | @relation("deleted_project_context_entries") | @relation("deleted_project_context_entries") |
+| createdProjectContextAttachments | createdProjectContextAttachments | ProjectContextAttachment[] | no | yes | - | - | @relation("created_project_context_attachments") | @relation("created_project_context_attachments") |
 
 Constraints and mappings:
 
@@ -854,25 +857,34 @@ Primary key: `id`
 
 ```prisma
 model ProjectContextAttachment {
-  id              String              @id @default(uuid()) @db.Uuid
-  orgId           String              @map("org_id") @db.Uuid
-  projectId       String              @map("project_id") @db.Uuid
-  contextEntryId  String              @map("context_entry_id") @db.Uuid
+  id              String                                @id @default(uuid()) @db.Uuid
+  orgId           String                                @map("org_id") @db.Uuid
+  projectId       String                                @map("project_id") @db.Uuid
+  contextEntryId  String                                @map("context_entry_id") @db.Uuid
+  attachmentKind  ProjectContextAttachmentKind          @default(other) @map("attachment_kind")
   filename        String?
-  mimeType        String?             @map("mime_type")
-  fileSize        BigInt?             @map("file_size")
-  storageKey      String?             @map("storage_key")
-  providerUrl     String?             @map("provider_url")
-  storageStatus   String              @default("metadata_only") @map("storage_status")
-  metadataJson    Json                @default("{}") @map("metadata_json")
-  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  originalFilename String?                              @map("original_filename")
+  safeFilename    String?                               @map("safe_filename")
+  mimeType        String?                               @map("mime_type")
+  fileSize        BigInt?                               @map("file_size")
+  checksumSha256  String?                               @map("checksum_sha256")
+  storageKey      String?                               @map("storage_key")
+  providerUrl     String?                               @map("provider_url")
+  storageStatus   ProjectContextAttachmentStorageStatus @default(metadata_only) @map("storage_status")
+  caption         String?
+  description     String?
+  metadataJson    Json                                  @default("{}") @map("metadata_json")
+  createdByUserId String                                @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  organization    Organization        @relation(fields: [orgId], references: [id])
-  project         Project             @relation(fields: [projectId], references: [id])
-  contextEntry    ProjectContextEntry @relation(fields: [contextEntryId], references: [id])
+  organization    Organization                          @relation(fields: [orgId], references: [id])
+  project         Project                               @relation(fields: [projectId], references: [id])
+  contextEntry    ProjectContextEntry                   @relation(fields: [contextEntryId], references: [id])
+  createdBy       User                                  @relation("created_project_context_attachments", fields: [createdByUserId], references: [id])
 
   @@index([projectId])
   @@index([contextEntryId])
+  @@index([projectId, attachmentKind])
   @@map("project_context_attachments")
 }
 ```
@@ -883,22 +895,31 @@ model ProjectContextAttachment {
 | orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
 | projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
 | contextEntryId | context_entry_id | String | no | no | - | @db.Uuid | - | @map("context_entry_id") @db.Uuid |
+| attachmentKind | attachment_kind | ProjectContextAttachmentKind | no | no | @default(other) @map("attachment_kind") | - | - | @default(other) @map("attachment_kind") |
 | filename | filename | String? | yes | no | - | - | - | - |
+| originalFilename | original_filename | String? | yes | no | - | - | - | @map("original_filename") |
+| safeFilename | safe_filename | String? | yes | no | - | - | - | @map("safe_filename") |
 | mimeType | mime_type | String? | yes | no | - | - | - | @map("mime_type") |
 | fileSize | file_size | BigInt? | yes | no | - | - | - | @map("file_size") |
+| checksumSha256 | checksum_sha256 | String? | yes | no | - | - | - | @map("checksum_sha256") |
 | storageKey | storage_key | String? | yes | no | - | - | - | @map("storage_key") |
 | providerUrl | provider_url | String? | yes | no | - | - | - | @map("provider_url") |
-| storageStatus | storage_status | String | no | no | @default("metadata_only") @map("storage_status") | - | - | @default("metadata_only") @map("storage_status") |
+| storageStatus | storage_status | ProjectContextAttachmentStorageStatus | no | no | @default(metadata_only) @map("storage_status") | - | - | @default(metadata_only) @map("storage_status") |
+| caption | caption | String? | yes | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
 | metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
 | createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
 | organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
 | project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 | contextEntry | contextEntry | ProjectContextEntry | no | no | - | - | @relation(fields: [contextEntryId], references: [id]) | @relation(fields: [contextEntryId], references: [id]) |
+| createdBy | createdBy | User | no | no | - | - | @relation("created_project_context_attachments", fields: [createdByUserId], references: [id]) | @relation("created_project_context_attachments", fields: [createdByUserId], references: [id]) |
 
 Constraints and mappings:
 
 - `@@index([projectId])`
 - `@@index([contextEntryId])`
+- `@@index([projectId, attachmentKind])`
 - `@@map("project_context_attachments")`
 
 
@@ -3539,6 +3560,33 @@ enum ProjectContextStatus {
 ```
 
 
+### ProjectContextAttachmentKind
+
+Values: `image`, `document`, `text`, `other`
+
+```prisma
+enum ProjectContextAttachmentKind {
+  image
+  document
+  text
+  other
+}
+```
+
+
+### ProjectContextAttachmentStorageStatus
+
+Values: `stored`, `metadata_only`, `failed`
+
+```prisma
+enum ProjectContextAttachmentStorageStatus {
+  stored
+  metadata_only
+  failed
+}
+```
+
+
 ### DocumentKind
 
 Values: `prd`, `srs`, `meeting_note`, `call_note`, `reference`, `internal_note`, `other`
@@ -4259,14 +4307,14 @@ enum ClientShareStatus {
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
 | Organization | organizations | 2 | 19 |
-| User | users | 9 | 29 |
+| User | users | 9 | 30 |
 | RefreshToken | refresh_tokens | 6 | 2 |
 | Project | projects | 5 | 44 |
 | ProjectMember | project_members | 9 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
 | ProjectContextChunk | project_context_chunks | 11 | 3 |
-| ProjectContextAttachment | project_context_attachments | 10 | 3 |
+| ProjectContextAttachment | project_context_attachments | 15 | 4 |
 | Document | documents | 5 | 3 |
 | DocumentVersion | document_versions | 13 | 5 |
 | DocumentSection | document_sections | 16 | 4 |
@@ -4345,6 +4393,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | ProjectContextChunk | @@map("project_context_chunks") |
 | ProjectContextAttachment | @@index([projectId]) |
 | ProjectContextAttachment | @@index([contextEntryId]) |
+| ProjectContextAttachment | @@index([projectId, attachmentKind]) |
 | ProjectContextAttachment | @@map("project_context_attachments") |
 | Document | @@map("documents") |
 | DocumentVersion | @@unique([documentId, checksumSha256]) |
@@ -4507,6 +4556,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0016_enterprise_audit_indexes | prisma/migrations/0016_enterprise_audit_indexes/migration.sql | 488 |
 | 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2735 |
 | 0018_mvp_manual_context | prisma/migrations/0018_mvp_manual_context/migration.sql | 6361 |
+| 0019_mvp_image_context_attachments | prisma/migrations/0019_mvp_image_context_attachments/migration.sql | 2292 |
 
 
 ## 7. API Request/Response Schemas
@@ -4643,6 +4693,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId | internalAuthGuard |
 | src/modules/projects/context.routes.ts | PATCH | /projects/:projectId/context/:contextId | internalAuthGuard |
 | src/modules/projects/context.routes.ts | DELETE | /projects/:projectId/context/:contextId | internalAuthGuard |
+| src/modules/projects/context.routes.ts | GET | /projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url | internalAuthGuard |
 | src/modules/projects/context.routes.ts | POST | /projects/:projectId/context/:contextId/reindex | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | GET | /projects/:projectId/responsibilities | internalAuthGuard |
 | src/modules/projects/responsibilities.routes.ts | POST | /projects/:projectId/responsibilities | internalAuthGuard |
@@ -4784,6 +4835,8 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/context.schemas.ts | projectContextImportanceSchema |
 | src/modules/projects/context.schemas.ts | projectContextParamsSchema |
 | src/modules/projects/context.schemas.ts | projectContextEntryParamsSchema |
+| src/modules/projects/context.schemas.ts | projectContextAttachmentParamsSchema |
+| src/modules/projects/context.schemas.ts | projectContextUploadTypeSchema |
 | src/modules/projects/context.schemas.ts | createProjectContextEntrySchema |
 | src/modules/projects/context.schemas.ts | updateProjectContextEntrySchema |
 | src/modules/projects/context.schemas.ts | listProjectContextEntriesQuerySchema |
@@ -4815,6 +4868,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/auth/routes.ts | loginSchema | inline route/service schema |
 | src/modules/auth/routes.ts | refreshSchema | inline route/service schema |
 | src/modules/brain/routes.ts | projectParamsSchema | inline route/service schema |
+| src/modules/projects/context.routes.ts | multipartFieldSchema | inline route/service schema |
 | src/modules/projects/routes.ts | createProjectSchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectParamsSchema | inline route/service schema |
 | src/modules/projects/routes.ts | auditEventsQuerySchema | inline route/service schema |
@@ -5361,6 +5415,12 @@ Source: `src/config/env.ts`.
 | MVP_SIMPLE_CHANGE_APPLY | booleanString("false") | - | yes | no |
 | MVP_REQUIRE_MANAGER_APPROVAL | booleanString("true") | - | yes | no |
 | MVP_SHOW_VERSION_HISTORY | booleanString("true") | - | yes | no |
+| MVP_ENABLE_IMAGE_CONTEXT | booleanString("true") | - | yes | no |
+| MVP_ENABLE_IMAGE_VISION_SUMMARY | booleanString("false") | - | yes | no |
+| MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES | z.coerce | - | yes | no |
+| MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES | z.coerce | - | yes | no |
+| MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES | csvList("image/png,image/jpeg,image/webp") | - | yes | no |
+| MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES | csvList( | - | yes | no |
 | DATABASE_URL | z.string().min(1) | - | yes | yes |
 | DIRECT_URL | z.string().optional() | - | no | yes |
 | REDIS_URL | z.string().default("redis://localhost:6379") | "redis://localhost:6379" | no | yes |

@@ -80,7 +80,20 @@ Part 4 adds first-class internal manual context evidence:
 
 Normal mode keeps manual-context mutations manager-only through `ProjectService.ensureProjectMemberCanManageTeamContext`. MVP mode with equal access enabled lets active internal `manager` and `dev` project members mutate and reindex manual context. Reads require active project membership. JWT workspace clients, tokenized client routes, inactive members, non-members, and wrong-project refs remain blocked.
 
-Part 4 does not implement full image/chart upload, OCR/vision, audio transcription, Mermaid persistence, coding-requirements extraction, Socrates action creation, rollback/history restore, or automatic Product Brain truth mutation.
+## Part 5 Image And Screenshot Context
+
+Part 5 extends manual context with stored context attachments:
+
+- Migration `0019_mvp_image_context_attachments` adds typed attachment metadata, checksum, captions/descriptions, creator tracking, and enum-backed storage status.
+- `POST /v1/projects/:projectId/context` accepts both JSON manual context and multipart uploads with `file`, `type`, `title`, `caption`, optional `description`, `sourceDate`, `tags`, `participants`, `linkedMemberId`, and `importance`.
+- Image/chart/screenshot/WhatsApp screenshot uploads store the original file through `StorageDriver`, require a caption, and index only caption/description/manual summary plus an evidence limitation; binary image bytes are not parsed as text.
+- PDF/DOCX/TXT/Markdown context uploads store the original file and use existing safe parser helpers to build context body/chunks where possible.
+- Audio files are rejected in MVP mode with `audio_file_context_not_supported_in_mvp`; direct WhatsApp integration remains disabled unless a later connector part enables it.
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url` validates internal project access and attachment ownership before returning a short-lived viewer URL.
+- Socrates/RAG keeps `project_context` citations/open targets and may include optional `attachmentId`; caption-only image answers must be explicit that only user-provided caption/description is available.
+- Dashboard `manualContext` remains bounded and adds image/chart/screenshot counts without bodies, captions, storage keys, or URLs.
+
+Part 5 does not implement OCR-heavy behavior, fake AI vision summaries, raw audio/MP3 transcription, direct WhatsApp provider import, Mermaid persistence, coding-requirements extraction, Socrates action creation, rollback/history restore, or automatic Product Brain truth mutation.
 
 ## Release Boundary
 

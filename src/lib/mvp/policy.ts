@@ -14,6 +14,8 @@ export type MvpPolicyEnv = {
   MVP_SIMPLE_CHANGE_APPLY?: boolean;
   MVP_REQUIRE_MANAGER_APPROVAL?: boolean;
   MVP_SHOW_VERSION_HISTORY?: boolean;
+  MVP_ENABLE_IMAGE_CONTEXT?: boolean;
+  MVP_ENABLE_IMAGE_VISION_SUMMARY?: boolean;
 };
 
 export type MvpMembershipLike =
@@ -134,6 +136,14 @@ export function shouldRequireManagerApproval(env: MvpPolicyEnv | null | undefine
 
 export function shouldShowVersionHistory(env: MvpPolicyEnv | null | undefined) {
   return !isMvpMode(env) || env?.MVP_SHOW_VERSION_HISTORY !== false;
+}
+
+export function shouldEnableImageContext(env: MvpPolicyEnv | null | undefined) {
+  return !isMvpMode(env) || env?.MVP_ENABLE_IMAGE_CONTEXT !== false;
+}
+
+export function shouldEnableImageVisionSummary(env: MvpPolicyEnv | null | undefined) {
+  return isMvpMode(env) && env?.MVP_ENABLE_IMAGE_VISION_SUMMARY === true;
 }
 
 function normalizeMembership(membershipOrRole: MvpMembershipLike) {

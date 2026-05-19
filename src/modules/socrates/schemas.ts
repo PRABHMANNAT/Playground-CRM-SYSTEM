@@ -172,6 +172,7 @@ export const openTargetRefSchema = z.union([
       projectId: z.string().uuid(),
       contextId: z.string().uuid(),
       contextChunkId: z.string().uuid().optional(),
+      attachmentId: z.string().uuid().optional(),
     }).strict(),
   }).strict(),
 ]);

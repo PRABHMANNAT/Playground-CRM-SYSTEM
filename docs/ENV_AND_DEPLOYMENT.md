@@ -781,4 +781,15 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 The MVP profile is controlled by `MVP_*` variables in `.env.example`. Defaults preserve the full backend profile. Recommended MVP deployments set `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, disable advanced connectors/client portal/finance/subscriptions/external calendar/version-history as needed, and keep `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai`.
 
+Part 5 image/screenshot context flags:
+
+- `MVP_ENABLE_IMAGE_CONTEXT=true` enables stored captioned image/chart/screenshot context in MVP mode.
+- `MVP_ENABLE_IMAGE_VISION_SUMMARY=false` keeps AI vision disabled by default; production does not require a vision provider while this is false.
+- `MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES=10485760` caps image uploads.
+- `MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES=26214400` caps non-image context attachments.
+- `MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES=image/png,image/jpeg,image/webp`.
+- `MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown`.
+
+Audio files remain rejected in MVP mode even if a transcription provider is configured elsewhere. Direct WhatsApp provider integration remains gated by communication-provider flags/readiness; WhatsApp screenshots are manual image context.
+
 MVP mode is allowed in production, but it is a product profile, not launch proof. Live readiness still requires migrated Postgres, worker, storage, AI provider, HTTP smoke, and provider credentials where applicable.

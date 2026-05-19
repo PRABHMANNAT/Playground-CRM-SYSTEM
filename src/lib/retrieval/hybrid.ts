@@ -761,6 +761,12 @@ async function retrieveProjectContext(
           source_date: Date | null;
           linked_member_id: string | null;
           importance: string;
+          attachment_id: string | null;
+          attachment_kind: string | null;
+          attachment_mime_type: string | null;
+          attachment_original_filename: string | null;
+          attachment_caption: string | null;
+          attachment_description: string | null;
           vec_dist: number | null;
         }>
       >(
@@ -778,9 +784,22 @@ async function retrieveProjectContext(
           pce.source_date,
           pce.linked_member_id,
           pce.importance,
+          pca.id AS attachment_id,
+          pca.attachment_kind AS attachment_kind,
+          pca.mime_type AS attachment_mime_type,
+          pca.original_filename AS attachment_original_filename,
+          pca.caption AS attachment_caption,
+          pca.description AS attachment_description,
           (pcc.embedding <=> $2::vector) AS vec_dist
         FROM project_context_chunks pcc
         JOIN project_context_entries pce ON pce.id = pcc.context_entry_id
+        LEFT JOIN LATERAL (
+          SELECT id, attachment_kind, mime_type, original_filename, caption, description
+          FROM project_context_attachments
+          WHERE context_entry_id = pce.id
+          ORDER BY created_at ASC
+          LIMIT 1
+        ) pca ON TRUE
         WHERE pcc.project_id = $1
           AND pce.status = 'active'
           AND pcc.embedding IS NOT NULL
@@ -799,7 +818,14 @@ async function retrieveProjectContext(
       contextEntry: { status: "active" }
     },
     include: {
-      contextEntry: true
+      contextEntry: {
+        include: {
+          attachments: {
+            orderBy: { createdAt: "asc" },
+            take: 1
+          }
+        }
+      }
     },
     orderBy: { updatedAt: "desc" },
     take: Math.max(topK * 4, 20)
@@ -822,6 +848,16 @@ async function retrieveProjectContext(
       sourceDate: chunk.source_date,
       linkedMemberId: chunk.linked_member_id,
       importance: chunk.importance,
+      attachment: chunk.attachment_id
+        ? {
+            attachmentId: chunk.attachment_id,
+            attachmentKind: chunk.attachment_kind,
+            mimeType: chunk.attachment_mime_type,
+            originalFilename: chunk.attachment_original_filename,
+            caption: chunk.attachment_caption,
+            description: chunk.attachment_description
+          }
+        : null,
       lexicalScore: lex,
       vectorScore: vecSim,
       stage: "dense"
@@ -844,6 +880,16 @@ async function retrieveProjectContext(
       sourceDate: chunk.contextEntry.sourceDate,
       linkedMemberId: chunk.contextEntry.linkedMemberId,
       importance: chunk.contextEntry.importance,
+      attachment: chunk.contextEntry.attachments[0]
+        ? {
+            attachmentId: chunk.contextEntry.attachments[0].id,
+            attachmentKind: chunk.contextEntry.attachments[0].attachmentKind,
+            mimeType: chunk.contextEntry.attachments[0].mimeType,
+            originalFilename: chunk.contextEntry.attachments[0].originalFilename ?? chunk.contextEntry.attachments[0].filename,
+            caption: chunk.contextEntry.attachments[0].caption,
+            description: chunk.contextEntry.attachments[0].description
+          }
+        : null,
       lexicalScore: lex,
       vectorScore: 0,
       stage: "lexical"
@@ -870,6 +916,14 @@ function mapProjectContextCandidate(input: {
   sourceDate: Date | null;
   linkedMemberId: string | null;
   importance: string;
+  attachment?: {
+    attachmentId: string | null;
+    attachmentKind: string | null;
+    mimeType: string | null;
+    originalFilename: string | null;
+    caption: string | null;
+    description: string | null;
+  } | null;
   lexicalScore: number;
   vectorScore: number;
   stage: "dense" | "lexical";
@@ -882,6 +936,7 @@ function mapProjectContextCandidate(input: {
     lexicalScore: input.lexicalScore
   }) + importanceBoost + 0.35;
   const label = `${input.title} (${input.type})`;
+  const isImageContext = input.attachment?.attachmentKind === "image" || input.type === "chart_caption" || input.type === "screenshot_caption";
   return {
     id: input.id,
     sourceType: "project_context",
@@ -897,14 +952,19 @@ function mapProjectContextCandidate(input: {
     evidenceRole: "manual_context",
     openTarget: {
       targetType: "project_context",
-      targetRef: { projectId: input.projectId, contextId: input.contextEntryId, contextChunkId: input.id }
+      targetRef: {
+        projectId: input.projectId,
+        contextId: input.contextEntryId,
+        contextChunkId: input.id,
+        ...(input.attachment?.attachmentId ? { attachmentId: input.attachment.attachmentId } : {})
+      }
     },
     citationRef: { type: "project_context", id: input.contextEntryId, label },
     vectorScore: input.vectorScore,
     lexicalScore: input.lexicalScore,
     citationAvailabilityScore: 1,
     retrievalStage: input.stage,
-    whySelected: `manual context; type=${input.type}; lexical=${input.lexicalScore.toFixed(3)}${input.vectorScore ? ` vector=${input.vectorScore.toFixed(3)}` : ""}`,
+    whySelected: `${isImageContext ? "captioned image context" : "manual context"}; type=${input.type}; lexical=${input.lexicalScore.toFixed(3)}${input.vectorScore ? ` vector=${input.vectorScore.toFixed(3)}` : ""}`,
     finalScore,
     isClientSafe: false,
     isInternalOnly: true,

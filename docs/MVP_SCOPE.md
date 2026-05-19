@@ -17,7 +17,7 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 
 - New PRD/SRS generation flow.
 - New manual context model beyond Part 4.
-- Image/chart/screenshot context model.
+- Image/chart/screenshot context model beyond the Part 5 stored captioned-context path.
 - Mermaid diagram persistence.
 - Coding requirements extraction.
 - Socrates action layer.
@@ -26,13 +26,14 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 
 These remain later MVP steps. The Part 1 branch only adds the runtime profile and policy foundation.
 
-## Included Through Part 4 On `mvp-v0`
+## Included Through Part 5 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.
 - Part 3: generated PRD/SRS documents persisted through immutable `Document`/`DocumentVersion` flow and normal parse/chunk/embed/Product Brain rebuild paths.
 - Part 4: internal manual context entries (`ProjectContextEntry`) with dedicated chunks, metadata-only attachments, soft delete, audit/change tracking, Socrates `project_context` evidence, dashboard `manualContext` summary, and generated-document `context:<uuid>` refs.
+- Part 5: multipart context uploads for charts, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image bytes are stored safely but only caption/description/manual summary is indexed; audio transcription, OCR-heavy behavior, direct WhatsApp integration, and fake vision summaries remain out of scope.
 
-Manual context remains source evidence only. It does not automatically mutate accepted Product Brain or Live Doc truth.
+Manual and image context remain source evidence only. They do not automatically mutate accepted Product Brain or Live Doc truth.
 
 ## Safety Boundaries
 

@@ -2087,7 +2087,7 @@ Persistence: generated output is stored through `DocumentService.uploadFile` as 
 
 ## MVP Part 4 Manual Context API
 
-Part 4 adds first-class internal manual context evidence. Manual context supports Socrates/RAG, generated PRD/SRS context refs, Product Brain source-package evidence, Live Doc provenance support through the normal Product Brain/Live Doc path, and bounded dashboard summaries. It is not accepted Product Brain truth by itself.
+Part 4 adds first-class internal manual context evidence. Part 5 extends it with stored image/chart/screenshot and context-file attachments. Manual/image context supports Socrates/RAG, generated PRD/SRS context refs, Product Brain source-package evidence, Live Doc provenance support through the normal Product Brain/Live Doc path, and bounded dashboard summaries. It is not accepted Product Brain truth by itself.
 
 Routes:
 
@@ -2097,6 +2097,7 @@ Routes:
 - `PATCH /v1/projects/:projectId/context/:contextId`
 - `DELETE /v1/projects/:projectId/context/:contextId`
 - `POST /v1/projects/:projectId/context/:contextId/reindex`
+- `GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
 
 Create body:
 
@@ -2114,16 +2115,22 @@ Create body:
 }
 ```
 
-Types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, and `other`. `generated_prd` and `generated_srs` are reserved. Chart/screenshot captions are text-only; Part 4 does not upload or parse images.
+Types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, and `other`. `generated_prd` and `generated_srs` are reserved.
+
+Multipart `POST /v1/projects/:projectId/context` accepts fields `file`, `type`, `title`, `caption`, `description`, `sourceDate`, `tags`, `participants`, `linkedMemberId`, and `importance`. Upload type aliases map `chart_image -> chart_caption`, `screenshot -> screenshot_caption`, `chat_screenshot -> screenshot_caption` with chat metadata, and `whatsapp_screenshot -> screenshot_caption` with WhatsApp screenshot metadata. Image/chart/screenshot uploads require `caption`; binary image bytes are stored but are not parsed as text. The indexed body uses caption, optional description, attachment metadata, and the limitation sentence: `This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.`
+
+Default supported image MIME types: `image/png`, `image/jpeg`, `image/webp`. Default supported context file MIME types: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `text/plain`, `text/markdown`. Audio MIME types and audio extensions return `audio_file_context_not_supported_in_mvp`; unsupported file types return `unsupported_context_file_type`.
 
 List query supports `type`, `importance`, `linkedMemberId`, `q`, `tag`, `page`, `pageSize`, and `includeDeleted`. Deleted rows are hidden by default. `includeDeleted=true` requires manage-context permission.
 
-Manual context DTO fields: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`. DTOs do not expose password hashes, provider credentials, audit internals, or raw embedding vectors.
+Manual context DTO fields: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`. Attachment DTOs expose safe metadata (`id`, `attachmentKind`, `originalFilename`, `safeFilename`, `mimeType`, `fileSize`, `checksumSha256`, `caption`, `description`, `storageStatus`, metadata, and open target) and do not expose raw `storageKey`. DTOs do not expose password hashes, provider credentials, audit internals, raw signed URLs, or raw embedding vectors.
 
-Reindex returns `{ ok: true, contextId, status: "queued" }` and enqueues `index_project_context_entry`. Create/update/delete/reindex emit `project_context_created`, `project_context_updated`, `project_context_deleted`, and `project_context_reindexed` audit events with body hash/body length, not full body.
+The signed-url route validates internal auth, project membership, active context, and attachment ownership before returning `{ attachmentId, contextId, url, expiresInSeconds, mimeType, originalFilename }`.
 
-Project dashboard payloads include `manualContext` with total/high/decision/transcript counts, latest timestamp, team/task note counts, and `quickLinks.contextPath`. No manual context body is included in dashboard summaries.
+Reindex returns `{ ok: true, contextId, status: "queued" }` and enqueues `index_project_context_entry`. Create/update/delete/reindex emit `project_context_created`, `project_context_updated`, `project_context_deleted`, and `project_context_reindexed` audit events with body hash/body length, not full body. Stored multipart attachments also emit `project_context_attachment_uploaded` with attachment id/kind, MIME type, file size, checksum, caption/description lengths, actor, and project; audit never stores image bytes, raw signed URLs, storage credentials, or raw storage keys.
 
-Socrates can cite `project_context` and return `project_context` open targets. Manual context is internal only and client-safe contexts/tokenized client routes do not expose it.
+Project dashboard payloads include `manualContext` with total/high/decision/transcript counts, image/chart/screenshot counts, latest timestamp, team/task note counts, and `quickLinks.contextPath`. No manual context body, caption, description, storage key, or signed URL is included in dashboard summaries.
+
+Socrates can cite `project_context` and return `project_context` open targets with optional `attachmentId`. For caption-only image evidence, Socrates should state: `I only have the user-provided caption/description for this screenshot.` Manual/image context is internal only and client-safe contexts/tokenized client routes do not expose it.
 
 Audit: `generated_document_created` records document/version ids, kind, template, title, prompt hash/length, context ref count, rebuild status, actor, project, and timestamp. Full prompts and raw context are not stored in audit payloads.

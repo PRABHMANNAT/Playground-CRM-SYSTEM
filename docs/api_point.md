@@ -3696,9 +3696,9 @@ Rules:
 - Status `queued` means parse/chunk/embed is still running; status `ready` means processing completed inline or the existing version was already ready.
 - Generated docs feed Socrates/Product Brain/Live Doc only through the normal document processing and rebuild path; they are not accepted Product Brain truth automatically.
 
-### MVP Part 4 manual context endpoints
+### MVP Part 4/5 manual and image context endpoints
 
-Manual context is internal source evidence for notes, decisions, chat exports, manual transcripts, meeting notes, task/team context, and text-only chart/screenshot captions. It is not accepted Product Brain truth and does not implement Part 5 image/OCR/vision or audio transcription.
+Manual context is internal source evidence for notes, decisions, chat exports, manual transcripts, meeting notes, task/team context, and captions. Part 5 adds multipart uploads for image/chart/screenshot context and PDF/DOCX/TXT/Markdown context files. It is not accepted Product Brain truth and does not implement OCR-heavy parsing, audio transcription, direct WhatsApp integration, or fake vision summaries.
 
 `GET /v1/projects/:projectId/context`
 
@@ -3720,6 +3720,22 @@ Manual context is internal source evidence for notes, decisions, chat exports, m
 }
 ```
 
+Same route for multipart:
+
+```http
+POST /v1/projects/:projectId/context
+Content-Type: multipart/form-data
+
+file=<png|jpg|webp|pdf|docx|txt|md>
+type=chart_image|screenshot|chat_screenshot|whatsapp_screenshot|chat_export|manual_transcript|meeting_note|other
+title=Onboarding KYC chart
+caption=Chart showing KYC drop-off
+description=Optional user summary
+tags=["onboarding","kyc"]
+```
+
+Image/chart/screenshot uploads require `caption`; binary image bytes are stored but not parsed as text. Audio files return `audio_file_context_not_supported_in_mvp`. Unsupported files return `unsupported_context_file_type`. WhatsApp screenshots use this manual image path; WhatsApp text exports use `chat_export`. Direct WhatsApp provider ingestion is not part of Part 5.
+
 `GET /v1/projects/:projectId/context/:contextId`
 
 → `ProjectContextItem`
@@ -3736,8 +3752,14 @@ Manual context is internal source evidence for notes, decisions, chat exports, m
 
 → `{ ok: true, contextId, status: "queued" }`
 
+`GET /v1/projects/:projectId/context/:contextId/attachments/:attachmentId/signed-url`
+
+→ `{ attachmentId, contextId, url, expiresInSeconds, mimeType, originalFilename }`
+
 `ProjectContextItem`: `{ id, projectId, type, title, body, sourceDate, participants, tags, linkedMemberId, linkedMember, importance, source, status, createdByUserId, updatedByUserId, createdAt, updatedAt, deletedAt, attachments, chunksSummary }`.
 
 Allowed user-created types: `manual_note`, `decision_note`, `team_note`, `task_note`, `chat_export`, `manual_transcript`, `meeting_note`, `chart_caption`, `screenshot_caption`, `other`. `generated_prd` and `generated_srs` are reserved.
 
-Dashboard: project dashboard responses include `manualContext` summary. Socrates: manual-context questions can return `project_context` citations/open targets. Deleted context is hidden from list/RAG/dashboard by default. Frontend must render bodies as text/sanitized markdown, not trusted HTML.
+Attachment items expose safe metadata only: id, kind, original/safe filename, MIME type, file size, checksum, caption, description, storage status, metadata, and open target. Raw storage keys are not returned. Image context bodies include the evidence limitation: “This image was not parsed as text. Socrates only has the user-provided caption/description unless vision summary is enabled.”
+
+Dashboard: project dashboard responses include `manualContext` summary plus image/chart/screenshot counts, never bodies/captions/storage URLs. Socrates: manual-context questions can return `project_context` citations/open targets with optional `attachmentId` and should state caption-only limitations. Deleted context is hidden from list/RAG/dashboard by default. Frontend must render bodies as text/sanitized markdown, not trusted HTML.

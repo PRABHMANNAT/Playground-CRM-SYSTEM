@@ -44,7 +44,7 @@ Fireflies.ai coverage is part of the communication and Socrates eval surface. Me
 
 MVP Part 3 generated PRD/SRS coverage is tested in the backend unit/route suites. Generated markdown is persisted as a normal document version, then becomes Socrates/Product Brain evidence through the existing parse/chunk/embed and rebuild paths. Future eval fixtures may add generated-document cases, but dry-run/mock evals must not claim live AI launch proof.
 
-MVP Part 4 manual context coverage is tested in backend service/route/retrieval/validation suites. Manual context retrieval uses `manual_context` intent and `project_context` citations/open targets. Future materialized eval fixtures should add cases for “What did we manually record about onboarding?”, “Who said the KYC decision?”, manual transcript lookup, deleted-context exclusion, and client-safe leakage denial.
+MVP Part 4/5 manual and image context coverage is tested in backend service/route/retrieval/validation suites. Manual/image context retrieval uses `manual_context` intent and `project_context` citations/open targets, including optional `attachmentId` for image evidence. Future materialized eval fixtures should add cases for “What did we manually record about onboarding?”, “Who said the KYC decision?”, “What does the onboarding screenshot say?”, caption-only limitation wording, manual transcript lookup, deleted-context exclusion, wrong-project attachment exclusion, and client-safe leakage denial.
 
 ## Fixture model
 

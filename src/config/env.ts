@@ -74,6 +74,22 @@ function communicationProviderList(defaultValue: string) {
     });
 }
 
+function csvList(defaultValue: string) {
+  return z
+    .string()
+    .default(defaultValue)
+    .transform((value) =>
+      Array.from(
+        new Set(
+          value
+            .split(",")
+            .map((item) => item.trim().toLowerCase())
+            .filter(Boolean)
+        )
+      )
+    );
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -113,6 +129,24 @@ const envSchema = z.object({
   MVP_SIMPLE_CHANGE_APPLY: booleanString("false"),
   MVP_REQUIRE_MANAGER_APPROVAL: booleanString("true"),
   MVP_SHOW_VERSION_HISTORY: booleanString("true"),
+  MVP_ENABLE_IMAGE_CONTEXT: booleanString("true"),
+  MVP_ENABLE_IMAGE_VISION_SUMMARY: booleanString("false"),
+  MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50 * 1024 * 1024)
+    .default(10 * 1024 * 1024),
+  MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100 * 1024 * 1024)
+    .default(25 * 1024 * 1024),
+  MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: csvList("image/png,image/jpeg,image/webp"),
+  MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: csvList(
+    "application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+  ),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().optional(),
   REDIS_URL: z.string().default("redis://localhost:6379"),

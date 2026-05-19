@@ -67,7 +67,20 @@ function createDeps() {
       findMany: vi.fn().mockResolvedValue([makeContextRow()]),
       findFirst: vi.fn().mockResolvedValue(makeContextRow()),
       findUnique: vi.fn().mockResolvedValue(makeContextRow()),
-      create: vi.fn().mockImplementation(async ({ data }: any) => makeContextRow(data)),
+      create: vi.fn().mockImplementation(async ({ data }: any) =>
+        makeContextRow({
+          ...data,
+          attachments: data.attachments?.create
+            ? [
+                {
+                  ...data.attachments.create,
+                  createdAt,
+                  storageStatus: data.attachments.create.storageStatus ?? "metadata_only"
+                }
+              ]
+            : []
+        })
+      ),
       update: vi.fn().mockImplementation(async ({ data }: any) =>
         makeContextRow({
           title: data.title ?? "KYC onboarding decision",
@@ -83,7 +96,16 @@ function createDeps() {
     },
     projectContextAttachment: {
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
-      deleteMany: vi.fn().mockResolvedValue({ count: 0 })
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findFirst: vi.fn().mockResolvedValue({
+        id: "attachment-1",
+        contextEntryId: contextId,
+        storageKey: "projects/project-1/context/ctx/attachment/hash.png",
+        storageStatus: "stored",
+        mimeType: "image/png",
+        originalFilename: "chart.png",
+        filename: "chart.png"
+      })
     },
     projectContextChunk: {
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -125,7 +147,22 @@ function createDeps() {
   const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) } as any;
   const embeddings = { embedText: vi.fn().mockResolvedValue(Array.from({ length: 1536 }, () => 0.1)) } as any;
   const telemetry = { increment: vi.fn() } as any;
-  return { prisma, projectService, auditService, jobs, embeddings, telemetry };
+  const storage = {
+    putObject: vi.fn().mockImplementation(async ({ key, body }: any) => ({ key, size: body.length })),
+    getObject: vi.fn(),
+    getSignedUrl: vi.fn().mockResolvedValue("signed://context-attachment")
+  } as any;
+  const env = {
+    MVP_MODE: true,
+    MVP_ENABLE_IMAGE_CONTEXT: true,
+    MVP_ENABLE_IMAGE_VISION_SUMMARY: false,
+    MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES: 10 * 1024 * 1024,
+    MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: 25 * 1024 * 1024,
+    MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/jpeg", "image/webp"],
+    MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown"],
+    SIGNED_URL_TTL_SECONDS: 3600
+  } as any;
+  return { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env };
 }
 
 describe("ProjectContextService", () => {
@@ -147,8 +184,8 @@ describe("ProjectContextService", () => {
   });
 
   it("creates active manual context with safe DTO, audit, index job, and dashboard refresh", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     const created = await service.createContext("project-1", "manager-1", {
       type: "decision_note",
@@ -206,11 +243,11 @@ describe("ProjectContextService", () => {
   });
 
   it("preserves normal-mode manager-only mutation by delegating to project policy", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
     projectService.ensureProjectMemberCanManageTeamContext.mockRejectedValue(
       new AppError(403, "Manager access required", "manager_access_required")
     );
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     await expect(
       service.createContext("project-1", "dev-1", {
@@ -227,8 +264,8 @@ describe("ProjectContextService", () => {
   });
 
   it("lists context through read policy and hides deleted rows by default", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     const result = await service.listContext("project-1", "dev-1", {
       q: "kyc",
@@ -254,8 +291,8 @@ describe("ProjectContextService", () => {
   });
 
   it("requires manage permission to include deleted context", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     await service.listContext("project-1", "manager-1", {
       page: 1,
@@ -272,8 +309,8 @@ describe("ProjectContextService", () => {
   });
 
   it("updates and soft-deletes context with safe audit snapshots", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     await service.updateContext("project-1", contextId, "manager-1", {
       title: "Updated KYC decision",
@@ -307,9 +344,127 @@ describe("ProjectContextService", () => {
     expect(prisma.projectContextChunk.deleteMany).toHaveBeenCalledWith({ where: { contextEntryId: contextId } });
   });
 
+  it("creates image context uploads with stored attachment metadata, caption body, audit, and indexing", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    const created = await service.createContextFromUpload("project-1", "manager-1", {
+      type: "chart_image",
+      title: "Onboarding KYC chart",
+      caption: "Chart shows onboarding drop-off at the KYC step.",
+      description: "User-provided product analytics screenshot.",
+      sourceDate: "2026-05-01T00:00:00.000Z",
+      participants: ["Client PM"],
+      tags: ["Onboarding", "Chart"],
+      importance: "high",
+      file: {
+        filename: "../KYC Funnel Chart.PNG",
+        mimeType: "image/png",
+        size: 12,
+        buffer: Buffer.from("synthetic-png")
+      }
+    });
+
+    expect(projectService.ensureProjectMemberCanManageTeamContext).toHaveBeenCalledWith("project-1", "manager-1");
+    expect(storage.putObject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: expect.stringMatching(/^projects\/project-1\/context\/[0-9a-f-]+\/[0-9a-f-]+\/[0-9a-f]{64}\.png$/),
+        contentType: "image/png"
+      })
+    );
+    expect(created).toMatchObject({
+      type: "chart_caption",
+      title: "Onboarding KYC chart",
+      attachments: [
+        expect.objectContaining({
+          attachmentKind: "image",
+          originalFilename: "../KYC Funnel Chart.PNG",
+          safeFilename: "kyc-funnel-chart.png",
+          mimeType: "image/png",
+          checksumSha256: expect.any(String),
+          caption: "Chart shows onboarding drop-off at the KYC step.",
+          description: "User-provided product analytics screenshot.",
+          storageStatus: "stored"
+        })
+      ]
+    });
+    expect(created.body).toContain("Socrates only has the user-provided caption/description");
+    expect(JSON.stringify(created)).not.toContain("storageKey");
+    expect(auditService.recordWithClient).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        eventType: "project_context_attachment_uploaded",
+        payload: expect.objectContaining({
+          attachmentKind: "image",
+          mimeType: "image/png",
+          fileSize: 12,
+          captionLength: 48,
+          descriptionLength: 43,
+          checksumSha256: expect.any(String)
+        })
+      })
+    );
+    expect(JSON.stringify(auditService.recordWithClient.mock.calls)).not.toContain("synthetic-png");
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      "index_project_context_entry",
+      { contextId: created.id },
+      expect.stringContaining(`context-entry:${created.id}:`)
+    );
+  });
+
+  it("rejects image uploads without captions and rejects audio in MVP mode", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        type: "screenshot",
+        title: "Empty screenshot",
+        file: { filename: "screen.png", mimeType: "image/png", size: 3, buffer: Buffer.from("png") }
+      })
+    ).rejects.toMatchObject({ code: "image_context_caption_required" });
+
+    await expect(
+      service.createContextFromUpload("project-1", "manager-1", {
+        type: "manual_transcript",
+        title: "Audio transcript",
+        caption: "Audio should not be transcribed in MVP.",
+        file: { filename: "call.mp3", mimeType: "audio/mpeg", size: 3, buffer: Buffer.from("mp3") }
+      })
+    ).rejects.toMatchObject({ code: "audio_file_context_not_supported_in_mvp" });
+
+    expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
+  it("returns signed URLs only after scoped attachment validation", async () => {
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
+
+    const result = await service.getContextAttachmentSignedUrl("project-1", contextId, "attachment-1", "manager-1");
+
+    expect(projectService.ensureProjectMemberCanUseSocrates).toHaveBeenCalledWith("project-1", "manager-1");
+    expect(prisma.projectContextAttachment.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "attachment-1",
+          projectId: "project-1",
+          contextEntryId: contextId,
+          contextEntry: { status: "active" }
+        })
+      })
+    );
+    expect(storage.getSignedUrl).toHaveBeenCalledWith("projects/project-1/context/ctx/attachment/hash.png");
+    expect(result).toMatchObject({
+      attachmentId: "attachment-1",
+      contextId,
+      url: "signed://context-attachment",
+      expiresInSeconds: 3600
+    });
+  });
+
   it("indexes active context entries into embedded chunks", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     const result = await service.indexContextEntry(contextId);
 
@@ -333,9 +488,9 @@ describe("ProjectContextService", () => {
   });
 
   it("does not replace existing chunks if embedding preparation fails", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
     embeddings.embedText.mockRejectedValueOnce(new Error("embedding unavailable"));
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     await expect(service.indexContextEntry(contextId)).rejects.toThrow("embedding unavailable");
 
@@ -345,9 +500,9 @@ describe("ProjectContextService", () => {
   });
 
   it("does not index deleted context entries", async () => {
-    const { prisma, projectService, auditService, jobs, embeddings, telemetry } = createDeps();
+    const { prisma, projectService, auditService, jobs, embeddings, telemetry, storage, env } = createDeps();
     prisma.projectContextEntry.findUnique.mockResolvedValueOnce(makeContextRow({ status: "deleted" }));
-    const service = new ProjectContextService(prisma, {} as any, projectService, auditService, jobs, embeddings, telemetry);
+    const service = new ProjectContextService(prisma, env, storage, projectService, auditService, jobs, embeddings, telemetry);
 
     const result = await service.indexContextEntry(contextId);
 
@@ -368,6 +523,9 @@ describe("ProjectContextService", () => {
       highImportanceCount: 1,
       decisionNoteCount: 1,
       manualTranscriptCount: 1,
+      imageContextCount: 0,
+      chartContextCount: 0,
+      screenshotContextCount: 0,
       latestContextAt: "2026-05-04T00:00:00.000Z",
       teamNoteCount: 0,
       taskNoteCount: 0,
