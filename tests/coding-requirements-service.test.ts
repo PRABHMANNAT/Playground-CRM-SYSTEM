@@ -64,7 +64,7 @@ function payload(overrides: Record<string, unknown> = {}) {
   });
 }
 
-function row(payloadJson = payload()) {
+function row(payloadJson = payload(), diagramOverrides: Record<string, unknown> = {}) {
   return {
     id: codingRequirementsId,
     orgId,
@@ -93,7 +93,8 @@ function row(payloadJson = payload()) {
       source: "socrates_generated",
       status: "active",
       createdAt: new Date("2026-05-19T00:00:00.000Z"),
-      updatedAt: new Date("2026-05-19T00:00:00.000Z")
+      updatedAt: new Date("2026-05-19T00:00:00.000Z"),
+      ...diagramOverrides
     }
   };
 }
@@ -220,6 +221,35 @@ describe("CodingRequirementsService", () => {
       citationRef: { type: "coding_requirements", id: codingRequirementsId },
       openTarget: { targetType: "coding_requirements" }
     });
+  });
+
+  it("does not expose a deleted linked diagram as an active flowchart", async () => {
+    const deletedDiagramPayload = payload();
+    const deps = createDeps(deletedDiagramPayload);
+    deps.prisma.projectCodingRequirements.findFirst.mockResolvedValue(row(deletedDiagramPayload, { status: "deleted" }));
+    deps.prisma.projectCodingRequirements.findMany.mockResolvedValue([row(deletedDiagramPayload, { status: "deleted" })]);
+    const service = new CodingRequirementsService(
+      deps.prisma,
+      deps.generationProvider,
+      deps.projectService,
+      deps.auditService,
+      deps.jobs
+    );
+
+    await expect(service.getCurrent(projectId, actorUserId)).resolves.toMatchObject({
+      mermaidDiagramId: null,
+      flowchartAvailable: false
+    });
+    await expect(service.getFlowchart(projectId, actorUserId)).resolves.toMatchObject({
+      mermaid: expect.stringContaining("flowchart TD"),
+      diagram: null
+    });
+    await expect(service.buildEngineeringSummary(projectId)).resolves.toMatchObject({
+      flowchartAvailable: false
+    });
+    const candidates = await service.getCodingRequirementsForRetrieval(projectId, "main coding flow", 3);
+    expect(candidates[0]).not.toHaveProperty("diagramId");
+    expect(candidates[0].content).not.toContain("Flowchart diagram:");
   });
 
   it("returns honest low-evidence unknowns when no evidence exists", async () => {

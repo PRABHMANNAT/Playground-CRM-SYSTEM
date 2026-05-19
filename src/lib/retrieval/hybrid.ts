@@ -1082,11 +1082,15 @@ async function retrieveCodingRequirements(
       const lex = lexicalScore(query, text);
       const recencyBoost = row.createdAt.getTime() / Math.max(Date.now(), 1) > 0.95 ? 0.1 : 0;
       const finalScore = lex + 0.55 + recencyBoost;
+      const activeDiagram =
+        row.mermaidDiagram?.status === "active" && row.mermaidDiagram.diagramType === "coding_flow"
+          ? row.mermaidDiagram
+          : null;
       const content = [
         `Coding requirements: ${payload.summary}`,
         `Modules: ${payload.modules.map((module) => module.name).join(", ")}`,
         payload.unknowns.length ? `Unknowns: ${payload.unknowns.join("; ")}` : null,
-        row.mermaidDiagram ? `Flowchart diagram: ${row.mermaidDiagram.title}` : null,
+        activeDiagram ? `Flowchart diagram: ${activeDiagram.title}` : null,
         `Mermaid excerpt: ${truncateForRetrieval(payload.mermaid, 700)}`
       ]
         .filter(Boolean)
@@ -1101,7 +1105,7 @@ async function retrieveCodingRequirements(
         containerId: projectId,
         artifactVersionId: row.artifactVersionId,
         codingRequirementsId: row.id,
-        diagramId: row.mermaidDiagramId ?? undefined,
+        diagramId: activeDiagram ? row.mermaidDiagramId ?? undefined : undefined,
         sourcePrecedence: "engineering_artifact" as const,
         evidenceRole: "engineering_artifact" as const,
         openTarget: {

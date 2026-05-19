@@ -1380,9 +1380,14 @@ function buildCodingRequirementLiveDocSections(row: {
     diagramType: string;
     mermaidSource: string;
     source: string;
+    status: string;
   } | null;
 }) {
   const payload = codingRequirementsPayloadSchema.parse(row.artifactVersion.payloadJson);
+  const activeDiagram =
+    row.mermaidDiagram?.status === "active" && row.mermaidDiagram.diagramType === "coding_flow"
+      ? row.mermaidDiagram
+      : null;
   const base = {
     sourceIds: [row.artifactVersionId],
     openTargets: [
@@ -1416,15 +1421,15 @@ function buildCodingRequirementLiveDocSections(row: {
       type: "body",
       content: "Derived main coding flowchart for frontend Mermaid rendering.",
       highlight: null,
-      diagrams: row.mermaidDiagram
+      diagrams: activeDiagram
         ? [
             {
-              id: row.mermaidDiagram.id,
-              title: row.mermaidDiagram.title,
-              description: row.mermaidDiagram.description,
-              diagramType: row.mermaidDiagram.diagramType,
-              mermaidSource: row.mermaidDiagram.mermaidSource,
-              source: row.mermaidDiagram.source,
+              id: activeDiagram.id,
+              title: activeDiagram.title,
+              description: activeDiagram.description,
+              diagramType: activeDiagram.diagramType,
+              mermaidSource: activeDiagram.mermaidSource,
+              source: activeDiagram.source,
               embeddedAt: row.createdAt.toISOString(),
               sortOrder: 0
             }

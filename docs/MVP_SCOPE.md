@@ -46,7 +46,7 @@ Internal project routes:
 - `GET /v1/projects/:projectId/coding-requirements/history`
 - `GET /v1/projects/:projectId/coding-requirements/flowchart`
 
-Generation request fields: optional `prompt`, `focus` (`full_project`, `frontend`, `backend`, `api`, `ai`, `data_model`, `integrations`, `testing`, `deployment`), `includeMermaid`, `saveFlowchart`, and up to 20 same-project `sourceRefs`.
+Generation request fields: optional `prompt`, `focus` (`full_project`, `frontend`, `backend`, `api`, `ai`, `data_model`, `integrations`, `testing`, `deployment`), required `includeMermaid=true`, `saveFlowchart`, and up to 20 same-project `sourceRefs`.
 
 Output includes summary, modules, global requirements, integration points, assumptions, unknowns, suggested build order, safe Mermaid `flowchart TD|LR`, citations/openTargets, generated timestamp, and evidence summary. The backend validates Mermaid and drops hallucinated citations/openTargets not present in the evidence pack.
 

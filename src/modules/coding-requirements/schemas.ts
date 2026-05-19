@@ -44,7 +44,7 @@ export const codingRequirementsSourceRefSchema = z.object({
 export const generateCodingRequirementsSchema = z.object({
   prompt: safeText("prompt", 1, 4000).optional(),
   focus: codingRequirementsFocusSchema.default("full_project"),
-  includeMermaid: z.boolean().default(true),
+  includeMermaid: z.literal(true).default(true),
   saveFlowchart: z.boolean().default(true),
   sourceRefs: z.array(codingRequirementsSourceRefSchema).max(20).default([])
 });

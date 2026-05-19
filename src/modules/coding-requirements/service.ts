@@ -125,7 +125,7 @@ export class CodingRequirementsService {
     const payload = codingRequirementsPayloadSchema.parse(row.artifactVersion.payloadJson);
     return {
       mermaid: payload.mermaid,
-      diagram: row.mermaidDiagram
+      diagram: isActiveCodingFlowchart(row.mermaidDiagram)
         ? {
             id: row.mermaidDiagram.id,
             projectId: row.mermaidDiagram.projectId,
@@ -157,7 +157,7 @@ export class CodingRequirementsService {
       latestGeneratedAt: payload.generatedAt,
       moduleCount: payload.modules.length,
       unknownCount: payload.unknowns.length + payload.modules.reduce((count, module) => count + module.unknowns.length, 0),
-      flowchartAvailable: Boolean(row.mermaidDiagramId),
+      flowchartAvailable: isActiveCodingFlowchart(row.mermaidDiagram),
       quickLinks: {
         codingRequirementsPath: `/projects/${projectId}/coding-requirements`,
         flowchartPath: `/projects/${projectId}/coding-requirements/flowchart`
@@ -702,14 +702,14 @@ export class CodingRequirementsService {
       projectId: row.projectId,
       artifactVersionId: row.artifactVersionId,
       artifactVersionNumber: row.artifactVersion.versionNumber,
-      mermaidDiagramId: row.mermaidDiagramId,
+      mermaidDiagramId: isActiveCodingFlowchart(row.mermaidDiagram) ? row.mermaidDiagramId : null,
       generatedByUserId: row.generatedByUserId,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       moduleCount: payload.modules.length,
       unknownCount: payload.unknowns.length + payload.modules.reduce((count, module) => count + module.unknowns.length, 0),
       lowEvidence: payload.evidenceSummary.lowEvidence,
-      flowchartAvailable: Boolean(row.mermaidDiagramId),
+      flowchartAvailable: isActiveCodingFlowchart(row.mermaidDiagram),
       payload: includePayload ? payload : undefined
     };
   }
@@ -760,6 +760,12 @@ function buildMermaid(moduleNames: string[]) {
     if (index > 0) lines.push(`  m${index} --> m${index + 1}`);
   });
   return validateCodingFlowchart(lines.join("\n"));
+}
+
+function isActiveCodingFlowchart(
+  diagram: CodingRequirementsRow["mermaidDiagram"]
+): diagram is NonNullable<CodingRequirementsRow["mermaidDiagram"]> {
+  return Boolean(diagram && diagram.status === "active" && diagram.diagramType === "coding_flow");
 }
 
 function normalizeTitle(value: string) {

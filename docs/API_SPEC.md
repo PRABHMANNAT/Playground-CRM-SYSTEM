@@ -1977,7 +1977,7 @@ Public Socrates route paths, SSE event names, citation shapes, and open-target s
 
 In MVP mode with equal access enabled, active internal `manager` and `dev` project members can use selected MVP-safe mutation routes that remain manager-only in normal mode. Client-token routes stay separate. Disabled provider operations return `communication_provider_disabled_in_mvp`; disabled advanced feature routes return `feature_disabled`.
 
-Part 3 adds generated PRD/SRS endpoints. Context-entry, diagram-persistence, coding-requirements, Socrates-action, and MVP-smoke endpoints remain deferred.
+Part 3 adds generated PRD/SRS endpoints. Manual context, persisted diagrams, and coding-requirements endpoints are implemented in later MVP parts. Socrates action-apply and full MVP smoke endpoints remain deferred.
 
 ## MVP Part 2 Responsibilities API
 
@@ -2214,6 +2214,8 @@ Generate body:
 ```
 
 Supported `focus` values: `full_project`, `frontend`, `backend`, `api`, `ai`, `data_model`, `integrations`, `testing`, and `deployment`. Supported `sourceRefs` are `document`, `document_section`, `brain_node`, `project_context`, `project_responsibility`, `project_diagram`, and selected `artifact_version` refs. References are same-project validated; unsupported artifact versions return `invalid_coding_requirements_source_ref`.
+
+`includeMermaid` is required to be `true` in Part 7 because the main coding flowchart is part of the persisted artifact. `saveFlowchart=false` skips creating the linked `ProjectDiagram`, but the payload still includes validated safe Mermaid for frontend rendering.
 
 Response shape:
 
