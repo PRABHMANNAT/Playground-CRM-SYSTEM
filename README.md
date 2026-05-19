@@ -46,6 +46,8 @@ Production frontend source is intentionally not included here. The previous mock
 - Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
+- MVP mode exposes only `manual_import` and `fireflies_ai` as direct communication providers; Slack/Gmail/Outlook/Teams/WhatsApp Business remain future/full-product code gated off in MVP mode.
+- MVP mode keeps simple manual calendar/meeting display available while external calendar sync, finance, subscriptions, cost ledger, renewals, and advanced recurring ops are disabled by default.
 - Fireflies dry-run/mock connector smoke is diagnostic only; live provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies credentials, backend infrastructure, and the full-proof checklist exercised.
 - Production requires backend security headers and generic route rate limiting enabled (`SECURITY_HEADERS_ENABLED=true`, `RATE_LIMIT_ENABLED=true`); auth, client portal, webhooks, upload, and Socrates stream routes have stricter profiles.
 - Production must use `SIGNUP_MODE=invite_only` with allowed domains or `SIGNUP_MODE=disabled`; open signup is local/dev only.

@@ -3174,6 +3174,8 @@ describe("MVP route policy", () => {
       for (const url of [
         `/v1/projects/${projectId}/financials`,
         `/v1/projects/${projectId}/subscriptions`,
+        `/v1/projects/${projectId}/cost-entries`,
+        `/v1/projects/${projectId}/meeting-series`,
         `/v1/projects/${projectId}/calendar-connections`,
         `/v1/projects/${projectId}/brain/versions`,
         `/v1/projects/${projectId}/live-doc/sections/overview/history`

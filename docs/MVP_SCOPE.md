@@ -25,6 +25,18 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 
 The remaining deferred items are full MVP launch smoke coverage and new external calendar/Calendly integration.
 
+## MVP Part 9 Communication And Calendar Profile
+
+Part 9 makes the MVP runtime profile explicit:
+
+- `manual_import` and `fireflies_ai` are the only MVP communication providers.
+- Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled.
+- Manual transcripts, manual chat exports, and WhatsApp text exports remain manual evidence through communication import or project context; WhatsApp screenshots remain manual image context.
+- Fireflies manual transcript import is launch-ready. Fireflies live API sync and webhooks remain readiness-gated by `FIREFLIES_*` configuration and are not live-provider launch proof unless the dedicated live smoke proves them.
+- Simple manual calendar/meeting/deadline display remains available. External Google/Outlook calendar sync is disabled unless `MVP_ENABLE_CALENDAR_SYNC=true`.
+- Finance, subscription, cost-entry, renewal, and recurring meeting-series routes are hidden or disabled by default in MVP mode.
+- Dashboard MVP payloads expose bounded communication/calendar summaries and omit finance/subscription/cost details when their flags are off.
+
 ## Included Through Part 8 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.

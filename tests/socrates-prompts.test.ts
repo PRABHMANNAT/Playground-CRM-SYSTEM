@@ -142,4 +142,12 @@ describe("buildSuggestionPrompt", () => {
     expect(prompt).toContain('"suggestions"');
     expect(prompt).toContain("JSON");
   });
+
+  it("tells suggestion generation not to propose disabled MVP direct providers", () => {
+    const prompt = buildSuggestionPrompt("dashboard_project", "Project");
+    expect(prompt).toContain("manual import");
+    expect(prompt).toContain("Fireflies");
+    expect(prompt).toContain("do not suggest direct Slack");
+    expect(prompt).toContain("WhatsApp exports/screenshots as manual context");
+  });
 });

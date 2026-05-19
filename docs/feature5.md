@@ -396,6 +396,7 @@ The encrypted credential vault writes to `.vault/connectors/`. This directory wa
 - C3/C4 added no schema migrations (code-only changes) — correct per spec
 
 ### Provider implementation status confirmed
+- MVP mode exposes only `manual_import` and `fireflies_ai` by default; the other direct providers remain normal/full-product implementations gated by `communication_provider_disabled_in_mvp`.
 - manual_import: full
 - Slack: OAuth + sync + webhook — full
 - Gmail: OAuth + polling sync — full (push/watch deferred)

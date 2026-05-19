@@ -2,6 +2,14 @@
 
 This contract describes the `mvp-v0` runtime profile on the same Orchestra backend. It is not a separate backend repo, stripped schema, or forked migration set.
 
+## Part 9 Communication And Calendar Profile
+
+In MVP mode the frontend should treat `manual_import` and `fireflies_ai` as the only direct communication providers. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business readiness/connect/sync/webhook actions are disabled unless backend flags explicitly enable them; disabled routes return `communication_provider_disabled_in_mvp`.
+
+Manual transcripts and chat exports use `/v1/projects/:projectId/communications/import` with `provider="manual_import"` or project context when they are general context. Fireflies completed transcript import uses the same communication import route with `provider="fireflies_ai"`. WhatsApp screenshots are manual image context and WhatsApp text exports are manual chat/context imports, not direct WhatsApp provider ingestion.
+
+Simple calendar display remains available through `/v1/calendar` and project meetings/deadlines routes. External calendar connections/sync are disabled unless `MVP_ENABLE_CALENDAR_SYNC=true`; finance, subscription, cost, renewal, and recurring meeting-series surfaces are disabled by default in MVP mode. Dashboard project payloads include bounded `communication` and `calendar` summaries and omit `financials`/`subscriptions` when their flags are off.
+
 ## Part 3 Generated PRD/SRS
 
 Part 3 lets internal project members generate a basic PRD or SRS and persist it as a normal source document.

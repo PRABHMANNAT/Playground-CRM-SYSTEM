@@ -1,19 +1,19 @@
 # MVP Feature Flags
 
-These flags are runtime profile controls for `mvp-v0`. Defaults preserve the full backend profile when `MVP_MODE=false`.
+These flags are runtime profile controls for `mvp-v0`. Part 9 defaults match the MVP communication/calendar profile while normal/full-product behavior is preserved when `MVP_MODE=false`.
 
-## Full Backend Defaults
+## Backend Defaults
 
 ```env
 MVP_MODE=false
 MVP_EQUAL_PROJECT_ACCESS=false
 MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai
-MVP_ENABLE_ADVANCED_CONNECTORS=true
+MVP_ENABLE_ADVANCED_CONNECTORS=false
 MVP_ENABLE_CLIENT_PORTAL=true
 MVP_ENABLE_AUDIO_TRANSCRIPTION=false
-MVP_ENABLE_PROJECT_FINANCE=true
-MVP_ENABLE_PROJECT_SUBSCRIPTIONS=true
-MVP_ENABLE_CALENDAR_SYNC=true
+MVP_ENABLE_PROJECT_FINANCE=false
+MVP_ENABLE_PROJECT_SUBSCRIPTIONS=false
+MVP_ENABLE_CALENDAR_SYNC=false
 MVP_ENABLE_CALENDLY=false
 MVP_SIMPLE_CHANGE_APPLY=false
 MVP_REQUIRE_MANAGER_APPROVAL=true
@@ -53,7 +53,8 @@ MVP_ENABLE_IMAGE_VISION_SUMMARY=false
 - Product/display providers for MVP: manual transcript import and Fireflies.ai.
 - Provider enum values: `manual_import`, `fireflies_ai`.
 - Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business providers are disabled in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
-- Disabled provider connect/sync/update/revoke attempts return `communication_provider_disabled_in_mvp`.
+- Disabled provider connect/sync/update/webhook attempts return `communication_provider_disabled_in_mvp`.
+- WhatsApp screenshots and text exports are manual context/import evidence, not direct `whatsapp_business` provider ingestion in MVP mode.
 
 ## Feature Visibility Rules
 
@@ -61,6 +62,7 @@ MVP_ENABLE_IMAGE_VISION_SUMMARY=false
 - Finance/cost surfaces follow `MVP_ENABLE_PROJECT_FINANCE`.
 - Subscription surfaces follow `MVP_ENABLE_PROJECT_SUBSCRIPTIONS`.
 - External calendar sync follows `MVP_ENABLE_CALENDAR_SYNC`.
+- Simple manual calendar/meeting/deadline display remains available in MVP mode; recurring meeting-series and external calendar connections are advanced surfaces.
 - Calendly exposure follows `MVP_ENABLE_CALENDLY`.
 - Version-history routes follow `MVP_SHOW_VERSION_HISTORY`.
 - Captioned image/chart/screenshot context follows `MVP_ENABLE_IMAGE_CONTEXT`; AI vision summaries follow `MVP_ENABLE_IMAGE_VISION_SUMMARY` and default off.

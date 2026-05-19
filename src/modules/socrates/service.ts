@@ -20,6 +20,7 @@ import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import { buildEvidenceOnlyDegradedAnswer, cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type AiDegradationReason, type AiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
+import { isMvpMode } from "../../lib/mvp/policy.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
 import { hybridRetrieveDetailed } from "../../lib/retrieval/hybrid.js";
@@ -252,16 +253,33 @@ export class SocratesService {
       }
     });
 
+    const suggestions = this.filterSuggestionsForMvp(result.suggestions);
+
     await this.prisma.socratesSuggestion.create({
       data: {
         sessionId: session.id,
         pageContext: session.pageContext as PageContext,
-        suggestionsJson: { suggestions: result.suggestions },
+        suggestionsJson: { suggestions },
         expiresAt,
       },
     });
 
-    return { suggestions: result.suggestions, cached: false };
+    return { suggestions, cached: false };
+  }
+
+  private filterSuggestionsForMvp(suggestions: string[]) {
+    if (!isMvpMode(this.env)) {
+      return suggestions;
+    }
+    const disabledDirectProviderPattern = /\b(slack|gmail|outlook|teams|microsoft teams|whatsapp(?: business)?)\b/i;
+    const allowedManualWhatsappPattern = /\bwhatsapp\b.*\b(manual|context|export|screenshot)\b/i;
+    const filtered = suggestions.filter((suggestion) => {
+      if (!disabledDirectProviderPattern.test(suggestion)) {
+        return true;
+      }
+      return allowedManualWhatsappPattern.test(suggestion);
+    });
+    return filtered.length > 0 ? filtered.slice(0, 5) : this.fallbackSuggestions("dashboard_project");
   }
 
   private fallbackSuggestions(pageContext: PageContext): string[] {

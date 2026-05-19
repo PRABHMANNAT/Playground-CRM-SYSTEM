@@ -211,7 +211,7 @@ Client:
 | Capability | Manager | Dev | Client |
 |---|---:|---:|---:|
 | View connector readiness | Yes | No | No |
-| Connect Slack/Gmail/Outlook/Teams/WhatsApp Business/Fireflies.ai | Yes | No | No |
+| Connect Slack/Gmail/Outlook/Teams/WhatsApp Business/Fireflies.ai | Yes in normal/full mode; MVP exposes manual import and Fireflies only by default | No | No |
 | Trigger connector sync | Yes | No | No |
 | View sync-run history | Yes | No | No |
 | View sanitized project job-runs | Yes | No | No |

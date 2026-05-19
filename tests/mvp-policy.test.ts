@@ -9,11 +9,13 @@ import {
   isMvpMode,
   isProviderEnabledForMvp,
   shouldExposeAdvancedConnector,
+  shouldExposeAdvancedProjectOps,
   shouldExposeAudioTranscription,
   shouldExposeCalendarSync,
   shouldExposeCalendly,
   shouldExposeClientPortal,
   shouldExposeFinance,
+  shouldExposeSimpleCalendar,
   shouldExposeSubscriptions,
   shouldEnableImageContext,
   shouldEnableImageVisionSummary,
@@ -95,6 +97,9 @@ describe("MVP policy", () => {
     expect(shouldExposeFinance(mvpMode)).toBe(false);
     expect(shouldExposeSubscriptions(mvpMode)).toBe(false);
     expect(shouldExposeCalendarSync(mvpMode)).toBe(false);
+    expect(shouldExposeSimpleCalendar(mvpMode)).toBe(true);
+    expect(shouldExposeAdvancedProjectOps(mvpMode)).toBe(false);
+    expect(shouldExposeAdvancedProjectOps(fullMode)).toBe(true);
     expect(shouldExposeCalendly(mvpMode)).toBe(false);
     expect(shouldUseSimpleChangeApply(mvpMode)).toBe(true);
     expect(shouldRequireManagerApproval(mvpMode)).toBe(false);

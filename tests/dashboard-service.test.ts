@@ -595,9 +595,115 @@ describe("DashboardService", () => {
 
     expect(payload.meetings.todayCount).toBe(1);
     expect(payload.deadlines.criticalCount).toBe(1);
-    expect(payload.financials.remainingAmount).toBe(-250);
-    expect(payload.subscriptions.activeCount).toBe(1);
+    expect(payload.financials?.remainingAmount).toBe(-250);
+    expect(payload.subscriptions?.activeCount).toBe(1);
     expect(payload.attention.label).toBe("watch");
+  });
+
+  it("uses the MVP dashboard profile for manual/Fireflies communications, simple calendar, and hidden ops finance", async () => {
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [],
+          changeProposals: [],
+          decisions: [],
+          artifacts: [],
+          communicationConnectors: [
+            { id: "connector-manual", provider: "manual_import", status: "connected", lastSyncedAt: null, lastError: null },
+            { id: "connector-fireflies", provider: "fireflies_ai", status: "pending_auth", lastSyncedAt: null, lastError: null }
+          ],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async ({ data }) => ({
+          id: "snap-mvp-dashboard",
+          computedAt: new Date(),
+          payloadJson: data.payloadJson
+        })),
+        update: vi.fn()
+      }
+    } as any;
+    const projectOpsService = {
+      buildProjectSummary: vi.fn().mockResolvedValue({
+        meetings: {
+          upcoming: [
+            {
+              id: "meeting-1",
+              title: "Kickoff",
+              startsAt: "2026-05-20T09:00:00.000Z",
+              endsAt: null,
+              eventType: "meeting",
+              projectId: "project-1",
+              projectName: "Apollo",
+              isAllDay: false,
+              timezone: null,
+              source: "manual",
+              linkedRefType: null,
+              linkedRefId: null
+            }
+          ],
+          todayCount: 1,
+          thisWeekCount: 1
+        },
+        deadlines: { upcoming: [], urgentCount: 0, criticalCount: 0, completedCount: 0 },
+        financials: {
+          projectId: "project-1",
+          currency: "USD",
+          budgetAmount: 1000,
+          spentAmount: 500,
+          remainingAmount: 500,
+          notes: null,
+          updatedAt: null
+        },
+        subscriptions: { activeCount: 1, monthlyCost: 99, annualCost: 0, items: [] }
+      })
+    } as any;
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      projectOpsService,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        MVP_MODE: true,
+        MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+        MVP_ENABLE_PROJECT_FINANCE: false,
+        MVP_ENABLE_PROJECT_SUBSCRIPTIONS: false
+      } as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+
+    expect(payload.communication.enabledProviders).toEqual(["manual_import", "fireflies_ai"]);
+    expect(payload.communication.manualImportAvailable).toBe(true);
+    expect(payload.communication.firefliesState).toBe("pending_auth");
+    expect(payload.calendar).toMatchObject({
+      upcomingCount: 1,
+      todayCount: 1,
+      nextEvent: { id: "meeting-1", title: "Kickoff" }
+    });
+    expect(payload).not.toHaveProperty("financials");
+    expect(payload).not.toHaveProperty("subscriptions");
+    expect(JSON.stringify(payload)).not.toContain("budgetAmount");
+    expect(JSON.stringify(payload)).not.toContain("monthlyCost");
   });
 
   it("marks refresh dashboard jobs as running then completed", async () => {

@@ -7,6 +7,8 @@ Feature 8 is included in the DB-owner handoff because staging must prove calenda
 
 Feature 8 is `Project Ops Automation + Integrations`.
 
+Part 9 MVP profile note: recurring event series, external calendar connections/sync, cost ledger, renewals, and ops-summary automation are advanced/full-product surfaces. They return `feature_disabled` in MVP mode unless the relevant runtime flags explicitly expose them.
+
 It extends Feature 7 with:
 
 - recurring event series (recurrence rules + materialized occurrences)

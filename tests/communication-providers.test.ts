@@ -213,6 +213,37 @@ describe("communication layer C3 providers", () => {
     });
   });
 
+  it("rejects disabled provider webhooks in MVP mode before provider verification", async () => {
+    const env = createEnv({
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLE_ADVANCED_CONNECTORS: false
+    });
+    const verifyWebhook = vi.fn();
+    const service = new ConnectorsService(
+      { communicationConnector: { findMany: vi.fn() } } as any,
+      env,
+      { ensureProjectMemberCanMutate: vi.fn(async () => ({ projectRole: "dev", isActive: true })) } as any,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      {} as any,
+      new Map([["slack", { provider: "slack", verifyWebhook } as any]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    await expect(
+      service.handleWebhook("slack", {
+        headers: {},
+        rawBody: "{}",
+        body: {}
+      })
+    ).rejects.toMatchObject({
+      code: "communication_provider_disabled_in_mvp"
+    });
+    expect(verifyWebhook).not.toHaveBeenCalled();
+  });
+
   it("rejects disabled provider sync attempts in MVP mode", async () => {
     const env = createEnv({
       MVP_MODE: true,

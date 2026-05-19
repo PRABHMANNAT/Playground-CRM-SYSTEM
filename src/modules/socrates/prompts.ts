@@ -250,6 +250,8 @@ export function buildSuggestionPrompt(
     `Project context: ${projectSummary}\n` +
     (selectedLabel ? `Currently selected: ${selectedLabel}\n` : "") +
     `\nExamples of good suggestions for this page:\n- ${examples}\n\n` +
+    `MVP communication/calendar rule: suggest manual import, Fireflies transcript evidence, or simple calendar questions only; ` +
+    `do not suggest direct Slack, Gmail, Outlook, Teams, or WhatsApp provider setup, and treat WhatsApp exports/screenshots as manual context.\n\n` +
     `Return a JSON object with one field:\n` +
     `{ "suggestions": ["Suggestion 1", "Suggestion 2", "Suggestion 3"] }\n\n` +
     `Keep each suggestion under 12 words. No duplicates. Return only the JSON object.`

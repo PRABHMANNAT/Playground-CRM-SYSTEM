@@ -3632,7 +3632,7 @@ The backend now enforces Socrates-specific prompt/evidence budgets through `SOCR
 
 For `mvp-v0`, endpoint paths remain the same. Runtime flags control whether selected manager-only MVP actions can be performed by active internal project members and whether advanced provider/finance/subscription/calendar/version-history surfaces are visible.
 
-Default MVP providers are `manual_import` and `fireflies_ai`. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp provider actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Finance/subscription/external-calendar/version-history routes can return `feature_disabled` when their MVP flags are off.
+Default MVP providers are `manual_import` and `fireflies_ai`. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
 
 ### MVP Part 2 responsibility endpoints
 

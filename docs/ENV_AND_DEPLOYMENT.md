@@ -779,7 +779,7 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 ## MVP Runtime Environment
 
-The MVP profile is controlled by `MVP_*` variables in `.env.example`. Defaults preserve the full backend profile. Recommended MVP deployments set `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, disable advanced connectors/client portal/finance/subscriptions/external calendar/version-history as needed, and keep `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai`.
+The MVP profile is controlled by `MVP_*` variables in `.env.example`. Part 9 defaults disable advanced connectors, finance, subscriptions, external calendar sync, and Calendly while keeping `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai`. Recommended MVP deployments set `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`; normal/full-product deployments keep `MVP_MODE=false` and can explicitly enable advanced provider/finance/calendar flags as needed.
 
 Part 5 image/screenshot context flags:
 

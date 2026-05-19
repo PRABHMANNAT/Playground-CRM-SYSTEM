@@ -3,6 +3,8 @@
 ## 1. Feature name and purpose
 Feature 7 is `Project Ops Extension`.
 
+Part 9 MVP profile note: simple manual meetings/calendar events and deadlines remain available in MVP mode, but finance and subscription surfaces are disabled by default unless `MVP_ENABLE_PROJECT_FINANCE=true` or `MVP_ENABLE_PROJECT_SUBSCRIPTIONS=true`.
+
 It adds a narrow, manual-first operational backend for project-scoped:
 
 - meetings / calendar events

@@ -296,6 +296,44 @@ describe("SocratesService.getSuggestions", () => {
     expect(result.suggestions.length).toBeGreaterThan(0);
     expect(prismaSuggestionCreate).toHaveBeenCalled();
   });
+
+  it("filters disabled direct provider suggestions in MVP mode", async () => {
+    const {
+      service,
+      prismaSessionFindFirst,
+      prismaSuggestionFindFirst,
+      prismaSuggestionCreate,
+      prismaProjectFindUnique,
+      generationProvider
+    } = makeService({
+      MVP_MODE: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    });
+    prismaSessionFindFirst.mockResolvedValue(makeBaseSession());
+    prismaSuggestionFindFirst.mockResolvedValue(null);
+    prismaProjectFindUnique.mockResolvedValue({ id: PROJECT_ID, orgId: ORG_ID, name: "My Project" });
+    prismaSuggestionCreate.mockResolvedValue({});
+    generationProvider.generateObject.mockResolvedValue({
+      suggestions: [
+        "Connect Slack workspace",
+        "Review Fireflies transcripts",
+        "Upload WhatsApp screenshot as context"
+      ]
+    });
+
+    const result = await service.getSuggestions(PROJECT_ID, SESSION_ID, USER_ID);
+
+    expect(result.suggestions).toEqual(["Review Fireflies transcripts", "Upload WhatsApp screenshot as context"]);
+    expect(prismaSuggestionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          suggestionsJson: {
+            suggestions: ["Review Fireflies transcripts", "Upload WhatsApp screenshot as context"]
+          }
+        })
+      })
+    );
+  });
 });
 
 describe("SocratesService.precomputeSuggestions", () => {

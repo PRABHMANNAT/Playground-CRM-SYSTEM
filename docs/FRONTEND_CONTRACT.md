@@ -1718,7 +1718,9 @@ The MVP frontend should consume [MVP_SCOPE.md](MVP_SCOPE.md) and [MVP_FEATURE_FL
 
 When `MVP_MODE=true`, do not show role hierarchy or approval complexity as primary UX. When `MVP_EQUAL_PROJECT_ACCESS=true`, active internal project members can share selected MVP-safe actions. Continue using internal JWT routes only for authenticated internal users, and tokenized `/v1/client/:token/*` routes only for client portal experiences.
 
-Manual import and Fireflies.ai are MVP communication sources. Do not render disabled direct Slack/Gmail/Outlook/Teams/WhatsApp connectors unless the provider is explicitly enabled by backend readiness.
+Manual import and Fireflies.ai are MVP communication sources. Do not render disabled direct Slack/Gmail/Outlook/Teams/WhatsApp connectors unless the provider is explicitly enabled by backend readiness. In MVP mode, disabled provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp`.
+
+Part 9 calendar/ops profile: simple `/v1/calendar`, meetings, and deadlines remain available; external calendar connections/sync, recurring meeting-series, finance, subscriptions, cost ledger, and renewal surfaces are disabled by default and may return `feature_disabled`. Dashboard project payloads include bounded `communication` and `calendar` summaries and omit `financials`/`subscriptions` when their MVP flags are off.
 
 ## MVP Part 2 Team Responsibility Contract
 

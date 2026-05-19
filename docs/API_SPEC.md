@@ -960,6 +960,7 @@ Manager-only provider readiness matrix.
 - Slack/Gmail/Microsoft/WhatsApp/Fireflies readiness depends on their documented env vars.
 - Missing provider credentials do not break the rest of the product; the provider is reported as readiness-gated or disabled.
 - No secret values are returned.
+- In MVP mode, only `manual_import` and `fireflies_ai` are direct communication providers by default; Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business return `state=disabled`, `canConnect=false`, and `reasons=["disabled_in_mvp_mode"]`.
 
 ---
 
@@ -1002,6 +1003,7 @@ Manager-only provider connect/init route.
 - `whatsapp_business` returns an inbound webhook setup response only when its readiness gate is satisfied
 - `fireflies_ai` never accepts raw API keys in the request body; the server stores env-provisioned API credentials through `CredentialVault` when API mode is enabled
 - disabled providers return `communication_provider_not_ready` with non-secret reasons and missing config names; Fireflies `manual_only` is readiness-gated for live API sync but still connectable for manual transcript import
+- in MVP mode, provider-disabled connect/sync/webhook actions return `communication_provider_disabled_in_mvp`
 
 ---
 
@@ -1892,6 +1894,8 @@ Recommended internal groups:
 
 Project Ops F7 is manual-first. See Feature 8 section below for automation and integrations.
 
+In MVP mode, simple calendar/meeting/deadline display remains available. Finance and subscription routes return `feature_disabled` when `MVP_ENABLE_PROJECT_FINANCE=false` or `MVP_ENABLE_PROJECT_SUBSCRIPTIONS=false`.
+
 Validation/behavior rules:
 
 - `GET /v1/calendar` accepts either `month=YYYY-MM` or `from` + `to`
@@ -1903,6 +1907,8 @@ Validation/behavior rules:
 ## 15.6 Project Ops Automation + Integrations (Feature 8)
 
 Feature 8 extends Feature 7 with automation and external integrations.
+
+In MVP mode, recurring meeting-series and external calendar connection/sync routes return `feature_disabled` unless explicitly enabled by the runtime profile. Cost, financial breakdown, renewal, and ops-summary surfaces are also disabled when finance/subscription flags are off.
 
 ### Recurring event series
 - `GET    /v1/projects/:projectId/meeting-series` — list all series

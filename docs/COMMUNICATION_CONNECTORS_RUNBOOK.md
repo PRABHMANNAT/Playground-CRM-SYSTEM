@@ -92,6 +92,8 @@ Connector list/detail/readiness payloads expose a derived readiness object:
 
 Provider rules:
 
+MVP mode exposes only `manual_import` and `fireflies_ai` as direct communication providers by default. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
+
 | Provider | Pilot readiness |
 |---|---|
 | `manual_import` | enabled whenever the backend is running; no external credentials required |

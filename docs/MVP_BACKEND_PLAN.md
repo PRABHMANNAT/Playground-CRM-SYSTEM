@@ -28,6 +28,7 @@ MVP mode simplifies the UI-facing model: active internal project members with ro
 - Dashboard project refresh.
 - Live Doc version-history visibility gate.
 - Finance, subscription, and external-calendar visibility gates.
+- Part 9 defaults gate advanced communication providers to Fireflies/manual import only, keep simple calendar visible, and disable finance/subscription/cost/recurring ops surfaces in MVP mode unless explicitly enabled.
 
 Socrates Q&A keeps its existing project-access behavior in Part 1. The new MVP policy exposes `canProjectMemberUseSocrates` for later action-layer work, but Part 1 does not widen or replace Socrates route authorization.
 

@@ -2,7 +2,7 @@
 
 Generated: 2026-05-19
 
-Git commit: c571915
+Git commit: a5842be
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -5923,12 +5923,12 @@ Source: `src/config/env.ts`.
 | MVP_MODE | booleanString("false") | - | yes | no |
 | MVP_EQUAL_PROJECT_ACCESS | booleanString("false") | - | yes | no |
 | MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai") | - | yes | no |
-| MVP_ENABLE_ADVANCED_CONNECTORS | booleanString("true") | - | yes | no |
+| MVP_ENABLE_ADVANCED_CONNECTORS | booleanString("false") | - | yes | no |
 | MVP_ENABLE_CLIENT_PORTAL | booleanString("true") | - | yes | no |
 | MVP_ENABLE_AUDIO_TRANSCRIPTION | booleanString("false") | - | yes | no |
-| MVP_ENABLE_PROJECT_FINANCE | booleanString("true") | - | yes | no |
-| MVP_ENABLE_PROJECT_SUBSCRIPTIONS | booleanString("true") | - | yes | no |
-| MVP_ENABLE_CALENDAR_SYNC | booleanString("true") | - | yes | no |
+| MVP_ENABLE_PROJECT_FINANCE | booleanString("false") | - | yes | no |
+| MVP_ENABLE_PROJECT_SUBSCRIPTIONS | booleanString("false") | - | yes | no |
+| MVP_ENABLE_CALENDAR_SYNC | booleanString("false") | - | yes | no |
 | MVP_ENABLE_CALENDLY | booleanString("false") | - | yes | no |
 | MVP_SIMPLE_CHANGE_APPLY | booleanString("false") | - | yes | no |
 | MVP_REQUIRE_MANAGER_APPROVAL | booleanString("true") | - | yes | no |

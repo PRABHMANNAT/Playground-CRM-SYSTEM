@@ -122,6 +122,14 @@ export function shouldExposeCalendarSync(env: MvpPolicyEnv | null | undefined) {
   return !isMvpMode(env) || env?.MVP_ENABLE_CALENDAR_SYNC !== false;
 }
 
+export function shouldExposeSimpleCalendar(_env: MvpPolicyEnv | null | undefined) {
+  return true;
+}
+
+export function shouldExposeAdvancedProjectOps(env: MvpPolicyEnv | null | undefined) {
+  return !isMvpMode(env);
+}
+
 export function shouldExposeCalendly(env: MvpPolicyEnv | null | undefined) {
   return !isMvpMode(env) || env?.MVP_ENABLE_CALENDLY === true;
 }

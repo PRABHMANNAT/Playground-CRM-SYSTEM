@@ -448,6 +448,7 @@ export class ConnectorsService {
       query?: Record<string, string | string[] | undefined>;
     }
   ) {
+    this.assertProviderEnabledForMvp(provider);
     const adapter = this.adapters.get(provider);
     if (!adapter?.verifyWebhook) {
       throw new AppError(501, "Webhook handling is not implemented for this provider", "communication_webhook_not_implemented");

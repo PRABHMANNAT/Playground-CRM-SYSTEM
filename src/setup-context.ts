@@ -165,7 +165,8 @@ export function buildContext(input: {
     projectResponsibilitiesService,
     projectContextService,
     projectDiagramService,
-    codingRequirementsService
+    codingRequirementsService,
+    input.env
   );
   const communicationsService = new CommunicationsService(
     input.prisma,

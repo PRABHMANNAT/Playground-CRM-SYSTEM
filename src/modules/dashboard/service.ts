@@ -7,7 +7,9 @@ import type {
   ProposalStatus
 } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
+import type { AppEnv } from "../../config/env.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
+import { getMvpEnabledCommunicationProviders, isMvpMode, shouldExposeFinance, shouldExposeSubscriptions } from "../../lib/mvp/policy.js";
 import { AuditService } from "../audit/service.js";
 import type { ProjectOpsService } from "../project-ops/service.js";
 import { ProjectService } from "../projects/service.js";
@@ -157,7 +159,10 @@ type ProjectQuickLinks = {
 
 type CommunicationSummary = {
   connectedProviders: string[];
+  enabledProviders: string[];
   providerCount: number;
+  manualImportAvailable: boolean;
+  firefliesState: string;
   lastSyncedAt: string | null;
   insightCount: number;
   needsReviewCount: number;
@@ -170,6 +175,24 @@ type CommunicationSummary = {
     lastSyncedAt: string | null;
     lastError: string | null;
   }>;
+};
+
+type CalendarSummary = {
+  upcomingCount: number;
+  todayCount: number;
+  nextEvent: {
+    id: string;
+    title: string;
+    startsAt: string;
+    eventType: string;
+    projectId: string;
+    projectName: string;
+    isAllDay: boolean;
+  } | null;
+  quickLinks: {
+    calendarPath: string;
+    meetingsPath: string;
+  };
 };
 
 type ProjectCard = {
@@ -196,6 +219,7 @@ type ProjectCard = {
   changes: ChangeSummary;
   decisions: DecisionSummary;
   communication: CommunicationSummary;
+  calendar: CalendarSummary;
   attention: AttentionSummary;
   movementLabel: "fast" | "steady" | "slow";
   quickLinks: ProjectQuickLinks;
@@ -232,11 +256,15 @@ type GeneralDashboardPayload = {
     brainFreshness: Record<BrainFreshnessState, number>;
     communication: {
       connectedProviderCount: number;
+      enabledProviders: string[];
+      manualImportAvailable: boolean;
+      firefliesState: string;
       needsReviewCount: number;
       blockerCount: number;
       contradictionCount: number;
       lastSyncedAt: string | null;
     };
+    calendar: CalendarSummary;
     meetings: {
       upcomingCount: number;
       todayCount: number;
@@ -301,6 +329,7 @@ type ProjectDashboardPayload = {
   manualContext: ManualContextSummary;
   diagrams: DiagramSummary;
   engineering: EngineeringSummary;
+  calendar: CalendarSummary;
   meetings: {
     upcoming: Array<{
       id: string;
@@ -336,7 +365,7 @@ type ProjectDashboardPayload = {
     criticalCount: number;
     completedCount: number;
   };
-  financials: {
+  financials?: {
     projectId: string;
     currency: string;
     budgetAmount: number | null;
@@ -345,7 +374,7 @@ type ProjectDashboardPayload = {
     notes: string | null;
     updatedAt: string | null;
   };
-  subscriptions: {
+  subscriptions?: {
     activeCount: number;
     monthlyCost: number;
     annualCost: number;
@@ -379,7 +408,8 @@ export class DashboardService {
     private readonly projectResponsibilitiesService?: ProjectResponsibilitiesService,
     private readonly projectContextService?: ProjectContextService,
     private readonly projectDiagramService?: ProjectDiagramService,
-    private readonly codingRequirementsService?: CodingRequirementsService
+    private readonly codingRequirementsService?: CodingRequirementsService,
+    private readonly env?: AppEnv | null
   ) {}
 
   async getGeneralDashboard(input: { orgId: string; actorUserId: string; forceRefresh?: boolean }) {
@@ -720,6 +750,15 @@ export class DashboardService {
         accumulator.needsReviewCount += project.communication.needsReviewCount;
         accumulator.blockerCount += project.communication.blockerCount;
         accumulator.contradictionCount += project.communication.contradictionCount;
+        for (const provider of project.communication.enabledProviders) {
+          if (!accumulator.enabledProviders.includes(provider as never)) {
+            accumulator.enabledProviders.push(provider as never);
+          }
+        }
+        accumulator.manualImportAvailable = accumulator.manualImportAvailable || project.communication.manualImportAvailable;
+        if (project.communication.firefliesState !== "not_connected") {
+          accumulator.firefliesState = project.communication.firefliesState;
+        }
         if (
           project.communication.lastSyncedAt &&
           (!accumulator.lastSyncedAt || project.communication.lastSyncedAt > accumulator.lastSyncedAt)
@@ -730,6 +769,9 @@ export class DashboardService {
       },
       {
         connectedProviderCount: 0,
+        enabledProviders: this.getDashboardEnabledCommunicationProviders(),
+        manualImportAvailable: this.getDashboardEnabledCommunicationProviders().includes("manual_import"),
+        firefliesState: "not_connected",
         needsReviewCount: 0,
         blockerCount: 0,
         contradictionCount: 0,
@@ -762,8 +804,8 @@ export class DashboardService {
           openDecisionCount: projectCards.reduce((sum, project) => sum + project.decisions.openCount, 0)
         },
         brainFreshness: freshnessSummary,
-        communication: communicationSummary
-        ,
+        communication: communicationSummary,
+        calendar: this.buildGeneralCalendarSummary(projectOps.meetings),
         meetings: {
           upcomingCount: projectOps.meetings.upcomingCount,
           todayCount: projectOps.meetings.todayCount,
@@ -883,6 +925,7 @@ export class DashboardService {
     const changes = this.buildChangeSummary(project.changeProposals);
     const decisions = this.buildDecisionSummary(project.decisions);
     const communication = this.buildCommunicationSummary(project.communicationConnectors, project.messageInsights);
+    const calendar = this.buildProjectCalendarSummary(project.id, projectOps.meetings);
     const attention = this.buildAttention({
       overloadedCount: teamSummary.workload.overloadedCount,
       watchCount: teamSummary.workload.watchCount,
@@ -922,10 +965,11 @@ export class DashboardService {
       manualContext: manualContextSummary,
       diagrams: diagramSummary,
       engineering: engineeringSummary,
+      calendar,
       meetings: projectOps.meetings,
       deadlines: projectOps.deadlines,
-      financials: projectOps.financials,
-      subscriptions: projectOps.subscriptions,
+      ...(shouldExposeFinance(this.env) ? { financials: projectOps.financials } : {}),
+      ...(shouldExposeSubscriptions(this.env) ? { subscriptions: projectOps.subscriptions } : {}),
       attention,
       quickLinks: this.buildProjectQuickLinks(project.id, project.documents),
       recentActivity: {
@@ -994,6 +1038,7 @@ export class DashboardService {
       changes,
       decisions,
       communication,
+      calendar: this.buildProjectCalendarSummary(project.id, { upcoming: [], todayCount: 0 }),
       attention,
       movementLabel: this.buildMovementLabel(changes, documents, brain),
       quickLinks: this.buildProjectQuickLinks(project.id, project.documents)
@@ -1448,7 +1493,10 @@ export class DashboardService {
 
     return {
       connectedProviders: connectors.filter((connector) => connector.status === "connected").map((connector) => connector.provider),
+      enabledProviders: this.getDashboardEnabledCommunicationProviders(),
       providerCount: connectors.filter((connector) => connector.status === "connected").length,
+      manualImportAvailable: this.getDashboardEnabledCommunicationProviders().includes("manual_import"),
+      firefliesState: connectors.find((connector) => connector.provider === "fireflies_ai")?.status ?? "not_connected",
       lastSyncedAt,
       insightCount: insights.length,
       needsReviewCount: insights.filter((insight) => insight.status === "detected").length,
@@ -1461,6 +1509,82 @@ export class DashboardService {
         lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
         lastError: sanitizeProviderError(connector.lastError)
       }))
+    };
+  }
+
+  private getDashboardEnabledCommunicationProviders() {
+    return isMvpMode(this.env) ? getMvpEnabledCommunicationProviders(this.env) : [];
+  }
+
+  private buildGeneralCalendarSummary(meetings: {
+    upcomingCount: number;
+    todayCount: number;
+    upcoming: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      eventType: string;
+      projectId: string;
+      projectName: string;
+      isAllDay: boolean;
+    }>;
+  }): CalendarSummary {
+    const next = meetings.upcoming[0] ?? null;
+    return {
+      upcomingCount: meetings.upcomingCount,
+      todayCount: meetings.todayCount,
+      nextEvent: next
+        ? {
+            id: next.id,
+            title: next.title,
+            startsAt: next.startsAt,
+            eventType: next.eventType,
+            projectId: next.projectId,
+            projectName: next.projectName,
+            isAllDay: next.isAllDay
+          }
+        : null,
+      quickLinks: {
+        calendarPath: "/calendar",
+        meetingsPath: "/calendar"
+      }
+    };
+  }
+
+  private buildProjectCalendarSummary(
+    projectId: string,
+    meetings: {
+      upcoming: Array<{
+        id: string;
+        title: string;
+        startsAt: string;
+        eventType: string;
+        projectId: string;
+        projectName: string;
+        isAllDay: boolean;
+      }>;
+      todayCount: number;
+    }
+  ): CalendarSummary {
+    const next = meetings.upcoming[0] ?? null;
+    return {
+      upcomingCount: meetings.upcoming.length,
+      todayCount: meetings.todayCount,
+      nextEvent: next
+        ? {
+            id: next.id,
+            title: next.title,
+            startsAt: next.startsAt,
+            eventType: next.eventType,
+            projectId: next.projectId,
+            projectName: next.projectName,
+            isAllDay: next.isAllDay
+          }
+        : null,
+      quickLinks: {
+        calendarPath: `/calendar?projectId=${projectId}`,
+        meetingsPath: `/projects/${projectId}/meetings`
+      }
     };
   }
 
