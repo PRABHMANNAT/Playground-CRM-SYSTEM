@@ -1789,3 +1789,19 @@ The current payload is persisted as `engineering_requirements` artifact data and
 When a flowchart is saved, it is a normal `ProjectDiagram` with `diagramType=coding_flow`. The frontend renders Mermaid; the backend does not render diagrams server-side.
 
 Live Doc current responses may include derived read-only sections for `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`. Dashboard project payloads include only bounded `engineering` summary fields and quick links, never full requirements or Mermaid source. Client-safe surfaces must not expose `coding_requirements` citations or targets.
+
+### Socrates Apply/Reject Actions
+
+The MVP frontend can render backend-persisted Socrates action proposals from the stream `done.suggested_actions[]` array. Each item includes `actionId`, `type`, `label`, safe backend-validated `payload`, `status`, optional `confidence`, and `requiresConfirmation: true`.
+
+Use these internal routes:
+
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`
+- `GET /v1/projects/:projectId/socrates/actions`
+- `GET /v1/projects/:projectId/socrates/actions/:actionId`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/apply`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/reject`
+
+Do not execute raw model suggestions in the frontend. Apply/reject always uses `actionId`, and the backend performs schema validation, project scoping, domain-service mutation, audit, and dashboard/suggestion refresh. Suggested actions are not applied automatically.
+
+Supported action types: PRD/SRS generation, manual context note creation, diagram create/generate, Live Doc diagram embed, coding requirements generation, responsibility/task create/update, and manual calendar meeting creation. Client-safe/tokenized client surfaces must not expose Socrates actions.

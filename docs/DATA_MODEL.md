@@ -1076,7 +1076,7 @@ Represents actionable targets the frontend can open from a Socrates answer.
 
 `socrates_messages.answer_payload_json` stores the validated structured assistant answer for completed assistant messages. It is nullable for historical rows and failed/streaming placeholders.
 
-The persisted JSON contains `answer_md`, backend-validated `citations`, backend-validated `open_targets`, `suggested_prompts`, enum `confidence`, and `limitations`. Invalid model citations/open targets are never persisted; the separate `socrates_citations` and `socrates_open_targets` tables remain the navigable indexes.
+The persisted JSON contains `answer_md`, backend-validated `citations`, backend-validated `open_targets`, `suggested_prompts`, optional backend-validated `suggested_actions`, enum `confidence`, and `limitations`. Invalid model citations/open targets/action suggestions are never persisted; the separate `socrates_citations`, `socrates_open_targets`, and `socrates_actions` tables remain the navigable/action indexes.
 
 ### Columns
 - `id` UUID PK
@@ -1103,6 +1103,45 @@ Cached page-aware prompt suggestions.
 - `page_context` text
 - `suggestions_json` jsonb
 - `created_at` timestamptz
+
+---
+
+## 10.6 socrates_actions
+
+Persisted Socrates action proposals. These rows are internal MVP apply/reject records, not autonomous agent executions. Socrates may propose them, but target services mutate state only after a user explicitly applies the action.
+
+### Columns
+
+- `id` UUID PK
+- `org_id` UUID FK -> organizations.id
+- `project_id` UUID FK -> projects.id
+- `session_id` UUID nullable FK -> socrates_sessions.id
+- `proposed_by_message_id` UUID nullable FK -> socrates_messages.id
+- `action_type` enum: `generate_prd | generate_srs | create_context_note | create_diagram | embed_diagram_in_live_doc | generate_coding_requirements | create_responsibility | assign_task | update_team_member_responsibility | create_calendar_event`
+- `label` text
+- `payload_json` jsonb
+- `status` enum: `proposed | applied | rejected | failed`
+- `result_json` jsonb nullable
+- `failure_reason` text nullable
+- `created_by_user_id` UUID FK -> users.id
+- `applied_by_user_id` UUID nullable FK -> users.id
+- `rejected_by_user_id` UUID nullable FK -> users.id
+- `created_at`, `applied_at`, `rejected_at`, `updated_at` timestamptz
+
+### Indexes
+
+- `org_id`
+- `project_id, status`
+- `project_id, action_type`
+- `project_id, session_id`
+- `project_id, created_at desc`
+
+### Validation and audit notes
+
+- Payloads are strict, action-specific, project-scoped, and reject secret-like keys and unsafe Mermaid/HTML/script content.
+- Apply calls existing domain services: generated documents, context, diagrams, Live Doc embedding, coding requirements, responsibilities, and Project Ops meetings.
+- Already applied actions are idempotent when a stored result exists. Rejected or failed actions cannot be applied.
+- Audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`; domain services also emit their own audit events.
 - `expires_at` timestamptz nullable
 
 ---

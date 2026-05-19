@@ -2,7 +2,7 @@
 
 Generated: 2026-05-19
 
-Git commit: 9158331
+Git commit: 93ae924
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -111,6 +111,7 @@ Source files used:
 - `prisma/migrations/0019_mvp_image_context_attachments/migration.sql`
 - `prisma/migrations/0020_mvp_project_diagrams/migration.sql`
 - `prisma/migrations/0021_mvp_coding_requirements/migration.sql`
+- `prisma/migrations/0022_mvp_socrates_actions/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -205,6 +206,9 @@ Source files used:
 - `src/modules/projects/responsibilities.routes.ts`
 - `src/modules/projects/responsibilities.schemas.ts`
 - `src/modules/projects/routes.ts`
+- `src/modules/socrates/actions.routes.ts`
+- `src/modules/socrates/actions.schemas.ts`
+- `src/modules/socrates/actions.service.ts`
 - `src/modules/socrates/answer-finalizer.ts`
 - `src/modules/socrates/evidence.ts`
 - `src/modules/socrates/index.ts`
@@ -220,11 +224,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 54
+Prisma model count: 55
 
-Prisma enum count: 64
+Prisma enum count: 66
 
-Migration count: 21
+Migration count: 22
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -273,6 +277,7 @@ model Organization {
   projectDiagrams         ProjectDiagram[]
   liveDocSectionDiagrams  LiveDocSectionDiagram[]
   projectCodingRequirements ProjectCodingRequirements[]
+  socratesActions       SocratesAction[]
 
   @@map("organizations")
 }
@@ -307,6 +312,7 @@ model Organization {
 | projectDiagrams | projectDiagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 | projectCodingRequirements | projectCodingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
+| socratesActions | socratesActions | SocratesAction[] | no | yes | - | - | SocratesAction | - |
 
 Constraints and mappings:
 
@@ -367,6 +373,9 @@ model User {
   deletedProjectDiagrams ProjectDiagram[] @relation("deleted_project_diagrams")
   embeddedLiveDocSectionDiagrams LiveDocSectionDiagram[] @relation("embedded_live_doc_section_diagrams")
   generatedCodingRequirements ProjectCodingRequirements[] @relation("generated_coding_requirements")
+  createdSocratesActions SocratesAction[] @relation("created_socrates_actions")
+  appliedSocratesActions SocratesAction[] @relation("applied_socrates_actions")
+  rejectedSocratesActions SocratesAction[] @relation("rejected_socrates_actions")
 
   @@unique([orgId, email])
   @@map("users")
@@ -421,6 +430,9 @@ model User {
 | deletedProjectDiagrams | deletedProjectDiagrams | ProjectDiagram[] | no | yes | - | - | @relation("deleted_project_diagrams") | @relation("deleted_project_diagrams") |
 | embeddedLiveDocSectionDiagrams | embeddedLiveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | @relation("embedded_live_doc_section_diagrams") | @relation("embedded_live_doc_section_diagrams") |
 | generatedCodingRequirements | generatedCodingRequirements | ProjectCodingRequirements[] | no | yes | - | - | @relation("generated_coding_requirements") | @relation("generated_coding_requirements") |
+| createdSocratesActions | createdSocratesActions | SocratesAction[] | no | yes | - | - | @relation("created_socrates_actions") | @relation("created_socrates_actions") |
+| appliedSocratesActions | appliedSocratesActions | SocratesAction[] | no | yes | - | - | @relation("applied_socrates_actions") | @relation("applied_socrates_actions") |
+| rejectedSocratesActions | rejectedSocratesActions | SocratesAction[] | no | yes | - | - | @relation("rejected_socrates_actions") | @relation("rejected_socrates_actions") |
 
 Constraints and mappings:
 
@@ -532,6 +544,7 @@ model Project {
   diagrams              ProjectDiagram[]
   liveDocSectionDiagrams LiveDocSectionDiagram[]
   codingRequirements    ProjectCodingRequirements[]
+  socratesActions       SocratesAction[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -597,6 +610,7 @@ model Project {
 | diagrams | diagrams | ProjectDiagram[] | no | yes | - | - | ProjectDiagram | - |
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 | codingRequirements | codingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
+| socratesActions | socratesActions | SocratesAction[] | no | yes | - | - | SocratesAction | - |
 
 Constraints and mappings:
 
@@ -2603,6 +2617,7 @@ model SocratesSession {
   user            User                     @relation("socrates_sessions", fields: [userId], references: [id])
   messages        SocratesMessage[]
   suggestions     SocratesSuggestion[]
+  actions         SocratesAction[]
 
   @@index([projectId, pageContext])
   @@map("socrates_sessions")
@@ -2624,6 +2639,7 @@ model SocratesSession {
 | user | user | User | no | no | - | - | @relation("socrates_sessions", fields: [userId], references: [id]) | @relation("socrates_sessions", fields: [userId], references: [id]) |
 | messages | messages | SocratesMessage[] | no | yes | - | - | SocratesMessage | - |
 | suggestions | suggestions | SocratesSuggestion[] | no | yes | - | - | SocratesSuggestion | - |
+| actions | actions | SocratesAction[] | no | yes | - | - | SocratesAction | - |
 
 Constraints and mappings:
 
@@ -2649,6 +2665,7 @@ model SocratesMessage {
   session        SocratesSession         @relation(fields: [sessionId], references: [id])
   citations      SocratesCitation[]
   openTargets    SocratesOpenTarget[]
+  proposedActions SocratesAction[] @relation("socrates_action_proposed_messages")
 
   @@index([sessionId])
   @@index([sessionId, createdAt(sort: Desc)])
@@ -2668,6 +2685,7 @@ model SocratesMessage {
 | session | session | SocratesSession | no | no | - | - | @relation(fields: [sessionId], references: [id]) | @relation(fields: [sessionId], references: [id]) |
 | citations | citations | SocratesCitation[] | no | yes | - | - | SocratesCitation | - |
 | openTargets | openTargets | SocratesOpenTarget[] | no | yes | - | - | SocratesOpenTarget | - |
+| proposedActions | proposedActions | SocratesAction[] | no | yes | - | - | @relation("socrates_action_proposed_messages") | @relation("socrates_action_proposed_messages") |
 
 Constraints and mappings:
 
@@ -2797,6 +2815,87 @@ Constraints and mappings:
 - `@@index([sessionId, pageContext])`
 - `@@index([sessionId, pageContext, expiresAt(sort: Desc)])`
 - `@@map("socrates_suggestions")`
+
+
+### SocratesAction
+
+DB table: `socrates_actions`
+
+Primary key: `id`
+
+```prisma
+model SocratesAction {
+  id                  String                @id @default(uuid()) @db.Uuid
+  orgId               String                @map("org_id") @db.Uuid
+  projectId           String                @map("project_id") @db.Uuid
+  sessionId           String?               @map("session_id") @db.Uuid
+  proposedByMessageId String?               @map("proposed_by_message_id") @db.Uuid
+  actionType          SocratesActionType    @map("action_type")
+  label               String
+  payloadJson         Json                  @map("payload_json")
+  status              SocratesActionStatus  @default(proposed)
+  resultJson          Json?                 @map("result_json")
+  failureReason       String?               @map("failure_reason")
+  createdByUserId     String                @map("created_by_user_id") @db.Uuid
+  appliedByUserId     String?               @map("applied_by_user_id") @db.Uuid
+  rejectedByUserId    String?               @map("rejected_by_user_id") @db.Uuid
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  appliedAt           DateTime?             @map("applied_at") @db.Timestamptz(6)
+  rejectedAt          DateTime?             @map("rejected_at") @db.Timestamptz(6)
+  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization          @relation(fields: [orgId], references: [id])
+  project             Project               @relation(fields: [projectId], references: [id])
+  session             SocratesSession?      @relation(fields: [sessionId], references: [id])
+  proposedByMessage   SocratesMessage?      @relation("socrates_action_proposed_messages", fields: [proposedByMessageId], references: [id])
+  createdBy           User                  @relation("created_socrates_actions", fields: [createdByUserId], references: [id])
+  appliedBy           User?                 @relation("applied_socrates_actions", fields: [appliedByUserId], references: [id])
+  rejectedBy          User?                 @relation("rejected_socrates_actions", fields: [rejectedByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([projectId, status])
+  @@index([projectId, actionType])
+  @@index([projectId, sessionId])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("socrates_actions")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| sessionId | session_id | String? | yes | no | - | @db.Uuid | - | @map("session_id") @db.Uuid |
+| proposedByMessageId | proposed_by_message_id | String? | yes | no | - | @db.Uuid | - | @map("proposed_by_message_id") @db.Uuid |
+| actionType | action_type | SocratesActionType | no | no | - | - | - | @map("action_type") |
+| label | label | String | no | no | - | - | - | - |
+| payloadJson | payload_json | Json | no | no | - | - | - | @map("payload_json") |
+| status | status | SocratesActionStatus | no | no | @default(proposed) | - | - | @default(proposed) |
+| resultJson | result_json | Json? | yes | no | - | - | - | @map("result_json") |
+| failureReason | failure_reason | String? | yes | no | - | - | - | @map("failure_reason") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| appliedByUserId | applied_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("applied_by_user_id") @db.Uuid |
+| rejectedByUserId | rejected_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("rejected_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| appliedAt | applied_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("applied_at") @db.Timestamptz(6) |
+| rejectedAt | rejected_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("rejected_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| session | session | SocratesSession? | yes | no | - | - | @relation(fields: [sessionId], references: [id]) | @relation(fields: [sessionId], references: [id]) |
+| proposedByMessage | proposedByMessage | SocratesMessage? | yes | no | - | - | @relation("socrates_action_proposed_messages", fields: [proposedByMessageId], references: [id]) | @relation("socrates_action_proposed_messages", fields: [proposedByMessageId], references: [id]) |
+| createdBy | createdBy | User | no | no | - | - | @relation("created_socrates_actions", fields: [createdByUserId], references: [id]) | @relation("created_socrates_actions", fields: [createdByUserId], references: [id]) |
+| appliedBy | appliedBy | User? | yes | no | - | - | @relation("applied_socrates_actions", fields: [appliedByUserId], references: [id]) | @relation("applied_socrates_actions", fields: [appliedByUserId], references: [id]) |
+| rejectedBy | rejectedBy | User? | yes | no | - | - | @relation("rejected_socrates_actions", fields: [rejectedByUserId], references: [id]) | @relation("rejected_socrates_actions", fields: [rejectedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([projectId, status])`
+- `@@index([projectId, actionType])`
+- `@@index([projectId, sessionId])`
+- `@@index([projectId, createdAt(sort: Desc)])`
+- `@@map("socrates_actions")`
 
 
 ### DashboardSnapshot
@@ -4291,6 +4390,40 @@ enum SocratesResponseStatus {
 ```
 
 
+### SocratesActionStatus
+
+Values: `proposed`, `applied`, `rejected`, `failed`
+
+```prisma
+enum SocratesActionStatus {
+  proposed
+  applied
+  rejected
+  failed
+}
+```
+
+
+### SocratesActionType
+
+Values: `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, `create_calendar_event`
+
+```prisma
+enum SocratesActionType {
+  generate_prd
+  generate_srs
+  create_context_note
+  create_diagram
+  embed_diagram_in_live_doc
+  generate_coding_requirements
+  create_responsibility
+  assign_task
+  update_team_member_responsibility
+  create_calendar_event
+}
+```
+
+
 ### SocratesCitationType
 
 Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`
@@ -4581,10 +4714,10 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 22 |
-| User | users | 9 | 35 |
+| Organization | organizations | 2 | 23 |
+| User | users | 9 | 38 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 47 |
+| Project | projects | 5 | 48 |
 | ProjectMember | project_members | 9 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
@@ -4616,11 +4749,12 @@ enum ClientShareStatus {
 | MessageInsight | message_insights | 21 | 6 |
 | ThreadInsight | thread_insights | 21 | 5 |
 | AuditEvent | audit_events | 8 | 3 |
-| SocratesSession | socrates_sessions | 8 | 4 |
-| SocratesMessage | socrates_messages | 4 | 3 |
+| SocratesSession | socrates_sessions | 8 | 5 |
+| SocratesMessage | socrates_messages | 4 | 4 |
 | SocratesCitation | socrates_citations | 7 | 1 |
 | SocratesOpenTarget | socrates_open_targets | 5 | 1 |
 | SocratesSuggestion | socrates_suggestions | 5 | 1 |
+| SocratesAction | socrates_actions | 15 | 7 |
 | DashboardSnapshot | dashboard_snapshots | 4 | 2 |
 | ProjectEvent | project_events | 15 | 4 |
 | ProjectEventSeries | project_event_series | 12 | 4 |
@@ -4777,6 +4911,12 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | SocratesSuggestion | @@index([sessionId, pageContext]) |
 | SocratesSuggestion | @@index([sessionId, pageContext, expiresAt(sort: Desc)]) |
 | SocratesSuggestion | @@map("socrates_suggestions") |
+| SocratesAction | @@index([orgId]) |
+| SocratesAction | @@index([projectId, status]) |
+| SocratesAction | @@index([projectId, actionType]) |
+| SocratesAction | @@index([projectId, sessionId]) |
+| SocratesAction | @@index([projectId, createdAt(sort: Desc)]) |
+| SocratesAction | @@map("socrates_actions") |
 | DashboardSnapshot | @@index([orgId, scope, computedAt(sort: Desc)]) |
 | DashboardSnapshot | @@index([projectId, scope, computedAt(sort: Desc)]) |
 | DashboardSnapshot | @@map("dashboard_snapshots") |
@@ -4852,6 +4992,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0019_mvp_image_context_attachments | prisma/migrations/0019_mvp_image_context_attachments/migration.sql | 2292 |
 | 0020_mvp_project_diagrams | prisma/migrations/0020_mvp_project_diagrams/migration.sql | 4462 |
 | 0021_mvp_coding_requirements | prisma/migrations/0021_mvp_coding_requirements/migration.sql | 2266 |
+| 0022_mvp_socrates_actions | prisma/migrations/0022_mvp_socrates_actions/migration.sql | 2790 |
 
 
 ## 7. API Request/Response Schemas
@@ -5015,6 +5156,11 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | GET | /projects/:projectId/members | internalAuthGuard + requireManager |
 | src/modules/projects/routes.ts | POST | /projects/:projectId/members | internalAuthGuard + requireManager |
 | src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | internalAuthGuard + requireManager |
+| src/modules/socrates/actions.routes.ts | GET | /projects/:projectId/socrates/actions | internalAuthGuard |
+| src/modules/socrates/actions.routes.ts | GET | /projects/:projectId/socrates/actions/:actionId | internalAuthGuard |
+| src/modules/socrates/actions.routes.ts | POST | /projects/:projectId/socrates/actions/:actionId/apply | internalAuthGuard |
+| src/modules/socrates/actions.routes.ts | POST | /projects/:projectId/socrates/actions/:actionId/reject | internalAuthGuard |
+| src/modules/socrates/actions.routes.ts | POST | /projects/:projectId/socrates/sessions/:sessionId/actions | internalAuthGuard |
 | src/modules/socrates/routes.ts | POST | /projects/:projectId/socrates/sessions | internalAuthGuard |
 | src/modules/socrates/routes.ts | PATCH | /projects/:projectId/socrates/sessions/:sessionId/context | internalAuthGuard |
 | src/modules/socrates/routes.ts | GET | /projects/:projectId/socrates/sessions/:sessionId/messages | internalAuthGuard |
@@ -5175,6 +5321,24 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/responsibilities.schemas.ts | listResponsibilitiesQuerySchema |
 | src/modules/projects/responsibilities.schemas.ts | createResponsibilitySchema |
 | src/modules/projects/responsibilities.schemas.ts | updateResponsibilitySchema |
+| src/modules/socrates/actions.schemas.ts | socratesActionTypeSchema |
+| src/modules/socrates/actions.schemas.ts | socratesActionStatusSchema |
+| src/modules/socrates/actions.schemas.ts | generatePrdPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | generateSrsPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | contextNotePayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createDiagramPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | embedDiagramPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | codingRequirementsPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createResponsibilityPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | assignTaskPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | updateTeamMemberResponsibilityPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createCalendarEventPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | actionParamsSchema |
+| src/modules/socrates/actions.schemas.ts | sessionActionParamsSchema |
+| src/modules/socrates/actions.schemas.ts | listActionsQuerySchema |
+| src/modules/socrates/actions.schemas.ts | rejectActionBodySchema |
+| src/modules/socrates/actions.schemas.ts | createActionBodySchema |
+| src/modules/socrates/actions.schemas.ts | suggestedActionSchema |
 | src/modules/socrates/schemas.ts | pageContextEnum |
 | src/modules/socrates/schemas.ts | selectedRefTypeEnum |
 | src/modules/socrates/schemas.ts | viewerStateSchema |
@@ -5240,6 +5404,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | projects | src/modules/projects/context.service.ts |
 | projects | src/modules/projects/responsibilities.service.ts |
 | projects | src/modules/projects/service.ts |
+| socrates | src/modules/socrates/actions.service.ts |
 | socrates | src/modules/socrates/service.ts |
 
 
@@ -5419,6 +5584,24 @@ Validation schemas:
 
 | File | Schema |
 | --- | --- |
+| src/modules/socrates/actions.schemas.ts | socratesActionTypeSchema |
+| src/modules/socrates/actions.schemas.ts | socratesActionStatusSchema |
+| src/modules/socrates/actions.schemas.ts | generatePrdPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | generateSrsPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | contextNotePayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createDiagramPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | embedDiagramPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | codingRequirementsPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createResponsibilityPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | assignTaskPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | updateTeamMemberResponsibilityPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | createCalendarEventPayloadSchema |
+| src/modules/socrates/actions.schemas.ts | actionParamsSchema |
+| src/modules/socrates/actions.schemas.ts | sessionActionParamsSchema |
+| src/modules/socrates/actions.schemas.ts | listActionsQuerySchema |
+| src/modules/socrates/actions.schemas.ts | rejectActionBodySchema |
+| src/modules/socrates/actions.schemas.ts | createActionBodySchema |
+| src/modules/socrates/actions.schemas.ts | suggestedActionSchema |
 | src/modules/socrates/schemas.ts | pageContextEnum |
 | src/modules/socrates/schemas.ts | selectedRefTypeEnum |
 | src/modules/socrates/schemas.ts | viewerStateSchema |
@@ -5451,6 +5634,9 @@ Part 7 adds internal `coding_requirements` citations/open-targets for accepted e
 
 Sources:
 
+- `src/modules/socrates/actions.routes.ts`
+- `src/modules/socrates/actions.schemas.ts`
+- `src/modules/socrates/actions.service.ts`
 - `src/modules/socrates/answer-finalizer.ts`
 - `src/modules/socrates/evidence.ts`
 - `src/modules/socrates/index.ts`

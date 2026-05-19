@@ -261,3 +261,21 @@ When `saveFlowchart=true`, the backend persists a `ProjectDiagram` with `diagram
 Live Doc current payload may include read-only derived sections: `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`. These sections do not rewrite accepted Live Doc text.
 
 Project dashboard payloads include bounded `engineering` summary counts and quick links only; they do not include the full payload or Mermaid source. Socrates may return `coding_requirements` citations/openTargets for developer-facing questions. Client-safe/tokenized client surfaces must not expose them.
+
+## Socrates Actions
+
+Part 8 exposes internal Apply/Reject routes for backend-persisted Socrates action proposals:
+
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`
+- `GET /v1/projects/:projectId/socrates/actions`
+- `GET /v1/projects/:projectId/socrates/actions/:actionId`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/apply`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/reject`
+
+Socrates stream `done` payloads may include `suggested_actions[]` with `{ actionId, type, label, payload, status: "proposed", confidence, requiresConfirmation: true }`. The frontend must render these as confirmation affordances only. It must call the apply/reject endpoints using `actionId`; it must not execute raw model payloads or treat suggestions as already applied.
+
+Supported action types are `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, and `create_calendar_event`.
+
+Action statuses are `proposed`, `applied`, `rejected`, and `failed`. Reapplying an already applied action returns the stored result without duplicating side effects. Applying rejected/failed actions returns a conflict. Failed actions include `failureReason`.
+
+Action payloads are backend-validated, strict, bounded, project-scoped, and reject unsafe Mermaid/HTML/script content plus secret-like keys. Normal mode keeps manager-only apply/reject behavior; MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes cannot create, view, apply, or reject actions.

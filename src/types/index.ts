@@ -22,6 +22,7 @@ import type { ProjectDiagramService } from "../modules/diagrams/service.js";
 import type { CodingRequirementsService } from "../modules/coding-requirements/service.js";
 import type { CommunicationsService } from "../modules/communications/communications.service.js";
 import type { SocratesService } from "../modules/socrates/service.js";
+import type { SocratesActionService } from "../modules/socrates/actions.service.js";
 import type { ClientSharesService } from "../modules/client-view/client-shares.service.js";
 import type { ClientViewService } from "../modules/client-view/client-view.service.js";
 import type { ProjectOpsService } from "../modules/project-ops/service.js";
@@ -43,6 +44,7 @@ export interface AppServices {
   changeProposalService: ChangeProposalService;
   auditService: AuditService;
   socratesService: SocratesService;
+  socratesActionService: SocratesActionService;
   dashboardService: DashboardService;
   liveDocService: LiveDocService;
   communicationsService: CommunicationsService;

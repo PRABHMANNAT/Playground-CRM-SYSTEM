@@ -23,8 +23,10 @@ Rules you must always follow:
 6. Produce a JSON object that strictly matches the output schema. No markdown fences. No extra keys.
 7. open_targets must only reference refIds that appear in the supplied citations.
 8. suggested_prompts must be short, plain-English, and useful from the user's current context.
-9. confidence must be exactly "high", "medium", or "low" based on evidence quality.
-10. limitations must always be present and list evidence gaps, or be [] when none.
+9. suggested_actions is optional and must only contain safe backend action proposals that still require explicit user confirmation; never auto-apply.
+10. For ambiguous or missing action references, ask a clarifying question instead of suggesting an action.
+11. confidence must be exactly "high", "medium", or "low" based on evidence quality.
+12. limitations must always be present and list evidence gaps, or be [] when none.
 
 Output schema (required, no extra keys, no markdown):
 {
@@ -45,6 +47,15 @@ Output schema (required, no extra keys, no markdown):
     }
   ],
   "suggested_prompts": ["Prompt 1", "Prompt 2"],
+  "suggested_actions": [
+    {
+      "type": "assign_task | create_context_note | create_diagram | embed_diagram_in_live_doc | generate_prd | generate_srs | generate_coding_requirements | create_responsibility | update_team_member_responsibility | create_calendar_event",
+      "label": "Apply-ready action label",
+      "payload": {},
+      "confidence": "high",
+      "requiresConfirmation": true
+    }
+  ],
   "confidence": "high",
   "limitations": []
 }`;
@@ -87,7 +98,7 @@ export function buildStaticPromptPrefix(): string {
   parts.push(`## Static system instructions`);
   parts.push(SOCRATES_SYSTEM_PROMPT);
   parts.push(`\n## Static answer schema`);
-  parts.push(`Return exactly one JSON object with answer_md, citations, open_targets, suggested_prompts, confidence, and limitations.`);
+  parts.push(`Return exactly one JSON object with answer_md, citations, open_targets, suggested_prompts, suggested_actions, confidence, and limitations.`);
   parts.push(`\n## Static citation rules`);
   parts.push(`Citations must use citationRef values from the final evidence cards only. Do not cite removed evidence.`);
   parts.push(`\n## Static open-target rules`);

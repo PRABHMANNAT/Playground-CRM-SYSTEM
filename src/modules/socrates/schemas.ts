@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { suggestedActionSchema } from "./actions.schemas.js";
 
 // ---------------------------------------------------------------------------
 // Session / context schemas
@@ -203,6 +204,7 @@ export const answerSchema = z.object({
   citations: z.array(citationSchema),
   open_targets: z.array(openTargetRefSchema),
   suggested_prompts: z.array(z.string()).max(5),
+  suggested_actions: z.array(suggestedActionSchema).max(5).default([]),
   confidence: z.enum(["high", "medium", "low"]),
   limitations: z.array(z.string()),
 }).strict();

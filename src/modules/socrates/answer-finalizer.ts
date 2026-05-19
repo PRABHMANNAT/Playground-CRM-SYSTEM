@@ -71,6 +71,7 @@ export function buildSafeDegradedAnswer(evidenceCards: EvidenceCard[] = []): Ans
     citations,
     open_targets: openTargetsFromEvidence(evidenceCards, citations),
     suggested_prompts: SAFE_DEGRADED_PROMPTS,
+    suggested_actions: [],
     confidence: "low",
     limitations: [
       "The generated answer failed schema validation.",
@@ -94,6 +95,7 @@ export function buildLowEvidenceAnswer(evidenceCards: EvidenceCard[] = [], limit
       "Ask about this specific document section",
       "List accepted changes for this module",
     ],
+    suggested_actions: [],
     confidence: "low",
     limitations: limitations.length > 0
       ? limitations

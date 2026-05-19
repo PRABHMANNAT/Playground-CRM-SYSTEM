@@ -40,6 +40,7 @@ describe("finalizeSocratesAnswer", () => {
       ],
       open_targets: [],
       suggested_prompts: ["Show source evidence"],
+      suggested_actions: [],
       confidence: "high",
       limitations: [],
     });
@@ -80,6 +81,7 @@ describe("buildLowEvidenceAnswer", () => {
     expect(answer.confidence).toBe("low");
     expect(answer.citations).toHaveLength(1);
     expect(answer.open_targets).toHaveLength(1);
+    expect(answer.suggested_actions).toEqual([]);
     expect(answer.limitations[0]).toContain("No directly matching");
   });
 });

@@ -20,13 +20,12 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 - Image/chart/screenshot context model beyond the Part 5 stored captioned-context path.
 - Mermaid diagram persistence.
 - Coding requirements extraction.
-- Socrates action layer.
 - MVP smoke script.
 - New calendar or Calendly integration.
 
-These remain later MVP steps. The Part 1 branch only adds the runtime profile and policy foundation.
+The remaining deferred items are full MVP launch smoke coverage and new external calendar/Calendly integration.
 
-## Included Through Part 7 On `mvp-v0`
+## Included Through Part 8 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.
 - Part 3: generated PRD/SRS documents persisted through immutable `Document`/`DocumentVersion` flow and normal parse/chunk/embed/Product Brain rebuild paths.
@@ -34,6 +33,7 @@ These remain later MVP steps. The Part 1 branch only adds the runtime profile an
 - Part 5: multipart context uploads for charts, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image bytes are stored safely but only caption/description/manual summary is indexed; audio transcription, OCR-heavy behavior, direct WhatsApp integration, and fake vision summaries remain out of scope.
 - Part 6: persisted Mermaid diagrams as internal `ProjectDiagram` artifacts with Live Doc section embedding, Socrates `project_diagram` citations/open targets, safe Mermaid validation, and dashboard diagram summaries.
 - Part 7: persisted engineering requirements extraction as `ArtifactType.engineering_requirements` plus `ProjectCodingRequirements`, with evidence-backed structured output, a validated Mermaid main coding flowchart, Live Doc derived sections, Socrates `coding_requirements` citations/open targets, dashboard engineering summary, audit events, and history/current/flowchart routes.
+- Part 8: persisted `SocratesAction` proposals with explicit Apply/Reject routes, strict action payload schemas, safe domain-service execution, audit events, and no auto-apply from chat output.
 
 Manual/image context, persisted diagrams, and coding requirements remain source evidence/artifacts only. They do not automatically mutate accepted Product Brain or Live Doc truth.
 
@@ -53,6 +53,24 @@ Output includes summary, modules, global requirements, integration points, assum
 When `saveFlowchart=true`, the main coding flowchart is persisted as `ProjectDiagram.diagramType=coding_flow`. Live Doc current payload may include read-only derived sections `coding_requirements`, `main_coding_flowchart`, `module_breakdown`, and `implementation_unknowns`.
 
 Normal mode keeps manager-only generation. MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes cannot access coding requirements.
+
+## MVP Part 8 Socrates Action Contract
+
+Internal project routes:
+
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`
+- `GET /v1/projects/:projectId/socrates/actions`
+- `GET /v1/projects/:projectId/socrates/actions/:actionId`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/apply`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/reject`
+
+Supported actions are PRD/SRS generation, context note creation, diagram create/generate, Live Doc diagram embed, coding requirements generation, responsibility/task create/update, and manual calendar meeting creation.
+
+Socrates answers may include persisted `suggested_actions[]` with `actionId`, but these are proposals only. Backend state changes only after Apply revalidates the payload and references and calls the existing target service. Reject records user intent without target mutation.
+
+Normal mode keeps persisted action create/apply/reject manager-only. MVP equal-access mode allows active internal project members. Client JWTs, tokenized client routes, inactive members, non-members, and wrong-project refs remain blocked.
+
+Action audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`; domain services also emit their own audit events. Actions never silently mutate accepted Product Brain truth.
 
 ## MVP Part 6 Diagram Contract
 

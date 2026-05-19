@@ -473,6 +473,17 @@ Every assistant response must validate before persistence.
     "Show me all accepted changes affecting reporting",
     "Summarize the current reporting flow for engineering"
   ],
+  "suggested_actions": [
+    {
+      "actionId": "uuid",
+      "type": "assign_task",
+      "label": "Assign backend authentication to Ali",
+      "payload": {},
+      "status": "proposed",
+      "confidence": "high",
+      "requiresConfirmation": true
+    }
+  ],
   "confidence": "high",
   "limitations": []
 }
@@ -480,9 +491,9 @@ Every assistant response must validate before persistence.
 
 ## 10.2 Schema rules
 - `answer_md` is required
-- `citations[]`, `open_targets[]`, `suggested_prompts[]`, and `limitations[]` are always arrays
+- `citations[]`, `open_targets[]`, `suggested_prompts[]`, `suggested_actions[]`, and `limitations[]` are always arrays
 - `confidence` is required and must be `high | medium | low`
-- Unknown answer, citation, and open-target object fields are rejected before persistence
+- Unknown answer, citation, open-target, and suggested-action object fields are rejected before persistence
 - Malformed model output gets one repair attempt; if repair fails, Socrates persists a deterministic low-confidence degraded answer with backend-selected evidence only
 - Low-evidence retrieval bypasses model invention and returns an insufficiency answer with closest validated evidence
 
@@ -824,3 +835,29 @@ Open target:
 The evidence card includes the current engineering requirements summary, module names, unknowns, Mermaid excerpt, `artifactVersionId`, and `codingRequirementsId`. Deleted/stale behavior is modeled by accepted artifact status: only `ProjectCodingRequirements` rows linked to accepted `ArtifactType.engineering_requirements` versions are retrieved/citable. Superseded versions remain history but are not current retrieval evidence.
 
 Client-safe contexts block `coding_requirements` citations/open targets. Coding requirements are derived engineering artifacts only; current-truth product questions should still prefer Product Brain and reviewed changes/decisions.
+
+## 20. Socrates action layer
+
+Socrates can suggest backend-persisted MVP actions, but it cannot mutate backend state by itself. Suggested actions are optional, schema-validated, and persisted as `SocratesAction` rows linked to the session and assistant message before they are returned to the frontend.
+
+Supported action types:
+
+- `generate_prd`
+- `generate_srs`
+- `create_context_note`
+- `create_diagram`
+- `embed_diagram_in_live_doc`
+- `generate_coding_requirements`
+- `create_responsibility`
+- `assign_task`
+- `update_team_member_responsibility`
+- `create_calendar_event`
+
+Rules:
+
+- The model may propose an action only when the user asks for a mutation or an answer naturally has a clear next step.
+- Ambiguous actions must become clarification text, not executable proposals.
+- The frontend must call Apply/Reject with a persisted `actionId`; raw model payloads are never executable.
+- Apply revalidates payloads and references, then calls existing domain services. Product Brain truth and accepted Live Doc text are not silently mutated.
+- Client-safe contexts drop suggested actions.
+- Action audit events record IDs, type, status, result IDs, and failure reasons; they do not store hidden prompts or credentials.

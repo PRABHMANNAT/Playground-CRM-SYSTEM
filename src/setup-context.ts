@@ -27,6 +27,7 @@ import { ProjectDiagramService } from "./modules/diagrams/service.js";
 import { CodingRequirementsService } from "./modules/coding-requirements/service.js";
 import { ProjectDocumentGenerationService } from "./modules/documents/document-generation.service.js";
 import { SocratesService } from "./modules/socrates/service.js";
+import { SocratesActionService } from "./modules/socrates/actions.service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
 import { ClientViewService } from "./modules/client-view/client-view.service.js";
 import type { AppContext } from "./types/index.js";
@@ -131,6 +132,18 @@ export function buildContext(input: {
   const costEntriesService = new CostEntriesService(input.prisma, projectService, auditService, jobs);
   const rollupsService = new RollupsService(input.prisma, projectService);
 
+  const socratesActionService = new SocratesActionService(
+    input.prisma,
+    projectService,
+    auditService,
+    jobs,
+    documentGenerationService,
+    projectContextService,
+    projectDiagramService,
+    codingRequirementsService,
+    projectResponsibilitiesService,
+    projectOpsService
+  );
   const socratesService = new SocratesService(
     input.prisma,
     input.env,
@@ -140,7 +153,8 @@ export function buildContext(input: {
     auditService,
     input.telemetry,
     input.logger,
-    aiLimiter
+    aiLimiter,
+    socratesActionService
   );
   const dashboardService = new DashboardService(
     input.prisma,
@@ -193,6 +207,7 @@ export function buildContext(input: {
     changeProposalService,
     liveDocService,
     socratesService,
+    socratesActionService,
     dashboardService,
     communicationsService,
     projectOpsService,

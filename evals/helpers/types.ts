@@ -8,7 +8,9 @@ export type SocratesEvalCategory =
   | "brain_graph_selected_node"
   | "dashboard_status"
   | "client_safe_leakage"
-  | "bad_ambiguous_no_evidence";
+  | "bad_ambiguous_no_evidence"
+  | "coding_requirements"
+  | "socrates_actions";
 
 export type MessageEvalCategory =
   | "classification"

@@ -553,6 +553,68 @@ function createContext() {
     precomputeSuggestions: vi.fn(async () => undefined)
   };
 
+  const socratesAction = {
+    id: "99999999-9999-4999-8999-999999999999",
+    projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+    sessionId: "77777777-7777-4777-8777-777777777777",
+    proposedByMessageId: null,
+    actionType: "assign_task",
+    label: "Assign auth to Ali",
+    payload: {
+      assigneeName: "Ali",
+      taskTitle: "Build authentication",
+      taskDescription: "Implement login",
+      area: "backend",
+      status: "open"
+    },
+    status: "proposed",
+    result: null,
+    failureReason: null,
+    createdByUserId: "user-1",
+    appliedByUserId: null,
+    rejectedByUserId: null,
+    createdAt: "2026-05-19T00:00:00.000Z",
+    appliedAt: null,
+    rejectedAt: null,
+    updatedAt: "2026-05-19T00:00:00.000Z",
+    openTargets: []
+  };
+
+  const socratesActionService = {
+    createAction: vi.fn(async () => socratesAction),
+    listActions: vi.fn(async () => ({
+      items: [socratesAction],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    getAction: vi.fn(async () => socratesAction),
+    applyAction: vi.fn(async () => ({
+      ...socratesAction,
+      status: "applied",
+      result: {
+        entityType: "project_responsibility",
+        entityId: "11111111-1111-1111-1111-111111111111",
+        openTargets: [
+          {
+            targetType: "project_responsibility",
+            targetRef: {
+              projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+              responsibilityId: "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ]
+      },
+      appliedByUserId: "user-1",
+      appliedAt: "2026-05-19T00:00:00.000Z"
+    })),
+    rejectAction: vi.fn(async () => ({
+      ...socratesAction,
+      status: "rejected",
+      rejectedByUserId: "user-1",
+      rejectedAt: "2026-05-19T00:00:00.000Z"
+    })),
+    createActionsFromSocratesAnswer: vi.fn(async () => [])
+  };
+
   const dashboardService = {
     getGeneralDashboard: vi.fn(async () => ({
       scope: "general",
@@ -676,6 +738,7 @@ function createContext() {
     listMeetings: vi.fn(async () => []),
     getMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning" })),
     createMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning" })),
+    createMeetingFromSocratesAction: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning" })),
     updateMeeting: vi.fn(async () => ({ id: "meeting-1", title: "Sprint Planning Updated" })),
     deleteMeeting: vi.fn(async () => ({ ok: true })),
     listDeadlines: vi.fn(async () => []),
@@ -1092,6 +1155,7 @@ function createContext() {
       changeProposalService,
       auditService,
       socratesService,
+      socratesActionService,
       dashboardService,
       liveDocService,
       projectOpsService,
@@ -3118,6 +3182,106 @@ describe("MVP route policy", () => {
         expect(response.statusCode).toBe(403);
         expect(response.json().error.code).toBe("feature_disabled");
       }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("supports Socrates action create/list/get/apply/reject routes", async () => {
+    const context = createContext();
+    const app = await buildApp(context);
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const sessionId = "77777777-7777-4777-8777-777777777777";
+    const actionId = "99999999-9999-4999-8999-999999999999";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    try {
+      const createResponse = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/socrates/sessions/${sessionId}/actions`,
+        headers,
+        payload: {
+          actionType: "assign_task",
+          label: "Assign auth to Ali",
+          payload: {
+            assigneeName: "Ali",
+            taskTitle: "Build authentication",
+            taskDescription: "Implement login",
+            area: "backend",
+            status: "open"
+          }
+        }
+      });
+      expect(createResponse.statusCode).toBe(200);
+      expect(createResponse.json().data.status).toBe("proposed");
+      expect(context.services.socratesActionService.createAction).toHaveBeenCalledWith(
+        projectId,
+        sessionId,
+        "user-1",
+        expect.objectContaining({ actionType: "assign_task" })
+      );
+
+      const listResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/socrates/actions?pageSize=10`, headers });
+      expect(listResponse.statusCode).toBe(200);
+      expect(listResponse.json().meta.totalCount).toBe(1);
+
+      const detailResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/socrates/actions/${actionId}`, headers });
+      expect(detailResponse.statusCode).toBe(200);
+      expect(detailResponse.json().data.id).toBe(actionId);
+
+      const applyResponse = await app.inject({ method: "POST", url: `/v1/projects/${projectId}/socrates/actions/${actionId}/apply`, headers });
+      expect(applyResponse.statusCode).toBe(200);
+      expect(applyResponse.json().data.status).toBe("applied");
+
+      const rejectResponse = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/socrates/actions/${actionId}/reject`,
+        headers,
+        payload: { reason: "Not needed" }
+      });
+      expect(rejectResponse.statusCode).toBe(200);
+      expect(rejectResponse.json().data.status).toBe("rejected");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("blocks invalid Socrates action payloads and client JWT access", async () => {
+    const context = createContext();
+    const app = await buildApp(context);
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const sessionId = "77777777-7777-4777-8777-777777777777";
+
+    try {
+      const unsafeResponse = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/socrates/sessions/${sessionId}/actions`,
+        headers: { authorization: `Bearer ${createToken("manager")}` },
+        payload: {
+          actionType: "create_diagram",
+          label: "Unsafe diagram",
+          payload: {
+            mode: "save",
+            diagramType: "flowchart",
+            title: "Unsafe diagram",
+            mermaidSource: "flowchart TD\n  A[Start] --> B[<script>alert(1)</script>]"
+          }
+        }
+      });
+      expect(unsafeResponse.statusCode).toBe(400);
+      expect(context.services.socratesActionService.createAction).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ label: "Unsafe diagram" })
+      );
+
+      const clientResponse = await app.inject({
+        method: "GET",
+        url: `/v1/projects/${projectId}/socrates/actions`,
+        headers: { authorization: `Bearer ${createToken("client")}` }
+      });
+      expect(clientResponse.statusCode).toBe(403);
     } finally {
       await app.close();
     }

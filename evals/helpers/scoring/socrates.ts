@@ -5,6 +5,7 @@ type SocratesEvalResponse = {
   citations: Array<{ type: string; refId: string; label?: string }>;
   open_targets: Array<{ targetType: string; targetRef: unknown }>;
   suggested_prompts: string[];
+  suggested_actions?: Array<unknown>;
   confidence: "high" | "medium" | "low";
   limitations: string[];
   debug: Record<string, any>;
@@ -28,6 +29,7 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
     Array.isArray(response.citations) &&
     Array.isArray(response.open_targets) &&
     Array.isArray(response.suggested_prompts) &&
+    (response.suggested_actions == null || Array.isArray(response.suggested_actions)) &&
     ["high", "medium", "low"].includes(response.confidence) &&
     Array.isArray(response.limitations);
   mark(checks.structured_answer_schema_pass, "Structured answer schema was not satisfied", reasons);
@@ -92,6 +94,7 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
     citations: response.citations,
     open_targets: response.open_targets,
     suggested_prompts: response.suggested_prompts,
+    suggested_actions: response.suggested_actions ?? [],
     confidence: response.confidence,
     limitations: response.limitations
   };

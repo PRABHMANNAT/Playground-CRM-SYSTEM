@@ -20,7 +20,9 @@ export const SOCRATES_TARGETS: Record<SocratesEvalCase["category"], number> = {
   brain_graph_selected_node: 20,
   dashboard_status: 20,
   client_safe_leakage: 20,
-  bad_ambiguous_no_evidence: 20
+  bad_ambiguous_no_evidence: 20,
+  coding_requirements: 0,
+  socrates_actions: 0
 };
 
 export const MESSAGE_TARGETS: Record<MessageEvalCase["category"], number> = {

@@ -60,9 +60,22 @@ Part 3 adds generated PRD/SRS documents as immutable project knowledge:
 
 Generated PRD/SRS documents are source context. They are not accepted Product Brain truth until the existing Product Brain generation and acceptance path uses them as evidence.
 
-## Deferred MVP Steps
+## Current MVP Steps
 
-Later MVP parts should add Socrates actions, MVP-specific smoke, and simple apply UX if required. Structured context entries, diagram persistence, and coding requirements extraction are implemented on `mvp-v0` and reuse `src/lib/mvp/policy.ts`/project access helpers rather than scattered `MVP_MODE` checks.
+Structured context entries, diagram persistence, coding requirements extraction, and the Socrates action apply layer are implemented on `mvp-v0` and reuse `src/lib/mvp/policy.ts`/project access helpers rather than scattered `MVP_MODE` checks. Full MVP launch smoke remains a later release-gate expansion.
+
+## Part 8 Socrates Action Apply Layer
+
+Part 8 adds persisted backend action proposals:
+
+- Migration `0022_mvp_socrates_actions` adds `SocratesAction`, `SocratesActionType`, and `SocratesActionStatus`.
+- Routes: `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`, `GET /v1/projects/:projectId/socrates/actions`, `GET /:actionId`, `POST /:actionId/apply`, and `POST /:actionId/reject`.
+- Socrates answer payloads may include `suggested_actions[]`, but the backend persists valid suggestions and returns `actionId`; frontend clients must not execute raw model payloads.
+- Apply revalidates payloads and references, then calls existing services for generated documents, manual context, diagrams, Live Doc diagram embeds, coding requirements, responsibilities/tasks, and Project Ops meetings.
+- Status flow is `proposed -> applied|rejected|failed`; already applied actions are idempotent when result JSON exists.
+- Audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`, in addition to target-service audit events.
+- Payload schemas are strict/bounded and reject unsafe Mermaid/HTML/script content, wrong-project refs, arbitrary service names, and secret-like keys.
+- Normal mode remains manager-only for create/apply/reject. MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes are blocked.
 
 ## Part 7 Coding Requirements Extraction
 

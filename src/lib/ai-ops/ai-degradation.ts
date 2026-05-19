@@ -19,6 +19,7 @@ export function buildEvidenceOnlyDegradedAnswer(input: {
     citations: input.citations ?? [],
     open_targets: input.openTargets ?? [],
     suggested_prompts: DEFAULT_PROMPTS,
+    suggested_actions: [],
     confidence: "low",
     limitations: [
       `Degraded mode reason: ${input.reason}.`,

@@ -65,3 +65,9 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 - `npm run smoke:backend:mock -- --simulate-ai-provider-failure --assert-telemetry`
 
 HTTP smoke remains environment-owned and only proves launch readiness when API, DB, Redis/worker, storage, pgvector, and AI provider infrastructure are available.
+
+## Debug Socrates Actions
+
+Part 8 Socrates actions are proposals until a user explicitly applies them. If an action appears in `suggested_actions[]`, verify the matching `socrates_actions` row, `status=proposed`, `sessionId`, and `proposedByMessageId`. Apply/reject failures should be debugged through the `socrates_action_failed` audit event and the target service audit event. Do not inspect or log raw hidden prompts; action audit payloads should contain IDs, action type, status, result IDs, and bounded failure reasons only.
+
+For action safety incidents, check strict payload parsing first: unknown keys, secret-like keys (`token`, `secret`, `password`, `credential`, `apiKey`), wrong-project references, and unsafe Mermaid/HTML/script payloads must be rejected before domain services run. Client-safe Socrates contexts must not return suggested actions.

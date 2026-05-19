@@ -408,3 +408,15 @@ Message-intelligence eval reports now gate on classifier model, model tier, toke
 `npm run eval:all` remains blocking and fails if either suite is missing mandatory AI ops fields, citation/open-target checks regress, client-safe leakage is detected, false-positive cases create proposals, or invalid refs are accepted.
 
 Message-intelligence fallbacks are intentionally conservative: fallback classifiers may identify an insight type, but they must not blindly auto-hydrate affected document sections or Product Brain nodes from resolver candidates. Fallback-nominated refs require lexical grounding against the message/thread text, ignore generic product/action terms such as client/user/settings/update/change, and without backend-validated affected refs the truth policy blocks proposal/decision creation and records the blocked reason in telemetry.
+
+## Part 8 Socrates Action Eval Coverage
+
+Part 8 adds deterministic tests/eval expectations for:
+
+- Socrates action suggestions that remain proposals until explicit Apply.
+- no-auto-apply behavior for assignment, Live Doc embed, diagram, generated document, coding requirements, context, responsibility, and calendar actions.
+- strict action payload validation, including unsafe Mermaid/HTML/script rejection and secret-like key rejection.
+- project-scoped reference validation and client-safe exclusion of `suggested_actions`.
+- action audit/status behavior: `proposed`, `applied`, `rejected`, and `failed`.
+
+These evals prove action safety and contract behavior. They do not prove that a live model will always infer the best action label or payload.

@@ -170,6 +170,70 @@ export class ProjectOpsService {
     return this.toMeetingListItem(meeting);
   }
 
+  async createMeetingFromSocratesAction(
+    projectId: string,
+    actorUserId: string,
+    input: {
+      title: string;
+      description?: string | null;
+      eventType: ProjectEventType;
+      startsAt: string;
+      endsAt?: string | null;
+      timezone?: string | null;
+      linkedRefType?: string | null;
+      linkedRefId?: string | null;
+      isAllDay?: boolean;
+      source?: ProjectEventSource;
+    }
+  ) {
+    await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { id: true, orgId: true, name: true }
+    });
+    const startsAt = new Date(input.startsAt);
+    const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+    this.assertMeetingBounds(startsAt, endsAt);
+
+    const meeting = await this.prisma.projectEvent.create({
+      data: {
+        orgId: project.orgId,
+        projectId,
+        title: input.title,
+        description: input.description ?? null,
+        eventType: input.eventType,
+        source: input.source ?? "manual",
+        startsAt,
+        endsAt,
+        timezone: input.timezone ?? null,
+        createdBy: actorUserId,
+        linkedRefType: input.linkedRefType ?? null,
+        linkedRefId: input.linkedRefId ?? null,
+        isAllDay: input.isAllDay ?? false
+      },
+      include: {
+        project: { select: { id: true, name: true } }
+      }
+    });
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "project_event_created",
+      entityType: "project_event",
+      entityId: meeting.id,
+      payload: {
+        title: meeting.title,
+        eventType: meeting.eventType,
+        sourceLabel: "socrates_action"
+      }
+    });
+
+    await this.refreshDashboards(projectId, "project_event_created");
+    return this.toMeetingListItem(meeting);
+  }
+
   async updateMeeting(
     projectId: string,
     meetingId: string,

@@ -1977,7 +1977,7 @@ Public Socrates route paths, SSE event names, citation shapes, and open-target s
 
 In MVP mode with equal access enabled, active internal `manager` and `dev` project members can use selected MVP-safe mutation routes that remain manager-only in normal mode. Client-token routes stay separate. Disabled provider operations return `communication_provider_disabled_in_mvp`; disabled advanced feature routes return `feature_disabled`.
 
-Part 3 adds generated PRD/SRS endpoints. Manual context, persisted diagrams, and coding-requirements endpoints are implemented in later MVP parts. Socrates action-apply and full MVP smoke endpoints remain deferred.
+Part 3 adds generated PRD/SRS endpoints. Manual context, persisted diagrams, coding requirements, and the Socrates action apply layer are implemented on `mvp-v0`. Full MVP smoke endpoints remain deferred to the launch smoke layer.
 
 ## MVP Part 2 Responsibilities API
 
@@ -1993,7 +1993,7 @@ Routes:
 
 List query supports `status`, `area`, `memberId`, `q`, `page`, and `pageSize`.
 
-Create body requires `title`, `area`, and at least one of `memberId` or `assigneeName`. PATCH cannot clear both `memberId` and `assigneeName`. Optional fields are `description`, `status`, and `source`. `source` is `manual | socrates`; `socrates` is reserved for future action creation.
+Create body requires `title`, `area`, and at least one of `memberId` or `assigneeName`. PATCH cannot clear both `memberId` and `assigneeName`. Optional fields are `description`, `status`, and `source`. `source` is `manual | socrates`; `socrates` is used when the Part 8 Socrates action layer applies responsibility/task actions.
 
 Response DTO:
 
@@ -2284,3 +2284,97 @@ Open target:
 ```
 
 Auth: reads use active internal project membership. Generation is manager-only in normal mode and MVP equal-access for active internal project members when enabled. Client JWTs and tokenized client-share routes cannot access coding requirements.
+
+## MVP Part 8 Socrates Action Apply API
+
+Part 8 adds persisted backend action proposals. Socrates may suggest actions, but nothing mutates until an authenticated internal user calls `apply`. The frontend must apply/reject by `actionId`; it must not execute raw model payloads.
+
+Routes:
+
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`
+- `GET /v1/projects/:projectId/socrates/actions`
+- `GET /v1/projects/:projectId/socrates/actions/:actionId`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/apply`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/reject`
+
+Action types: `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, and `create_calendar_event`.
+
+Statuses: `proposed`, `applied`, `rejected`, and `failed`.
+
+Create request:
+
+```json
+{
+  "actionType": "assign_task",
+  "label": "Assign backend authentication to Ali",
+  "payload": {
+    "assigneeName": "Ali",
+    "taskTitle": "Build authentication",
+    "taskDescription": "Implement login endpoints",
+    "area": "backend",
+    "status": "open"
+  },
+  "proposedByMessageId": "assistant-message-uuid"
+}
+```
+
+DTO:
+
+```json
+{
+  "id": "action-uuid",
+  "projectId": "project-uuid",
+  "sessionId": "session-uuid",
+  "proposedByMessageId": "message-uuid-or-null",
+  "actionType": "assign_task",
+  "label": "Assign backend authentication to Ali",
+  "payload": {},
+  "status": "proposed",
+  "result": null,
+  "failureReason": null,
+  "createdByUserId": "user-uuid",
+  "appliedByUserId": null,
+  "rejectedByUserId": null,
+  "createdAt": "2026-05-19T00:00:00.000Z",
+  "appliedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-05-19T00:00:00.000Z",
+  "openTargets": []
+}
+```
+
+Socrates stream `done` payloads may include:
+
+```json
+{
+  "suggested_actions": [
+    {
+      "actionId": "action-uuid",
+      "type": "assign_task",
+      "label": "Assign backend authentication to Ali",
+      "payload": {},
+      "status": "proposed",
+      "confidence": "high",
+      "requiresConfirmation": true
+    }
+  ]
+}
+```
+
+Execution map:
+
+- PRD/SRS actions call the document generation service and persist normal immutable generated documents.
+- Context actions call the manual context service.
+- Diagram actions call the persisted diagram service; saved Mermaid is validated with the Part 6 Mermaid rules.
+- Live Doc embed actions call the diagram embed service.
+- Coding requirements actions call the Part 7 coding requirements service.
+- Responsibility/task actions call the responsibility service with `source=socrates`.
+- Calendar event actions call the MVP-aware Project Ops meeting helper.
+
+Safety rules:
+
+- Action routes are internal only and use the standard envelope. Client JWTs, tokenized client-share routes, inactive members, non-members, and wrong-project refs are blocked.
+- Reads use active project membership. Create/apply/reject are manager-only in normal mode and MVP equal-access for active internal members when enabled.
+- Payload schemas are strict, bounded, action-specific, and reject unknown service/method names, unsafe Mermaid/HTML/script content, wrong-project refs, and secret-like keys such as `token`, `secret`, `password`, `credential`, and `apiKey`.
+- Applying an already applied action returns the stored applied result without duplicating side effects. Applying rejected/failed actions returns `409`. Domain failures store `status=failed` plus a bounded failure reason.
+- Audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`. Target services still emit their own domain audit events. Audit payloads include IDs/counts/statuses, not raw hidden prompts or credentials.

@@ -3839,3 +3839,38 @@ Body:
 `CodingRequirementsPayload`: `{ summary, modules, globalRequirements, integrationPoints, assumptions, unknowns, suggestedBuildOrder, mermaid, citations, openTargets, generatedAt, evidenceSummary }`.
 
 The payload is persisted as accepted `ArtifactType.engineering_requirements`; `ProjectCodingRequirements` links to that artifact and optional main flowchart `ProjectDiagram`. Mermaid must be safe `flowchart TD` or `flowchart LR`. Citations/openTargets are backend-filtered to validated evidence. Low-evidence output includes explicit unknowns/limitations rather than invented implementation plans. Socrates cites this as `coding_requirements`; client-safe contexts block it.
+
+## MVP Part 8 Socrates Actions
+
+Part 8 adds persisted internal Socrates action proposals. Socrates may return `suggested_actions[]` in the stream `done` payload, but these are proposals only. The frontend must call Apply/Reject using the backend `actionId`; raw model payloads are not executable and actions never auto-apply.
+
+Routes:
+
+- `POST /v1/projects/:projectId/socrates/sessions/:sessionId/actions`
+- `GET /v1/projects/:projectId/socrates/actions`
+- `GET /v1/projects/:projectId/socrates/actions/:actionId`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/apply`
+- `POST /v1/projects/:projectId/socrates/actions/:actionId/reject`
+
+Action types: `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, `create_calendar_event`.
+
+Statuses: `proposed`, `applied`, `rejected`, `failed`.
+
+Create example:
+
+```json
+{
+  "actionType": "assign_task",
+  "label": "Assign backend authentication to Ali",
+  "payload": {
+    "assigneeName": "Ali",
+    "taskTitle": "Build authentication",
+    "taskDescription": "Implement login endpoints",
+    "area": "backend",
+    "status": "open"
+  },
+  "proposedByMessageId": "assistant-message-uuid"
+}
+```
+
+Apply calls existing domain services: document generation, manual context, persisted diagrams, Live Doc diagram embedding, coding requirements, responsibilities/tasks, and Project Ops meetings. Payload schemas are strict, bounded, project-scoped, and reject unsafe Mermaid/HTML/script content plus secret-like keys. Normal mode is manager-only for create/apply/reject; MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes are blocked. Audit events: `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, `socrates_action_failed`.

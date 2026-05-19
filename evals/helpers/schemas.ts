@@ -74,7 +74,8 @@ export const socratesEvalCategorySchema = z.enum([
   "dashboard_status",
   "client_safe_leakage",
   "bad_ambiguous_no_evidence",
-  "coding_requirements"
+  "coding_requirements",
+  "socrates_actions"
 ]);
 
 export const messageEvalCategorySchema = z.enum([

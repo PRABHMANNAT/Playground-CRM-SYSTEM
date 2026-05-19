@@ -100,6 +100,7 @@ describe("answerSchema", () => {
       },
     ],
     suggested_prompts: ["What changed in this section?"],
+    suggested_actions: [],
     confidence: "high",
     limitations: [],
   };
@@ -115,10 +116,53 @@ describe("answerSchema", () => {
         citations: [],
         open_targets: [],
         suggested_prompts: [],
+        suggested_actions: [],
         confidence: "low",
         limitations: ["No directly matching evidence was found."],
       })
     ).not.toThrow();
+  });
+
+  it("accepts valid suggested actions and rejects invalid action payloads", () => {
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        suggested_actions: [
+          {
+            type: "assign_task",
+            label: "Assign backend auth to Ali",
+            payload: {
+              assigneeName: "Ali",
+              taskTitle: "Build backend auth",
+              taskDescription: "Implement login endpoints",
+              area: "backend",
+              status: "open"
+            },
+            confidence: "high",
+            requiresConfirmation: true
+          }
+        ]
+      })
+    ).not.toThrow();
+
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        suggested_actions: [
+          {
+            type: "create_context_note",
+            label: "Unsafe note",
+            payload: {
+              type: "manual_note",
+              title: "Token",
+              body: "Do not store secrets",
+              apiKey: "sk-test"
+            },
+            requiresConfirmation: true
+          }
+        ]
+      })
+    ).toThrow();
   });
 
   it("rejects answer with empty answer_md", () => {

@@ -50,6 +50,7 @@ import { evaluateRetrievalConfidence } from "./retrieval-confidence.js";
 import { CitationValidationService, OpenTargetValidationService } from "./validation.js";
 import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
+import type { SocratesActionService } from "./actions.service.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
@@ -94,7 +95,8 @@ export class SocratesService {
     private readonly auditService: AuditService,
     private readonly telemetry?: TelemetryService,
     private readonly logger?: Logger,
-    private readonly aiLimiter?: AiLimiter
+    private readonly aiLimiter?: AiLimiter,
+    private readonly socratesActionService?: SocratesActionService
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -596,6 +598,7 @@ export class SocratesService {
         answer_md: parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
         citations: cappedCitations,
         open_targets: validatedTargets,
+        suggested_actions: isClientContext ? [] : parsedAnswer.suggested_actions.slice(0, 5),
       };
       const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
       const totalLatencyMs = Date.now() - requestStartedAt;
@@ -650,6 +653,15 @@ export class SocratesService {
           });
         }
       });
+      const persistedSuggestedActions = this.socratesActionService && finalAnswerPayload.suggested_actions.length > 0
+        ? await this.socratesActionService.createActionsFromSocratesAnswer({
+            projectId,
+            sessionId,
+            messageId: assistantMessage.id,
+            actorUserId,
+            suggestedActions: finalAnswerPayload.suggested_actions
+          })
+        : [];
       sendEvent("delta", { text: finalAnswerPayload.answer_md });
       const finalEvidenceCountByDomain = countBy(evidencePack.evidenceCards.map((card) => card.sourceType));
       const aiTelemetry = buildSocratesAiTelemetry({
@@ -762,6 +774,7 @@ export class SocratesService {
           retrievalBranchFailureCount: retrievalResult.telemetry.retrievalBranchFailureCount,
           droppedCitationCount: citationValidation.dropped.length + Math.max(0, citationValidation.valid.length - cappedCitations.length),
           droppedOpenTargetCount: targetValidation.dropped.length,
+          suggestedActionCount: persistedSuggestedActions.length,
           retrievalConfidence: retrievalConfidence.confidence,
           retrievalLowEvidenceBypass: retrievalConfidence.shouldBypassModel,
           schemaRepaired,
@@ -814,6 +827,7 @@ export class SocratesService {
         citations: finalAnswerPayload.citations,
         open_targets: finalAnswerPayload.open_targets,
         suggested_prompts: finalAnswerPayload.suggested_prompts,
+        suggested_actions: persistedSuggestedActions,
         confidence: finalAnswerPayload.confidence,
         limitations: finalAnswerPayload.limitations,
       });
@@ -1053,6 +1067,7 @@ export class SocratesService {
       citations,
       open_targets: openTargets,
       suggested_prompts: parsedAnswer.suggested_prompts,
+      suggested_actions: isClientContext ? [] : parsedAnswer.suggested_actions.slice(0, 5),
       confidence: parsedAnswer.confidence,
       limitations: parsedAnswer.limitations,
       debug: {
@@ -1360,6 +1375,7 @@ export class SocratesService {
         citations: [],
         open_targets: [],
         suggested_prompts: [],
+        suggested_actions: [],
         confidence: "low",
         limitations: ["No retrieved evidence was available for this question."]
       };
@@ -1389,6 +1405,7 @@ export class SocratesService {
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
+      suggested_actions: [],
       confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
       limitations
     };
@@ -1446,6 +1463,7 @@ export class SocratesService {
         citations: [],
         open_targets: [],
         suggested_prompts: [],
+        suggested_actions: [],
         confidence: "low",
         limitations: ["No retrieved evidence was available for this question."]
       };
@@ -1471,6 +1489,7 @@ export class SocratesService {
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
+      suggested_actions: [],
       confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
       limitations
     };

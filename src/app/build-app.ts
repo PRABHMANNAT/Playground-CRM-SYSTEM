@@ -21,6 +21,7 @@ import { registerCommunicationRoutes } from "../modules/communications/communica
 import { registerBrainRoutes } from "../modules/brain/routes.js";
 import { registerChangeProposalRoutes } from "../modules/changes/routes.js";
 import { registerSocratesRoutes } from "../modules/socrates/routes.js";
+import { registerSocratesActionRoutes } from "../modules/socrates/actions.routes.js";
 import { registerDashboardRoutes } from "../modules/dashboard/routes.js";
 import { registerLiveDocRoutes } from "../modules/live-doc/routes.js";
 import { registerClientViewRoutes } from "../modules/client-view/client-view.routes.js";
@@ -131,6 +132,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerBrainRoutes, { prefix: "/v1" });
   await app.register(registerChangeProposalRoutes, { prefix: "/v1" });
   await app.register(registerSocratesRoutes, { prefix: "/v1" });
+  await app.register(registerSocratesActionRoutes, { prefix: "/v1" });
   await app.register(registerDashboardRoutes, { prefix: "/v1" });
   await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
   await app.register(registerLiveDocRoutes, { prefix: "/v1" });
