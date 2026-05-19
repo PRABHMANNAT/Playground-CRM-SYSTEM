@@ -1140,7 +1140,8 @@ Persisted Socrates action proposals. These rows are internal MVP apply/reject re
 
 - Payloads are strict, action-specific, project-scoped, and reject secret-like keys and unsafe Mermaid/HTML/script content.
 - Apply calls existing domain services: generated documents, context, diagrams, Live Doc embedding, coding requirements, responsibilities, and Project Ops meetings.
-- Already applied actions are idempotent when a stored result exists. Rejected or failed actions cannot be applied.
+- Already applied actions are idempotent when a stored result exists, and concurrent Apply calls are serialized per action before domain services execute. Rejected or failed actions cannot be applied.
+- `result_json` stores only safe entity IDs, open targets, and summaries; raw generated documents, context bodies, Mermaid source, hidden prompts, provider metadata, and credentials are excluded.
 - Audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`; domain services also emit their own audit events.
 - `expires_at` timestamptz nullable
 

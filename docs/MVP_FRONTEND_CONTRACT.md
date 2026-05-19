@@ -276,6 +276,6 @@ Socrates stream `done` payloads may include `suggested_actions[]` with `{ action
 
 Supported action types are `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, and `create_calendar_event`.
 
-Action statuses are `proposed`, `applied`, `rejected`, and `failed`. Reapplying an already applied action returns the stored result without duplicating side effects. Applying rejected/failed actions returns a conflict. Failed actions include `failureReason`.
+Action statuses are `proposed`, `applied`, `rejected`, and `failed`. Reapplying an already applied action returns the stored result without duplicating side effects, and concurrent Apply calls are serialized by the backend. Applying rejected/failed actions returns a conflict. Failed actions include `failureReason`.
 
-Action payloads are backend-validated, strict, bounded, project-scoped, and reject unsafe Mermaid/HTML/script content plus secret-like keys. Normal mode keeps manager-only apply/reject behavior; MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes cannot create, view, apply, or reject actions.
+Action payloads are backend-validated, strict, bounded, project-scoped, and reject unsafe Mermaid/HTML/script content plus secret-like keys. Action results expose only safe IDs/open targets/summaries, not generated content, Mermaid source, prompts, provider metadata, or credentials. Normal mode keeps manager-only apply/reject behavior; MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes cannot create, view, apply, or reject actions.

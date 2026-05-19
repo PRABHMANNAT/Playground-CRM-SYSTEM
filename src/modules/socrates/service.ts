@@ -615,12 +615,16 @@ export class SocratesService {
 
       // 9. Persist citations and open-targets.
       await this.prisma.$transaction(async (tx) => {
+        const initialAnswerPayload = {
+          ...finalAnswerPayload,
+          suggested_actions: []
+        };
         // Mark assistant message completed with final content.
         await tx.socratesMessage.update({
           where: { id: assistantMessage.id },
           data: {
             content: finalAnswerPayload.answer_md,
-            answerPayloadJson: finalAnswerPayload as object,
+            answerPayloadJson: initialAnswerPayload as object,
             responseStatus: "completed",
           },
         });
@@ -662,6 +666,17 @@ export class SocratesService {
             suggestedActions: finalAnswerPayload.suggested_actions
           })
         : [];
+      if (persistedSuggestedActions.length > 0 || finalAnswerPayload.suggested_actions.length > 0) {
+        await this.prisma.socratesMessage.update({
+          where: { id: assistantMessage.id },
+          data: {
+            answerPayloadJson: {
+              ...finalAnswerPayload,
+              suggested_actions: persistedSuggestedActions
+            } as object
+          }
+        });
+      }
       sendEvent("delta", { text: finalAnswerPayload.answer_md });
       const finalEvidenceCountByDomain = countBy(evidencePack.evidenceCards.map((card) => card.sourceType));
       const aiTelemetry = buildSocratesAiTelemetry({

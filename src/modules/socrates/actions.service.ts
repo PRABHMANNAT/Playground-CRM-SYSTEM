@@ -26,6 +26,15 @@ type ActionResult = {
   data?: unknown;
 };
 
+type StoredActionResult = {
+  entityType: string;
+  entityId: string | null;
+  openTargets: unknown[];
+  summary: {
+    hasDomainResult: boolean;
+  };
+};
+
 export class SocratesActionService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -65,12 +74,8 @@ export class SocratesActionService {
     });
 
     await this.audit(row, actorUserId, "socrates_action_created", {
-      actionId: row.id,
-      actionType: row.actionType,
-      label: row.label,
-      status: row.status,
-      sessionId,
-      proposedByMessageId: row.proposedByMessageId
+      ...this.baseAuditPayload(row, actorUserId),
+      createdByUserId: actorUserId
     });
     return this.toDto(row);
   }
@@ -141,62 +146,76 @@ export class SocratesActionService {
 
   async applyAction(projectId: string, actionId: string, actorUserId: string) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
-    const row = await this.loadAction(projectId, actionId);
-    if (row.status === "applied") {
-      return this.toDto(row);
-    }
-    if (row.status === "rejected") {
-      throw new AppError(409, "Socrates action has already been rejected", "socrates_action_rejected");
-    }
-    if (row.status === "failed") {
-      throw new AppError(409, "Socrates action has failed; create a new action to retry", "socrates_action_failed");
-    }
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "socrates_actions" WHERE "id" = ${actionId}::uuid AND "project_id" = ${projectId}::uuid FOR UPDATE`;
+      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
+      if (row.status === "applied") {
+        return { row, auditType: null as string | null, auditPayload: null as unknown };
+      }
+      if (row.status === "rejected") {
+        throw new AppError(409, "Socrates action has already been rejected", "socrates_action_rejected");
+      }
+      if (row.status === "failed") {
+        throw new AppError(409, "Socrates action has failed; create a new action to retry", "socrates_action_failed");
+      }
 
-    const payload = this.parsePayload(row.actionType, row.payloadJson);
-    try {
-      await this.validateActionReferences(projectId, row.actionType, payload);
-      const result = await this.executeAction(projectId, actorUserId, row.actionType, payload);
-      const updated = await this.prisma.socratesAction.update({
-        where: { id: row.id },
-        data: {
-          status: "applied",
-          resultJson: result as Prisma.InputJsonValue,
-          failureReason: null,
-          appliedByUserId: actorUserId,
-          appliedAt: new Date()
-        }
-      });
-      await this.invalidateSuggestions(projectId, row.sessionId);
-      await this.refreshDashboard(projectId, `socrates_action_applied_${row.actionType}`);
-      await this.audit(updated, actorUserId, "socrates_action_applied", {
-        actionId: row.id,
-        actionType: row.actionType,
-        label: row.label,
-        status: updated.status,
-        result: this.auditResult(result)
-      });
-      return this.toDto(updated);
-    } catch (error) {
-      const failureReason = error instanceof AppError || error instanceof Error ? error.message : "Action failed";
-      const failed = await this.prisma.socratesAction.update({
-        where: { id: row.id },
-        data: {
-          status: "failed",
-          failureReason: failureReason.slice(0, 1000),
-          resultJson: { errorCode: error instanceof AppError ? error.code : "socrates_action_apply_failed" },
-          appliedByUserId: actorUserId,
-          appliedAt: new Date()
-        }
-      });
-      await this.audit(failed, actorUserId, "socrates_action_failed", {
-        actionId: row.id,
-        actionType: row.actionType,
-        label: row.label,
-        status: failed.status,
-        failureReason: failed.failureReason
-      });
-      return this.toDto(failed);
+      const payload = this.parsePayload(row.actionType, row.payloadJson);
+      try {
+        await this.validateActionReferences(projectId, row.actionType, payload);
+        const result = await this.executeAction(projectId, actorUserId, row.actionType, payload);
+        const storedResult = this.toStoredResult(result);
+        const updated = await tx.socratesAction.update({
+          where: { id: row.id },
+          data: {
+            status: "applied",
+            resultJson: storedResult as Prisma.InputJsonValue,
+            failureReason: null,
+            appliedByUserId: actorUserId,
+            appliedAt: new Date()
+          }
+        });
+        return {
+          row: updated,
+          auditType: "socrates_action_applied",
+          auditPayload: {
+            ...this.baseAuditPayload(updated, actorUserId),
+            appliedByUserId: actorUserId,
+            result: this.auditResult(storedResult)
+          }
+        };
+      } catch (error) {
+        const failureReason = error instanceof AppError || error instanceof Error ? error.message : "Action failed";
+        const failed = await tx.socratesAction.update({
+          where: { id: row.id },
+          data: {
+            status: "failed",
+            failureReason: failureReason.slice(0, 1000),
+            resultJson: { errorCode: error instanceof AppError ? error.code : "socrates_action_apply_failed" },
+            appliedByUserId: actorUserId,
+            appliedAt: new Date()
+          }
+        });
+        return {
+          row: failed,
+          auditType: "socrates_action_failed",
+          auditPayload: {
+            ...this.baseAuditPayload(failed, actorUserId),
+            appliedByUserId: actorUserId,
+            failureReason: failed.failureReason
+          }
+        };
+      }
+    }, { timeout: 120_000 });
+
+    if (outcome.auditType) {
+      await this.invalidateSuggestions(projectId, outcome.row.sessionId);
+      if (outcome.row.status === "applied") {
+        await this.refreshDashboard(projectId, `socrates_action_applied_${outcome.row.actionType}`);
+      }
+      await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
     }
+    return this.toDto(outcome.row);
   }
 
   async rejectAction(projectId: string, actionId: string, actorUserId: string, input: RejectActionBodyInput) {
@@ -219,23 +238,36 @@ export class SocratesActionService {
     });
     await this.invalidateSuggestions(projectId, row.sessionId);
     await this.audit(updated, actorUserId, "socrates_action_rejected", {
-      actionId: row.id,
-      actionType: row.actionType,
-      label: row.label,
-      status: updated.status,
+      ...this.baseAuditPayload(updated, actorUserId),
+      rejectedByUserId: actorUserId,
       reason: input.reason ?? null
     });
     return this.toDto(updated);
   }
 
   async validateActionReferences(projectId: string, actionType: SocratesActionTypeInput, payload: unknown) {
+    if (actionType === "generate_prd" || actionType === "generate_srs") {
+      const contextIds = (payload as { contextIds?: string[] }).contextIds ?? [];
+      for (const ref of contextIds) {
+        await this.ensureDocumentGenerationContextRef(projectId, ref);
+      }
+    }
     if (actionType === "create_context_note") {
       const linkedMemberId = (payload as { linkedMemberId?: string | null }).linkedMemberId;
       if (linkedMemberId) await this.ensureActiveProjectMember(projectId, linkedMemberId);
     }
+    if (actionType === "create_diagram") {
+      await this.ensureDiagramPayloadReferences(projectId, payload as Record<string, unknown>);
+    }
     if (actionType === "embed_diagram_in_live_doc") {
       const diagramId = (payload as { diagramId: string }).diagramId;
       await this.ensureActiveDiagram(projectId, diagramId);
+    }
+    if (actionType === "generate_coding_requirements") {
+      const sourceRefs = (payload as { sourceRefs?: Array<{ type: string; id: string }> }).sourceRefs ?? [];
+      for (const ref of sourceRefs) {
+        await this.ensureCodingRequirementsSourceRef(projectId, ref);
+      }
     }
     if (actionType === "update_team_member_responsibility") {
       const responsibilityId = (payload as { responsibilityId: string }).responsibilityId;
@@ -397,6 +429,111 @@ export class SocratesActionService {
     if (!row) throw new AppError(422, "Referenced diagram is not active in this project", "invalid_socrates_action_reference");
   }
 
+  private async ensureDocumentGenerationContextRef(projectId: string, ref: string) {
+    const [type, id] = ref.split(":");
+    if (!type || !id) {
+      throw new AppError(422, "Invalid document generation context reference", "invalid_socrates_action_reference");
+    }
+    if (type === "document") {
+      const row = await this.prisma.document.findFirst({ where: { id, projectId }, select: { id: true } });
+      if (row) return;
+    }
+    if (type === "responsibility") {
+      const row = await this.prisma.projectResponsibility.findFirst({ where: { id, projectId }, select: { id: true } });
+      if (row) return;
+    }
+    if (type === "context") {
+      const row = await this.prisma.projectContextEntry.findFirst({ where: { id, projectId, status: "active" }, select: { id: true } });
+      if (row) return;
+    }
+    throw new AppError(422, "Document generation context reference must belong to this project", "invalid_socrates_action_reference");
+  }
+
+  private async ensureDiagramPayloadReferences(projectId: string, payload: Record<string, unknown>) {
+    if (payload.mode === "generate") {
+      const sourceRefs = (payload.sourceRefs as Array<{ type: string; id: string }> | undefined) ?? [];
+      for (const ref of sourceRefs) {
+        await this.ensureDiagramSourceRef(projectId, ref);
+      }
+      return;
+    }
+
+    await this.ensureProjectIds(
+      "documentSection",
+      projectId,
+      ((payload.linkedDocumentSectionIds as string[] | undefined) ?? []),
+      "Invalid diagram document section reference"
+    );
+    await this.ensureProjectIds(
+      "brainNode",
+      projectId,
+      ((payload.linkedBrainNodeIds as string[] | undefined) ?? []),
+      "Invalid diagram brain node reference"
+    );
+    await this.ensureProjectIds(
+      "projectContextEntry",
+      projectId,
+      ((payload.linkedContextEntryIds as string[] | undefined) ?? []),
+      "Invalid diagram context reference",
+      { status: "active" }
+    );
+  }
+
+  private async ensureDiagramSourceRef(projectId: string, ref: { type: string; id: string }) {
+    switch (ref.type) {
+      case "document_section":
+        return this.ensureProjectIds("documentSection", projectId, [ref.id], "Invalid diagram source reference");
+      case "brain_node":
+        return this.ensureProjectIds("brainNode", projectId, [ref.id], "Invalid diagram source reference");
+      case "project_context":
+        return this.ensureProjectIds("projectContextEntry", projectId, [ref.id], "Invalid diagram source reference", { status: "active" });
+      case "responsibility":
+        return this.ensureProjectIds("projectResponsibility", projectId, [ref.id], "Invalid diagram source reference");
+      case "artifact_version":
+        return this.ensureProjectIds("artifactVersion", projectId, [ref.id], "Invalid diagram source reference");
+      default:
+        throw new AppError(422, "Invalid diagram source reference", "invalid_socrates_action_reference");
+    }
+  }
+
+  private async ensureCodingRequirementsSourceRef(projectId: string, ref: { type: string; id: string }) {
+    switch (ref.type) {
+      case "document":
+        return this.ensureProjectIds("document", projectId, [ref.id], "Invalid coding requirements source reference");
+      case "document_section":
+        return this.ensureProjectIds("documentSection", projectId, [ref.id], "Invalid coding requirements source reference");
+      case "brain_node":
+        return this.ensureProjectIds("brainNode", projectId, [ref.id], "Invalid coding requirements source reference");
+      case "project_context":
+        return this.ensureProjectIds("projectContextEntry", projectId, [ref.id], "Invalid coding requirements source reference", { status: "active" });
+      case "project_responsibility":
+        return this.ensureProjectIds("projectResponsibility", projectId, [ref.id], "Invalid coding requirements source reference");
+      case "project_diagram":
+        return this.ensureProjectIds("projectDiagram", projectId, [ref.id], "Invalid coding requirements source reference", { status: "active" });
+      case "artifact_version":
+        return this.ensureProjectIds("artifactVersion", projectId, [ref.id], "Invalid coding requirements source reference");
+      default:
+        throw new AppError(422, "Invalid coding requirements source reference", "invalid_socrates_action_reference");
+    }
+  }
+
+  private async ensureProjectIds(
+    model: "document" | "documentSection" | "brainNode" | "projectContextEntry" | "projectResponsibility" | "projectDiagram" | "artifactVersion",
+    projectId: string,
+    ids: string[],
+    message: string,
+    extraWhere: Record<string, unknown> = {}
+  ) {
+    if (ids.length === 0) return;
+    const uniqueIds = [...new Set(ids)];
+    const count = await (this.prisma[model] as unknown as {
+      count(args: { where: Record<string, unknown> }): Promise<number>;
+    }).count({ where: { projectId, id: { in: uniqueIds }, ...extraWhere } });
+    if (count !== uniqueIds.length) {
+      throw new AppError(422, message, "invalid_socrates_action_reference");
+    }
+  }
+
   private async invalidateSuggestions(projectId: string, sessionId: string | null) {
     await this.prisma.socratesSuggestion.deleteMany({
       where: sessionId ? { sessionId } : { session: { projectId } }
@@ -419,11 +556,39 @@ export class SocratesActionService {
     });
   }
 
-  private auditResult(result: ActionResult) {
+  private toStoredResult(result: ActionResult): StoredActionResult {
     return {
       entityType: result.entityType,
       entityId: result.entityId ?? null,
-      openTargetCount: result.openTargets?.length ?? 0
+      openTargets: this.sanitizeOpenTargets(result.openTargets ?? []),
+      summary: {
+        hasDomainResult: result.data != null
+      }
+    };
+  }
+
+  private sanitizeOpenTargets(openTargets: unknown[]) {
+    return openTargets.slice(0, 10).map((target) => JSON.parse(JSON.stringify(target))) as unknown[];
+  }
+
+  private auditResult(result: StoredActionResult) {
+    return {
+      entityType: result.entityType,
+      entityId: result.entityId ?? null,
+      openTargetCount: result.openTargets.length
+    };
+  }
+
+  private baseAuditPayload(row: SocratesAction, actorUserId: string) {
+    return {
+      actionId: row.id,
+      actionType: row.actionType,
+      label: row.label,
+      projectId: row.projectId,
+      sessionId: row.sessionId,
+      proposedByMessageId: row.proposedByMessageId,
+      actorUserId,
+      status: row.status
     };
   }
 

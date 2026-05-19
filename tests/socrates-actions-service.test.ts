@@ -37,9 +37,29 @@ function makeAction(overrides: Record<string, unknown> = {}) {
 
 function createDeps() {
   const actions = new Map<string, any>();
+  let transactionQueue = Promise.resolve();
   const prisma = {
+    $queryRaw: vi.fn(async () => []),
+    $transaction: vi.fn((callback: (tx: any) => Promise<unknown>) => {
+      const run = transactionQueue.then(() => callback(prisma));
+      transactionQueue = run.then(() => undefined, () => undefined);
+      return run;
+    }),
     project: {
       findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" }))
+    },
+    document: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1),
+      findFirst: vi.fn(async () => ({ id: "doc-1" }))
+    },
+    documentSection: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1)
+    },
+    brainNode: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1)
+    },
+    artifactVersion: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1)
     },
     socratesSession: {
       findFirst: vi.fn(async () => ({ id: "session-1" }))
@@ -66,10 +86,16 @@ function createDeps() {
     projectMember: {
       findFirst: vi.fn(async () => ({ id: "member-1" }))
     },
+    projectContextEntry: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1),
+      findFirst: vi.fn(async () => ({ id: "ctx-1" }))
+    },
     projectResponsibility: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1),
       findFirst: vi.fn(async () => ({ id: "resp-1" }))
     },
     projectDiagram: {
+      count: vi.fn(async ({ where }: any) => where.id?.in?.length ?? 1),
       findFirst: vi.fn(async () => ({ id: "diagram-1" }))
     },
     socratesSuggestion: {
@@ -89,11 +115,11 @@ function createDeps() {
     generateDocument: vi.fn(async () => ({ documentId: "doc-1", documentVersionId: "ver-1", kind: "prd" }))
   } as any;
   const projectContextService = {
-    createContext: vi.fn(async () => ({ id: "ctx-1" }))
+    createContext: vi.fn(async () => ({ id: "ctx-1", body: "Sensitive context body that must not be stored in action result" }))
   } as any;
   const projectDiagramService = {
-    generateDiagram: vi.fn(async () => ({ id: "diagram-1" })),
-    createDiagram: vi.fn(async () => ({ id: "diagram-1" })),
+    generateDiagram: vi.fn(async () => ({ id: "diagram-1", mermaidSource: "flowchart TD\n  A --> B" })),
+    createDiagram: vi.fn(async () => ({ id: "diagram-1", mermaidSource: "flowchart TD\n  A --> B" })),
     embedDiagramInLiveDoc: vi.fn(async () => ({ id: "embed-1" }))
   } as any;
   const codingRequirementsService = {
@@ -159,6 +185,20 @@ describe("SocratesActionService", () => {
     expect(deps.projectResponsibilitiesService.createResponsibility).not.toHaveBeenCalled();
   });
 
+  it("serializes concurrent apply calls so side effects execute once", async () => {
+    const deps = createDeps();
+    deps.actions.set("action-1", makeAction());
+
+    const [first, second] = await Promise.all([
+      deps.service.applyAction("project-1", "action-1", "manager-1"),
+      deps.service.applyAction("project-1", "action-1", "manager-1")
+    ]);
+
+    expect(first.status).toBe("applied");
+    expect(second.status).toBe("applied");
+    expect(deps.projectResponsibilitiesService.createResponsibility).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects proposed actions and blocks apply after reject", async () => {
     const deps = createDeps();
     deps.actions.set("action-1", makeAction());
@@ -176,6 +216,75 @@ describe("SocratesActionService", () => {
     const failed = await deps.service.applyAction("project-1", "action-1", "manager-1");
     expect(failed.status).toBe("failed");
     expect(failed.failureReason).toBe("Bad assignee");
+  });
+
+  it("stores only safe result metadata and not full domain payloads", async () => {
+    const deps = createDeps();
+    deps.actions.set("action-1", makeAction({
+      actionType: "create_context_note",
+      payloadJson: {
+        type: "manual_note",
+        title: "Context",
+        body: "Useful body",
+        participants: [],
+        tags: [],
+        importance: "normal"
+      }
+    }));
+
+    const applied = await deps.service.applyAction("project-1", "action-1", "manager-1");
+    expect(applied.status).toBe("applied");
+    expect(JSON.stringify(applied.result)).not.toContain("Sensitive context body");
+    expect(JSON.stringify(applied.result)).not.toContain("mermaidSource");
+    expect(applied.result).toMatchObject({
+      entityType: "project_context",
+      entityId: "ctx-1"
+    });
+  });
+
+  it("drops invalid model-suggested actions and persists valid suggestions with backend ids", async () => {
+    const deps = createDeps();
+    const created = await deps.service.createActionsFromSocratesAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      messageId: "message-1",
+      actorUserId: "manager-1",
+      suggestedActions: [
+        {
+          type: "assign_task",
+          label: "Assign auth",
+          payload: { assigneeName: "Ali", taskTitle: "Build auth", area: "backend", status: "open" },
+          requiresConfirmation: true
+        },
+        {
+          type: "create_context_note",
+          label: "Store secret",
+          payload: { type: "manual_note", title: "Secret", body: "Do not store", apiKey: "sk-test" },
+          requiresConfirmation: true
+        } as any
+      ]
+    });
+
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ actionId: "action-1", status: "proposed", requiresConfirmation: true });
+    expect(deps.prisma.socratesAction.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects wrong-project action references at create time", async () => {
+    const deps = createDeps();
+    deps.prisma.document.findFirst.mockResolvedValueOnce(null);
+
+    await expect(deps.service.createAction("project-1", "session-1", "manager-1", {
+      actionType: "generate_prd",
+      label: "Generate PRD",
+      payload: {
+        prompt: "Generate a useful PRD for onboarding",
+        template: "basic_mvp",
+        includeCodingHints: true,
+        contextIds: ["document:11111111-1111-4111-8111-111111111111"],
+        rebuildBrain: false
+      }
+    })).rejects.toMatchObject({ code: "invalid_socrates_action_reference" });
   });
 
   it("rejects unsafe Mermaid and secret-like action payloads at schema level", () => {
