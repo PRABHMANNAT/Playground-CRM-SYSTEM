@@ -57,6 +57,7 @@ Database owners should use:
 - [schema.md](schema.md) for generated Prisma/runtime schema source of truth.
 - [DATA_MODEL.md](DATA_MODEL.md) for model intent and invariants.
 - [DB_HANDOFF.md](DB_HANDOFF.md) for DB proof SQL and launch checklist.
+- [MVP_DAtabase.md](MVP_DAtabase.md) for the complete MVP DB/runtime owner handoff.
 - [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md) for infrastructure and environment variables.
 
 QA/release owners should use:

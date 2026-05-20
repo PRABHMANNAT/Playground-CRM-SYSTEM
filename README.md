@@ -23,6 +23,7 @@ Production frontend source is intentionally not included here. The previous mock
 - [API Endpoint Guide](docs/api_point.md)
 - [Schema Source of Truth](docs/schema.md)
 - [DB Handoff](docs/DB_HANDOFF.md)
+- [MVP Database Handoff](docs/MVP_DAtabase.md)
 - [Environment and Deployment](docs/ENV_AND_DEPLOYMENT.md)
 - [Backend Launch Contract](docs/BACKEND_LAUNCH_CONTRACT.md)
 - [Production Readiness](docs/PRODUCTION_READINESS.md)

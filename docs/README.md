@@ -14,7 +14,7 @@ Use this order for launch onboarding:
 4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), [MVP Backend Plan](MVP_BACKEND_PLAN.md), [MVP Frontend Contract](MVP_FRONTEND_CONTRACT.md), [MVP Smoke](MVP_SMOKE.md), and [MVP Release Checklist](MVP_RELEASE_CHECKLIST.md) - opt-in `mvp-v0` runtime profile, `.env.mvp.example` deployment template, equal-access policy, lightweight responsibility context, and final MVP proof rules.
 5. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
 6. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
-7. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
+7. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), [DB Handoff](DB_HANDOFF.md), and [MVP Database Handoff](MVP_DAtabase.md) - Prisma, database, indexes, migrations, MVP runtime dependencies, and proof SQL.
 8. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology, required variables, and production fail-fast rules.
 9. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Evals](EVALS.md), and [Smoke README](smoke/README.md) - release gates and smoke proof rules.
 10. [Fireflies Integration](FIREFLIES_INTEGRATION.md) and [Fireflies API Discovery](FIREFLIES_API_DISCOVERY.md) - Fireflies.ai transcript import, sync, webhook, truth-gating, client-safe rules, and official API verification.
@@ -47,6 +47,7 @@ Frontend rules that must not be worked around client-side:
 - [schema.md](schema.md) is generated from runtime sources and is the schema source of truth for Prisma models, enums, mappings, routes, jobs, env, and invariants.
 - [DATA_MODEL.md](DATA_MODEL.md) explains product-level data modeling and source-evidence/current-truth separation.
 - [DB_HANDOFF.md](DB_HANDOFF.md) gives launch proof SQL and DB owner checklist.
+- [MVP_DAtabase.md](MVP_DAtabase.md) is the full MVP DB/runtime handoff for provisioning, migrations, pgvector, Redis/BullMQ, storage, smoke proof, and DB-owner deliverables on `mvp-v0`.
 - [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md) defines required infrastructure and environment variables.
 
 Database rules that must not be bypassed:

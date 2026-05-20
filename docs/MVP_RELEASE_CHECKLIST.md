@@ -73,6 +73,7 @@ MVP Socrates eval minimums are required before pilot: 85 total MVP cases across 
 - Frontend contract: [MVP_FRONTEND_CONTRACT.md](MVP_FRONTEND_CONTRACT.md).
 - API contract: [API_SPEC.md](API_SPEC.md) and [api_point.md](api_point.md).
 - DB handoff: [DB_HANDOFF.md](DB_HANDOFF.md).
+- Full MVP DB/runtime owner handoff: [MVP_DAtabase.md](MVP_DAtabase.md).
 - Runtime/deploy: [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - MVP smoke: [MVP_SMOKE.md](MVP_SMOKE.md).
 - Backend launch: [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md).

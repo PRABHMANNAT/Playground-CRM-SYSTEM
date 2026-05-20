@@ -2,6 +2,8 @@
 
 The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness that proves the launch loop once the environment is ready.
 
+For the full MVP DB/runtime owner handoff on `mvp-v0`, see [MVP_DAtabase.md](MVP_DAtabase.md).
+
 ## Required Proofs
 
 1. Migrations apply from zero.

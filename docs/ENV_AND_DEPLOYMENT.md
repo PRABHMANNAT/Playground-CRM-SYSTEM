@@ -24,7 +24,7 @@ Day 6 smoke variables:
 
 Default local/full-backend values are documented in `.env.example`. MVP staging/deployment values are documented in `.env.mvp.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
 
-Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
+Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`; for the full MVP DB/runtime owner handoff, see `MVP_DAtabase.md`.
 
 The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, missing dashboard freshness/pressure proof, missing Product Brain version increments, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
 
