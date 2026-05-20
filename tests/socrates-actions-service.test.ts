@@ -312,6 +312,20 @@ describe("SocratesActionService", () => {
         }
       })
     ).toThrow();
+    expect(() =>
+      createActionBodySchema.parse({
+        actionType: "create_context_note",
+        label: "Secret note",
+        payload: {
+          type: "manual_note",
+          title: "Token",
+          body: "OPENAI_API_KEY=sk-proj-1234567890abcdefghijklmnopqrstuvwxyz",
+          participants: [],
+          tags: [],
+          importance: "normal"
+        }
+      })
+    ).toThrow();
   });
 
   it("executes all supported action mappings through domain services", async () => {

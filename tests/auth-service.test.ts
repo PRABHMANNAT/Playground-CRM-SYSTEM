@@ -13,7 +13,7 @@ const env = {
 } as any;
 
 function createRefreshToken(payload: Record<string, unknown>) {
-  return jwt.sign(payload, env.JWT_REFRESH_SECRET, { expiresIn: "30d" });
+  return jwt.sign({ typ: "refresh", ...payload }, env.JWT_REFRESH_SECRET, { expiresIn: "30d" });
 }
 
 describe("AuthService refresh token safety", () => {
@@ -171,6 +171,45 @@ describe("AuthService refresh token safety", () => {
     });
     expect(accessPayload.workspaceRoleDefault).toBe("manager");
     expect(accessPayload.globalRole).toBe("owner");
+    expect(accessPayload.typ).toBe("access");
+    const refreshPayload = jwt.decode(result.refreshToken) as Record<string, unknown>;
+    expect(refreshPayload.typ).toBe("refresh");
+  });
+
+  it("rejects access-token typed JWTs at the refresh endpoint even if secrets are accidentally equal", async () => {
+    const sharedSecretEnv = {
+      ...env,
+      JWT_ACCESS_SECRET: "same-test-secret-with-enough-length",
+      JWT_REFRESH_SECRET: "same-test-secret-with-enough-length"
+    };
+    const accessToken = jwt.sign(
+      {
+        typ: "access",
+        userId: "user-1",
+        orgId: "org-1",
+        workspaceRoleDefault: "manager",
+        globalRole: "owner"
+      },
+      sharedSecretEnv.JWT_ACCESS_SECRET,
+      { expiresIn: "15m" }
+    );
+    const prisma = {
+      refreshToken: {
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+        create: vi.fn()
+      },
+      user: {
+        findFirst: vi.fn()
+      }
+    } as any;
+    const service = new AuthService(prisma, sharedSecretEnv, { record: vi.fn() } as any);
+
+    await expect(service.refresh(accessToken)).rejects.toMatchObject({
+      statusCode: 401,
+      code: "refresh_invalid"
+    });
+    expect(prisma.refreshToken.findFirst).not.toHaveBeenCalled();
   });
 
   it("rejects refresh tokens when conditional rotation loses the race", async () => {

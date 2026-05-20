@@ -31,6 +31,7 @@ const unsafeMermaidPatterns: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bstyle\s*=/i, label: "inline style" },
   { pattern: /\bsrc\s*=/i, label: "src attribute" },
   { pattern: /\bhref\s*=/i, label: "href attribute" },
+  { pattern: /^\s*click\s+\S+/im, label: "Mermaid click directive" },
   { pattern: /%%\s*\{\s*init/i, label: "Mermaid init directive" },
   { pattern: /%%\s*\{\s*config/i, label: "Mermaid config directive" }
 ];

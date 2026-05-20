@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import type { PrismaClient, WorkspaceRoleDefault } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
-import { hashToken, type JwtUser } from "../../lib/auth/jwt.js";
+import { hashToken, type JwtUser, type TypedJwtUser } from "../../lib/auth/jwt.js";
 import { hashPassword, verifyPassword } from "../../lib/auth/password.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
@@ -110,10 +110,13 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
-    let payload: JwtUser;
+    let payload: TypedJwtUser;
     try {
-      payload = jwt.verify(refreshToken, this.env.JWT_REFRESH_SECRET) as JwtUser;
+      payload = jwt.verify(refreshToken, this.env.JWT_REFRESH_SECRET) as TypedJwtUser;
     } catch {
+      throw new AppError(401, "Invalid refresh token", "refresh_invalid");
+    }
+    if (payload.typ !== "refresh") {
       throw new AppError(401, "Invalid refresh token", "refresh_invalid");
     }
     const tokenHash = hashToken(refreshToken);
@@ -188,10 +191,10 @@ export class AuthService {
   }
 
   private async issueTokens(user: JwtUser) {
-    const accessToken = jwt.sign(user, this.env.JWT_ACCESS_SECRET, {
+    const accessToken = jwt.sign({ ...user, typ: "access" } satisfies TypedJwtUser<"access">, this.env.JWT_ACCESS_SECRET, {
       expiresIn: this.env.JWT_ACCESS_TTL as jwt.SignOptions["expiresIn"]
     });
-    const refreshToken = jwt.sign(user, this.env.JWT_REFRESH_SECRET, {
+    const refreshToken = jwt.sign({ ...user, typ: "refresh" } satisfies TypedJwtUser<"refresh">, this.env.JWT_REFRESH_SECRET, {
       expiresIn: this.env.JWT_REFRESH_TTL as jwt.SignOptions["expiresIn"]
     });
 

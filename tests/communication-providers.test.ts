@@ -17,6 +17,7 @@ import { AppError } from "../src/app/errors.js";
 import { getProviderReadiness } from "../src/modules/communications/provider-readiness.js";
 import { getJobExecutionPolicy, assertProductionQueueMode } from "../src/lib/jobs/policy.js";
 import { JobNames } from "../src/lib/jobs/types.js";
+import { callMicrosoftGraph, signMicrosoftWebhookClientState } from "../src/lib/communications/microsoft-graph.js";
 
 function createEnv(overrides: Record<string, unknown> = {}) {
   return {
@@ -292,6 +293,54 @@ describe("communication layer C3 providers", () => {
     expect(getJobExecutionPolicy(JobNames.refreshDashboardSnapshot, createEnv())).toMatchObject({
       heavy: false,
       concurrencyGroup: "dashboard"
+    });
+  });
+
+  it("rejects non-Graph absolute Microsoft URLs before provider HTTP dispatch", async () => {
+    const fetchMock = vi.fn();
+
+    await expect(
+      callMicrosoftGraph(fetchMock as typeof fetch, { accessToken: "token" }, "https://evil.example/v1.0/me")
+    ).rejects.toMatchObject({
+      code: "microsoft_graph_host_not_allowed"
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("requires signed Microsoft webhook clientState values in production", async () => {
+    const env = createEnv({ NODE_ENV: "production" });
+    const provider = new OutlookProvider(env);
+
+    await expect(
+      provider.verifyWebhook({
+        body: { value: [{ clientState: "connector-1", subscriptionId: "sub-1", resourceData: { id: "msg-1" } }] },
+        query: {}
+      })
+    ).rejects.toMatchObject({ code: "microsoft_webhook_client_state_invalid" });
+
+    const signed = signMicrosoftWebhookClientState("connector-1", env.CONNECTOR_OAUTH_STATE_SECRET);
+    const verified = await provider.verifyWebhook({
+      body: { value: [{ clientState: signed, subscriptionId: "sub-1", resourceData: { id: "msg-1" } }] },
+      query: {}
+    });
+    expect(verified.connectorIds).toEqual(["connector-1"]);
+  });
+
+  it("requires WhatsApp app secret before accepting inbound POST webhooks", async () => {
+    const provider = new WhatsAppBusinessProvider(
+      createEnv({ WHATSAPP_READINESS_MODE: "webhook_inbound", WHATSAPP_APP_SECRET: undefined })
+    );
+
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: JSON.stringify({ entry: [] }),
+        body: { entry: [] },
+        connectors: [],
+        query: {}
+      })
+    ).rejects.toMatchObject({
+      code: "whatsapp_webhook_app_secret_missing"
     });
   });
 

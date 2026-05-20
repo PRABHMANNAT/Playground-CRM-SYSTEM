@@ -29,6 +29,19 @@ type UploadInput = {
   buffer: Buffer;
 };
 
+const documentUploadAllowedExtensions = new Set([".pdf", ".docx", ".txt", ".md", ".markdown"]);
+const documentUploadMimeByExtension = new Map<string, string[]>([
+  [".pdf", ["application/pdf"]],
+  [".docx", ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]],
+  [".txt", ["text/plain"]],
+  [".md", ["text/markdown", "text/plain"]],
+  [".markdown", ["text/markdown", "text/plain"]]
+]);
+const documentUploadAllowedMimes = new Set([...documentUploadMimeByExtension.values()].flat());
+const audioUploadMimePattern = /^audio\//i;
+const audioUploadExtensionPattern = /\.(mp3|wav|m4a|aac|flac|ogg|webm)$/i;
+const binarySniffBytes = 4096;
+
 type JobPayload = {
   documentVersionId: string;
   parseRevision: number;
@@ -47,6 +60,60 @@ function safeFileExtension(fileName: string) {
   const baseName = fileName.split(/[\\/]/).pop() ?? "";
   const match = baseName.match(/\.([a-zA-Z0-9]{1,12})$/);
   return match ? `.${match[1].toLowerCase()}` : "";
+}
+
+function normalizeUploadContentType(value: string) {
+  return (value || "application/octet-stream").split(";")[0].trim().toLowerCase();
+}
+
+function normalizedUploadExtension(fileName: string) {
+  const match = (fileName.split(/[\\/]/).pop() ?? "").toLowerCase().match(/\.([a-z0-9]{1,12})$/);
+  return match ? `.${match[1]}` : "";
+}
+
+function isLikelyUtf8Text(buffer: Buffer) {
+  const sample = buffer.subarray(0, Math.min(buffer.length, binarySniffBytes));
+  if (sample.length === 0) return true;
+  if (sample.includes(0)) return false;
+  const decoded = sample.toString("utf8");
+  if (decoded.includes("\uFFFD")) return false;
+  const controlChars = [...decoded].filter((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 && ![9, 10, 13].includes(code);
+  });
+  return controlChars.length / Math.max(decoded.length, 1) < 0.05;
+}
+
+function validateDocumentUploadFile(input: Pick<UploadInput, "fileName" | "contentType" | "buffer">) {
+  const extension = normalizedUploadExtension(input.fileName);
+  const contentType = normalizeUploadContentType(input.contentType);
+
+  if (audioUploadMimePattern.test(contentType) || audioUploadExtensionPattern.test(input.fileName)) {
+    throw new AppError(422, "Audio document uploads are disabled in the MVP document upload path", "audio_document_upload_disabled_in_mvp");
+  }
+
+  if (!documentUploadAllowedExtensions.has(extension)) {
+    if (documentUploadAllowedMimes.has(contentType)) {
+      throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
+    }
+    throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
+  }
+
+  if (contentType === "application/octet-stream") {
+    if ((extension === ".txt" || extension === ".md" || extension === ".markdown") && isLikelyUtf8Text(input.buffer)) {
+      return {
+        contentType: extension === ".txt" ? "text/plain" : "text/markdown"
+      };
+    }
+    throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
+  }
+
+  const allowedMimes = documentUploadMimeByExtension.get(extension) ?? [];
+  if (!allowedMimes.includes(contentType)) {
+    throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
+  }
+
+  return { contentType };
 }
 
 type ViewerAction = "open_document" | "open_anchor" | "search_document" | "open_provenance" | "open_message_evidence";
@@ -204,6 +271,7 @@ export class DocumentService {
   ) {}
 
   async uploadFile(input: UploadInput) {
+    const validatedFile = validateDocumentUploadFile(input);
     await this.projectService.ensureProjectMemberCanUploadContext(input.projectId, input.actorUserId);
 
     const checksumSha256 = createHash("sha256").update(input.buffer).digest("hex");
@@ -257,7 +325,7 @@ export class DocumentService {
     await this.storage.putObject({
       key: fileKey,
       body: input.buffer,
-      contentType: input.contentType
+      contentType: validatedFile.contentType
     });
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -269,7 +337,7 @@ export class DocumentService {
             projectId: input.projectId,
             fileKey,
             checksumSha256,
-            mimeType: input.contentType,
+            mimeType: validatedFile.contentType,
             fileSize: BigInt(input.buffer.length),
             status: "pending",
             sourceLabel: input.sourceLabel,
@@ -310,7 +378,7 @@ export class DocumentService {
           projectId: input.projectId,
           fileKey,
           checksumSha256,
-          mimeType: input.contentType,
+            mimeType: validatedFile.contentType,
           fileSize: BigInt(input.buffer.length),
           status: "pending",
           sourceLabel: input.sourceLabel,

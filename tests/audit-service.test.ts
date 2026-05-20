@@ -80,4 +80,31 @@ describe("audit service visibility", () => {
     });
     expect(result.meta).toMatchObject({ hasMore: false, nextCursor: null });
   });
+
+  it("redacts sensitive audit payload fields before persistence", async () => {
+    const create = vi.fn(async () => ({}));
+    const service = new AuditService({ auditEvent: { create } } as any);
+
+    await service.record({
+      orgId: "org-1",
+      projectId: "project-1",
+      eventType: "manual_import",
+      entityType: "communication_message",
+      payload: {
+        bodyText: "Raw private transcript",
+        safe: "kept",
+        nested: { apiKey: "sk-proj-1234567890abcdefghijklmnopqrstuvwxyz" }
+      }
+    });
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        payloadJson: {
+          bodyText: "[redacted]",
+          safe: "kept",
+          nested: { apiKey: "[redacted]" }
+        }
+      })
+    });
+  });
 });

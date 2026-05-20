@@ -178,7 +178,11 @@ async function readMultipartContextUpload(request: FastifyRequest) {
       }
     | null = null;
 
-  for await (const part of request.parts()) {
+  for await (const part of request.parts({
+    limits: {
+      fileSize: request.appContext.env.MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES
+    }
+  })) {
     if (part.type === "file") {
       if (part.fieldname !== "file") {
         throw new AppError(400, "Unexpected multipart file field", "unexpected_context_upload_file_field");

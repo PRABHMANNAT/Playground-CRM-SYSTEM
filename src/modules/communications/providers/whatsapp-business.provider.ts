@@ -129,6 +129,10 @@ export class WhatsAppBusinessProvider implements CommunicationProviderAdapter {
       };
     }
 
+    if (this.env.WHATSAPP_READINESS_MODE === "webhook_inbound" && !this.env.WHATSAPP_APP_SECRET) {
+      throw new AppError(503, "WhatsApp app secret is required for inbound webhooks", "whatsapp_webhook_app_secret_missing");
+    }
+
     if (this.env.WHATSAPP_APP_SECRET) {
       const signatureHeader = input.headers["x-hub-signature-256"];
       const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;

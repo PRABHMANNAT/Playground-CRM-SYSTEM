@@ -4,6 +4,8 @@ import { validateMermaidSource } from "../diagrams/mermaid-validation.js";
 const uuidSchema = z.string().uuid();
 const isoDateTimeSchema = z.string().datetime({ offset: true });
 const secretKeyPattern = /token|secret|password|credential|apiKey|api[_-]?key|authorization|privateKey|signingKey/i;
+const secretValuePattern =
+  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=)/i;
 const unsafeTextPattern =
   /<\s*script\b|<\/\s*script\b|<\s*iframe\b|<\s*object\b|<\s*embed\b|<\s*svg\b|<\s*img\b|javascript\s*:|data\s*:|vbscript\s*:/i;
 
@@ -297,6 +299,10 @@ export function parseActionPayload(actionType: SocratesActionTypeInput, payload:
   if (secretScan) {
     return z.any().refine(() => false, `Payload key ${secretScan} is not allowed`).safeParse(payload);
   }
+  const secretValueScan = findSecretLikeValue(payload);
+  if (secretValueScan) {
+    return z.any().refine(() => false, `Payload value at ${secretValueScan} is not allowed`).safeParse(payload);
+  }
   return actionPayloadSchemas[actionType].safeParse(payload);
 }
 
@@ -312,6 +318,25 @@ function findSecretLikeKey(value: unknown, path: string[] = []): string | null {
   for (const key of Object.keys(value as Record<string, unknown>)) {
     if (secretKeyPattern.test(key)) return [...path, key].join(".");
     const found = findSecretLikeKey((value as Record<string, unknown>)[key], [...path, key]);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findSecretLikeValue(value: unknown, path: string[] = []): string | null {
+  if (typeof value === "string") {
+    return secretValuePattern.test(value) ? path.join(".") || "$" : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      const found = findSecretLikeValue(item, [...path, String(index)]);
+      if (found) return found;
+    }
+    return null;
+  }
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    const found = findSecretLikeValue(item, [...path, key]);
     if (found) return found;
   }
   return null;

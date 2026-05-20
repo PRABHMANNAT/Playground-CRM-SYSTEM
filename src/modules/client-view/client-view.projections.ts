@@ -16,6 +16,15 @@
 
 import type { ClientShareConfig } from "./client-view.schemas.js";
 
+const CLIENT_UNSAFE_TEXT_REPLACEMENT = "[redacted client-unsafe summary]";
+const clientUnsafeTextPattern =
+  /\b(provider|connector|thread|message|transcript|recording|credential|token|secret|api[_-]?key|OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|https?:\/\/(?:app\.fireflies\.ai|download\.fireflies\.ai|localhost|127\.0\.0\.1|10\.|172\.(?:1[6-9]|2\d|3[0-1])\.|192\.168\.))/i;
+
+function clientSafeSummaryText(value: string) {
+  const trimmed = value.trim();
+  return clientUnsafeTextPattern.test(trimmed) ? CLIENT_UNSAFE_TEXT_REPLACEMENT : trimmed;
+}
+
 // ─── Brain projection ────────────────────────────────────────────────────────
 
 export type ClientBrainNode = {
@@ -75,7 +84,7 @@ export function projectBrainForClient(
     : [];
 
   const changeSummaries: string[] = config.showAcceptedChangeSummaries
-    ? recentAcceptedChanges.slice(0, 5).map((c) => c.summary)
+    ? recentAcceptedChanges.slice(0, 5).map((c) => clientSafeSummaryText(c.summary))
     : [];
 
   return {
@@ -253,7 +262,7 @@ export function projectAcceptedChangeForClient(proposal: {
 }): ClientSafeChangeSummary {
   return {
     title: proposal.title,
-    summary: proposal.summary,
+    summary: clientSafeSummaryText(proposal.summary),
     acceptedAt: proposal.acceptedAt?.toISOString() ?? null
   };
 }

@@ -457,6 +457,22 @@ const envSchema = z.object({
       }
     }
 
+    if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["JWT_REFRESH_SECRET"],
+        message: "JWT_REFRESH_SECRET must be separate from JWT_ACCESS_SECRET in production"
+      });
+    }
+
+    if (value.FIREFLIES_API_BASE_URL !== "https://api.fireflies.ai/graphql") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FIREFLIES_API_BASE_URL"],
+        message: "Production Fireflies API base URL must be https://api.fireflies.ai/graphql"
+      });
+    }
+
     if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "managed_reference") {
       context.addIssue({
         code: z.ZodIssueCode.custom,

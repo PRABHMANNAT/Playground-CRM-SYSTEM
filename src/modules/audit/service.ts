@@ -2,6 +2,8 @@ import type { PrismaClient } from "@prisma/client";
 
 const REDACTED = "[redacted]";
 const SECRET_KEY_PATTERN = /token|secret|password|credential|credentialsRef|apiKey|api[_-]?key|authorization|privateKey|signingKey|rawBody|bodyText|transcript/i;
+const SECRET_VALUE_PATTERN =
+  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=)/i;
 
 export class AuditService {
   constructor(private readonly prisma: PrismaClient) {}
@@ -38,7 +40,7 @@ export class AuditService {
         entityId: input.entityId ?? null,
         projectId: input.projectId ?? null,
         actorUserId: input.actorUserId ?? null,
-        payloadJson: input.payload as object
+        payloadJson: redactAuditPayload(input.payload) as object
       }
     });
   }
@@ -134,6 +136,9 @@ export function redactAuditPayload(value: unknown): unknown {
   }
 
   if (!value || typeof value !== "object") {
+    if (typeof value === "string" && SECRET_VALUE_PATTERN.test(value)) {
+      return REDACTED;
+    }
     return value;
   }
 

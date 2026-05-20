@@ -189,6 +189,15 @@ describe("production environment safety", () => {
     }
   });
 
+  it("requires access and refresh JWT secrets to be different in production", () => {
+    applyBaseProductionEnv({
+      JWT_ACCESS_SECRET: "same_jwt_secret_32_chars_minimum",
+      JWT_REFRESH_SECRET: "same_jwt_secret_32_chars_minimum"
+    });
+
+    expectEnvIssue("JWT_REFRESH_SECRET");
+  });
+
   it("accepts explicit production storage, CORS, queue, managed vault, and strong secrets", () => {
     applyBaseProductionEnv();
 
@@ -256,6 +265,16 @@ describe("production environment safety", () => {
 
     applyBaseProductionEnv({ FIREFLIES_READINESS_MODE: "webhook", FIREFLIES_WEBHOOK_SECRET: "" });
     expectEnvIssue("FIREFLIES_WEBHOOK_SECRET");
+  });
+
+  it("rejects non-official Fireflies API base URLs in production", () => {
+    applyBaseProductionEnv({
+      FIREFLIES_READINESS_MODE: "api",
+      FIREFLIES_API_KEY: "fireflies-api-key",
+      FIREFLIES_API_BASE_URL: "https://fireflies-proxy.internal/graphql"
+    });
+
+    expectEnvIssue("FIREFLIES_API_BASE_URL");
   });
 
   it("accepts blank optional Fireflies smoke placeholders from copied env examples", () => {

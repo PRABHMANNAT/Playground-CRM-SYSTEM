@@ -14,6 +14,7 @@ import {
 } from "../src/modules/communications/schemas.js";
 import { openTargetRefSchema } from "../src/modules/socrates/schemas.js";
 import { verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
+import { parseDocumentBuffer } from "../src/lib/parsers/index.js";
 
 describe("P2 negative payload and path schema hardening", () => {
   it("rejects malformed public client-token paths before lookup", () => {
@@ -43,6 +44,14 @@ describe("P2 negative payload and path schema hardening", () => {
 
     expect(pastedTextUploadSchema.safeParse({ kind: "prd", title: "Valid", pastedText: "" }).success).toBe(false);
     expect(pastedTextUploadSchema.safeParse({ kind: "malware", title: "Valid", pastedText: "content" }).success).toBe(false);
+  });
+
+  it("fails closed for unsupported parser MIME types instead of treating binary as text", async () => {
+    await expect(
+      parseDocumentBuffer("application/x-msdownload", Buffer.from([0x4d, 0x5a, 0x00, 0x01]), "payload.exe")
+    ).rejects.toMatchObject({
+      code: "unsupported_document_file_type"
+    });
   });
 
   it("rejects malformed webhook and connector payloads", () => {

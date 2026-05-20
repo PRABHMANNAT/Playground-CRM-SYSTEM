@@ -159,7 +159,7 @@ function baseReadiness(
     };
   }
 
-  const missing = hasAll(env, ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"]);
+  const missing = hasAll(env, ["WHATSAPP_WEBHOOK_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"]);
   return readinessFromMissing(missing, {
       enabledReason: "whatsapp_inbound_webhook_configured",
       gatedReason: "whatsapp_webhook_configuration_incomplete",

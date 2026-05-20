@@ -297,6 +297,24 @@ describe("projectBrainForClient", () => {
     expect(JSON.stringify(result)).not.toContain("proposalId");
   });
 
+  it("redacts client-unsafe accepted change summaries before client projection", () => {
+    const changes = [
+      {
+        title: "Fireflies secret",
+        summary:
+          "Accepted based on provider thread thread-internal and recording https://download.fireflies.ai/audio/private with OPENAI_API_KEY=sk-proj-1234567890abcdefghijklmnopqrstuvwxyz",
+        acceptedAt: new Date()
+      }
+    ];
+    const result = projectBrainForClient(artifact, changes, defaultClientShareConfig);
+    const json = JSON.stringify(result);
+
+    expect(json).not.toContain("thread-internal");
+    expect(json).not.toContain("download.fireflies.ai");
+    expect(json).not.toContain("sk-proj");
+    expect(result.summary.recentAcceptedChangeSummaries).toEqual(["[redacted client-unsafe summary]"]);
+  });
+
   it("hides change summaries when config.showAcceptedChangeSummaries=false", () => {
     const config = { ...defaultClientShareConfig, showAcceptedChangeSummaries: false };
     const changes = [{ title: "Auth change", summary: "Auth was changed", acceptedAt: new Date() }];

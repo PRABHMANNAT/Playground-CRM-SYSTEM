@@ -16,14 +16,14 @@ const PROJECT_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
 function managerToken() {
   return jwt.sign(
-    { userId: "user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" },
+    { userId: "user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner", typ: "access" },
     "test-access-secret"
   );
 }
 
 function clientToken() {
   return jwt.sign(
-    { userId: "client-1", orgId: "org-1", workspaceRoleDefault: "client", globalRole: "member" },
+    { userId: "client-1", orgId: "org-1", workspaceRoleDefault: "client", globalRole: "member", typ: "access" },
     "test-access-secret"
   );
 }

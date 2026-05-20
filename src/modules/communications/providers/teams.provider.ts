@@ -7,6 +7,7 @@ import {
   callMicrosoftGraph,
   exchangeMicrosoftCode,
   refreshMicrosoftAccessToken,
+  verifyMicrosoftWebhookClientState,
   type MicrosoftCredential
 } from "../../../lib/communications/microsoft-graph.js";
 import type {
@@ -190,7 +191,15 @@ export class TeamsProvider implements CommunicationProviderAdapter {
     const body = input.body as { value?: Array<Record<string, any>> };
     const notifications = body.value ?? [];
     const connectorIds = notifications
-      .map((item) => (typeof item.clientState === "string" ? item.clientState : null))
+      .map((item) =>
+        typeof item.clientState === "string"
+          ? verifyMicrosoftWebhookClientState(
+              item.clientState,
+              this.env.CONNECTOR_OAUTH_STATE_SECRET,
+              this.env.NODE_ENV === "production"
+            )
+          : null
+      )
       .filter((value): value is string => Boolean(value));
 
     return {

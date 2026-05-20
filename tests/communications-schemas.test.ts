@@ -32,6 +32,63 @@ describe("communication layer schemas", () => {
     expect(parsed.messages).toHaveLength(1);
   });
 
+  it("sanitizes active manual import HTML and rejects unsafe provider URLs", () => {
+    const sanitized = manualImportBodySchema.parse({
+      provider: "manual_import",
+      accountLabel: "Demo import",
+      thread: {
+        providerThreadId: "thread-reporting-001",
+        subject: "Reporting requirement discussion",
+        participants: [{ label: "Client" }],
+        threadUrl: "https://provider.example/thread/1"
+      },
+      messages: [
+        {
+          providerMessageId: "msg-001",
+          senderLabel: "Client",
+          sentAt: "2026-04-19T10:01:00.000Z",
+          bodyText: "Can we add weekly reporting for managers?",
+          bodyHtml: "<p>Can we add weekly reporting?</p><script>alert(1)</script><img src=x onerror=alert(1)>",
+          messageType: "user",
+          providerPermalink: "https://provider.example/message/1",
+          attachments: [{ filename: "brief.pdf", providerUrl: "https://provider.example/file/1" }]
+        }
+      ]
+    });
+
+    expect(sanitized.messages[0].bodyHtml).toBe("<p>Can we add weekly reporting?</p>");
+
+    for (const unsafeUrl of [
+      "javascript:alert(1)",
+      "data:text/html;base64,PHNjcmlwdD4=",
+      "http://localhost:3000/internal",
+      "http://127.0.0.1/internal",
+      "http://10.0.0.5/internal"
+    ]) {
+      expect(
+        manualImportBodySchema.safeParse({
+          provider: "manual_import",
+          thread: {
+            providerThreadId: "thread-reporting-001",
+            participants: [],
+            threadUrl: unsafeUrl
+          },
+          messages: [
+            {
+              providerMessageId: "msg-001",
+              senderLabel: "Client",
+              sentAt: "2026-04-19T10:01:00.000Z",
+              bodyText: "Weekly reporting",
+              messageType: "user",
+              providerPermalink: unsafeUrl,
+              attachments: [{ filename: "brief.pdf", providerUrl: unsafeUrl }]
+            }
+          ]
+        }).success
+      ).toBe(false);
+    }
+  });
+
   it("parses timeline filters and cursor pagination inputs", () => {
     const parsed = timelineQuerySchema.parse({
       provider: "manual_import",

@@ -210,10 +210,10 @@ export const answerSchema = z.object({
   answer_md: z.string().min(1),
   citations: z.array(citationSchema),
   open_targets: z.array(openTargetRefSchema),
-  suggested_prompts: z.array(z.string()).max(5),
+  suggested_prompts: z.array(z.string().trim().min(1).max(200)).max(5),
   suggested_actions: z.array(suggestedActionSchema).max(5).default([]),
   confidence: z.enum(["high", "medium", "low"]),
-  limitations: z.array(z.string()),
+  limitations: z.array(z.string().trim().min(1).max(500)).max(10),
 }).strict();
 
 export type AnswerSchema = z.infer<typeof answerSchema>;

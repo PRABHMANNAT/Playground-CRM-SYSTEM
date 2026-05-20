@@ -76,7 +76,11 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         return { data: result, meta: null, error: null };
       }
 
-      const file = await request.file();
+      const file = await request.file({
+        limits: {
+          fileSize: request.appContext.env.MAX_FILE_SIZE_BYTES
+        }
+      });
       if (!file) {
         throw new Error("Missing file upload");
       }

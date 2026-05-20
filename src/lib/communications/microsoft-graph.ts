@@ -1,6 +1,7 @@
 import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
 import { parseRetryAfterMs, providerApiError, providerRateLimitError } from "./provider-http.js";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 type FetchLike = typeof fetch;
 
@@ -133,7 +134,7 @@ export async function callMicrosoftGraph<TPayload>(
   pathOrUrl: string,
   init?: RequestInit
 ) {
-  const url = pathOrUrl.startsWith("https://") ? pathOrUrl : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
+  const url = resolveMicrosoftGraphUrl(pathOrUrl);
   const response = await fetchImpl(url, {
     ...init,
     headers: {
@@ -155,4 +156,37 @@ export async function callMicrosoftGraph<TPayload>(
 
   const text = await response.text();
   return (text ? JSON.parse(text) : {}) as TPayload;
+}
+
+function resolveMicrosoftGraphUrl(pathOrUrl: string) {
+  if (!pathOrUrl.startsWith("https://")) {
+    return `https://graph.microsoft.com/v1.0${pathOrUrl}`;
+  }
+  const url = new URL(pathOrUrl);
+  if (url.hostname.toLowerCase() !== "graph.microsoft.com") {
+    throw new AppError(422, "Microsoft Graph URL host is not allowed", "microsoft_graph_host_not_allowed");
+  }
+  return url.toString();
+}
+
+export function signMicrosoftWebhookClientState(connectorId: string, secret: string) {
+  const signature = createHmac("sha256", secret).update(connectorId).digest("hex");
+  return `${connectorId}.${signature}`;
+}
+
+export function verifyMicrosoftWebhookClientState(value: string, secret: string, requireSigned: boolean) {
+  const [connectorId, signature, ...extra] = value.split(".");
+  if (!connectorId || !signature || extra.length > 0) {
+    if (requireSigned) {
+      throw new AppError(401, "Microsoft webhook clientState is not signed", "microsoft_webhook_client_state_invalid");
+    }
+    return value;
+  }
+  const expected = createHmac("sha256", secret).update(connectorId).digest("hex");
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  const actualBuffer = Buffer.from(signature, "utf8");
+  if (expectedBuffer.length !== actualBuffer.length || !timingSafeEqual(expectedBuffer, actualBuffer)) {
+    throw new AppError(401, "Microsoft webhook clientState signature is invalid", "microsoft_webhook_client_state_invalid");
+  }
+  return connectorId;
 }

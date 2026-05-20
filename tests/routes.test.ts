@@ -18,7 +18,8 @@ function createToken(role: "manager" | "dev" | "client") {
       userId: userIdByRole[role],
       orgId: "org-1",
       workspaceRoleDefault: role,
-      globalRole: "owner"
+      globalRole: "owner",
+      typ: "access"
     },
     "test-access-secret"
   );
@@ -1207,7 +1208,7 @@ describe("route contracts", () => {
   it("rejects stale access tokens when the signed user is no longer active", async () => {
     vi.mocked(context.services.projectService.listProjects).mockClear();
     const staleToken = jwt.sign(
-      { userId: "inactive-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" },
+      { userId: "inactive-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner", typ: "access" },
       "test-access-secret"
     );
 
@@ -1227,7 +1228,7 @@ describe("route contracts", () => {
   it("uses current database roles instead of stale JWT role claims", async () => {
     vi.mocked(context.services.projectService.listProjects).mockClear();
     const staleManagerToken = jwt.sign(
-      { userId: "client-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner" },
+      { userId: "client-user-1", orgId: "org-1", workspaceRoleDefault: "manager", globalRole: "owner", typ: "access" },
       "test-access-secret"
     );
 
@@ -3286,6 +3287,40 @@ describe("MVP route policy", () => {
         headers: { authorization: `Bearer ${createToken("client")}` }
       });
       expect(clientResponse.statusCode).toBe(403);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects refresh-token typed JWTs on internal API routes", async () => {
+    const context = createContext();
+    context.env = {
+      ...context.env,
+      JWT_ACCESS_SECRET: "same-test-secret",
+      JWT_REFRESH_SECRET: "same-test-secret"
+    };
+    const app = await buildApp(context);
+    const refreshToken = jwt.sign(
+      {
+        userId: "user-1",
+        orgId: "org-1",
+        workspaceRoleDefault: "manager",
+        globalRole: "owner",
+        typ: "refresh"
+      },
+      "same-test-secret"
+    );
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/projects",
+        headers: { authorization: `Bearer ${refreshToken}` }
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(JSON.parse(response.body).error.code).toBe("auth_invalid_token_type");
+      expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

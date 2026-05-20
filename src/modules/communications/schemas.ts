@@ -1,5 +1,35 @@
 import { z } from "zod";
 
+function isPrivateOrLocalHost(hostname: string) {
+  const normalized = hostname.toLowerCase();
+  if (["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(normalized)) return true;
+  if (normalized.startsWith("10.")) return true;
+  if (normalized.startsWith("192.168.")) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(normalized)) return true;
+  return normalized.endsWith(".local") || normalized.endsWith(".internal");
+}
+
+const safeProviderUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && !isPrivateOrLocalHost(url.hostname);
+    } catch {
+      return false;
+    }
+  }, "Provider URLs must be public http(s) URLs");
+
+function sanitizeManualImportHtml(value: string | null | undefined) {
+  if (!value) return value;
+  return value
+    .replace(/<\s*(script|iframe|object|embed|svg|img)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+    .replace(/<\s*(script|iframe|object|embed|svg|img)\b[^>]*\/?>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+(href|src)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*'|(?:javascript|data|vbscript):[^\s>]+)/gi, "");
+}
+
 export const communicationProviderSchema = z.enum([
   "manual_import",
   "slack",
@@ -111,7 +141,7 @@ export const attachmentSchema = z.object({
   filename: z.string().min(1).optional().nullable(),
   mimeType: z.string().min(1).optional().nullable(),
   fileSize: z.coerce.number().int().nonnegative().optional().nullable(),
-  providerUrl: z.string().url().optional().nullable(),
+  providerUrl: safeProviderUrlSchema.optional().nullable(),
   rawMetadata: z.record(z.string(), z.unknown()).optional().nullable()
 });
 
@@ -120,7 +150,7 @@ export const manualImportThreadSchema = z.object({
   subject: z.string().optional().nullable(),
   participants: z.array(participantSchema).default([]),
   startedAt: z.string().datetime().optional().nullable(),
-  threadUrl: z.string().url().optional().nullable(),
+  threadUrl: safeProviderUrlSchema.optional().nullable(),
   rawMetadata: z.record(z.string(), z.unknown()).optional().nullable()
 });
 
@@ -131,9 +161,9 @@ export const manualImportMessageSchema = z.object({
   senderEmail: z.string().email().optional().nullable(),
   sentAt: z.string().datetime(),
   bodyText: z.string().min(1),
-  bodyHtml: z.string().optional().nullable(),
+  bodyHtml: z.string().optional().nullable().transform(sanitizeManualImportHtml),
   messageType: communicationMessageTypeSchema,
-  providerPermalink: z.string().url().optional().nullable(),
+  providerPermalink: safeProviderUrlSchema.optional().nullable(),
   replyToProviderMessageId: z.string().optional().nullable(),
   rawMetadata: z.record(z.string(), z.unknown()).optional().nullable(),
   attachments: z.array(attachmentSchema).default([])

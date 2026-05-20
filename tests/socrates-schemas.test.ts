@@ -252,4 +252,27 @@ describe("answerSchema", () => {
       })
     ).toThrow();
   });
+
+  it("rejects oversized model-controlled prompt and limitation fields", () => {
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        suggested_prompts: ["x".repeat(201)]
+      })
+    ).toThrow();
+
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        limitations: Array.from({ length: 11 }, (_, index) => `limitation-${index}`)
+      })
+    ).toThrow();
+
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        limitations: ["x".repeat(501)]
+      })
+    ).toThrow();
+  });
 });

@@ -3,9 +3,12 @@ import { AppError } from "./errors.js";
 
 export async function requireAuth(request: FastifyRequest) {
   await request.jwtVerify();
-  const signedUser = request.user as typeof request.authUser;
+  const signedUser = request.user as (typeof request.authUser & { typ?: string }) | undefined;
   if (!signedUser) {
     throw new AppError(401, "Authentication required", "auth_required");
+  }
+  if (signedUser.typ !== "access") {
+    throw new AppError(401, "Invalid token type", "auth_invalid_token_type");
   }
 
   const currentUser = await request.appContext.prisma.user.findFirst({

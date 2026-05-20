@@ -51,6 +51,8 @@ describe("Mermaid validation", () => {
       "flowchart TD\n  A[Label onclick=alert(1)]",
       "flowchart TD\n  A[Label style=color:red]",
       "flowchart TD\n  A[Label href=https://example.com]",
+      "flowchart TD\n  A --> B\n  click A href \"https://example.com\"",
+      "flowchart TD\n  A --> B\n  click A callback \"Tooltip\"",
       "%%{config: { securityLevel: 'loose' }}%%\nflowchart TD\n  A --> B"
     ];
 

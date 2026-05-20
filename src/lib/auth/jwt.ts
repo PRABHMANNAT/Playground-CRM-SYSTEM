@@ -7,6 +7,12 @@ export interface JwtUser {
   globalRole: "owner" | "admin" | "member";
 }
 
+export type JwtTokenType = "access" | "refresh";
+
+export type TypedJwtUser<TType extends JwtTokenType = JwtTokenType> = JwtUser & {
+  typ: TType;
+};
+
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }

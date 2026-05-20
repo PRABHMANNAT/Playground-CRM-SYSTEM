@@ -16,6 +16,76 @@ describe("DocumentService", () => {
     expect(key).not.toContain("..");
   });
 
+  it("rejects unsupported document uploads before storage writes", async () => {
+    const storage = { putObject: vi.fn() };
+    const prisma = {
+      project: { findUniqueOrThrow: vi.fn() },
+      document: { findFirst: vi.fn() },
+      documentVersion: {},
+      auditEvent: { create: vi.fn() }
+    } as any;
+    const service = new DocumentService(
+      prisma,
+      storage as any,
+      { enqueue: vi.fn() } as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectMemberCanUploadContext: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.uploadFile({
+        projectId: "project-1",
+        actorUserId: "user-1",
+        kind: "other",
+        title: "Executable",
+        visibility: "internal",
+        fileName: "payload.exe",
+        contentType: "application/octet-stream",
+        buffer: Buffer.from([0x4d, 0x5a, 0x00, 0x01])
+      })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: "unsupported_document_file_type"
+    });
+
+    expect(storage.putObject).not.toHaveBeenCalled();
+    expect(prisma.project.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("rejects document upload MIME and extension mismatches before storage writes", async () => {
+    const storage = { putObject: vi.fn() };
+    const service = new DocumentService(
+      {} as any,
+      storage as any,
+      { enqueue: vi.fn() } as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectMemberCanUploadContext: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.uploadFile({
+        projectId: "project-1",
+        actorUserId: "user-1",
+        kind: "other",
+        title: "Fake image",
+        visibility: "internal",
+        fileName: "screenshot.png",
+        contentType: "text/plain",
+        buffer: Buffer.from("this is not an allowed document")
+      })
+    ).rejects.toMatchObject({
+      code: "document_file_type_mismatch"
+    });
+
+    expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
   it("skips stale parse jobs instead of mutating newer parse revisions", async () => {
     const prisma = {
       documentVersion: {
