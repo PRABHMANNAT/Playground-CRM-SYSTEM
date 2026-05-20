@@ -73,4 +73,3 @@ CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readine
 - Security headers or rate limiting disabled in production.
 - Connector credentials are stored as raw secrets instead of managed references.
 - Dry-run/mock smoke is presented as launch proof.
-

@@ -63,4 +63,3 @@ If a flag skips a critical MVP proof, the report must not claim launch proof.
 - Mock failures usually mean the smoke report semantics or mocked lifecycle assertions drifted.
 - HTTP failures are release blockers only after staging infrastructure and credentials are confirmed ready.
 - Dry-run/mock success does not prove a deploy, database, worker, storage, AI provider, or Fireflies live API.
-
