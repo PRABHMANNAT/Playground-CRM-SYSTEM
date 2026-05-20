@@ -361,10 +361,12 @@ These do not prove launch readiness.
 Real proof command:
 
 ```powershell
-$env:SMOKE_BASE_URL='http://127.0.0.1:3000'
+$env:SMOKE_BASE_URL='https://staging-api.example.com'
 $env:SMOKE_EXPECT_WORKER='true'
 $env:SMOKE_EXPECT_AI='true'
+npm run smoke:http:preflight
 npm run smoke:backend:http
+npm run smoke:mvp:http
 ```
 
 HTTP smoke requires:
@@ -375,6 +377,7 @@ HTTP smoke requires:
 - Object storage.
 - AI provider credentials when AI expectations are enabled.
 - Seeded or available smoke manager/dev/client users.
+- MVP env profile when running `smoke:mvp:http`.
 
 Launch proof exists only when the HTTP report says:
 
@@ -390,7 +393,7 @@ Launch proof exists only when the HTTP report says:
 - Dashboard freshness/pressure proof is present.
 - Client leak-denial proof is present.
 
-Dry-run/mock reports are useful for setup debugging but must never be sent as launch approval evidence.
+Dry-run/mock/preflight reports are useful for setup debugging but must never be sent as launch approval evidence. If preflight is blocked, label the handoff `environment-blocked` and give the missing item to the owning team.
 
 ## 10. Release Gates
 
@@ -412,7 +415,9 @@ npx prisma validate
 Run HTTP smoke only when real infrastructure is ready:
 
 ```powershell
+npm run smoke:http:preflight
 npm run smoke:backend:http
+npm run smoke:mvp:http
 ```
 
 If HTTP smoke is blocked by missing DB/API/worker/storage/AI, document the blocker and do not claim launch proof.

@@ -1,0 +1,78 @@
+name: Manual HTTP Smoke
+
+on:
+  workflow_dispatch:
+
+jobs:
+  http-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npx prisma validate
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      - name: HTTP smoke preflight
+        run: npm run smoke:http:preflight -- --json
+        env:
+          SMOKE_BASE_URL: ${{ secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
+          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL }}
+          SMOKE_MANAGER_EMAIL: ${{ secrets.SMOKE_MANAGER_EMAIL }}
+          SMOKE_MANAGER_PASSWORD: ${{ secrets.SMOKE_MANAGER_PASSWORD }}
+          SMOKE_DEV_EMAIL: ${{ secrets.SMOKE_DEV_EMAIL }}
+          SMOKE_DEV_PASSWORD: ${{ secrets.SMOKE_DEV_PASSWORD }}
+          SMOKE_CLIENT_EMAIL: ${{ secrets.SMOKE_CLIENT_EMAIL }}
+          SMOKE_CLIENT_PASSWORD: ${{ secrets.SMOKE_CLIENT_PASSWORD }}
+          MVP_SMOKE_MANAGER_EMAIL: ${{ secrets.MVP_SMOKE_MANAGER_EMAIL }}
+          MVP_SMOKE_MANAGER_PASSWORD: ${{ secrets.MVP_SMOKE_MANAGER_PASSWORD }}
+          MVP_SMOKE_DEV_EMAIL: ${{ secrets.MVP_SMOKE_DEV_EMAIL }}
+          MVP_SMOKE_DEV_PASSWORD: ${{ secrets.MVP_SMOKE_DEV_PASSWORD }}
+          MVP_SMOKE_CLIENT_EMAIL: ${{ secrets.MVP_SMOKE_CLIENT_EMAIL }}
+          MVP_SMOKE_CLIENT_PASSWORD: ${{ secrets.MVP_SMOKE_CLIENT_PASSWORD }}
+          MVP_SMOKE_EXPECT_AI: ${{ vars.MVP_SMOKE_EXPECT_AI || 'true' }}
+          MVP_SMOKE_EXPECT_WORKER: ${{ vars.MVP_SMOKE_EXPECT_WORKER || 'true' }}
+          MVP_SMOKE_EXPECT_FIREFLIES_LIVE: ${{ vars.MVP_SMOKE_EXPECT_FIREFLIES_LIVE || 'false' }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+      - name: Backend HTTP smoke
+        run: npm run smoke:backend:http
+        env:
+          SMOKE_BASE_URL: ${{ secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
+          SMOKE_MANAGER_EMAIL: ${{ secrets.SMOKE_MANAGER_EMAIL }}
+          SMOKE_MANAGER_PASSWORD: ${{ secrets.SMOKE_MANAGER_PASSWORD }}
+          SMOKE_DEV_EMAIL: ${{ secrets.SMOKE_DEV_EMAIL }}
+          SMOKE_DEV_PASSWORD: ${{ secrets.SMOKE_DEV_PASSWORD }}
+          SMOKE_CLIENT_EMAIL: ${{ secrets.SMOKE_CLIENT_EMAIL }}
+          SMOKE_CLIENT_PASSWORD: ${{ secrets.SMOKE_CLIENT_PASSWORD }}
+          SMOKE_EXPECT_AI: ${{ vars.SMOKE_EXPECT_AI || 'true' }}
+          SMOKE_EXPECT_WORKER: ${{ vars.SMOKE_EXPECT_WORKER || 'true' }}
+          SMOKE_CLIENT_PORTAL: ${{ vars.SMOKE_CLIENT_PORTAL || 'true' }}
+      - name: MVP HTTP smoke
+        run: npm run smoke:mvp:http
+        env:
+          SMOKE_BASE_URL: ${{ secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
+          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL }}
+          MVP_SMOKE_MANAGER_EMAIL: ${{ secrets.MVP_SMOKE_MANAGER_EMAIL || secrets.SMOKE_MANAGER_EMAIL }}
+          MVP_SMOKE_MANAGER_PASSWORD: ${{ secrets.MVP_SMOKE_MANAGER_PASSWORD || secrets.SMOKE_MANAGER_PASSWORD }}
+          MVP_SMOKE_DEV_EMAIL: ${{ secrets.MVP_SMOKE_DEV_EMAIL || secrets.SMOKE_DEV_EMAIL }}
+          MVP_SMOKE_DEV_PASSWORD: ${{ secrets.MVP_SMOKE_DEV_PASSWORD || secrets.SMOKE_DEV_PASSWORD }}
+          MVP_SMOKE_CLIENT_EMAIL: ${{ secrets.MVP_SMOKE_CLIENT_EMAIL || secrets.SMOKE_CLIENT_EMAIL }}
+          MVP_SMOKE_CLIENT_PASSWORD: ${{ secrets.MVP_SMOKE_CLIENT_PASSWORD || secrets.SMOKE_CLIENT_PASSWORD }}
+          MVP_SMOKE_EXPECT_AI: ${{ vars.MVP_SMOKE_EXPECT_AI || 'true' }}
+          MVP_SMOKE_EXPECT_WORKER: ${{ vars.MVP_SMOKE_EXPECT_WORKER || 'true' }}
+          MVP_SMOKE_EXPECT_FIREFLIES_LIVE: ${{ vars.MVP_SMOKE_EXPECT_FIREFLIES_LIVE || 'false' }}
+      - name: Upload smoke reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: http-smoke-reports
+          path: |
+            artifacts/smoke/http-smoke-preflight-report.*
+            artifacts/smoke/backend-launch-loop-http-report.*
+            artifacts/smoke/mvp-http-report.*
+          if-no-files-found: ignore

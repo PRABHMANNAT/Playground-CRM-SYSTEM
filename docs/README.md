@@ -79,10 +79,11 @@ Release proof rules:
 - `npm run smoke:mvp:mock` is diagnostic/mock only.
 - `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are provider diagnostics only.
 - `npm run ops:readiness:dry-run`, `npm run ops:retention:dry-run`, `npm run ops:metrics:dry-run`, `npm run ops:db:static-audit`, `npm run ops:worker:dry-run`, `npm run ops:staging-seed:dry-run`, `npm run ops:release-rehearsal:dry-run`, `npm run ops:load:dry-run`, and `npm run security:scan:local` are provider-neutral diagnostics only.
+- `npm run smoke:http:preflight` is an HTTP smoke readiness check only; it lists blockers but is not launch proof.
 - `npm run smoke:backend:http` is the only backend launch-loop proof.
 - `npm run smoke:mvp:http` is the only MVP end-to-end launch-loop proof.
 - `npm run smoke:connectors:fireflies:http` is Fireflies live-provider proof only when real backend infrastructure and Fireflies credentials are configured.
-- HTTP smoke is launch proof only when the report has `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
+- HTTP smoke is launch proof only when preflight has no blockers and the HTTP report has `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, provider gating where applicable, and client leak-denial proof.
 
 ## Product And Feature Docs
 

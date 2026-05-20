@@ -4,10 +4,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildEvidenceOnlyDegradedAnswer } from "../../src/lib/ai-ops/ai-degradation.js";
 import { answerSchema } from "../../src/modules/socrates/schemas.js";
 
-type SmokeMode = "dry-run" | "http" | "mock";
+export type SmokeMode = "dry-run" | "http" | "mock";
 type CliSmokeMode = "http" | "mock";
 type SmokeProofLevel = "diagnostic" | "mock" | "http";
-type SmokeStatus = "not_executed" | "diagnostic" | "mock_passed" | "passed" | "failed" | "degraded";
+export type SmokeStatus = "not_executed" | "diagnostic" | "mock_passed" | "passed" | "failed" | "degraded";
 type PathSegment = string | number;
 
 interface SmokeConfig {
@@ -1522,6 +1522,11 @@ export async function runSmoke(config = buildConfig()): Promise<SmokeReport> {
   return runHttp(config);
 }
 
+export function shouldFailSmokeProcess(mode: SmokeMode, dryRun: boolean, status: SmokeStatus) {
+  if (mode === "http" && !dryRun) return status !== "passed";
+  return status === "failed";
+}
+
 async function main() {
   const config = buildConfig();
   let report: SmokeReport;
@@ -1542,7 +1547,7 @@ async function main() {
     console.log(`Backend launch-loop smoke ${report.status}. Report: ${config.reportMarkdownPath}`);
   }
 
-  if (report.status === "failed" && config.mode === "http" && !config.dryRun) {
+  if (shouldFailSmokeProcess(config.mode, config.dryRun, report.status)) {
     process.exitCode = 1;
   }
 }

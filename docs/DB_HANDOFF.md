@@ -165,7 +165,7 @@ Backup/restore proof can use the provider-native backup tooling, but the DB owne
 Defaults match the seeded local users.
 
 ```powershell
-$env:SMOKE_BASE_URL="http://127.0.0.1:3000"
+$env:SMOKE_BASE_URL="https://staging-api.example.com"
 $env:SMOKE_MANAGER_EMAIL="manager@orchestra.local"
 $env:SMOKE_MANAGER_PASSWORD="Password123!"
 $env:SMOKE_DEV_EMAIL="dev@orchestra.local"
@@ -174,9 +174,11 @@ $env:SMOKE_CLIENT_EMAIL="client@orchestra.local"
 $env:SMOKE_CLIENT_PASSWORD="Password123!"
 $env:SMOKE_EXPECT_WORKER="true"
 $env:SMOKE_EXPECT_AI="true"
+npm run smoke:http:preflight
 npm run smoke:backend:http
+npm run smoke:mvp:http
 ```
 
-If AI provider credentials are not configured, set `SMOKE_EXPECT_AI=false`; the run may be degraded but must not be reported as full launch proof.
+If AI provider credentials are not configured, set `SMOKE_EXPECT_AI=false`; the run may be degraded but must not be reported as full launch proof. If preflight reports missing API, DB, fixture, credential, or localhost blockers, mark the smoke handoff environment-blocked until the owning team fixes them.
 
 HTTP smoke now fails on missing required IDs/statuses, failed document processing, missing Product Brain version increments, malformed Socrates `done` payloads, missing citations/open targets when AI is expected, and any client-safe response containing internal communication/proposal/provider fields.

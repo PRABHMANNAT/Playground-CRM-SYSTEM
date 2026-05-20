@@ -24,6 +24,7 @@
     "smoke:backend:http": "tsx scripts/smoke/backend-launch-loop.ts --mode=http",
     "smoke:backend:mock": "tsx scripts/smoke/backend-launch-loop.ts --mode=mock",
     "smoke:backend:dry-run": "tsx scripts/smoke/backend-launch-loop.ts --dry-run",
+    "smoke:http:preflight": "tsx scripts/smoke/http-smoke-preflight.ts",
     "smoke:mvp:dry-run": "tsx scripts/smoke/mvp-smoke.ts --mode=dry-run",
     "smoke:mvp:mock": "tsx scripts/smoke/mvp-smoke.ts --mode=mock",
     "smoke:mvp:http": "tsx scripts/smoke/mvp-smoke.ts --mode=http",

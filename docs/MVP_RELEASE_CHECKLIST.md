@@ -61,10 +61,12 @@ MVP Socrates eval minimums are required before pilot: 85 total MVP cases across 
 
 ## Required Staging Proof
 
+- `npm run smoke:http:preflight` runs first and reports no blockers for backend or MVP HTTP smoke.
 - `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
 - `npm run smoke:mvp:http` passes against the same deployed stack with MVP flags enabled.
 - Fireflies live HTTP smoke passes only if live Fireflies launch proof is required and credentials are configured.
-- HTTP smoke reports must show `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and non-zero executed HTTP requests.
+- HTTP smoke reports must show `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, required created IDs, Socrates citations/openTargets, provider gating, and client/internal leak checks.
+- If preflight reports blockers, mark the release `environment-blocked`; do not describe dry-run/mock or preflight as launch proof.
 
 ## Handoff References
 
@@ -78,6 +80,7 @@ MVP Socrates eval minimums are required before pilot: 85 total MVP cases across 
 ## Public Launch Blockers
 
 - HTTP backend smoke or MVP smoke has not passed.
+- HTTP smoke preflight is blocked by missing staging env, deployed API, DB, worker, storage, AI, or smoke users.
 - Database migrations cannot apply from zero.
 - `pgvector`, worker, storage, Redis/BullMQ where required, or AI providers are unavailable.
 - `SIGNUP_MODE=open` in production.

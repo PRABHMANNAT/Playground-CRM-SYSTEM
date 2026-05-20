@@ -5,6 +5,7 @@
 ## Commands
 
 ```powershell
+npm run smoke:http:preflight
 npm run smoke:mvp:dry-run
 npm run smoke:mvp:mock
 npm run smoke:mvp:http
@@ -12,7 +13,7 @@ npm run smoke:mvp:http
 
 CI runs only `smoke:mvp:dry-run` and `smoke:mvp:mock`. Do not require `smoke:mvp:http` in CI unless staging API, database, worker, storage, AI, auth, and smoke credentials are available.
 
-Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; use `.env.mvp.example` as the recommended source for staging/deployment configuration and copy it to a private `.env` before filling real infrastructure values.
+Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; run `npm run smoke:http:preflight` first. Use `.env.mvp.example` for the MVP runtime profile and `.env.mvp.staging.example` for staging smoke variables, then copy values into private deployment or shell configuration.
 
 Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the 85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md).
 
@@ -32,6 +33,8 @@ HTTP reports can use `status=passed`, `launchLoopProven=true`, and `canBeUsedFor
 
 ## Report Files
 
+- `artifacts/smoke/http-smoke-preflight-report.json`
+- `artifacts/smoke/http-smoke-preflight-report.md`
 - `artifacts/smoke/mvp-dry-run-report.json`
 - `artifacts/smoke/mvp-dry-run-report.md`
 - `artifacts/smoke/mvp-mock-report.json`
@@ -50,6 +53,8 @@ Generated reports are local artifacts. Do not commit runtime reports unless repo
 - `MVP_MODE=true` and MVP flags match `.env.mvp.example` and `docs/MVP_FEATURE_FLAGS.md`.
 - Optional live Fireflies proof is configured only when `MVP_SMOKE_EXPECT_FIREFLIES_LIVE=true`.
 
+`npm run smoke:http:preflight` is an environment readiness check, not launch proof. It reports `proofLevel=readiness_check`, whether backend and MVP HTTP smoke can run, checked URLs, exact missing env vars, fixture-path blockers, and warnings. It blocks localhost base URLs unless `SMOKE_ALLOW_LOCALHOST_HTTP=true` or `-- --allow-localhost` is used for an explicit local rehearsal.
+
 Useful flags:
 
 - `MVP_SMOKE_EXPECT_AI=true|false`
@@ -61,6 +66,8 @@ Useful flags:
 
 If a flag skips a critical MVP proof, the report must not claim launch proof.
 
+HTTP launch proof requires all of these fields in the final HTTP report: `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, `executedHttpRequests > 0`, required created IDs, Socrates citations/openTargets, provider gating verified, advanced ops gating verified, client/internal leakage blocked, and response secret scan passed.
+
 Auth token responses from `/v1/auth/login` and `/v1/auth/signup` are used only to drive the smoke session and are excluded from the final response-secret scan. All non-auth JSON responses observed by the HTTP smoke remain scanned for credential refs, provider tokens, API keys, authorization headers, and password hashes.
 
 ## Troubleshooting
@@ -69,3 +76,4 @@ Auth token responses from `/v1/auth/login` and `/v1/auth/signup` are used only t
 - Mock failures usually mean the smoke report semantics or mocked lifecycle assertions drifted.
 - HTTP failures are release blockers only after staging infrastructure and credentials are confirmed ready.
 - Dry-run/mock success does not prove a deploy, database, worker, storage, AI provider, or Fireflies live API.
+- If preflight is environment-blocked, DB/backend/frontend owners must provide the missing deployed API URL, migrated Postgres + pgvector, Redis/BullMQ worker, object storage, AI provider credentials, smoke users, and MVP profile flags before HTTP proof can run.

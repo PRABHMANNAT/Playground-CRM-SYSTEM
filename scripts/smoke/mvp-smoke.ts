@@ -1306,6 +1306,11 @@ export async function runMvpSmoke(config = buildMvpSmokeConfig()): Promise<MvpSm
   return runHttp(config);
 }
 
+export function shouldFailMvpSmokeProcess(mode: MvpSmokeMode, status: MvpSmokeStatus) {
+  if (mode === "http") return status !== "passed";
+  return status === "failed";
+}
+
 async function main() {
   const config = buildMvpSmokeConfig();
   const report = await runMvpSmoke(config);
@@ -1314,7 +1319,7 @@ async function main() {
   } else if (config.mode !== "dry-run") {
     console.log(`MVP smoke ${report.status}. Report: ${config.reportMarkdownPath}`);
   }
-  if (report.status === "failed") process.exitCode = 1;
+  if (shouldFailMvpSmokeProcess(config.mode, report.status)) process.exitCode = 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

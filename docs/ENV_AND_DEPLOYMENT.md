@@ -779,11 +779,11 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 ## MVP Runtime Environment
 
-The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP staging/deployment, copy `.env.mvp.example` to `.env`, then fill real `DATABASE_URL`, Redis, storage, AI, and provider secrets privately. Do not commit `.env`.
+The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP staging/deployment, copy `.env.mvp.example` to `.env`, then fill real `DATABASE_URL`, Redis, storage, AI, and provider secrets privately. Use `.env.mvp.staging.example` as the placeholder-only staging HTTP smoke template. Do not commit `.env`.
 
 `.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling only `manual_import,fireflies_ai`.
 
-Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock smoke does not require these values and remains diagnostic only.
+Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. Run `npm run smoke:http:preflight` before HTTP smoke. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock/preflight smoke does not prove launch readiness.
 
 Part 5 image/screenshot context flags:
 
@@ -797,4 +797,4 @@ Part 5 image/screenshot context flags:
 
 Audio files remain rejected in MVP mode even if a transcription provider is configured elsewhere. Direct WhatsApp provider integration remains gated by communication-provider flags/readiness; WhatsApp screenshots are manual image context.
 
-MVP mode is allowed in production, but it is a product profile, not launch proof. Live readiness still requires migrated Postgres, worker, storage, AI provider, HTTP smoke, and provider credentials where applicable.
+MVP mode is allowed in production, but it is a product profile, not launch proof. Live readiness still requires migrated Postgres, worker, storage, AI provider, provider credentials where applicable, and passing `smoke:http:preflight`, `smoke:backend:http`, and `smoke:mvp:http`.
