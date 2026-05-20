@@ -482,6 +482,8 @@ When backend behavior changes:
 
 For MVP launch on `mvp-v0`, the frontend should treat `MVP_MODE=true` as a runtime profile on this same backend, not a separate API. The MVP contract is documented in [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), and [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md).
 
+For MVP staging, DB and frontend handoff should use `.env.mvp.example` as the deployment profile source. `.env.example` is the default local/full-backend example and is not the authority for simplified MVP behavior.
+
 MVP mode hides roles in the UI while the backend keeps role fields for compatibility. Active internal `manager` and `dev` project members share selected MVP-safe actions when `MVP_EQUAL_PROJECT_ACCESS=true`; client-token routes remain separate and client-safe projections remain filtered. Manual transcript import and Fireflies.ai are the MVP communication providers. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp providers are disabled by default in MVP mode.
 
 Part 1 does not add PRD/SRS generation, structured context entries, diagram persistence, coding requirements extraction, Socrates actions, or MVP smoke. Those are later MVP parts.

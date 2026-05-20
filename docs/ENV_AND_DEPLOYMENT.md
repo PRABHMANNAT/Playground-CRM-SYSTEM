@@ -22,7 +22,7 @@ Day 6 smoke variables:
 - `SMOKE_EXPECT_WORKER`
 - `SMOKE_CLIENT_PORTAL`
 
-Defaults are documented in `.env.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
+Default local/full-backend values are documented in `.env.example`. MVP staging/deployment values are documented in `.env.mvp.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`.
 
@@ -779,7 +779,9 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 ## MVP Runtime Environment
 
-The MVP profile is controlled by `MVP_*` variables in `.env.example`. Part 9 defaults disable advanced connectors, finance, subscriptions, external calendar sync, and Calendly while keeping `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai`. Recommended MVP deployments set `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`; normal/full-product deployments keep `MVP_MODE=false` and can explicitly enable advanced provider/finance/calendar flags as needed.
+The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP staging/deployment, copy `.env.mvp.example` to `.env`, then fill real `DATABASE_URL`, Redis, storage, AI, and provider secrets privately. Do not commit `.env`.
+
+`.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling only `manual_import,fireflies_ai`.
 
 Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock smoke does not require these values and remains diagnostic only.
 

@@ -12,6 +12,8 @@ npm run smoke:mvp:http
 
 CI runs only `smoke:mvp:dry-run` and `smoke:mvp:mock`. Do not require `smoke:mvp:http` in CI unless staging API, database, worker, storage, AI, auth, and smoke credentials are available.
 
+Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; use `.env.mvp.example` as the recommended source for staging/deployment configuration and copy it to a private `.env` before filling real infrastructure values.
+
 ## Modes
 
 | Mode | Proof level | Real HTTP | Real DB/AI | Launch proof |
@@ -43,7 +45,7 @@ Generated reports are local artifacts. Do not commit runtime reports unless repo
 - Smoke auth credentials exist, are scoped to test data, and the manager/dev/client users can participate in the same smoke org/project profile. The HTTP harness can create missing users, but pre-seeding the smoke users in one org is the preferred staging setup.
 - PostgreSQL migrations are deployed and `pgvector` is enabled.
 - Worker, Redis/BullMQ if used, storage, and AI provider configuration are available.
-- `MVP_MODE=true` and MVP flags match `docs/MVP_FEATURE_FLAGS.md`.
+- `MVP_MODE=true` and MVP flags match `.env.mvp.example` and `docs/MVP_FEATURE_FLAGS.md`.
 - Optional live Fireflies proof is configured only when `MVP_SMOKE_EXPECT_FIREFLIES_LIVE=true`.
 
 Useful flags:

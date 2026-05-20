@@ -1,6 +1,12 @@
 # MVP Feature Flags
 
-These flags are runtime profile controls for `mvp-v0`. Part 9 defaults match the MVP communication/calendar profile while normal/full-product behavior is preserved when `MVP_MODE=false`.
+These flags are runtime profile controls for `mvp-v0`. Normal/full-product behavior is preserved when `MVP_MODE=false`.
+
+Environment templates:
+
+- `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
+- `.env.mvp.example` is the recommended MVP deployment/staging profile.
+- `main` and `mvp-v0` can remain separate branches; advanced backend code stays in the repo and is hidden or disabled by MVP flags.
 
 ## Backend Defaults
 
@@ -26,7 +32,7 @@ MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES=image/png,image/jpeg,image/webp
 MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown
 ```
 
-## Recommended MVP Overrides
+## Recommended MVP Deployment Profile
 
 ```env
 MVP_MODE=true
@@ -39,14 +45,14 @@ MVP_ENABLE_PROJECT_FINANCE=false
 MVP_ENABLE_PROJECT_SUBSCRIPTIONS=false
 MVP_ENABLE_CALENDAR_SYNC=false
 MVP_ENABLE_CALENDLY=false
-MVP_SIMPLE_CHANGE_APPLY=false
-MVP_REQUIRE_MANAGER_APPROVAL=true
+MVP_SIMPLE_CHANGE_APPLY=true
+MVP_REQUIRE_MANAGER_APPROVAL=false
 MVP_SHOW_VERSION_HISTORY=false
 MVP_ENABLE_IMAGE_CONTEXT=true
 MVP_ENABLE_IMAGE_VISION_SUMMARY=false
 ```
 
-`MVP_SIMPLE_CHANGE_APPLY` and `MVP_REQUIRE_MANAGER_APPROVAL` are parsed and exposed by policy in Part 1, but Part 1 does not add a new simple-apply route.
+Use `.env.mvp.example` for this profile. It also keeps `FIREFLIES_READINESS_MODE=manual_only`, `SIGNUP_MODE=invite_only`, `SECURITY_HEADERS_ENABLED=true`, and `RATE_LIMIT_ENABLED=true`.
 
 ## Provider Rules
 

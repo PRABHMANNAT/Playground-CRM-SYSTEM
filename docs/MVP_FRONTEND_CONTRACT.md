@@ -14,6 +14,8 @@ The backend now exposes diagnostic MVP smoke commands:
 
 Dry-run and mock reports are diagnostics only. The frontend should treat only an HTTP MVP smoke report with `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and non-zero HTTP requests as staging proof that the deployed backend loop is ready.
 
+Frontend MVP behavior should assume the flag profile in `.env.mvp.example`: client portal, visible version-history UX, advanced providers, finance, subscriptions, costs, external calendar sync, raw audio transcription, and complex approval workflow UI are hidden unless a deployment explicitly enables those flags.
+
 MVP frontend product surfaces are auth, project list/detail, team/responsibilities, documents, generated PRD/SRS, manual/image context, Fireflies/manual transcript import, Socrates, Socrates actions, diagrams, Live Doc, coding requirements, simple calendar, and dashboard. Hidden or disabled MVP surfaces are advanced direct providers, finance, subscriptions, costs, direct WhatsApp provider access, raw audio transcription, complex roles, and approval workflow UI beyond backend truth-gating.
 
 ## Part 9 Communication And Calendar Profile

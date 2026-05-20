@@ -50,6 +50,13 @@ npm run smoke:mvp:mock
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
 
+## Required MVP Environment Profile
+
+- Create the deployed MVP `.env` from `.env.mvp.example`, not from the default local/full-backend `.env.example`.
+- Verify `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, and `MVP_SHOW_VERSION_HISTORY=false`.
+- Verify advanced direct providers, finance, subscriptions, external calendar sync, and Calendly remain disabled unless deliberately re-enabled for a scoped staging test.
+- Fill real database, Redis, storage, AI, and provider secrets only in private deployment configuration. Do not commit `.env`.
+
 ## Required Staging Proof
 
 - `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
