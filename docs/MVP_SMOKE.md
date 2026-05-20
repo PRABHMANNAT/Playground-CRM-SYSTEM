@@ -19,7 +19,7 @@ For the full MVP frontend handoff, see [MVP_frontend.md](MVP_frontend.md).
 
 For the full DB owner handoff needed to make HTTP smoke runnable, see [MVP_DAtabase.md](MVP_DAtabase.md).
 
-Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the 85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md).
+Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the at-least-85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md), with `tests/mvp-eval-coverage.test.ts` enforcing the category minimums and total floor.
 
 ## Modes
 

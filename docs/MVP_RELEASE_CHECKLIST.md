@@ -50,7 +50,7 @@ npm run smoke:mvp:mock
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
 
-MVP Socrates eval minimums are required before pilot: 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals or category counts below minimum block the backend release.
+MVP Socrates eval minimums are required before pilot: at least 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). Current materialized MVP Socrates cases: 85. Release floor: 85. `tests/mvp-eval-coverage.test.ts` enforces both the per-category minimums and the total 85-case floor. `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals, total case counts below 85, or category counts below minimum block the backend release.
 
 ## Required MVP Environment Profile
 

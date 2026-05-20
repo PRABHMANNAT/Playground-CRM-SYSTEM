@@ -44,7 +44,7 @@ Fireflies.ai coverage is part of the communication and Socrates eval surface. Me
 
 Part 10 adds MVP Socrates eval categories for generated PRD/SRS quality, manual context retrieval, image-caption retrieval, coding requirements extraction, Mermaid diagram safety, responsibility/task Q&A, Socrates action suggestion behavior, Fireflies transcript retrieval, MVP provider gating, and low-evidence honesty. These cases run in `npm run eval:socrates` and `npm run eval:all`; dry-run/mock smoke never replaces eval gates and cannot claim live AI launch proof.
 
-The MVP Socrates eval floor is 85 synthetic cases, enforced by `SOCRATES_TARGETS` and `tests/mvp-eval-coverage.test.ts`:
+The MVP Socrates eval release floor is at least 85 synthetic cases, enforced by `SOCRATES_TARGETS` and `tests/mvp-eval-coverage.test.ts`. Current materialized MVP Socrates cases: 85. Release floor: 85.
 
 | Category | Minimum | What it protects |
 | --- | ---: | --- |
@@ -65,7 +65,7 @@ Run one MVP category with:
 npm run eval:socrates -- --category=mvp_low_evidence_honesty
 ```
 
-MVP eval cases are deterministic synthetic data, not customer data. A failing MVP eval, duplicate case id, missing runner wiring, or category below its minimum blocks MVP backend release.
+MVP eval cases are deterministic synthetic data, not customer data. A failing MVP eval, duplicate case id, missing runner wiring, total MVP case count below 85, or category below its minimum blocks MVP backend release.
 
 MVP Part 3 generated PRD/SRS coverage is tested in backend unit/route suites and the MVP eval category `mvp_generated_prd_srs_quality`. Generated markdown is persisted as a normal document version, then becomes Socrates/Product Brain evidence through the existing parse/chunk/embed and rebuild paths.
 
