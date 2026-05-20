@@ -781,6 +781,8 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 The MVP profile is controlled by `MVP_*` variables in `.env.example`. Part 9 defaults disable advanced connectors, finance, subscriptions, external calendar sync, and Calendly while keeping `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai`. Recommended MVP deployments set `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`; normal/full-product deployments keep `MVP_MODE=false` and can explicitly enable advanced provider/finance/calendar flags as needed.
 
+Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock smoke does not require these values and remains diagnostic only.
+
 Part 5 image/screenshot context flags:
 
 - `MVP_ENABLE_IMAGE_CONTEXT=true` enables stored captioned image/chart/screenshot context in MVP mode.

@@ -40,7 +40,7 @@ Generated reports are local artifacts. Do not commit runtime reports unless repo
 ## HTTP Prerequisites
 
 - `MVP_SMOKE_BASE_URL` or `SMOKE_BASE_URL` points to the deployed API.
-- Smoke auth credentials exist and are scoped to test data.
+- Smoke auth credentials exist, are scoped to test data, and the manager/dev/client users can participate in the same smoke org/project profile. The HTTP harness can create missing users, but pre-seeding the smoke users in one org is the preferred staging setup.
 - PostgreSQL migrations are deployed and `pgvector` is enabled.
 - Worker, Redis/BullMQ if used, storage, and AI provider configuration are available.
 - `MVP_MODE=true` and MVP flags match `docs/MVP_FEATURE_FLAGS.md`.
@@ -56,6 +56,8 @@ Useful flags:
 - `MVP_SMOKE_POLL_INTERVAL_MS`
 
 If a flag skips a critical MVP proof, the report must not claim launch proof.
+
+Auth token responses from `/v1/auth/login` and `/v1/auth/signup` are used only to drive the smoke session and are excluded from the final response-secret scan. All non-auth JSON responses observed by the HTTP smoke remain scanned for credential refs, provider tokens, API keys, authorization headers, and password hashes.
 
 ## Troubleshooting
 

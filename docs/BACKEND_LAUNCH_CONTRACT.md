@@ -2,7 +2,7 @@
 
 ## First Five Steps Production Audit Update — 2026-05-14
 
-The current release-candidate audit target is the current `main` branch after the Fireflies launch-readiness review-remediation series. Historical commit references below are retained only for Day 1 provenance; the active release gate is the latest `main` head plus CI after push. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
+The current release-candidate audit target is `mvp-v0` after the MVP release-gate work. Historical commit references below are retained only for Day 1 provenance; the active MVP release gate is the latest `mvp-v0` head plus CI after push. Real HTTP launch proof is still environment-blocked until API, migrated Postgres/pgvector, Redis/BullMQ worker, object storage, AI provider, auth, and smoke credentials are configured.
 
 Dry-run and mock smoke reports are not launch proof. The only acceptable backend launch-loop artifact is `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, real created IDs, Product Brain version increment, Socrates citations/open targets, dashboard freshness/pressure proof, and client leak-denial proof.
 
@@ -20,7 +20,7 @@ Launch readiness now includes the deterministic eval gate in addition to tests a
 
 Five golden synthetic customer-project fixtures back the release gate: `marketplace_mvp`, `saas_admin_dashboard`, `logistics_dispatch_app`, `ai_chatbot_product`, and `fintech_onboarding_app`. Target-count cases are materialized under those fixture directories and must carry unique `materialityKey` values. Reports are emitted to `evals/outputs/` as JSON and Markdown for CI and local debugging, but generated report files are not committed.
 
-The Day 1 baseline rows below are historical. Current Part 4 gates run 274 Socrates cases and 262 message-intelligence cases.
+The Day 1 baseline rows below are historical. Current gates run the full Socrates and message-intelligence suites, including the MVP Part 10 cases listed in [EVALS.md](EVALS.md). Check the latest `evals/outputs/*` report for exact case counts.
 
 ## Part 3 Socrates Structured Evidence Gate
 

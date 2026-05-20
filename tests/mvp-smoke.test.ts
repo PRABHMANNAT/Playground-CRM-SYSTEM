@@ -7,9 +7,11 @@ import {
   buildMarkdownReport,
   buildMvpSmokeConfig,
   finalizeMvpSmokeReport,
+  MvpHttpRunner,
   parseArgs,
   reportPathsForMode,
-  runMvpSmoke
+  runMvpSmoke,
+  type StepResult
 } from "../scripts/smoke/mvp-smoke.js";
 
 describe("MVP smoke harness", () => {
@@ -148,6 +150,34 @@ describe("MVP smoke harness", () => {
     expect(report.status).toBe("passed");
     expect(report.launchLoopProven).toBe(true);
     expect(report.canBeUsedForLaunchProof).toBe(true);
+  });
+
+  it("HTTP response secret scan ignores expected auth token responses but still catches application leaks", async () => {
+    const originalFetch = globalThis.fetch;
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "mvp-smoke-secret-scan-"));
+    try {
+      const step: StepResult = { id: "secret_scan", title: "secret scan", status: "passed", assertions: [], failures: [], routes: [] };
+      const runner = new MvpHttpRunner({
+        ...buildMvpSmokeConfig({}, { mode: "http", dryRun: false, json: false, verbose: false }),
+        reportJsonPath: path.join(tempDir, "http.json"),
+        reportMarkdownPath: path.join(tempDir, "http.md")
+      });
+
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ data: { accessToken: "access-token-value", refreshToken: "refresh-token-value" }, error: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        })) as typeof fetch;
+
+      await runner.request(step, "POST", "/v1/auth/login", { email: "manager@orchestra.local", password: "Password123!" }, { scanResponse: false });
+      runner.assertNoSecrets(step);
+
+      await runner.request(step, "GET", "/v1/projects/project-1/dashboard");
+      expect(() => runner.assertNoSecrets(step)).toThrow(/sensitive-looking response data/);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 
   it("markdown warns dry-run and mock are not launch proof", () => {

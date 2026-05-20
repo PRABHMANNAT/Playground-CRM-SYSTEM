@@ -54,7 +54,7 @@ interface RouteCall {
   ok?: boolean;
 }
 
-interface StepResult {
+export interface StepResult {
   id: string;
   title: string;
   status: MvpSmokeStatus;
@@ -104,7 +104,7 @@ class MvpSmokeFailure extends Error {
   }
 }
 
-class MvpHttpRunner {
+export class MvpHttpRunner {
   private readonly steps: StepResult[] = [];
   private readonly created: Record<string, string> = {};
   private readonly routeCoverage: RouteCall[] = [];
@@ -157,7 +157,7 @@ class MvpHttpRunner {
     method: string,
     routePath: string,
     body?: unknown,
-    options: { token?: string; expectStatuses?: number[]; sse?: boolean } = {}
+    options: { token?: string; expectStatuses?: number[]; sse?: boolean; scanResponse?: boolean } = {}
   ): Promise<HttpResponse> {
     const url = `${this.config.baseUrl}${routePath}`;
     const headers: Record<string, string> = { Accept: options.sse ? "text/event-stream" : "application/json" };
@@ -179,7 +179,7 @@ class MvpHttpRunner {
       } catch {
         parsed = text;
       }
-      this.observedResponses.push(parsed);
+      if (options.scanResponse !== false) this.observedResponses.push(parsed);
     }
     const call = { method, path: routePath, statusCode: response.status, ok: response.ok };
     step.routes.push(call);
@@ -254,7 +254,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "brain", title: "Product Brain path", method: "POST", path: "/v1/projects/:projectId/brain/rebuild", assertion: "current brain or rebuild status exists", critical: true },
   { id: "socrates_session", title: "Create Socrates session", method: "POST", path: "/v1/projects/:projectId/socrates/sessions", assertion: "socratesSessionId exists", critical: true },
   { id: "socrates_answer", title: "Ask Socrates project question", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "done payload has citations and openTargets", critical: true },
-  { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid and diagramId exists", critical: true },
+  { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
   { id: "diagram_save", title: "Save diagram", method: "POST", path: "/v1/projects/:projectId/diagrams", assertion: "saved diagram remains active and project-scoped", critical: true },
   { id: "live_doc_embed", title: "Embed diagram into Live Doc", method: "POST", path: "/v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed", assertion: "Live Doc section references diagram", critical: true },
   { id: "live_doc_fetch", title: "Fetch Live Doc", method: "GET", path: "/v1/projects/:projectId/live-doc/current", assertion: "embedded diagram appears", critical: true },
@@ -731,7 +731,7 @@ async function loginOrSignup(
     "POST",
     "/v1/auth/login",
     { email: input.email, password: input.password },
-    { expectStatuses: [200, 401] }
+    { expectStatuses: [200, 401], scanResponse: false }
   );
   if (login.statusCode === 200) {
     const loginData = dataOf(login);
@@ -742,12 +742,18 @@ async function loginOrSignup(
     };
   }
 
-  const signup = await runner.request(step, "POST", "/v1/auth/signup", {
-    orgName: input.orgName ?? `MVP Smoke ${Date.now()}`,
-    email: input.email,
-    password: input.password,
-    displayName: input.displayName
-  });
+  const signup = await runner.request(
+    step,
+    "POST",
+    "/v1/auth/signup",
+    {
+      orgName: input.orgName ?? `MVP Smoke ${Date.now()}`,
+      email: input.email,
+      password: input.password,
+      displayName: input.displayName
+    },
+    { scanResponse: false }
+  );
   const signupData = dataOf(signup);
   return {
     accessToken: requireStringPath(signupData, ["accessToken"], `${input.displayName} signup token`),
