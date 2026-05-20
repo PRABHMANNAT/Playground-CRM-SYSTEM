@@ -1,0 +1,76 @@
+# MVP Release Checklist
+
+This checklist defines the backend MVP release contract for `mvp-v0`. The branch is the same backend with an opt-in runtime profile, not a separate backend repository.
+
+## Supported In MVP
+
+- Auth, signup/login/refresh/logout/me, and internal JWT routes.
+- Project creation, project access, and MVP equal access for active internal project members where policy allows.
+- Team members and lightweight responsibilities/task context.
+- Uploaded PRD/documents and generated PRD/SRS documents.
+- Manual context notes, decisions, meeting notes, chat exports, manual transcripts, and image/chart/screenshot context with captions.
+- Fireflies.ai and manual transcript evidence; live Fireflies API remains readiness-gated.
+- Product Brain generation and Socrates Q&A over RAG evidence.
+- Mermaid diagrams, saved project diagrams, and Live Doc diagram embedding.
+- Coding requirements generation/current/history/flowchart.
+- Persisted Socrates action suggestions with explicit Apply/Reject.
+- Simple manual calendar/events display.
+- MVP dashboard summary with bounded communication/calendar/team/document/brain/context fields.
+- MVP provider gating: `manual_import` and `fireflies_ai` enabled; Slack, Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled.
+
+## Deferred Or Out Of MVP
+
+- Complex role hierarchy in MVP UI behavior.
+- Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations in MVP mode.
+- Direct WhatsApp provider integration; screenshots/text exports are manual context/import only.
+- Raw audio transcription.
+- Advanced finance, costs, subscriptions, renewals, Calendly, and external calendar sync unless explicitly flag-enabled.
+- Complex project management, task boards, BI dashboards, and control towers.
+- Visible version rollback and complex approval workflows.
+- Frontend source and DB provisioning.
+
+## Required Local And CI Gates
+
+```powershell
+npm run prisma:generate
+npx prisma validate
+npm run typecheck
+npm run build
+npm test
+npm run eval:socrates
+npm run eval:messages
+npm run eval:all
+npm run smoke:backend:dry-run
+npm run smoke:backend:mock
+npm run smoke:mvp:dry-run
+npm run smoke:mvp:mock
+```
+
+CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
+
+## Required Staging Proof
+
+- `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
+- `npm run smoke:mvp:http` passes against the same deployed stack with MVP flags enabled.
+- Fireflies live HTTP smoke passes only if live Fireflies launch proof is required and credentials are configured.
+- HTTP smoke reports must show `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and non-zero executed HTTP requests.
+
+## Handoff References
+
+- Frontend contract: [MVP_FRONTEND_CONTRACT.md](MVP_FRONTEND_CONTRACT.md).
+- API contract: [API_SPEC.md](API_SPEC.md) and [api_point.md](api_point.md).
+- DB handoff: [DB_HANDOFF.md](DB_HANDOFF.md).
+- Runtime/deploy: [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
+- MVP smoke: [MVP_SMOKE.md](MVP_SMOKE.md).
+- Backend launch: [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md).
+
+## Public Launch Blockers
+
+- HTTP backend smoke or MVP smoke has not passed.
+- Database migrations cannot apply from zero.
+- `pgvector`, worker, storage, Redis/BullMQ where required, or AI providers are unavailable.
+- `SIGNUP_MODE=open` in production.
+- Security headers or rate limiting disabled in production.
+- Connector credentials are stored as raw secrets instead of managed references.
+- Dry-run/mock smoke is presented as launch proof.
+

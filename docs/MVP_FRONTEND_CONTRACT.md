@@ -2,6 +2,20 @@
 
 This contract describes the `mvp-v0` runtime profile on the same Orchestra backend. It is not a separate backend repo, stripped schema, or forked migration set.
 
+Frontend teams should use this with [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), [MVP_SMOKE.md](MVP_SMOKE.md), and [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md). The frontend must use backend state, backend citations/open targets, and backend Socrates action IDs; it must not synthesize Product Brain truth, fabricate open targets, or apply Socrates actions without the explicit Apply endpoint.
+
+## Part 10 MVP Proof Contract
+
+The backend now exposes diagnostic MVP smoke commands:
+
+- `npm run smoke:mvp:dry-run`
+- `npm run smoke:mvp:mock`
+- `npm run smoke:mvp:http`
+
+Dry-run and mock reports are diagnostics only. The frontend should treat only an HTTP MVP smoke report with `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and non-zero HTTP requests as staging proof that the deployed backend loop is ready.
+
+MVP frontend product surfaces are auth, project list/detail, team/responsibilities, documents, generated PRD/SRS, manual/image context, Fireflies/manual transcript import, Socrates, Socrates actions, diagrams, Live Doc, coding requirements, simple calendar, and dashboard. Hidden or disabled MVP surfaces are advanced direct providers, finance, subscriptions, costs, direct WhatsApp provider access, raw audio transcription, complex roles, and approval workflow UI beyond backend truth-gating.
+
 ## Part 9 Communication And Calendar Profile
 
 In MVP mode the frontend should treat `manual_import` and `fireflies_ai` as the only direct communication providers. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business readiness/connect/sync/webhook actions are disabled unless backend flags explicitly enable them; disabled routes return `communication_provider_disabled_in_mvp`.

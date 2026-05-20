@@ -13,7 +13,19 @@ const CATEGORY_FILES: Partial<Record<SocratesEvalCase["category"], string>> = {
   provenance: path.resolve("evals", "socrates", "provenance.jsonl"),
   communication_origin: path.resolve("evals", "socrates", "communication_origin.jsonl"),
   citation_correctness: path.resolve("evals", "socrates", "citation_correctness.jsonl"),
-  role_safety: path.resolve("evals", "socrates", "role_safety.jsonl")
+  role_safety: path.resolve("evals", "socrates", "role_safety.jsonl"),
+  coding_requirements: path.resolve("evals", "socrates", "coding_requirements.jsonl"),
+  socrates_actions: path.resolve("evals", "socrates", "socrates_actions.jsonl"),
+  mvp_generated_prd_srs_quality: path.resolve("evals", "socrates", "mvp_generated_prd_srs_quality.jsonl"),
+  mvp_manual_context_retrieval: path.resolve("evals", "socrates", "mvp_manual_context_retrieval.jsonl"),
+  mvp_image_caption_retrieval: path.resolve("evals", "socrates", "mvp_image_caption_retrieval.jsonl"),
+  mvp_coding_requirements_extraction: path.resolve("evals", "socrates", "mvp_coding_requirements_extraction.jsonl"),
+  mvp_mermaid_diagram_safety: path.resolve("evals", "socrates", "mvp_mermaid_diagram_safety.jsonl"),
+  mvp_responsibility_task_qa: path.resolve("evals", "socrates", "mvp_responsibility_task_qa.jsonl"),
+  mvp_socrates_action_suggestions: path.resolve("evals", "socrates", "mvp_socrates_action_suggestions.jsonl"),
+  mvp_fireflies_transcript_retrieval: path.resolve("evals", "socrates", "mvp_fireflies_transcript_retrieval.jsonl"),
+  mvp_provider_gating: path.resolve("evals", "socrates", "mvp_provider_gating.jsonl"),
+  mvp_low_evidence_honesty: path.resolve("evals", "socrates", "mvp_low_evidence_honesty.jsonl")
 };
 
 function parseArgs() {

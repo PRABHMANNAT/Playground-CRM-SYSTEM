@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-19
+Generated: 2026-05-20
 
-Git commit: a5842be
+Git commit: 0f52859
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -112,6 +112,7 @@ Source files used:
 - `prisma/migrations/0020_mvp_project_diagrams/migration.sql`
 - `prisma/migrations/0021_mvp_coding_requirements/migration.sql`
 - `prisma/migrations/0022_mvp_socrates_actions/migration.sql`
+- `prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -228,7 +229,7 @@ Prisma model count: 55
 
 Prisma enum count: 66
 
-Migration count: 22
+Migration count: 23
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -4449,7 +4450,7 @@ enum SocratesCitationType {
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `project_event`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -4465,6 +4466,7 @@ enum SocratesOpenTargetType {
   project_context
   project_diagram
   coding_requirements
+  project_event
 }
 ```
 
@@ -4993,6 +4995,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0020_mvp_project_diagrams | prisma/migrations/0020_mvp_project_diagrams/migration.sql | 4462 |
 | 0021_mvp_coding_requirements | prisma/migrations/0021_mvp_coding_requirements/migration.sql | 2266 |
 | 0022_mvp_socrates_actions | prisma/migrations/0022_mvp_socrates_actions/migration.sql | 2790 |
+| 0023_mvp_socrates_project_event_open_targets | prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql | 77 |
 
 
 ## 7. API Request/Response Schemas

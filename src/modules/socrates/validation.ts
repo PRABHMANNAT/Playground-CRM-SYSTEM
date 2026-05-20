@@ -69,6 +69,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "project_context",
   "project_diagram",
   "coding_requirements",
+  "project_event",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -545,6 +546,17 @@ export class OpenTargetValidationService {
           }
         });
         return requirements ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "project_event": {
+        const event = await this.prisma.projectEvent.findFirst({
+          where: {
+            id: target.targetRef.eventId,
+            projectId: input.projectId
+          }
+        });
+        return event && this.hasCitation(input, "dashboard_snapshot")
+          ? { valid: true }
+          : { valid: false, reason: event ? "not_backed_by_citation" : "missing_or_deleted" };
       }
     }
   }

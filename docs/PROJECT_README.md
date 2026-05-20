@@ -21,7 +21,7 @@ Read these files in order when onboarding a frontend, database, QA, or deploymen
 4. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route contracts and examples.
 5. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, PostgreSQL, pgvector, migrations, and DB proof.
 6. [Environment and Deployment](ENV_AND_DEPLOYMENT.md) - runtime topology and environment variables.
-7. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md) and [Smoke Harness README](smoke/README.md) - launch proof rules.
+7. [Backend Launch Contract](BACKEND_LAUNCH_CONTRACT.md), [Smoke Harness README](smoke/README.md), [MVP Smoke](MVP_SMOKE.md), and [MVP Release Checklist](MVP_RELEASE_CHECKLIST.md) - launch proof rules.
 8. [Production Readiness](PRODUCTION_READINESS.md), [Operations Runbook](OPERATIONS_RUNBOOK.md), [Observability](OBSERVABILITY.md), [Data Governance](DATA_GOVERNANCE.md), [API Compatibility](API_COMPATIBILITY.md), [Worker Reliability](WORKER_RELIABILITY.md), [SLOs](SLOS.md), [Load Testing](LOAD_TESTING.md), and [Staging Release Rehearsal](STAGING_RELEASE_REHEARSAL.md) - provider-neutral operations handoff.
 9. [Architecture Decision Records](adr/) and [Surface Threat Models](threat-models/) - P2 quality bar decisions and security model.
 
@@ -105,6 +105,8 @@ npm run eval:messages
 npm run eval:all
 npm run smoke:backend:dry-run
 npm run smoke:backend:mock
+npm run smoke:mvp:dry-run
+npm run smoke:mvp:mock
 npm run smoke:connectors:fireflies:dry-run
 npm run smoke:connectors:fireflies:mock
 npm run ops:readiness:dry-run
@@ -121,6 +123,8 @@ npx prisma validate
 ```
 
 `npm run smoke:backend:dry-run` and `npm run smoke:backend:mock` are diagnostics only. Real backend launch proof requires `npm run smoke:backend:http` against a ready API, migrated DB, worker, storage, Redis, and AI provider setup. A valid HTTP smoke report must say `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, and `canBeUsedForLaunchProof=true`.
+
+`npm run smoke:mvp:dry-run` and `npm run smoke:mvp:mock` are MVP diagnostics only. Real MVP proof requires `npm run smoke:mvp:http` against the deployed MVP profile with real API, DB, worker, storage, AI, auth, and smoke credentials.
 
 `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are also diagnostics only. Real Fireflies live-provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies API credentials and provider-ready backend infrastructure.
 

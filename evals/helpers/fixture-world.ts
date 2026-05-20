@@ -22,6 +22,10 @@ type Store = {
   brainSectionLinks: Map<string, any>;
   projectDiagrams: Map<string, any>;
   projectCodingRequirements: Map<string, any>;
+  projectContextEntries: Map<string, any>;
+  projectContextChunks: Map<string, any>;
+  projectContextAttachments: Map<string, any>;
+  projectResponsibilities: Map<string, any>;
   communicationConnectors: Map<string, any>;
   communicationThreads: Map<string, any>;
   communicationMessages: Map<string, any>;
@@ -67,6 +71,10 @@ function makeStore(): Store {
     brainSectionLinks: new Map(),
     projectDiagrams: new Map(),
     projectCodingRequirements: new Map(),
+    projectContextEntries: new Map(),
+    projectContextChunks: new Map(),
+    projectContextAttachments: new Map(),
+    projectResponsibilities: new Map(),
     communicationConnectors: new Map(),
     communicationThreads: new Map(),
     communicationMessages: new Map(),
@@ -370,6 +378,9 @@ function makeEnv() {
     SOCRATES_MAX_HISTORY_TURNS: 8,
     SOCRATES_RETRIEVAL_TOP_K: 32,
     SOCRATES_RERANK_TOP_K: 8,
+    SOCRATES_RETRIEVAL_TIMEOUT_MS: 1000,
+    SOCRATES_GENERATION_TIMEOUT_MS: 1000,
+    SOCRATES_MAX_RETRIEVAL_CANDIDATES: 64,
     SOCRATES_MAX_EVIDENCE_ITEMS: 10,
     SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS: 900,
     SOCRATES_MAX_SAME_SOURCE_ITEMS: 2,
@@ -379,7 +390,17 @@ function makeEnv() {
     SOCRATES_HISTORY_EVIDENCE_LIMIT: 12,
     SOCRATES_DIFF_EVIDENCE_LIMIT: 12,
     SOCRATES_MAX_CITATIONS: 6,
+    SOCRATES_MAX_OPEN_TARGETS: 6,
+    SOCRATES_MAX_ANSWER_CHARS: 4000,
     SOCRATES_MAX_OUTPUT_TOKENS: 1800,
+    MVP_MODE: true,
+    MVP_EQUAL_PROJECT_ACCESS: true,
+    MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+    MVP_ENABLE_ADVANCED_CONNECTORS: false,
+    MVP_ENABLE_PROJECT_FINANCE: false,
+    MVP_ENABLE_PROJECT_SUBSCRIPTIONS: false,
+    MVP_ENABLE_CALENDAR_SYNC: false,
+    MVP_ENABLE_CALENDLY: false,
     METRICS_TOKEN: undefined
   } as const;
 }
@@ -436,7 +457,12 @@ function seedProject(store: Store, projectFixture: ProjectFixtureKey) {
     computedAt: new Date("2026-04-20T12:10:00.000Z"),
     payloadJson: {
       summary: `${FIXTURE_PROJECTS[projectFixture].name} snapshot`,
-      attention: projectFixture === "project_gamma" ? "attention" : "healthy"
+      attention: projectFixture === "project_gamma" ? "attention" : "healthy",
+      mvpCommunication: {
+        enabledProviders: ["manual_import", "fireflies_ai"],
+        disabledDirectProviders: ["slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"],
+        note: "MVP communication uses manual import and Fireflies only; WhatsApp text exports are manual context."
+      }
     }
   });
 
@@ -719,6 +745,99 @@ function createCodingRequirementsArtifact(store: Store, projectId: string, key: 
     generatedByUserId: fixtureUuid("user", "manager"),
     createdAt: now,
     updatedAt: now
+  });
+}
+
+function createContextEntry(
+  store: Store,
+  projectId: string,
+  key: string,
+  input: {
+    type: string;
+    title: string;
+    rawText: string;
+    contextualText?: string;
+    importance?: "normal" | "high";
+    attachment?: {
+      attachmentKind: string;
+      mimeType: string;
+      originalFilename: string;
+      caption: string;
+      description: string;
+    };
+  }
+) {
+  const entryId = fixtureUuid("project_context", `${projectId}:${key}`);
+  const chunkId = fixtureUuid("project_context_chunk", `${projectId}:${key}:chunk`);
+  const now = new Date("2026-04-20T10:08:00.000Z");
+  store.projectContextEntries.set(entryId, {
+    id: entryId,
+    projectId,
+    type: input.type,
+    title: input.title,
+    status: "active",
+    participantsJson: [],
+    tagsJson: [],
+    sourceDate: now,
+    linkedMemberId: null,
+    importance: input.importance ?? "normal",
+    createdAt: now,
+    updatedAt: now
+  });
+  store.projectContextChunks.set(chunkId, {
+    id: chunkId,
+    projectId,
+    contextEntryId: entryId,
+    rawText: input.rawText,
+    contextualText: input.contextualText ?? `${input.title}\n${input.rawText}`,
+    lexicalText: `${input.title} ${input.rawText}`,
+    embedding: [0.1, 0.2, 0.3],
+    createdAt: now,
+    updatedAt: now
+  });
+  if (input.attachment) {
+    const attachmentId = fixtureUuid("project_context_attachment", `${projectId}:${key}:attachment`);
+    store.projectContextAttachments.set(attachmentId, {
+      id: attachmentId,
+      projectId,
+      contextEntryId: entryId,
+      attachmentKind: input.attachment.attachmentKind,
+      mimeType: input.attachment.mimeType,
+      originalFilename: input.attachment.originalFilename,
+      filename: input.attachment.originalFilename,
+      caption: input.attachment.caption,
+      description: input.attachment.description,
+      createdAt: now
+    });
+  }
+}
+
+function createResponsibility(
+  store: Store,
+  projectId: string,
+  key: string,
+  input: {
+    memberRole?: "manager" | "dev";
+    assigneeName?: string;
+    title: string;
+    description: string;
+    area: string;
+    status: string;
+  }
+) {
+  const memberId = input.memberRole ? fixtureUuid("membership", `project_alpha:${input.memberRole}`) : null;
+  const id = fixtureUuid("project_responsibility", `${projectId}:${key}`);
+  store.projectResponsibilities.set(id, {
+    id,
+    projectId,
+    memberId,
+    assigneeName: input.assigneeName ?? null,
+    title: input.title,
+    description: input.description,
+    area: input.area,
+    status: input.status,
+    createdAt: new Date("2026-04-20T10:09:00.000Z"),
+    updatedAt: new Date("2026-04-20T10:09:00.000Z")
   });
 }
 
@@ -1266,6 +1385,86 @@ function buildPrisma(store: Store) {
     }
   };
 
+  prisma.projectContextEntry = {
+    findFirst: async ({ where }: any) =>
+      Array.from(store.projectContextEntries.values()).find((entry: any) => {
+        if (where.id && entry.id !== where.id) return false;
+        if (where.projectId && entry.projectId !== where.projectId) return false;
+        if (where.status && entry.status !== where.status) return false;
+        return true;
+      }) ?? null
+  };
+
+  prisma.projectContextChunk = {
+    findFirst: async ({ where }: any) =>
+      Array.from(store.projectContextChunks.values()).find((chunk: any) => {
+        if (where.id && chunk.id !== where.id) return false;
+        if (where.projectId && chunk.projectId !== where.projectId) return false;
+        if (where.contextEntryId && chunk.contextEntryId !== where.contextEntryId) return false;
+        return true;
+      }) ?? null,
+    findMany: async ({ where, include, orderBy, take }: any) => {
+      let rows = Array.from(store.projectContextChunks.values()).filter((chunk: any) => {
+        if (where.projectId && chunk.projectId !== where.projectId) return false;
+        if (where.contextEntry?.status) {
+          const entry = store.projectContextEntries.get(chunk.contextEntryId);
+          if (!entry || entry.status !== where.contextEntry.status) return false;
+        }
+        return true;
+      });
+      if (orderBy?.updatedAt === "desc") {
+        rows.sort((left: any, right: any) => right.updatedAt.getTime() - left.updatedAt.getTime());
+      }
+      rows = rows.slice(0, take ?? rows.length);
+      return rows.map((chunk: any) => {
+        if (!include?.contextEntry) return chunk;
+        const entry = store.projectContextEntries.get(chunk.contextEntryId);
+        const attachments = Array.from(store.projectContextAttachments.values())
+          .filter((attachment: any) => attachment.contextEntryId === chunk.contextEntryId)
+          .sort((left: any, right: any) => left.createdAt.getTime() - right.createdAt.getTime());
+        return { ...chunk, contextEntry: { ...entry, attachments } };
+      });
+    }
+  };
+
+  prisma.projectContextAttachment = {
+    findFirst: async ({ where }: any) =>
+      Array.from(store.projectContextAttachments.values()).find((attachment: any) => {
+        if (where.id && attachment.id !== where.id) return false;
+        if (where.projectId && attachment.projectId !== where.projectId) return false;
+        if (where.contextEntryId && attachment.contextEntryId !== where.contextEntryId) return false;
+        return true;
+      }) ?? null
+  };
+
+  prisma.projectResponsibility = {
+    findFirst: async ({ where }: any) =>
+      Array.from(store.projectResponsibilities.values()).find((responsibility: any) => {
+        if (where.id && responsibility.id !== where.id) return false;
+        if (where.projectId && responsibility.projectId !== where.projectId) return false;
+        return true;
+      }) ?? null,
+    findMany: async ({ where, include, orderBy, take }: any) => {
+      let rows = Array.from(store.projectResponsibilities.values()).filter((responsibility: any) => {
+        if (where.projectId && responsibility.projectId !== where.projectId) return false;
+        if (where.id?.in && !where.id.in.includes(responsibility.id)) return false;
+        return true;
+      });
+      if (Array.isArray(orderBy)) {
+        rows.sort((left: any, right: any) => {
+          if (left.status !== right.status) return String(left.status).localeCompare(String(right.status));
+          return right.updatedAt.getTime() - left.updatedAt.getTime();
+        });
+      }
+      rows = rows.slice(0, take ?? rows.length);
+      return rows.map((responsibility: any) => {
+        if (!include?.member) return responsibility;
+        const member = responsibility.memberId ? Array.from(store.projectMembers.values()).find((item: any) => item.id === responsibility.memberId) : null;
+        return { ...responsibility, member };
+      });
+    }
+  };
+
   prisma.specChangeProposal = {
     findFirst: async ({ where, include }: any) => {
       const proposal = Array.from(store.specChangeProposals.values()).find((item: any) => {
@@ -1723,11 +1922,50 @@ export function buildEvalWorld() {
     const connectorId = fixtureUuid("connector", `${projectFixture}:manual_import`);
     const results: Record<string, { threadId: string; messageId: string }> = {};
     for (const key of messageKeys) {
+      const projectId = resolveProjectId(projectFixture);
+      if (key === "mvp_manual_context_note") {
+        createContextEntry(store, projectId, "mvp_manual_context_note", {
+          type: "meeting_note",
+          title: "Manual kickoff notes",
+          rawText: "Manual context note: Sara confirmed manager approval is the first MVP workflow and weekly reporting follows it.",
+          importance: "high"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_image_caption_context") {
+        createContextEntry(store, projectId, "mvp_image_caption_context", {
+          type: "screenshot_caption",
+          title: "Assignment approval chart screenshot",
+          rawText: "Socrates only has the user-provided caption/description for this screenshot. Caption: chart shows manager approval before assignment activation and weekly reporting after activation.",
+          contextualText: "Evidence limitation: captioned image context only. Assignment approval chart screenshot caption says manager approval happens before assignment activation, then weekly reporting follows.",
+          attachment: {
+            attachmentKind: "image",
+            mimeType: "image/png",
+            originalFilename: "assignment-approval-chart.png",
+            caption: "Chart shows manager approval before assignment activation and weekly reporting after activation.",
+            description: "Caption-only screenshot evidence; no OCR is available."
+          }
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_responsibility_backend") {
+        createResponsibility(store, projectId, "mvp_responsibility_backend", {
+          memberRole: "dev",
+          title: "Build assignment approval backend",
+          description: "Ali owns backend manager approval before assignment activation. The task is blocked until API approval copy is confirmed.",
+          area: "backend",
+          status: "blocked"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
       const fixture = MESSAGE_FIXTURES[key];
       if (!fixture) {
         throw new Error(`Unknown message fixture: ${key}`);
       }
-      const { threadId, messageId } = createThreadWithMessage(store, resolveProjectId(projectFixture), connectorId, key, fixture);
+      const { threadId, messageId } = createThreadWithMessage(store, projectId, connectorId, key, fixture);
       results[key] = { threadId, messageId };
     }
     return results;

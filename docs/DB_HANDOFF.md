@@ -33,8 +33,11 @@ The DB/infra owner owns provisioning. Backend Day 6 provides the smoke harness t
 27. Client portal token/share indexes exist.
 28. Backup/restore smoke is complete.
 29. A fresh DB can run `npm run smoke:backend:http` successfully.
+30. A fresh MVP-profile DB can run `npm run smoke:mvp:http` successfully after `MVP_MODE=true` and the MVP flags are configured.
 
 Dry-run and mock smoke reports are DB/route diagnostics only. DB handoff is not complete until `npm run smoke:backend:http` writes `artifacts/smoke/backend-launch-loop-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
+
+MVP handoff is not complete until `npm run smoke:mvp:http` writes `artifacts/smoke/mvp-http-report.*` with `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, required MVP created IDs, Socrates citations/open targets, provider-gating proof, advanced-ops denial proof, project-scope proof, and client/internal leak-denial proof.
 
 ## Expected Commands
 
@@ -56,6 +59,7 @@ npm run ops:staging-seed:dry-run
 npm run ops:release-rehearsal:dry-run
 npm run ops:load:dry-run
 npm run smoke:backend:http
+npm run smoke:mvp:http
 ```
 
 `npm run prisma:deploy` wraps `prisma migrate deploy`; attach both command output and `_prisma_migrations` proof to the handoff packet.

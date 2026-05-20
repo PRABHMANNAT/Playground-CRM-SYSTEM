@@ -42,7 +42,7 @@ Output schema (required, no extra keys, no markdown):
   ],
   "open_targets": [
     {
-      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter | project_responsibility | project_context | project_diagram | coding_requirements",
+      "targetType": "live_doc_section | document_section | message | thread | brain_node | change_proposal | decision_record | dashboard_filter | project_responsibility | project_context | project_diagram | coding_requirements | project_event",
       "targetRef": { ... }     // shape depends on targetType
     }
   ],

@@ -404,6 +404,7 @@ enum SocratesOpenTargetType {
   project_context
   project_diagram
   coding_requirements
+  project_event
 }
 
 enum DashboardSnapshotScope {

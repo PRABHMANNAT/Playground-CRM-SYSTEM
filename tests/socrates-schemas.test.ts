@@ -165,6 +165,23 @@ describe("answerSchema", () => {
     ).toThrow();
   });
 
+  it("accepts project event open targets from Socrates calendar actions", () => {
+    expect(() =>
+      answerSchema.parse({
+        ...validAnswer,
+        open_targets: [
+          {
+            targetType: "project_event",
+            targetRef: {
+              projectId: "11111111-1111-4111-8111-111111111111",
+              eventId: "22222222-2222-4222-8222-222222222222"
+            }
+          }
+        ]
+      })
+    ).not.toThrow();
+  });
+
   it("rejects answer with empty answer_md", () => {
     expect(() => answerSchema.parse({ ...validAnswer, answer_md: "" })).toThrow();
   });

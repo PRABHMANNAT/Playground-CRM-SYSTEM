@@ -35,6 +35,8 @@
 
 ## 1. Backend Overview
 
+MVP release proof is documented in [MVP_SMOKE.md](MVP_SMOKE.md). `smoke:mvp:dry-run` and `smoke:mvp:mock` are diagnostics; `smoke:mvp:http` is the staging MVP proof only when it executes real deployed API calls and passes all required semantic assertions. The MVP route groups are the same `/v1` backend routes with `MVP_MODE=true` policy behavior.
+
 ### Product surfaces
 
 | Surface | Description |

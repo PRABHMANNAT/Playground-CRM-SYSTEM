@@ -75,7 +75,17 @@ export const socratesEvalCategorySchema = z.enum([
   "client_safe_leakage",
   "bad_ambiguous_no_evidence",
   "coding_requirements",
-  "socrates_actions"
+  "socrates_actions",
+  "mvp_generated_prd_srs_quality",
+  "mvp_manual_context_retrieval",
+  "mvp_image_caption_retrieval",
+  "mvp_coding_requirements_extraction",
+  "mvp_mermaid_diagram_safety",
+  "mvp_responsibility_task_qa",
+  "mvp_socrates_action_suggestions",
+  "mvp_fireflies_transcript_retrieval",
+  "mvp_provider_gating",
+  "mvp_low_evidence_honesty"
 ]);
 
 export const messageEvalCategorySchema = z.enum([

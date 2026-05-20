@@ -11,7 +11,7 @@ Use this order for launch onboarding:
 1. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - practical setup, integration, and launch checklist.
 2. [Root README](PROJECT_README.md) - repo overview, commands, and owner map.
 3. [Frontend Handoff](FRONTEND_HANDOFF.md) and [Frontend Contract](FRONTEND_CONTRACT.md) - frontend ownership boundary and screen-by-screen integration contract.
-4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), [MVP Backend Plan](MVP_BACKEND_PLAN.md), and [MVP Frontend Contract](MVP_FRONTEND_CONTRACT.md) - opt-in `mvp-v0` runtime profile, equal-access policy, and lightweight responsibility context.
+4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), [MVP Backend Plan](MVP_BACKEND_PLAN.md), [MVP Frontend Contract](MVP_FRONTEND_CONTRACT.md), [MVP Smoke](MVP_SMOKE.md), and [MVP Release Checklist](MVP_RELEASE_CHECKLIST.md) - opt-in `mvp-v0` runtime profile, equal-access policy, lightweight responsibility context, and final MVP proof rules.
 5. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
 6. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
 7. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), and [DB Handoff](DB_HANDOFF.md) - Prisma, database, indexes, migrations, and proof SQL.
@@ -63,6 +63,8 @@ Database rules that must not be bypassed:
 - [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md) defines what must be true before launch.
 - [EVALS.md](EVALS.md) defines Socrates and message-intelligence evals.
 - [smoke/README.md](smoke/README.md) defines dry-run, mock, and HTTP smoke modes.
+- [MVP_SMOKE.md](MVP_SMOKE.md) defines MVP dry-run, mock, and HTTP smoke modes.
+- [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md) defines supported MVP scope, deferred features, and release blockers.
 - [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) defines local P1/P2 diagnostics and teammate-owned live P0 proof.
 - [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md), [OBSERVABILITY.md](OBSERVABILITY.md), [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md), [API_COMPATIBILITY.md](API_COMPATIBILITY.md), and [WORKER_RELIABILITY.md](WORKER_RELIABILITY.md) define operational handoff and incident response.
 - [SLOS.md](SLOS.md), [LOAD_TESTING.md](LOAD_TESTING.md), and [STAGING_RELEASE_REHEARSAL.md](STAGING_RELEASE_REHEARSAL.md) define production SLO targets, load scenarios, and repeatable staging release rehearsal proof.
@@ -73,9 +75,12 @@ Release proof rules:
 
 - `npm run smoke:backend:dry-run` is diagnostic only.
 - `npm run smoke:backend:mock` is diagnostic/mock only.
+- `npm run smoke:mvp:dry-run` is diagnostic only.
+- `npm run smoke:mvp:mock` is diagnostic/mock only.
 - `npm run smoke:connectors:fireflies:dry-run` and `npm run smoke:connectors:fireflies:mock` are provider diagnostics only.
 - `npm run ops:readiness:dry-run`, `npm run ops:retention:dry-run`, `npm run ops:metrics:dry-run`, `npm run ops:db:static-audit`, `npm run ops:worker:dry-run`, `npm run ops:staging-seed:dry-run`, `npm run ops:release-rehearsal:dry-run`, `npm run ops:load:dry-run`, and `npm run security:scan:local` are provider-neutral diagnostics only.
 - `npm run smoke:backend:http` is the only backend launch-loop proof.
+- `npm run smoke:mvp:http` is the only MVP end-to-end launch-loop proof.
 - `npm run smoke:connectors:fireflies:http` is Fireflies live-provider proof only when real backend infrastructure and Fireflies credentials are configured.
 - HTTP smoke is launch proof only when the report has `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, created IDs, Product Brain version increment, Socrates citations/open targets, dashboard proof, and client leak-denial proof.
 

@@ -197,6 +197,13 @@ export const openTargetRefSchema = z.union([
       artifactVersionId: z.string().uuid(),
     }).strict(),
   }).strict(),
+  z.object({
+    targetType: z.literal("project_event"),
+    targetRef: z.object({
+      projectId: z.string().uuid(),
+      eventId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
 ]);
 
 export const answerSchema = z.object({

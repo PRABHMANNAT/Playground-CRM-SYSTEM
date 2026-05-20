@@ -64,6 +64,8 @@ QA/release owners should use:
 - [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md).
 - [EVALS.md](EVALS.md).
 - [smoke/README.md](smoke/README.md).
+- [MVP_SMOKE.md](MVP_SMOKE.md).
+- [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md).
 
 If docs disagree, the order of authority is:
 
