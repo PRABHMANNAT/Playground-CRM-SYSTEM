@@ -46,6 +46,7 @@ Frontend owners should use:
 
 - [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) for the repository boundary and frontend rebuild rules.
 - [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) for screen-by-screen behavior.
+- [MVP_frontend.md](MVP_frontend.md) for the complete MVP frontend build handoff.
 - [API_SPEC.md](API_SPEC.md) for route groups and role rules.
 - [api_point.md](api_point.md) for practical endpoint examples.
 - [auth.md](auth.md) for JWT, refresh token, and client-share behavior.
@@ -492,4 +493,4 @@ For MVP staging, DB and frontend handoff should use `.env.mvp.example` as the de
 
 MVP mode hides roles in the UI while the backend keeps role fields for compatibility. Active internal `manager` and `dev` project members share selected MVP-safe actions when `MVP_EQUAL_PROJECT_ACCESS=true`; client-token routes remain separate and client-safe projections remain filtered. Manual transcript import and Fireflies.ai are the MVP communication providers. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp providers are disabled by default in MVP mode.
 
-Part 1 does not add PRD/SRS generation, structured context entries, diagram persistence, coding requirements extraction, Socrates actions, or MVP smoke. Those are later MVP parts.
+The current `mvp-v0` branch includes generated PRD/SRS, structured context entries, diagram persistence, coding requirements extraction, persisted Socrates actions, and MVP smoke diagnostics/proof paths. Frontend handoff should use [MVP_frontend.md](MVP_frontend.md) and hide disabled full-product surfaces.

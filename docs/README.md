@@ -11,7 +11,7 @@ Use this order for launch onboarding:
 1. [Frontend and DB Launch Guide](FRONTEND_DB_LAUNCH_GUIDE.md) - practical setup, integration, and launch checklist.
 2. [Root README](PROJECT_README.md) - repo overview, commands, and owner map.
 3. [Frontend Handoff](FRONTEND_HANDOFF.md) and [Frontend Contract](FRONTEND_CONTRACT.md) - frontend ownership boundary and screen-by-screen integration contract.
-4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), [MVP Backend Plan](MVP_BACKEND_PLAN.md), [MVP Frontend Contract](MVP_FRONTEND_CONTRACT.md), [MVP Smoke](MVP_SMOKE.md), and [MVP Release Checklist](MVP_RELEASE_CHECKLIST.md) - opt-in `mvp-v0` runtime profile, `.env.mvp.example` deployment template, equal-access policy, lightweight responsibility context, and final MVP proof rules.
+4. [MVP Scope](MVP_SCOPE.md), [MVP Feature Flags](MVP_FEATURE_FLAGS.md), [MVP Backend Plan](MVP_BACKEND_PLAN.md), [MVP Frontend Contract](MVP_FRONTEND_CONTRACT.md), [MVP Frontend Handoff](MVP_frontend.md), [MVP Smoke](MVP_SMOKE.md), and [MVP Release Checklist](MVP_RELEASE_CHECKLIST.md) - opt-in `mvp-v0` runtime profile, `.env.mvp.example` deployment template, equal-access policy, lightweight responsibility context, and final MVP proof rules.
 5. [API Specification](API_SPEC.md) and [API Endpoint Guide](api_point.md) - route-level API behavior.
 6. [Auth Runtime Contract](auth.md) - JWTs, refresh tokens, roles, and client shares.
 7. [Schema Source of Truth](schema.md), [Data Model](DATA_MODEL.md), [DB Handoff](DB_HANDOFF.md), and [MVP Database Handoff](MVP_DAtabase.md) - Prisma, database, indexes, migrations, MVP runtime dependencies, and proof SQL.
@@ -30,7 +30,7 @@ Use this order for launch onboarding:
 - [auth.md](auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.
 - [ROLE_CAPABILITIES.md](ROLE_CAPABILITIES.md) is the permission matrix for manager, dev, and client behavior.
-- [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md), and [MVP_FRONTEND_CONTRACT.md](MVP_FRONTEND_CONTRACT.md) define the opt-in MVP runtime profile. `mvp-v0` keeps the same backend, schema, migrations, roles, audit, versioning, and truth-gating; it hides or relaxes selected behavior through policy flags. Part 2 adds lightweight responsibility routes and dashboard/Socrates context, not full project management.
+- [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md), [MVP_FRONTEND_CONTRACT.md](MVP_FRONTEND_CONTRACT.md), and [MVP_frontend.md](MVP_frontend.md) define the opt-in MVP runtime profile and frontend build handoff. `mvp-v0` keeps the same backend, schema, migrations, roles, audit, versioning, and truth-gating; it hides or relaxes selected behavior through policy flags.
 - [FIREFLIES_INTEGRATION.md](FIREFLIES_INTEGRATION.md) explains how Fireflies.ai transcript evidence appears in internal communication pages and why it is excluded from client-safe views.
 - [FIREFLIES_API_DISCOVERY.md](FIREFLIES_API_DISCOVERY.md) records the official Fireflies GraphQL, auth, pagination, rate-limit, and webhook contract used by the connector.
 

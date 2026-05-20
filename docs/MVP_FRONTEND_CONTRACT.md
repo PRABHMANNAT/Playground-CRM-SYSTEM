@@ -2,7 +2,7 @@
 
 This contract describes the `mvp-v0` runtime profile on the same Orchestra backend. It is not a separate backend repo, stripped schema, or forked migration set.
 
-Frontend teams should use this with [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), [MVP_SMOKE.md](MVP_SMOKE.md), and [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md). The frontend must use backend state, backend citations/open targets, and backend Socrates action IDs; it must not synthesize Product Brain truth, fabricate open targets, or apply Socrates actions without the explicit Apply endpoint.
+Frontend teams should use this with [MVP_frontend.md](MVP_frontend.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), [MVP_SMOKE.md](MVP_SMOKE.md), and [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md). The frontend must use backend state, backend citations/open targets, and backend Socrates action IDs; it must not synthesize Product Brain truth, fabricate open targets, or apply Socrates actions without the explicit Apply endpoint.
 
 ## Part 10 MVP Proof Contract
 
