@@ -63,6 +63,19 @@ const selectedRefTypeSchema = z.enum([
   "coding_requirements"
 ]);
 
+const socratesSuggestedActionTypeSchema = z.enum([
+  "generate_prd",
+  "generate_srs",
+  "create_context_note",
+  "create_diagram",
+  "embed_diagram_in_live_doc",
+  "generate_coding_requirements",
+  "create_responsibility",
+  "assign_task",
+  "update_team_member_responsibility",
+  "create_calendar_event"
+]);
+
 export const socratesEvalCategorySchema = z.enum([
   "current_truth",
   "provenance",
@@ -170,7 +183,11 @@ export const socratesEvalCaseSchema = z.object({
     disallowedOpenTargetTypes: z.array(openTargetTypeSchema).optional(),
     mustMention: z.array(z.string()).optional(),
     mustNotMention: z.array(z.string()).optional(),
-    mustMentionProvider: z.string().optional()
+    mustMentionProvider: z.string().optional(),
+    expectedSuggestedActionTypes: z.array(socratesSuggestedActionTypeSchema).optional(),
+    forbiddenSuggestedActionTypes: z.array(socratesSuggestedActionTypeSchema).optional(),
+    expectedRequiresConfirmation: z.boolean().optional(),
+    expectedNoAutoApply: z.boolean().optional()
   }).strict()
 }).strict();
 

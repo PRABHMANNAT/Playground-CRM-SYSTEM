@@ -14,6 +14,8 @@ CI runs only `smoke:mvp:dry-run` and `smoke:mvp:mock`. Do not require `smoke:mvp
 
 Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; use `.env.mvp.example` as the recommended source for staging/deployment configuration and copy it to a private `.env` before filling real infrastructure values.
 
+Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the 85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md).
+
 ## Modes
 
 | Mode | Proof level | Real HTTP | Real DB/AI | Launch proof |

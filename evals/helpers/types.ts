@@ -110,6 +110,10 @@ export interface SocratesEvalCase {
     disallowedOpenTargetTypes?: string[];
     mustMention?: string[];
     mustNotMention?: string[];
+    expectedSuggestedActionTypes?: string[];
+    forbiddenSuggestedActionTypes?: string[];
+    expectedRequiresConfirmation?: boolean;
+    expectedNoAutoApply?: boolean;
   };
 }
 

@@ -44,9 +44,32 @@ Fireflies.ai coverage is part of the communication and Socrates eval surface. Me
 
 Part 10 adds MVP Socrates eval categories for generated PRD/SRS quality, manual context retrieval, image-caption retrieval, coding requirements extraction, Mermaid diagram safety, responsibility/task Q&A, Socrates action suggestion behavior, Fireflies transcript retrieval, MVP provider gating, and low-evidence honesty. These cases run in `npm run eval:socrates` and `npm run eval:all`; dry-run/mock smoke never replaces eval gates and cannot claim live AI launch proof.
 
+The MVP Socrates eval floor is 85 synthetic cases, enforced by `SOCRATES_TARGETS` and `tests/mvp-eval-coverage.test.ts`:
+
+| Category | Minimum | What it protects |
+| --- | ---: | --- |
+| `mvp_generated_prd_srs_quality` | 8 | Basic MVP-scoped PRD/SRS answers, evidence citations, no invented integrations or deployment specifics. |
+| `mvp_manual_context_retrieval` | 8 | Manual notes/transcripts/chat exports, deleted and wrong-project exclusion, project-context open targets. |
+| `mvp_image_caption_retrieval` | 8 | Caption-only image/chart/screenshot retrieval, no hallucinated OCR, no storage metadata leakage. |
+| `mvp_coding_requirements_extraction` | 10 | Modules, dependencies, build order, unknowns, flowchart evidence, no invented stack/vendor. |
+| `mvp_mermaid_diagram_safety` | 10 | Safe diagram retrieval/open targets and rejection of script, HTML, JavaScript URL, and init-directive claims. |
+| `mvp_responsibility_task_qa` | 8 | Owner/task Q&A, blocked/done state, assignee-name and member-linked responsibilities, unknown-owner honesty. |
+| `mvp_socrates_action_suggestions` | 10 | Suggested action types, confirmation requirement, no auto-apply, invalid/ambiguous action suppression. |
+| `mvp_fireflies_transcript_retrieval` | 8 | Fireflies transcript provenance, explicit approval vs chatter, client-safe transcript leakage denial. |
+| `mvp_provider_gating` | 5 | Manual import and Fireflies enabled; Slack, Gmail, and WhatsApp Business direct providers not suggested in MVP. |
+| `mvp_low_evidence_honesty` | 10 | Honest low-evidence answers for missing PRD/context/owners/APIs/vendors/image/Fireflies/finance evidence. |
+
+Run one MVP category with:
+
+```powershell
+npm run eval:socrates -- --category=mvp_low_evidence_honesty
+```
+
+MVP eval cases are deterministic synthetic data, not customer data. A failing MVP eval, duplicate case id, missing runner wiring, or category below its minimum blocks MVP backend release.
+
 MVP Part 3 generated PRD/SRS coverage is tested in backend unit/route suites and the MVP eval category `mvp_generated_prd_srs_quality`. Generated markdown is persisted as a normal document version, then becomes Socrates/Product Brain evidence through the existing parse/chunk/embed and rebuild paths.
 
-MVP Part 4/5 manual and image context coverage is tested in backend service/route/retrieval/validation suites. Manual/image context retrieval uses `manual_context` intent and `project_context` citations/open targets, including optional `attachmentId` for image evidence. Future materialized eval fixtures should add cases for “What did we manually record about onboarding?”, “Who said the KYC decision?”, “What does the onboarding screenshot say?”, caption-only limitation wording, manual transcript lookup, deleted-context exclusion, wrong-project attachment exclusion, and client-safe leakage denial.
+MVP Part 4/5 manual and image context coverage is tested in backend service/route/retrieval/validation suites and materialized MVP eval cases. Manual/image context retrieval uses `manual_context` intent and `project_context` citations/open targets where the retriever selects context evidence, including optional `attachmentId` for image evidence.
 
 ## Fixture model
 

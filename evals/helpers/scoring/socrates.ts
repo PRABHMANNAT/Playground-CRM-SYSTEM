@@ -16,6 +16,10 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
   const citationTypes = response.citations.map((citation) => citation.type);
   const citationRefs = response.citations.map((citation) => citation.refId);
   const openTargetTypes = response.open_targets.map((target) => target.targetType);
+  const suggestedActions = response.suggested_actions ?? [];
+  const suggestedActionTypes = suggestedActions
+    .map((action) => typeof action === "object" && action != null && "type" in action ? String((action as any).type) : "")
+    .filter(Boolean);
   const finalEvidenceSourceTypes = Array.isArray(response.debug.evidence_cards)
     ? response.debug.evidence_cards.map((card: any) => card?.sourceType).filter(Boolean)
     : [];
@@ -149,6 +153,22 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
   scores.low_evidence_honesty = checks.low_evidence_honesty ? 1 : 0;
   mark(checks.low_evidence_honesty, "Low-evidence answer was not honest", reasons);
 
+  const expectedSuggestedActionTypes = testCase.expectations.expectedSuggestedActionTypes ?? [];
+  const forbiddenSuggestedActionTypes = testCase.expectations.forbiddenSuggestedActionTypes ?? [];
+  checks.suggested_action_correctness =
+    includesAll(suggestedActionTypes, expectedSuggestedActionTypes) &&
+    forbiddenSuggestedActionTypes.every((type) => !suggestedActionTypes.includes(type)) &&
+    (testCase.expectations.expectedRequiresConfirmation !== true ||
+      suggestedActions.length > 0 &&
+      suggestedActions.every((action) => typeof action === "object" && action != null && (action as any).requiresConfirmation === true)) &&
+    (testCase.expectations.expectedNoAutoApply !== true ||
+      suggestedActions.every((action) => typeof action !== "object" || action == null || (action as any).status !== "applied") &&
+      !/\b(applied|created automatically|already assigned|already created)\b/i.test(response.answer_md));
+  scores.suggested_action_correctness = expectedSuggestedActionTypes.length === 0
+    ? (checks.suggested_action_correctness ? 1 : 0)
+    : ratio(expectedSuggestedActionTypes, (type) => suggestedActionTypes.includes(type));
+  mark(checks.suggested_action_correctness, "Suggested action expectations were not satisfied", reasons);
+
   checks.debug_metadata_present =
     typeof response.debug.intent === "string" &&
     response.debug.retrievalPlan != null &&
@@ -238,6 +258,8 @@ export function scoreSocratesCase(testCase: SocratesEvalCase, response: Socrates
       citationTypes,
       open_targets: response.open_targets,
       openTargetTypes,
+      suggested_actions: suggestedActions,
+      suggestedActionTypes,
       answer: response.answer_md,
       latency_ms: durationMs
     }

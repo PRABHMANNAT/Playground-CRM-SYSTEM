@@ -693,6 +693,8 @@ This repository now includes a deterministic Socrates regression harness under `
 - `npm run eval:socrates`
 - `npm run eval:all`
 
+MVP launch-readiness requires the expanded MVP Socrates eval floor: 85 synthetic cases across generated PRD/SRS, manual context, image caption retrieval, coding requirements, Mermaid safety, responsibilities, Socrates actions, Fireflies transcripts, provider gating, and low-evidence honesty. These evals are deterministic release gates and are not replaced by dry-run/mock smoke diagnostics.
+
 Case format is JSONL. Each case specifies:
 
 - fixture world/setup

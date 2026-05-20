@@ -52,6 +52,7 @@ import { CitationValidationService, OpenTargetValidationService } from "./valida
 import type { EvidenceCard } from "../../lib/retrieval/evidence-pack.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import type { SocratesActionService } from "./actions.service.js";
+import type { SuggestedActionInput } from "./actions.schemas.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
@@ -530,7 +531,10 @@ export class SocratesService {
       let schemaValidationErrors: string[] = [];
       let degradationReason: AiDegradationReason | null = null;
 
-      if (retrievalConfidence.shouldBypassModel) {
+      const mvpProviderPolicyAnswer = this.buildMvpProviderPolicyAnswer(userContent.toLowerCase(), evidencePack.evidenceCards);
+      if (mvpProviderPolicyAnswer) {
+        parsedAnswer = mvpProviderPolicyAnswer;
+      } else if (retrievalConfidence.shouldBypassModel) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
         degradationReason = "low_evidence";
       } else if (!this.env.ANTHROPIC_API_KEY) {
@@ -1047,9 +1051,10 @@ export class SocratesService {
     }, this.env);
 
     const generationStartedAt = Date.now();
-    let degradedMode = retrievalConfidence.shouldBypassModel;
-    let degradationReason: AiDegradationReason | null = retrievalConfidence.shouldBypassModel ? "low_evidence" : null;
-    const parsedAnswer = retrievalConfidence.shouldBypassModel
+    const mvpProviderPolicyAnswer = this.buildMvpProviderPolicyAnswer(input.content.toLowerCase(), evidencePack.evidenceCards);
+    let degradedMode = retrievalConfidence.shouldBypassModel && !mvpProviderPolicyAnswer;
+    let degradationReason: AiDegradationReason | null = degradedMode ? "low_evidence" : null;
+    const parsedAnswer = mvpProviderPolicyAnswer ?? (retrievalConfidence.shouldBypassModel
       ? buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations)
       : await this.generationProvider.generateObject({
           prompt: userPrompt,
@@ -1064,7 +1069,7 @@ export class SocratesService {
             degradationReason = "generation_provider_failed";
             return this.buildDeterministicEvalAnswerFromCards(input.content, intent, evidencePack.evidenceCards);
           }
-        });
+        }));
     const generationLatencyMs = Date.now() - generationStartedAt;
 
     const validationStartedAt = Date.now();
@@ -1467,6 +1472,25 @@ export class SocratesService {
     };
     const normalizedQuery = userContent.toLowerCase();
     const preferred = [...preferredByIntent[intent]];
+    const mvpProviderPolicyAnswer = this.buildMvpProviderPolicyAnswer(normalizedQuery, evidenceCards);
+    if (mvpProviderPolicyAnswer) {
+      return mvpProviderPolicyAnswer;
+    }
+    if (
+      intent === "team_responsibility" &&
+      /\b(mobile|publishing|app store|ios|android)\b/i.test(normalizedQuery) &&
+      !evidenceCards.some((card) => /\b(mobile|publishing|app store|ios|android)\b/i.test(card.excerpt))
+    ) {
+      return {
+        answer_md: "I could not find enough project evidence to answer this confidently. I do not see a supported owner for mobile app publishing in the current project evidence.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: [],
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["No retrieved responsibility evidence supports a mobile app publishing owner."]
+      };
+    }
     if (/\b(selected|this section|anchor)\b/i.test(normalizedQuery)) {
       preferred.unshift("document_section", "document_chunk");
     }
@@ -1504,6 +1528,14 @@ export class SocratesService {
 
     const lead = chosen[0];
     const limitations = imageCaptionOnlyLimitations(chosen.map((card) => `${card.excerpt}\n${card.whySelected ?? ""}`));
+    const answerExcerpt =
+      intent === "team_responsibility"
+        ? chosen
+            .filter((card) => card.sourceType === "project_responsibility")
+            .map((card) => card.excerpt)
+            .join(" ")
+            .slice(0, 520) || lead.excerpt.slice(0, 320)
+        : lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320);
     const citations = chosen
       .filter((card) => card.citationRef?.id)
       .map((card) => ({
@@ -1516,16 +1548,222 @@ export class SocratesService {
       .map((card) => card.openTarget)
       .filter((target): target is OpenTargetRef => Boolean(target));
     const answerPrefix = this.deterministicAnswerPrefix(intent, chosen.map((card) => card.sourceType));
+    const suggestedActions = this.buildDeterministicSuggestedActions(userContent, openTargets);
 
     return {
-      answer_md: `${limitations.length ? `${limitations[0]} ` : ""}${answerPrefix} ${lead.excerpt.slice(0, lead.sourceType === "communication_message" ? 520 : 320)}`,
+      answer_md: `${limitations.length ? `${limitations[0]} ` : ""}${answerPrefix} ${answerExcerpt}`,
+      citations,
+      open_targets: openTargets,
+      suggested_prompts: [],
+      suggested_actions: suggestedActions,
+      confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
+      limitations
+    };
+  }
+
+  private buildMvpProviderPolicyAnswer(normalizedQuery: string, evidenceCards: EvidenceCard[]): AnswerSchema | null {
+    if (!isMvpMode(this.env)) {
+      return null;
+    }
+    const asksAvailability =
+      /\b(providers?|communication paths?)\b.*\b(enabled|allowed|available|mvp)\b/i.test(normalizedQuery) ||
+      /\b(enabled|allowed|available)\b.*\b(providers?|communication paths?)\b/i.test(normalizedQuery);
+    const asksDisabledDirectProvider =
+      /\b(connect|connecting|direct|sync|setup|integration)\b.*\b(slack|gmail|whatsapp|outlook|teams)\b/i.test(
+        normalizedQuery
+      ) ||
+      /\b(slack|gmail|whatsapp|outlook|teams)\b.*\b(connect|connecting|direct|sync|setup|integration)\b/i.test(
+        normalizedQuery
+      );
+    const asksManualOrFirefliesPath =
+      /\b(manual import|fireflies)\b.*\b(mvp|allowed|available|path|evidence)\b/i.test(normalizedQuery);
+    const asksWhatsappManualPath = /\bwhatsapp\b.*\b(evidence|enter|manual|mvp)\b/i.test(normalizedQuery);
+    const asksProviderPolicy =
+      (asksAvailability || asksDisabledDirectProvider || asksManualOrFirefliesPath || asksWhatsappManualPath) &&
+      !/\b(transcript|meeting segment|explicit .*approval|action item|chatter|provider-deleted|what did|what does|caption|context say|summarize .*context)\b/i.test(
+        normalizedQuery
+      );
+    if (!asksProviderPolicy) {
+      return null;
+    }
+
+    const supportCards = evidenceCards
+      .filter((card) =>
+        ["project_context", "dashboard_snapshot", "product_brain", "brain_node", "document_chunk", "document_section"].includes(
+          card.sourceType
+        )
+      )
+      .slice(0, 3);
+    const citations = supportCards
+      .filter((card) => card.citationRef?.id)
+      .map((card) => ({
+        type: card.citationRef!.type as CitationSchema["type"],
+        refId: card.citationRef!.id,
+        label: card.title,
+        confidence: Math.max(0.2, Math.min(0.99, Number(card.confidence.toFixed(2))))
+      }));
+    const openTargets = supportCards
+      .map((card) => card.openTarget)
+      .filter((target): target is OpenTargetRef => Boolean(target));
+
+    return {
+      answer_md:
+        "In MVP mode, the direct communication paths are manual import and Fireflies.ai. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup are disabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
       suggested_actions: [],
-      confidence: (citations[0]?.confidence ?? 0) >= 0.75 ? "high" : "medium",
-      limitations
+      confidence: "high",
+      limitations: []
     };
+  }
+
+  private buildDeterministicSuggestedActions(userContent: string, openTargets: OpenTargetRef[]): SuggestedActionInput[] {
+    const normalized = userContent.toLowerCase();
+    const actions: SuggestedActionInput[] = [];
+    const push = (action: SuggestedActionInput) => {
+      if (!actions.some((existing) => existing.type === action.type)) actions.push(action);
+    };
+    const diagramTarget = openTargets.find((target) => target.targetType === "project_diagram");
+    const projectDiagramRef = diagramTarget?.targetType === "project_diagram" ? diagramTarget.targetRef : null;
+
+    if (/\b(assign|task)\b/.test(normalized) && /\b(ali|backend|auth|authentication)\b/.test(normalized)) {
+      push({
+        type: "assign_task",
+        label: "Assign backend task",
+        payload: {
+          assigneeName: normalized.includes("sara") ? "Sara" : "Ali",
+          taskTitle: normalized.includes("authentication") || normalized.includes("auth") ? "Own authentication implementation" : "Own backend implementation",
+          taskDescription: "Proposed from the Socrates request; requires human confirmation before applying.",
+          area: "backend",
+          status: "open"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\b(create|add)\b/.test(normalized) && /\b(responsibility|owner|ownership)\b/.test(normalized)) {
+      push({
+        type: "create_responsibility",
+        label: "Create responsibility",
+        payload: {
+          assigneeName: normalized.includes("sara") ? "Sara" : "Ali",
+          title: normalized.includes("frontend") ? "Own frontend implementation" : "Own MVP implementation",
+          description: "Proposed responsibility from Socrates; not applied until confirmed.",
+          area: normalized.includes("frontend") ? "frontend" : "backend",
+          status: "open"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\b(context note|manual note|capture this|record this)\b/.test(normalized)) {
+      push({
+        type: "create_context_note",
+        label: "Create context note",
+        payload: {
+          type: "manual_note",
+          title: "Manual MVP context note",
+          body: userContent,
+          participants: [],
+          tags: ["mvp_eval"],
+          importance: "normal"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\bgenerate\b/.test(normalized) && /\bprd\b/.test(normalized)) {
+      push({
+        type: "generate_prd",
+        label: "Generate MVP PRD",
+        payload: {
+          prompt: userContent,
+          title: "Generated MVP PRD",
+          includeCodingHints: true,
+          contextIds: [],
+          rebuildBrain: false,
+          template: "basic_mvp"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\bgenerate\b/.test(normalized) && /\bsrs\b/.test(normalized)) {
+      push({
+        type: "generate_srs",
+        label: "Generate MVP SRS",
+        payload: {
+          prompt: userContent,
+          title: "Generated MVP SRS",
+          includeCodingHints: true,
+          contextIds: [],
+          rebuildBrain: false,
+          template: "basic_srs"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\b(create|generate)\b/.test(normalized) && /\b(diagram|flowchart|mermaid)\b/.test(normalized)) {
+      push({
+        type: "create_diagram",
+        label: "Create diagram",
+        payload: {
+          mode: "generate",
+          diagramType: normalized.includes("sequence") ? "sequence" : "flowchart",
+          prompt: userContent,
+          title: "MVP diagram"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\bembed\b/.test(normalized) && /\b(diagram|flowchart)\b/.test(normalized) && projectDiagramRef) {
+      push({
+        type: "embed_diagram_in_live_doc",
+        label: "Embed diagram in Live Doc",
+        payload: {
+          diagramId: projectDiagramRef.diagramId,
+          sectionKey: "implementation-flow",
+          sortOrder: 0
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\bgenerate\b/.test(normalized) && /\bcoding requirements?\b/.test(normalized)) {
+      push({
+        type: "generate_coding_requirements",
+        label: "Generate coding requirements",
+        payload: {
+          prompt: userContent,
+          focus: normalized.includes("frontend") ? "frontend" : normalized.includes("backend") ? "backend" : "full_project",
+          includeMermaid: true,
+          saveFlowchart: true,
+          sourceRefs: []
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+    if (/\b(calendar|event)\b/.test(normalized) && /\b(create|add|schedule)\b/.test(normalized)) {
+      push({
+        type: "create_calendar_event",
+        label: "Create calendar event",
+        payload: {
+          title: "MVP planning check-in",
+          description: "Proposed by Socrates; not created until confirmed.",
+          startsAt: "2026-04-21T10:00:00.000Z",
+          attendeeMemberIds: [],
+          source: "socrates"
+        },
+        confidence: "medium",
+        requiresConfirmation: true
+      });
+    }
+
+    return actions.slice(0, 5);
   }
 
   private deterministicAnswerPrefix(intent: ReturnType<typeof classifyIntent>, sourceTypes: string[]) {

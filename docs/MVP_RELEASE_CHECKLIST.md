@@ -50,6 +50,8 @@ npm run smoke:mvp:mock
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
 
+MVP Socrates eval minimums are required before pilot: 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals or category counts below minimum block the backend release.
+
 ## Required MVP Environment Profile
 
 - Create the deployed MVP `.env` from `.env.mvp.example`, not from the default local/full-backend `.env.example`.

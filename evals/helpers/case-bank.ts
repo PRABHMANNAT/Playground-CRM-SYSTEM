@@ -23,16 +23,16 @@ export const SOCRATES_TARGETS: Record<SocratesEvalCase["category"], number> = {
   bad_ambiguous_no_evidence: 20,
   coding_requirements: 0,
   socrates_actions: 0,
-  mvp_generated_prd_srs_quality: 1,
-  mvp_manual_context_retrieval: 1,
-  mvp_image_caption_retrieval: 1,
-  mvp_coding_requirements_extraction: 1,
-  mvp_mermaid_diagram_safety: 1,
-  mvp_responsibility_task_qa: 1,
-  mvp_socrates_action_suggestions: 1,
-  mvp_fireflies_transcript_retrieval: 1,
-  mvp_provider_gating: 1,
-  mvp_low_evidence_honesty: 1
+  mvp_generated_prd_srs_quality: 8,
+  mvp_manual_context_retrieval: 8,
+  mvp_image_caption_retrieval: 8,
+  mvp_coding_requirements_extraction: 10,
+  mvp_mermaid_diagram_safety: 10,
+  mvp_responsibility_task_qa: 8,
+  mvp_socrates_action_suggestions: 10,
+  mvp_fireflies_transcript_retrieval: 8,
+  mvp_provider_gating: 5,
+  mvp_low_evidence_honesty: 10
 };
 
 export const MESSAGE_TARGETS: Record<MessageEvalCase["category"], number> = {

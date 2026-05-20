@@ -758,6 +758,7 @@ function createContextEntry(
     rawText: string;
     contextualText?: string;
     importance?: "normal" | "high";
+    status?: "active" | "deleted";
     attachment?: {
       attachmentKind: string;
       mimeType: string;
@@ -775,7 +776,7 @@ function createContextEntry(
     projectId,
     type: input.type,
     title: input.title,
-    status: "active",
+    status: input.status ?? "active",
     participantsJson: [],
     tagsJson: [],
     sourceDate: now,
@@ -1933,6 +1934,65 @@ export function buildEvalWorld() {
         results[key] = { threadId: "", messageId: "" };
         continue;
       }
+      if (key === "mvp_decision_context_note") {
+        createContextEntry(store, projectId, "mvp_decision_context_note", {
+          type: "decision_note",
+          title: "Manual MVP decision note",
+          rawText: "Decision note: keep the MVP scoped to manual import and Fireflies; do not add direct Slack or Gmail setup for pilot.",
+          importance: "high"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_team_context_note") {
+        createContextEntry(store, projectId, "mvp_team_context_note", {
+          type: "team_note",
+          title: "Team ownership note",
+          rawText: "Team note: Sara owns frontend screens, Ali owns backend APIs, and Nia owns QA smoke verification.",
+          importance: "high"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_task_context_note") {
+        createContextEntry(store, projectId, "mvp_task_context_note", {
+          type: "task_note",
+          title: "Blocked task note",
+          rawText: "Task note: backend approval API remains blocked until the approval copy is finalized.",
+          importance: "high"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_chat_export_context") {
+        createContextEntry(store, projectId, "mvp_chat_export_context", {
+          type: "manual_note",
+          title: "WhatsApp text export",
+          rawText: "Chat export: customer asked to import WhatsApp text manually for MVP instead of connecting WhatsApp Business directly.",
+          importance: "high"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_deleted_context_note") {
+        createContextEntry(store, projectId, "mvp_deleted_context_note", {
+          type: "manual_note",
+          title: "Deleted vendor note",
+          rawText: "Deleted context: use VendorX biometric KYC for launch.",
+          status: "deleted"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_wrong_project_context_note") {
+        createContextEntry(store, resolveProjectId("project_beta"), "mvp_wrong_project_context_note", {
+          type: "manual_note",
+          title: "Wrong project note",
+          rawText: "Wrong-project context: Project Alpha should use a drone dispatch module."
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
       if (key === "mvp_image_caption_context") {
         createContextEntry(store, projectId, "mvp_image_caption_context", {
           type: "screenshot_caption",
@@ -1950,6 +2010,57 @@ export function buildEvalWorld() {
         results[key] = { threadId: "", messageId: "" };
         continue;
       }
+      if (key === "mvp_chart_caption_context") {
+        createContextEntry(store, projectId, "mvp_chart_caption_context", {
+          type: "chart_caption",
+          title: "Weekly reporting funnel chart",
+          rawText: "Socrates only has the user-provided caption/description for this chart. Caption: funnel shows assignment approval, activation, and weekly reporting checkpoints.",
+          contextualText: "Caption-only chart context. The user-provided caption says assignment approval leads to activation and then weekly reporting checkpoints.",
+          attachment: {
+            attachmentKind: "image",
+            mimeType: "image/png",
+            originalFilename: "weekly-reporting-funnel.png",
+            caption: "Funnel shows assignment approval, activation, and weekly reporting checkpoints.",
+            description: "Caption-only chart evidence; no OCR is available."
+          }
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_whatsapp_screenshot_context") {
+        createContextEntry(store, projectId, "mvp_whatsapp_screenshot_context", {
+          type: "screenshot_caption",
+          title: "WhatsApp screenshot context",
+          rawText: "Socrates only has the user-provided caption/description for this screenshot. Caption: WhatsApp screenshot says pilot feedback must be imported manually, not connected as a direct provider.",
+          contextualText: "Caption-only WhatsApp screenshot context. The caption says pilot feedback should be imported manually and WhatsApp Business direct sync is out of MVP scope.",
+          attachment: {
+            attachmentKind: "image",
+            mimeType: "image/png",
+            originalFilename: "whatsapp-feedback.png",
+            caption: "WhatsApp screenshot says pilot feedback must be imported manually, not connected as a direct provider.",
+            description: "Caption-only WhatsApp screenshot evidence; no OCR is available."
+          }
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_deleted_image_context") {
+        createContextEntry(store, projectId, "mvp_deleted_image_context", {
+          type: "screenshot_caption",
+          title: "Deleted image context",
+          rawText: "Deleted image context: screenshot claims Stripe payouts are required for MVP.",
+          status: "deleted",
+          attachment: {
+            attachmentKind: "image",
+            mimeType: "image/png",
+            originalFilename: "deleted-stripe.png",
+            caption: "Stripe payouts are required for MVP.",
+            description: "Deleted caption-only evidence."
+          }
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
       if (key === "mvp_responsibility_backend") {
         createResponsibility(store, projectId, "mvp_responsibility_backend", {
           memberRole: "dev",
@@ -1957,6 +2068,39 @@ export function buildEvalWorld() {
           description: "Ali owns backend manager approval before assignment activation. The task is blocked until API approval copy is confirmed.",
           area: "backend",
           status: "blocked"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_responsibility_frontend") {
+        createResponsibility(store, projectId, "mvp_responsibility_frontend", {
+          assigneeName: "Sara",
+          title: "Build MVP frontend screens",
+          description: "Sara owns frontend project dashboard, context upload, and Socrates panel surfaces.",
+          area: "frontend",
+          status: "in_progress"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_responsibility_auth") {
+        createResponsibility(store, projectId, "mvp_responsibility_auth", {
+          memberRole: "manager",
+          title: "Own MVP authentication setup",
+          description: "Manager owns invite-only authentication setup and access review.",
+          area: "backend",
+          status: "open"
+        });
+        results[key] = { threadId: "", messageId: "" };
+        continue;
+      }
+      if (key === "mvp_responsibility_done") {
+        createResponsibility(store, projectId, "mvp_responsibility_done", {
+          assigneeName: "Nia",
+          title: "Complete smoke checklist",
+          description: "Nia completed MVP dry-run and mock smoke checklist review.",
+          area: "qa",
+          status: "done"
         });
         results[key] = { threadId: "", messageId: "" };
         continue;
