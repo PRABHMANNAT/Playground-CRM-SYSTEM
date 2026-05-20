@@ -2,6 +2,8 @@
 
 This checklist defines the backend MVP release contract for `mvp-v0`. The branch is the same backend with an opt-in runtime profile, not a separate backend repository.
 
+Branch strategy: `main` remains the full-product/future backend branch, while `mvp-v0` remains the separate MVP release branch/profile. GitHub Actions CI runs on pushes to both `main` and `mvp-v0`; MVP dry-run/mock smoke in CI is diagnostic only, and real HTTP smoke remains staging proof outside normal CI.
+
 ## Supported In MVP
 
 - Auth, signup/login/refresh/logout/me, and internal JWT routes.
