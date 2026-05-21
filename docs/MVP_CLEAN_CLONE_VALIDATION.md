@@ -13,9 +13,9 @@ This is not HTTP launch proof. Dry-run and mock smoke commands are diagnostic on
 | Field | Value |
 |---|---|
 | Branch | `mvp-v0` |
-| Validated commit | `ae82eed232944413a9dffcdbf23e263618f67a6a` |
-| Validation timestamp | `2026-05-21T15:13:52.7612832+10:00` |
-| Clean clone path | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestrav2-clean-validation` |
+| Validated commit | `acec21a73347f76f256b91746455ba258539b941` |
+| Validation timestamp | `2026-05-21T16:54:19.2765245+10:00` |
+| Clean clone path | `C:\Users\rames\OneDrive\Desktop\Orchestrav2\orchestra-new-audited-complete-with-missing-docs\orchestrav2-clean-validation-acec21a` |
 | Remote | `https://github.com/KarthikRamesh9149/orchestrav2.git` |
 | Node.js | `v24.14.0` |
 | npm | `11.9.0` |
@@ -28,23 +28,23 @@ The Prisma validation URL above was used only for schema validation. It is not a
 
 | Command | Result | Duration |
 |---|---:|---:|
-| `npm ci` | passed | 34.49s |
-| `npm run prisma:generate` | passed | 6.49s |
-| `DATABASE_URL="postgresql://user:pass@localhost:5432/orchestra" npx prisma validate` | passed | 3.84s |
-| `npm run typecheck` | passed | 33.98s |
-| `npm run build` | passed | 36.66s |
-| `npm test` | passed, 671/671 tests | 23.43s |
-| `npm run eval:socrates` | passed, 364/364 evals | 5.30s |
-| `npm run eval:messages` | passed, 268/268 evals | 3.70s |
-| `npm run eval:all` | passed, Socrates 364/364 and message intelligence 268/268 | 7.01s |
-| `npm run smoke:backend:dry-run` | passed, diagnostic only | 1.97s |
+| `npm ci` | passed | 44.90s |
+| `npm run prisma:generate` | passed | 4.80s |
+| `DATABASE_URL="postgresql://user:pass@localhost:5432/orchestra" npx prisma validate` | passed | 4.10s |
+| `npm run typecheck` | passed | 36.90s |
+| `npm run build` | passed | 37.80s |
+| `npm test` | passed, 674/674 tests | 26.50s |
+| `npm run eval:socrates` | passed, 364/364 evals | 5.10s |
+| `npm run eval:messages` | passed, 268/268 evals | 3.80s |
+| `npm run eval:all` | passed, Socrates 364/364 and message intelligence 268/268 | 6.60s |
+| `npm run smoke:backend:dry-run` | passed, diagnostic only | 1.80s |
 | `npm run smoke:backend:mock` | passed, mock only | 1.70s |
-| `npm run smoke:mvp:dry-run` | passed, diagnostic only | 1.60s |
-| `npm run smoke:mvp:mock` | passed, mock only | 1.60s |
-| `npm run smoke:connectors:fireflies:dry-run` | passed, diagnostic only | 1.73s |
-| `npm run smoke:connectors:fireflies:mock` | passed, mock only | 1.86s |
-| `npm run security:scan:local` | passed | 2.61s |
-| `git diff --check` | passed | 0.36s |
+| `npm run smoke:mvp:dry-run` | passed, diagnostic only | 1.50s |
+| `npm run smoke:mvp:mock` | passed, mock only | 1.50s |
+| `npm run smoke:connectors:fireflies:dry-run` | passed, diagnostic only | 1.80s |
+| `npm run smoke:connectors:fireflies:mock` | passed, mock only | 1.70s |
+| `npm run security:scan:local` | passed | 3.10s |
+| `git diff --check` | passed | 0.50s |
 
 ## GitHub Actions Status
 
@@ -52,9 +52,9 @@ The Prisma validation URL above was used only for schema validation. It is not a
 
 | Run ID | Commit / Title | Status | Trigger | Duration | Timestamp |
 |---|---|---|---|---:|---|
-| `26206740925` | `Fix Fireflies staging readiness mode` | completed / success | push | 1m45s | `2026-05-21T05:09:40Z` |
+| `26210075665` | `Harden Socrates action apply transaction boundary` | completed / success | push | 1m46s | `2026-05-21T06:44:01Z` |
 
-Older CI runs may remain historically failed, but the latest visible CI run for `mvp-v0` after the Fireflies staging readiness fix succeeded.
+Older CI runs may remain historically failed, but the latest visible CI run for `mvp-v0` after the Socrates action transaction hardening succeeded.
 
 ## Remaining Launch Proof Gap
 
@@ -70,4 +70,4 @@ Those commands require real staging infrastructure and configured secrets: deplo
 
 ## Acceptance Statement
 
-For commit `ae82eed232944413a9dffcdbf23e263618f67a6a`, the `mvp-v0` branch passed clean-clone install/build/test/eval/mock-smoke/security validation. No real HTTP smoke was run as part of this proof.
+For commit `acec21a73347f76f256b91746455ba258539b941`, the `mvp-v0` branch passed clean-clone install/build/test/eval/mock-smoke/security validation. No real HTTP smoke was run as part of this proof.
