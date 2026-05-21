@@ -20,8 +20,10 @@ import { JobNames } from "../src/lib/jobs/types.js";
 import { callMicrosoftGraph, signMicrosoftWebhookClientState } from "../src/lib/communications/microsoft-graph.js";
 
 function createEnv(overrides: Record<string, unknown> = {}) {
+  const nodeEnv = (overrides.NODE_ENV as string | undefined) ?? "test";
   return {
-    NODE_ENV: "test",
+    NODE_ENV: nodeEnv,
+    DEPLOYMENT_ENV: (overrides.DEPLOYMENT_ENV as string | undefined) ?? nodeEnv,
     PORT: 3000,
     HOST: "127.0.0.1",
     LOG_LEVEL: "silent",

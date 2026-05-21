@@ -55,6 +55,8 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 ## Required MVP Environment Profile
 
 - Create the deployed MVP `.env` from `.env.mvp.example`, not from the default local/full-backend `.env.example`.
+- For staging proof, use `.env.mvp.staging.example` with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`. For real production, use `.env.mvp.example` with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.
+- If `DEPLOYMENT_ENV` is omitted, `NODE_ENV=production` remains fully strict for backward compatibility.
 - Verify `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, and `MVP_SHOW_VERSION_HISTORY=false`.
 - Verify advanced direct providers, finance, subscriptions, external calendar sync, and Calendly remain disabled unless deliberately re-enabled for a scoped staging test.
 - Fill real database, Redis, storage, AI, and provider secrets only in private deployment configuration. Do not commit `.env`.
@@ -85,7 +87,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - HTTP smoke preflight is blocked by missing staging env, deployed API, DB, worker, storage, AI, or smoke users.
 - Database migrations cannot apply from zero.
 - `pgvector`, worker, storage, Redis/BullMQ where required, or AI providers are unavailable.
-- `SIGNUP_MODE=open` in production.
-- Security headers or rate limiting disabled in production.
+- `SIGNUP_MODE=open` in staging or production.
+- Security headers or rate limiting disabled in staging or production.
 - Connector credentials are stored as raw secrets instead of managed references.
 - Dry-run/mock smoke is presented as launch proof.

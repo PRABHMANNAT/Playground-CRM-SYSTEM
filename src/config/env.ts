@@ -92,6 +92,7 @@ function csvList(defaultValue: string) {
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DEPLOYMENT_ENV: z.enum(["development", "test", "staging", "production"]).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
@@ -315,6 +316,10 @@ const envSchema = z.object({
   METRICS_TOKEN: z.string().optional(),
   CLIENT_SHARE_TOKEN_SECRET: z.string().min(16).default("change_me_client_share_secret")
 }).superRefine((value, context) => {
+  const deploymentEnv = value.DEPLOYMENT_ENV ?? value.NODE_ENV;
+  const isProductionLikeDeployment = deploymentEnv === "staging" || deploymentEnv === "production";
+  const isProductionDeployment = deploymentEnv === "production";
+
   if (value.STORAGE_DRIVER === "s3") {
     for (const field of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
       if (!value[field]) {
@@ -351,7 +356,7 @@ const envSchema = z.object({
     });
   }
 
-  if (value.NODE_ENV === "production" && value.QUEUE_MODE === "inline") {
+  if (isProductionDeployment && value.QUEUE_MODE === "inline") {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["QUEUE_MODE"],
@@ -389,7 +394,7 @@ const envSchema = z.object({
     }
   }
 
-  if (value.NODE_ENV === "production") {
+  if (isProductionLikeDeployment) {
     if (value.SIGNUP_MODE === "open") {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -430,14 +435,6 @@ const envSchema = z.object({
       });
     }
 
-    if (value.STORAGE_DRIVER === "local") {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["STORAGE_DRIVER"],
-        message: "Production requires non-local object storage; set STORAGE_DRIVER=s3"
-      });
-    }
-
     const corsOrigins = value.CORS_ALLOWED_ORIGINS.split(",").map((origin) => origin.trim());
     if (corsOrigins.some((origin) => origin === "*" || origin.includes("*"))) {
       context.addIssue({
@@ -473,14 +470,6 @@ const envSchema = z.object({
       });
     }
 
-    if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "managed_reference") {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["CONNECTOR_CREDENTIAL_VAULT_MODE"],
-        message: "Production requires CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference so provider credentials live in managed secret storage/KMS, not local files"
-      });
-    }
-
     if (isWeakProductionSecret(value.CONNECTOR_OAUTH_STATE_SECRET)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -510,6 +499,51 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CLIENT_SHARE_TOKEN_SECRET"],
         message: "CLIENT_SHARE_TOKEN_SECRET must be at least 32 characters and not use placeholder/default text in production"
+      });
+    }
+
+    if (!value.SOCRATES_ENABLE_MODEL_FALLBACK) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SOCRATES_ENABLE_MODEL_FALLBACK"],
+        message: "Production requires SOCRATES_ENABLE_MODEL_FALLBACK=true"
+      });
+    }
+
+    if (!value.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE"],
+        message: "Production requires SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true"
+      });
+    }
+
+    for (const field of ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
+      if (isUnsafeProductionModel(value[field])) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must be explicitly configured to a non-placeholder production model`
+        });
+      }
+    }
+
+  }
+
+  if (isProductionDeployment) {
+    if (value.STORAGE_DRIVER === "local") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["STORAGE_DRIVER"],
+        message: "Production requires non-local object storage; set STORAGE_DRIVER=s3"
+      });
+    }
+
+    if (value.CONNECTOR_CREDENTIAL_VAULT_MODE !== "managed_reference") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CONNECTOR_CREDENTIAL_VAULT_MODE"],
+        message: "Production requires CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference so provider credentials live in managed secret storage/KMS, not local files"
       });
     }
 
@@ -545,32 +579,6 @@ const envSchema = z.object({
       });
     }
 
-    if (!value.SOCRATES_ENABLE_MODEL_FALLBACK) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["SOCRATES_ENABLE_MODEL_FALLBACK"],
-        message: "Production requires SOCRATES_ENABLE_MODEL_FALLBACK=true"
-      });
-    }
-
-    if (!value.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE"],
-        message: "Production requires SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true"
-      });
-    }
-
-    for (const field of ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
-      if (isUnsafeProductionModel(value[field])) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [field],
-          message: `${field} must be explicitly configured to a non-placeholder production model`
-        });
-      }
-    }
-
     for (const field of [
       "SOCRATES_MODEL_FAST_INPUT_COST_PER_1M",
       "SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M",
@@ -597,7 +605,10 @@ const envSchema = z.object({
       });
     }
   }
-});
+}).transform((value) => ({
+  ...value,
+  DEPLOYMENT_ENV: value.DEPLOYMENT_ENV ?? value.NODE_ENV
+}));
 
 export type AppEnv = z.infer<typeof envSchema>;
 

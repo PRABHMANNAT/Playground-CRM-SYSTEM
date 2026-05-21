@@ -500,9 +500,10 @@ The backend expects the DB owner to provide the following before Day 6 launch-lo
 
 | Requirement | Status / Notes |
 | --- | --- |
+| Deployment validation profile | `NODE_ENV` controls Node runtime behavior. `DEPLOYMENT_ENV` controls app validation. MVP staging should use `NODE_ENV=production` with `DEPLOYMENT_ENV=staging`; production uses `NODE_ENV=production` with `DEPLOYMENT_ENV=production`. Omitting `DEPLOYMENT_ENV` preserves old strict behavior for `NODE_ENV=production`. |
 | Required DB env | Provide `DATABASE_URL` for API/worker runtime. Current shell is missing it and `npx prisma validate` fails with `P1012`. |
 | Direct migration env | Provide `DIRECT_URL` if the hosted Postgres platform separates pooled runtime connections from direct migration connections. |
-| Queue env | Provide production `REDIS_URL`, set `QUEUE_MODE=bullmq`, set `WORKER_CONCURRENCY`, `JOB_DEFAULT_ATTEMPTS`, and `JOB_DEFAULT_BACKOFF_MS`, and confirm API plus worker use the same `QUEUE_PREFIX`. Production `QUEUE_MODE=inline` now fails startup. |
+| Queue env | Provide production `REDIS_URL`, set `QUEUE_MODE=bullmq`, set `WORKER_CONCURRENCY`, `JOB_DEFAULT_ATTEMPTS`, and `JOB_DEFAULT_BACKOFF_MS`, and confirm API plus worker use the same `QUEUE_PREFIX`. `DEPLOYMENT_ENV=production` with `QUEUE_MODE=inline` now fails startup; staging HTTP proof should still use BullMQ to prove worker behavior. |
 | Storage env | For production document upload/viewer flows set `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and endpoint/path-style values if using non-AWS S3. |
 | Postgres extension | Enable `pgvector` before migrations that depend on vector columns/indexes. |
 | Migration commands | With real env, run `npx prisma validate`, `npm run prisma:generate`, and `npm run prisma:deploy`. Record the deployed migration set and database URL target. |

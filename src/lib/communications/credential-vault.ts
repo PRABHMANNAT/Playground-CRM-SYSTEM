@@ -57,7 +57,7 @@ export class CredentialVault {
     };
 
     if (this.env.CONNECTOR_CREDENTIAL_VAULT_MODE === "memory") {
-      if (this.env.NODE_ENV === "production") {
+      if (this.env.DEPLOYMENT_ENV === "production") {
         throw new AppError(
           500,
           "In-memory credential storage is disabled in production",

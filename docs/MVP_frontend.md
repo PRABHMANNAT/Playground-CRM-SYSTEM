@@ -31,7 +31,9 @@ Critical frontend rules:
 | Frontend source in backend repo | Do not add |
 | Backend files copied into frontend | Do not copy; consume API contracts and generate/write frontend types |
 | Route source of truth | `src/modules/**/routes.ts`, `src/modules/**/schemas.ts`, `docs/API_SPEC.md`, `docs/api_point.md` |
-| MVP profile source | `.env.mvp.example`, `docs/MVP_FEATURE_FLAGS.md`, `src/lib/mvp/policy.ts` |
+| MVP profile source | `.env.mvp.example`, `.env.mvp.staging.example`, `docs/MVP_FEATURE_FLAGS.md`, `src/lib/mvp/policy.ts` |
+
+Backend environment note: `NODE_ENV` controls Node/runtime behavior, while `DEPLOYMENT_ENV` controls backend validation strictness. MVP staging should use `NODE_ENV=production` with `DEPLOYMENT_ENV=staging`; real production uses `NODE_ENV=production` with `DEPLOYMENT_ENV=production`. This is backend/infra-owned, but frontend staging should verify which profile it is pointing at before treating HTTP smoke or E2E results as proof.
 
 Handoff files the frontend team should receive:
 

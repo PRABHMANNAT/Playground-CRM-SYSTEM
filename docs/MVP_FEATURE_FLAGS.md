@@ -5,7 +5,8 @@ These flags are runtime profile controls for `mvp-v0`. Normal/full-product behav
 Environment templates:
 
 - `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
-- `.env.mvp.example` is the recommended MVP deployment/staging profile.
+- `.env.mvp.example` is the recommended MVP production profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.
+- `.env.mvp.staging.example` is the recommended MVP staging proof profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`.
 - `main` and `mvp-v0` can remain separate branches; advanced backend code stays in the repo and is hidden or disabled by MVP flags.
 
 ## Backend Defaults
@@ -52,7 +53,7 @@ MVP_ENABLE_IMAGE_CONTEXT=true
 MVP_ENABLE_IMAGE_VISION_SUMMARY=false
 ```
 
-Use `.env.mvp.example` for this profile. It also keeps `FIREFLIES_READINESS_MODE=manual_only`, `SIGNUP_MODE=invite_only`, `SECURITY_HEADERS_ENABLED=true`, and `RATE_LIMIT_ENABLED=true`.
+Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging HTTP proof. Both keep `FIREFLIES_READINESS_MODE=manual_only`, `SIGNUP_MODE=invite_only`, `SECURITY_HEADERS_ENABLED=true`, and `RATE_LIMIT_ENABLED=true`; staging relaxes production-only observability/cost/vault/storage validation while preserving security basics.
 
 ## Provider Rules
 

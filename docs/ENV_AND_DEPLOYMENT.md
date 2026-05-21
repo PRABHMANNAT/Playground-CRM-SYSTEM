@@ -22,7 +22,7 @@ Day 6 smoke variables:
 - `SMOKE_EXPECT_WORKER`
 - `SMOKE_CLIENT_PORTAL`
 
-Default local/full-backend values are documented in `.env.example`. MVP staging/deployment values are documented in `.env.mvp.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
+Default local/full-backend values are documented in `.env.example`. MVP production values are documented in `.env.mvp.example`. MVP staging HTTP proof values are documented in `.env.mvp.staging.example`. `SMOKE_EXPECT_WORKER=true` means parse/index and Product Brain worker timeouts are hard failures. `SMOKE_EXPECT_AI=true` means missing classifier/Socrates behavior is a hard failure. Set either to `false` only for degraded diagnostics.
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`; for the full MVP DB/runtime owner handoff, see `MVP_DAtabase.md`.
 
@@ -34,6 +34,21 @@ Smoke reports are mode-specific:
 - `artifacts/smoke/backend-launch-loop-mock-report.*` is mock-only diagnostic output.
 - `artifacts/smoke/backend-launch-loop-http-report.*` is launch proof only when `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, and executed HTTP requests plus created IDs/version/citation/dashboard/client-leak proof are present.
 - `artifacts/smoke/fireflies-connector-http-report.*` is Fireflies live-provider proof only when `mode=http`, `proofLevel=http`, `status=passed`, `firefliesLiveProviderProven=true`, `canBeUsedForFirefliesLaunchProof=true`, and the full-proof checklist has been exercised.
+
+## Deployment validation profile
+
+`NODE_ENV` is the Node/runtime mode. `DEPLOYMENT_ENV` is the application validation profile. Staging can run an optimized `NODE_ENV=production` process while using `DEPLOYMENT_ENV=staging` so production-only observability, cost, storage, and managed-vault checks do not block staging boot before those operations integrations are fully configured.
+
+If `DEPLOYMENT_ENV` is omitted, the backend resolves it from `NODE_ENV`. This preserves backward compatibility: existing deployments with only `NODE_ENV=production` still receive the full strict production validation profile.
+
+| Environment | `NODE_ENV` | `DEPLOYMENT_ENV` | Purpose | Strictness |
+|---|---|---|---|---|
+| Local dev | `development` | `development` | local work | relaxed |
+| Test | `test` | `test` | automated tests | test-specific |
+| MVP staging | `production` | `staging` | staging HTTP proof | production-like security; production-only ops/cost/vault/storage checks relaxed |
+| Production | `production` | `production` | real users | full strict |
+
+Staging still enforces security basics: no open signup, explicit CORS, security headers, rate limits, strong separate JWT secrets, non-placeholder Socrates models, model fallback, evidence-only degraded mode, and official Fireflies API URL. Production additionally requires BullMQ queue mode, non-local object storage, managed connector credential vault references, protected metrics, trace/error/uptime endpoints, and nonzero AI cost telemetry. Do not use `DEPLOYMENT_ENV=staging` for public production.
 
 ## Socrates CHR-RAG Part 2 environment
 
@@ -237,6 +252,7 @@ Intended for:
 
 ## 5.1 App runtime
 - `NODE_ENV`
+- `DEPLOYMENT_ENV`
 - `PORT`
 - `HOST`
 - `LOG_LEVEL`
@@ -257,7 +273,7 @@ Intended for:
 - `JOB_DEFAULT_ATTEMPTS` optional, default `3`
 - `JOB_DEFAULT_BACKOFF_MS` optional, default `1000`
 
-Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `NODE_ENV=production` and `QUEUE_MODE=inline`, because parsing, sync, Product Brain generation, and dashboard refresh jobs must not run inline by accident.
+Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `DEPLOYMENT_ENV=production` and `QUEUE_MODE=inline`, because parsing, sync, Product Brain generation, and dashboard refresh jobs must not run inline by accident. MVP staging should also use BullMQ for real HTTP proof, but `DEPLOYMENT_ENV=staging` does not block inline mode for constrained staging diagnostics.
 
 ## 5.4 Storage
 - `STORAGE_DRIVER` = `local | s3`
@@ -279,7 +295,7 @@ Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `NODE_ENV=pro
 - `SIGNUP_ALLOWED_EMAIL_DOMAINS` comma-separated list used when `SIGNUP_MODE=invite_only`
 - `PASSWORD_HASH_COST`
 
-Production rejects `SIGNUP_MODE=open`. Use `SIGNUP_MODE=invite_only` with an explicit allowed-domain list for controlled org creation, or `SIGNUP_MODE=disabled` when orgs/users are provisioned out of band.
+Staging and production reject `SIGNUP_MODE=open`. Use `SIGNUP_MODE=invite_only` with an explicit allowed-domain list for controlled org creation, or `SIGNUP_MODE=disabled` when orgs/users are provisioned out of band.
 
 ## 5.6 AI
 - `ANTHROPIC_API_KEY`
@@ -337,7 +353,7 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 - `SOCRATES_STREAM_RATE_LIMIT_MAX`
 - `SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS`
 
-The backend now registers Fastify security headers through `@fastify/helmet` when `SECURITY_HEADERS_ENABLED=true` and generic request limiting through `@fastify/rate-limit` when `RATE_LIMIT_ENABLED=true`. `NODE_ENV=production` fails fast if either control is disabled.
+The backend now registers Fastify security headers through `@fastify/helmet` when `SECURITY_HEADERS_ENABLED=true` and generic request limiting through `@fastify/rate-limit` when `RATE_LIMIT_ENABLED=true`. `DEPLOYMENT_ENV=staging` and `DEPLOYMENT_ENV=production` fail fast if either control is disabled.
 
 `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` define the global baseline. Stricter public-route profiles are applied to:
 - `POST /v1/auth/signup`, `POST /v1/auth/login`, and `POST /v1/auth/refresh` via `AUTH_RATE_LIMIT_*`
@@ -351,7 +367,7 @@ This is application-level protection. Public multi-instance deployments should s
 ## 5.10 Observability
 - `METRICS_TOKEN` required in production
 
-The current repo exposes `/metrics` from the API process. Local/test deployments may leave `METRICS_TOKEN` unset, but `NODE_ENV=production` fails fast unless `METRICS_TOKEN` is a non-placeholder value of at least 32 characters. Runtime comparison uses a length-checked timing-safe comparison. Sentry/OTLP exporter envs are not wired in this backend revision.
+The current repo exposes `/metrics` from the API process. Local/test/staging deployments may leave `METRICS_TOKEN` unset, though staging preflight will warn that `/metrics` was not checked. `DEPLOYMENT_ENV=production` fails fast unless `METRICS_TOKEN` is a non-placeholder value of at least 32 characters. Runtime comparison uses a length-checked timing-safe comparison. Sentry/OTLP exporter envs are not wired in this backend revision.
 
 ---
 
@@ -493,7 +509,7 @@ The local storage driver is still path-contained for development/test: resolved 
 
 ## 8.3 No wildcard CORS in production
 CORS must be explicit.
-This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `*` when `NODE_ENV=production`.
+This is enforced by `src/config/env.ts`; `CORS_ALLOWED_ORIGINS` cannot contain `*` when `DEPLOYMENT_ENV=staging` or `DEPLOYMENT_ENV=production`.
 
 ## 8.4 No weak production token secrets
 Production JWT, connector OAuth state, connector credential encryption, client-share token, and metrics-token secrets must be at least 32 characters and must not use placeholder/default text such as `change_me`, `replace_me`, `dev_*`, or `password`.
@@ -505,6 +521,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 
 - development/test may use `CONNECTOR_CREDENTIAL_VAULT_MODE=memory`
 - local pilot/dev may use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file`
+- MVP staging may use `CONNECTOR_CREDENTIAL_VAULT_MODE=encrypted_file` while managed vault integration is still being wired, but direct provider launch proof is stronger with managed references
 - production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`
 - `CONNECTOR_MANAGED_SECRET_PROVIDER=external_reference` means Prisma stores only an external secret reference; the platform owner must wire that reference to the deployment's managed secret/KMS system before live connector proof
 - OAuth state signing uses `CONNECTOR_OAUTH_STATE_SECRET`
@@ -779,7 +796,7 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 ## MVP Runtime Environment
 
-The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP staging/deployment, copy `.env.mvp.example` to `.env`, then fill real `DATABASE_URL`, Redis, storage, AI, and provider secrets privately. Use `.env.mvp.staging.example` as the placeholder-only staging HTTP smoke template. Do not commit `.env`.
+The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP production, copy `.env.mvp.example` to `.env`, keep `NODE_ENV=production` and `DEPLOYMENT_ENV=production`, then fill real `DATABASE_URL`, Redis, storage, AI, observability, cost, vault, and provider secrets privately. For MVP staging HTTP proof, use `.env.mvp.staging.example` with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`; this keeps production-like Node runtime behavior while applying staging validation. Do not commit `.env`.
 
 `.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling only `manual_import,fireflies_ai`.
 

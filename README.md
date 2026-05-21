@@ -41,7 +41,7 @@ Production frontend source is intentionally not included here. The previous mock
 
 - Backend code, Prisma schema, route schemas, and generated `docs/schema.md` are authoritative.
 - `mvp-v0` is the same backend codebase with an opt-in runtime profile, not a separate backend repo or stripped file copy.
-- `.env.example` is the default local/full-backend example. Use `.env.mvp.example` as the MVP deployment/staging template.
+- `.env.example` is the default local/full-backend example. Use `.env.mvp.example` for MVP production and `.env.mvp.staging.example` for staging HTTP proof. `NODE_ENV` controls Node runtime behavior; `DEPLOYMENT_ENV` controls app validation strictness. Omitting `DEPLOYMENT_ENV` preserves old behavior, so `NODE_ENV=production` remains fully strict.
 - `MVP_MODE=true` with `MVP_EQUAL_PROJECT_ACCESS=true` lets active internal `manager`/`dev` project members share selected MVP-safe actions; normal mode keeps the existing role model unchanged.
 - MVP mode keeps role fields, migrations, Product Brain versioning, audit, and truth-gating internals; it hides advanced surfaces through feature flags instead of deleting code.
 - Part 2 adds lightweight team responsibility context through `ProjectResponsibility`; it is internal project context for dashboard/Socrates, not a full task-management system.

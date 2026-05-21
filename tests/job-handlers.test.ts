@@ -263,6 +263,7 @@ describe("createJobHandlers", () => {
     expect(() =>
       assertProductionQueueMode({
         NODE_ENV: "production",
+        DEPLOYMENT_ENV: "production",
         QUEUE_MODE: "inline"
       } as any)
     ).toThrow(/QUEUE_MODE=bullmq/);

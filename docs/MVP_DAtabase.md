@@ -88,7 +88,7 @@ Owner split:
 | PostgreSQL | Local Postgres acceptable | Managed or controlled Postgres with SSL | Managed HA Postgres recommended |
 | pgvector | Must be enabled | Must be enabled before migrations that create vector columns/indexes | Must be enabled and monitored |
 | Redis/BullMQ | `QUEUE_MODE=inline` acceptable for some local diagnostics; `bullmq` preferred for worker proof | `QUEUE_MODE=bullmq` with `REDIS_URL` | `QUEUE_MODE=bullmq` required by runtime validation |
-| Object storage | `STORAGE_DRIVER=local` allowed | S3-compatible storage recommended/expected | `STORAGE_DRIVER=s3`; local storage rejected in production |
+| Object storage | `STORAGE_DRIVER=local` allowed | S3-compatible storage recommended/expected for HTTP proof | `STORAGE_DRIVER=s3`; local storage rejected when `DEPLOYMENT_ENV=production` |
 | API service | `npm run dev` | Deployed API service | Deployed API service behind approved gateway |
 | Worker service | `npm run worker` | Deployed worker service | Deployed worker service with queue monitoring |
 | AI providers | Optional for degraded local diagnostics | Required when `SMOKE_EXPECT_AI=true` | Required; production models/cost vars must be real |
@@ -99,6 +99,13 @@ Owner split:
 ## 5. Required Environment Variables
 
 Do not commit real secrets. Values shown here are placeholders or local examples only.
+
+### 5.0 Deployment Validation Profile
+
+| Env Var | Required For | Local Example | Staging/Prod Rule | Owner | Notes |
+|---|---|---|---|---|---|
+| `NODE_ENV` | Node/runtime behavior | `development` | Staging and production normally use `production` | Backend/Infra | Conventional Node mode only |
+| `DEPLOYMENT_ENV` | App validation strictness | `development` | `staging` for MVP staging proof; `production` for real production | Backend/Infra | If omitted, resolves from `NODE_ENV`; `NODE_ENV=production` remains strict |
 
 ### 5.1 Database
 
@@ -112,7 +119,7 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 | Env Var | Required For | Local Example | Staging/Prod Rule | Owner | Notes |
 |---|---|---|---|---|---|
 | `REDIS_URL` | BullMQ queue and worker | `redis://localhost:6379` | Required when `QUEUE_MODE=bullmq` | DB/Infra | Worker and API must agree |
-| `QUEUE_MODE` | Job dispatch behavior | `inline` or `bullmq` | Production must use `bullmq` | Backend/DB | Runtime accepts only `bullmq` or `inline` |
+| `QUEUE_MODE` | Job dispatch behavior | `inline` or `bullmq` | `DEPLOYMENT_ENV=production` must use `bullmq`; staging proof should use `bullmq` | Backend/DB | Runtime accepts only `bullmq` or `inline` |
 | `QUEUE_PREFIX` | Queue namespace | `orchestra` | Stable per environment | DB/Infra | Worker queue is `${QUEUE_PREFIX}-jobs` |
 | `WORKER_CONCURRENCY` | Worker throughput | `5` | Tune with DB/Redis capacity | Backend/DB | Env schema range is 1 to 50 |
 | `JOB_DEFAULT_ATTEMPTS` | Job retry count | `3` | Tune with runbook | Backend/DB | Env schema range is 1 to 10 |
@@ -122,7 +129,7 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 
 | Env Var | Required For | Local Example | Staging/Prod Rule | Owner | Notes |
 |---|---|---|---|---|---|
-| `STORAGE_DRIVER` | Document/context attachment storage | `local` | Production requires `s3` | Infra/Backend | Runtime rejects local storage in production |
+| `STORAGE_DRIVER` | Document/context attachment storage | `local` | `DEPLOYMENT_ENV=production` requires `s3`; staging may boot with local but should use S3 for HTTP proof | Infra/Backend | DB stores metadata/storage keys, not file bytes |
 | `STORAGE_LOCAL_ROOT` | Local storage root | `./storage` | Not for production | Infra | DB stores metadata/storage keys, not file bytes |
 | `S3_BUCKET` | S3 storage | blank locally | Required when `STORAGE_DRIVER=s3` | Infra | No real bucket names in repo |
 | `S3_REGION` | S3 storage | blank locally | Required for S3 | Infra | Provider-specific |
@@ -182,13 +189,13 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 
 | Env Var | Required For | Local Example | Staging/Prod Rule | Owner | Notes |
 |---|---|---|---|---|---|
-| `JWT_ACCESS_SECRET` | JWT signing | local placeholder | Strong secret, at least 32 chars in production | Security/Backend | Secret |
-| `JWT_REFRESH_SECRET` | Refresh JWT signing | local placeholder | Strong secret, at least 32 chars in production | Security/Backend | Secret |
-| `CLIENT_SHARE_TOKEN_SECRET` | Client share token signing | local placeholder | Strong secret, at least 32 chars in production | Security/Backend | Secret |
-| `SIGNUP_MODE` | Signup policy | `open` local | `invite_only` or `disabled` in production | Backend/Security | Production rejects open signup |
-| `SIGNUP_ALLOWED_EMAIL_DOMAINS` | Invite-only domains | blank local | Required when invite-only in production | Backend/Security | Comma-separated |
+| `JWT_ACCESS_SECRET` | JWT signing | local placeholder | Strong secret, at least 32 chars in staging/production | Security/Backend | Secret |
+| `JWT_REFRESH_SECRET` | Refresh JWT signing | local placeholder | Strong secret, at least 32 chars in staging/production | Security/Backend | Secret |
+| `CLIENT_SHARE_TOKEN_SECRET` | Client share token signing | local placeholder | Strong secret, at least 32 chars in staging/production | Security/Backend | Secret |
+| `SIGNUP_MODE` | Signup policy | `open` local | `invite_only` or `disabled` in staging/production | Backend/Security | Staging/production reject open signup |
+| `SIGNUP_ALLOWED_EMAIL_DOMAINS` | Invite-only domains | blank local | Required when invite-only in staging/production | Backend/Security | Comma-separated |
 | `PASSWORD_HASH_COST` | Password hashing | `12` | Keep 12 unless security approves change | Backend/Security | Env schema range 8 to 15 |
-| `METRICS_TOKEN` | `/metrics` protection | blank local | Strong token required in production | Infra/Security | Preflight checks metrics only when provided |
+| `METRICS_TOKEN` | `/metrics` protection | blank local | Strong token required in production; optional warning-level in staging | Infra/Security | Preflight checks metrics only when provided |
 
 ### 5.7 AI
 
@@ -218,7 +225,7 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 | `FIREFLIES_SYNC_TIMEOUT_MS` | Provider timeout | `30000` | Tune with provider | Backend | Env schema range 1000 to 120000 |
 | `FIREFLIES_ALLOW_RECORDING_URLS` | Provider URL exposure | `false` | Keep false unless approved | Security/Backend | Avoid leaking provider URLs |
 | `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS` | Transcript provider URL exposure | `false` | Keep false unless approved | Security/Backend | Avoid leaking provider URLs |
-| `CONNECTOR_CREDENTIAL_VAULT_MODE` | Provider credential storage | `encrypted_file` local | `managed_reference` in production | Security/Infra | Production rejects non-managed mode |
+| `CONNECTOR_CREDENTIAL_VAULT_MODE` | Provider credential storage | `encrypted_file` local | `managed_reference` in production; staging may use `encrypted_file` until managed vault is wired | Security/Infra | Production rejects non-managed mode |
 | `CONNECTOR_CREDENTIAL_ENCRYPTION_KEY` | Local encrypted vault | placeholder | Strong, separate from OAuth state secret | Security | Secret |
 | `CONNECTOR_OAUTH_STATE_SECRET` | OAuth state signing | placeholder | Strong, separate from credential encryption key | Security | Secret |
 

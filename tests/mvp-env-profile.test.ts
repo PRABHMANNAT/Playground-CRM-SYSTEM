@@ -21,20 +21,26 @@ function parseEnvText(text: string) {
 describe("MVP environment profile examples", () => {
   it(".env.example points MVP deployments to .env.mvp.example", () => {
     const defaultEnv = readRepoFile(".env.example");
+    const values = parseEnvText(defaultEnv);
 
     expect(defaultEnv).toContain("Default local/full-backend example");
-    expect(defaultEnv).toContain("For MVP deployment/staging, use `.env.mvp.example`");
+    expect(defaultEnv).toContain("For MVP production deployment, use `.env.mvp.example`");
+    expect(defaultEnv).toContain("For MVP staging HTTP proof, use `.env.mvp.staging.example`");
     expect(defaultEnv).toContain("MVP deployment profile: see `.env.mvp.example`");
+    expect(values.get("DEPLOYMENT_ENV")).toBe("development");
   });
 
   it(".env.mvp.example contains the simplified MVP deployment profile", () => {
     const mvpEnv = readRepoFile(".env.mvp.example");
     const values = parseEnvText(mvpEnv);
 
-    expect(mvpEnv).toContain("MVP deployment/staging environment template");
+    expect(mvpEnv).toContain("MVP production deployment environment template");
+    expect(mvpEnv).toContain("For staging HTTP proof, use `.env.mvp.staging.example`");
     expect(mvpEnv).toContain("Do not commit `.env`");
     expect(mvpEnv).toContain("Dry-run/mock smoke is diagnostic only");
 
+    expect(values.get("NODE_ENV")).toBe("production");
+    expect(values.get("DEPLOYMENT_ENV")).toBe("production");
     expect(values.get("MVP_MODE")).toBe("true");
     expect(values.get("MVP_EQUAL_PROJECT_ACCESS")).toBe("true");
     expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai");
@@ -84,5 +90,27 @@ describe("MVP environment profile examples", () => {
     for (const key of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "CLIENT_SHARE_TOKEN_SECRET", "CONNECTOR_OAUTH_STATE_SECRET", "CONNECTOR_CREDENTIAL_ENCRYPTION_KEY"]) {
       expect(values.get(key), `${key} should be blank in .env.mvp.example`).toBe("");
     }
+  });
+
+  it(".env.mvp.staging.example uses production runtime with staging validation", () => {
+    const stagingEnv = readRepoFile(".env.mvp.staging.example");
+    const values = parseEnvText(stagingEnv);
+
+    expect(values.get("NODE_ENV")).toBe("production");
+    expect(values.get("DEPLOYMENT_ENV")).toBe("staging");
+    expect(values.get("SECURITY_HEADERS_ENABLED")).toBe("true");
+    expect(values.get("RATE_LIMIT_ENABLED")).toBe("true");
+    expect(values.get("SIGNUP_MODE")).toBe("invite_only");
+    expect(values.get("MVP_MODE")).toBe("true");
+    expect(values.get("MVP_EQUAL_PROJECT_ACCESS")).toBe("true");
+    expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai");
+    expect(values.get("MVP_ENABLE_ADVANCED_CONNECTORS")).toBe("false");
+    expect(values.get("MVP_ENABLE_CLIENT_PORTAL")).toBe("false");
+    expect(values.get("MVP_ENABLE_PROJECT_FINANCE")).toBe("false");
+    expect(values.get("MVP_ENABLE_PROJECT_SUBSCRIPTIONS")).toBe("false");
+    expect(values.get("MVP_ENABLE_CALENDAR_SYNC")).toBe("false");
+    expect(values.get("MVP_SIMPLE_CHANGE_APPLY")).toBe("true");
+    expect(values.get("MVP_REQUIRE_MANAGER_APPROVAL")).toBe("false");
+    expect(values.get("MVP_SHOW_VERSION_HISTORY")).toBe("false");
   });
 });

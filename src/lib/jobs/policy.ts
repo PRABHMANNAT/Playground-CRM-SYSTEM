@@ -44,7 +44,7 @@ export function getJobExecutionPolicy(jobName: JobName, env: AppEnv): JobExecuti
 }
 
 export function assertProductionQueueMode(env: AppEnv) {
-  if (env.NODE_ENV === "production" && env.QUEUE_MODE === "inline") {
+  if (env.DEPLOYMENT_ENV === "production" && env.QUEUE_MODE === "inline") {
     throw new Error("Production must use QUEUE_MODE=bullmq; inline heavy jobs are disabled for pilot reliability");
   }
 }

@@ -13,7 +13,7 @@ npm run smoke:mvp:http
 
 CI runs only `smoke:mvp:dry-run` and `smoke:mvp:mock`. Do not require `smoke:mvp:http` in CI unless staging API, database, worker, storage, AI, auth, and smoke credentials are available.
 
-Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; run `npm run smoke:http:preflight` first. Use `.env.mvp.example` for the MVP runtime profile and `.env.mvp.staging.example` for staging smoke variables, then copy values into private deployment or shell configuration.
+Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; run `npm run smoke:http:preflight` first. Use `.env.mvp.example` for MVP production (`NODE_ENV=production`, `DEPLOYMENT_ENV=production`) and `.env.mvp.staging.example` for staging proof (`NODE_ENV=production`, `DEPLOYMENT_ENV=staging`), then copy values into private deployment or shell configuration.
 
 For the full MVP frontend handoff, see [MVP_frontend.md](MVP_frontend.md).
 

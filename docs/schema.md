@@ -5899,6 +5899,7 @@ Source: `src/config/env.ts`.
 | Variable | Zod expression | Default | Required | Sensitive |
 | --- | --- | --- | --- | --- |
 | NODE_ENV | z.enum(["development", "test", "production"]).default("development") | "development" | no | no |
+| DEPLOYMENT_ENV | z.enum(["development", "test", "staging", "production"]).optional(), resolved from NODE_ENV when omitted | NODE_ENV value | no | no |
 | PORT | z.coerce.number().int().positive().default(3000) | 3000 | no | no |
 | HOST | z.string().default("0.0.0.0") | "0.0.0.0" | no | no |
 | LOG_LEVEL | z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info") | "info" | no | no |
@@ -6081,14 +6082,11 @@ Source: `src/config/env.ts`.
 | METRICS_TOKEN | z.string().optional() | - | no | yes |
 | CLIENT_SHARE_TOKEN_SECRET | z.string().min(16).default("change_me_client_share_secret") | "change_me_client_share_secret" | no | yes |
 
-Production fail-fast rules implemented in `src/config/env.ts` include:
+Deployment fail-fast rules implemented in `src/config/env.ts` include:
 
-- `QUEUE_MODE=inline` is rejected in production.
-- `STORAGE_DRIVER=local` is rejected in production.
-- Wildcard CORS origins are rejected in production.
-- Weak/default JWT, connector OAuth state, client share token, and metrics token secrets are rejected in production.
-- `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference` is required in production so provider credentials live in managed secret storage/KMS instead of local encrypted files.
-- Placeholder Socrates model names and zero-cost production AI telemetry are rejected.
+- If `DEPLOYMENT_ENV` is omitted, it resolves from `NODE_ENV`; `NODE_ENV=production` remains fully strict.
+- `DEPLOYMENT_ENV=staging` enforces production-like security basics: no open signup, explicit CORS, security headers, rate limiting, strong separate JWT/client/connector secrets, official Fireflies API URL, model fallback, evidence-only degraded mode, and non-placeholder Socrates model names.
+- `DEPLOYMENT_ENV=production` additionally rejects `QUEUE_MODE=inline`, rejects `STORAGE_DRIVER=local`, requires `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`, requires strong `METRICS_TOKEN`, requires trace/error/uptime endpoints, and rejects zero-cost production AI telemetry.
 
 
 ## 24. Credential Vault Schema
@@ -6099,7 +6097,7 @@ Runtime invariants:
 
 - Provider OAuth credentials are vault data, not API DTO data.
 - Prisma rows may persist an internal credential reference, but connector DTOs must strip it.
-- Production requires managed-reference credential vault mode by env validation; encrypted-file vaulting remains dev/pilot-only.
+- Production requires managed-reference credential vault mode by env validation; encrypted-file vaulting remains dev/pilot/staging-only and is not public-launch proof.
 
 
 ## 25. OAuth State/Webhook Schemas

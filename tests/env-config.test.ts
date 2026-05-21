@@ -48,6 +48,44 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
   };
 }
 
+function applyBaseStagingEnv(overrides: NodeJS.ProcessEnv = {}) {
+  process.env = {
+    ...originalEnv,
+    NODE_ENV: "production",
+    DEPLOYMENT_ENV: "staging",
+    APP_BASE_URL: "https://api.staging.orchestra.example",
+    FRONTEND_BASE_URL: "https://staging.orchestra.example",
+    CLIENT_PORTAL_BASE_URL: "",
+    CORS_ALLOWED_ORIGINS: "https://staging.orchestra.example",
+    SECURITY_HEADERS_ENABLED: "true",
+    RATE_LIMIT_ENABLED: "true",
+    DATABASE_URL: "postgresql://user:pass@staging-db.example:5432/orchestra",
+    REDIS_URL: "",
+    QUEUE_MODE: "inline",
+    STORAGE_DRIVER: "local",
+    JWT_ACCESS_SECRET: "staging_access_secret_32_chars_minimum",
+    JWT_REFRESH_SECRET: "staging_refresh_secret_32_chars_minimum",
+    SIGNUP_MODE: "invite_only",
+    SIGNUP_ALLOWED_EMAIL_DOMAINS: "orchestra.example",
+    CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+    CONNECTOR_OAUTH_STATE_SECRET: "staging_connector_state_32_chars_minimum",
+    CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: "staging_connector_encrypt_32_chars_minimum",
+    CLIENT_SHARE_TOKEN_SECRET: "staging_client_share_32_chars_minimum",
+    METRICS_TOKEN: "",
+    TRACE_EXPORTER_OTLP_ENDPOINT: "",
+    ERROR_AGGREGATION_DSN: "",
+    UPTIME_CHECK_URLS: "",
+    SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0",
+    SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: "0",
+    SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: "0",
+    SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M: "0",
+    SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: "0",
+    SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: "0",
+    SOCRATES_EMBEDDING_COST_PER_1M: "0",
+    ...overrides
+  };
+}
+
 function expectEnvIssue(path: string) {
   try {
     getEnv();
@@ -155,6 +193,68 @@ describe("MVP environment flags", () => {
 });
 
 describe("production environment safety", () => {
+  it("resolves DEPLOYMENT_ENV from NODE_ENV when omitted for backward compatibility", () => {
+    applyBaseTestEnv({ NODE_ENV: "test" });
+    expect(getEnv()).toMatchObject({ NODE_ENV: "test", DEPLOYMENT_ENV: "test" });
+
+    applyBaseTestEnv({ NODE_ENV: "development" });
+    expect(getEnv()).toMatchObject({ NODE_ENV: "development", DEPLOYMENT_ENV: "development" });
+
+    applyBaseProductionEnv();
+    expect(getEnv()).toMatchObject({ NODE_ENV: "production", DEPLOYMENT_ENV: "production" });
+  });
+
+  it("keeps NODE_ENV=production strict when DEPLOYMENT_ENV is omitted", () => {
+    applyBaseProductionEnv({
+      TRACE_EXPORTER_OTLP_ENDPOINT: "",
+      ERROR_AGGREGATION_DSN: "",
+      UPTIME_CHECK_URLS: "",
+      METRICS_TOKEN: "",
+      SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0"
+    });
+
+    for (const path of [
+      "TRACE_EXPORTER_OTLP_ENDPOINT",
+      "ERROR_AGGREGATION_DSN",
+      "UPTIME_CHECK_URLS",
+      "METRICS_TOKEN",
+      "SOCRATES_MODEL_FAST_INPUT_COST_PER_1M"
+    ]) {
+      expectEnvIssue(path);
+    }
+  });
+
+  it("allows staging to run NODE_ENV=production without production-only ops, cost, storage, and vault blockers", () => {
+    applyBaseStagingEnv();
+
+    expect(getEnv()).toMatchObject({
+      NODE_ENV: "production",
+      DEPLOYMENT_ENV: "staging",
+      QUEUE_MODE: "inline",
+      STORAGE_DRIVER: "local",
+      CONNECTOR_CREDENTIAL_VAULT_MODE: "encrypted_file",
+      METRICS_TOKEN: "",
+      TRACE_EXPORTER_OTLP_ENDPOINT: undefined,
+      ERROR_AGGREGATION_DSN: undefined,
+      UPTIME_CHECK_URLS: "",
+      SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: 0
+    });
+  });
+
+  it("keeps production-like security validation in staging", () => {
+    applyBaseStagingEnv({ JWT_ACCESS_SECRET: "change_me_access" });
+    expectEnvIssue("JWT_ACCESS_SECRET");
+
+    applyBaseStagingEnv({ CORS_ALLOWED_ORIGINS: "https://staging.orchestra.example,*" });
+    expectEnvIssue("CORS_ALLOWED_ORIGINS");
+
+    applyBaseStagingEnv({ SIGNUP_MODE: "open" });
+    expectEnvIssue("SIGNUP_MODE");
+
+    applyBaseStagingEnv({ SOCRATES_MODEL_FAST: "test-model" });
+    expectEnvIssue("SOCRATES_MODEL_FAST");
+  });
+
   it("rejects local storage in production", () => {
     applyBaseProductionEnv({ STORAGE_DRIVER: "local" });
 
