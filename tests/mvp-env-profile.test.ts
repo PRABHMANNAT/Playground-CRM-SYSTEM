@@ -112,5 +112,6 @@ describe("MVP environment profile examples", () => {
     expect(values.get("MVP_SIMPLE_CHANGE_APPLY")).toBe("true");
     expect(values.get("MVP_REQUIRE_MANAGER_APPROVAL")).toBe("false");
     expect(values.get("MVP_SHOW_VERSION_HISTORY")).toBe("false");
+    expect(values.get("FIREFLIES_READINESS_MODE")).toBe("manual_only");
   });
 });
