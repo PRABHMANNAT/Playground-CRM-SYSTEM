@@ -1120,7 +1120,7 @@ Persisted Socrates action proposals. These rows are internal MVP apply/reject re
 - `action_type` enum: `generate_prd | generate_srs | create_context_note | create_diagram | embed_diagram_in_live_doc | generate_coding_requirements | create_responsibility | assign_task | update_team_member_responsibility | create_calendar_event`
 - `label` text
 - `payload_json` jsonb
-- `status` enum: `proposed | applied | rejected | failed`
+- `status` enum: `proposed | applying | applied | rejected | failed`; `applying` is a transient execution claim and prevents duplicate domain side effects while the backend applies the action.
 - `result_json` jsonb nullable
 - `failure_reason` text nullable
 - `created_by_user_id` UUID FK -> users.id

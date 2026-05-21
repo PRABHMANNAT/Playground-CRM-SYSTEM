@@ -895,7 +895,7 @@ Action types:
 
 Statuses:
 
-`proposed`, `applied`, `rejected`, `failed`
+`proposed`, `applying`, `applied`, `rejected`, `failed`
 
 Reject body:
 

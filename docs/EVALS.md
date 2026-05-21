@@ -442,6 +442,6 @@ Part 8 adds deterministic tests/eval expectations for:
 - no-auto-apply behavior for assignment, Live Doc embed, diagram, generated document, coding requirements, context, responsibility, and calendar actions.
 - strict action payload validation, including unsafe Mermaid/HTML/script rejection and secret-like key rejection.
 - project-scoped reference validation and client-safe exclusion of `suggested_actions`.
-- action audit/status behavior: `proposed`, `applied`, `rejected`, and `failed`.
+- action audit/status behavior: `proposed`, transient `applying`, `applied`, `rejected`, and `failed`.
 
 These evals prove action safety and contract behavior. They do not prove that a live model will always infer the best action label or payload.

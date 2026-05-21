@@ -32,7 +32,7 @@ export const socratesActionTypeSchema = z.enum([
   "create_calendar_event"
 ]);
 
-export const socratesActionStatusSchema = z.enum(["proposed", "applied", "rejected", "failed"]);
+export const socratesActionStatusSchema = z.enum(["proposed", "applying", "applied", "rejected", "failed"]);
 
 const documentGenerationBasePayloadSchema = z
   .object({

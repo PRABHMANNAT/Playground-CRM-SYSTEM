@@ -2313,7 +2313,7 @@ Routes:
 
 Action types: `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, and `create_calendar_event`.
 
-Statuses: `proposed`, `applied`, `rejected`, and `failed`.
+Statuses: `proposed`, `applying`, `applied`, `rejected`, and `failed`. `applying` is a transient backend status while a confirmed action is executing; clients should not retry the same action while it is applying.
 
 Create request:
 

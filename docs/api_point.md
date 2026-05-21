@@ -3856,7 +3856,7 @@ Routes:
 
 Action types: `generate_prd`, `generate_srs`, `create_context_note`, `create_diagram`, `embed_diagram_in_live_doc`, `generate_coding_requirements`, `create_responsibility`, `assign_task`, `update_team_member_responsibility`, `create_calendar_event`.
 
-Statuses: `proposed`, `applied`, `rejected`, `failed`.
+Statuses: `proposed`, `applying`, `applied`, `rejected`, `failed`. `applying` is transient while the backend executes the confirmed action.
 
 Create example:
 

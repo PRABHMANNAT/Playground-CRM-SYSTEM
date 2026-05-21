@@ -146,103 +146,80 @@ export class SocratesActionService {
 
   async applyAction(projectId: string, actionId: string, actorUserId: string) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
-    const outcome = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "socrates_actions" WHERE "id" = ${actionId}::uuid AND "project_id" = ${projectId}::uuid FOR UPDATE`;
-      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
-      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
-      if (row.status === "applied") {
-        return { row, auditType: null as string | null, auditPayload: null as unknown };
-      }
-      if (row.status === "rejected") {
-        throw new AppError(409, "Socrates action has already been rejected", "socrates_action_rejected");
-      }
-      if (row.status === "failed") {
-        throw new AppError(409, "Socrates action has failed; create a new action to retry", "socrates_action_failed");
-      }
-
-      const payload = this.parsePayload(row.actionType, row.payloadJson);
-      try {
-        await this.validateActionReferences(projectId, row.actionType, payload);
-        const result = await this.executeAction(projectId, actorUserId, row.actionType, payload);
-        const storedResult = this.toStoredResult(result);
-        const updated = await tx.socratesAction.update({
-          where: { id: row.id },
-          data: {
-            status: "applied",
-            resultJson: storedResult as Prisma.InputJsonValue,
-            failureReason: null,
-            appliedByUserId: actorUserId,
-            appliedAt: new Date()
-          }
-        });
-        return {
-          row: updated,
-          auditType: "socrates_action_applied",
-          auditPayload: {
-            ...this.baseAuditPayload(updated, actorUserId),
-            appliedByUserId: actorUserId,
-            result: this.auditResult(storedResult)
-          }
-        };
-      } catch (error) {
-        const failureReason = error instanceof AppError || error instanceof Error ? error.message : "Action failed";
-        const failed = await tx.socratesAction.update({
-          where: { id: row.id },
-          data: {
-            status: "failed",
-            failureReason: failureReason.slice(0, 1000),
-            resultJson: { errorCode: error instanceof AppError ? error.code : "socrates_action_apply_failed" },
-            appliedByUserId: actorUserId,
-            appliedAt: new Date()
-          }
-        });
-        return {
-          row: failed,
-          auditType: "socrates_action_failed",
-          auditPayload: {
-            ...this.baseAuditPayload(failed, actorUserId),
-            appliedByUserId: actorUserId,
-            failureReason: failed.failureReason
-          }
-        };
-      }
-    }, { timeout: 120_000 });
-
-    if (outcome.auditType) {
-      await this.invalidateSuggestions(projectId, outcome.row.sessionId);
-      if (outcome.row.status === "applied") {
-        await this.refreshDashboard(projectId, `socrates_action_applied_${outcome.row.actionType}`);
-      }
-      await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
+    const claim = await this.claimActionForApply(projectId, actionId, actorUserId);
+    if (claim.kind === "already_applied") {
+      return this.toDto(claim.row);
     }
+
+    const row = claim.row;
+    let payload: unknown;
+    try {
+      payload = this.parsePayload(row.actionType, row.payloadJson);
+      await this.validateActionReferences(projectId, row.actionType, payload);
+    } catch (error) {
+      const outcome = await this.finalizeFailedAction(projectId, row.id, actorUserId, error);
+      await this.invalidateSuggestions(projectId, outcome.row.sessionId);
+      await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
+      return this.toDto(outcome.row);
+    }
+
+    let result: ActionResult;
+    try {
+      result = await this.executeAction(projectId, actorUserId, row.actionType, payload);
+    } catch (error) {
+      const outcome = await this.finalizeFailedAction(projectId, row.id, actorUserId, error);
+      await this.invalidateSuggestions(projectId, outcome.row.sessionId);
+      await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
+      return this.toDto(outcome.row);
+    }
+
+    const storedResult = this.toStoredResult(result);
+    const outcome = await this.finalizeAppliedAction(projectId, row.id, actorUserId, storedResult);
+    await this.invalidateSuggestions(projectId, outcome.row.sessionId);
+    await this.refreshDashboard(projectId, `socrates_action_applied_${outcome.row.actionType}`);
+    await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
     return this.toDto(outcome.row);
   }
 
   async rejectAction(projectId: string, actionId: string, actorUserId: string, input: RejectActionBodyInput) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
-    const row = await this.loadAction(projectId, actionId);
-    if (row.status === "applied") {
-      throw new AppError(409, "Applied Socrates actions cannot be rejected", "socrates_action_already_applied");
-    }
-    if (row.status === "rejected") {
-      return this.toDto(row);
-    }
-    const updated = await this.prisma.socratesAction.update({
-      where: { id: row.id },
-      data: {
-        status: "rejected",
-        failureReason: input.reason ?? null,
-        rejectedByUserId: actorUserId,
-        rejectedAt: new Date()
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await this.lockActionRow(tx, projectId, actionId);
+      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
+      if (row.status === "applied") {
+        throw new AppError(409, "Applied Socrates actions cannot be rejected", "socrates_action_already_applied");
       }
+      if (row.status === "applying") {
+        throw new AppError(409, "Socrates action is already being applied", "socrates_action_applying");
+      }
+      if (row.status === "rejected") {
+        return { row, audit: false as const, auditPayload: null as unknown };
+      }
+      const updated = await tx.socratesAction.update({
+        where: { id: row.id },
+        data: {
+          status: "rejected",
+          failureReason: input.reason ?? null,
+          rejectedByUserId: actorUserId,
+          rejectedAt: new Date()
+        }
+      });
+      return {
+        row: updated,
+        audit: true as const,
+        auditPayload: {
+          ...this.baseAuditPayload(updated, actorUserId),
+          rejectedByUserId: actorUserId,
+          reason: input.reason ?? null
+        }
+      };
     });
-    await this.invalidateSuggestions(projectId, row.sessionId);
-    await this.audit(updated, actorUserId, "socrates_action_rejected", {
-      ...this.baseAuditPayload(updated, actorUserId),
-      rejectedByUserId: actorUserId,
-      reason: input.reason ?? null
-    });
-    return this.toDto(updated);
+    if (outcome.audit) {
+      await this.invalidateSuggestions(projectId, outcome.row.sessionId);
+      await this.audit(outcome.row, actorUserId, "socrates_action_rejected", outcome.auditPayload);
+    }
+    return this.toDto(outcome.row);
   }
 
   async validateActionReferences(projectId: string, actionType: SocratesActionTypeInput, payload: unknown) {
@@ -399,6 +376,106 @@ export class SocratesActionService {
     const row = await this.prisma.socratesAction.findFirst({ where: { id: actionId, projectId } });
     if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
     return row;
+  }
+
+  private async lockActionRow(tx: Prisma.TransactionClient, projectId: string, actionId: string) {
+    await tx.$queryRaw`SELECT "id" FROM "socrates_actions" WHERE "id" = ${actionId}::uuid AND "project_id" = ${projectId}::uuid FOR UPDATE`;
+  }
+
+  private async claimActionForApply(projectId: string, actionId: string, actorUserId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockActionRow(tx, projectId, actionId);
+      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
+      if (row.status === "applied") {
+        return { kind: "already_applied" as const, row };
+      }
+      if (row.status === "rejected") {
+        throw new AppError(409, "Socrates action has already been rejected", "socrates_action_rejected");
+      }
+      if (row.status === "failed") {
+        throw new AppError(409, "Socrates action has failed; create a new action to retry", "socrates_action_failed");
+      }
+      if (row.status === "applying") {
+        throw new AppError(409, "Socrates action is already being applied", "socrates_action_applying");
+      }
+
+      const claimed = await tx.socratesAction.update({
+        where: { id: row.id },
+        data: {
+          status: "applying",
+          failureReason: null,
+          appliedByUserId: actorUserId
+        }
+      });
+      return { kind: "claimed" as const, row: claimed };
+    });
+  }
+
+  private async finalizeAppliedAction(
+    projectId: string,
+    actionId: string,
+    actorUserId: string,
+    storedResult: StoredActionResult
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockActionRow(tx, projectId, actionId);
+      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
+      if (row.status !== "applying") {
+        throw new AppError(409, "Socrates action is no longer applying", `socrates_action_${row.status}`);
+      }
+      const updated = await tx.socratesAction.update({
+        where: { id: row.id },
+        data: {
+          status: "applied",
+          resultJson: storedResult as Prisma.InputJsonValue,
+          failureReason: null,
+          appliedByUserId: actorUserId,
+          appliedAt: new Date()
+        }
+      });
+      return {
+        row: updated,
+        auditType: "socrates_action_applied",
+        auditPayload: {
+          ...this.baseAuditPayload(updated, actorUserId),
+          appliedByUserId: actorUserId,
+          result: this.auditResult(storedResult)
+        }
+      };
+    });
+  }
+
+  private async finalizeFailedAction(projectId: string, actionId: string, actorUserId: string, error: unknown) {
+    const failureReason = error instanceof AppError || error instanceof Error ? error.message : "Action failed";
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockActionRow(tx, projectId, actionId);
+      const row = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!row) throw new AppError(404, "Socrates action not found", "socrates_action_not_found");
+      if (row.status !== "applying") {
+        throw new AppError(409, "Socrates action is no longer applying", `socrates_action_${row.status}`);
+      }
+      const failed = await tx.socratesAction.update({
+        where: { id: row.id },
+        data: {
+          status: "failed",
+          failureReason: failureReason.slice(0, 1000),
+          resultJson: { errorCode: error instanceof AppError ? error.code : "socrates_action_apply_failed" },
+          appliedByUserId: actorUserId,
+          appliedAt: new Date()
+        }
+      });
+      return {
+        row: failed,
+        auditType: "socrates_action_failed",
+        auditPayload: {
+          ...this.baseAuditPayload(failed, actorUserId),
+          appliedByUserId: actorUserId,
+          failureReason: failed.failureReason
+        }
+      };
+    });
   }
 
   private async ensureSession(projectId: string, sessionId: string) {

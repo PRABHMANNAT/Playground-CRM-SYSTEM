@@ -318,6 +318,7 @@ Repo scripts:
 | 21 | `0021_mvp_coding_requirements` | Adds `engineering_requirements` artifact type and `project_coding_requirements` table/indexes. | Required for coding requirements extraction/current/history/flowchart. |
 | 22 | `0022_mvp_socrates_actions` | Adds Socrates action status/type enums, `socrates_actions`, and action indexes. | Required for suggested action apply/reject proof. |
 | 23 | `0023_mvp_socrates_project_event_open_targets` | Adds `project_event` to `SocratesOpenTargetType`. | Required for calendar/simple event open targets. |
+| 24 | `0024_socrates_action_applying_status` | Adds transient `applying` to `SocratesActionStatus`. | Required to claim action execution without holding long transactions during domain side effects. |
 
 ## 9. Zero-Database Migration Procedure
 

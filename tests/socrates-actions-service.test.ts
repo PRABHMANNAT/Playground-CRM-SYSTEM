@@ -38,10 +38,18 @@ function makeAction(overrides: Record<string, unknown> = {}) {
 function createDeps() {
   const actions = new Map<string, any>();
   let transactionQueue = Promise.resolve();
+  let transactionDepth = 0;
   const prisma = {
     $queryRaw: vi.fn(async () => []),
     $transaction: vi.fn((callback: (tx: any) => Promise<unknown>) => {
-      const run = transactionQueue.then(() => callback(prisma));
+      const run = transactionQueue.then(async () => {
+        transactionDepth += 1;
+        try {
+          return await callback(prisma);
+        } finally {
+          transactionDepth -= 1;
+        }
+      });
       transactionQueue = run.then(() => undefined, () => undefined);
       return run;
     }),
@@ -144,7 +152,19 @@ function createDeps() {
     projectResponsibilitiesService,
     projectOpsService
   );
-  return { service, prisma, auditService, projectResponsibilitiesService, projectContextService, projectDiagramService, codingRequirementsService, documentGenerationService, projectOpsService, actions };
+  return {
+    service,
+    prisma,
+    auditService,
+    projectResponsibilitiesService,
+    projectContextService,
+    projectDiagramService,
+    codingRequirementsService,
+    documentGenerationService,
+    projectOpsService,
+    actions,
+    isInTransaction: () => transactionDepth > 0
+  };
 }
 
 describe("SocratesActionService", () => {
@@ -177,6 +197,40 @@ describe("SocratesActionService", () => {
     expect(deps.auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "socrates_action_applied" }));
   });
 
+  it("does not execute domain mutation services inside the action row transaction", async () => {
+    const deps = createDeps();
+    deps.actions.set("action-1", makeAction());
+    deps.projectResponsibilitiesService.createResponsibility.mockImplementationOnce(async () => {
+      expect(deps.isInTransaction()).toBe(false);
+      return { id: "resp-1" };
+    });
+
+    const applied = await deps.service.applyAction("project-1", "action-1", "manager-1");
+
+    expect(applied.status).toBe("applied");
+    expect(deps.projectResponsibilitiesService.createResponsibility).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the action applying if final applied status persistence fails after domain mutation", async () => {
+    const deps = createDeps();
+    deps.actions.set("action-1", makeAction());
+    deps.prisma.socratesAction.update.mockImplementation(async ({ where, data }: any) => {
+      if (data.status === "applied") {
+        throw new Error("finalize failed");
+      }
+      const existing = deps.actions.get(where.id);
+      const updated = { ...existing, ...data, updatedAt: now };
+      deps.actions.set(where.id, updated);
+      return updated;
+    });
+
+    await expect(deps.service.applyAction("project-1", "action-1", "manager-1")).rejects.toThrow("finalize failed");
+
+    expect(deps.actions.get("action-1").status).toBe("applying");
+    expect(deps.projectResponsibilitiesService.createResponsibility).toHaveBeenCalledTimes(1);
+    expect(deps.auditService.record).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: "socrates_action_failed" }));
+  });
+
   it("returns already applied actions idempotently without duplicating side effects", async () => {
     const deps = createDeps();
     deps.actions.set("action-1", makeAction({ status: "applied", resultJson: { entityType: "project_responsibility", entityId: "resp-1" } }));
@@ -185,17 +239,31 @@ describe("SocratesActionService", () => {
     expect(deps.projectResponsibilitiesService.createResponsibility).not.toHaveBeenCalled();
   });
 
-  it("serializes concurrent apply calls so side effects execute once", async () => {
+  it("blocks concurrent apply calls while the first call owns the applying claim", async () => {
     const deps = createDeps();
     deps.actions.set("action-1", makeAction());
+    let releaseDomainMutation!: () => void;
+    const domainMutationStarted = new Promise<void>((resolve) => {
+      deps.projectResponsibilitiesService.createResponsibility.mockImplementationOnce(async () => {
+        resolve();
+        await new Promise<void>((release) => {
+          releaseDomainMutation = release;
+        });
+        return { id: "resp-1" };
+      });
+    });
 
-    const [first, second] = await Promise.all([
-      deps.service.applyAction("project-1", "action-1", "manager-1"),
-      deps.service.applyAction("project-1", "action-1", "manager-1")
-    ]);
+    const firstApply = deps.service.applyAction("project-1", "action-1", "manager-1");
+    await domainMutationStarted;
+
+    await expect(deps.service.applyAction("project-1", "action-1", "manager-1")).rejects.toMatchObject({
+      code: "socrates_action_applying"
+    });
+
+    releaseDomainMutation();
+    const first = await firstApply;
 
     expect(first.status).toBe("applied");
-    expect(second.status).toBe("applied");
     expect(deps.projectResponsibilitiesService.createResponsibility).toHaveBeenCalledTimes(1);
   });
 
@@ -206,6 +274,15 @@ describe("SocratesActionService", () => {
     expect(rejected.status).toBe("rejected");
     await expect(deps.service.applyAction("project-1", "action-1", "manager-1")).rejects.toMatchObject({
       code: "socrates_action_rejected"
+    });
+  });
+
+  it("blocks rejecting an action that is already applying", async () => {
+    const deps = createDeps();
+    deps.actions.set("action-1", makeAction({ status: "applying" }));
+
+    await expect(deps.service.rejectAction("project-1", "action-1", "manager-1", { reason: "Not needed" })).rejects.toMatchObject({
+      code: "socrates_action_applying"
     });
   });
 
