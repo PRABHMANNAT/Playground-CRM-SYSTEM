@@ -17,6 +17,7 @@ Production frontend source is intentionally not included here. The previous mock
 - [MVP Frontend Contract](docs/MVP_FRONTEND_CONTRACT.md)
 - [MVP Frontend Handoff](docs/MVP_frontend.md)
 - [MVP Smoke](docs/MVP_SMOKE.md)
+- [MVP HTTP Smoke Secrets](docs/MVP_HTTP_SMOKE_SECRETS.md)
 - [MVP Release Checklist](docs/MVP_RELEASE_CHECKLIST.md)
 - [Fireflies Integration](docs/FIREFLIES_INTEGRATION.md)
 - [Fireflies API Discovery](docs/FIREFLIES_API_DISCOVERY.md)
@@ -62,6 +63,7 @@ Production frontend source is intentionally not included here. The previous mock
 - Dry-run/mock smoke is diagnostic only.
 - MVP dry-run/mock smoke (`smoke:mvp:dry-run`, `smoke:mvp:mock`) is diagnostic only.
 - Real launch proof starts with `npm run smoke:http:preflight`, then requires HTTP smoke against ready API, DB, worker, storage, and AI infrastructure.
+- Manual GitHub HTTP smoke requires Environment `staging` secrets and variables; see [MVP HTTP Smoke Secrets](docs/MVP_HTTP_SMOKE_SECRETS.md).
 - Real MVP proof requires `npm run smoke:backend:http` and `npm run smoke:mvp:http` against the deployed MVP profile; do not claim launch readiness from dry-run/mock/preflight reports.
 - Provider-neutral ops dry-runs (`ops:readiness:dry-run`, `ops:retention:dry-run`, `ops:metrics:dry-run`, `ops:db:static-audit`, `ops:worker:dry-run`, `ops:staging-seed:dry-run`, `ops:release-rehearsal:dry-run`, `ops:load:dry-run`) are handoff diagnostics only; your DB/infrastructure owner must still run real migration, backup/restore, worker, storage, AI, HTTP smoke, and load proof.
 - Production connector credentials require managed secret references (`CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`); local encrypted credential files are dev/pilot-only.

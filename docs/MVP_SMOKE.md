@@ -15,6 +15,8 @@ CI runs only `smoke:mvp:dry-run` and `smoke:mvp:mock`. Do not require `smoke:mvp
 
 Dry-run and mock can use repo defaults. HTTP MVP smoke must run against an actual MVP deployment environment; run `npm run smoke:http:preflight` first. Use `.env.mvp.example` for MVP production (`NODE_ENV=production`, `DEPLOYMENT_ENV=production`) and `.env.mvp.staging.example` for staging proof (`NODE_ENV=production`, `DEPLOYMENT_ENV=staging`), then copy values into private deployment or shell configuration.
 
+For manual HTTP smoke GitHub Environment secret setup, see [MVP_HTTP_SMOKE_SECRETS.md](MVP_HTTP_SMOKE_SECRETS.md).
+
 For the full MVP frontend handoff, see [MVP_frontend.md](MVP_frontend.md).
 
 For the full DB owner handoff needed to make HTTP smoke runnable, see [MVP_DAtabase.md](MVP_DAtabase.md).

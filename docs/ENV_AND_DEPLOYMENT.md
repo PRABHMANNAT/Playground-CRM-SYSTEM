@@ -26,6 +26,8 @@ Default local/full-backend values are documented in `.env.example`. MVP producti
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`; for the full MVP DB/runtime owner handoff, see `MVP_DAtabase.md`.
 
+For manual HTTP smoke GitHub Environment secret setup, see `MVP_HTTP_SMOKE_SECRETS.md`.
+
 The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, missing dashboard freshness/pressure proof, missing Product Brain version increments, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
 
 Smoke reports are mode-specific:

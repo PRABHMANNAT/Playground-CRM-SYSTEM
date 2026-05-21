@@ -3,10 +3,15 @@ name: Manual HTTP Smoke
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   http-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    environment: staging
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,6 +20,41 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prisma:generate
+      - name: Validate required staging secrets
+        run: npm run ops:github-secrets:check -- --workflow-env --env staging --repo KarthikRamesh9149/orchestrav2
+        env:
+          SECRET_STAGING_DATABASE_URL_PRESENT: ${{ secrets.STAGING_DATABASE_URL != '' }}
+          SECRET_STAGING_SMOKE_BASE_URL_PRESENT: ${{ secrets.STAGING_SMOKE_BASE_URL != '' }}
+          SECRET_SMOKE_BASE_URL_PRESENT: ${{ secrets.SMOKE_BASE_URL != '' }}
+          SECRET_STAGING_MVP_SMOKE_BASE_URL_PRESENT: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL != '' }}
+          SECRET_MVP_SMOKE_BASE_URL_PRESENT: ${{ secrets.MVP_SMOKE_BASE_URL != '' }}
+          SECRET_SMOKE_MANAGER_EMAIL_PRESENT: ${{ secrets.SMOKE_MANAGER_EMAIL != '' }}
+          SECRET_SMOKE_MANAGER_PASSWORD_PRESENT: ${{ secrets.SMOKE_MANAGER_PASSWORD != '' }}
+          SECRET_SMOKE_DEV_EMAIL_PRESENT: ${{ secrets.SMOKE_DEV_EMAIL != '' }}
+          SECRET_SMOKE_DEV_PASSWORD_PRESENT: ${{ secrets.SMOKE_DEV_PASSWORD != '' }}
+          SECRET_SMOKE_CLIENT_EMAIL_PRESENT: ${{ secrets.SMOKE_CLIENT_EMAIL != '' }}
+          SECRET_SMOKE_CLIENT_PASSWORD_PRESENT: ${{ secrets.SMOKE_CLIENT_PASSWORD != '' }}
+          SECRET_METRICS_TOKEN_PRESENT: ${{ secrets.METRICS_TOKEN != '' }}
+          SECRET_MVP_SMOKE_MANAGER_EMAIL_PRESENT: ${{ secrets.MVP_SMOKE_MANAGER_EMAIL != '' }}
+          SECRET_MVP_SMOKE_MANAGER_PASSWORD_PRESENT: ${{ secrets.MVP_SMOKE_MANAGER_PASSWORD != '' }}
+          SECRET_MVP_SMOKE_DEV_EMAIL_PRESENT: ${{ secrets.MVP_SMOKE_DEV_EMAIL != '' }}
+          SECRET_MVP_SMOKE_DEV_PASSWORD_PRESENT: ${{ secrets.MVP_SMOKE_DEV_PASSWORD != '' }}
+          SECRET_MVP_SMOKE_CLIENT_EMAIL_PRESENT: ${{ secrets.MVP_SMOKE_CLIENT_EMAIL != '' }}
+          SECRET_MVP_SMOKE_CLIENT_PASSWORD_PRESENT: ${{ secrets.MVP_SMOKE_CLIENT_PASSWORD != '' }}
+          SECRET_FIREFLIES_API_KEY_PRESENT: ${{ secrets.FIREFLIES_API_KEY != '' }}
+          SECRET_FIREFLIES_WEBHOOK_SECRET_PRESENT: ${{ secrets.FIREFLIES_WEBHOOK_SECRET != '' }}
+          SECRET_FIREFLIES_SMOKE_MANAGER_EMAIL_PRESENT: ${{ secrets.FIREFLIES_SMOKE_MANAGER_EMAIL != '' }}
+          SECRET_FIREFLIES_SMOKE_MANAGER_PASSWORD_PRESENT: ${{ secrets.FIREFLIES_SMOKE_MANAGER_PASSWORD != '' }}
+          SECRET_FIREFLIES_SMOKE_PROJECT_ID_PRESENT: ${{ secrets.FIREFLIES_SMOKE_PROJECT_ID != '' }}
+          SECRET_FIREFLIES_SMOKE_TRANSCRIPT_ID_PRESENT: ${{ secrets.FIREFLIES_SMOKE_TRANSCRIPT_ID != '' }}
+          VAR_SMOKE_EXPECT_AI_PRESENT: ${{ vars.SMOKE_EXPECT_AI != '' }}
+          VAR_SMOKE_EXPECT_WORKER_PRESENT: ${{ vars.SMOKE_EXPECT_WORKER != '' }}
+          VAR_SMOKE_CLIENT_PORTAL_PRESENT: ${{ vars.SMOKE_CLIENT_PORTAL != '' }}
+          VAR_MVP_SMOKE_EXPECT_AI_PRESENT: ${{ vars.MVP_SMOKE_EXPECT_AI != '' }}
+          VAR_MVP_SMOKE_EXPECT_WORKER_PRESENT: ${{ vars.MVP_SMOKE_EXPECT_WORKER != '' }}
+          VAR_MVP_SMOKE_EXPECT_FIREFLIES_LIVE_PRESENT: ${{ vars.MVP_SMOKE_EXPECT_FIREFLIES_LIVE != '' }}
+          VAR_SMOKE_ALLOW_LOCALHOST_HTTP_PRESENT: ${{ vars.SMOKE_ALLOW_LOCALHOST_HTTP != '' }}
+          REQUIRE_FIREFLIES_LIVE: ${{ vars.MVP_SMOKE_EXPECT_FIREFLIES_LIVE == 'true' || vars.FIREFLIES_SMOKE_EXPECT_LIVE_API == 'true' || vars.FIREFLIES_SMOKE_EXPECT_WEBHOOK == 'true' }}
       - run: npx prisma validate
         env:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
@@ -22,7 +62,7 @@ jobs:
         run: npm run smoke:http:preflight -- --json
         env:
           SMOKE_BASE_URL: ${{ secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
-          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL }}
+          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL || secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
           SMOKE_MANAGER_EMAIL: ${{ secrets.SMOKE_MANAGER_EMAIL }}
           SMOKE_MANAGER_PASSWORD: ${{ secrets.SMOKE_MANAGER_PASSWORD }}
           SMOKE_DEV_EMAIL: ${{ secrets.SMOKE_DEV_EMAIL }}
@@ -35,9 +75,13 @@ jobs:
           MVP_SMOKE_DEV_PASSWORD: ${{ secrets.MVP_SMOKE_DEV_PASSWORD }}
           MVP_SMOKE_CLIENT_EMAIL: ${{ secrets.MVP_SMOKE_CLIENT_EMAIL }}
           MVP_SMOKE_CLIENT_PASSWORD: ${{ secrets.MVP_SMOKE_CLIENT_PASSWORD }}
+          SMOKE_EXPECT_AI: ${{ vars.SMOKE_EXPECT_AI || 'true' }}
+          SMOKE_EXPECT_WORKER: ${{ vars.SMOKE_EXPECT_WORKER || 'true' }}
+          SMOKE_CLIENT_PORTAL: ${{ vars.SMOKE_CLIENT_PORTAL || 'true' }}
           MVP_SMOKE_EXPECT_AI: ${{ vars.MVP_SMOKE_EXPECT_AI || 'true' }}
           MVP_SMOKE_EXPECT_WORKER: ${{ vars.MVP_SMOKE_EXPECT_WORKER || 'true' }}
           MVP_SMOKE_EXPECT_FIREFLIES_LIVE: ${{ vars.MVP_SMOKE_EXPECT_FIREFLIES_LIVE || 'false' }}
+          SMOKE_ALLOW_LOCALHOST_HTTP: ${{ vars.SMOKE_ALLOW_LOCALHOST_HTTP || 'false' }}
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
       - name: Backend HTTP smoke
         run: npm run smoke:backend:http
@@ -56,7 +100,7 @@ jobs:
         run: npm run smoke:mvp:http
         env:
           SMOKE_BASE_URL: ${{ secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
-          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL }}
+          MVP_SMOKE_BASE_URL: ${{ secrets.STAGING_MVP_SMOKE_BASE_URL || secrets.MVP_SMOKE_BASE_URL || secrets.STAGING_SMOKE_BASE_URL || secrets.SMOKE_BASE_URL }}
           MVP_SMOKE_MANAGER_EMAIL: ${{ secrets.MVP_SMOKE_MANAGER_EMAIL || secrets.SMOKE_MANAGER_EMAIL }}
           MVP_SMOKE_MANAGER_PASSWORD: ${{ secrets.MVP_SMOKE_MANAGER_PASSWORD || secrets.SMOKE_MANAGER_PASSWORD }}
           MVP_SMOKE_DEV_EMAIL: ${{ secrets.MVP_SMOKE_DEV_EMAIL || secrets.SMOKE_DEV_EMAIL }}

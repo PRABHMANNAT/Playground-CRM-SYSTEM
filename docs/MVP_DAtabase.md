@@ -49,6 +49,7 @@ Branch and ownership facts:
 | MVP env examples | `.env.mvp.example`, `.env.mvp.staging.example` |
 | General env example | `.env.example` |
 | Smoke docs | `docs/MVP_SMOKE.md`, `docs/smoke/README.md` |
+| Manual HTTP smoke GitHub secrets | `docs/MVP_HTTP_SMOKE_SECRETS.md` |
 | Release gate docs | `docs/MVP_RELEASE_CHECKLIST.md`, `docs/BACKEND_LAUNCH_CONTRACT.md` |
 
 Owner split:

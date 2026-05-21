@@ -64,6 +64,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 ## Required Staging Proof
 
 - `npm run smoke:http:preflight` runs first and reports no blockers for backend or MVP HTTP smoke.
+- The manual GitHub HTTP smoke workflow requires Environment `staging` secrets/variables; configure them from [MVP_HTTP_SMOKE_SECRETS.md](MVP_HTTP_SMOKE_SECRETS.md) before triggering it.
 - `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
 - `npm run smoke:mvp:http` passes against the same deployed stack with MVP flags enabled.
 - Fireflies live HTTP smoke passes only if live Fireflies launch proof is required and credentials are configured.
@@ -79,6 +80,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - Full MVP DB/runtime owner handoff: [MVP_DAtabase.md](MVP_DAtabase.md).
 - Runtime/deploy: [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - MVP smoke: [MVP_SMOKE.md](MVP_SMOKE.md).
+- Manual HTTP smoke GitHub secrets: [MVP_HTTP_SMOKE_SECRETS.md](MVP_HTTP_SMOKE_SECRETS.md).
 - Backend launch: [BACKEND_LAUNCH_CONTRACT.md](BACKEND_LAUNCH_CONTRACT.md).
 
 ## Public Launch Blockers
