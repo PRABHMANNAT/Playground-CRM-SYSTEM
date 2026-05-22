@@ -41,6 +41,7 @@ Part 9 makes the MVP runtime profile explicit:
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.
 - Part 3: generated PRD/SRS documents persisted through immutable `Document`/`DocumentVersion` flow and normal parse/chunk/embed/Product Brain rebuild paths.
+- PRD-backed Live Doc: uploaded/generated PRD/SRS can become the primary Live Doc source; `/live-doc/current` renders current overlays over immutable source sections and the document viewer remains provenance.
 - Part 4: internal manual context entries (`ProjectContextEntry`) with dedicated chunks, metadata-only attachments, soft delete, audit/change tracking, Socrates `project_context` evidence, dashboard `manualContext` summary, and generated-document `context:<uuid>` refs.
 - Part 5: multipart context uploads for charts, screenshots, WhatsApp screenshots, and PDF/DOCX/TXT/Markdown context files. Image bytes are stored safely but only caption/description/manual summary is indexed; audio transcription, OCR-heavy behavior, direct WhatsApp integration, and fake vision summaries remain out of scope.
 - Part 6: persisted Mermaid diagrams as internal `ProjectDiagram` artifacts with Live Doc section embedding, Socrates `project_diagram` citations/open targets, safe Mermaid validation, and dashboard diagram summaries.

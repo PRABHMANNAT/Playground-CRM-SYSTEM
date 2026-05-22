@@ -103,7 +103,8 @@ export class ProjectDocumentGenerationService {
     const persisted = await this.persistGeneratedDocument(projectId, actorUserId, {
       kind: input.kind,
       title,
-      markdown
+      markdown,
+      makePrimaryLiveDoc: input.makePrimaryLiveDoc
     });
     const postGeneration = await this.queuePostGenerationWork(projectId, actorUserId, persisted, input.rebuildBrain);
 
@@ -139,6 +140,7 @@ export class ProjectDocumentGenerationService {
       documentId: persisted.documentId,
       documentVersionId: persisted.documentVersionId,
       status: persisted.status === "ready" || persisted.status === "partial" ? "ready" as const : "queued" as const,
+      liveDocSourceStatus: input.makePrimaryLiveDoc ? "set" as const : "set_if_missing" as const,
       title,
       kind: input.kind,
       next: {
@@ -187,6 +189,7 @@ export class ProjectDocumentGenerationService {
       kind: DocumentGenerationKind;
       title: string;
       markdown: string;
+      makePrimaryLiveDoc?: boolean;
     }
   ) {
     return this.documentService.uploadFile({
@@ -196,6 +199,7 @@ export class ProjectDocumentGenerationService {
       title: generated.title,
       visibility: "internal",
       sourceLabel: "generated_by_socrates",
+      makePrimaryLiveDoc: generated.makePrimaryLiveDoc,
       fileName: `${safeMarkdownFileName(generated.title)}.md`,
       contentType: "text/markdown",
       buffer: Buffer.from(generated.markdown, "utf8")

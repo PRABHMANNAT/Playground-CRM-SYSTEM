@@ -24,6 +24,7 @@ type UploadInput = {
   title: string;
   visibility: "internal" | "shared_with_client";
   sourceLabel?: string;
+  makePrimaryLiveDoc?: boolean;
   fileName: string;
   contentType: string;
   buffer: Buffer;
@@ -311,6 +312,16 @@ export class DocumentService {
         payload: { documentId: existingDocument.id, checksumSha256, title: input.title }
       });
 
+      await this.maybeSetPrimaryLiveDocSource({
+        project,
+        actorUserId: input.actorUserId,
+        documentId: existingDocument.id,
+        documentVersionId: duplicateVersion.id,
+        kind: input.kind,
+        sourceLabel: input.sourceLabel,
+        force: input.makePrimaryLiveDoc ?? false
+      });
+
       return {
         documentId: existingDocument.id,
         documentVersionId: duplicateVersion.id,
@@ -378,7 +389,7 @@ export class DocumentService {
           projectId: input.projectId,
           fileKey,
           checksumSha256,
-            mimeType: validatedFile.contentType,
+          mimeType: validatedFile.contentType,
           fileSize: BigInt(input.buffer.length),
           status: "pending",
           sourceLabel: input.sourceLabel,
@@ -426,8 +437,77 @@ export class DocumentService {
     });
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "document_uploaded");
+    await this.maybeSetPrimaryLiveDocSource({
+      project,
+      actorUserId: input.actorUserId,
+      documentId: created.documentId,
+      documentVersionId: created.documentVersionId,
+      kind: input.kind,
+      sourceLabel: input.sourceLabel,
+      force: input.makePrimaryLiveDoc ?? false
+    });
 
     return created;
+  }
+
+  private async maybeSetPrimaryLiveDocSource(input: {
+    project: { id: string; orgId: string };
+    actorUserId: string;
+    documentId: string;
+    documentVersionId: string;
+    kind: UploadInput["kind"];
+    sourceLabel?: string;
+    force: boolean;
+  }) {
+    if (input.kind !== "prd" && input.kind !== "srs") {
+      if (input.force) {
+        throw new AppError(422, "Only PRD or SRS documents can be the primary Live Doc source", "invalid_live_doc_source_kind");
+      }
+      return null;
+    }
+
+    const existing = await this.prisma.projectLiveDocSource.findUnique({
+      where: { projectId: input.project.id }
+    });
+    if (existing && !input.force) {
+      return existing;
+    }
+
+    const sourceKind = `${input.sourceLabel === "generated_by_socrates" ? "generated" : "uploaded"}_${input.kind}` as const;
+    const source = await this.prisma.projectLiveDocSource.upsert({
+      where: { projectId: input.project.id },
+      create: {
+        orgId: input.project.orgId,
+        projectId: input.project.id,
+        documentId: input.documentId,
+        documentVersionId: input.documentVersionId,
+        sourceKind,
+        setByUserId: input.actorUserId
+      },
+      update: {
+        documentId: input.documentId,
+        documentVersionId: input.documentVersionId,
+        sourceKind,
+        setByUserId: input.actorUserId
+      }
+    });
+
+    await this.auditService.record({
+      orgId: input.project.orgId,
+      projectId: input.project.id,
+      actorUserId: input.actorUserId,
+      eventType: "live_doc_primary_source_set",
+      entityType: "document",
+      entityId: input.documentId,
+      payload: {
+        documentId: input.documentId,
+        documentVersionId: input.documentVersionId,
+        sourceKind,
+        force: input.force
+      }
+    });
+
+    return source;
   }
 
   async listDocuments(projectId: string, actorUserId: string, opts: PaginationInput = {}) {

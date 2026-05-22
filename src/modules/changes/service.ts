@@ -8,6 +8,20 @@ import { BrainService } from "../brain/service.js";
 import { ProjectService } from "../projects/service.js";
 import type { PrismaClient } from "@prisma/client";
 
+function acceptedOverlayText(proposal: { newUnderstandingJson: unknown; summary: string }) {
+  const value = proposal.newUnderstandingJson;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    for (const key of ["content", "text", "summary", "requirement", "decision"]) {
+      const candidate = record[key];
+      if (typeof candidate === "string" && candidate.trim()) {
+        return candidate.trim();
+      }
+    }
+  }
+  return proposal.summary;
+}
+
 export class ChangeProposalService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -387,6 +401,45 @@ export class ChangeProposalService {
             eventKey: `live-doc-proposal-accepted:${proposalId}`
           }
         });
+      } else {
+        const documentSectionLink = proposal.links.find((link) => link.linkType === "document_section");
+        const documentSectionDelegate = "documentSection" in tx ? tx.documentSection : null;
+        if (documentSectionLink && documentSectionDelegate && typeof documentSectionDelegate.findFirst === "function") {
+          const sourceSection = await documentSectionDelegate.findFirst({
+            where: {
+              id: documentSectionLink.linkRefId,
+              projectId
+            },
+            include: {
+              documentVersion: true
+            }
+          });
+
+          if (sourceSection) {
+            await tx.liveDocSectionRevision.upsert({
+              where: {
+                eventKey: `live-doc-proposal-accepted:${proposalId}`
+              },
+              update: {},
+              create: {
+                projectId,
+                sectionKey: `doc:${sourceSection.id}`,
+                artifactVersionId: null,
+                proposalId,
+                actorUserId,
+                eventType: "proposal_accepted",
+                previousContent: sourceSection.normalizedText,
+                nextContent: acceptedOverlayText(proposal),
+                changeSummary: `Accepted proposal for ${sourceSection.headingPath.join(" > ") || sourceSection.anchorId}`,
+                eventKey: `live-doc-proposal-accepted:${proposalId}`,
+                sourceDocumentId: sourceSection.documentVersion.documentId,
+                sourceDocumentVersionId: sourceSection.documentVersionId,
+                documentSectionId: sourceSection.id,
+                anchorId: sourceSection.anchorId
+              }
+            });
+          }
+        }
       }
     });
 

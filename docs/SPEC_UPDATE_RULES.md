@@ -53,7 +53,9 @@ If a message changes a requirement, do **not** overwrite the stored original fil
 - create a structured proposal or decision record
 - review it
 - if accepted, create a new current-truth artifact version
-- mark the affected document section visually in the Doc Viewer
+- mark the affected document section visually in the Doc Viewer and the PRD-backed Live Doc current layer
+
+The Live Doc is the editable/current layer on top of the primary PRD/SRS source. `ProjectLiveDocSource` points to that source document, `/live-doc/current` maps each parsed source section to `sectionKey = doc:<documentSectionId>`, and accepted changes create section-level revisions/overlays. Original PRD/SRS bytes and parsed source text remain provenance forever.
 
 ---
 

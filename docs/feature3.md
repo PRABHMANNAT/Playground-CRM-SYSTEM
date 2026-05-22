@@ -11,6 +11,8 @@ Its purpose is to make Orchestra's product truth and source evidence explorable 
 
 It is not a generic file-preview endpoint and not a second truth model. It turns parsed documents, accepted change links, message/thread links, brain links, accepted Product Brain state, and Socrates citations into stable frontend read models.
 
+The main Live Doc is now PRD/SRS-backed. An uploaded PRD/SRS, or a generated PRD/SRS that is persisted as a normal document, can become the project primary Live Doc source. The original source document remains immutable proof; the Live Doc Viewer renders a current layer over its parsed sections. Current-layer overlays and revisions live in Live Doc/Change Proposal records, not in the original document bytes or `DocumentSection.normalizedText`.
+
 The viewer must let a user:
 
 - open parsed project documents
@@ -61,6 +63,8 @@ Feature 3 includes:
 - provenance inspector / click-to-source endpoint
 - message-side evidence route for message -> doc navigation
 - accepted-truth live doc artifact generation from Product Brain
+- primary PRD/SRS source management through `ProjectLiveDocSource`
+- PRD-backed Live Doc sections with `sectionKey = doc:<documentSectionId>`
 - inline live-doc draft edits
 - anchored live-doc review comments
 - append-only live-doc section revision history
@@ -77,6 +81,15 @@ Current-version safety rules:
 - Client-token document view, anchor, search, and provenance routes use the same current `ready|partial` and `parseRevision` rule.
 - Provider-deleted communication messages are excluded from viewer message refs and provenance.
 - Accepted Fireflies.ai-derived proposals can appear in internal viewer provenance with meeting title, speaker/timestamp segment, transcript excerpt, linked message/thread, and accepted proposal context. Client-safe provenance must collapse that to a safe accepted-discussion summary and strip transcript text, speaker identity, provider refs, message/thread ids, and recording/provider URLs.
+
+PRD-backed Live Doc safety rules:
+
+- first uploaded/generated PRD/SRS can be selected as primary Live Doc source; active internal MVP members can explicitly reset it with `/live-doc/source`
+- `GET /live-doc/current` returns source metadata, immutable `originalText`, current `currentText`/`effectiveText`, citations, open targets, pending markers, and accepted overlay markers
+- pending proposals and drafts never alter `currentText`
+- accepted proposals create current-layer revisions/overlays for the matching `doc:<documentSectionId>` section
+- the original PRD/SRS remains inspectable through the document viewer and provenance open target
+- client-safe projections must strip pending/internal markers and raw message/proposal internals
 
 ## 4. What Feature 3 is NOT
 

@@ -739,11 +739,15 @@ Page:
 
 - `/projects/:projectId/live-doc`
 
+The MVP Live Doc is PRD/SRS-backed. The frontend should treat `/v1/projects/:projectId/live-doc/current` as the main project document. Uploaded or generated PRD/SRS documents remain immutable source evidence in the document viewer, while the Live Doc renders the current layer through `currentText`/`effectiveText` over `originalText`.
+
 Routes:
 
 | Method | Route |
 |---|---|
 | `GET` | `/v1/projects/:projectId/live-doc/current?forceRefresh=false` |
+| `GET` | `/v1/projects/:projectId/live-doc/source` |
+| `POST` | `/v1/projects/:projectId/live-doc/source` |
 | `PATCH` | `/v1/projects/:projectId/live-doc/sections/:sectionKey` |
 | `GET` | `/v1/projects/:projectId/live-doc/comments` |
 | `POST` | `/v1/projects/:projectId/live-doc/comments` |
@@ -759,6 +763,9 @@ Rules:
 
 - Live Doc displays backend state.
 - Do not rewrite original docs client-side.
+- Render `currentText` by default and provide a provenance/show-original path through `originalText` and `provenanceOpenTarget`.
+- Pending markers are internal review only and must not be shown as accepted truth.
+- Accepted overlay markers are current-truth overlays linked back to source evidence.
 - Render embedded diagrams from backend `mermaidSource`.
 - Show provenance drawer from backend route.
 

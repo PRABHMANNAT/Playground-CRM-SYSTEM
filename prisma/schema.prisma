@@ -131,6 +131,13 @@ enum DocumentKind {
   other
 }
 
+enum ProjectLiveDocSourceKind {
+  uploaded_prd
+  uploaded_srs
+  generated_prd
+  generated_srs
+}
+
 enum DocumentVisibility {
   internal
   shared_with_client
@@ -695,6 +702,7 @@ model Organization {
   calendarConnections    ProjectCalendarConnection[]
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
+  liveDocSources         ProjectLiveDocSource[]
   projectResponsibilities ProjectResponsibility[]
   projectContextEntries   ProjectContextEntry[]
   projectContextChunks    ProjectContextChunk[]
@@ -736,6 +744,7 @@ model User {
   liveDocDrafts        LiveDocSectionDraft[] @relation("live_doc_draft_creator")
   liveDocComments      LiveDocComment[]      @relation("live_doc_comment_author")
   liveDocRevisions     LiveDocSectionRevision[] @relation("live_doc_revision_actor")
+  liveDocSourcesSet    ProjectLiveDocSource[] @relation("live_doc_source_setter")
   createdProjectEvents       ProjectEvent[]            @relation("created_project_events")
   createdProjectDeadlines    ProjectDeadline[]         @relation("created_project_deadlines")
   updatedProjectFinancials   ProjectFinancialSummary[] @relation("updated_project_financials")
@@ -827,6 +836,7 @@ model Project {
   calendarConnections  ProjectCalendarConnection[]
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
+  liveDocSource        ProjectLiveDocSource?
   responsibilities      ProjectResponsibility[]
   contextEntries        ProjectContextEntry[]
   contextChunks         ProjectContextChunk[]
@@ -1083,6 +1093,7 @@ model Document {
   project          Project             @relation(fields: [projectId], references: [id])
   uploader         User                @relation("uploaded_documents", fields: [uploadedBy], references: [id])
   versions         DocumentVersion[]
+  liveDocSources   ProjectLiveDocSource[]
 
   @@map("documents")
 }
@@ -1108,6 +1119,7 @@ model DocumentVersion {
   uploader         User                  @relation("uploaded_versions", fields: [uploadedBy], references: [id])
   sections         DocumentSection[]
   chunks           DocumentChunk[]
+  liveDocSources   ProjectLiveDocSource[]
 
   @@unique([documentId, checksumSha256])
   @@index([documentId, createdAt(sort: Desc)])
@@ -1169,6 +1181,29 @@ model DocumentChunk {
   @@index([projectId, sectionId])
   @@index([documentVersionId, parseRevision, sectionId])
   @@map("document_chunks")
+}
+
+model ProjectLiveDocSource {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String                   @map("org_id") @db.Uuid
+  projectId         String                   @unique @map("project_id") @db.Uuid
+  documentId        String                   @map("document_id") @db.Uuid
+  documentVersionId String?                  @map("document_version_id") @db.Uuid
+  sourceKind        ProjectLiveDocSourceKind @map("source_kind")
+  setByUserId       String                   @map("set_by_user_id") @db.Uuid
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization             @relation(fields: [orgId], references: [id])
+  project           Project                  @relation(fields: [projectId], references: [id])
+  document          Document                 @relation(fields: [documentId], references: [id])
+  documentVersion   DocumentVersion?         @relation(fields: [documentVersionId], references: [id])
+  setter            User                     @relation("live_doc_source_setter", fields: [setByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([documentId])
+  @@index([documentVersionId])
+  @@index([sourceKind])
+  @@map("project_live_doc_sources")
 }
 
 model ArtifactVersion {
@@ -2004,18 +2039,22 @@ model ProjectSubscription {
 model LiveDocSectionDraft {
   id              String              @id @default(uuid()) @db.Uuid
   projectId       String              @map("project_id") @db.Uuid
-  artifactVersionId String            @map("artifact_version_id") @db.Uuid
+  artifactVersionId String?           @map("artifact_version_id") @db.Uuid
   sectionKey      String              @map("section_key")
   sectionLabel    String              @map("section_label")
   baseContent     String              @map("base_content")
   proposedContent String              @map("proposed_content")
+  sourceDocumentId String?            @map("source_document_id") @db.Uuid
+  sourceDocumentVersionId String?     @map("source_document_version_id") @db.Uuid
+  documentSectionId String?           @map("document_section_id") @db.Uuid
+  anchorId        String?             @map("anchor_id")
   status          LiveDocDraftStatus
   createdBy       String              @map("created_by") @db.Uuid
   linkedProposalId String?            @map("linked_proposal_id") @db.Uuid
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   project         Project             @relation(fields: [projectId], references: [id])
-  artifactVersion ArtifactVersion     @relation(fields: [artifactVersionId], references: [id])
+  artifactVersion ArtifactVersion?    @relation(fields: [artifactVersionId], references: [id])
   creator         User                @relation("live_doc_draft_creator", fields: [createdBy], references: [id])
   linkedProposal  SpecChangeProposal? @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id])
   comments        LiveDocComment[]
@@ -2024,6 +2063,7 @@ model LiveDocSectionDraft {
   @@unique([projectId, sectionKey])
   @@index([projectId, status, updatedAt(sort: Desc)])
   @@index([artifactVersionId, sectionKey])
+  @@index([projectId, documentSectionId])
   @@map("live_doc_section_drafts")
 }
 
@@ -2055,6 +2095,10 @@ model LiveDocSectionRevision {
   draftId         String?                   @map("draft_id") @db.Uuid
   proposalId      String?                   @map("proposal_id") @db.Uuid
   actorUserId     String?                   @map("actor_user_id") @db.Uuid
+  sourceDocumentId String?                  @map("source_document_id") @db.Uuid
+  sourceDocumentVersionId String?           @map("source_document_version_id") @db.Uuid
+  documentSectionId String?                 @map("document_section_id") @db.Uuid
+  anchorId        String?                   @map("anchor_id")
   eventType       LiveDocRevisionEventType  @map("event_type")
   previousContent String?                   @map("previous_content")
   nextContent     String?                   @map("next_content")
@@ -2070,6 +2114,7 @@ model LiveDocSectionRevision {
   @@index([projectId, sectionKey, createdAt(sort: Desc)])
   @@index([proposalId, createdAt(sort: Desc)])
   @@index([draftId, createdAt(sort: Desc)])
+  @@index([projectId, documentSectionId])
   @@map("live_doc_section_revisions")
 }
 

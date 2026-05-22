@@ -4,6 +4,10 @@ export const projectParamsSchema = z.object({
   projectId: z.string().uuid()
 });
 
+export const setLiveDocSourceBodySchema = z.object({
+  documentId: z.string().uuid()
+});
+
 export const sectionParamsSchema = projectParamsSchema.extend({
   sectionKey: z.string().min(1).max(200)
 });

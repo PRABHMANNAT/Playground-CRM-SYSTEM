@@ -68,6 +68,7 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
           title: body.title,
           visibility: body.visibility,
           sourceLabel: body.sourceLabel,
+          makePrimaryLiveDoc: body.makePrimaryLiveDoc,
           fileName: `${body.title}.md`,
           contentType: "text/markdown",
           buffer: Buffer.from(body.pastedText, "utf8")
@@ -90,7 +91,8 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         kind: fields.kind?.value ?? "other",
         title: fields.title?.value ?? file.filename,
         visibility: fields.visibility?.value ?? "internal",
-        sourceLabel: fields.sourceLabel?.value
+        sourceLabel: fields.sourceLabel?.value,
+        makePrimaryLiveDoc: fields.makePrimaryLiveDoc?.value
       });
 
       const result = await request.appContext.services.documentService.uploadFile({
@@ -100,6 +102,7 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         title: metadata.title,
         visibility: metadata.visibility,
         sourceLabel: metadata.sourceLabel,
+        makePrimaryLiveDoc: metadata.makePrimaryLiveDoc,
         fileName: file.filename,
         contentType: file.mimetype,
         buffer: await file.toBuffer()

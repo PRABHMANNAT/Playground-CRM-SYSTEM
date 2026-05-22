@@ -29,10 +29,20 @@ describe("LiveDocService", () => {
         updateMany: vi.fn(),
         create: vi.fn()
       },
+      projectLiveDocSource: {
+        findUnique: vi.fn(async () => null),
+        upsert: vi.fn()
+      },
+      documentVersion: {
+        findFirst: vi.fn()
+      },
       documentSection: {
         findMany: vi.fn(async () => [])
       },
       specChangeProposal: {
+        findMany: vi.fn(async () => [])
+      },
+      specChangeLink: {
         findMany: vi.fn(async () => [])
       },
       decisionRecord: {
@@ -118,6 +128,64 @@ describe("LiveDocService", () => {
     expect(auditService.record).toHaveBeenCalled();
   });
 
+  it("returns PRD-backed sections when a primary Live Doc source exists", async () => {
+    prisma.projectLiveDocSource.findUnique.mockResolvedValue({
+      id: "source-1",
+      orgId: "org-1",
+      projectId: "project-1",
+      documentId: "doc-1",
+      documentVersionId: "ver-1",
+      sourceKind: "uploaded_prd",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      setByUserId: "user-1",
+      document: {
+        id: "doc-1",
+        title: "Core PRD",
+        kind: "prd",
+        currentVersionId: "ver-1"
+      },
+      documentVersion: {
+        id: "ver-1",
+        status: "ready",
+        parseRevision: 2,
+        sourceLabel: "Uploaded PRD",
+        processedAt: new Date("2026-01-02T00:00:00.000Z")
+      },
+      setter: { id: "user-1", displayName: "Dana Manager" }
+    });
+    prisma.documentSection.findMany.mockResolvedValue([
+      {
+        id: "section-1",
+        documentVersionId: "ver-1",
+        projectId: "project-1",
+        anchorId: "overview",
+        headingPath: ["Overview"],
+        pageNumber: 1,
+        normalizedText: "Original overview text.",
+        orderIndex: 0
+      }
+    ]);
+
+    const current = await service.getCurrent("project-1", "user-1") as any;
+
+    expect(current.sourceStatus).toBe("ready");
+    expect(current.source.documentId).toBe("doc-1");
+    expect(current.sections[0]).toMatchObject({
+      id: "doc:section-1",
+      sectionKey: "doc:section-1",
+      documentSectionId: "section-1",
+      sourceDocumentId: "doc-1",
+      sourceDocumentVersionId: "ver-1",
+      originalText: "Original overview text.",
+      currentText: "Original overview text.",
+      effectiveText: "Original overview text.",
+      content: "Original overview text.",
+      hasCurrentTruthOverlay: false,
+      hasPendingReview: false
+    });
+  });
+
   it("creates a draft revision and linked proposal when a section is edited", async () => {
     vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
       id: "live-doc-1",
@@ -171,6 +239,76 @@ describe("LiveDocService", () => {
     expect(prisma.liveDocSectionRevision.create).toHaveBeenCalled();
     expect(result.draft.status).toBe("needs_review");
     expect(result.linkedProposal).toMatchObject({ id: "proposal-1" });
+  });
+
+  it("edits PRD-backed sections as drafts without mutating original document sections", async () => {
+    prisma.projectLiveDocSource.findUnique.mockResolvedValue({
+      id: "source-1",
+      orgId: "org-1",
+      projectId: "project-1",
+      documentId: "doc-1",
+      documentVersionId: "ver-1",
+      sourceKind: "uploaded_prd",
+      document: {
+        id: "doc-1",
+        title: "Core PRD",
+        kind: "prd",
+        currentVersionId: "ver-1"
+      },
+      documentVersion: {
+        id: "ver-1",
+        status: "ready",
+        parseRevision: 2
+      },
+      setter: { id: "user-1", displayName: "Dana Manager" }
+    });
+    prisma.documentSection.findMany.mockResolvedValue([
+      {
+        id: "section-1",
+        documentVersionId: "ver-1",
+        projectId: "project-1",
+        anchorId: "overview",
+        headingPath: ["Overview"],
+        pageNumber: 1,
+        normalizedText: "Original overview text.",
+        orderIndex: 0
+      }
+    ]);
+    vi.spyOn(service as any, "resolveImpact").mockResolvedValue({
+      affectedDocumentSectionIds: ["section-1"],
+      affectedBrainNodeIds: ["node-1"],
+      communicationMessageIds: []
+    });
+    prisma.liveDocSectionDraft.findUnique.mockResolvedValue(null);
+    prisma.liveDocSectionDraft.upsert.mockResolvedValue({
+      id: "draft-1",
+      sectionKey: "doc:section-1",
+      sectionLabel: "Overview",
+      proposedContent: "Accepted users can invite teammates.",
+      status: "needs_review",
+      linkedProposalId: "proposal-1",
+      updatedAt: new Date("2026-01-02T00:00:00.000Z")
+    });
+    prisma.documentSection.update = vi.fn();
+
+    const result = await service.patchSection("project-1", "doc:section-1", "user-1", {
+      content: "Accepted users can invite teammates."
+    });
+
+    expect(prisma.documentSection.update).not.toHaveBeenCalled();
+    expect(prisma.liveDocSectionDraft.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          sectionKey: "doc:section-1",
+          sourceDocumentId: "doc-1",
+          sourceDocumentVersionId: "ver-1",
+          documentSectionId: "section-1",
+          anchorId: "overview",
+          baseContent: "Original overview text."
+        })
+      })
+    );
+    expect(result.draft.status).toBe("needs_review");
   });
 
   it("returns actor-attributed section history", async () => {
@@ -264,7 +402,7 @@ describe("LiveDocService", () => {
       }
     ]);
 
-    const current = await service.getCurrent("project-1", "user-1");
+    const current = await service.getCurrent("project-1", "user-1") as any;
     const section = current.sections.find((candidate: any) => candidate.id === "reporting");
 
     expect(section).toBeDefined();
@@ -314,7 +452,7 @@ describe("LiveDocService", () => {
       }
     ]);
 
-    const current = await service.getCurrent("project-1", "user-1");
+    const current = await service.getCurrent("project-1", "user-1") as any;
 
     expect(current.sections[0].diagrams).toEqual([
       expect.objectContaining({
@@ -397,7 +535,7 @@ describe("LiveDocService", () => {
       }
     });
 
-    const current = await service.getCurrent("project-1", "user-1");
+    const current = await service.getCurrent("project-1", "user-1") as any;
 
     expect(current.sections.find((section: any) => section.id === "overview")?.content).toBe("Accepted Live Doc content.");
     expect(current.sections.find((section: any) => section.id === "coding_requirements")?.content).toContain("Build authentication");
@@ -479,7 +617,7 @@ describe("LiveDocService", () => {
       }
     });
 
-    const current = await service.getCurrent("project-1", "user-1");
+    const current = await service.getCurrent("project-1", "user-1") as any;
     expect(current.sections.find((section: any) => section.id === "main_coding_flowchart")?.diagrams).toEqual([]);
   });
 

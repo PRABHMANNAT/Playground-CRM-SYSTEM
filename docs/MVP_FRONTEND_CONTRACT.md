@@ -71,6 +71,8 @@ Response:
 
 Generated PRD/SRS content is project source context, not accepted Product Brain truth by itself. Frontend should show the returned next step and recommend Product Brain rebuild when `rebuildBrainRecommended=true`.
 
+Generated and uploaded PRD/SRS documents now participate in the PRD-backed Live Doc source model. If no primary Live Doc source exists, a generated PRD/SRS can become the primary source automatically; `makePrimaryLiveDoc=true` can force the generated PRD/SRS to become the source. The frontend should use `/v1/projects/:projectId/live-doc/current` as the main project document and keep `/documents/:documentId/view` as immutable provenance. PRD-backed sections use `sectionKey = doc:<documentSectionId>` and expose `originalText`, `currentText`, `effectiveText`, pending internal markers, accepted overlay markers, citations, and open targets.
+
 ## Part 4 Manual Context
 
 Part 4 adds internal manual context entries for notes, decisions, chat exports, manual transcripts, meeting notes, team/task notes, and text captions. Part 5 extends the same context route with stored image/chart/screenshot attachments. Manual and image context are evidence, not accepted Product Brain truth, and they do not implement OCR-heavy parsing, audio transcription, direct WhatsApp integration, Mermaid persistence, coding extraction, or Socrates action creation.

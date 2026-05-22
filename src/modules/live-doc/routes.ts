@@ -9,6 +9,7 @@ import {
   liveDocCurrentQuerySchema,
   patchSectionBodySchema,
   projectParamsSchema,
+  setLiveDocSourceBodySchema,
   sectionParamsSchema
 } from "./schemas.js";
 
@@ -23,6 +24,34 @@ export const registerLiveDocRoutes: FastifyPluginAsync = async (app) => {
         params.projectId,
         request.authUser!.userId,
         { forceRefresh: query.forceRefresh }
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/source",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.getPrimarySource(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/live-doc/source",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const body = setLiveDocSourceBodySchema.parse(request.body);
+      const result = await request.appContext.services.liveDocService.setPrimarySource(
+        params.projectId,
+        request.authUser!.userId,
+        body.documentId
       );
       return { data: result, meta: null, error: null };
     })

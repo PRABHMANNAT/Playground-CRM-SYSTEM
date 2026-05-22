@@ -84,6 +84,8 @@ If the user asks:
 
 then original source evidence ranks above current summarized truth.
 
+For PRD-backed Live Doc projects, current-truth answers should prefer accepted Product Brain, accepted proposals/decisions, and current Live Doc overlays before falling back to original PRD/SRS text. Provenance/origin answers should cite the immutable PRD/SRS document section or original message/transcript first. When page context is `live_doc` and the selected ref is `doc:<documentSectionId>`, retrieval should boost both the Live Doc section and the mapped `document_section`; open targets may include both `live_doc_section` and `document_section`.
+
 ---
 
 ## 2.6 Brain-Centric Retrieval Foundation

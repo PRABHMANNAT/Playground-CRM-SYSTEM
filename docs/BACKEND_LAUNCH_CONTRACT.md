@@ -246,20 +246,20 @@ This pass keeps public Socrates routes and SSE event names stable while hardenin
 | Field | Contract |
 | --- | --- |
 | Actual paths | `src/modules/live-doc/routes.ts`, `src/modules/live-doc/schemas.ts`, `src/modules/live-doc/service.ts` |
-| Purpose | Owns current-truth Live Doc artifact, section draft edits, review comments, edit history, section provenance, diagrams, and artifact refresh. |
+| Purpose | Owns the PRD/SRS-backed current Live Doc layer, primary source selection, section draft edits, review comments, edit history, section provenance, diagrams, and artifact fallback refresh. |
 | Route files | `src/modules/live-doc/routes.ts` |
 | Schema files | `src/modules/live-doc/schemas.ts` |
 | Service files | `src/modules/live-doc/service.ts` |
 | Authz helpers | Internal manager/dev only via route role checks plus project access in service |
-| Public API routes | `GET /v1/projects/:projectId/live-doc/current`, `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`, `GET /v1/projects/:projectId/live-doc/comments`, `POST /v1/projects/:projectId/live-doc/comments`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`, `POST /v1/projects/:projectId/live-doc/diagrams/generate` |
+| Public API routes | `GET /v1/projects/:projectId/live-doc/current`, `GET /v1/projects/:projectId/live-doc/source`, `POST /v1/projects/:projectId/live-doc/source`, `PATCH /v1/projects/:projectId/live-doc/sections/:sectionKey`, `GET /v1/projects/:projectId/live-doc/comments`, `POST /v1/projects/:projectId/live-doc/comments`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/history`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/provenance`, `POST /v1/projects/:projectId/live-doc/diagrams/generate` |
 | Key service methods | `getCurrent`, `patchSection`, `listComments`, `createComment`, `getSectionHistory`, `getSectionProvenance`, `generateDiagram`, `refreshCurrentArtifact` |
-| Read models owned | Live Doc current payload, comments, history, provenance, diagram response |
+| Read models owned | PRD-backed Live Doc current payload, primary source payload, comments, history, provenance, diagram response |
 | Mutations owned | Live Doc artifact refresh, drafts, comments, revisions, proposal-linked draft state |
 | Database models touched | `ArtifactVersion`, `LiveDocSectionDraft`, `LiveDocComment`, `LiveDocSectionRevision`, `SpecChangeProposal`, `AuditEvent` |
 | Jobs emitted | Dashboard refresh and proposal-related jobs indirectly; direct Live Doc refresh is consumed as `generate_live_doc` |
 | Jobs consumed | `generate_live_doc` |
 | Audit events emitted | Live Doc draft/comment/refresh events |
-| Cross-feature side effects | Draft edits can create proposals; accepted proposals refresh Live Doc; Socrates `live_doc` context cites Live Doc sections |
+| Cross-feature side effects | First uploaded/generated PRD/SRS can set the primary source; draft edits can create proposals; accepted proposals create current-layer overlays on `doc:<documentSectionId>`; Socrates `live_doc` context cites Live Doc sections and original document sections |
 | Tests covering it | `tests/live-doc-service.test.ts`, Socrates evals |
 | Docs covering it | `feature3.md`, `feature2.md`, `API_SPEC.md`, `FRONTEND_CONTRACT.md` |
 | Known risks/gaps | Diagram generation is intentionally ephemeral. Day 3 should verify citation/open-target behavior for Live Doc sections after frontend integration. |

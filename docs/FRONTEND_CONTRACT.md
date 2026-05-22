@@ -572,18 +572,32 @@ Socrates contract:
 | Mutation flows | inline section save creates/updates a draft and may create/update a linked proposal; comments are internal review comments; diagram generation is ephemeral |
 | Polling/refresh | no constant polling; optional manual refresh using `forceRefresh=true` on `GET /current` |
 
+Primary source contract:
+
+- frontend uses `GET /v1/projects/:projectId/live-doc/current` as the main project document, not the immutable document viewer
+- frontend may call `GET /v1/projects/:projectId/live-doc/source` to show which uploaded/generated PRD/SRS backs the page
+- active internal MVP members can set a PRD/SRS source with `POST /v1/projects/:projectId/live-doc/source` and `{ "documentId": "..." }`
+- PRD-backed section keys are `doc:<documentSectionId>`
+- render `currentText`/`effectiveText`/`content` as the default visible text
+- expose a "show original source" or provenance action using `originalText` and `provenanceOpenTarget`
+- pending markers are internal review markers only; accepted markers are current-truth overlays
+- do not rewrite or pretend the original PRD/SRS changed; open the immutable document viewer for provenance
+
 Live Doc page contract:
 
 - `GET /current` returns the entire page payload:
   - `projectName`
   - `docType`
+  - `sourceStatus`
+  - `source`
   - `version`
   - `status`
   - `sections[]`
   - `comments[]`
   - `recentEdits[]`
 - section ids are stable `sectionKey` strings, not UUIDs
-- `sections[].content` may reflect a pending draft for that section while accepted truth remains unchanged underneath
+- PRD-backed sections also include `sourceDocumentId`, `sourceDocumentVersionId`, `documentSectionId`, `originalText`, `currentText`, `effectiveText`, `pendingMarkers`, `overlayMarkers`, `citations`, `openTargets`, and `provenanceOpenTarget`
+- `sections[].content` reflects the accepted/current Live Doc layer; pending drafts/proposals show as markers and do not become current truth until accepted
 - `sections[].lastEditedAt`, `lastEditedBy`, `hasPendingDraft`, and `hasHistory` should drive badges/history buttons in the UI
 
 Inline save contract:

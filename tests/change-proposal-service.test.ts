@@ -88,6 +88,18 @@ describe("ChangeProposalService", () => {
       liveDocSectionDraft: {
         findFirst: vi.fn().mockResolvedValue(null)
       },
+      documentSection: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "sec-1",
+          projectId: "project-1",
+          documentId: "doc-1",
+          documentVersionId: "doc-version-1",
+          documentVersion: { documentId: "doc-1" },
+          anchorId: "decision",
+          headingPath: ["Decision"],
+          normalizedText: "Original decision text"
+        })
+      },
       liveDocSectionRevision: {
         upsert: vi.fn().mockResolvedValue(undefined)
       }
@@ -309,6 +321,18 @@ describe("ChangeProposalService", () => {
       },
       liveDocSectionDraft: {
         findFirst: vi.fn().mockResolvedValue(null)
+      },
+      documentSection: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "sec-1",
+          projectId: "project-1",
+          documentId: "doc-1",
+          documentVersionId: "doc-version-1",
+          documentVersion: { documentId: "doc-1" },
+          anchorId: "decision",
+          headingPath: ["Decision"],
+          normalizedText: "Original decision text"
+        })
       },
       liveDocSectionRevision: {
         upsert: vi.fn().mockResolvedValue(undefined)

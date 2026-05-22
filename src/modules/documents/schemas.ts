@@ -5,6 +5,7 @@ export const pastedTextUploadSchema = z.object({
   title: z.string().min(2),
   visibility: z.enum(["internal", "shared_with_client"]).default("internal"),
   sourceLabel: z.string().optional(),
+  makePrimaryLiveDoc: z.boolean().optional().default(false),
   pastedText: z.string().min(1)
 });
 
@@ -12,7 +13,8 @@ export const multipartUploadMetadataSchema = z.object({
   kind: z.enum(["prd", "srs", "meeting_note", "call_note", "reference", "internal_note", "other"]).default("other"),
   title: z.string().min(2),
   visibility: z.enum(["internal", "shared_with_client"]).default("internal"),
-  sourceLabel: z.string().min(1).optional()
+  sourceLabel: z.string().min(1).optional(),
+  makePrimaryLiveDoc: z.coerce.boolean().optional().default(false)
 });
 
 export const documentParamsSchema = z.object({
@@ -72,7 +74,8 @@ export const documentGenerationBodySchema = z.object({
   tone: z.enum(["plain"]).default("plain"),
   includeCodingHints: z.boolean().default(true),
   title: z.string().trim().min(2).max(160).optional(),
-  rebuildBrain: z.boolean().default(false)
+  rebuildBrain: z.boolean().default(false),
+  makePrimaryLiveDoc: z.boolean().optional()
 }).superRefine((value, context) => {
   if (value.kind === "prd" && value.template !== "basic_mvp") {
     context.addIssue({

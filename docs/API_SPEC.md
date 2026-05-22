@@ -714,6 +714,8 @@ Compare two Product Brain versions.
 ## 7.14 GET /v1/projects/:projectId/live-doc/current
 Return the accepted live doc payload used by the editable live-doc page.
 
+When a project has a primary PRD/SRS source, this route is PRD-backed. The first uploaded or generated PRD/SRS becomes the primary source automatically, and active internal MVP members can explicitly set it with `POST /v1/projects/:projectId/live-doc/source` under equal project access. The original uploaded/generated document bytes and parsed `DocumentSection.normalizedText` remain immutable source evidence. Accepted changes create current-layer overlays/revisions on `sectionKey = "doc:<documentSectionId>"`; pending drafts/proposals show internal markers but do not alter current truth.
+
 ### Query params
 - `forceRefresh` optional boolean
 
@@ -730,14 +732,27 @@ Return the accepted live doc payload used by the editable live-doc page.
   - `draft`
 - `sections[]`
   - `id` (stable `sectionKey`)
+  - `sectionKey`
   - `anchorId`
   - `sectionLabel`
   - `type`
+  - `sourceDocumentId`
+  - `sourceDocumentVersionId`
+  - `documentSectionId`
+  - `pageNumber`
+  - `headingPath`
+  - `originalText`
+  - `currentText`
+  - `effectiveText`
   - `content`
-  - `highlight`
-  - `sourceIds`
+  - `currentTruthSummary`
+  - `hasCurrentTruthOverlay`
+  - `hasPendingReview`
+  - `pendingMarkers`
+  - `overlayMarkers`
+  - `citations`
   - `openTargets`
-  - `hasPendingDraft`
+  - `provenanceOpenTarget`
   - `acceptedChangeSummaries`
   - `lastEditedAt`
   - `lastEditedBy`
@@ -746,9 +761,48 @@ Return the accepted live doc payload used by the editable live-doc page.
 - `recentEdits[]`
 
 ### Notes
-- this is a read model compiled from accepted Product Brain/current truth
+- this is a read model compiled from the primary PRD/SRS source plus accepted Product Brain/current truth overlays
+- `originalText` is immutable source text; `currentText`, `effectiveText`, and `content` are the current Live Doc layer
+- frontend should render current text by default and offer a show-original-source/provenance path through `provenanceOpenTarget`
 - clients are blocked
 - `forceRefresh=true` triggers inline live-doc artifact regeneration
+
+---
+
+## 7.14A GET /v1/projects/:projectId/live-doc/source
+Return the project-scoped primary PRD/SRS source for the Live Doc.
+
+### Response includes
+- `sourceStatus`: `ready | processing | missing | not_viewable`
+- `documentId`
+- `documentVersionId`
+- `documentKind`: `prd | srs`
+- `title`
+- `parseStatus`
+- `setAt`
+- `setByUserId`
+
+If no primary PRD/SRS is set, `sourceStatus` is `missing` and `/live-doc/current` falls back to the legacy generated artifact read model with `sourceStatus=no_primary_prd`.
+
+---
+
+## 7.14B POST /v1/projects/:projectId/live-doc/source
+Set the primary PRD/SRS source for the Live Doc.
+
+### Body
+```json
+{
+  "documentId": "document-uuid"
+}
+```
+
+### Behavior
+- validates project access and MVP equal-access source mutation policy
+- validates the document belongs to the project
+- validates `Document.kind` is `prd` or `srs`
+- stores a `ProjectLiveDocSource` row with source kind and current document version
+- emits `live_doc_primary_source_set`
+- never rewrites original document bytes or parsed source sections
 
 ---
 
@@ -765,9 +819,10 @@ Create or update a review-gated live-doc draft edit.
 
 ### Behavior
 - manager/dev only
-- validates the section exists in the current accepted live doc
-- never mutates accepted truth directly
+- validates the section exists in the current accepted live doc; PRD-backed sections must resolve to a real `DocumentSection`
+- never mutates original document text or accepted Product Brain truth directly
 - creates or updates one active draft for `projectId + sectionKey`
+- PRD-backed drafts persist source document/version/section/anchor links
 - always appends a revision event
 - may create/update a linked `spec_change_proposal` if impact resolution is strong enough
 

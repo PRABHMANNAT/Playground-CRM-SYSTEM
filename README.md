@@ -41,6 +41,8 @@ Production frontend source is intentionally not included here. The previous mock
 ## Quick Rules
 
 - Backend code, Prisma schema, route schemas, and generated `docs/schema.md` are authoritative.
+- The main Live Doc is PRD/SRS-backed: `/live-doc/current` renders the current layer over the primary uploaded/generated PRD/SRS, while the document viewer remains immutable source/provenance.
+- Accepted changes update Live Doc overlays/revisions and Product Brain truth; pending proposals/drafts are internal markers and never rewrite original PRD/SRS bytes.
 - `mvp-v0` is the same backend codebase with an opt-in runtime profile, not a separate backend repo or stripped file copy.
 - `.env.example` is the default local/full-backend example. Use `.env.mvp.example` for MVP production and `.env.mvp.staging.example` for staging HTTP proof. `NODE_ENV` controls Node runtime behavior; `DEPLOYMENT_ENV` controls app validation strictness. Omitting `DEPLOYMENT_ENV` preserves old behavior, so `NODE_ENV=production` remains fully strict.
 - `MVP_MODE=true` with `MVP_EQUAL_PROJECT_ACCESS=true` lets active internal `manager`/`dev` project members share selected MVP-safe actions; normal mode keeps the existing role model unchanged.

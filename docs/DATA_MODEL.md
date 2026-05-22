@@ -339,6 +339,30 @@ Normalized viewer-friendly sections.
 
 ---
 
+## 6.3A project_live_doc_sources
+
+Project-scoped pointer to the PRD/SRS that backs the main Live Doc.
+
+### Columns
+- `id` UUID PK
+- `org_id` UUID FK -> organizations.id
+- `project_id` UUID unique FK -> projects.id
+- `document_id` UUID FK -> documents.id
+- `document_version_id` UUID nullable FK -> document_versions.id
+- `source_kind` enum: `uploaded_prd | uploaded_srs | generated_prd | generated_srs`
+- `set_by_user_id` UUID FK -> users.id
+- `created_at` timestamptz
+- `updated_at` timestamptz
+
+### Notes
+- The first uploaded/generated PRD/SRS can become the primary Live Doc source automatically.
+- `GET /live-doc/current` maps source document sections to Live Doc sections using `sectionKey = doc:<documentSectionId>`.
+- Original document bytes and `document_sections.normalized_text` are immutable source evidence.
+- Accepted changes create current-layer `live_doc_section_revisions` and markers; pending changes remain internal review markers.
+- The immutable document viewer remains the provenance/source view.
+
+---
+
 ## 6.4 document_chunks
 
 Retrieval units used by Socrates and Brain generation.
