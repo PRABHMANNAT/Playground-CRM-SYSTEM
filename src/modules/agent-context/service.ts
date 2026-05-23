@@ -5,8 +5,9 @@ import { AuditService } from "../audit/service.js";
 import { ProjectService } from "../projects/service.js";
 import { validateAgentContextCitation, validateAgentContextOpenTarget } from "./citations.js";
 import { composeAgentContextPackSections, renderAgentContextBodyMarkdown } from "./composer.js";
+import { AGENT_CONTEXT_EXPORT_FORMATS, renderAgentContextExport } from "./export-templates.js";
 import { buildAgentContextLimitations } from "./limitations.js";
-import type { CreateAgentContextPackInput, ListAgentContextPacksQuery } from "./schemas.js";
+import type { AgentContextExportRequestInput, CreateAgentContextPackInput, ListAgentContextPacksQuery } from "./schemas.js";
 import { filterAgentContextEvidenceForMvp, rankAgentContextSources } from "./source-selection.js";
 import { estimateAgentContextTokens } from "./token-estimator.js";
 import type {
@@ -225,8 +226,77 @@ export class AgentContextPackService {
     return { ok: true, deletedId: pack.id, status: pack.status, deletedAt: pack.deletedAt };
   }
 
+  async listExportFormats(projectId: string, packId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    await this.loadPack(projectId, packId);
+    return AGENT_CONTEXT_EXPORT_FORMATS.map((format) => ({
+      ...format,
+      supportsPreview: true,
+      supportsHistory: false
+    }));
+  }
+
+  async previewExport(projectId: string, packId: string, actorUserId: string, input: AgentContextExportRequestInput) {
+    return this.renderExport(projectId, packId, actorUserId, input, true);
+  }
+
+  async generateExport(projectId: string, packId: string, actorUserId: string, input: AgentContextExportRequestInput) {
+    return this.renderExport(projectId, packId, actorUserId, input, false);
+  }
+
   private async ensureAccess(projectId: string, actorUserId: string) {
     return this.projectService.ensureProjectAccess(projectId, actorUserId);
+  }
+
+  private async renderExport(
+    projectId: string,
+    packId: string,
+    actorUserId: string,
+    input: AgentContextExportRequestInput,
+    preview: boolean
+  ) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const pack = await this.loadPack(projectId, packId);
+    if (input.redactionMode === "client_safe") {
+      await this.auditService.record({
+        orgId: project.orgId,
+        projectId,
+        actorUserId,
+        eventType: "agent_context_pack_export_denied",
+        entityType: "agent_context_pack",
+        entityId: packId,
+        payload: { packId, format: input.format, redactionMode: input.redactionMode, reason: "client_safe_not_proven" }
+      });
+      throw new AppError(
+        409,
+        "Client-safe Agent Context exports are readiness-gated until a server-side projection is proven for this pack.",
+        "agent_context_client_safe_export_unavailable"
+      );
+    }
+    const result = renderAgentContextExport(pack, input, {
+      mvpMode: this.isMvpProviderGateEnabled(),
+      enabledProviders: normalizeEnabledProviders((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS),
+      preview
+    });
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: preview ? "agent_context_pack_export_previewed" : "agent_context_pack_export_generated",
+      entityType: "agent_context_pack",
+      entityId: packId,
+      payload: {
+        packId,
+        format: input.format,
+        redactionMode: input.redactionMode,
+        budgetPreset: input.budgetPreset,
+        sourceCount: result.sourceCount,
+        warningCount: result.warnings.length,
+        preview
+      }
+    });
+    return result;
   }
 
   private async loadProject(projectId: string) {

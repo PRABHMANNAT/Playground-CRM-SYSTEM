@@ -37,6 +37,17 @@ export const agentContextSourceModeSchema = z.enum([
 
 export const agentContextBudgetPresetSchema = z.enum(["compact", "normal", "detailed"]);
 export const agentContextVisibilitySchema = z.enum(["internal", "redacted"]);
+export const agentContextExportFormatSchema = z.enum([
+  "markdown",
+  "claude_prompt",
+  "codex_prompt",
+  "cursor_context",
+  "agents_md",
+  "json",
+  "github_issue",
+  "github_pr_brief"
+]);
+export const agentContextExportRedactionModeSchema = z.enum(["internal", "implementation_only", "client_safe"]);
 
 export const agentContextSeedReferenceSchema = z.object({
   type: z
@@ -93,5 +104,19 @@ export const agentContextPackParamsSchema = projectAgentContextParamsSchema.exte
   packId: z.string().uuid()
 });
 
+export const agentContextExportRequestSchema = z.object({
+  format: agentContextExportFormatSchema,
+  budgetPreset: agentContextBudgetPresetSchema.default("normal"),
+  redactionMode: agentContextExportRedactionModeSchema.default("internal"),
+  titleOverride: safeText("title override", 2, 200).optional(),
+  targetFilename: safeText("target filename", 1, 160).optional(),
+  includeEvidenceDomains: z.array(safeText("include evidence domain", 1, 80)).max(20).optional(),
+  excludeEvidenceDomains: z.array(safeText("exclude evidence domain", 1, 80)).max(20).optional(),
+  includeCitations: z.boolean().default(true),
+  includeOpenTargets: z.boolean().default(true),
+  includeLimitations: z.boolean().default(true)
+});
+
 export type CreateAgentContextPackInput = z.infer<typeof createAgentContextPackSchema>;
 export type ListAgentContextPacksQuery = z.infer<typeof listAgentContextPacksQuerySchema>;
+export type AgentContextExportRequestInput = z.infer<typeof agentContextExportRequestSchema>;

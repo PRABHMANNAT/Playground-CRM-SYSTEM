@@ -1043,7 +1043,47 @@ function createContext() {
     })),
     refreshPack: vi.fn(async () => ({ id: "22222222-2222-4222-8222-222222222222", refreshedAt: "2026-05-02T00:00:00.000Z" })),
     archivePack: vi.fn(async () => ({ id: "22222222-2222-4222-8222-222222222222", status: "archived" })),
-    deletePack: vi.fn(async () => ({ ok: true, deletedId: "22222222-2222-4222-8222-222222222222", status: "deleted" }))
+    deletePack: vi.fn(async () => ({ ok: true, deletedId: "22222222-2222-4222-8222-222222222222", status: "deleted" })),
+    listExportFormats: vi.fn(async () => [
+      { format: "markdown", label: "Markdown", contentType: "text/markdown; charset=utf-8", extension: "md", supportsPreview: true, supportsHistory: false },
+      { format: "json", label: "JSON", contentType: "application/json; charset=utf-8", extension: "json", supportsPreview: true, supportsHistory: false }
+    ]),
+    previewExport: vi.fn(async () => ({
+      format: "markdown",
+      content: "# Agent Context Pack\nThis context is generated from Orchestra.",
+      copyText: "# Agent Context Pack\nThis context is generated from Orchestra.",
+      contentType: "text/markdown; charset=utf-8",
+      suggestedFilename: "agent-context.md",
+      tokenEstimate: 24,
+      tokenEstimateMethod: "chars_div_4",
+      sourceCount: 1,
+      evidenceCount: 1,
+      citationCount: 1,
+      openTargetCount: 1,
+      redactionMode: "internal",
+      budgetPreset: "normal",
+      warnings: [],
+      limitations: [],
+      packMetadata: { contextPackId: "22222222-2222-4222-8222-222222222222" }
+    })),
+    generateExport: vi.fn(async () => ({
+      format: "codex_prompt",
+      content: "# Codex Implementation Context",
+      copyText: "# Codex Implementation Context",
+      contentType: "text/markdown; charset=utf-8",
+      suggestedFilename: "agent-context-codex.md",
+      tokenEstimate: 20,
+      tokenEstimateMethod: "chars_div_4",
+      sourceCount: 1,
+      evidenceCount: 1,
+      citationCount: 1,
+      openTargetCount: 1,
+      redactionMode: "implementation_only",
+      budgetPreset: "compact",
+      warnings: [],
+      limitations: [],
+      packMetadata: { contextPackId: "22222222-2222-4222-8222-222222222222" }
+    }))
   };
 
   const auditService = {
@@ -1322,6 +1362,7 @@ describe("route contracts", () => {
       { method: "GET", url: `/v1/projects/${projectId}/responsibilities` },
       { method: "GET", url: `/v1/projects/${projectId}/context` },
       { method: "GET", url: `/v1/projects/${projectId}/agent-context-packs` },
+      { method: "POST", url: `/v1/projects/${projectId}/agent-context-packs/22222222-2222-4222-8222-222222222222/exports`, payload: { format: "markdown" } },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -1338,6 +1379,7 @@ describe("route contracts", () => {
     vi.mocked(context.services.projectResponsibilitiesService.listResponsibilities).mockClear();
     vi.mocked(context.services.projectContextService.listContext).mockClear();
     vi.mocked(context.services.agentContextPackService.listPacks).mockClear();
+    vi.mocked(context.services.agentContextPackService.generateExport).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -1370,6 +1412,7 @@ describe("route contracts", () => {
     expect(context.services.projectResponsibilitiesService.listResponsibilities).not.toHaveBeenCalled();
     expect(context.services.projectContextService.listContext).not.toHaveBeenCalled();
     expect(context.services.agentContextPackService.listPacks).not.toHaveBeenCalled();
+    expect(context.services.agentContextPackService.generateExport).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -1411,6 +1454,50 @@ describe("route contracts", () => {
       expect.objectContaining({ taskPrompt: "Implement KYC onboarding" })
     );
     expect(context.services.agentContextPackService.refreshPack).toHaveBeenCalledWith(projectId, packId, "user-1");
+  });
+
+  it("supports Agent Context Pack export format, preview, and generation routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const packId = "22222222-2222-4222-8222-222222222222";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    const formatsResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/agent-context-packs/${packId}/export-formats`,
+      headers
+    });
+    expect(formatsResponse.statusCode).toBe(200);
+    expect(formatsResponse.json().data.map((item: any) => item.format)).toContain("markdown");
+
+    const previewResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-context-packs/${packId}/exports/preview`,
+      headers,
+      payload: { format: "markdown", budgetPreset: "normal", redactionMode: "internal" }
+    });
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.json().data.content).toContain("Orchestra");
+    expect(context.services.agentContextPackService.previewExport).toHaveBeenCalledWith(
+      projectId,
+      packId,
+      "user-1",
+      expect.objectContaining({ format: "markdown", redactionMode: "internal" })
+    );
+
+    const generateResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-context-packs/${packId}/exports`,
+      headers,
+      payload: { format: "codex_prompt", budgetPreset: "compact", redactionMode: "implementation_only" }
+    });
+    expect(generateResponse.statusCode).toBe(200);
+    expect(generateResponse.json().data.format).toBe("codex_prompt");
+    expect(context.services.agentContextPackService.generateExport).toHaveBeenCalledWith(
+      projectId,
+      packId,
+      "user-1",
+      expect.objectContaining({ format: "codex_prompt", budgetPreset: "compact" })
+    );
   });
 
   it("enforces manager-only project creation", async () => {

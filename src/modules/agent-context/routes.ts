@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard } from "../../app/auth.js";
 import {
   agentContextPackParamsSchema,
+  agentContextExportRequestSchema,
   createAgentContextPackSchema,
   listAgentContextPacksQuerySchema,
   projectAgentContextParamsSchema
@@ -45,6 +46,49 @@ export const registerAgentContextPackRoutes: FastifyPluginAsync = async (app) =>
         params.projectId,
         params.packId,
         request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-context-packs/:packId/export-formats",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentContextPackService.listExportFormats(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-context-packs/:packId/exports/preview",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const body = agentContextExportRequestSchema.parse(request.body);
+      const result = await request.appContext.services.agentContextPackService.previewExport(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-context-packs/:packId/exports",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const body = agentContextExportRequestSchema.parse(request.body);
+      const result = await request.appContext.services.agentContextPackService.generateExport(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId,
+        body
       );
       return { data: result, meta: null, error: null };
     })

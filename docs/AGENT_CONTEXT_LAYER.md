@@ -1,6 +1,6 @@
 # Agent Context Layer
 
-Feature 11 Step 1 adds Agent Context Packs.
+Feature 11 Step 1 adds Agent Context Packs. Feature 11 Step 2 adds copy-friendly Agent Export Templates for existing packs.
 
 An Agent Context Pack is a project-scoped, citation-backed, token-budgeted bundle of accepted current truth and relevant evidence for a specific task. It is designed to be pasted into Claude, Codex, Cursor, GitHub agents, or future MCP clients by a human operator.
 
@@ -11,9 +11,15 @@ Step 1 is intentionally limited:
 - It does not store agent runs or agent memory.
 - It does not build MCP.
 - It does not perform drift detection.
-- It does not create Claude/Codex/Cursor export templates.
 - It does not create GitHub issues, PRs, commits, or repo mutations.
 - It does not accept or reject Product Brain proposals.
+
+Step 2 is intentionally limited:
+
+- It exports an existing context pack as Markdown, Claude prompt, Codex prompt, Cursor context, AGENTS.md content, JSON, GitHub issue brief, or GitHub PR brief.
+- It supports compact, normal, and detailed export budgets.
+- It supports internal and implementation-only redaction. Client-safe export is readiness-gated unless a server-side projection is proven.
+- It does not execute agents, send prompts to external tools, create GitHub issues or PRs, write AGENTS.md to disk, store agent runs, build MCP, perform drift detection, or mutate truth.
 
 ## Truth Model
 
@@ -34,6 +40,9 @@ Project-scoped internal routes:
 - `POST /v1/projects/:projectId/agent-context-packs`
 - `GET /v1/projects/:projectId/agent-context-packs`
 - `GET /v1/projects/:projectId/agent-context-packs/:packId`
+- `GET /v1/projects/:projectId/agent-context-packs/:packId/export-formats`
+- `POST /v1/projects/:projectId/agent-context-packs/:packId/exports/preview`
+- `POST /v1/projects/:projectId/agent-context-packs/:packId/exports`
 - `POST /v1/projects/:projectId/agent-context-packs/:packId/refresh`
 - `POST /v1/projects/:projectId/agent-context-packs/:packId/archive`
 - `DELETE /v1/projects/:projectId/agent-context-packs/:packId`
@@ -42,6 +51,10 @@ Create requests include `taskPrompt`, `taskType`, `sourceMode`, optional `seedRe
 
 Responses include structured sections, a neutral Markdown body, citations, open targets, source references, token estimate, source/evidence counts, version metadata, warnings, and limitations.
 
+Export requests include `format`, `budgetPreset`, `redactionMode`, optional title/filename overrides, include/exclude evidence-domain filters, and citation/open-target/limitation toggles. Export responses include `content`, `copyText`, content type, suggested filename, token estimate, source/evidence/citation/open-target counts, pack/version metadata, warnings, and limitations.
+
+Every export includes the rule: "This context is generated from Orchestra. If anything conflicts with the repo, product code, or implementation reality, inspect and report the conflict instead of guessing."
+
 ## MVP Provider Gating
 
 In `mvp-v0`, communication evidence defaults to:
@@ -49,7 +62,7 @@ In `mvp-v0`, communication evidence defaults to:
 - `manual_import`
 - `fireflies_ai`
 
-Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business evidence is excluded from context packs unless MVP feature flags explicitly enable those providers. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
+Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business evidence is excluded from context packs and exports in MVP mode unless MVP feature flags explicitly enable those providers. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
 
 ## Security And Redaction
 
@@ -58,6 +71,8 @@ Agent Context Pack routes use internal authentication and project membership aut
 Packs must not include provider credentials, OAuth values, signed URLs, access tokens, refresh tokens, service-role keys, or raw secrets in content, source refs, logs, docs, or responses.
 
 `visibility=redacted` keeps the pack internal but strips raw excerpts from the API response while preserving titles, citations, open targets, counts, and limitations.
+
+`redactionMode=implementation_only` keeps implementation constraints, surfaces, accepted truth, citations, and safe summaries while suppressing raw internal communication/transcript bodies and provider metadata. `redactionMode=client_safe` currently fails closed unless a proven client-safe projection exists.
 
 ## Token Estimates
 
@@ -70,3 +85,5 @@ Seeded source modes validate that `seedReference` belongs to the same project be
 ## Database Migration
 
 This feature is delivered through normal Prisma migrations only. For Supabase/Postgres deployments, apply the branch migration with Prisma migration deploy before using the API (`0024_agent_context_pack_step1` on main-derived deployments, `0025_agent_context_pack_step1` on `mvp-v0` deployments). No `db push` state is required.
+
+Step 2 adds no database migration. Exports are generated statelessly from existing `AgentContextPack` and `AgentContextPackSource` rows and audited through normal audit events.
