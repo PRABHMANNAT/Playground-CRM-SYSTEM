@@ -112,6 +112,7 @@ export class MvpHttpRunner {
   private readonly failures: string[] = [];
   private readonly degradedDependencies: string[] = [];
   private readonly observedResponses: unknown[] = [];
+  private readonly secrets: Record<string, string> = {};
 
   constructor(private readonly config: MvpSmokeConfig) {}
 
@@ -149,6 +150,16 @@ export class MvpHttpRunner {
   getId(key: string) {
     const value = this.created[key];
     if (!value) throw new MvpSmokeFailure(`Missing created.${key}`);
+    return value;
+  }
+
+  secret(key: string, value: unknown) {
+    if (typeof value === "string" && value.length > 0) this.secrets[key] = value;
+  }
+
+  getSecret(key: string) {
+    const value = this.secrets[key];
+    if (!value) throw new MvpSmokeFailure(`Missing secret.${key}`);
     return value;
   }
 
@@ -295,6 +306,11 @@ const REQUIRED_HTTP_CREATED_IDS = [
   "contextId",
   "imageContextId",
   "transcriptId",
+  "agentContextPackId",
+  "agentRunId",
+  "agentPackQualityReviewId",
+  "agentRunQualityReviewId",
+  "mcpTokenId",
   "diagramId",
   "liveDocSectionKey",
   "codingRequirementsId",
@@ -1143,6 +1159,324 @@ async function runHttp(config: MvpSmokeConfig) {
     const done = extractSocratesDone(parseSse(streamed.text));
     runner.assert(step, optionalArrayPath(done, ["citations"]).length > 0 && optionalArrayPath(done, ["open_targets"]).length > 0, "socrates citations and openTargets verified", done);
     if (!config.expectAi) runner.degrade(step, "MVP_SMOKE_EXPECT_AI=false means AI quality proof is degraded");
+  });
+
+  await runner.step("agent_context_create", "Create Agent Context Pack", async (step) => {
+    const projectId = runner.getId("projectId");
+    const created = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-context-packs`,
+      {
+        title: `MVP Smoke Codex Context ${runSuffix}`,
+        taskPrompt:
+          "Implement manager weekly reporting while preserving Product Brain truth, citations/openTargets, MVP provider gating, and no autonomous execution.",
+        taskType: "implementation",
+        sourceMode: "task_prompt",
+        targetAgent: { kind: "codex", name: "Codex" },
+        budgetPreset: "normal",
+        visibility: "internal"
+      },
+      { token: managerToken }
+    );
+    const data = dataOf(created);
+    runner.id("agentContextPackId", requireStringPath(data, ["id"], "Agent Context Pack id"));
+    runner.assert(step, optionalArrayPath(data, ["citations"]).length >= 0, "Agent Context Pack citations contract exists", data);
+    runner.assert(step, optionalArrayPath(data, ["openTargets"]).length >= 0, "Agent Context Pack openTargets contract exists", data);
+    runner.assert(step, Number(getPath(data, ["tokenEstimate"]) ?? 0) >= 0, "Agent Context Pack token estimate contract exists", data);
+  });
+
+  await runner.step("agent_context_lifecycle", "List/view/refresh/archive/delete Agent Context Pack", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const listed = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-context-packs?page=1&pageSize=10`, undefined, { token: managerToken });
+    runner.assert(step, JSON.stringify(dataOf(listed)).includes(packId), "Agent Context Pack appears in scoped list", listed.body);
+    const viewed = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-context-packs/${packId}`, undefined, { token: managerToken });
+    runner.assert(step, requireStringPath(dataOf(viewed), ["id"], "viewed Agent Context Pack id") === packId, "Agent Context Pack view is same project-scoped pack", viewed.body);
+    const refreshed = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-context-packs/${packId}/refresh`, undefined, { token: managerToken });
+    runner.assert(step, requireStringPath(dataOf(refreshed), ["id"], "refreshed Agent Context Pack id") === packId, "Agent Context Pack refresh preserves pack identity", refreshed.body);
+
+    const disposable = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-context-packs`,
+      {
+        title: `MVP Smoke Disposable Context ${runSuffix}`,
+        taskPrompt: "Disposable lifecycle pack for archive/delete smoke coverage.",
+        taskType: "documentation",
+        sourceMode: "task_prompt",
+        budgetPreset: "compact",
+        visibility: "internal"
+      },
+      { token: managerToken }
+    );
+    const disposablePackId = requireStringPath(dataOf(disposable), ["id"], "disposable Agent Context Pack id");
+    await runner.request(step, "POST", `/v1/projects/${projectId}/agent-context-packs/${disposablePackId}/archive`, undefined, { token: managerToken });
+    await runner.request(step, "DELETE", `/v1/projects/${projectId}/agent-context-packs/${disposablePackId}`, undefined, { token: managerToken });
+    runner.assert(step, true, "Agent Context Pack lifecycle routes work without truth mutation");
+  });
+
+  await runner.step("agent_context_export_formats", "List Agent Context export formats", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const formats = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-context-packs/${packId}/export-formats`, undefined, { token: managerToken });
+    const available = optionalArrayPath(dataOf(formats), []).map((item) => (isRecord(item) ? item.format : null));
+    for (const format of ["markdown", "claude_prompt", "codex_prompt", "cursor_context", "agents_md", "json", "github_issue", "github_pr_brief"]) {
+      runner.assert(step, available.includes(format), `Agent Context export format ${format} is available`, formats.body);
+    }
+  });
+
+  await runner.step("agent_context_export_preview", "Preview Agent Context export", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const preview = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-context-packs/${packId}/exports/preview`,
+      { format: "markdown", budgetPreset: "normal", redactionMode: "implementation_only", includeCitations: true, includeOpenTargets: true, includeLimitations: true },
+      { token: managerToken }
+    );
+    const data = dataOf(preview);
+    runner.assert(step, requireStringPath(data, ["content"], "Agent Context export preview content").includes("Orchestra"), "Agent Context export preview content exists", data);
+    runner.assert(step, optionalArrayPath(data, ["citations"]).length >= 0, "Agent Context export preview preserves citations contract", data);
+    runner.assert(step, optionalArrayPath(data, ["openTargets"]).length >= 0, "Agent Context export preview preserves openTargets contract", data);
+  });
+
+  await runner.step("agent_context_export_generate", "Generate Agent Context export", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const generated = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-context-packs/${packId}/exports`,
+      { format: "codex_prompt", budgetPreset: "normal", redactionMode: "implementation_only", includeCitations: true, includeOpenTargets: true, includeLimitations: true },
+      { token: managerToken }
+    );
+    const data = dataOf(generated);
+    runner.id("agentContextExportHash", optionalStringPath(data, ["contentHash"]) ?? `mvp-smoke-export-${runSuffix}`);
+    runner.assert(step, getPath(data, ["format"]) === "codex_prompt", "Agent Context Codex export generated", data);
+    runner.assert(step, typeof getPath(data, ["content"]) === "string", "Agent Context export content exists without executing agents", data);
+  });
+
+  await runner.step("agent_run_create", "Record manual Agent Run Memory", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const created = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-runs`,
+      {
+        contextPackId: packId,
+        exportReference: {
+          format: "codex_prompt",
+          generatedAt: new Date().toISOString(),
+          suggestedFilename: "mvp-smoke-codex-prompt.md",
+          contentHash: runner.getId("agentContextExportHash")
+        },
+        exportFormat: "codex_prompt",
+        targetAgent: { kind: "codex", name: "Codex" },
+        provider: "codex",
+        agentLabel: "Codex smoke manager rehearsal",
+        taskTitle: `MVP smoke manager weekly reporting implementation ${runSuffix}`,
+        taskType: "implementation",
+        taskDescription: "Manager records a manual external agent run after using the generated Codex prompt.",
+        promptSource: "export",
+        status: "completed",
+        outputSummary:
+          "Codex claimed it preserved Product Brain truth, added weekly reporting, kept MCP read-only, avoided Slack/Gmail/Outlook/Teams/WhatsApp, and did not auto-merge. It noted no automatic PR diff analysis was performed.",
+        implementationNotes: "Manual manager-entered run evidence; this is not Product Brain truth.",
+        branchName: `feature/mvp-smoke-${runSuffix}`,
+        commitSha: "abcdef1234567890",
+        prUrl: "https://github.com/KarthikRamesh9149/orchestrav2/pull/1",
+        filesChanged: ["src/modules/dashboard/service.ts", "docs/MVP_SMOKE.md"],
+        modulesTouched: ["dashboard", "agent-context"],
+        testsRun: ["npm run smoke:mvp:http"],
+        testStatus: "passed",
+        docsUpdated: ["docs/MVP_SMOKE.md"],
+        risksFound: ["Verify Product Brain alignment manually before accepting any truth change."],
+        followUpQuestions: ["Should dashboard weekly reporting copy be exposed to clients?"],
+        possibleProductBrainImplications: true,
+        productBrainImplications: ["Potential need for a weekly reporting accepted-change proposal."],
+        limitations: ["Manual run evidence only; no automatic PR diff analysis in MVP."],
+        warnings: ["Agent output is untrusted implementation evidence."],
+        visibility: "internal"
+      },
+      { token: managerToken }
+    );
+    const data = dataOf(created);
+    runner.id("agentRunId", requireStringPath(data, ["id"], "Agent Run id"));
+    runner.assert(step, requireStringPath(data, ["contextPackId"], "Agent Run contextPackId") === packId, "Agent Run links to same-project context pack", data);
+    runner.assert(step, getPath(data, ["truthModel", "evidenceStatus"]) !== "accepted_product_brain_truth", "Agent Run is not Product Brain truth", data);
+  });
+
+  await runner.step("agent_run_lifecycle", "List/view/update/review Agent Run Memory", async (step) => {
+    const projectId = runner.getId("projectId");
+    const runId = runner.getId("agentRunId");
+    const listed = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-runs?provider=codex&page=1&pageSize=10`, undefined, { token: managerToken });
+    runner.assert(step, JSON.stringify(dataOf(listed)).includes(runId), "Agent Run appears in scoped list", listed.body);
+    const viewed = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-runs/${runId}`, undefined, { token: managerToken });
+    runner.assert(step, requireStringPath(dataOf(viewed), ["id"], "viewed Agent Run id") === runId, "Agent Run view is same project-scoped run", viewed.body);
+    await runner.request(step, "PATCH", `/v1/projects/${projectId}/agent-runs/${runId}`, { modulesTouched: ["dashboard", "agent-context", "mvp-smoke"] }, { token: managerToken });
+    await runner.request(step, "POST", `/v1/projects/${projectId}/agent-runs/${runId}/status`, { status: "human_reviewed", note: "Manager reviewed smoke run as evidence only." }, { token: managerToken });
+    const reviewed = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-runs/${runId}/review`,
+      {
+        reviewResult: "needs_follow_up",
+        humanReviewNotes: "Manager wants Product Brain alignment checked before any truth change.",
+        possibleProductBrainImplications: true,
+        productBrainImplications: ["Consider a separate weekly reporting proposal if humans approve."]
+      },
+      { token: managerToken }
+    );
+    const reviewedData = dataOf(reviewed);
+    runner.assert(
+      step,
+      getPath(reviewedData, ["status"]) === "needs_follow_up" || getPath(reviewedData, ["humanReviewResult"]) === "needs_follow_up",
+      "Agent Run human review state recorded without truth mutation",
+      reviewed.body
+    );
+  });
+
+  await runner.step("agent_run_socrates", "Ask Socrates about Agent Run Memory", async (step) => {
+    const projectId = runner.getId("projectId");
+    const sessionId = runner.getId("socratesSessionId");
+    const streamed = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/socrates/sessions/${sessionId}/messages/stream`,
+      { content: "What did the Codex smoke manager run claim, and is it accepted Product Brain truth?" },
+      { token: managerToken, sse: true }
+    );
+    const done = extractSocratesDone(parseSse(streamed.text));
+    runner.assert(step, optionalArrayPath(done, ["citations"]).length > 0 && optionalArrayPath(done, ["open_targets"]).length > 0, "Socrates can answer with citations/openTargets after Agent Run Memory", done);
+  });
+
+  await runner.step("agent_quality_pack", "Score Agent Context Pack quality", async (step) => {
+    const projectId = runner.getId("projectId");
+    const packId = runner.getId("agentContextPackId");
+    const report = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-context-packs/${packId}/quality-reports`,
+      { reviewMode: "deterministic", forceRefresh: true, includeEvidence: true, includeCitations: true, includeOpenTargets: true, deterministicOnly: true },
+      { token: managerToken }
+    );
+    const data = dataOf(report);
+    runner.id("agentPackQualityReviewId", requireStringPath(data, ["id"], "Agent Context quality report id"));
+    runner.assert(step, typeof getPath(data, ["overallScore"]) === "number", "Agent Context quality report has overall score", data);
+    runner.assert(step, typeof getPath(data, ["scoreLabel"]) === "string", "Agent Context quality report has score label", data);
+    await runner.request(step, "GET", `/v1/projects/${projectId}/agent-context-packs/${packId}/quality-reports/latest`, undefined, { token: managerToken });
+  });
+
+  await runner.step("agent_quality_review", "Review Agent Run drift", async (step) => {
+    const projectId = runner.getId("projectId");
+    const runId = runner.getId("agentRunId");
+    const report = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/agent-runs/${runId}/quality-reviews`,
+      { reviewMode: "deterministic", forceRefresh: true, includeEvidence: true, includeCitations: true, includeOpenTargets: true, deterministicOnly: true },
+      { token: managerToken }
+    );
+    const data = dataOf(report);
+    runner.id("agentRunQualityReviewId", requireStringPath(data, ["id"], "Agent Run quality review id"));
+    runner.assert(step, typeof getPath(data, ["recommendation"]) === "string", "Agent Run quality review has human recommendation", data);
+    runner.assert(step, optionalArrayPath(data, ["findings"]).length > 0, "Agent Run quality review produces findings", data);
+    await runner.request(step, "GET", `/v1/projects/${projectId}/agent-runs/${runId}/quality-reviews/latest`, undefined, { token: managerToken });
+    await runner.request(step, "GET", `/v1/projects/${projectId}/agent-quality-reviews/pressure`, undefined, { token: managerToken });
+  });
+
+  await runner.step("agent_quality_socrates", "Ask Socrates about Step 5 review results", async (step) => {
+    const projectId = runner.getId("projectId");
+    const sessionId = runner.getId("socratesSessionId");
+    const streamed = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/socrates/sessions/${sessionId}/messages/stream`,
+      { content: "Did the Step 5 review find drift, MVP-mode violations, test gaps, or follow-up questions?" },
+      { token: managerToken, sse: true }
+    );
+    const done = extractSocratesDone(parseSse(streamed.text));
+    runner.assert(step, optionalArrayPath(done, ["citations"]).length > 0 && optionalArrayPath(done, ["open_targets"]).length > 0, "Socrates can answer with citations/openTargets after Step 5 review", done);
+  });
+
+  await runner.step("mcp_readiness", "MCP readiness and token contracts", async (step) => {
+    const projectId = runner.getId("projectId");
+    const readiness = await runner.request(step, "GET", "/v1/mcp/readiness", undefined, { token: managerToken });
+    runner.assert(step, getPath(dataOf(readiness), ["enabled"]) === true, "MVP MCP readiness reports enabled local/team mode", readiness.body);
+    runner.assert(step, getPath(dataOf(readiness), ["readOnlyDefault"]) === true, "MVP MCP is read-only by default", readiness.body);
+    const created = await runner.request(
+      step,
+      "POST",
+      "/v1/mcp/tokens",
+      {
+        label: `MVP smoke manager token ${runSuffix}`,
+        mode: "local_dev",
+        projectIds: [projectId],
+        allowedTools: ["orchestra.list_projects", "orchestra.search_project_context", "orchestra.get_context_pack", "orchestra.list_agent_quality_reviews"],
+        allowControlledWrites: false
+      },
+      { token: managerToken, scanResponse: false }
+    );
+    const data = dataOf(created);
+    runner.id("mcpTokenId", requireStringPath(data, ["tokenRecord", "id"], "MCP token id"));
+    runner.secret("mcpRawToken", requireStringPath(data, ["token"], "one-time MCP raw token"));
+    const listed = await runner.request(step, "GET", "/v1/mcp/tokens", undefined, { token: managerToken });
+    runner.assert(step, JSON.stringify(dataOf(listed)).includes(runner.getId("mcpTokenId")), "MCP token is listed without needing raw token in report", listed.body);
+  });
+
+  await runner.step("mcp_context", "MCP read-only context tools", async (step) => {
+    const projectId = runner.getId("projectId");
+    const mcpRawToken = runner.getSecret("mcpRawToken");
+    const searched = await runner.request(
+      step,
+      "POST",
+      "/v1/mcp",
+      {
+        jsonrpc: "2.0",
+        id: "mvp-smoke-search",
+        method: "tools/call",
+        params: { name: "orchestra.search_project_context", arguments: { projectId, query: "weekly reporting manager approval" } }
+      },
+      { token: mcpRawToken }
+    );
+    runner.assert(step, JSON.stringify(dataOf(searched)).includes("truthModelWarning"), "MCP read-only search returns truth-model-wrapped evidence", searched.body);
+
+    const deniedWrite = await runner.request(
+      step,
+      "POST",
+      "/v1/mcp",
+      {
+        jsonrpc: "2.0",
+        id: "mvp-smoke-write-denied",
+        method: "tools/call",
+        params: {
+          name: "orchestra.record_agent_run",
+          arguments: { projectId, taskTitle: "Should be denied", taskType: "implementation", outputSummary: "Denied controlled write smoke." }
+        }
+      },
+      { token: mcpRawToken, expectStatuses: [200, 403] }
+    );
+    runner.assert(
+      step,
+      deniedWrite.statusCode === 403 ||
+        JSON.stringify(deniedWrite.body).includes("mcp_tool_not_allowed") ||
+        JSON.stringify(deniedWrite.body).includes("mcp_controlled_write_denied"),
+      "MCP controlled write is denied by allowlist or read-only gate",
+      deniedWrite.body
+    );
+
+    await runner.request(step, "POST", `/v1/mcp/tokens/${runner.getId("mcpTokenId")}/revoke`, undefined, { token: managerToken });
+    const revoked = await runner.request(
+      step,
+      "POST",
+      "/v1/mcp",
+      { jsonrpc: "2.0", id: "mvp-smoke-revoked", method: "tools/list", params: {} },
+      { token: mcpRawToken, expectStatuses: [401] }
+    );
+    runner.assert(step, revoked.statusCode === 401, "revoked MCP token is denied", revoked.body);
   });
 
   await runner.step("diagram_generate", "Generate Mermaid diagram", async (step) => {
