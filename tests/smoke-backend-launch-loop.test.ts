@@ -321,6 +321,7 @@ describe("backend launch-loop smoke helpers", () => {
 
   it("HTTP report cannot pass without Socrates citations and open targets", () => {
     const report = makeHttpReport({
+      env: { expectAi: true },
       proof: {
         dashboardFreshnessVerified: true,
         dashboardPressureVerified: true,
@@ -334,8 +335,26 @@ describe("backend launch-loop smoke helpers", () => {
     expect(report.failures.join(" ")).toContain("Socrates provenance citations/openTargets");
   });
 
+  it("HTTP demo report can degrade without Socrates citations when AI is not expected", () => {
+    const report = makeHttpReport({
+      env: { expectAi: false },
+      proof: {
+        dashboardFreshnessVerified: true,
+        dashboardPressureVerified: true,
+        clientLeakChecksPassed: true
+      },
+      degradedDependencies: ["Socrates answer was not fully grounded; SMOKE_EXPECT_AI=false"]
+    });
+
+    expect(report.status).toBe("degraded");
+    expect(report.launchLoopProven).toBe(false);
+    expect(report.canBeUsedForLaunchProof).toBe(false);
+    expect(report.failures.join(" ")).not.toContain("Socrates current-truth citations/openTargets");
+    expect(report.failures.join(" ")).not.toContain("Socrates provenance citations/openTargets");
+  });
+
   it("HTTP report can pass only with complete semantic proof", () => {
-    const report = makeHttpReport();
+    const report = makeHttpReport({ env: { expectAi: true } });
 
     expect(report.status).toBe("passed");
     expect(report.proofLevel).toBe("http");

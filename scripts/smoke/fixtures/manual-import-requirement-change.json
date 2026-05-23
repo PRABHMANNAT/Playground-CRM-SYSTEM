@@ -27,7 +27,7 @@
       "senderEmail": "client.sponsor@example.com",
       "sentAt": "2026-05-11T00:01:00.000Z",
       "bodyText": "Decision: the weekly manager reporting view must include unresolved client questions and accepted scope changes, not only project health.",
-      "messageType": "user_message",
+      "messageType": "user",
       "providerPermalink": "https://example.com/day6/reporting-change/message-1",
       "rawMetadata": {
         "evidenceKind": "requirement_change",

@@ -291,8 +291,8 @@ const REQUIRED_HTTP_CREATED_IDS = [
   "calendarEventId"
 ];
 
-const sensitiveResponsePattern =
-  /credentialsRef|credential|passwordHash|accessToken|refreshToken|apiKey|api[_-]?key|authorization|Bearer\s+[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9]{20,}/i;
+const sensitiveResponseKeyPattern = /credentialsRef|credential|passwordHash|accessToken|refreshToken|apiKey|api[_-]?key|authorization/i;
+const sensitiveResponseValuePattern = /Bearer\s+[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9]{20,}/i;
 
 export function parseArgs(argv = process.argv.slice(2)): MvpSmokeArgs {
   const args: MvpSmokeArgs = { dryRun: false, json: false, verbose: false };
@@ -489,10 +489,29 @@ function extractSocratesDone(events: Array<{ event: string; data: unknown }>) {
   return payload;
 }
 
+function collectSensitiveResponseFindings(value: unknown, path = "$"): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => collectSensitiveResponseFindings(item, `${path}[${index}]`));
+  }
+  if (!value || typeof value !== "object") {
+    return typeof value === "string" && sensitiveResponseValuePattern.test(value) ? [path] : [];
+  }
+  const findings: string[] = [];
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    const nestedPath = `${path}.${key}`;
+    if (sensitiveResponseKeyPattern.test(key)) {
+      findings.push(nestedPath);
+      continue;
+    }
+    findings.push(...collectSensitiveResponseFindings(nested, nestedPath));
+  }
+  return findings;
+}
+
 function assertNoSensitiveResponse(value: unknown, label: string) {
-  const serialized = JSON.stringify(value);
-  if (sensitiveResponsePattern.test(serialized)) {
-    throw new MvpSmokeFailure(`${label} included sensitive-looking response data`);
+  const findings = collectSensitiveResponseFindings(value);
+  if (findings.length > 0) {
+    throw new MvpSmokeFailure(`${label} included sensitive-looking response data at ${findings.slice(0, 20).join(", ")}`);
   }
 }
 

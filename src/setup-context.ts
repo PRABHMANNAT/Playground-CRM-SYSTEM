@@ -48,7 +48,7 @@ export function buildContext(input: {
       : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env);
   const auditService = new AuditService(input.prisma);
   const aiLimiter = createAiLimiter({
-    redisUrl: input.env.REDIS_URL,
+    redisUrl: input.env.QUEUE_MODE === "bullmq" ? input.env.REDIS_URL : undefined,
     prefix: `${input.env.QUEUE_PREFIX}:ai-limits`,
     nodeEnv: input.env.NODE_ENV
   });

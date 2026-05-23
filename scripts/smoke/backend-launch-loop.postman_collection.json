@@ -65,7 +65,7 @@
         "url": "{{baseUrl}}/v1/projects/{{projectId}}/communications/import",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"provider\": \"manual_import\",\n  \"accountLabel\": \"Postman manual import\",\n  \"thread\": { \"providerThreadId\": \"postman-thread\", \"subject\": \"Reporting update\", \"participants\": [] },\n  \"messages\": [{ \"providerMessageId\": \"postman-message-1\", \"senderLabel\": \"Client\", \"sentAt\": \"2026-05-11T00:00:00.000Z\", \"bodyText\": \"Decision: weekly reporting must include accepted scope changes.\", \"messageType\": \"user_message\", \"attachments\": [] }]\n}"
+          "raw": "{\n  \"provider\": \"manual_import\",\n  \"accountLabel\": \"Postman manual import\",\n  \"thread\": { \"providerThreadId\": \"postman-thread\", \"subject\": \"Reporting update\", \"participants\": [] },\n  \"messages\": [{ \"providerMessageId\": \"postman-message-1\", \"senderLabel\": \"Client\", \"sentAt\": \"2026-05-11T00:00:00.000Z\", \"bodyText\": \"Decision: weekly reporting must include accepted scope changes.\", \"messageType\": \"user\", \"attachments\": [] }]\n}"
         }
       }
     },

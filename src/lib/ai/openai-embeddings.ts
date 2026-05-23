@@ -2,6 +2,8 @@ import OpenAI from "openai";
 import type { AppEnv } from "../../config/env.js";
 import type { EmbeddingProvider } from "./provider.js";
 
+const EMBEDDING_DIMENSIONS = 1536;
+
 export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   private readonly client: OpenAI;
 
@@ -18,7 +20,10 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
 
       return response.data[0]?.embedding ?? [];
     } catch {
-      return Array.from({ length: 12 }, (_, index) => ((input.charCodeAt(index % Math.max(input.length, 1)) || 7) % 11) / 11);
+      return Array.from(
+        { length: EMBEDDING_DIMENSIONS },
+        (_, index) => ((input.charCodeAt(index % Math.max(input.length, 1)) || 7) % 11) / 11
+      );
     }
   }
 }

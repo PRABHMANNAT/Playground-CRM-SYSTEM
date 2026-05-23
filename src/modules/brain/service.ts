@@ -707,73 +707,76 @@ export class BrainService {
       return;
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      const nodeIdByKey = new Map<string, string>();
-      const validSectionIds = new Set(
-        (
-          await tx.documentSection.findMany({
-            where: {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const nodeIdByKey = new Map<string, string>();
+        const validSectionIds = new Set(
+          (
+            await tx.documentSection.findMany({
+              where: {
+                projectId,
+                id: {
+                  in: unique(graph.nodes.flatMap((node) => node.linkedSectionIds))
+                }
+              },
+              select: { id: true }
+            })
+          ).map((section) => section.id)
+        );
+
+        for (const node of graph.nodes) {
+          const created = await tx.brainNode.create({
+            data: {
+              artifactVersionId,
               projectId,
-              id: {
-                in: unique(graph.nodes.flatMap((node) => node.linkedSectionIds))
+              nodeKey: node.nodeKey,
+              nodeType: node.nodeType as BrainNodeType,
+              title: node.title,
+              summary: node.summary,
+              status: node.status,
+              priority: node.priority,
+              metadataJson: { linkedSectionIds: node.linkedSectionIds }
+            }
+          });
+          nodeIdByKey.set(node.nodeKey, created.id);
+
+          for (const sectionId of node.linkedSectionIds) {
+            if (!validSectionIds.has(sectionId)) {
+              continue;
+            }
+
+            await tx.brainSectionLink.create({
+              data: {
+                projectId,
+                artifactVersionId,
+                brainNodeId: created.id,
+                documentSectionId: sectionId,
+                relationship: node.status === "unresolved" ? "clarifies" : "supports"
               }
-            },
-            select: { id: true }
-          })
-        ).map((section) => section.id)
-      );
-
-      for (const node of graph.nodes) {
-        const created = await tx.brainNode.create({
-          data: {
-            artifactVersionId,
-            projectId,
-            nodeKey: node.nodeKey,
-            nodeType: node.nodeType as BrainNodeType,
-            title: node.title,
-            summary: node.summary,
-            status: node.status,
-            priority: node.priority,
-            metadataJson: { linkedSectionIds: node.linkedSectionIds }
+            });
           }
-        });
-        nodeIdByKey.set(node.nodeKey, created.id);
+        }
 
-        for (const sectionId of node.linkedSectionIds) {
-          if (!validSectionIds.has(sectionId)) {
+        for (const edge of graph.edges) {
+          const fromNodeId = nodeIdByKey.get(edge.fromNodeKey);
+          const toNodeId = nodeIdByKey.get(edge.toNodeKey);
+          if (!fromNodeId || !toNodeId) {
             continue;
           }
 
-          await tx.brainSectionLink.create({
+          await tx.brainEdge.create({
             data: {
-              projectId,
               artifactVersionId,
-              brainNodeId: created.id,
-              documentSectionId: sectionId,
-              relationship: node.status === "unresolved" ? "clarifies" : "supports"
+              projectId,
+              fromNodeId,
+              toNodeId,
+              edgeType: edge.edgeType
             }
           });
         }
-      }
-
-      for (const edge of graph.edges) {
-        const fromNodeId = nodeIdByKey.get(edge.fromNodeKey);
-        const toNodeId = nodeIdByKey.get(edge.toNodeKey);
-        if (!fromNodeId || !toNodeId) {
-          continue;
-        }
-
-        await tx.brainEdge.create({
-          data: {
-            artifactVersionId,
-            projectId,
-            fromNodeId,
-            toNodeId,
-            edgeType: edge.edgeType
-          }
-        });
-      }
-    });
+      },
+      { maxWait: 10_000, timeout: 120_000 }
+    );
   }
 
   private async createAcceptedArtifact(

@@ -6,6 +6,8 @@ import type {
   TranscriptionProvider
 } from "./provider.js";
 
+const EMBEDDING_DIMENSIONS = 1536;
+
 export class MockGenerationProvider implements GenerationProvider {
   async generateObject<TSchema extends z.ZodTypeAny>(input: GenerationInput<TSchema>) {
     return input.schema.parse(input.fallback());
@@ -14,7 +16,10 @@ export class MockGenerationProvider implements GenerationProvider {
 
 export class MockEmbeddingProvider implements EmbeddingProvider {
   async embedText(input: string) {
-    const values = Array.from({ length: 12 }, (_, index) => ((input.charCodeAt(index % Math.max(input.length, 1)) || 7) % 13) / 13);
+    const values = Array.from(
+      { length: EMBEDDING_DIMENSIONS },
+      (_, index) => ((input.charCodeAt(index % Math.max(input.length, 1)) || 7) % 13) / 13
+    );
     return values;
   }
 }
