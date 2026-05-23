@@ -48,6 +48,44 @@ export const agentContextExportFormatSchema = z.enum([
   "github_pr_brief"
 ]);
 export const agentContextExportRedactionModeSchema = z.enum(["internal", "implementation_only", "client_safe"]);
+export const agentRunStatusSchema = z.enum([
+  "planned",
+  "context_generated",
+  "sent_to_agent",
+  "running",
+  "completed",
+  "human_reviewed",
+  "accepted",
+  "rejected",
+  "needs_follow_up",
+  "failed"
+]);
+export const agentRunTaskTypeSchema = z.enum([
+  "implementation",
+  "review",
+  "test_writing",
+  "planning",
+  "debugging",
+  "documentation",
+  "refactor",
+  "handoff",
+  "research",
+  "other"
+]);
+export const agentRunPromptSourceSchema = z.enum(["context_pack", "export", "manually_pasted", "external"]);
+export const agentRunReviewResultSchema = z.enum(["accepted", "rejected", "needs_follow_up", "failed"]);
+
+const agentRunText = (max: number) => z.string().trim().min(1).max(max);
+const optionalAgentRunText = (max: number) => z.string().trim().max(max).optional().nullable();
+const stringList = (label: string, maxItem = 500, maxItems = 100) => z.array(safeText(label, 1, maxItem)).max(maxItems).default([]);
+const exportReferenceSchema = z
+  .object({
+    format: agentContextExportFormatSchema.optional(),
+    generatedAt: safeText("export generated at", 1, 80).optional(),
+    suggestedFilename: safeText("export suggested filename", 1, 160).optional(),
+    contentHash: safeText("export content hash", 1, 160).optional()
+  })
+  .strict();
 
 export const agentContextSeedReferenceSchema = z.object({
   type: z
@@ -117,6 +155,101 @@ export const agentContextExportRequestSchema = z.object({
   includeLimitations: z.boolean().default(true)
 });
 
+export const createAgentRunSchema = z.object({
+  contextPackId: z.string().uuid().optional(),
+  exportReference: exportReferenceSchema.optional(),
+  exportFormat: agentContextExportFormatSchema.optional(),
+  targetAgent: z
+    .object({
+      name: safeText("agent name", 1, 120).optional(),
+      kind: z.enum(["claude", "codex", "cursor", "github_agent", "copilot", "other"]).optional()
+    })
+    .strict()
+    .optional(),
+  provider: safeText("provider", 1, 80).optional(),
+  agentLabel: safeText("agent label", 1, 160).optional(),
+  taskTitle: safeText("task title", 2, 200),
+  taskType: agentRunTaskTypeSchema,
+  taskDescription: optionalAgentRunText(4000),
+  promptSource: agentRunPromptSourceSchema.default("manually_pasted"),
+  promptSent: optionalAgentRunText(60000),
+  status: agentRunStatusSchema.default("planned"),
+  outputSummary: optionalAgentRunText(8000),
+  fullOutput: optionalAgentRunText(120000),
+  implementationNotes: optionalAgentRunText(12000),
+  branchName: safeText("branch name", 1, 200).optional(),
+  commitSha: z.string().trim().regex(/^[a-f0-9]{7,64}$/i).optional(),
+  prUrl: z.string().trim().url().refine((value) => value.startsWith("https://"), "PR URL must be HTTPS").optional(),
+  filesChanged: stringList("file changed", 400, 200),
+  modulesTouched: stringList("module touched", 200, 80),
+  testsRun: stringList("test run", 500, 100),
+  testStatus: z.enum(["not_run", "passed", "failed", "partial", "unknown"]).optional(),
+  docsUpdated: stringList("doc updated", 400, 100),
+  risksFound: stringList("risk found", 1000, 100),
+  followUpQuestions: stringList("follow-up question", 1000, 100),
+  possibleProductBrainImplications: z.boolean().default(false),
+  productBrainImplications: z.array(agentRunText(1000)).max(100).default([]),
+  limitations: z.array(agentRunText(1000)).max(100).default([]),
+  warnings: z.array(agentRunText(1000)).max(100).default([]),
+  visibility: agentContextVisibilitySchema.default("internal")
+});
+
+export const updateAgentRunSchema = createAgentRunSchema.partial().omit({ status: true }).extend({
+  status: agentRunStatusSchema.optional()
+});
+
+export const updateAgentRunStatusSchema = z.object({
+  status: agentRunStatusSchema,
+  note: optionalAgentRunText(2000)
+});
+
+export const reviewAgentRunSchema = z.object({
+  reviewResult: agentRunReviewResultSchema,
+  humanReviewNotes: optionalAgentRunText(8000),
+  possibleProductBrainImplications: z.boolean().optional(),
+  productBrainImplications: z.array(agentRunText(1000)).max(100).optional()
+});
+
+export const listAgentRunsQuerySchema = z.object({
+  status: z
+    .enum([
+      "planned",
+      "context_generated",
+      "sent_to_agent",
+      "running",
+      "completed",
+      "human_reviewed",
+      "accepted",
+      "rejected",
+      "needs_follow_up",
+      "failed",
+      "archived",
+      "deleted"
+    ])
+    .optional(),
+  provider: safeText("provider", 1, 80).optional(),
+  taskType: agentRunTaskTypeSchema.optional(),
+  contextPackId: z.string().uuid().optional(),
+  createdByUserId: z.string().uuid().optional(),
+  reviewState: z.enum(["unreviewed", "accepted", "rejected", "needs_follow_up", "failed"]).optional(),
+  needsFollowUp: z.coerce.boolean().optional(),
+  branchName: safeText("branch name", 1, 200).optional(),
+  hasPrUrl: z.coerce.boolean().optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+});
+
+export const agentRunParamsSchema = projectAgentContextParamsSchema.extend({
+  runId: z.string().uuid()
+});
+
 export type CreateAgentContextPackInput = z.infer<typeof createAgentContextPackSchema>;
 export type ListAgentContextPacksQuery = z.infer<typeof listAgentContextPacksQuerySchema>;
 export type AgentContextExportRequestInput = z.infer<typeof agentContextExportRequestSchema>;
+export type CreateAgentRunInput = z.infer<typeof createAgentRunSchema>;
+export type UpdateAgentRunInput = z.infer<typeof updateAgentRunSchema>;
+export type UpdateAgentRunStatusInput = z.infer<typeof updateAgentRunStatusSchema>;
+export type ReviewAgentRunInput = z.infer<typeof reviewAgentRunSchema>;
+export type ListAgentRunsQuery = z.infer<typeof listAgentRunsQuerySchema>;

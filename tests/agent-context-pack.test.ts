@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createAgentContextPackSchema } from "../src/modules/agent-context/schemas.js";
+import {
+  createAgentContextPackSchema,
+  createAgentRunSchema,
+  reviewAgentRunSchema,
+  updateAgentRunStatusSchema
+} from "../src/modules/agent-context/schemas.js";
 import { composeAgentContextPackSections } from "../src/modules/agent-context/composer.js";
 import { estimateAgentContextTokens } from "../src/modules/agent-context/token-estimator.js";
 import { filterAgentContextEvidenceForMvp, rankAgentContextSources } from "../src/modules/agent-context/source-selection.js";
-import { validateAgentContextOpenTarget } from "../src/modules/agent-context/citations.js";
+import { redactAgentContextText, validateAgentContextOpenTarget } from "../src/modules/agent-context/citations.js";
 import type { AgentContextEvidenceCandidate } from "../src/modules/agent-context/types.js";
 
 const baseCandidate = {
@@ -127,5 +132,35 @@ describe("Agent Context Pack foundation", () => {
         targetRef: { documentSectionId: "section-1" }
       })
     ).toMatchObject({ valid: true });
+  });
+
+  it("validates Agent Run Memory lifecycle input without allowing direct truth mutation", () => {
+    const parsed = createAgentRunSchema.parse({
+      contextPackId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      targetAgent: { kind: "codex", name: "Codex" },
+      provider: "codex",
+      taskTitle: "Implement auth routes",
+      taskType: "implementation",
+      promptSource: "context_pack",
+      outputSummary: "Codex says it changed auth routing.",
+      filesChanged: ["src/modules/auth/routes.ts"],
+      modulesTouched: ["auth"],
+      testsRun: ["npm test -- auth"],
+      risksFound: ["Agent output is an unverified implementation claim until reviewed."],
+      possibleProductBrainImplications: true,
+      productBrainImplications: ["Auth handoff may need a Product Brain follow-up."]
+    });
+
+    expect(parsed.status).toBe("planned");
+    expect(parsed.promptSource).toBe("context_pack");
+    expect(parsed.possibleProductBrainImplications).toBe(true);
+    expect(() => updateAgentRunStatusSchema.parse({ status: "accepted" })).not.toThrow();
+    expect(() => reviewAgentRunSchema.parse({ reviewResult: "accepted", humanReviewNotes: "Useful implementation evidence." })).not.toThrow();
+  });
+
+  it("redacts secret-like content in agent-run text fields", () => {
+    expect(redactAgentContextText("xoxb-testsecretvalue123456")).toContain("[redacted]");
+    expect(redactAgentContextText("postgresql://user:pass@example.supabase.co:5432/postgres")).toContain("[redacted]");
+    expect(redactAgentContextText("-----BEGIN PRIVATE KEY-----")).toContain("[redacted]");
   });
 });

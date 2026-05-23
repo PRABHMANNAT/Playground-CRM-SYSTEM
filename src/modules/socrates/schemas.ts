@@ -121,6 +121,7 @@ export const citationSchema = z.object({
     "project_context",
     "project_diagram",
     "coding_requirements",
+    "agent_run",
   ]),
   refId: z.string().min(1).max(200),
   label: z.string(),
@@ -202,6 +203,13 @@ export const openTargetRefSchema = z.union([
     targetRef: z.object({
       projectId: z.string().uuid(),
       eventId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_run"),
+    targetRef: z.object({
+      agentRunId: z.string().uuid(),
+      contextPackId: z.string().uuid().optional(),
     }).strict(),
   }).strict(),
 ]);

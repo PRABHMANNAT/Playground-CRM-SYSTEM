@@ -159,10 +159,40 @@ type ProjectQuickLinks = {
   dashboardPath: string;
   brainPath: string;
   documentsPath: string;
+  agentRunsPath: string;
   docViewerPath: string | null;
   docViewerState: { pageContext: "doc_viewer"; selectedRefType: "document"; selectedRefId: string } | null;
   brainViewerState: { pageContext: "brain_overview"; selectedRefType: "dashboard_scope"; selectedRefId: string };
 };
+
+type AgentRunSummary = {
+  recent: Array<{
+    id: string;
+    taskTitle: string;
+    provider: string | null;
+    status: string;
+    humanReviewResult: string;
+    updatedAt: string;
+  }>;
+  needingReview: number;
+  needingFollowUp: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  latestByProvider: Array<{ provider: string; runId: string; taskTitle: string; status: string; updatedAt: string }>;
+  quickLink: string;
+};
+
+function emptyAgentRunSummary(projectId: string): AgentRunSummary {
+  return {
+    recent: [],
+    needingReview: 0,
+    needingFollowUp: 0,
+    acceptedCount: 0,
+    rejectedCount: 0,
+    latestByProvider: [],
+    quickLink: `/projects/${projectId}/agent-runs`
+  };
+}
 
 type CommunicationSummary = {
   connectedProviders: string[];
@@ -332,6 +362,7 @@ type ProjectDashboardPayload = {
   changes: ChangeSummary;
   decisions: DecisionSummary;
   communication: CommunicationSummary;
+  agentRuns: AgentRunSummary;
   responsibilities: ResponsibilitySummary;
   manualContext: ManualContextSummary;
   diagrams: DiagramSummary;
@@ -903,7 +934,7 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps, agentRuns] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
@@ -924,7 +955,8 @@ export class DashboardService {
             updatedAt: null
           },
           subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
-        })
+        }),
+      this.buildAgentRunSummary(projectId)
     ]);
     const teamSummary = this.buildTeamSummary(project.members, responsibilitySummary);
     const documents = this.buildDocumentReadiness(project.documents);
@@ -968,6 +1000,7 @@ export class DashboardService {
       changes,
       decisions,
       communication,
+      agentRuns,
       responsibilities: responsibilitySummary,
       manualContext: manualContextSummary,
       diagrams: diagramSummary,
@@ -1334,6 +1367,7 @@ export class DashboardService {
       dashboardPath: `/projects/${projectId}/dashboard`,
       brainPath: `/projects/${projectId}/brain/current`,
       documentsPath: `/projects/${projectId}/documents`,
+      agentRunsPath: `/projects/${projectId}/agent-runs`,
       docViewerPath: primaryDocumentId ? `/projects/${projectId}/documents/${primaryDocumentId}/view` : null,
       docViewerState: primaryDocumentId
         ? {
@@ -1347,6 +1381,50 @@ export class DashboardService {
         selectedRefType: "dashboard_scope",
         selectedRefId: projectId
       }
+    };
+  }
+
+  private async buildAgentRunSummary(projectId: string): Promise<AgentRunSummary> {
+    if (!(this.prisma as any).agentRun) return emptyAgentRunSummary(projectId);
+    const [recent, needingReview, needingFollowUp, acceptedCount, rejectedCount] = await Promise.all([
+      this.prisma.agentRun.findMany({
+        where: { projectId, status: { notIn: ["deleted", "archived"] } },
+        orderBy: { updatedAt: "desc" },
+        take: 8
+      }),
+      this.prisma.agentRun.count({ where: { projectId, requiresHumanReview: true, status: { notIn: ["deleted", "archived"] } } }),
+      this.prisma.agentRun.count({ where: { projectId, status: "needs_follow_up" } }),
+      this.prisma.agentRun.count({ where: { projectId, status: "accepted" } }),
+      this.prisma.agentRun.count({ where: { projectId, status: "rejected" } })
+    ]);
+    const latestByProvider = Object.values(
+      recent.reduce<Record<string, { provider: string; runId: string; taskTitle: string; status: string; updatedAt: string }>>((acc, run) => {
+        const provider = run.provider ?? run.agentLabel ?? "unknown";
+        acc[provider] ??= {
+          provider,
+          runId: run.id,
+          taskTitle: run.taskTitle,
+          status: run.status,
+          updatedAt: run.updatedAt.toISOString()
+        };
+        return acc;
+      }, {})
+    );
+    return {
+      recent: recent.map((run) => ({
+        id: run.id,
+        taskTitle: run.taskTitle,
+        provider: run.provider ?? run.agentLabel,
+        status: run.status,
+        humanReviewResult: run.humanReviewResult,
+        updatedAt: run.updatedAt.toISOString()
+      })),
+      needingReview,
+      needingFollowUp,
+      acceptedCount,
+      rejectedCount,
+      latestByProvider,
+      quickLink: `/projects/${projectId}/agent-runs`
     };
   }
 

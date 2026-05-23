@@ -390,6 +390,7 @@ enum SocratesCitationType {
   project_context
   project_diagram
   coding_requirements
+  agent_run
 }
 
 enum SocratesOpenTargetType {
@@ -406,6 +407,7 @@ enum SocratesOpenTargetType {
   project_diagram
   coding_requirements
   project_event
+  agent_run
 }
 
 enum DashboardSnapshotScope {
@@ -581,6 +583,49 @@ enum AgentContextEvidenceStatus {
   dashboard_signal
   pending_suggestion
   limitation
+}
+
+enum AgentRunStatus {
+  planned
+  context_generated
+  sent_to_agent
+  running
+  completed
+  human_reviewed
+  accepted
+  rejected
+  needs_follow_up
+  failed
+  archived
+  deleted
+}
+
+enum AgentRunTaskType {
+  implementation
+  review
+  test_writing
+  planning
+  debugging
+  documentation
+  refactor
+  handoff
+  research
+  other
+}
+
+enum AgentRunPromptSource {
+  context_pack
+  export
+  manually_pasted
+  external
+}
+
+enum AgentRunReviewResult {
+  unreviewed
+  accepted
+  rejected
+  needs_follow_up
+  failed
 }
 
 model Organization {
@@ -2055,6 +2100,69 @@ model AgentContextPackSource {
   @@index([packId, sortOrder])
   @@index([projectId, sourceRefType, sourceRefId])
   @@map("agent_context_pack_sources")
+}
+
+model AgentRun {
+  id                              String                 @id @default(uuid()) @db.Uuid
+  orgId                           String                 @map("org_id") @db.Uuid
+  projectId                       String                 @map("project_id") @db.Uuid
+  contextPackId                   String?                @map("context_pack_id") @db.Uuid
+  contextPackGeneratedAt          DateTime?              @map("context_pack_generated_at") @db.Timestamptz(6)
+  exportRefJson                   Json?                  @map("export_ref_json")
+  exportFormat                    String?                @map("export_format")
+  createdByUserId                 String                 @map("created_by_user_id") @db.Uuid
+  updatedByUserId                 String?                @map("updated_by_user_id") @db.Uuid
+  reviewedByUserId                String?                @map("reviewed_by_user_id") @db.Uuid
+  targetAgentJson                 Json?                  @map("target_agent_json")
+  provider                        String?
+  agentLabel                      String?                @map("agent_label")
+  taskTitle                       String                 @map("task_title")
+  taskType                        AgentRunTaskType       @map("task_type")
+  taskDescription                 String?                @map("task_description")
+  promptSource                    AgentRunPromptSource   @default(manually_pasted) @map("prompt_source")
+  promptSent                      String?                @map("prompt_sent")
+  promptHash                      String?                @map("prompt_hash")
+  status                          AgentRunStatus         @default(planned)
+  outputSummary                   String?                @map("output_summary")
+  fullOutput                      String?                @map("full_output")
+  implementationNotes             String?                @map("implementation_notes")
+  branchName                      String?                @map("branch_name")
+  commitSha                       String?                @map("commit_sha")
+  prUrl                           String?                @map("pr_url")
+  filesChangedJson                Json                   @map("files_changed_json")
+  modulesTouchedJson              Json                   @map("modules_touched_json")
+  testsRunJson                    Json                   @map("tests_run_json")
+  testStatus                      String?                @map("test_status")
+  docsUpdatedJson                 Json                   @map("docs_updated_json")
+  risksFoundJson                  Json                   @map("risks_found_json")
+  followUpQuestionsJson           Json                   @map("follow_up_questions_json")
+  humanReviewResult               AgentRunReviewResult   @default(unreviewed) @map("human_review_result")
+  humanReviewNotes                String?                @map("human_review_notes")
+  possibleProductBrainImplications Boolean               @default(false) @map("possible_product_brain_implications")
+  productBrainImplicationsJson    Json?                  @map("product_brain_implications_json")
+  limitationsJson                 Json                   @map("limitations_json")
+  warningsJson                    Json                   @map("warnings_json")
+  unverifiedClaims                Boolean                @default(true) @map("unverified_claims")
+  requiresHumanReview             Boolean                @default(true) @map("requires_human_review")
+  visibility                      AgentContextPackVisibility @default(internal)
+  indexedForSocrates              Boolean                @default(true) @map("indexed_for_socrates")
+  indexedAt                       DateTime?              @map("indexed_at") @db.Timestamptz(6)
+  retrievalSummary                String?                @map("retrieval_summary")
+  citationJson                    Json?                  @map("citation_json")
+  openTargetJson                  Json?                  @map("open_target_json")
+  reviewedAt                      DateTime?              @map("reviewed_at") @db.Timestamptz(6)
+  archivedAt                      DateTime?              @map("archived_at") @db.Timestamptz(6)
+  deletedAt                       DateTime?              @map("deleted_at") @db.Timestamptz(6)
+  createdAt                       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orgId, projectId, status, updatedAt])
+  @@index([projectId, contextPackId, createdAt])
+  @@index([projectId, provider, createdAt])
+  @@index([projectId, taskType, createdAt])
+  @@index([projectId, humanReviewResult, reviewedAt])
+  @@index([projectId, branchName])
+  @@map("agent_runs")
 }
 
 model JobRun {

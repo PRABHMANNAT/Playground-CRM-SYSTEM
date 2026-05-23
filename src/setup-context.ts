@@ -31,6 +31,7 @@ import { SocratesActionService } from "./modules/socrates/actions.service.js";
 import { ClientSharesService } from "./modules/client-view/client-shares.service.js";
 import { ClientViewService } from "./modules/client-view/client-view.service.js";
 import { AgentContextPackService } from "./modules/agent-context/service.js";
+import { AgentRunMemoryService } from "./modules/agent-context/agent-runs.service.js";
 import type { AppContext } from "./types/index.js";
 
 export function buildContext(input: {
@@ -195,6 +196,7 @@ export function buildContext(input: {
     auditService
   );
   const agentContextPackService = new AgentContextPackService(input.prisma, input.env, projectService, auditService);
+  const agentRunMemoryService = new AgentRunMemoryService(input.prisma, projectService, auditService);
 
   const services = {
     auditService,
@@ -220,7 +222,8 @@ export function buildContext(input: {
     rollupsService,
     clientSharesService,
     clientViewService,
-    agentContextPackService
+    agentContextPackService,
+    agentRunMemoryService
   };
 
   if (jobs instanceof InlineJobDispatcher) {

@@ -89,3 +89,33 @@ Seeded source modes validate that `seedReference` belongs to the same project be
 This feature is delivered through normal Prisma migrations only. For Supabase/Postgres deployments, apply the branch migration with Prisma migration deploy before using the API (`0024_agent_context_pack_step1` on main-derived deployments, `0025_agent_context_pack_step1` on `mvp-v0` deployments). No `db push` state is required.
 
 Step 2 adds no database migration. Exports are generated statelessly from existing `AgentContextPack` and `AgentContextPackSource` rows and audited through normal audit events.
+
+## Step 3: Agent Run Memory
+
+Step 3 records external agent work manually. It answers what Claude, Codex, Cursor, GitHub agents, or another external agent did with an Orchestra context pack or exported prompt.
+
+Step 3 is intentionally limited:
+
+- It creates, lists, views, updates, reviews, archives, and soft-deletes manual Agent Run records.
+- It can link an Agent Context Pack and optional stateless export metadata.
+- It stores agent/provider metadata, task title/type/description, prompt source, prompt hash, output summary, files/modules touched, branch/commit/PR metadata, tests/docs updated, risks, follow-up questions, possible Product Brain implications, and human review result.
+- In MVP mode it remains manual: no direct Claude/Codex/Cursor calls, no automatic GitHub PR ingestion, no repo scanning, no MCP, no drift detection, no truth mutation, and no hidden provider exposure.
+
+Agent runs are implementation evidence, not accepted Product Brain truth. `accepted` means a human accepted the agent output as useful implementation work or useful evidence; it does not mean Product Brain truth changed. `rejected` preserves historical evidence without deleting source context. `needs_follow_up` records unresolved risk, tests, questions, or possible Product Brain implications.
+
+Additional project-scoped internal routes:
+
+- `POST /v1/projects/:projectId/agent-runs`
+- `GET /v1/projects/:projectId/agent-runs`
+- `GET /v1/projects/:projectId/agent-runs/:runId`
+- `PATCH /v1/projects/:projectId/agent-runs/:runId`
+- `POST /v1/projects/:projectId/agent-runs/:runId/status`
+- `POST /v1/projects/:projectId/agent-runs/:runId/review`
+- `POST /v1/projects/:projectId/agent-runs/:runId/archive`
+- `DELETE /v1/projects/:projectId/agent-runs/:runId`
+
+Socrates can answer internal agent-memory questions such as "what did Codex do last?" by citing `agent_run` evidence and opening the Agent Run record. Socrates labels the result as implementation evidence and warns when agent claims are unverified. Client-safe Socrates contexts do not retrieve internal agent runs unless a future explicit safe projection exists.
+
+Project dashboards include a lightweight Agent Run summary: recent runs, runs needing review, runs needing follow-up, accepted/rejected counts, latest run per provider, and a link to the Agent Runs surface. These dashboard signals are operational context, not Product Brain truth.
+
+Step 3 adds the normal Prisma migration `0026_agent_run_memory_step3` on `mvp-v0`. It adds `agent_runs`, Agent Run lifecycle enums, and `agent_run` values for Socrates citation/open-target enums. Apply the migration with Prisma migrate deploy before using Agent Run Memory in the MVP Supabase/Postgres database.

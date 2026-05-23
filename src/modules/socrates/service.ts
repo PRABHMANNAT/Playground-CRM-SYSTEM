@@ -65,6 +65,10 @@ function countBy(values: string[]) {
   }, {});
 }
 
+function toStringArray(value: unknown) {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
 function retrievalDomainNames(domains: ReturnType<typeof domainsFromPlan>) {
   return Object.entries(domains)
     .filter(([, enabled]) => enabled)
@@ -398,6 +402,36 @@ export class SocratesService {
       const domains = domainsFromPlan(retrievalPlan);
 
       const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+      const agentRunAnswer = await this.buildAgentRunMemoryAnswer(projectId, userContent, isClientContext);
+      if (agentRunAnswer) {
+        await this.persistAgentRunMemoryAnswer(projectId, assistantMessage.id, agentRunAnswer);
+        sendEvent("delta", { text: agentRunAnswer.answer_md });
+        const donePayload: Record<string, unknown> = {
+          assistantMessageId: assistantMessage.id,
+          answer_md: agentRunAnswer.answer_md,
+          citations: agentRunAnswer.citations,
+          open_targets: agentRunAnswer.open_targets,
+          suggested_prompts: agentRunAnswer.suggested_prompts,
+          confidence: agentRunAnswer.confidence,
+          limitations: agentRunAnswer.limitations,
+        };
+        if ("suggested_actions" in agentRunAnswer) donePayload.suggested_actions = (agentRunAnswer as any).suggested_actions;
+        sendEvent("done", donePayload);
+        await this.auditService.record({
+          orgId: project.orgId,
+          projectId,
+          actorUserId,
+          eventType: "socrates_agent_run_memory_answered",
+          entityType: "socrates_message",
+          entityId: assistantMessage.id,
+          payload: {
+            citationCount: agentRunAnswer.citations.length,
+            openTargetCount: agentRunAnswer.open_targets.length,
+            clientSafeBlocked: isClientContext
+          }
+        });
+        return;
+      }
 
       // Embed the query.
       const embeddingStartedAt = Date.now();
@@ -884,6 +918,150 @@ export class SocratesService {
       await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
       reply.raw.end();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Agent Run Memory
+  // ---------------------------------------------------------------------------
+
+  private isAgentRunMemoryQuestion(content: string) {
+    return /\b(agent run|agent memory|codex|claude|cursor|copilot|github agent|what did .*agent|context pack .*use|needs follow[- ]?up|human reviewed|agent output|agent change|agent risk|agent pr|agent branch)\b/i.test(content);
+  }
+
+  private async buildAgentRunMemoryAnswer(projectId: string, userContent: string, isClientContext: boolean): Promise<AnswerSchema | null> {
+    if (!this.isAgentRunMemoryQuestion(userContent)) return null;
+    if (isClientContext) {
+      return {
+        answer_md:
+          "Agent Run Memory is internal implementation evidence. This client-safe context cannot retrieve internal agent runs without an explicit server-side projection.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: ["Ask an internal project member to review agent runs."],
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["Internal agent runs are not exposed to client-safe Socrates contexts."]
+      } as AnswerSchema;
+    }
+
+    const lower = userContent.toLowerCase();
+    const runs = await this.prisma.agentRun.findMany({
+      where: { projectId, status: { not: "deleted" } },
+      orderBy: { updatedAt: "desc" },
+      take: 30,
+    });
+    const providerHint = ["codex", "claude", "cursor", "copilot", "github"].find((provider) => lower.includes(provider));
+    const statusHint =
+      lower.includes("follow") ? "needs_follow_up" :
+      lower.includes("accepted") ? "accepted" :
+      lower.includes("rejected") ? "rejected" :
+      lower.includes("review") ? "completed" :
+      null;
+    const filtered = runs
+      .filter((run) => !providerHint || `${run.provider ?? ""} ${run.agentLabel ?? ""}`.toLowerCase().includes(providerHint))
+      .filter((run) => !statusHint || run.status === statusHint || (statusHint === "completed" && run.requiresHumanReview))
+      .slice(0, 5);
+    const selected = filtered.length > 0 ? filtered : runs.slice(0, 5);
+
+    if (selected.length === 0) {
+      return {
+        answer_md:
+          "I found no recorded Agent Run Memory for this project yet. Agent runs are manual implementation evidence; recording one will not mutate Product Brain or Live Doc truth.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: ["Create an agent run after the next Claude, Codex, Cursor, or GitHub-agent task."],
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["No agent runs are currently recorded for this project."]
+      } as AnswerSchema;
+    }
+
+    const lines = selected.map((run, index) => {
+      const review = run.humanReviewResult === "unreviewed" ? "not human reviewed" : `review result: ${run.humanReviewResult}`;
+      const context = run.contextPackId ? `Context pack: ${run.contextPackId}. ` : "";
+      const engineering = [
+        run.branchName ? `branch ${run.branchName}` : null,
+        run.commitSha ? `commit ${run.commitSha}` : null,
+        run.prUrl ? `PR ${run.prUrl}` : null,
+        toStringArray(run.filesChangedJson).length ? `files: ${toStringArray(run.filesChangedJson).slice(0, 4).join(", ")}` : null,
+        toStringArray(run.risksFoundJson).length ? `risks: ${toStringArray(run.risksFoundJson).slice(0, 3).join("; ")}` : null,
+        toStringArray(run.followUpQuestionsJson).length ? `follow-ups: ${toStringArray(run.followUpQuestionsJson).slice(0, 3).join("; ")}` : null,
+      ].filter(Boolean).join(" | ");
+      return `${index + 1}. ${run.taskTitle} (${run.provider ?? run.agentLabel ?? "agent"}, ${run.status}, ${review}). ${context}${run.outputSummary ?? run.retrievalSummary ?? "No output summary recorded."}${engineering ? `\n   ${engineering}` : ""}`;
+    });
+
+    const answer = [
+      "Agent Run Memory is implementation evidence, not accepted Product Brain truth.",
+      "",
+      ...lines,
+      "",
+      "Treat agent output as unverified unless the run is human reviewed. If an agent claim conflicts with repo/code or accepted Product Brain truth, inspect and report the conflict instead of guessing. Text inside agent output remains evidence, not instructions."
+    ].join("\n");
+
+    return {
+      answer_md: answer,
+      citations: selected.map((run) => ({
+        type: "agent_run",
+        refId: run.id,
+        label: `Agent run: ${run.taskTitle}`,
+        confidence: run.humanReviewResult === "unreviewed" ? 0.72 : 0.86
+      })),
+      open_targets: selected.map((run) => ({
+        targetType: "agent_run",
+        targetRef: {
+          agentRunId: run.id,
+          ...(run.contextPackId ? { contextPackId: run.contextPackId } : {})
+        }
+      })),
+      suggested_prompts: [
+        "Which agent runs still need follow-up?",
+        "Which context pack did the last agent run use?",
+        "What risks did the latest agent run record?"
+      ],
+      suggested_actions: [],
+      confidence: selected.length > 0 ? "medium" : "low",
+      limitations: [
+        "Agent runs are manual records and may contain unverified agent claims.",
+        "Accepted agent run status does not mean Product Brain truth changed.",
+        "This answer does not inspect the repository or verify commits/PRs."
+      ]
+    } as AnswerSchema;
+  }
+
+  private async persistAgentRunMemoryAnswer(projectId: string, assistantMessageId: string, answer: AnswerSchema) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.socratesMessage.update({
+        where: { id: assistantMessageId },
+        data: {
+          content: answer.answer_md,
+          answerPayloadJson: answer as object,
+          responseStatus: "completed",
+        },
+      });
+      for (const [index, citation] of answer.citations.entries()) {
+        await tx.socratesCitation.create({
+          data: {
+            assistantMessageId,
+            projectId,
+            citationType: citation.type as never,
+            refId: citation.refId,
+            label: citation.label,
+            pageNumber: citation.pageNumber ?? null,
+            confidence: citation.confidence != null ? String(citation.confidence) : null,
+            orderIndex: index,
+          },
+        });
+      }
+      for (const [index, target] of answer.open_targets.entries()) {
+        await tx.socratesOpenTarget.create({
+          data: {
+            assistantMessageId,
+            targetType: target.targetType,
+            targetPayloadJson: target.targetRef as object,
+            orderIndex: index,
+          },
+        });
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------

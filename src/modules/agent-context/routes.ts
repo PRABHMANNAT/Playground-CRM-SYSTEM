@@ -1,11 +1,17 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard } from "../../app/auth.js";
 import {
+  agentRunParamsSchema,
   agentContextPackParamsSchema,
   agentContextExportRequestSchema,
+  createAgentRunSchema,
   createAgentContextPackSchema,
+  listAgentRunsQuerySchema,
   listAgentContextPacksQuerySchema,
-  projectAgentContextParamsSchema
+  projectAgentContextParamsSchema,
+  reviewAgentRunSchema,
+  updateAgentRunSchema,
+  updateAgentRunStatusSchema
 } from "./schemas.js";
 
 export const registerAgentContextPackRoutes: FastifyPluginAsync = async (app) => {
@@ -127,6 +133,119 @@ export const registerAgentContextPackRoutes: FastifyPluginAsync = async (app) =>
       const result = await request.appContext.services.agentContextPackService.deletePack(
         params.projectId,
         params.packId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs",
+    authGuard(async (request, reply) => {
+      const params = projectAgentContextParamsSchema.parse(request.params);
+      const body = createAgentRunSchema.parse(request.body);
+      const result = await request.appContext.services.agentRunMemoryService.createRun(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      reply.code(201);
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-runs",
+    authGuard(async (request) => {
+      const params = projectAgentContextParamsSchema.parse(request.params);
+      const query = listAgentRunsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.agentRunMemoryService.listRuns(
+        params.projectId,
+        request.authUser!.userId,
+        query
+      );
+      return { data: result.items, meta: result.meta, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-runs/:runId",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentRunMemoryService.getRun(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.patch(
+    "/projects/:projectId/agent-runs/:runId",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const body = updateAgentRunSchema.parse(request.body);
+      const result = await request.appContext.services.agentRunMemoryService.updateRun(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs/:runId/status",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const body = updateAgentRunStatusSchema.parse(request.body);
+      const result = await request.appContext.services.agentRunMemoryService.updateStatus(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs/:runId/review",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const body = reviewAgentRunSchema.parse(request.body);
+      const result = await request.appContext.services.agentRunMemoryService.reviewRun(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs/:runId/archive",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentRunMemoryService.archiveRun(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.delete(
+    "/projects/:projectId/agent-runs/:runId",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentRunMemoryService.deleteRun(
+        params.projectId,
+        params.runId,
         request.authUser!.userId
       );
       return { data: result, meta: null, error: null };

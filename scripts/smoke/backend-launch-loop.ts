@@ -190,6 +190,14 @@ export const ROUTE_PLAN = [
   "POST /v1/projects/:projectId/agent-context-packs/:packId/refresh",
   "POST /v1/projects/:projectId/agent-context-packs/:packId/archive",
   "DELETE /v1/projects/:projectId/agent-context-packs/:packId",
+  "POST /v1/projects/:projectId/agent-runs",
+  "GET /v1/projects/:projectId/agent-runs",
+  "GET /v1/projects/:projectId/agent-runs/:runId",
+  "PATCH /v1/projects/:projectId/agent-runs/:runId",
+  "POST /v1/projects/:projectId/agent-runs/:runId/status",
+  "POST /v1/projects/:projectId/agent-runs/:runId/review",
+  "POST /v1/projects/:projectId/agent-runs/:runId/archive",
+  "DELETE /v1/projects/:projectId/agent-runs/:runId",
   "GET /v1/projects/:projectId/dashboard",
   "POST /v1/projects/:projectId/dashboard/refresh",
   "GET /v1/projects/:projectId/team-summary",
@@ -1034,6 +1042,7 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("agent-context-packs")), "Agent Context Pack routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("exports/preview")), "Agent Context export preview route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("export-formats")), "Agent Context export formats route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("agent-runs/:runId/review")), "Agent Run Memory review route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

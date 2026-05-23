@@ -1086,6 +1086,45 @@ function createContext() {
     }))
   };
 
+  const agentRunMemoryService = {
+    createRun: vi.fn(async () => ({
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      contextPackId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      provider: "codex",
+      agentLabel: "Codex",
+      taskTitle: "Implement auth routes",
+      taskType: "implementation",
+      status: "context_generated",
+      promptSource: "context_pack",
+      outputSummary: "Codex implemented auth route tests.",
+      filesChanged: ["src/modules/auth/routes.ts"],
+      modulesTouched: ["auth"],
+      testsRun: ["npm test -- auth"],
+      risksFound: [],
+      followUpQuestions: [],
+      humanReviewResult: "unreviewed",
+      unverifiedClaims: true,
+      requiresHumanReview: true,
+      citation: { type: "agent_run", id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", label: "Implement auth routes" },
+      openTarget: { targetType: "agent_run", targetRef: { agentRunId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" } },
+      limitations: ["Agent runs are implementation evidence, not accepted Product Brain truth."],
+      warnings: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z"
+    })),
+    listRuns: vi.fn(async () => ({
+      items: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", taskTitle: "Implement auth routes", status: "completed" }],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    getRun: vi.fn(async () => ({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "completed", outputSummary: "Done" })),
+    updateRun: vi.fn(async () => ({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "running", branchName: "feature/auth" })),
+    updateStatus: vi.fn(async () => ({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "completed" })),
+    reviewRun: vi.fn(async () => ({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "accepted", humanReviewResult: "accepted" })),
+    archiveRun: vi.fn(async () => ({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "archived" })),
+    deleteRun: vi.fn(async () => ({ ok: true, deletedId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "deleted", deletedAt: "2026-01-01T00:00:00.000Z" }))
+  };
+
   const auditService = {
     record: vi.fn(),
     listProjectEvents: vi.fn(async () => ({
@@ -1255,7 +1294,8 @@ function createContext() {
       communicationsService,
       clientSharesService,
       clientViewService,
-      agentContextPackService
+      agentContextPackService,
+      agentRunMemoryService
     }
   } as unknown as AppContext;
 }
@@ -1498,6 +1538,71 @@ describe("route contracts", () => {
       "user-1",
       expect.objectContaining({ format: "codex_prompt", budgetPreset: "compact" })
     );
+  });
+
+  it("supports Agent Run Memory create, list, view, update, status, review, archive, and delete routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const runId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-runs`,
+      headers,
+      payload: {
+        contextPackId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        targetAgent: { kind: "codex", name: "Codex" },
+        provider: "codex",
+        taskTitle: "Implement auth routes",
+        taskType: "implementation",
+        promptSource: "context_pack",
+        outputSummary: "Codex implemented auth route tests.",
+        filesChanged: ["src/modules/auth/routes.ts"],
+        testsRun: ["npm test -- auth"]
+      }
+    });
+    expect(createResponse.statusCode).toBe(201);
+    expect(context.services.agentRunMemoryService.createRun).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ taskTitle: "Implement auth routes", provider: "codex" })
+    );
+
+    const listResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/agent-runs?provider=codex`, headers });
+    expect(listResponse.statusCode).toBe(200);
+
+    const viewResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/agent-runs/${runId}`, headers });
+    expect(viewResponse.statusCode).toBe(200);
+
+    const updateResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/projects/${projectId}/agent-runs/${runId}`,
+      headers,
+      payload: { branchName: "feature/auth", modulesTouched: ["auth"] }
+    });
+    expect(updateResponse.statusCode).toBe(200);
+
+    const statusResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-runs/${runId}/status`,
+      headers,
+      payload: { status: "completed", note: "Agent returned output." }
+    });
+    expect(statusResponse.statusCode).toBe(200);
+
+    const reviewResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-runs/${runId}/review`,
+      headers,
+      payload: { reviewResult: "accepted", humanReviewNotes: "Looks correct." }
+    });
+    expect(reviewResponse.statusCode).toBe(200);
+
+    const archiveResponse = await app.inject({ method: "POST", url: `/v1/projects/${projectId}/agent-runs/${runId}/archive`, headers });
+    expect(archiveResponse.statusCode).toBe(200);
+
+    const deleteResponse = await app.inject({ method: "DELETE", url: `/v1/projects/${projectId}/agent-runs/${runId}`, headers });
+    expect(deleteResponse.statusCode).toBe(200);
   });
 
   it("readiness-gates client-safe Agent Context exports", async () => {

@@ -31,6 +31,7 @@ import type { CalendarConnectionsService } from "../modules/project-ops/calendar
 import type { CostEntriesService } from "../modules/project-ops/cost-entries.service.js";
 import type { RollupsService } from "../modules/project-ops/rollups.service.js";
 import type { AgentContextPackService } from "../modules/agent-context/service.js";
+import type { AgentRunMemoryService } from "../modules/agent-context/agent-runs.service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -57,6 +58,7 @@ export interface AppServices {
   clientSharesService: ClientSharesService;
   clientViewService: ClientViewService;
   agentContextPackService: AgentContextPackService;
+  agentRunMemoryService: AgentRunMemoryService;
 }
 
 export interface AppContext {
