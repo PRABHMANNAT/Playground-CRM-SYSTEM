@@ -32,6 +32,7 @@ import type { CostEntriesService } from "../modules/project-ops/cost-entries.ser
 import type { RollupsService } from "../modules/project-ops/rollups.service.js";
 import type { AgentContextPackService } from "../modules/agent-context/service.js";
 import type { AgentRunMemoryService } from "../modules/agent-context/agent-runs.service.js";
+import type { McpService } from "../modules/mcp/service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -59,6 +60,7 @@ export interface AppServices {
   clientViewService: ClientViewService;
   agentContextPackService: AgentContextPackService;
   agentRunMemoryService: AgentRunMemoryService;
+  mcpService: McpService;
 }
 
 export interface AppContext {

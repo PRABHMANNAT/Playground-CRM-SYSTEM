@@ -817,3 +817,16 @@ Part 5 image/screenshot context flags:
 Audio files remain rejected in MVP mode even if a transcription provider is configured elsewhere. Direct WhatsApp provider integration remains gated by communication-provider flags/readiness; WhatsApp screenshots are manual image context.
 
 MVP mode is allowed in production, but it is a product profile, not launch proof. Live readiness still requires migrated Postgres, worker, storage, AI provider, provider credentials where applicable, and passing `smoke:http:preflight`, `smoke:backend:http`, and `smoke:mvp:http`.
+## Feature 11 Step 4 MVP MCP Environment
+
+MVP MCP is disabled by default and is local/team/internal only.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `MCP_ENABLED` | `false` | Enables MCP token creation and `POST /v1/mcp`. |
+| `MCP_MODE` | `local_dev` | `local_dev` and `team_internal` are supported. `client_safe_future` is rejected in MVP. |
+| `MCP_ALLOW_CONTROLLED_WRITES` | `false` | Enables only `orchestra.record_agent_run` when the token also permits it. Does not enable truth mutation. |
+| `MCP_RATE_LIMIT_MAX` | `120` | Process-local requests per token per window. |
+| `MCP_RATE_LIMIT_WINDOW_MS` | `60000` | Process-local MCP rate-limit window. |
+
+Raw MCP tokens are shown once on creation and stored only as hashes in `mcp_tokens`. Do not log or commit raw MCP tokens. MVP MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`, so hidden direct providers stay excluded unless explicitly enabled.

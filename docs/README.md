@@ -26,6 +26,7 @@ Use this order for launch onboarding:
 - [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md) states that the old mock frontend source was removed and the real frontend must be built from backend contracts.
 - [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) is the primary page integration contract.
 - [API_SPEC.md](API_SPEC.md) defines route groups, role requirements, request/response expectations, and smoke coverage.
+- [ORCHESTRA_MCP_SERVER.md](ORCHESTRA_MCP_SERVER.md) documents Feature 11 Step 4 MVP MCP setup, token safety, provider gating, and database-safe migration behavior.
 - [api_point.md](api_point.md) gives practical endpoint examples and auth request flows.
 - [auth.md](auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.

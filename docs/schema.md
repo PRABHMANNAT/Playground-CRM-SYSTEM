@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-21
+Generated: 2026-05-23
 
-Git commit: f9c6f75
+Git commit: c7487c1
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -114,6 +114,9 @@ Source files used:
 - `prisma/migrations/0022_mvp_socrates_actions/migration.sql`
 - `prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql`
 - `prisma/migrations/0024_socrates_action_applying_status/migration.sql`
+- `prisma/migrations/0025_agent_context_pack_step1/migration.sql`
+- `prisma/migrations/0026_agent_run_memory_step3/migration.sql`
+- `prisma/migrations/0027_orchestra_mcp_step4/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -151,6 +154,8 @@ Source files used:
 - `src/lib/retrieval/rerank.ts`
 - `src/lib/retrieval/types.ts`
 - `src/lib/retrieval/vector.ts`
+- `src/modules/agent-context/routes.ts`
+- `src/modules/agent-context/schemas.ts`
 - `src/modules/auth/routes.ts`
 - `src/modules/brain/routes.ts`
 - `src/modules/brain/schemas.ts`
@@ -194,6 +199,8 @@ Source files used:
 - `src/modules/documents/schemas.ts`
 - `src/modules/live-doc/routes.ts`
 - `src/modules/live-doc/schemas.ts`
+- `src/modules/mcp/routes.ts`
+- `src/modules/mcp/schemas.ts`
 - `src/modules/project-ops/authz.ts`
 - `src/modules/project-ops/calendar-connections.service.ts`
 - `src/modules/project-ops/cost-entries.service.ts`
@@ -226,11 +233,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 55
+Prisma model count: 59
 
-Prisma enum count: 66
+Prisma enum count: 78
 
-Migration count: 24
+Migration count: 27
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -3618,6 +3625,380 @@ Constraints and mappings:
 - `@@map("live_doc_section_revisions")`
 
 
+### AgentContextPack
+
+DB table: `agent_context_packs`
+
+Primary key: `id`
+
+```prisma
+model AgentContextPack {
+  id                    String                         @id @default(uuid()) @db.Uuid
+  orgId                 String                         @map("org_id") @db.Uuid
+  projectId             String                         @map("project_id") @db.Uuid
+  createdByUserId       String                         @map("created_by_user_id") @db.Uuid
+  updatedByUserId       String?                        @map("updated_by_user_id") @db.Uuid
+  refreshedByUserId     String?                        @map("refreshed_by_user_id") @db.Uuid
+  title                 String
+  taskPrompt            String                         @map("task_prompt")
+  taskType              AgentContextPackTaskType       @map("task_type")
+  targetAgentJson       Json?                          @map("target_agent_json")
+  sourceMode            AgentContextPackSourceMode     @map("source_mode")
+  seedRefJson           Json?                          @map("seed_ref_json")
+  status                AgentContextPackStatus         @default(active)
+  visibility            AgentContextPackVisibility     @default(internal)
+  budgetPreset          AgentContextPackBudgetPreset   @default(normal) @map("budget_preset")
+  maxTokenBudget        Int?                           @map("max_token_budget")
+  tokenEstimate         Int                            @map("token_estimate")
+  tokenEstimateMethod   String                         @map("token_estimate_method")
+  sourceCount           Int                            @map("source_count")
+  evidenceCount         Int                            @map("evidence_count")
+  citationCount         Int                            @map("citation_count")
+  openTargetCount       Int                            @map("open_target_count")
+  productBrainVersionId String?                        @map("product_brain_version_id") @db.Uuid
+  liveDocVersionId      String?                        @map("live_doc_version_id") @db.Uuid
+  documentVersionId     String?                        @map("document_version_id") @db.Uuid
+  artifactVersionId     String?                        @map("artifact_version_id") @db.Uuid
+  sectionsJson          Json                           @map("sections_json")
+  bodyMarkdown          String                         @map("body_markdown")
+  limitationsJson       Json                           @map("limitations_json")
+  warningsJson          Json                           @map("warnings_json")
+  errorsJson            Json?                          @map("errors_json")
+  generatedAt           DateTime                       @map("generated_at") @db.Timestamptz(6)
+  refreshedAt           DateTime?                      @map("refreshed_at") @db.Timestamptz(6)
+  archivedAt            DateTime?                      @map("archived_at") @db.Timestamptz(6)
+  deletedAt             DateTime?                      @map("deleted_at") @db.Timestamptz(6)
+  createdAt             DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sources               AgentContextPackSource[]
+
+  @@index([orgId, projectId, status, updatedAt])
+  @@index([projectId, createdAt])
+  @@map("agent_context_packs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| refreshedByUserId | refreshed_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("refreshed_by_user_id") @db.Uuid |
+| title | title | String | no | no | - | - | - | - |
+| taskPrompt | task_prompt | String | no | no | - | - | - | @map("task_prompt") |
+| taskType | task_type | AgentContextPackTaskType | no | no | - | - | - | @map("task_type") |
+| targetAgentJson | target_agent_json | Json? | yes | no | - | - | - | @map("target_agent_json") |
+| sourceMode | source_mode | AgentContextPackSourceMode | no | no | - | - | - | @map("source_mode") |
+| seedRefJson | seed_ref_json | Json? | yes | no | - | - | - | @map("seed_ref_json") |
+| status | status | AgentContextPackStatus | no | no | @default(active) | - | - | @default(active) |
+| visibility | visibility | AgentContextPackVisibility | no | no | @default(internal) | - | - | @default(internal) |
+| budgetPreset | budget_preset | AgentContextPackBudgetPreset | no | no | @default(normal) @map("budget_preset") | - | - | @default(normal) @map("budget_preset") |
+| maxTokenBudget | max_token_budget | Int? | yes | no | - | - | - | @map("max_token_budget") |
+| tokenEstimate | token_estimate | Int | no | no | - | - | - | @map("token_estimate") |
+| tokenEstimateMethod | token_estimate_method | String | no | no | - | - | - | @map("token_estimate_method") |
+| sourceCount | source_count | Int | no | no | - | - | - | @map("source_count") |
+| evidenceCount | evidence_count | Int | no | no | - | - | - | @map("evidence_count") |
+| citationCount | citation_count | Int | no | no | - | - | - | @map("citation_count") |
+| openTargetCount | open_target_count | Int | no | no | - | - | - | @map("open_target_count") |
+| productBrainVersionId | product_brain_version_id | String? | yes | no | - | @db.Uuid | - | @map("product_brain_version_id") @db.Uuid |
+| liveDocVersionId | live_doc_version_id | String? | yes | no | - | @db.Uuid | - | @map("live_doc_version_id") @db.Uuid |
+| documentVersionId | document_version_id | String? | yes | no | - | @db.Uuid | - | @map("document_version_id") @db.Uuid |
+| artifactVersionId | artifact_version_id | String? | yes | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| sectionsJson | sections_json | Json | no | no | - | - | - | @map("sections_json") |
+| bodyMarkdown | body_markdown | String | no | no | - | - | - | @map("body_markdown") |
+| limitationsJson | limitations_json | Json | no | no | - | - | - | @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | - | - | - | @map("warnings_json") |
+| errorsJson | errors_json | Json? | yes | no | - | - | - | @map("errors_json") |
+| generatedAt | generated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("generated_at") @db.Timestamptz(6) |
+| refreshedAt | refreshed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("refreshed_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| deletedAt | deleted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("deleted_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| sources | sources | AgentContextPackSource[] | no | yes | - | - | AgentContextPackSource | - |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, updatedAt])`
+- `@@index([projectId, createdAt])`
+- `@@map("agent_context_packs")`
+
+
+### AgentContextPackSource
+
+DB table: `agent_context_pack_sources`
+
+Primary key: `id`
+
+```prisma
+model AgentContextPackSource {
+  id             String                         @id @default(uuid()) @db.Uuid
+  orgId          String                         @map("org_id") @db.Uuid
+  projectId      String                         @map("project_id") @db.Uuid
+  packId         String                         @map("pack_id") @db.Uuid
+  sourceType     String                         @map("source_type")
+  sourceRefType  String                         @map("source_ref_type")
+  sourceRefId    String                         @map("source_ref_id")
+  relationship   String
+  title          String
+  excerpt        String?
+  summary        String?
+  whyItMatters   String?                        @map("why_it_matters")
+  citationJson   Json?                          @map("citation_json")
+  openTargetJson Json?                          @map("open_target_json")
+  evidenceStatus AgentContextEvidenceStatus     @map("evidence_status")
+  confidence     Float?
+  sortOrder      Int                            @map("sort_order")
+  visibility     AgentContextPackVisibility     @default(internal)
+  provider       String?
+  sourceDomain   String?                        @map("source_domain")
+  createdAt      DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  pack           AgentContextPack               @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId])
+  @@index([packId, sortOrder])
+  @@index([projectId, sourceRefType, sourceRefId])
+  @@map("agent_context_pack_sources")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| packId | pack_id | String | no | no | - | @db.Uuid | - | @map("pack_id") @db.Uuid |
+| sourceType | source_type | String | no | no | - | - | - | @map("source_type") |
+| sourceRefType | source_ref_type | String | no | no | - | - | - | @map("source_ref_type") |
+| sourceRefId | source_ref_id | String | no | no | - | - | - | @map("source_ref_id") |
+| relationship | relationship | String | no | no | - | - | - | - |
+| title | title | String | no | no | - | - | - | - |
+| excerpt | excerpt | String? | yes | no | - | - | - | - |
+| summary | summary | String? | yes | no | - | - | - | - |
+| whyItMatters | why_it_matters | String? | yes | no | - | - | - | @map("why_it_matters") |
+| citationJson | citation_json | Json? | yes | no | - | - | - | @map("citation_json") |
+| openTargetJson | open_target_json | Json? | yes | no | - | - | - | @map("open_target_json") |
+| evidenceStatus | evidence_status | AgentContextEvidenceStatus | no | no | - | - | - | @map("evidence_status") |
+| confidence | confidence | Float? | yes | no | - | - | - | - |
+| sortOrder | sort_order | Int | no | no | - | - | - | @map("sort_order") |
+| visibility | visibility | AgentContextPackVisibility | no | no | @default(internal) | - | - | @default(internal) |
+| provider | provider | String? | yes | no | - | - | - | - |
+| sourceDomain | source_domain | String? | yes | no | - | - | - | @map("source_domain") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| pack | pack | AgentContextPack | no | no | - | - | @relation(fields: [packId], references: [id], onDelete: Cascade) | @relation(fields: [packId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId])`
+- `@@index([packId, sortOrder])`
+- `@@index([projectId, sourceRefType, sourceRefId])`
+- `@@map("agent_context_pack_sources")`
+
+
+### AgentRun
+
+DB table: `agent_runs`
+
+Primary key: `id`
+
+```prisma
+model AgentRun {
+  id                              String                 @id @default(uuid()) @db.Uuid
+  orgId                           String                 @map("org_id") @db.Uuid
+  projectId                       String                 @map("project_id") @db.Uuid
+  contextPackId                   String?                @map("context_pack_id") @db.Uuid
+  contextPackGeneratedAt          DateTime?              @map("context_pack_generated_at") @db.Timestamptz(6)
+  exportRefJson                   Json?                  @map("export_ref_json")
+  exportFormat                    String?                @map("export_format")
+  createdByUserId                 String                 @map("created_by_user_id") @db.Uuid
+  updatedByUserId                 String?                @map("updated_by_user_id") @db.Uuid
+  reviewedByUserId                String?                @map("reviewed_by_user_id") @db.Uuid
+  targetAgentJson                 Json?                  @map("target_agent_json")
+  provider                        String?
+  agentLabel                      String?                @map("agent_label")
+  taskTitle                       String                 @map("task_title")
+  taskType                        AgentRunTaskType       @map("task_type")
+  taskDescription                 String?                @map("task_description")
+  promptSource                    AgentRunPromptSource   @default(manually_pasted) @map("prompt_source")
+  promptSent                      String?                @map("prompt_sent")
+  promptHash                      String?                @map("prompt_hash")
+  status                          AgentRunStatus         @default(planned)
+  outputSummary                   String?                @map("output_summary")
+  fullOutput                      String?                @map("full_output")
+  implementationNotes             String?                @map("implementation_notes")
+  branchName                      String?                @map("branch_name")
+  commitSha                       String?                @map("commit_sha")
+  prUrl                           String?                @map("pr_url")
+  filesChangedJson                Json                   @map("files_changed_json")
+  modulesTouchedJson              Json                   @map("modules_touched_json")
+  testsRunJson                    Json                   @map("tests_run_json")
+  testStatus                      String?                @map("test_status")
+  docsUpdatedJson                 Json                   @map("docs_updated_json")
+  risksFoundJson                  Json                   @map("risks_found_json")
+  followUpQuestionsJson           Json                   @map("follow_up_questions_json")
+  humanReviewResult               AgentRunReviewResult   @default(unreviewed) @map("human_review_result")
+  humanReviewNotes                String?                @map("human_review_notes")
+  possibleProductBrainImplications Boolean               @default(false) @map("possible_product_brain_implications")
+  productBrainImplicationsJson    Json?                  @map("product_brain_implications_json")
+  limitationsJson                 Json                   @map("limitations_json")
+  warningsJson                    Json                   @map("warnings_json")
+  unverifiedClaims                Boolean                @default(true) @map("unverified_claims")
+  requiresHumanReview             Boolean                @default(true) @map("requires_human_review")
+  visibility                      AgentContextPackVisibility @default(internal)
+  indexedForSocrates              Boolean                @default(true) @map("indexed_for_socrates")
+  indexedAt                       DateTime?              @map("indexed_at") @db.Timestamptz(6)
+  retrievalSummary                String?                @map("retrieval_summary")
+  citationJson                    Json?                  @map("citation_json")
+  openTargetJson                  Json?                  @map("open_target_json")
+  reviewedAt                      DateTime?              @map("reviewed_at") @db.Timestamptz(6)
+  archivedAt                      DateTime?              @map("archived_at") @db.Timestamptz(6)
+  deletedAt                       DateTime?              @map("deleted_at") @db.Timestamptz(6)
+  createdAt                       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orgId, projectId, status, updatedAt])
+  @@index([projectId, contextPackId, createdAt])
+  @@index([projectId, provider, createdAt])
+  @@index([projectId, taskType, createdAt])
+  @@index([projectId, humanReviewResult, reviewedAt])
+  @@index([projectId, branchName])
+  @@map("agent_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| contextPackId | context_pack_id | String? | yes | no | - | @db.Uuid | - | @map("context_pack_id") @db.Uuid |
+| contextPackGeneratedAt | context_pack_generated_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("context_pack_generated_at") @db.Timestamptz(6) |
+| exportRefJson | export_ref_json | Json? | yes | no | - | - | - | @map("export_ref_json") |
+| exportFormat | export_format | String? | yes | no | - | - | - | @map("export_format") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| reviewedByUserId | reviewed_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("reviewed_by_user_id") @db.Uuid |
+| targetAgentJson | target_agent_json | Json? | yes | no | - | - | - | @map("target_agent_json") |
+| provider | provider | String? | yes | no | - | - | - | - |
+| agentLabel | agent_label | String? | yes | no | - | - | - | @map("agent_label") |
+| taskTitle | task_title | String | no | no | - | - | - | @map("task_title") |
+| taskType | task_type | AgentRunTaskType | no | no | - | - | - | @map("task_type") |
+| taskDescription | task_description | String? | yes | no | - | - | - | @map("task_description") |
+| promptSource | prompt_source | AgentRunPromptSource | no | no | @default(manually_pasted) @map("prompt_source") | - | - | @default(manually_pasted) @map("prompt_source") |
+| promptSent | prompt_sent | String? | yes | no | - | - | - | @map("prompt_sent") |
+| promptHash | prompt_hash | String? | yes | no | - | - | - | @map("prompt_hash") |
+| status | status | AgentRunStatus | no | no | @default(planned) | - | - | @default(planned) |
+| outputSummary | output_summary | String? | yes | no | - | - | - | @map("output_summary") |
+| fullOutput | full_output | String? | yes | no | - | - | - | @map("full_output") |
+| implementationNotes | implementation_notes | String? | yes | no | - | - | - | @map("implementation_notes") |
+| branchName | branch_name | String? | yes | no | - | - | - | @map("branch_name") |
+| commitSha | commit_sha | String? | yes | no | - | - | - | @map("commit_sha") |
+| prUrl | pr_url | String? | yes | no | - | - | - | @map("pr_url") |
+| filesChangedJson | files_changed_json | Json | no | no | - | - | - | @map("files_changed_json") |
+| modulesTouchedJson | modules_touched_json | Json | no | no | - | - | - | @map("modules_touched_json") |
+| testsRunJson | tests_run_json | Json | no | no | - | - | - | @map("tests_run_json") |
+| testStatus | test_status | String? | yes | no | - | - | - | @map("test_status") |
+| docsUpdatedJson | docs_updated_json | Json | no | no | - | - | - | @map("docs_updated_json") |
+| risksFoundJson | risks_found_json | Json | no | no | - | - | - | @map("risks_found_json") |
+| followUpQuestionsJson | follow_up_questions_json | Json | no | no | - | - | - | @map("follow_up_questions_json") |
+| humanReviewResult | human_review_result | AgentRunReviewResult | no | no | @default(unreviewed) @map("human_review_result") | - | - | @default(unreviewed) @map("human_review_result") |
+| humanReviewNotes | human_review_notes | String? | yes | no | - | - | - | @map("human_review_notes") |
+| possibleProductBrainImplications | possible_product_brain_implications | Boolean | no | no | @default(false) @map("possible_product_brain_implications") | - | - | @default(false) @map("possible_product_brain_implications") |
+| productBrainImplicationsJson | product_brain_implications_json | Json? | yes | no | - | - | - | @map("product_brain_implications_json") |
+| limitationsJson | limitations_json | Json | no | no | - | - | - | @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | - | - | - | @map("warnings_json") |
+| unverifiedClaims | unverified_claims | Boolean | no | no | @default(true) @map("unverified_claims") | - | - | @default(true) @map("unverified_claims") |
+| requiresHumanReview | requires_human_review | Boolean | no | no | @default(true) @map("requires_human_review") | - | - | @default(true) @map("requires_human_review") |
+| visibility | visibility | AgentContextPackVisibility | no | no | @default(internal) | - | - | @default(internal) |
+| indexedForSocrates | indexed_for_socrates | Boolean | no | no | @default(true) @map("indexed_for_socrates") | - | - | @default(true) @map("indexed_for_socrates") |
+| indexedAt | indexed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("indexed_at") @db.Timestamptz(6) |
+| retrievalSummary | retrieval_summary | String? | yes | no | - | - | - | @map("retrieval_summary") |
+| citationJson | citation_json | Json? | yes | no | - | - | - | @map("citation_json") |
+| openTargetJson | open_target_json | Json? | yes | no | - | - | - | @map("open_target_json") |
+| reviewedAt | reviewed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("reviewed_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| deletedAt | deleted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("deleted_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, updatedAt])`
+- `@@index([projectId, contextPackId, createdAt])`
+- `@@index([projectId, provider, createdAt])`
+- `@@index([projectId, taskType, createdAt])`
+- `@@index([projectId, humanReviewResult, reviewedAt])`
+- `@@index([projectId, branchName])`
+- `@@map("agent_runs")`
+
+
+### McpToken
+
+DB table: `mcp_tokens`
+
+Primary key: `id`
+
+```prisma
+model McpToken {
+  id                    String         @id @default(uuid()) @db.Uuid
+  orgId                 String         @map("org_id") @db.Uuid
+  createdByUserId       String         @map("created_by_user_id") @db.Uuid
+  revokedByUserId       String?        @map("revoked_by_user_id") @db.Uuid
+  label                 String
+  tokenPrefix           String         @map("token_prefix")
+  tokenHash             String         @unique @map("token_hash")
+  mode                  McpTokenMode
+  status                McpTokenStatus @default(active)
+  allowedProjectIdsJson Json           @map("allowed_project_ids_json")
+  allowedToolsJson      Json           @map("allowed_tools_json")
+  readOnly              Boolean        @default(true) @map("read_only")
+  allowControlledWrites Boolean        @default(false) @map("allow_controlled_writes")
+  rateLimitProfile      String         @default("standard") @map("rate_limit_profile")
+  expiresAt             DateTime?      @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt            DateTime?      @map("last_used_at") @db.Timestamptz(6)
+  revokedAt             DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orgId, createdByUserId, status, createdAt])
+  @@index([tokenPrefix])
+  @@index([status, expiresAt])
+  @@map("mcp_tokens")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| revokedByUserId | revoked_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("revoked_by_user_id") @db.Uuid |
+| label | label | String | no | no | - | - | - | - |
+| tokenPrefix | token_prefix | String | no | no | - | - | - | @map("token_prefix") |
+| tokenHash | token_hash | String | no | no | - | - | - | @unique @map("token_hash") |
+| mode | mode | McpTokenMode | no | no | - | - | - | - |
+| status | status | McpTokenStatus | no | no | @default(active) | - | - | @default(active) |
+| allowedProjectIdsJson | allowed_project_ids_json | Json | no | no | - | - | - | @map("allowed_project_ids_json") |
+| allowedToolsJson | allowed_tools_json | Json | no | no | - | - | - | @map("allowed_tools_json") |
+| readOnly | read_only | Boolean | no | no | @default(true) @map("read_only") | - | - | @default(true) @map("read_only") |
+| allowControlledWrites | allow_controlled_writes | Boolean | no | no | @default(false) @map("allow_controlled_writes") | - | - | @default(false) @map("allow_controlled_writes") |
+| rateLimitProfile | rate_limit_profile | String | no | no | @default("standard") @map("rate_limit_profile") | - | - | @default("standard") @map("rate_limit_profile") |
+| expiresAt | expires_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("expires_at") @db.Timestamptz(6) |
+| lastUsedAt | last_used_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_used_at") @db.Timestamptz(6) |
+| revokedAt | revoked_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("revoked_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+
+Constraints and mappings:
+
+- `@@index([orgId, createdByUserId, status, createdAt])`
+- `@@index([tokenPrefix])`
+- `@@index([status, expiresAt])`
+- `@@map("mcp_tokens")`
+
+
 ### JobRun
 
 DB table: `job_runs`
@@ -4429,7 +4810,7 @@ enum SocratesActionType {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `agent_run`
 
 ```prisma
 enum SocratesCitationType {
@@ -4446,13 +4827,14 @@ enum SocratesCitationType {
   project_context
   project_diagram
   coding_requirements
+  agent_run
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `project_event`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `project_event`, `agent_run`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -4469,6 +4851,7 @@ enum SocratesOpenTargetType {
   project_diagram
   coding_requirements
   project_event
+  agent_run
 }
 ```
 
@@ -4701,6 +5084,204 @@ enum LiveDocRevisionEventType {
 ```
 
 
+### AgentContextPackStatus
+
+Values: `active`, `archived`, `deleted`, `failed`
+
+```prisma
+enum AgentContextPackStatus {
+  active
+  archived
+  deleted
+  failed
+}
+```
+
+
+### AgentContextPackTaskType
+
+Values: `implementation`, `review`, `test_writing`, `planning`, `debugging`, `documentation`, `handoff`, `other`
+
+```prisma
+enum AgentContextPackTaskType {
+  implementation
+  review
+  test_writing
+  planning
+  debugging
+  documentation
+  handoff
+  other
+}
+```
+
+
+### AgentContextPackSourceMode
+
+Values: `task_prompt`, `product_brain_node`, `product_brain_area`, `live_doc_section`, `coding_requirement`, `diagram`, `document_section`, `manual_context`, `responsibility_or_task`, `other`
+
+```prisma
+enum AgentContextPackSourceMode {
+  task_prompt
+  product_brain_node
+  product_brain_area
+  live_doc_section
+  coding_requirement
+  diagram
+  document_section
+  manual_context
+  responsibility_or_task
+  other
+}
+```
+
+
+### AgentContextPackBudgetPreset
+
+Values: `compact`, `normal`, `detailed`
+
+```prisma
+enum AgentContextPackBudgetPreset {
+  compact
+  normal
+  detailed
+}
+```
+
+
+### AgentContextPackVisibility
+
+Values: `internal`, `redacted`
+
+```prisma
+enum AgentContextPackVisibility {
+  internal
+  redacted
+}
+```
+
+
+### AgentContextEvidenceStatus
+
+Values: `original_source`, `current_accepted_truth`, `accepted_change`, `accepted_decision`, `communication_evidence`, `transcript_evidence`, `manual_context`, `derived_artifact`, `diagram`, `coding_requirement`, `responsibility_task`, `dashboard_signal`, `pending_suggestion`, `limitation`
+
+```prisma
+enum AgentContextEvidenceStatus {
+  original_source
+  current_accepted_truth
+  accepted_change
+  accepted_decision
+  communication_evidence
+  transcript_evidence
+  manual_context
+  derived_artifact
+  diagram
+  coding_requirement
+  responsibility_task
+  dashboard_signal
+  pending_suggestion
+  limitation
+}
+```
+
+
+### AgentRunStatus
+
+Values: `planned`, `context_generated`, `sent_to_agent`, `running`, `completed`, `human_reviewed`, `accepted`, `rejected`, `needs_follow_up`, `failed`, `archived`, `deleted`
+
+```prisma
+enum AgentRunStatus {
+  planned
+  context_generated
+  sent_to_agent
+  running
+  completed
+  human_reviewed
+  accepted
+  rejected
+  needs_follow_up
+  failed
+  archived
+  deleted
+}
+```
+
+
+### AgentRunTaskType
+
+Values: `implementation`, `review`, `test_writing`, `planning`, `debugging`, `documentation`, `refactor`, `handoff`, `research`, `other`
+
+```prisma
+enum AgentRunTaskType {
+  implementation
+  review
+  test_writing
+  planning
+  debugging
+  documentation
+  refactor
+  handoff
+  research
+  other
+}
+```
+
+
+### AgentRunPromptSource
+
+Values: `context_pack`, `export`, `manually_pasted`, `external`
+
+```prisma
+enum AgentRunPromptSource {
+  context_pack
+  export
+  manually_pasted
+  external
+}
+```
+
+
+### AgentRunReviewResult
+
+Values: `unreviewed`, `accepted`, `rejected`, `needs_follow_up`, `failed`
+
+```prisma
+enum AgentRunReviewResult {
+  unreviewed
+  accepted
+  rejected
+  needs_follow_up
+  failed
+}
+```
+
+
+### McpTokenMode
+
+Values: `local_dev`, `team_internal`, `client_safe_future`
+
+```prisma
+enum McpTokenMode {
+  local_dev
+  team_internal
+  client_safe_future
+}
+```
+
+
+### McpTokenStatus
+
+Values: `active`, `revoked`, `expired`
+
+```prisma
+enum McpTokenStatus {
+  active
+  revoked
+  expired
+}
+```
+
+
 ### ClientShareStatus
 
 Values: `active`, `revoked`, `expired`
@@ -4771,6 +5352,10 @@ enum ClientShareStatus {
 | LiveDocSectionDraft | live_doc_section_drafts | 10 | 6 |
 | LiveDocComment | live_doc_comments | 9 | 3 |
 | LiveDocSectionRevision | live_doc_section_revisions | 12 | 5 |
+| AgentContextPack | agent_context_packs | 33 | 1 |
+| AgentContextPackSource | agent_context_pack_sources | 13 | 1 |
+| AgentRun | agent_runs | 48 | 0 |
+| McpToken | mcp_tokens | 15 | 0 |
 | JobRun | job_runs | 9 | 0 |
 | ProjectClientShare | project_client_shares | 12 | 3 |
 
@@ -4964,6 +5549,24 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | LiveDocSectionRevision | @@index([proposalId, createdAt(sort: Desc)]) |
 | LiveDocSectionRevision | @@index([draftId, createdAt(sort: Desc)]) |
 | LiveDocSectionRevision | @@map("live_doc_section_revisions") |
+| AgentContextPack | @@index([orgId, projectId, status, updatedAt]) |
+| AgentContextPack | @@index([projectId, createdAt]) |
+| AgentContextPack | @@map("agent_context_packs") |
+| AgentContextPackSource | @@index([orgId, projectId]) |
+| AgentContextPackSource | @@index([packId, sortOrder]) |
+| AgentContextPackSource | @@index([projectId, sourceRefType, sourceRefId]) |
+| AgentContextPackSource | @@map("agent_context_pack_sources") |
+| AgentRun | @@index([orgId, projectId, status, updatedAt]) |
+| AgentRun | @@index([projectId, contextPackId, createdAt]) |
+| AgentRun | @@index([projectId, provider, createdAt]) |
+| AgentRun | @@index([projectId, taskType, createdAt]) |
+| AgentRun | @@index([projectId, humanReviewResult, reviewedAt]) |
+| AgentRun | @@index([projectId, branchName]) |
+| AgentRun | @@map("agent_runs") |
+| McpToken | @@index([orgId, createdByUserId, status, createdAt]) |
+| McpToken | @@index([tokenPrefix]) |
+| McpToken | @@index([status, expiresAt]) |
+| McpToken | @@map("mcp_tokens") |
 | JobRun | @@map("job_runs") |
 | ProjectClientShare | @@index([projectId, status]) |
 | ProjectClientShare | @@index([orgId, status]) |
@@ -4991,14 +5594,17 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0014_part3_socrates_answer_payload | prisma/migrations/0014_part3_socrates_answer_payload/migration.sql | 72 |
 | 0015_fireflies_ai_provider | prisma/migrations/0015_fireflies_ai_provider/migration.sql | 75 |
 | 0016_enterprise_audit_indexes | prisma/migrations/0016_enterprise_audit_indexes/migration.sql | 488 |
-| 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2735 |
+| 0017_mvp_project_responsibilities | prisma/migrations/0017_mvp_project_responsibilities/migration.sql | 2734 |
 | 0018_mvp_manual_context | prisma/migrations/0018_mvp_manual_context/migration.sql | 6361 |
 | 0019_mvp_image_context_attachments | prisma/migrations/0019_mvp_image_context_attachments/migration.sql | 2292 |
 | 0020_mvp_project_diagrams | prisma/migrations/0020_mvp_project_diagrams/migration.sql | 4462 |
-| 0021_mvp_coding_requirements | prisma/migrations/0021_mvp_coding_requirements/migration.sql | 2266 |
+| 0021_mvp_coding_requirements | prisma/migrations/0021_mvp_coding_requirements/migration.sql | 2265 |
 | 0022_mvp_socrates_actions | prisma/migrations/0022_mvp_socrates_actions/migration.sql | 2790 |
 | 0023_mvp_socrates_project_event_open_targets | prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql | 77 |
 | 0024_socrates_action_applying_status | prisma/migrations/0024_socrates_action_applying_status/migration.sql | 87 |
+| 0025_agent_context_pack_step1 | prisma/migrations/0025_agent_context_pack_step1/migration.sql | 4229 |
+| 0026_agent_run_memory_step3 | prisma/migrations/0026_agent_run_memory_step3/migration.sql | 3538 |
+| 0027_orchestra_mcp_step4 | prisma/migrations/0027_orchestra_mcp_step4/migration.sql | 1527 |
 
 
 ## 7. API Request/Response Schemas
@@ -5011,6 +5617,23 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | --- | --- | --- | --- |
 | src/app/build-app.ts | GET | /health | public or route-local validation |
 | src/app/build-app.ts | GET | /metrics | public or route-local validation |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs/:packId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | DELETE | /projects/:projectId/agent-context-packs/:packId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/archive | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs/:packId/export-formats | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/exports | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/exports/preview | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/refresh | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | PATCH | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | DELETE | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/archive | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/review | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/status | internalAuthGuard |
 | src/modules/auth/routes.ts | POST | /login | public or route-local validation |
 | src/modules/auth/routes.ts | POST | /logout | authGuard |
 | src/modules/auth/routes.ts | GET | /me | authGuard |
@@ -5103,6 +5726,11 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/live-doc/routes.ts | PATCH | /projects/:projectId/live-doc/sections/:sectionKey | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/history | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/provenance | internalAuthGuard |
+| src/modules/mcp/routes.ts | POST | /mcp | public or route-local validation |
+| src/modules/mcp/routes.ts | GET | /mcp/readiness | internalAuthGuard |
+| src/modules/mcp/routes.ts | GET | /mcp/tokens | internalAuthGuard |
+| src/modules/mcp/routes.ts | POST | /mcp/tokens | internalAuthGuard |
+| src/modules/mcp/routes.ts | POST | /mcp/tokens/:tokenId/revoke | internalAuthGuard |
 | src/modules/project-ops/routes.ts | GET | /calendar | internalAuthGuard + requireManager |
 | src/modules/project-ops/routes.ts | GET | /oauth/google-calendar/callback | OAuth callback/state verification |
 | src/modules/project-ops/routes.ts | GET | /oauth/outlook-calendar/callback | OAuth callback/state verification |
@@ -5184,6 +5812,28 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/lib/ai-ops/ai-ops-schemas.ts | aiCacheTelemetrySchema |
 | src/lib/ai-ops/ai-ops-schemas.ts | aiLatencyBreakdownSchema |
 | src/lib/ai-ops/ai-ops-schemas.ts | aiLimitCodeSchema |
+| src/modules/agent-context/schemas.ts | agentContextTaskTypeSchema |
+| src/modules/agent-context/schemas.ts | agentContextSourceModeSchema |
+| src/modules/agent-context/schemas.ts | agentContextBudgetPresetSchema |
+| src/modules/agent-context/schemas.ts | agentContextVisibilitySchema |
+| src/modules/agent-context/schemas.ts | agentContextExportFormatSchema |
+| src/modules/agent-context/schemas.ts | agentContextExportRedactionModeSchema |
+| src/modules/agent-context/schemas.ts | agentRunStatusSchema |
+| src/modules/agent-context/schemas.ts | agentRunTaskTypeSchema |
+| src/modules/agent-context/schemas.ts | agentRunPromptSourceSchema |
+| src/modules/agent-context/schemas.ts | agentRunReviewResultSchema |
+| src/modules/agent-context/schemas.ts | agentContextSeedReferenceSchema |
+| src/modules/agent-context/schemas.ts | createAgentContextPackSchema |
+| src/modules/agent-context/schemas.ts | listAgentContextPacksQuerySchema |
+| src/modules/agent-context/schemas.ts | projectAgentContextParamsSchema |
+| src/modules/agent-context/schemas.ts | agentContextPackParamsSchema |
+| src/modules/agent-context/schemas.ts | agentContextExportRequestSchema |
+| src/modules/agent-context/schemas.ts | createAgentRunSchema |
+| src/modules/agent-context/schemas.ts | updateAgentRunSchema |
+| src/modules/agent-context/schemas.ts | updateAgentRunStatusSchema |
+| src/modules/agent-context/schemas.ts | reviewAgentRunSchema |
+| src/modules/agent-context/schemas.ts | listAgentRunsQuerySchema |
+| src/modules/agent-context/schemas.ts | agentRunParamsSchema |
 | src/modules/brain/schemas.ts | evidenceRefSchema |
 | src/modules/brain/schemas.ts | sourcePackageSchema |
 | src/modules/brain/schemas.ts | clarifiedBriefSchema |
@@ -5284,6 +5934,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/live-doc/schemas.ts | liveDocSourceRefSchema |
 | src/modules/live-doc/schemas.ts | liveDocSectionArtifactSchema |
 | src/modules/live-doc/schemas.ts | liveDocArtifactSchema |
+| src/modules/mcp/schemas.ts | mcpTokenModeSchema |
+| src/modules/mcp/schemas.ts | mcpToolNameSchema |
+| src/modules/mcp/schemas.ts | createMcpTokenSchema |
+| src/modules/mcp/schemas.ts | revokeMcpTokenParamsSchema |
+| src/modules/mcp/schemas.ts | mcpJsonRpcRequestSchema |
+| src/modules/mcp/schemas.ts | mcpToolCallParamsSchema |
+| src/modules/mcp/schemas.ts | mcpResourceReadParamsSchema |
+| src/modules/mcp/schemas.ts | mcpPromptGetParamsSchema |
 | src/modules/project-ops/schemas.ts | projectParamsSchema |
 | src/modules/project-ops/schemas.ts | meetingParamsSchema |
 | src/modules/project-ops/schemas.ts | deadlineParamsSchema |
@@ -5379,6 +6037,8 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 
 | Module/source | File |
 | --- | --- |
+| agent-context | src/modules/agent-context/agent-runs.service.ts |
+| agent-context | src/modules/agent-context/service.ts |
 | audit | src/modules/audit/service.ts |
 | auth | src/modules/auth/service.ts |
 | brain | src/modules/brain/service.ts |
@@ -5402,6 +6062,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
 | live-doc | src/modules/live-doc/service.ts |
+| mcp | src/modules/mcp/service.ts |
 | project-ops | src/modules/project-ops/calendar-connections.service.ts |
 | project-ops | src/modules/project-ops/cost-entries.service.ts |
 | project-ops | src/modules/project-ops/recurring.service.ts |
@@ -6082,6 +6743,11 @@ Source: `src/config/env.ts`.
 | SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT | z.coerce.number().int().min(1).max(10000).default(500) | 500 | no | no |
 | SOCRATES_MAX_DAILY_COST_PER_PROJECT | z.coerce.number().min(0).default(0) | 0 | no | no |
 | SOCRATES_MAX_DAILY_COST_PER_USER | z.coerce.number().min(0).default(0) | 0 | no | no |
+| MCP_ENABLED | booleanString("false") | - | yes | no |
+| MCP_MODE | z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev") | "local_dev" | no | no |
+| MCP_ALLOW_CONTROLLED_WRITES | booleanString("false") | - | yes | no |
+| MCP_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(100000).default(120) | 120 | no | no |
+| MCP_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
 | METRICS_TOKEN | z.string().optional() | - | no | yes |
 | CLIENT_SHARE_TOKEN_SECRET | z.string().min(16).default("change_me_client_share_secret") | "change_me_client_share_secret" | no | yes |
 
@@ -6201,7 +6867,3 @@ DB handoff owners should verify:
 - pgvector/extension requirements are confirmed from migrations before provisioning.
 - Credential vault files and environment secrets are not database seed data.
 - API/frontend teams consume DTOs, not raw table rows.
-
-## Agent Context Pack Step 1
-
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.

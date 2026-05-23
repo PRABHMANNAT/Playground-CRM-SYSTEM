@@ -313,6 +313,11 @@ const envSchema = z.object({
   SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT: z.coerce.number().int().min(1).max(10000).default(500),
   SOCRATES_MAX_DAILY_COST_PER_PROJECT: z.coerce.number().min(0).default(0),
   SOCRATES_MAX_DAILY_COST_PER_USER: z.coerce.number().min(0).default(0),
+  MCP_ENABLED: booleanString("false"),
+  MCP_MODE: z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev"),
+  MCP_ALLOW_CONTROLLED_WRITES: booleanString("false"),
+  MCP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(120),
+  MCP_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   METRICS_TOKEN: z.string().optional(),
   CLIENT_SHARE_TOKEN_SECRET: z.string().min(16).default("change_me_client_share_secret")
 }).superRefine((value, context) => {
@@ -441,6 +446,14 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CORS_ALLOWED_ORIGINS"],
         message: "Production CORS origins must be explicit and cannot include wildcards"
+      });
+    }
+
+    if (value.MCP_ENABLED && value.MCP_MODE === "client_safe_future") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["MCP_MODE"],
+        message: "MVP does not support client-facing MCP; use local_dev or team_internal"
       });
     }
 

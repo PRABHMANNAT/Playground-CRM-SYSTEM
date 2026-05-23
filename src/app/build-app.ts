@@ -27,6 +27,7 @@ import { registerLiveDocRoutes } from "../modules/live-doc/routes.js";
 import { registerClientViewRoutes } from "../modules/client-view/client-view.routes.js";
 import { registerProjectOpsRoutes } from "../modules/project-ops/routes.js";
 import { registerAgentContextPackRoutes } from "../modules/agent-context/routes.js";
+import { registerMcpRoutes } from "../modules/mcp/routes.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -137,6 +138,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerDashboardRoutes, { prefix: "/v1" });
   await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
   await app.register(registerAgentContextPackRoutes, { prefix: "/v1" });
+  await app.register(registerMcpRoutes, { prefix: "/v1" });
   await app.register(registerLiveDocRoutes, { prefix: "/v1" });
   await app.register(registerClientViewRoutes, { prefix: "/v1" });
 

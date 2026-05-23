@@ -262,6 +262,8 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "agent_run_create", title: "Record manual Agent Run Memory", method: "POST", path: "/v1/projects/:projectId/agent-runs", assertion: "manual run links context pack/export metadata without executing agents", critical: true },
   { id: "agent_run_lifecycle", title: "List/view/update/review Agent Run Memory", method: "GET", path: "/v1/projects/:projectId/agent-runs", assertion: "lifecycle states and review results exist without mutating Product Brain or Live Doc truth", critical: true },
   { id: "agent_run_socrates", title: "Ask Socrates about Agent Run Memory", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "mock answer can cite agent_run evidence and open target", critical: true },
+  { id: "mcp_readiness", title: "MCP readiness and token contracts", method: "GET", path: "/v1/mcp/readiness", assertion: "MVP MCP is local/team only, read-only by default, token-scoped, and controlled writes are gated", critical: true },
+  { id: "mcp_context", title: "MCP read-only context tools", method: "POST", path: "/v1/mcp", assertion: "MVP MCP exposes read-only project context and excludes hidden providers unless enabled", critical: true },
   { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
   { id: "diagram_save", title: "Save diagram", method: "POST", path: "/v1/projects/:projectId/diagrams", assertion: "saved diagram remains active and project-scoped", critical: true },
   { id: "live_doc_embed", title: "Embed diagram into Live Doc", method: "POST", path: "/v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed", assertion: "Live Doc section references diagram", critical: true },
@@ -741,6 +743,7 @@ async function runMock(config: MvpSmokeConfig) {
     "MVP provider gating verified",
     "MVP Agent Context provider gating verified",
     "MVP Agent Context export templates and provider gating verified",
+    "MVP MCP read-only token and provider gating verified",
     "MVP advanced ops gating verified",
     "client/internal leak checks passed",
     "response secret scan passed"

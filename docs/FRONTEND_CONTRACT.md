@@ -1811,3 +1811,11 @@ Supported action types: PRD/SRS generation, manual context note creation, diagra
 ## Agent Context Pack Step 1
 
 Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 adds copy-friendly export routes for existing packs: list formats, preview an export, and generate an export. Supported formats are Markdown, Claude prompt, Codex prompt, Cursor context, AGENTS.md content, JSON, GitHub issue brief, and GitHub PR brief. The frontend should render `content`/`copyText`, suggested filename, token estimate, warnings, limitations, citations, and open targets. Client-safe export is readiness-gated unless the backend returns support for it. Exports do not execute agents, write files, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, manual import and Fireflies are the default communication evidence sources; Slack/Gmail/Outlook/Teams/WhatsApp evidence is filtered unless MVP flags explicitly allow it. See `docs/AGENT_CONTEXT_LAYER.md`.
+
+## MVP MCP Setup Contract
+
+Feature 11 Step 4 adds internal MVP MCP setup surfaces. The frontend/admin UI can show MCP readiness from `GET /v1/mcp/readiness`, list tokens with `GET /v1/mcp/tokens`, create a scoped token with `POST /v1/mcp/tokens`, and revoke one with `POST /v1/mcp/tokens/:tokenId/revoke`.
+
+Token creation returns the raw `mcp_...` secret only once. Token lists show prefix, mode, status, project IDs, allowed tools, read-only flag, controlled-write flag, expiration, last-used time, and revocation time; they never include the raw token or token hash. MVP MCP is local/team/internal only, so the frontend must not expose client MCP setup.
+
+The MCP protocol endpoint is `POST /v1/mcp` and is intended for MCP clients, not normal browser polling. Frontend copy must say MCP is read-only by default, applies MVP provider gating, and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or repository files.

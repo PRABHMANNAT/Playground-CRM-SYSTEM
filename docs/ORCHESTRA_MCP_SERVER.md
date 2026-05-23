@@ -1,0 +1,79 @@
+# MVP Orchestra MCP Server
+
+Feature 11 Step 4 adds a read-first MCP surface for local/internal/team MVP use. MCP clients can retrieve scoped Orchestra context without copy-pasting, but MCP cannot become the truth authority.
+
+## MVP Scope
+
+Implemented:
+
+- HTTP JSON-RPC MCP endpoint at `POST /v1/mcp`
+- Readiness endpoint at `GET /v1/mcp/readiness`
+- Internal token admin routes: `GET /v1/mcp/tokens`, `POST /v1/mcp/tokens`, `POST /v1/mcp/tokens/:tokenId/revoke`
+- Hashed, revocable, project-scoped MCP tokens
+- Read-only tools/resources/prompts for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, pending changes, accepted changes/decisions, dashboard summary, open-target metadata, and project context search
+- Audit events for token lifecycle, token use, reads, tool calls, prompt fetches, denied scopes, denied controlled writes, rate limits, and errors
+- Process-local MCP rate limiting through `MCP_RATE_LIMIT_MAX` and `MCP_RATE_LIMIT_WINDOW_MS`
+
+MVP limits:
+
+- Local/team/internal only
+- Read-only by default
+- No client-facing MCP
+- No direct Claude/Codex/Cursor execution
+- No Product Brain or Live Doc truth mutation
+- No proposal acceptance/rejection
+- No automatic GitHub PR ingestion
+- No repo scanning
+- No drift detection
+
+## MVP Provider Gating
+
+MVP MCP search applies the same provider profile as Agent Context:
+
+- Allowed by default: `manual_import`, `fireflies_ai`
+- Disabled by default: Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business
+
+Disabled provider evidence is excluded server-side unless `MVP_ENABLED_COMMUNICATION_PROVIDERS` explicitly enables it. MCP never returns provider credentials, OAuth tokens, raw secrets, or long-lived signed URLs.
+
+## Configuration
+
+MCP is disabled by default.
+
+```
+MCP_ENABLED=false
+MCP_MODE=local_dev
+MCP_ALLOW_CONTROLLED_WRITES=false
+MCP_RATE_LIMIT_MAX=120
+MCP_RATE_LIMIT_WINDOW_MS=60000
+```
+
+MVP supports `local_dev` and `team_internal`. `client_safe_future` is rejected in MVP.
+
+## Token Safety
+
+Raw MCP tokens are generated as high-entropy `mcp_...` values and returned only once at creation. The database stores only `token_hash` and `token_prefix`; token listing never returns the secret.
+
+MCP tokens are scoped to explicit project IDs and an allowlist of tool names. The token owner must still be an active internal user and an active project member at use time. Client users are denied from internal MCP.
+
+## Database Safety
+
+Step 4 adds migration `0027_orchestra_mcp_step4`, which creates only:
+
+- enum `McpTokenMode`
+- enum `McpTokenStatus`
+- table `mcp_tokens`
+- supporting indexes
+
+The migration is additive. It does not drop, rename, truncate, or rewrite existing tables, columns, enums, constraints, or data. Invocation history uses existing `audit_events`; no high-volume MCP invocation table is added in Step 4.
+
+Apply with normal Prisma migration deployment after database-owner review. Do not use `prisma db push` as the production path.
+
+## Truth Model
+
+MCP resources and tools label evidence categories. Accepted Product Brain, accepted Live Doc, accepted decisions, and accepted changes can be current truth. Source documents, communication messages, pending changes, and agent runs remain evidence. Agent runs are implementation evidence, not Product Brain truth.
+
+Every prompt includes the rule: if Orchestra context conflicts with repository code or implementation reality, inspect and report the conflict instead of guessing.
+
+## Controlled Write
+
+`orchestra.record_agent_run` is the only Step 4 write tool. It is disabled unless both `MCP_ALLOW_CONTROLLED_WRITES=true` and the token has `allowControlledWrites=true`. When enabled, it records Agent Run Memory only. It cannot mutate Product Brain, Live Doc, proposals, accepted decisions, source documents, connectors, GitHub, or repository files.

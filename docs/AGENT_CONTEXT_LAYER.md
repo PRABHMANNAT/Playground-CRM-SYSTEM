@@ -1,6 +1,6 @@
 # Agent Context Layer
 
-Feature 11 Step 1 adds Agent Context Packs. Feature 11 Step 2 adds copy-friendly Agent Export Templates for existing packs.
+Feature 11 Step 1 adds Agent Context Packs. Feature 11 Step 2 adds copy-friendly Agent Export Templates for existing packs. Step 3 adds manual Agent Run Memory. Step 4 adds a read-first MVP Orchestra MCP server for scoped context retrieval.
 
 An Agent Context Pack is a project-scoped, citation-backed, token-budgeted bundle of accepted current truth and relevant evidence for a specific task. It is designed to be pasted into Claude, Codex, Cursor, GitHub agents, or future MCP clients by a human operator.
 
@@ -121,3 +121,34 @@ Socrates can answer internal agent-memory questions such as "what did Codex do l
 Project dashboards include a lightweight Agent Run summary: recent runs, runs needing review, runs needing follow-up, accepted/rejected counts, latest run per provider, and a link to the Agent Runs surface. These dashboard signals are operational context, not Product Brain truth.
 
 Step 3 adds the normal Prisma migration `0026_agent_run_memory_step3` on `mvp-v0`. It adds `agent_runs`, Agent Run lifecycle enums, and `agent_run` values for Socrates citation/open-target enums. Apply the migration with Prisma migrate deploy before using Agent Run Memory in the MVP Supabase/Postgres database.
+
+## Step 4: MVP Orchestra MCP Server
+
+Step 4 exposes safe, authenticated, project-scoped MCP resources/tools/prompts so MCP-compatible clients can retrieve MVP Orchestra context without copy-pasting.
+
+Step 4 is intentionally limited:
+
+- It is disabled unless `MCP_ENABLED=true`.
+- It is local/team/internal only in MVP.
+- It is read-only by default.
+- It uses hashed, revocable, project-scoped MCP tokens.
+- It exposes read-only resources/tools for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, pending changes read-only, accepted changes/decisions, dashboard summary, open-target metadata, and scoped context search.
+- It applies MVP communication provider gating: manual import and Fireflies are allowed by default; Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless explicit MVP flags enable them.
+- It exposes prompt templates that include evidence rules, conflict-reporting rules, no-secrets rules, and truth-model warnings.
+- It does not execute agents, expose client MCP, mutate Product Brain truth, mutate Live Doc truth, accept/reject proposals, create accepted decisions, expose connector credentials, ingest GitHub PRs, scan repos, or perform drift detection.
+
+MCP token/admin routes:
+
+- `GET /v1/mcp/readiness`
+- `GET /v1/mcp/tokens`
+- `POST /v1/mcp/tokens`
+- `POST /v1/mcp/tokens/:tokenId/revoke`
+- `POST /v1/mcp`
+
+`POST /v1/mcp` accepts JSON-RPC style methods: `initialize`, `resources/list`, `resources/read`, `tools/list`, `tools/call`, `prompts/list`, and `prompts/get`.
+
+`orchestra.record_agent_run` is the only controlled write tool. It is unavailable unless `MCP_ALLOW_CONTROLLED_WRITES=true` and the token explicitly allows controlled writes. When enabled, it records Agent Run Memory evidence only; it cannot mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, source evidence, or repository files.
+
+Step 4 adds the normal Prisma migration `0027_orchestra_mcp_step4` on `mvp-v0`. It creates `mcp_tokens`, `McpTokenMode`, and `McpTokenStatus` only. The migration is additive and invocation history uses existing `audit_events`.
+
+See `docs/ORCHESTRA_MCP_SERVER.md` for MVP setup and database-safety notes.
