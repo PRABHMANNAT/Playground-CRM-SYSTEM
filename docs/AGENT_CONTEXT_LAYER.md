@@ -62,3 +62,11 @@ Packs must not include provider credentials, OAuth values, signed URLs, access t
 ## Token Estimates
 
 Token estimates are approximate and use the `chars_div_4` method. They are planning estimates only, not model-billing measurements.
+
+## Seed Reference Validation
+
+Seeded source modes validate that `seedReference` belongs to the same project before generation. `document_section`, `live_doc_section`, `brain_node`, `coding_requirement`, `diagram`, `manual_context`, and `responsibility_or_task` modes require a matching project-scoped seed. Invalid, wrong-type, wrong-project, or unsupported seed references fail before pack content is generated or persisted.
+
+## Database Migration
+
+This feature is delivered through normal Prisma migrations only. For Supabase/Postgres deployments, apply the branch migration with Prisma migration deploy before using the API (`0024_agent_context_pack_step1` on main-derived deployments, `0025_agent_context_pack_step1` on `mvp-v0` deployments). No `db push` state is required.

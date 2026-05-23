@@ -33,6 +33,7 @@ export class AgentContextPackService {
     await this.ensureAccess(projectId, actorUserId);
     const project = await this.loadProject(projectId);
     const normalized = this.normalizeInput(input);
+    await this.validateSeedReference(projectId, normalized);
     const built = await this.buildPack(projectId, normalized);
     const now = new Date();
     const pack = await this.prisma.$transaction(async (tx) => {
@@ -137,6 +138,7 @@ export class AgentContextPackService {
       maxTokenBudget: existing.maxTokenBudget ?? undefined,
       visibility: existing.visibility
     };
+    await this.validateSeedReference(projectId, input);
     const built = await this.buildPack(projectId, input);
     const now = new Date();
     const pack = await this.prisma.$transaction(async (tx) => {
@@ -255,7 +257,7 @@ export class AgentContextPackService {
   private async buildPack(projectId: string, input: AgentContextBuildInput) {
     const collected = await this.collectCandidates(projectId, input);
     const mvpFilter = filterAgentContextEvidenceForMvp(collected.candidates, {
-      mvpMode: Boolean((this.env as any).MVP_MODE),
+      mvpMode: this.isMvpProviderGateEnabled(),
       enabledProviders: normalizeEnabledProviders((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS)
     });
     const invalidReferenceWarnings: string[] = [];
@@ -308,6 +310,69 @@ export class AgentContextPackService {
       openTargetCount: ranked.filter((candidate) => candidate.openTarget).length,
       versions: collected.versions
     };
+  }
+
+  private isMvpProviderGateEnabled() {
+    return true;
+  }
+
+  private async validateSeedReference(projectId: string, input: AgentContextBuildInput) {
+    const requiresSeed = !["task_prompt", "product_brain_area", "other"].includes(input.sourceMode);
+    if (requiresSeed && !input.seedReference) {
+      throw new AppError(400, "This Agent Context source mode requires a project-scoped seed reference", "agent_context_seed_required");
+    }
+    if (!input.seedReference) return;
+    if (!seedTypeMatchesSourceMode(input.sourceMode, input.seedReference.type)) {
+      throw new AppError(400, "Seed reference type does not match the requested Agent Context source mode", "agent_context_seed_type_mismatch");
+    }
+    const optionalPrisma = this.prisma as any;
+    const seed = input.seedReference;
+    let found: unknown = null;
+    switch (seed.type) {
+      case "product_brain":
+      case "product_brain_area":
+        found = await this.prisma.artifactVersion.findFirst({ where: { projectId, artifactType: "product_brain", id: seed.id } });
+        break;
+      case "brain_node":
+        found = await this.prisma.brainNode.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "live_doc_section":
+        found =
+          (optionalPrisma.liveDocSectionDraft
+            ? await optionalPrisma.liveDocSectionDraft.findFirst({ where: { projectId, OR: [{ id: seed.id }, { sectionKey: seed.id }] } })
+            : null) ??
+          (await this.prisma.artifactVersion.findFirst({ where: { projectId, artifactType: "live_doc", id: seed.id } }));
+        break;
+      case "coding_requirement":
+        if (!optionalPrisma.projectCodingRequirements) throw new AppError(400, "Coding requirement seeds are not supported in this branch", "agent_context_seed_type_unsupported");
+        found = await optionalPrisma.projectCodingRequirements.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "diagram":
+        if (!optionalPrisma.projectDiagram) throw new AppError(400, "Diagram seeds are not supported in this branch", "agent_context_seed_type_unsupported");
+        found = await optionalPrisma.projectDiagram.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "document_section":
+        found = await this.prisma.documentSection.findFirst({ where: { projectId, OR: [{ id: seed.id }, { sectionKey: seed.id }] } });
+        break;
+      case "manual_context":
+        if (!optionalPrisma.projectContextEntry) throw new AppError(400, "Manual context seeds are not supported in this branch", "agent_context_seed_type_unsupported");
+        found = await optionalPrisma.projectContextEntry.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "responsibility":
+        if (!optionalPrisma.projectResponsibility) throw new AppError(400, "Responsibility seeds are not supported in this branch", "agent_context_seed_type_unsupported");
+        found = await optionalPrisma.projectResponsibility.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "dashboard":
+        found = await this.prisma.dashboardSnapshot.findFirst({ where: { projectId, id: seed.id } });
+        break;
+      case "other":
+        return;
+      default:
+        throw new AppError(400, "Unsupported Agent Context seed reference type", "agent_context_seed_type_unsupported");
+    }
+    if (!found) {
+      throw new AppError(404, "Agent Context seed reference was not found in this project", "agent_context_seed_not_found");
+    }
   }
 
   private async collectCandidates(projectId: string, input: AgentContextBuildInput) {
@@ -572,6 +637,7 @@ export class AgentContextPackService {
   }
 
   private toDto(pack: PackWithSources) {
+    const sections = pack.visibility === "redacted" ? redactPackSections(pack.sectionsJson) : pack.sectionsJson;
     return {
       id: pack.id,
       status: pack.status,
@@ -583,8 +649,8 @@ export class AgentContextPackService {
       targetAgent: pack.targetAgentJson,
       budgetPreset: pack.budgetPreset,
       visibility: pack.visibility,
-      sections: pack.sectionsJson,
-      bodyMarkdown: pack.bodyMarkdown,
+      sections,
+      bodyMarkdown: pack.visibility === "redacted" ? renderAgentContextBodyMarkdown(sections as any) : pack.bodyMarkdown,
       citations: pack.sources.map((source) => source.citationJson).filter(Boolean),
       openTargets: pack.sources.map((source) => source.openTargetJson).filter(Boolean),
       sources: pack.sources.map((source) => ({
@@ -602,8 +668,8 @@ export class AgentContextPackService {
         evidenceStatus: source.evidenceStatus,
         confidence: source.confidence,
         sortOrder: source.sortOrder,
-        provider: source.provider,
-        sourceDomain: source.sourceDomain
+        provider: pack.visibility === "redacted" ? null : source.provider,
+        sourceDomain: pack.visibility === "redacted" ? null : source.sourceDomain
       })),
       sourceCount: pack.sourceCount,
       evidenceCount: pack.evidenceCount,
@@ -748,6 +814,23 @@ function toStringArray(value: unknown) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+function redactPackSections(value: unknown) {
+  const clone = JSON.parse(JSON.stringify(value ?? {})) as Record<string, any>;
+  if (clone.currentAcceptedTruth && Array.isArray(clone.currentAcceptedTruth.items)) {
+    clone.currentAcceptedTruth.items = clone.currentAcceptedTruth.items.map(() => "Current accepted truth summary redacted for this pack response.");
+  }
+  if (clone.relevantSourceEvidence && Array.isArray(clone.relevantSourceEvidence.items)) {
+    clone.relevantSourceEvidence.items = clone.relevantSourceEvidence.items.map((item: Record<string, unknown>) => ({
+      ...item,
+      excerpt: "[redacted]",
+      summary: undefined,
+      provider: undefined,
+      sourceDomain: undefined
+    }));
+  }
+  return clone;
+}
+
 function applyDomainFilters(candidates: AgentContextEvidenceCandidate[], input: AgentContextBuildInput) {
   const include = new Set(input.includeEvidenceDomains ?? []);
   const exclude = new Set(input.excludeEvidenceDomains ?? []);
@@ -756,6 +839,22 @@ function applyDomainFilters(candidates: AgentContextEvidenceCandidate[], input: 
     if (include.size > 0 && !include.has(domain)) return false;
     return !exclude.has(domain);
   });
+}
+
+function seedTypeMatchesSourceMode(sourceMode: string, seedType: string) {
+  const allowedByMode: Record<string, string[]> = {
+    task_prompt: ["other"],
+    product_brain_node: ["brain_node"],
+    product_brain_area: ["product_brain", "product_brain_area", "brain_node", "other"],
+    live_doc_section: ["live_doc_section"],
+    coding_requirement: ["coding_requirement"],
+    diagram: ["diagram"],
+    document_section: ["document_section"],
+    manual_context: ["manual_context"],
+    responsibility_or_task: ["responsibility"],
+    other: ["other"]
+  };
+  return (allowedByMode[sourceMode] ?? ["other"]).includes(seedType);
 }
 
 function whyItMattersFor(status: string) {

@@ -53,7 +53,7 @@ export const agentContextSeedReferenceSchema = z.object({
       "other"
     ])
     .or(safeText("seed reference type", 2, 80)),
-  id: z.string().uuid(),
+  id: safeText("seed reference id", 1, 180),
   label: safeText("seed reference label", 1, 160).optional()
 });
 
