@@ -10,7 +10,7 @@ Implemented:
 - Readiness endpoint at `GET /v1/mcp/readiness`
 - Internal token admin routes: `GET /v1/mcp/tokens`, `POST /v1/mcp/tokens`, `POST /v1/mcp/tokens/:tokenId/revoke`
 - Hashed, revocable, project-scoped MCP tokens
-- Read-only tools/resources/prompts for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, pending changes, accepted changes/decisions, dashboard summary, open-target metadata, and project context search
+- Read-only tools/resources/prompts for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, open questions, pending changes, accepted changes/decisions, dashboard summary, open-target metadata, and project context search
 - Audit events for token lifecycle, token use, reads, tool calls, prompt fetches, denied scopes, denied controlled writes, rate limits, and errors
 - Process-local MCP rate limiting through `MCP_RATE_LIMIT_MAX` and `MCP_RATE_LIMIT_WINDOW_MS`
 
@@ -72,7 +72,7 @@ Apply with normal Prisma migration deployment after database-owner review. Do no
 
 MCP resources and tools label evidence categories. Accepted Product Brain, accepted Live Doc, accepted decisions, and accepted changes can be current truth. Source documents, communication messages, pending changes, and agent runs remain evidence. Agent runs are implementation evidence, not Product Brain truth.
 
-Every prompt includes the rule: if Orchestra context conflicts with repository code or implementation reality, inspect and report the conflict instead of guessing.
+Prompt names are allowlisted. Every prompt includes the rule: if Orchestra context conflicts with repository code or implementation reality, inspect and report the conflict instead of guessing.
 
 ## Controlled Write
 

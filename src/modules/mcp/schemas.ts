@@ -27,12 +27,26 @@ export const mcpToolNameSchema = z.enum([
   "orchestra.get_context_pack",
   "orchestra.list_agent_runs",
   "orchestra.get_agent_run",
+  "orchestra.list_open_questions",
   "orchestra.list_pending_changes",
   "orchestra.get_accepted_changes",
   "orchestra.get_accepted_decisions",
   "orchestra.get_dashboard_summary",
   "orchestra.resolve_open_target",
   "orchestra.record_agent_run"
+]);
+
+export const mcpPromptNameSchema = z.enum([
+  "implement_feature_from_product_brain",
+  "review_pr_against_product_brain",
+  "write_tests_from_coding_requirements",
+  "debug_with_project_context",
+  "summarize_project_for_new_developer",
+  "generate_frontend_integration_plan",
+  "update_docs_from_accepted_changes",
+  "check_implementation_assumptions",
+  "continue_from_last_agent_run",
+  "create_safe_implementation_brief"
 ]);
 
 export const createMcpTokenSchema = z
@@ -77,9 +91,10 @@ export const mcpResourceReadParamsSchema = z.object({
 });
 
 export const mcpPromptGetParamsSchema = z.object({
-  name: safeText("prompt name", 1, 120),
+  name: mcpPromptNameSchema,
   arguments: z.record(z.unknown()).default({})
 });
 
 export type CreateMcpTokenInput = z.infer<typeof createMcpTokenSchema>;
 export type McpToolName = z.infer<typeof mcpToolNameSchema>;
+export type McpPromptName = z.infer<typeof mcpPromptNameSchema>;

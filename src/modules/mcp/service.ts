@@ -9,6 +9,7 @@ import { AgentRunMemoryService } from "../agent-context/agent-runs.service.js";
 import { createAgentRunSchema } from "../agent-context/schemas.js";
 import {
   type CreateMcpTokenInput,
+  type McpPromptName,
   type McpToolName,
   mcpPromptGetParamsSchema,
   mcpResourceReadParamsSchema,
@@ -29,6 +30,7 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.get_context_pack",
   "orchestra.list_agent_runs",
   "orchestra.get_agent_run",
+  "orchestra.list_open_questions",
   "orchestra.list_pending_changes",
   "orchestra.get_accepted_changes",
   "orchestra.get_accepted_decisions",
@@ -113,6 +115,7 @@ export class McpService {
 
   async createToken(actor: { userId: string; orgId: string }, input: CreateMcpTokenInput) {
     this.ensureMcpEnabled();
+    await this.ensureInternalActor(actor);
     if (input.mode === "client_safe_future") {
       throw new AppError(400, "Client-safe MCP is readiness-gated", "mcp_client_safe_unavailable");
     }
@@ -173,6 +176,7 @@ export class McpService {
   }
 
   async listTokens(actor: { userId: string; orgId: string }) {
+    await this.ensureInternalActor(actor);
     const rows = await this.prisma.mcpToken.findMany({
       where: {
         orgId: actor.orgId,
@@ -185,6 +189,7 @@ export class McpService {
   }
 
   async revokeToken(actor: { userId: string; orgId: string }, tokenId: string) {
+    await this.ensureInternalActor(actor);
     const existing = await this.prisma.mcpToken.findFirst({
       where: {
         id: tokenId,
@@ -325,6 +330,9 @@ export class McpService {
       case "orchestra.get_agent_run":
         data = await this.agentRunMemoryService.getRun(requiredProjectId(args), String(args.runId ?? ""), principal.user.id);
         break;
+      case "orchestra.list_open_questions":
+        data = await this.listOpenQuestions(requiredProjectId(args));
+        break;
       case "orchestra.list_pending_changes":
         data = await this.listChanges(requiredProjectId(args), ["detected", "needs_review"]);
         break;
@@ -383,7 +391,7 @@ export class McpService {
     };
   }
 
-  private async getPrompt(principal: McpPrincipal, name: string, args: Record<string, unknown>) {
+  private async getPrompt(principal: McpPrincipal, name: McpPromptName, args: Record<string, unknown>) {
     const projectId = typeof args.projectId === "string" ? args.projectId : null;
     if (projectId) {
       await this.ensureProjectAllowed(principal, projectId);
@@ -429,6 +437,16 @@ export class McpService {
       runId: run.id
     });
     return toMcpToolResult(this.wrapEvidence(run));
+  }
+
+  private async ensureInternalActor(actor: { userId: string; orgId: string }) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: actor.userId, orgId: actor.orgId, isActive: true },
+      select: { workspaceRoleDefault: true }
+    });
+    if (!user || user.workspaceRoleDefault === "client") {
+      throw new AppError(403, "MCP token administration is internal-only", "mcp_internal_only");
+    }
   }
 
   private async authenticate(authorizationHeader: string | undefined): Promise<McpPrincipal> {
@@ -688,6 +706,53 @@ export class McpService {
     return { evidenceType: "accepted_decision", items };
   }
 
+  private async listOpenQuestions(projectId: string) {
+    const [artifact, unresolvedNodes, pendingChanges, agentRuns] = await Promise.all([
+      this.prisma.artifactVersion.findFirst({
+        where: { projectId, artifactType: "product_brain", status: "accepted" },
+        orderBy: { versionNumber: "desc" },
+        select: { id: true, versionNumber: true, payloadJson: true }
+      }),
+      this.prisma.brainNode.findMany({
+        where: { projectId, status: "unresolved" as any },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+        select: { id: true, title: true, summary: true, status: true }
+      }),
+      this.prisma.specChangeProposal.findMany({
+        where: { projectId, status: { in: ["detected", "needs_review"] as any[] } },
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+        select: { id: true, title: true, summary: true, status: true }
+      }),
+      this.prisma.agentRun.findMany({
+        where: { projectId, status: { in: ["completed", "human_reviewed", "needs_follow_up"] as any[] }, deletedAt: null },
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+        select: { id: true, taskTitle: true, status: true, followUpQuestionsJson: true, risksFoundJson: true }
+      })
+    ]);
+    return {
+      evidenceType: "open_question",
+      productBrainVersion: artifact ? { artifactVersionId: artifact.id, versionNumber: artifact.versionNumber } : null,
+      unresolvedAreas: extractStringArray((artifact?.payloadJson as Record<string, unknown> | null)?.unresolvedAreas),
+      unresolvedBrainNodes: unresolvedNodes,
+      pendingChanges: pendingChanges.map((change) => ({ ...change, evidenceStatus: "pending_suggestion_not_truth" })),
+      agentRunFollowUps: agentRuns
+        .map((run) => ({
+          id: run.id,
+          taskTitle: run.taskTitle,
+          status: run.status,
+          followUpQuestions: extractStringArray(run.followUpQuestionsJson),
+          risksFound: extractStringArray(run.risksFoundJson),
+          evidenceStatus: "implementation_evidence_not_product_brain_truth"
+        }))
+        .filter((run) => run.followUpQuestions.length > 0 || run.risksFound.length > 0),
+      truthModel: "Open questions, pending changes, and agent-run follow-ups are read-only evidence. They are not accepted Product Brain truth until an existing human-approved flow accepts them.",
+      limitations: artifact ? [] : ["No accepted Product Brain artifact exists, so unresolved Product Brain areas may be incomplete."]
+    };
+  }
+
   private async getDashboardSummary(projectId: string) {
     const snapshot = await this.prisma.dashboardSnapshot.findFirst({
       where: { projectId, scope: "project" },
@@ -706,6 +771,12 @@ export class McpService {
       throw new AppError(400, "Search query is too short", "mcp_query_too_short");
     }
     const providerFilter = this.mvpAllowedProviderFilter();
+    const packSourceFilters: any[] = [
+      { OR: [{ title: { contains: normalized, mode: "insensitive" } }, { summary: { contains: normalized, mode: "insensitive" } }, { excerpt: { contains: normalized, mode: "insensitive" } }] }
+    ];
+    if (providerFilter) {
+      packSourceFilters.push({ OR: [{ provider: null }, { provider: { in: providerFilter } }] });
+    }
     const [brainNodes, documentSections, packSources, agentRuns, messages] = await Promise.all([
       this.prisma.brainNode.findMany({
         where: { projectId, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { summary: { contains: normalized, mode: "insensitive" } }] },
@@ -720,7 +791,7 @@ export class McpService {
         select: { id: true, sectionKey: true, anchorText: true, normalizedText: true }
       }),
       this.prisma.agentContextPackSource.findMany({
-        where: { projectId, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { summary: { contains: normalized, mode: "insensitive" } }, { excerpt: { contains: normalized, mode: "insensitive" } }] },
+        where: { projectId, AND: packSourceFilters },
         take: 5,
         orderBy: { createdAt: "desc" },
         select: { id: true, packId: true, title: true, summary: true, sourceType: true, evidenceStatus: true, citationJson: true, openTargetJson: true, provider: true }
@@ -734,6 +805,7 @@ export class McpService {
       this.prisma.communicationMessage.findMany({
         where: {
           projectId,
+          isDeletedByProvider: false,
           bodyText: { contains: normalized, mode: "insensitive" },
           ...(providerFilter ? { provider: { in: providerFilter as any[] } } : {})
         },
@@ -775,7 +847,7 @@ export class McpService {
       generatedAt: new Date().toISOString(),
       truthModelWarning: truthModelInstructions(),
       data
-    });
+    }, this.mvpAllowedProviderFilter());
   }
 
   private listResourcesMetadata(projectIds: string[] = []) {
@@ -805,15 +877,18 @@ export class McpService {
   }
 
   private listPromptsMetadata() {
-    return [
+    return ([
       "implement_feature_from_product_brain",
       "review_pr_against_product_brain",
       "write_tests_from_coding_requirements",
       "debug_with_project_context",
       "summarize_project_for_new_developer",
+      "generate_frontend_integration_plan",
+      "update_docs_from_accepted_changes",
+      "check_implementation_assumptions",
       "continue_from_last_agent_run",
       "create_safe_implementation_brief"
-    ].map((name) => ({
+    ] satisfies McpPromptName[]).map((name) => ({
       name,
       description: "Read-only Orchestra MCP prompt template with citation, truth-model, and conflict-reporting rules.",
       arguments: [{ name: "projectId", required: false }]
@@ -936,18 +1011,32 @@ function toMcpToolResult(payload: unknown) {
   };
 }
 
-function sanitizeForMcp(value: unknown): unknown {
+function sanitizeForMcp(value: unknown, allowedProviders: string[] | null = null): unknown {
   if (typeof value === "string") {
     if (SECRET_VALUE_PATTERN.test(value)) return "[redacted]";
     return truncate(value, 4000);
   }
-  if (Array.isArray(value)) return value.map((item) => sanitizeForMcp(item));
+  if (Array.isArray(value)) return value.map((item) => sanitizeForMcp(item, allowedProviders)).filter((item) => item !== null);
   if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  if (
+    allowedProviders &&
+    typeof record.provider === "string" &&
+    record.provider.length > 0 &&
+    !allowedProviders.includes(record.provider)
+  ) {
+    return null;
+  }
   return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
+    Object.entries(record)
       .filter(([key]) => !/token|secret|credential|password|authorization|rawBody|signedUrl|oauth/i.test(key))
-      .map(([key, item]) => [key, sanitizeForMcp(item)])
+      .map(([key, item]) => [key, sanitizeForMcp(item, allowedProviders)])
+      .filter(([, item]) => item !== null)
   );
+}
+
+function extractStringArray(value: unknown) {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
 function truncate(value: string, max: number) {
