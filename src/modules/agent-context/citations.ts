@@ -1,7 +1,7 @@
 import type { AgentContextCitation, AgentContextOpenTarget } from "./types.js";
 
 const unsafeValuePattern =
-  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL|https?:\/\/(?:app\.fireflies\.ai|download\.fireflies\.ai|localhost|127\.0\.0\.1|10\.|172\.(?:1[6-9]|2\d|3[0-1])\.|192\.168\.))/i;
+  /\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=\s*\S+|\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL|https?:\/\/(?:app\.fireflies\.ai|download\.fireflies\.ai|localhost|127\.0\.0\.1|10\.|172\.(?:1[6-9]|2\d|3[0-1])\.|192\.168\.))/gi;
 
 const allowedOpenTargetTypes = new Set([
   "document_section",
@@ -20,9 +20,14 @@ const allowedOpenTargetTypes = new Set([
   "communication_thread"
 ]);
 
+function containsUnsafeAgentContextValue(value: string) {
+  unsafeValuePattern.lastIndex = 0;
+  return unsafeValuePattern.test(value);
+}
+
 export function validateAgentContextCitation(citation?: AgentContextCitation | null) {
   if (!citation?.type || !citation.id) return { valid: false, reason: "missing_citation" };
-  if (unsafeValuePattern.test(JSON.stringify(citation))) return { valid: false, reason: "unsafe_citation" };
+  if (containsUnsafeAgentContextValue(JSON.stringify(citation))) return { valid: false, reason: "unsafe_citation" };
   return { valid: true as const };
 }
 
@@ -33,12 +38,13 @@ export function validateAgentContextOpenTarget(openTarget?: AgentContextOpenTarg
   if (!allowedOpenTargetTypes.has(openTarget.targetType)) {
     return { valid: false, reason: "unsupported_open_target" };
   }
-  if (unsafeValuePattern.test(JSON.stringify(openTarget))) {
+  if (containsUnsafeAgentContextValue(JSON.stringify(openTarget))) {
     return { valid: false, reason: "unsafe_open_target" };
   }
   return { valid: true as const };
 }
 
 export function redactAgentContextText(text: string) {
+  unsafeValuePattern.lastIndex = 0;
   return text.replace(unsafeValuePattern, "[redacted]");
 }

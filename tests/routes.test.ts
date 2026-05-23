@@ -1500,6 +1500,25 @@ describe("route contracts", () => {
     );
   });
 
+  it("readiness-gates client-safe Agent Context exports", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const packId = "22222222-2222-4222-8222-222222222222";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+    vi.mocked(context.services.agentContextPackService.generateExport).mockRejectedValueOnce(
+      new AppError(409, "Client-safe Agent Context exports are readiness-gated", "agent_context_client_safe_export_unavailable")
+    );
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-context-packs/${packId}/exports`,
+      headers,
+      payload: { format: "markdown", redactionMode: "client_safe" }
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.code).toBe("agent_context_client_safe_export_unavailable");
+  });
+
   it("enforces manager-only project creation", async () => {
     const response = await app.inject({
       method: "POST",

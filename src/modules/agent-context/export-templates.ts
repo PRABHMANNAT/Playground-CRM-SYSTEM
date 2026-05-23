@@ -1,5 +1,7 @@
 import type { AgentContextExportRequestInput } from "./schemas.js";
+import { redactAgentContextText, validateAgentContextCitation, validateAgentContextOpenTarget } from "./citations.js";
 import { estimateAgentContextTokens } from "./token-estimator.js";
+import type { AgentContextCitation, AgentContextOpenTarget } from "./types.js";
 
 export type AgentContextExportFormat = AgentContextExportRequestInput["format"];
 export type AgentContextExportRedactionMode = AgentContextExportRequestInput["redactionMode"];
@@ -101,6 +103,7 @@ export function renderAgentContextExport(
   const warnings = toStringArray(pack.warningsJson);
   const limitations = request.includeLimitations === false ? [] : toStringArray(pack.limitationsJson);
   const filtered = filterAndRedactSources(pack.sources, request, options);
+  if (pack.status === "archived") filtered.warnings.push("Export generated from an archived Agent Context Pack.");
   const sections = normalizeSections(pack.sectionsJson);
   const metadata = buildMetadata(pack, request, generatedAt, filtered.sources);
   const title = request.titleOverride ?? pack.title;
@@ -163,22 +166,52 @@ function filterAndRedactSources(
       warnings.push(`Excluded disabled MVP provider evidence from ${source.provider}.`);
       continue;
     }
-    allowed.push(redactSource(source, request.redactionMode));
+    const validated = validateSourceRefs(redactSource(source, request.redactionMode), warnings);
+    allowed.push(validated);
   }
   return { sources: allowed.slice(0, budgetSourceLimit(request.budgetPreset)), warnings: unique(warnings) };
 }
 
 function redactSource(source: PackSource, redactionMode: AgentContextExportRedactionMode): PackSource {
-  if (redactionMode === "internal") return source;
   const communicationLike = ["communication_evidence", "transcript_evidence", "manual_context"].includes(source.evidenceStatus);
+  const sanitized = sanitizeSource(source);
+  if (redactionMode === "internal") return sanitized;
   return {
-    ...source,
-    excerpt: communicationLike ? null : source.excerpt,
+    ...sanitized,
+    excerpt: communicationLike ? null : sanitized.excerpt,
     summary: communicationLike
-      ? source.summary ?? source.whyItMatters ?? "Internal communication evidence is summarized for implementation-only export."
-      : source.summary,
+      ? sanitized.summary ?? sanitized.whyItMatters ?? "Internal communication evidence is summarized for implementation-only export."
+      : sanitized.summary,
     provider: null,
     openTargetJson: communicationLike ? null : source.openTargetJson
+  };
+}
+
+function sanitizeSource(source: PackSource): PackSource {
+  return {
+    ...source,
+    title: redactAgentContextText(source.title),
+    excerpt: source.excerpt ? redactAgentContextText(source.excerpt) : source.excerpt,
+    summary: source.summary ? redactAgentContextText(source.summary) : source.summary,
+    whyItMatters: source.whyItMatters ? redactAgentContextText(source.whyItMatters) : source.whyItMatters
+  };
+}
+
+function validateSourceRefs(source: PackSource, warnings: string[]): PackSource {
+  const citation = parseCitation(source.citationJson);
+  const openTarget = parseOpenTarget(source.openTargetJson);
+  const citationResult = validateAgentContextCitation(citation);
+  const openTargetResult = validateAgentContextOpenTarget(openTarget);
+  if (source.citationJson && !citationResult.valid) {
+    warnings.push(`Excluded invalid citation for ${source.title}: ${citationResult.reason}.`);
+  }
+  if (source.openTargetJson && !openTargetResult.valid) {
+    warnings.push(`Excluded invalid open target for ${source.title}: ${openTargetResult.reason}.`);
+  }
+  return {
+    ...source,
+    citationJson: citationResult.valid ? citation : null,
+    openTargetJson: openTargetResult.valid ? openTarget : null
   };
 }
 
@@ -265,11 +298,17 @@ function renderCodex(input: RenderInput) {
     renderSection("Implementation Rules", [
       ...input.sections.implementationConstraints,
       "Do not mutate Product Brain or Live Doc truth unless an explicit accepted-change flow requires it.",
+      "If this task targets Orchestra mvp-v0, respect MVP mode, MVP docs/tests/evals/smoke, and hidden provider gating.",
+      "Do not merge or rebase main and mvp-v0 into each other.",
       "Do not claim HTTP launch proof without a real deployed API, DB, worker, storage, and provider setup.",
       "Run the strongest available tests, evals, smoke checks, and secret scans before claiming done."
     ]),
     renderSection("Likely Surfaces To Inspect", input.sections.relevantImplementationSurfaces),
     renderSection("Tests And Docs To Update", input.sections.acceptanceChecklist),
+    renderSection("Final Report Format", [
+      "Summarize changed files, verification commands and results, blocked checks, risks, and push/commit status.",
+      "Report exact branch/worktree and avoid overclaiming unverified HTTP or provider behavior."
+    ]),
     renderSection("No-Overclaim Rules", [
       "Report blocked checks honestly.",
       "Do not claim exact token counts unless a real tokenizer was used.",
@@ -288,6 +327,7 @@ function renderCursor(input: RenderInput) {
     renderSection("Relevant Files/Surfaces", input.sections.relevantImplementationSurfaces.slice(0, 8)),
     renderSection("Rules", [CONFLICT_RULE, SOURCE_EVIDENCE_RULE, TRUTH_MODEL_RULE, ...input.sections.implementationConstraints.slice(0, 6)]),
     renderSection("Evidence", input.sources.slice(0, 6).map(formatEvidenceLine)),
+    renderCitationsAndTargets(input),
     renderSection("Checklist", input.sections.acceptanceChecklist.slice(0, 8)),
     renderList("Limitations", input.limitations.slice(0, 6))
   ].join("\n\n");
@@ -301,8 +341,11 @@ function renderAgentsMd(input: RenderInput) {
     renderSection("Product Identity", input.sections.currentAcceptedTruth),
     renderSection("Architecture And Truth Rules", [
       ...input.sections.implementationConstraints,
+      "Branch strategy: never merge or rebase main and mvp-v0 into each other; keep MVP and full-product behavior separate.",
       "Original documents remain immutable evidence.",
       "Pending proposals and raw insights are not accepted truth.",
+      "Do not claim smoke or HTTP launch proof unless the corresponding command actually ran against the required infrastructure.",
+      "Do not commit secrets, `.env` files, provider credentials, runtime storage, `node_modules`, or `dist` artifacts.",
       "Preserve citations and open targets when using this context."
     ]),
     renderSection("Module Ownership Notes", input.sections.relevantImplementationSurfaces),
@@ -326,6 +369,7 @@ function renderGitHubIssue(input: RenderInput) {
     renderSection("Evidence References", input.sources.map(formatEvidenceLine)),
     renderSection("Tests Checklist", input.sections.acceptanceChecklist),
     renderSection("Do Not Do", [TRUTH_MODEL_RULE, SOURCE_EVIDENCE_RULE, CONFLICT_RULE]),
+    renderSection("Review Checklist", ["Verify implementation matches cited evidence.", "Verify tests/docs were updated.", "Verify no secrets or disabled provider evidence are exposed."]),
     renderList("Limitations", input.limitations)
   ].join("\n\n");
 }
@@ -356,6 +400,8 @@ function renderJson(input: RenderInput) {
       truthModelRule: TRUTH_MODEL_RULE
     },
     pack: input.metadata,
+    tokenEstimate: estimateAgentContextTokens(JSON.stringify({ sections: input.sections, sources: input.sources })).estimate,
+    tokenEstimateMethod: "chars_div_4",
     sections: input.sections,
     sources: input.sources.map((source) => ({
       id: source.id,
@@ -490,6 +536,20 @@ function buildMetadata(pack: ExportableAgentContextPack, request: AgentContextEx
     artifactVersionId: pack.artifactVersionId ?? null,
     generatedAt: generatedAt.toISOString()
   };
+}
+
+function parseCitation(value: unknown): AgentContextCitation | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.type !== "string" || typeof record.id !== "string") return null;
+  return { type: record.type, id: record.id, label: typeof record.label === "string" ? record.label : undefined };
+}
+
+function parseOpenTarget(value: unknown): AgentContextOpenTarget | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.targetType !== "string" || !record.targetRef || typeof record.targetRef !== "object") return null;
+  return { targetType: record.targetType, targetRef: record.targetRef as Record<string, unknown> };
 }
 
 function suggestedFilename(title: string, format: AgentContextExportFormat, extension: string) {

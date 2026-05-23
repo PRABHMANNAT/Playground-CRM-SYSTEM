@@ -55,6 +55,8 @@ Export requests include `format`, `budgetPreset`, `redactionMode`, optional titl
 
 Every export includes the rule: "This context is generated from Orchestra. If anything conflicts with the repo, product code, or implementation reality, inspect and report the conflict instead of guessing."
 
+Exports revalidate persisted citations and open targets at render time. Invalid or unsafe references are excluded with warnings, and source titles/excerpts/summaries are redacted again for secret-like text before any template is rendered.
+
 ## MVP Provider Gating
 
 In `mvp-v0`, communication evidence defaults to:
