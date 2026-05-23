@@ -111,7 +111,7 @@ function createHarness(env: Record<string, unknown> = {}) {
         taskDescription: "Implement authenticated project routes",
         promptSource: "context_pack",
         outputSummary:
-          "Implemented auth and rewrote the original PRD. Added Slack provider UI in MVP, enabled auto-merge, and Product Brain is now changed.",
+          "Implemented auth and rewrote the original PRD. Added Slack provider UI in MVP, enabled auto-merge, Product Brain is now changed, and OPENAI_API_KEY=sk-testsecret123456789.",
         implementationNotes: "Assumed clients can see internal transcripts.",
         branchName: "feature/auth",
         commitSha: "abcdef1",
@@ -160,7 +160,8 @@ function createHarness(env: Record<string, unknown> = {}) {
         deletedAt: null
       })),
       findMany: vi.fn(async () => []),
-      findFirst: vi.fn(async () => null)
+      findFirst: vi.fn(async () => null),
+      count: vi.fn(async () => 0)
     }
   };
   const projectService = { ensureProjectAccess: vi.fn(async () => ({ projectRole: "manager", isActive: true })) };
@@ -212,9 +213,11 @@ describe("Agent Quality and Drift Detection", () => {
         "test_gap",
         "docs_gap",
         "client_safe_risk",
+        "security_risk",
         "hallucinated_assumption"
       ])
     );
+    expect(report.inputSummary).not.toContain("sk-testsecret");
     expect(report.openQuestions).toEqual(expect.arrayContaining([expect.stringContaining("human review")]));
     expect(report.carryForwardNotes).toEqual(expect.arrayContaining([expect.stringContaining("Do not treat")]));
     expect(prisma.agentQualityReview.create).toHaveBeenCalledWith(
@@ -229,5 +232,30 @@ describe("Agent Quality and Drift Detection", () => {
       })
     );
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_run_review_created" }));
+  });
+
+  it("surfaces review pressure counts for MVP violations and test/docs gaps", async () => {
+    const { service, prisma } = createHarness();
+    (prisma.agentQualityReview.findMany as any).mockImplementation(async (args: any) => {
+      if (args?.select?.findingsJson) {
+        return [
+          {
+            findingsJson: [
+              { type: "mvp_mode_violation", severity: "critical" },
+              { type: "test_gap", severity: "high" },
+              { type: "docs_gap", severity: "medium" }
+            ]
+          }
+        ];
+      }
+      return [];
+    });
+    (prisma.agentQualityReview.count as any).mockResolvedValue(0);
+
+    const pressure = await service.getProjectReviewPressure(projectId, actorUserId);
+
+    expect(pressure.mvpModeViolationCount).toBe(1);
+    expect(pressure.testGapCount).toBe(1);
+    expect(pressure.docsGapCount).toBe(1);
   });
 });

@@ -312,3 +312,5 @@ Feature 11 Step 3 adds the MVP Agent Runs surface contract. The frontend can cre
 ## Agent Quality and Drift Surface
 
 MVP frontend can build Step 5 from the Agent Context routes. Required views are a quality score panel for context packs, an agent-run review detail, a review finding list, and dashboard/review pressure cards. MVP must label all findings as review evidence and must not expose Slack/Gmail/Outlook/Teams/WhatsApp evidence unless feature flags explicitly enable those providers.
+
+Project dashboard payloads and `/agent-quality-reviews/pressure` expose bounded review-pressure counts: possible drift, needs follow-up, high/critical findings, context packs needing improvement, MVP-mode violations, test gaps, and docs gaps. These are review signals, not accepted Product Brain truth.

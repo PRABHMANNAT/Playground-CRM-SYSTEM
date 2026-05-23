@@ -193,19 +193,24 @@ export class AgentQualityDriftService {
   async getProjectReviewPressure(projectId: string, actorUserId: string) {
     await this.ensureAccess(projectId, actorUserId);
     const where = { projectId, deletedAt: null, archivedAt: null };
-    const [recent, possibleDriftCount, needsFollowUpCount, highSeverityCount, lowQualityContextPackCount] = await Promise.all([
+    const [recent, possibleDriftCount, needsFollowUpCount, highSeverityCount, lowQualityContextPackCount, findingRows] = await Promise.all([
       (this.prisma as any).agentQualityReview.findMany({ where, orderBy: { createdAt: "desc" }, take: 5 }),
       (this.prisma as any).agentQualityReview.count({ where: { ...where, recommendation: { in: ["possible_drift", "unsafe_or_noncompliant"] } } }),
       (this.prisma as any).agentQualityReview.count({ where: { ...where, needsFollowUp: true } }),
       (this.prisma as any).agentQualityReview.count({ where: { ...where, highSeverityFindingCount: { gt: 0 } } }),
-      (this.prisma as any).agentQualityReview.count({ where: { ...where, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } })
+      (this.prisma as any).agentQualityReview.count({ where: { ...where, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } }),
+      (this.prisma as any).agentQualityReview.findMany({ where, select: { findingsJson: true }, orderBy: { createdAt: "desc" }, take: 100 })
     ]);
+    const findingPressure = countFindingPressure(findingRows);
     return {
       recent: recent.map((review: any) => this.toListDto(review)),
       possibleDriftCount,
       needsFollowUpCount,
       highSeverityCount,
       lowQualityContextPackCount,
+      mvpModeViolationCount: findingPressure.mvpModeViolationCount,
+      testGapCount: findingPressure.testGapCount,
+      docsGapCount: findingPressure.docsGapCount,
       quickLink: `/projects/${projectId}/agent-quality-reviews`,
       truthModel: TRUTH_MODEL_WARNING
     };
@@ -332,7 +337,8 @@ export class AgentQualityDriftService {
   private buildAgentRunReview(project: { id: string; orgId: string }, run: any, pack: any | null, sources: any[], productBrain: any[], input: CreateQualityReviewInput): BuiltReview {
     const findings: ReviewFinding[] = [];
     const warnings = [...toStringArray(run.warningsJson)];
-    const output = redactAgentContextText([run.outputSummary, run.fullOutput, run.implementationNotes, run.taskDescription].filter(Boolean).join("\n"));
+    const rawOutput = [run.outputSummary, run.fullOutput, run.implementationNotes, run.taskDescription].filter(Boolean).join("\n");
+    const output = redactAgentContextText(rawOutput);
     const outputLower = output.toLowerCase();
     const testsRun = toStringArray(run.testsRunJson);
     const docsUpdated = toStringArray(run.docsUpdatedJson);
@@ -365,8 +371,8 @@ export class AgentQualityDriftService {
     if (/client.*internal transcript|internal transcript.*client|client-safe.*internal|oauth|provider credential|service role|database_url|mcp token/i.test(outputLower)) {
       findings.push(finding("client_safe_risk", "high", "medium", "Agent output may expose internal or credential-sensitive material.", "client_safe", "Client-safe surfaces must exclude internal transcripts and secrets.", "Review output for leaks before sharing externally."));
     }
-    if (redactAgentContextText(output) !== output) {
-      findings.push(finding("security_risk", "critical", "high", "Agent output contains secret-like text after redaction.", "security", "Secrets must not be stored or replayed to agents.", "Rotate any exposed credential and keep only redacted evidence."));
+    if (rawOutput && output !== rawOutput) {
+      findings.push(finding("security_risk", "critical", "high", "Agent output contained secret-like text and was redacted in the review summary.", "security", "Secrets must not be stored or replayed to agents.", "Rotate any exposed credential and keep only redacted evidence."));
     }
     if (/assum(ed|es|ption)|i assumed|assuming /i.test(output)) {
       findings.push(finding("hallucinated_assumption", "medium", "medium", "Agent introduced an assumption that needs human validation.", "assumptions", "Unverified agent assumptions are not Product Brain truth.", "Confirm or reject the assumption through normal review."));
@@ -799,4 +805,14 @@ function dedupeFindings(findings: ReviewFinding[]) {
     seen.add(key);
     return true;
   });
+}
+
+function countFindingPressure(rows: Array<{ findingsJson?: unknown }>) {
+  const allFindings = rows.flatMap((row) => Array.isArray(row.findingsJson) ? row.findingsJson : []);
+  const countType = (type: string) => allFindings.filter((finding) => finding && typeof finding === "object" && (finding as any).type === type).length;
+  return {
+    mvpModeViolationCount: countType("mvp_mode_violation"),
+    testGapCount: countType("test_gap"),
+    docsGapCount: countType("docs_gap")
+  };
 }

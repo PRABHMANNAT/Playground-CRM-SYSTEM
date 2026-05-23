@@ -1823,4 +1823,6 @@ The MCP protocol endpoint is `POST /v1/mcp` and is intended for MCP clients, not
 
 The frontend can show context-pack quality scores, warnings, recommended fixes, readiness-to-export, invalid citation/open-target warnings, disabled-provider warnings, and redaction/freshness limitations. Agent-run review views should show recommendation, matched/missing requirements, drift findings, hallucinated assumptions, unsupported MVP scope expansion, security/client-safe risks, test/docs gaps, open questions, carry-forward notes, severity/confidence badges, citations/openTargets, refresh/archive controls, and Socrates links.
 
+Project dashboard payloads and `/agent-quality-reviews/pressure` expose bounded review-pressure counts for possible drift, needs follow-up, high/critical findings, context packs needing improvement, MVP-mode violations, test gaps, and docs gaps. Treat these as operational review signals only.
+
 Review output must be labeled as evidence/review aid. It does not accept an agent run, mutate Product Brain, mutate Live Doc, or accept/reject proposals.

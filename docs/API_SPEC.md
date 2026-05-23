@@ -2418,4 +2418,4 @@ Feature 11 Step 5 adds internal MVP routes:
 - `GET /v1/projects/:projectId/agent-quality-reviews/:reviewId/findings`
 - `POST /v1/projects/:projectId/agent-quality-reviews/:reviewId/archive`
 
-Responses include scores, score labels, recommendations, findings, matched/missing requirements, hallucinated assumptions, MVP-mode violations, risks, test/docs gaps, open questions, carry-forward notes, citations, openTargets, limitations, and warnings. All routes require active internal project membership and preserve MVP equal-access policy.
+Responses include scores, score labels, recommendations, findings, matched/missing requirements, hallucinated assumptions, MVP-mode violations, risks, test/docs gaps, open questions, carry-forward notes, citations, openTargets, limitations, and warnings. The review-pressure endpoint also returns bounded counts for MVP-mode violations, test gaps, and docs gaps so dashboard cards can show operational pressure without loading full report bodies. All routes require active internal project membership and preserve MVP equal-access policy.

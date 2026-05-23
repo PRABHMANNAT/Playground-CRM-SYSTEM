@@ -196,6 +196,9 @@ type AgentQualityReviewSummary = {
   highSeverityFindingCount: number;
   criticalFindingCount: number;
   contextPacksNeedingImprovement: number;
+  mvpModeViolationCount: number;
+  testGapCount: number;
+  docsGapCount: number;
   quickLink: string;
 };
 
@@ -219,6 +222,9 @@ function emptyAgentQualityReviewSummary(projectId: string): AgentQualityReviewSu
     highSeverityFindingCount: 0,
     criticalFindingCount: 0,
     contextPacksNeedingImprovement: 0,
+    mvpModeViolationCount: 0,
+    testGapCount: 0,
+    docsGapCount: 0,
     quickLink: `/projects/${projectId}/agent-quality-reviews`
   };
 }
@@ -1462,7 +1468,7 @@ export class DashboardService {
 
   private async buildAgentQualityReviewSummary(projectId: string): Promise<AgentQualityReviewSummary> {
     if (!(this.prisma as any).agentQualityReview) return emptyAgentQualityReviewSummary(projectId);
-    const [recent, possibleDriftCount, needsFollowUpCount, highSeverityFindingCount, criticalFindingCount, contextPacksNeedingImprovement] = await Promise.all([
+    const [recent, possibleDriftCount, needsFollowUpCount, highSeverityFindingCount, criticalFindingCount, contextPacksNeedingImprovement, findingRows] = await Promise.all([
       (this.prisma as any).agentQualityReview.findMany({
         where: { projectId, deletedAt: null, archivedAt: null },
         orderBy: { createdAt: "desc" },
@@ -1473,8 +1479,15 @@ export class DashboardService {
       (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, needsFollowUp: true } }),
       (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, highSeverityFindingCount: { gt: 0 } } }),
       (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, criticalFindingCount: { gt: 0 } } }),
-      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } })
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } }),
+      (this.prisma as any).agentQualityReview.findMany({
+        where: { projectId, deletedAt: null, archivedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: { findingsJson: true }
+      })
     ]);
+    const findingPressure = countAgentQualityFindingPressure(findingRows);
     return {
       recent: recent.map((review: any) => ({
         id: review.id,
@@ -1489,6 +1502,9 @@ export class DashboardService {
       highSeverityFindingCount,
       criticalFindingCount,
       contextPacksNeedingImprovement,
+      mvpModeViolationCount: findingPressure.mvpModeViolationCount,
+      testGapCount: findingPressure.testGapCount,
+      docsGapCount: findingPressure.docsGapCount,
       quickLink: `/projects/${projectId}/agent-quality-reviews`
     };
   }
@@ -1858,4 +1874,14 @@ function sanitizeProviderError(message: string | null) {
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
     .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
     .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
+}
+
+function countAgentQualityFindingPressure(rows: Array<{ findingsJson?: unknown }>) {
+  const findings = rows.flatMap((row) => Array.isArray(row.findingsJson) ? row.findingsJson : []);
+  const countType = (type: string) => findings.filter((finding) => finding && typeof finding === "object" && (finding as any).type === type).length;
+  return {
+    mvpModeViolationCount: countType("mvp_mode_violation"),
+    testGapCount: countType("test_gap"),
+    docsGapCount: countType("docs_gap")
+  };
 }
