@@ -74,6 +74,9 @@ export const agentRunTaskTypeSchema = z.enum([
 ]);
 export const agentRunPromptSourceSchema = z.enum(["context_pack", "export", "manually_pasted", "external"]);
 export const agentRunReviewResultSchema = z.enum(["accepted", "rejected", "needs_follow_up", "failed"]);
+export const agentQualityReviewModeSchema = z.enum(["deterministic", "ai_assisted"]).default("deterministic");
+export const agentQualityReviewStatusSchema = z.enum(["completed", "completed_with_warnings", "failed", "archived"]);
+export const agentQualityReviewTypeSchema = z.enum(["context_pack_quality", "agent_run_review"]);
 
 const agentRunText = (max: number) => z.string().trim().min(1).max(max);
 const optionalAgentRunText = (max: number) => z.string().trim().max(max).optional().nullable();
@@ -243,6 +246,36 @@ export const agentRunParamsSchema = projectAgentContextParamsSchema.extend({
   runId: z.string().uuid()
 });
 
+export const agentQualityReviewParamsSchema = projectAgentContextParamsSchema.extend({
+  reviewId: z.string().uuid()
+});
+
+export const createQualityReviewSchema = z.object({
+  reviewMode: agentQualityReviewModeSchema,
+  forceRefresh: z.boolean().default(false),
+  includeEvidence: z.boolean().default(true),
+  includeCitations: z.boolean().default(true),
+  includeOpenTargets: z.boolean().default(true),
+  deterministicOnly: z.boolean().default(true),
+  includeLowConfidenceFindings: z.boolean().default(true)
+});
+
+export const listQualityReviewsQuerySchema = z.object({
+  status: agentQualityReviewStatusSchema.optional(),
+  reviewType: agentQualityReviewTypeSchema.optional(),
+  scoreLabel: z.enum(["excellent", "good", "usable_with_warnings", "needs_improvement", "unsafe_or_blocked"]).optional(),
+  needsFollowUp: z.coerce.boolean().optional(),
+  includeArchived: z.coerce.boolean().default(false),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25)
+});
+
+export const listReviewFindingsQuerySchema = z.object({
+  severity: z.enum(["info", "low", "medium", "high", "critical"]).optional(),
+  type: safeText("finding type", 1, 80).optional(),
+  includeLowConfidence: z.coerce.boolean().default(true)
+});
+
 export type CreateAgentContextPackInput = z.infer<typeof createAgentContextPackSchema>;
 export type ListAgentContextPacksQuery = z.infer<typeof listAgentContextPacksQuerySchema>;
 export type AgentContextExportRequestInput = z.infer<typeof agentContextExportRequestSchema>;
@@ -251,3 +284,6 @@ export type UpdateAgentRunInput = z.infer<typeof updateAgentRunSchema>;
 export type UpdateAgentRunStatusInput = z.infer<typeof updateAgentRunStatusSchema>;
 export type ReviewAgentRunInput = z.infer<typeof reviewAgentRunSchema>;
 export type ListAgentRunsQuery = z.infer<typeof listAgentRunsQuerySchema>;
+export type CreateQualityReviewInput = z.infer<typeof createQualityReviewSchema>;
+export type ListQualityReviewsQuery = z.infer<typeof listQualityReviewsQuerySchema>;
+export type ListReviewFindingsQuery = z.infer<typeof listReviewFindingsQuerySchema>;

@@ -152,3 +152,8 @@ MCP token/admin routes:
 Step 4 adds the normal Prisma migration `0027_orchestra_mcp_step4` on `mvp-v0`. It creates `mcp_tokens`, `McpTokenMode`, and `McpTokenStatus` only. The migration is additive and invocation history uses existing `audit_events`.
 
 See `docs/ORCHESTRA_MCP_SERVER.md` for MVP setup and database-safety notes.
+## Feature 11 Step 5: MVP Agent Quality and Drift Detection
+
+Step 5 adds MVP-compatible context-pack quality scoring and manual agent-run review. Reviews compare linked context packs, exports where available, pasted agent output summaries, files changed, tests run, docs updated, risks, follow-up questions, PR/branch/commit metadata, Product Brain, Live Doc, coding requirements, accepted decisions/changes, and MVP feature boundaries.
+
+MVP Step 5 is manual and truth-safe. It does not execute agents, auto-fix code, auto-merge PRs, perform automatic PR diff analysis, mutate Product Brain truth, mutate Live Doc truth, accept/reject proposals, create accepted decisions, expose hidden providers, or act as a truth approver. Review reports are evidence and review aids only.

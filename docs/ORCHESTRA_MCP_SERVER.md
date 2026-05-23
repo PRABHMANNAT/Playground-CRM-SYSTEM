@@ -77,3 +77,6 @@ Prompt names are allowlisted. Every prompt includes the rule: if Orchestra conte
 ## Controlled Write
 
 `orchestra.record_agent_run` is the only Step 4 write tool. It is disabled unless both `MCP_ALLOW_CONTROLLED_WRITES=true` and the token has `allowControlledWrites=true`. When enabled, it records Agent Run Memory only. It cannot mutate Product Brain, Live Doc, proposals, accepted decisions, source documents, connectors, GitHub, or repository files.
+## MVP Step 5 Review Resources
+
+MVP MCP read-only tools include `orchestra.list_agent_quality_reviews`, `orchestra.get_agent_quality_review`, and `orchestra.get_project_review_pressure`. Project context search can return review evidence labeled as `quality_drift_review_aid_not_truth`. MCP remains local/team read-only by default and cannot use review reports to mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence.

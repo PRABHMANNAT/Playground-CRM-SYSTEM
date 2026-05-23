@@ -391,6 +391,7 @@ enum SocratesCitationType {
   project_diagram
   coding_requirements
   agent_run
+  agent_quality_review
 }
 
 enum SocratesOpenTargetType {
@@ -408,6 +409,7 @@ enum SocratesOpenTargetType {
   coding_requirements
   project_event
   agent_run
+  agent_quality_review
 }
 
 enum DashboardSnapshotScope {
@@ -638,6 +640,38 @@ enum McpTokenStatus {
   active
   revoked
   expired
+}
+
+enum AgentQualityReviewStatus {
+  queued
+  running
+  completed
+  completed_with_warnings
+  failed
+  archived
+}
+
+enum AgentQualityReviewType {
+  context_pack_quality
+  agent_run_review
+}
+
+enum AgentQualityScoreLabel {
+  excellent
+  good
+  usable_with_warnings
+  needs_improvement
+  unsafe_or_blocked
+}
+
+enum AgentQualityRecommendation {
+  looks_aligned
+  aligned_with_warnings
+  needs_human_review
+  needs_follow_up
+  possible_drift
+  blocked_by_missing_evidence
+  unsafe_or_noncompliant
 }
 
 model Organization {
@@ -2202,6 +2236,60 @@ model McpToken {
   @@index([tokenPrefix])
   @@index([status, expiresAt])
   @@map("mcp_tokens")
+}
+
+model AgentQualityReview {
+  id                         String                     @id @default(uuid()) @db.Uuid
+  orgId                      String                     @map("org_id") @db.Uuid
+  projectId                  String                     @map("project_id") @db.Uuid
+  contextPackId              String?                    @map("context_pack_id") @db.Uuid
+  agentRunId                 String?                    @map("agent_run_id") @db.Uuid
+  exportRefJson              Json?                      @map("export_ref_json")
+  createdByUserId            String                     @map("created_by_user_id") @db.Uuid
+  archivedByUserId           String?                    @map("archived_by_user_id") @db.Uuid
+  reviewType                 AgentQualityReviewType     @map("review_type")
+  reviewMode                 String                     @default("deterministic") @map("review_mode")
+  status                     AgentQualityReviewStatus   @default(completed)
+  overallScore               Float                      @map("overall_score")
+  scoreLabel                 AgentQualityScoreLabel     @map("score_label")
+  recommendation             AgentQualityRecommendation
+  readinessToExport          Boolean?                   @map("readiness_to_export")
+  needsFollowUp              Boolean                    @default(false) @map("needs_follow_up")
+  highSeverityFindingCount   Int                        @default(0) @map("high_severity_finding_count")
+  criticalFindingCount       Int                        @default(0) @map("critical_finding_count")
+  summary                    String
+  inputSummary               String?                    @map("input_summary")
+  scoresJson                 Json                       @map("scores_json")
+  findingsJson               Json                       @map("findings_json")
+  matchedRequirementsJson    Json                       @map("matched_requirements_json")
+  missingRequirementsJson    Json                       @map("missing_requirements_json")
+  hallucinatedAssumptionsJson Json                      @map("hallucinated_assumptions_json")
+  driftFindingsJson          Json                       @map("drift_findings_json")
+  riskFindingsJson           Json                       @map("risk_findings_json")
+  testGapsJson               Json                       @map("test_gaps_json")
+  docsGapsJson               Json                       @map("docs_gaps_json")
+  openQuestionsJson          Json                       @map("open_questions_json")
+  carryForwardNotesJson      Json                       @map("carry_forward_notes_json")
+  citationsJson              Json                       @map("citations_json")
+  openTargetsJson            Json                       @map("open_targets_json")
+  limitationsJson            Json                       @map("limitations_json")
+  warningsJson               Json                       @map("warnings_json")
+  modelMetadataJson          Json?                      @map("model_metadata_json")
+  fallbackMetadataJson       Json?                      @map("fallback_metadata_json")
+  indexedForSocrates         Boolean                    @default(true) @map("indexed_for_socrates")
+  indexedAt                  DateTime?                  @map("indexed_at") @db.Timestamptz(6)
+  retrievalSummary           String?                    @map("retrieval_summary")
+  archivedAt                 DateTime?                  @map("archived_at") @db.Timestamptz(6)
+  deletedAt                  DateTime?                  @map("deleted_at") @db.Timestamptz(6)
+  createdAt                  DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orgId, projectId, reviewType, status, createdAt])
+  @@index([projectId, contextPackId, reviewType, createdAt])
+  @@index([projectId, agentRunId, reviewType, createdAt])
+  @@index([projectId, scoreLabel, createdAt])
+  @@index([projectId, needsFollowUp, createdAt])
+  @@map("agent_quality_reviews")
 }
 
 model JobRun {

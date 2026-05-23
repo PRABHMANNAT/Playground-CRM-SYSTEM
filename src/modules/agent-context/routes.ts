@@ -3,11 +3,15 @@ import { internalAuthGuard as authGuard } from "../../app/auth.js";
 import {
   agentRunParamsSchema,
   agentContextPackParamsSchema,
+  agentQualityReviewParamsSchema,
   agentContextExportRequestSchema,
+  createQualityReviewSchema,
   createAgentRunSchema,
   createAgentContextPackSchema,
   listAgentRunsQuerySchema,
   listAgentContextPacksQuerySchema,
+  listQualityReviewsQuerySchema,
+  listReviewFindingsQuerySchema,
   projectAgentContextParamsSchema,
   reviewAgentRunSchema,
   updateAgentRunSchema,
@@ -37,6 +41,65 @@ export const registerAgentContextPackRoutes: FastifyPluginAsync = async (app) =>
       const query = listAgentContextPacksQuerySchema.parse(request.query);
       const result = await request.appContext.services.agentContextPackService.listPacks(
         params.projectId,
+        request.authUser!.userId,
+        query
+      );
+      return { data: result.items, meta: result.meta, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-context-packs/:packId/quality-reports",
+    authGuard(async (request, reply) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const body = createQualityReviewSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentQualityDriftService.createContextPackQualityReport(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId,
+        body
+      );
+      reply.code(201);
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-context-packs/:packId/quality-reports/refresh",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const body = createQualityReviewSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentQualityDriftService.refreshContextPackQualityReport(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-context-packs/:packId/quality-reports/latest",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentQualityDriftService.getLatestContextPackQualityReport(
+        params.projectId,
+        params.packId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-context-packs/:packId/quality-reports",
+    authGuard(async (request) => {
+      const params = agentContextPackParamsSchema.parse(request.params);
+      const query = listQualityReviewsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.agentQualityDriftService.listContextPackQualityReports(
+        params.projectId,
+        params.packId,
         request.authUser!.userId,
         query
       );
@@ -246,6 +309,118 @@ export const registerAgentContextPackRoutes: FastifyPluginAsync = async (app) =>
       const result = await request.appContext.services.agentRunMemoryService.deleteRun(
         params.projectId,
         params.runId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs/:runId/quality-reviews",
+    authGuard(async (request, reply) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const body = createQualityReviewSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentQualityDriftService.createAgentRunReview(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        body
+      );
+      reply.code(201);
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-runs/:runId/quality-reviews/refresh",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const body = createQualityReviewSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentQualityDriftService.refreshAgentRunReview(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-runs/:runId/quality-reviews/latest",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentQualityDriftService.getLatestAgentRunReview(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-runs/:runId/quality-reviews",
+    authGuard(async (request) => {
+      const params = agentRunParamsSchema.parse(request.params);
+      const query = listQualityReviewsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.agentQualityDriftService.listAgentRunReviews(
+        params.projectId,
+        params.runId,
+        request.authUser!.userId,
+        query
+      );
+      return { data: result.items, meta: result.meta, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-quality-reviews/pressure",
+    authGuard(async (request) => {
+      const params = projectAgentContextParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentQualityDriftService.getProjectReviewPressure(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-quality-reviews/:reviewId",
+    authGuard(async (request) => {
+      const params = agentQualityReviewParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentQualityDriftService.getReview(
+        params.projectId,
+        params.reviewId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-quality-reviews/:reviewId/findings",
+    authGuard(async (request) => {
+      const params = agentQualityReviewParamsSchema.parse(request.params);
+      const query = listReviewFindingsQuerySchema.parse(request.query);
+      const result = await request.appContext.services.agentQualityDriftService.listReviewFindings(
+        params.projectId,
+        params.reviewId,
+        request.authUser!.userId,
+        query
+      );
+      return { data: result.items, meta: result.meta, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-quality-reviews/:reviewId/archive",
+    authGuard(async (request) => {
+      const params = agentQualityReviewParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentQualityDriftService.archiveReview(
+        params.projectId,
+        params.reviewId,
         request.authUser!.userId
       );
       return { data: result, meta: null, error: null };

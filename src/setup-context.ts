@@ -32,6 +32,7 @@ import { ClientSharesService } from "./modules/client-view/client-shares.service
 import { ClientViewService } from "./modules/client-view/client-view.service.js";
 import { AgentContextPackService } from "./modules/agent-context/service.js";
 import { AgentRunMemoryService } from "./modules/agent-context/agent-runs.service.js";
+import { AgentQualityDriftService } from "./modules/agent-context/quality-drift.service.js";
 import { McpService } from "./modules/mcp/service.js";
 import type { AppContext } from "./types/index.js";
 
@@ -198,6 +199,7 @@ export function buildContext(input: {
   );
   const agentContextPackService = new AgentContextPackService(input.prisma, input.env, projectService, auditService);
   const agentRunMemoryService = new AgentRunMemoryService(input.prisma, projectService, auditService);
+  const agentQualityDriftService = new AgentQualityDriftService(input.prisma, input.env, projectService, auditService);
   const mcpService = new McpService(
     input.prisma,
     input.env,
@@ -233,6 +235,7 @@ export function buildContext(input: {
     clientViewService,
     agentContextPackService,
     agentRunMemoryService,
+    agentQualityDriftService,
     mcpService
   };
 

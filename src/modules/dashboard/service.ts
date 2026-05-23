@@ -182,6 +182,23 @@ type AgentRunSummary = {
   quickLink: string;
 };
 
+type AgentQualityReviewSummary = {
+  recent: Array<{
+    id: string;
+    reviewType: string;
+    scoreLabel: string;
+    recommendation: string;
+    needsFollowUp: boolean;
+    createdAt: string;
+  }>;
+  possibleDriftCount: number;
+  needsFollowUpCount: number;
+  highSeverityFindingCount: number;
+  criticalFindingCount: number;
+  contextPacksNeedingImprovement: number;
+  quickLink: string;
+};
+
 function emptyAgentRunSummary(projectId: string): AgentRunSummary {
   return {
     recent: [],
@@ -191,6 +208,18 @@ function emptyAgentRunSummary(projectId: string): AgentRunSummary {
     rejectedCount: 0,
     latestByProvider: [],
     quickLink: `/projects/${projectId}/agent-runs`
+  };
+}
+
+function emptyAgentQualityReviewSummary(projectId: string): AgentQualityReviewSummary {
+  return {
+    recent: [],
+    possibleDriftCount: 0,
+    needsFollowUpCount: 0,
+    highSeverityFindingCount: 0,
+    criticalFindingCount: 0,
+    contextPacksNeedingImprovement: 0,
+    quickLink: `/projects/${projectId}/agent-quality-reviews`
   };
 }
 
@@ -363,6 +392,7 @@ type ProjectDashboardPayload = {
   decisions: DecisionSummary;
   communication: CommunicationSummary;
   agentRuns: AgentRunSummary;
+  agentQualityReviews: AgentQualityReviewSummary;
   responsibilities: ResponsibilitySummary;
   manualContext: ManualContextSummary;
   diagrams: DiagramSummary;
@@ -934,7 +964,7 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps, agentRuns] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps, agentRuns, agentQualityReviews] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
@@ -956,7 +986,8 @@ export class DashboardService {
           },
           subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
         }),
-      this.buildAgentRunSummary(projectId)
+      this.buildAgentRunSummary(projectId),
+      this.buildAgentQualityReviewSummary(projectId)
     ]);
     const teamSummary = this.buildTeamSummary(project.members, responsibilitySummary);
     const documents = this.buildDocumentReadiness(project.documents);
@@ -1001,6 +1032,7 @@ export class DashboardService {
       decisions,
       communication,
       agentRuns,
+      agentQualityReviews,
       responsibilities: responsibilitySummary,
       manualContext: manualContextSummary,
       diagrams: diagramSummary,
@@ -1425,6 +1457,39 @@ export class DashboardService {
       rejectedCount,
       latestByProvider,
       quickLink: `/projects/${projectId}/agent-runs`
+    };
+  }
+
+  private async buildAgentQualityReviewSummary(projectId: string): Promise<AgentQualityReviewSummary> {
+    if (!(this.prisma as any).agentQualityReview) return emptyAgentQualityReviewSummary(projectId);
+    const [recent, possibleDriftCount, needsFollowUpCount, highSeverityFindingCount, criticalFindingCount, contextPacksNeedingImprovement] = await Promise.all([
+      (this.prisma as any).agentQualityReview.findMany({
+        where: { projectId, deletedAt: null, archivedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: { id: true, reviewType: true, scoreLabel: true, recommendation: true, needsFollowUp: true, createdAt: true }
+      }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, recommendation: { in: ["possible_drift", "unsafe_or_noncompliant"] } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, needsFollowUp: true } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, highSeverityFindingCount: { gt: 0 } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, criticalFindingCount: { gt: 0 } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } })
+    ]);
+    return {
+      recent: recent.map((review: any) => ({
+        id: review.id,
+        reviewType: review.reviewType,
+        scoreLabel: review.scoreLabel,
+        recommendation: review.recommendation,
+        needsFollowUp: review.needsFollowUp,
+        createdAt: review.createdAt.toISOString()
+      })),
+      possibleDriftCount,
+      needsFollowUpCount,
+      highSeverityFindingCount,
+      criticalFindingCount,
+      contextPacksNeedingImprovement,
+      quickLink: `/projects/${projectId}/agent-quality-reviews`
     };
   }
 

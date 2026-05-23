@@ -198,6 +198,11 @@ export const ROUTE_PLAN = [
   "POST /v1/projects/:projectId/agent-runs/:runId/review",
   "POST /v1/projects/:projectId/agent-runs/:runId/archive",
   "DELETE /v1/projects/:projectId/agent-runs/:runId",
+  "POST /v1/projects/:projectId/agent-context-packs/:packId/quality-reports",
+  "GET /v1/projects/:projectId/agent-context-packs/:packId/quality-reports/latest",
+  "POST /v1/projects/:projectId/agent-runs/:runId/quality-reviews",
+  "GET /v1/projects/:projectId/agent-runs/:runId/quality-reviews/latest",
+  "GET /v1/projects/:projectId/agent-quality-reviews/pressure",
   "GET /v1/mcp/readiness",
   "POST /v1/mcp/tokens",
   "GET /v1/mcp/tokens",
@@ -1050,6 +1055,8 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("agent-runs/:runId/review")), "Agent Run Memory review route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/mcp/readiness")), "MCP readiness route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route === "POST /v1/mcp"), "MCP JSON-RPC endpoint is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/quality-reports")), "Step 5 context-pack quality routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/quality-reviews")), "Step 5 agent-run review routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

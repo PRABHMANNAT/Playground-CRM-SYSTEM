@@ -57,6 +57,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "project_diagram",
   "coding_requirements",
   "agent_run",
+  "agent_quality_review",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -72,6 +73,7 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "coding_requirements",
   "project_event",
   "agent_run",
+  "agent_quality_review",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -307,6 +309,13 @@ export class CitationValidationService {
           where: { id: citation.refId, projectId, status: { not: "deleted" } },
         });
         return run ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_quality_review": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const review = await this.prisma.agentQualityReview.findFirst({
+          where: { id: citation.refId, projectId, deletedAt: null, archivedAt: null },
+        });
+        return review ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }
@@ -575,6 +584,15 @@ export class OpenTargetValidationService {
           where: { id: target.targetRef.agentRunId, projectId: input.projectId, status: { not: "deleted" } },
         });
         return run ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_quality_review": {
+        if (!this.hasCitation(input, "agent_quality_review", target.targetRef.reviewId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const review = await this.prisma.agentQualityReview.findFirst({
+          where: { id: target.targetRef.reviewId, projectId: input.projectId, deletedAt: null, archivedAt: null },
+        });
+        return review ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }

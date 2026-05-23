@@ -37,6 +37,8 @@ type Store = {
   specChangeLinks: Map<string, any>;
   decisionRecords: Map<string, any>;
   dashboardSnapshots: Map<string, any>;
+  agentRuns: Map<string, any>;
+  agentQualityReviews: Map<string, any>;
   jobRuns: Map<string, any>;
   auditEvents: any[];
 };
@@ -86,6 +88,8 @@ function makeStore(): Store {
     specChangeLinks: new Map(),
     decisionRecords: new Map(),
     dashboardSnapshots: new Map(),
+    agentRuns: new Map(),
+    agentQualityReviews: new Map(),
     jobRuns: new Map(),
     auditEvents: []
   };
@@ -1617,6 +1621,46 @@ function buildPrisma(store: Store) {
     }
   };
 
+  prisma.agentRun = {
+    findMany: async ({ where, orderBy, take }: any) => {
+      let rows = Array.from(store.agentRuns.values()).filter((run: any) => {
+        if (where.projectId && run.projectId !== where.projectId) return false;
+        if (where.status?.not && run.status === where.status.not) return false;
+        return true;
+      });
+      if (orderBy?.updatedAt === "desc") rows.sort((left: any, right: any) => right.updatedAt.getTime() - left.updatedAt.getTime());
+      return rows.slice(0, take ?? rows.length);
+    },
+    findFirst: async ({ where }: any) =>
+      Array.from(store.agentRuns.values()).find((run: any) => {
+        if (where.id && run.id !== where.id) return false;
+        if (where.projectId && run.projectId !== where.projectId) return false;
+        if (where.status?.not && run.status === where.status.not) return false;
+        return true;
+      }) ?? null
+  };
+
+  prisma.agentQualityReview = {
+    findMany: async ({ where, orderBy, take }: any) => {
+      let rows = Array.from(store.agentQualityReviews.values()).filter((review: any) => {
+        if (where.projectId && review.projectId !== where.projectId) return false;
+        if (where.deletedAt === null && review.deletedAt !== null) return false;
+        if (where.archivedAt === null && review.archivedAt !== null) return false;
+        return true;
+      });
+      if (orderBy?.createdAt === "desc") rows.sort((left: any, right: any) => right.createdAt.getTime() - left.createdAt.getTime());
+      return rows.slice(0, take ?? rows.length);
+    },
+    findFirst: async ({ where }: any) =>
+      Array.from(store.agentQualityReviews.values()).find((review: any) => {
+        if (where.id && review.id !== where.id) return false;
+        if (where.projectId && review.projectId !== where.projectId) return false;
+        if (where.deletedAt === null && review.deletedAt !== null) return false;
+        if (where.archivedAt === null && review.archivedAt !== null) return false;
+        return true;
+      }) ?? null
+  };
+
   prisma.communicationConnector = {
     findFirst: async ({ where }: any) =>
       Array.from(store.communicationConnectors.values()).find(
@@ -1856,6 +1900,57 @@ export function buildEvalWorld() {
         needsReview: 2
       }
     }
+  });
+  const alphaProjectId = fixtureUuid("project", "project_alpha");
+  const alphaRunId = fixtureUuid("agent_run", "project_alpha:codex:auth");
+  const alphaReviewId = fixtureUuid("agent_quality_review", "project_alpha:codex:auth");
+  store.agentRuns.set(alphaRunId, {
+    id: alphaRunId,
+    orgId: fixtureUuid("org", "default"),
+    projectId: alphaProjectId,
+    contextPackId: fixtureUuid("agent_context_pack", "project_alpha:auth"),
+    provider: "codex",
+    agentLabel: "Codex",
+    taskTitle: "Implement auth routes",
+    status: "completed",
+    humanReviewResult: "unreviewed",
+    requiresHumanReview: true,
+    outputSummary: "Codex claimed it implemented auth routes but did not record docs updates.",
+    retrievalSummary: "Codex auth route implementation evidence.",
+    filesChangedJson: ["src/modules/auth/routes.ts"],
+    risksFoundJson: ["Possible missing rate-limit test"],
+    followUpQuestionsJson: ["Should auth errors be documented for frontend?"],
+    branchName: "feature/auth-routes",
+    commitSha: null,
+    prUrl: null,
+    updatedAt: new Date("2026-04-20T13:00:00.000Z"),
+    createdAt: new Date("2026-04-20T12:45:00.000Z")
+  });
+  store.agentQualityReviews.set(alphaReviewId, {
+    id: alphaReviewId,
+    orgId: fixtureUuid("org", "default"),
+    projectId: alphaProjectId,
+    contextPackId: fixtureUuid("agent_context_pack", "project_alpha:auth"),
+    agentRunId: alphaRunId,
+    reviewType: "agent_run_review",
+    status: "completed_with_warnings",
+    scoreLabel: "usable_with_warnings",
+    recommendation: "needs_follow_up",
+    overallScore: 71,
+    needsFollowUp: true,
+    highSeverityFindingCount: 1,
+    criticalFindingCount: 0,
+    summary: "Review found the Codex run appears aligned on auth routing but has a test gap and missing docs evidence.",
+    findingsJson: ["Possible drift: tests were claimed but no concrete test run was recorded."],
+    missingRequirementsJson: ["Document auth error contract for frontend consumers."],
+    testGapsJson: ["No recorded auth rate-limit test."],
+    docsGapsJson: ["No docsUpdated entry for the auth route contract."],
+    openQuestionsJson: ["Should auth errors be documented for frontend?"],
+    retrievalSummary: "Step 5 review: Codex auth run needs follow-up for tests and docs.",
+    deletedAt: null,
+    archivedAt: null,
+    createdAt: new Date("2026-04-20T13:05:00.000Z"),
+    updatedAt: new Date("2026-04-20T13:05:00.000Z")
   });
 
   const prisma = buildPrisma(store);

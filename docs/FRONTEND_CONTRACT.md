@@ -1819,3 +1819,8 @@ Feature 11 Step 4 adds internal MVP MCP setup surfaces. The frontend/admin UI ca
 Token creation returns the raw `mcp_...` secret only once. Token lists show prefix, mode, status, project IDs, allowed tools, read-only flag, controlled-write flag, expiration, last-used time, and revocation time; they never include the raw token or token hash. MVP MCP is local/team/internal only, so the frontend must not expose client MCP setup.
 
 The MCP protocol endpoint is `POST /v1/mcp` and is intended for MCP clients, not normal browser polling. Frontend copy must say MCP is read-only by default, applies MVP provider gating, and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or repository files.
+## MVP Agent Quality and Drift UI Contract
+
+The frontend can show context-pack quality scores, warnings, recommended fixes, readiness-to-export, invalid citation/open-target warnings, disabled-provider warnings, and redaction/freshness limitations. Agent-run review views should show recommendation, matched/missing requirements, drift findings, hallucinated assumptions, unsupported MVP scope expansion, security/client-safe risks, test/docs gaps, open questions, carry-forward notes, severity/confidence badges, citations/openTargets, refresh/archive controls, and Socrates links.
+
+Review output must be labeled as evidence/review aid. It does not accept an agent run, mutate Product Brain, mutate Live Doc, or accept/reject proposals.

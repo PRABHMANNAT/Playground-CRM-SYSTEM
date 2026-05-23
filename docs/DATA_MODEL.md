@@ -1541,3 +1541,8 @@ Feature 11 Step 3 adds `agent_runs` plus lifecycle enums. Rows are org/project s
 The Step 4 migration is additive: it adds `McpTokenMode`, `McpTokenStatus`, `mcp_tokens`, and supporting indexes. It does not modify or drop existing Product Brain, Live Doc, Agent Context, Agent Run, communication, audit, auth, or project tables. MCP invocation history uses existing `audit_events`.
 
 MVP MCP token modes are `local_dev` and `team_internal`; `client_safe_future` is rejected in MVP. Statuses are `active`, `revoked`, and `expired`. Controlled writes are disabled by default and can only record Agent Run Memory evidence when explicitly enabled by env and token policy.
+## Agent Quality Reviews
+
+`agent_quality_reviews` stores Step 5 MVP review reports. The table is additive, project/org scoped, and linked optionally to a context pack and agent run. Queryable fields include review type, status, score label, recommendation, needs-follow-up, severity counts, created timestamps, and archive/delete timestamps. JSON fields hold matched/missing requirements, hallucinated assumptions, drift findings, MVP-mode violations, risk/test/docs gaps, open questions, carry-forward notes, citations/openTargets, limitations, warnings, and fallback metadata.
+
+Socrates citation/open-target enums include `agent_quality_review` so review reports are navigable. These rows are review evidence, not accepted Product Brain truth.

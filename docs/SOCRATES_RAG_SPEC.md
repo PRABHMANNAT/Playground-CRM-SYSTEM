@@ -867,3 +867,6 @@ Rules:
 ## Agent Context Pack Step 1
 
 Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+## MVP Agent Quality Review Evidence
+
+Socrates retrieves `agent_quality_review` evidence for questions about whether an agent stayed aligned, what requirements may be missing, what MVP-mode violations exist, what test/docs gaps remain, and what should carry forward into the next context pack. Answers must cite review reports and agent runs when available and must warn that deterministic/manual review evidence is not accepted Product Brain truth.

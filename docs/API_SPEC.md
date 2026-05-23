@@ -2401,3 +2401,21 @@ Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, ci
 Feature 11 Step 3 adds manual Agent Run Memory routes: `POST /v1/projects/:projectId/agent-runs`, `GET /v1/projects/:projectId/agent-runs`, `GET /v1/projects/:projectId/agent-runs/:runId`, `PATCH /v1/projects/:projectId/agent-runs/:runId`, `POST /v1/projects/:projectId/agent-runs/:runId/status`, `POST /v1/projects/:projectId/agent-runs/:runId/review`, `POST /v1/projects/:projectId/agent-runs/:runId/archive`, and `DELETE /v1/projects/:projectId/agent-runs/:runId`. Agent runs store manually recorded external-agent work, context pack linkage, optional export metadata, branch/commit/PR metadata, files/modules touched, tests/docs/risks/follow-ups, and human review state. `PATCH` updates metadata only; lifecycle changes go through `/status` or `/review` so terminal states record reviewer metadata and audit events. They are implementation evidence, not accepted Product Brain truth, and they do not execute agents, ingest PRs, scan repos, mutate Product Brain or Live Doc truth, or accept/reject proposals.
 
 Feature 11 Step 4 adds read-first MVP Orchestra MCP routes: `GET /v1/mcp/readiness`, `GET /v1/mcp/tokens`, `POST /v1/mcp/tokens`, `POST /v1/mcp/tokens/:tokenId/revoke`, and `POST /v1/mcp`. MCP is disabled unless `MCP_ENABLED=true`. Tokens are hashed, revocable, scoped to explicit projects, and never listed with their raw secret. `POST /v1/mcp` supports JSON-RPC style `initialize`, `resources/list`, `resources/read`, `tools/list`, `tools/call`, `prompts/list`, and `prompts/get`. In MVP, MCP is local/team/internal only, read-only by default, and direct Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless `MVP_ENABLED_COMMUNICATION_PROVIDERS` explicitly enables those providers. The only controlled write is `orchestra.record_agent_run`, gated by both `MCP_ALLOW_CONTROLLED_WRITES=true` and token permission, and it can create Agent Run Memory evidence only. MCP cannot expose client MCP in MVP, execute agents, mutate Product Brain or Live Doc truth, accept/reject proposals, create accepted decisions, expose connector credentials, ingest GitHub PRs, scan repos, or perform drift detection.
+## MVP Agent Quality and Drift Detection
+
+Feature 11 Step 5 adds internal MVP routes:
+
+- `POST /v1/projects/:projectId/agent-context-packs/:packId/quality-reports`
+- `POST /v1/projects/:projectId/agent-context-packs/:packId/quality-reports/refresh`
+- `GET /v1/projects/:projectId/agent-context-packs/:packId/quality-reports/latest`
+- `GET /v1/projects/:projectId/agent-context-packs/:packId/quality-reports`
+- `POST /v1/projects/:projectId/agent-runs/:runId/quality-reviews`
+- `POST /v1/projects/:projectId/agent-runs/:runId/quality-reviews/refresh`
+- `GET /v1/projects/:projectId/agent-runs/:runId/quality-reviews/latest`
+- `GET /v1/projects/:projectId/agent-runs/:runId/quality-reviews`
+- `GET /v1/projects/:projectId/agent-quality-reviews/pressure`
+- `GET /v1/projects/:projectId/agent-quality-reviews/:reviewId`
+- `GET /v1/projects/:projectId/agent-quality-reviews/:reviewId/findings`
+- `POST /v1/projects/:projectId/agent-quality-reviews/:reviewId/archive`
+
+Responses include scores, score labels, recommendations, findings, matched/missing requirements, hallucinated assumptions, MVP-mode violations, risks, test/docs gaps, open questions, carry-forward notes, citations, openTargets, limitations, and warnings. All routes require active internal project membership and preserve MVP equal-access policy.

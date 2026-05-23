@@ -30,6 +30,9 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.get_context_pack",
   "orchestra.list_agent_runs",
   "orchestra.get_agent_run",
+  "orchestra.list_agent_quality_reviews",
+  "orchestra.get_agent_quality_review",
+  "orchestra.get_project_review_pressure",
   "orchestra.list_open_questions",
   "orchestra.list_pending_changes",
   "orchestra.get_accepted_changes",
@@ -330,6 +333,15 @@ export class McpService {
       case "orchestra.get_agent_run":
         data = await this.agentRunMemoryService.getRun(requiredProjectId(args), String(args.runId ?? ""), principal.user.id);
         break;
+      case "orchestra.list_agent_quality_reviews":
+        data = await this.listAgentQualityReviews(requiredProjectId(args), Number(args.pageSize ?? 25));
+        break;
+      case "orchestra.get_agent_quality_review":
+        data = await this.getAgentQualityReview(requiredProjectId(args), String(args.reviewId ?? ""));
+        break;
+      case "orchestra.get_project_review_pressure":
+        data = await this.getProjectReviewPressure(requiredProjectId(args));
+        break;
       case "orchestra.list_open_questions":
         data = await this.listOpenQuestions(requiredProjectId(args));
         break;
@@ -374,6 +386,8 @@ export class McpService {
       payload = await this.agentContextPackService.listPacks(parsed.projectId, principal.user.id, { page: 1, pageSize: 25 });
     } else if (parsed.projectId && parsed.kind === "agent-runs") {
       payload = await this.agentRunMemoryService.listRuns(parsed.projectId, principal.user.id, { page: 1, pageSize: 25 });
+    } else if (parsed.projectId && parsed.kind === "agent-quality-reviews") {
+      payload = await this.listAgentQualityReviews(parsed.projectId, 25);
     } else if (parsed.projectId && parsed.kind === "dashboard") {
       payload = await this.getDashboardSummary(parsed.projectId);
     } else {
@@ -764,6 +778,89 @@ export class McpService {
       : { evidenceType: "limitation", snapshot: null, limitations: ["No dashboard snapshot exists for this project."] };
   }
 
+  private async listAgentQualityReviews(projectId: string, pageSize: number) {
+    if (!(this.prisma as any).agentQualityReview) {
+      return {
+        evidenceType: "limitation",
+        items: [],
+        limitations: ["Agent Quality and Drift Detection reports are not available in this branch/runtime."]
+      };
+    }
+    const items = await (this.prisma as any).agentQualityReview.findMany({
+      where: { projectId, deletedAt: null, archivedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(Math.max(pageSize || 25, 1), 50),
+      select: {
+        id: true,
+        reviewType: true,
+        status: true,
+        scoreLabel: true,
+        recommendation: true,
+        overallScore: true,
+        needsFollowUp: true,
+        highSeverityFindingCount: true,
+        criticalFindingCount: true,
+        summary: true,
+        agentRunId: true,
+        contextPackId: true,
+        createdAt: true,
+        retrievalSummary: true
+      }
+    });
+    return {
+      evidenceType: "agent_quality_review",
+      items,
+      truthModel: "Quality/drift reviews are review aids and implementation evidence. They do not mutate Product Brain or Live Doc truth."
+    };
+  }
+
+  private async getAgentQualityReview(projectId: string, reviewId: string) {
+    if (!(this.prisma as any).agentQualityReview) {
+      throw new AppError(404, "Agent quality reviews are not available", "mcp_agent_quality_reviews_unavailable");
+    }
+    const review = await (this.prisma as any).agentQualityReview.findFirst({
+      where: { id: reviewId, projectId, deletedAt: null, archivedAt: null }
+    });
+    if (!review) {
+      throw new AppError(404, "Agent quality review not found", "mcp_agent_quality_review_not_found");
+    }
+    return {
+      evidenceType: "agent_quality_review",
+      review,
+      truthModel: "This review is evidence and a human review aid, not accepted Product Brain truth."
+    };
+  }
+
+  private async getProjectReviewPressure(projectId: string) {
+    if (!(this.prisma as any).agentQualityReview) {
+      return {
+        evidenceType: "review_pressure",
+        possibleDriftCount: 0,
+        needsFollowUpCount: 0,
+        criticalFindingCount: 0,
+        highSeverityFindingCount: 0,
+        contextPacksNeedingImprovement: 0,
+        limitations: ["Agent Quality and Drift Detection reports are not available in this branch/runtime."]
+      };
+    }
+    const [possibleDriftCount, needsFollowUpCount, criticalFindingCount, highSeverityFindingCount, contextPacksNeedingImprovement] = await Promise.all([
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, recommendation: { in: ["possible_drift", "unsafe_or_noncompliant"] } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, needsFollowUp: true } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, criticalFindingCount: { gt: 0 } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, highSeverityFindingCount: { gt: 0 } } }),
+      (this.prisma as any).agentQualityReview.count({ where: { projectId, deletedAt: null, archivedAt: null, reviewType: "context_pack_quality", scoreLabel: { in: ["needs_improvement", "unsafe_or_blocked"] } } })
+    ]);
+    return {
+      evidenceType: "review_pressure",
+      possibleDriftCount,
+      needsFollowUpCount,
+      criticalFindingCount,
+      highSeverityFindingCount,
+      contextPacksNeedingImprovement,
+      truthModel: "Review pressure is operational context only and does not change accepted truth."
+    };
+  }
+
   private async searchProjectContext(principal: McpPrincipal, projectId: string, query: string) {
     await this.ensureProjectAllowed(principal, projectId);
     const normalized = query.trim().slice(0, 200);
@@ -777,7 +874,7 @@ export class McpService {
     if (providerFilter) {
       packSourceFilters.push({ OR: [{ provider: null }, { provider: { in: providerFilter } }] });
     }
-    const [brainNodes, documentSections, packSources, agentRuns, messages] = await Promise.all([
+    const [brainNodes, documentSections, packSources, agentRuns, agentQualityReviews, messages] = await Promise.all([
       this.prisma.brainNode.findMany({
         where: { projectId, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { summary: { contains: normalized, mode: "insensitive" } }] },
         take: 5,
@@ -802,6 +899,14 @@ export class McpService {
         orderBy: { updatedAt: "desc" },
         select: { id: true, taskTitle: true, status: true, provider: true, outputSummary: true, citationJson: true, openTargetJson: true, unverifiedClaims: true }
       }),
+      (this.prisma as any).agentQualityReview
+        ? (this.prisma as any).agentQualityReview.findMany({
+            where: { projectId, deletedAt: null, archivedAt: null, OR: [{ summary: { contains: normalized, mode: "insensitive" } }, { retrievalSummary: { contains: normalized, mode: "insensitive" } }] },
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: { id: true, reviewType: true, scoreLabel: true, recommendation: true, summary: true, agentRunId: true, contextPackId: true, retrievalSummary: true }
+          })
+        : Promise.resolve([]),
       this.prisma.communicationMessage.findMany({
         where: {
           projectId,
@@ -822,6 +927,7 @@ export class McpService {
         sourceEvidence: documentSections.map((section) => ({ ...section, normalizedText: truncate(section.normalizedText, 900) })),
         contextPackEvidence: packSources,
         agentRunEvidence: agentRuns.map((run) => ({ ...run, evidenceStatus: run.unverifiedClaims ? "unverified_agent_claim" : "human_reviewed_implementation_evidence" })),
+        agentQualityReviewEvidence: (agentQualityReviews as any[]).map((review) => ({ ...review, evidenceStatus: "quality_drift_review_aid_not_truth" })),
         communicationEvidence: messages.map((message) => ({ ...message, bodyText: truncate(message.bodyText, 900), evidenceStatus: "communication_evidence" }))
       },
       limitations: [
@@ -857,6 +963,7 @@ export class McpService {
       resource(`orchestra://projects/${projectId}/coding-requirements`, "Coding Requirements", "Implementation constraints where the branch supports them."),
       resource(`orchestra://projects/${projectId}/context-packs`, "Context Packs", "Derived Agent Context Packs."),
       resource(`orchestra://projects/${projectId}/agent-runs`, "Agent Runs", "Manual implementation evidence from external agent work."),
+      resource(`orchestra://projects/${projectId}/agent-quality-reviews`, "Agent Quality Reviews", "Step 5 quality and drift review reports."),
       resource(`orchestra://projects/${projectId}/dashboard`, "Dashboard Summary", "Operational project signals.")
     ]);
     return [resource("orchestra://projects", "Accessible Projects", "Projects scoped to this MCP token."), ...projectResources];

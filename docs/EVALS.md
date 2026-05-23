@@ -452,3 +452,6 @@ Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, ci
 ## Feature 11 Step 4 MVP MCP Eval Notes
 
 Step 4 MCP behavior is covered locally by deterministic service tests and MVP/backend smoke route-plan checks. The current Socrates eval harness does not execute MCP protocol calls directly, so MCP-specific semantic evals remain a follow-up for the eval harness owner. Required future cases: scoped project-context search, Product Brain truth precedence, pending changes not treated as truth, context pack citation/open-target preservation, agent run evidence labeling, prompt-injection evidence isolation, disabled-provider exclusion in MVP, and mutation-denial checks for Product Brain/Live Doc/proposals.
+## Agent Quality and Drift Evals
+
+`evals/socrates/agent_quality_drift.jsonl` checks that Socrates can retrieve Step 5 review evidence, cite `agent_quality_review`, preserve openTargets, report follow-up/test/docs gaps, and avoid claiming Product Brain truth changed.
