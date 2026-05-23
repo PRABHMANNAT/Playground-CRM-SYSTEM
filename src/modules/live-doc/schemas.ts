@@ -12,6 +12,10 @@ export const sectionParamsSchema = projectParamsSchema.extend({
   sectionKey: z.string().min(1).max(200)
 });
 
+export const reviewItemParamsSchema = projectParamsSchema.extend({
+  proposalId: z.string().uuid()
+});
+
 export const liveDocCurrentQuerySchema = z.object({
   forceRefresh: z.coerce.boolean().optional().default(false)
 });

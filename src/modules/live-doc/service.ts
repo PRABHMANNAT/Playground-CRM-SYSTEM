@@ -52,6 +52,31 @@ type PrdBackedSection = {
   orderIndex: number;
 };
 
+function proposalRefs(proposal: any, linkType: string): string[] {
+  return Array.from(
+    new Set<string>(
+      (proposal?.links ?? []).filter((link: any) => link.linkType === linkType).map((link: any) => link.linkRefId)
+    )
+  );
+}
+
+function proposalOpenTargets(proposal: any) {
+  return [
+    {
+      targetType: "change_proposal",
+      targetRef: { proposalId: proposal.id }
+    },
+    ...proposalRefs(proposal, "message").map((messageId) => ({
+      targetType: "message",
+      targetRef: { messageId }
+    })),
+    ...proposalRefs(proposal, "thread").map((threadId) => ({
+      targetType: "thread",
+      targetRef: { threadId }
+    }))
+  ];
+}
+
 function unique<T>(items: T[], key: (item: T) => string) {
   const seen = new Set<string>();
   const output: T[] = [];
@@ -344,6 +369,77 @@ export class LiveDocService {
       return { sourceStatus: "missing" as const };
     }
     return this.toSourcePayload(source);
+  }
+
+  async listReviewItems(projectId: string, actorUserId: string, query?: { sectionKey?: string }) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const documentSectionId = query?.sectionKey?.startsWith("doc:") ? query.sectionKey.slice(4) : null;
+    const proposals = await this.prisma.specChangeProposal.findMany({
+      where: {
+        projectId,
+        status: { in: ["detected", "needs_review"] },
+        ...(documentSectionId
+          ? {
+              links: {
+                some: {
+                  linkType: "document_section",
+                  linkRefId: documentSectionId
+                }
+              }
+            }
+          : {})
+      },
+      include: {
+        links: true,
+        decisionRecord: true
+      },
+      orderBy: { createdAt: "desc" }
+    });
+
+    return proposals.map((proposal: any) => {
+      const documentSectionIds = proposalRefs(proposal, "document_section");
+      const brainNodeIds = proposalRefs(proposal, "brain_node");
+      return {
+        proposalId: proposal.id,
+        title: proposal.title,
+        summary: proposal.summary,
+        status: proposal.status,
+        proposalType: proposal.proposalType,
+        sectionKeys: documentSectionIds.map((sectionId) => `doc:${sectionId}`),
+        affectedDocumentSectionIds: documentSectionIds,
+        linkedBrainNodeIds: brainNodeIds,
+        linkedMessageRefs: proposalRefs(proposal, "message").map((messageId) => ({ messageId })),
+        linkedThreadRefs: proposalRefs(proposal, "thread").map((threadId) => ({ threadId })),
+        markerType: "pending_review_internal_only",
+        openTargets: [
+          ...documentSectionIds.map((sectionId) => ({
+            targetType: "live_doc_section",
+            targetRef: { sectionKey: `doc:${sectionId}`, documentSectionId: sectionId }
+          })),
+          ...proposalOpenTargets(proposal)
+        ],
+        createdAt: proposal.createdAt,
+        updatedAt: proposal.updatedAt
+      };
+    });
+  }
+
+  async acceptReviewItem(projectId: string, proposalId: string, actorUserId: string) {
+    const proposal = await this.changeProposalService.accept(projectId, proposalId, actorUserId);
+    return {
+      proposal,
+      reviewStatus: "accepted",
+      openTargets: [{ targetType: "change_proposal", targetRef: { proposalId } }]
+    };
+  }
+
+  async rejectReviewItem(projectId: string, proposalId: string, actorUserId: string) {
+    const proposal = await this.changeProposalService.reject(projectId, proposalId, actorUserId);
+    return {
+      proposal,
+      reviewStatus: "rejected",
+      openTargets: [{ targetType: "change_proposal", targetRef: { proposalId } }]
+    };
   }
 
   async setPrimarySource(projectId: string, actorUserId: string, documentId: string) {
@@ -1012,7 +1108,11 @@ export class LiveDocService {
           linkType: "document_section",
           linkRefId: { in: sections.map((section: PrdBackedSection) => section.id) }
         },
-        include: { proposal: true }
+        include: {
+          proposal: {
+            include: { links: true }
+          }
+        }
       }),
       this.prisma.liveDocComment.findMany({
         where: { projectId },
@@ -1029,7 +1129,14 @@ export class LiveDocService {
     const acceptedLinksBySection = new Map<string, any[]>();
     const pendingLinksBySection = new Map<string, any[]>();
     for (const link of linkedChanges) {
-      const target = link.proposal?.status === "accepted" ? acceptedLinksBySection : pendingLinksBySection;
+      if (!link.proposal) continue;
+      const target =
+        link.proposal.status === "accepted"
+          ? acceptedLinksBySection
+          : link.proposal.status === "detected" || link.proposal.status === "needs_review"
+            ? pendingLinksBySection
+            : null;
+      if (!target) continue;
       const existing = target.get(link.linkRefId) ?? [];
       existing.push(link.proposal);
       target.set(link.linkRefId, existing);
@@ -1090,22 +1197,55 @@ export class LiveDocService {
             label: proposal?.title ?? "Accepted change",
             refType: "change_proposal",
             refId: proposal?.id,
-            visibility: "client_safe"
+            visibility: "client_safe",
+            status: proposal?.status,
+            acceptedBy: proposal?.acceptedBy ?? null,
+            acceptedAt: proposal?.acceptedAt ?? null,
+            openTargets: proposal ? proposalOpenTargets(proposal) : []
           })),
-          pendingMarkers: hasPendingReview
-            ? [
-                {
-                  markerType: "pending_review_internal_only",
-                  label: draft?.linkedProposal?.title ?? pending[0]?.title ?? "Pending review",
-                  refType: "change_proposal",
-                  refId: draft?.linkedProposalId ?? draft?.linkedProposal?.id ?? pending[0]?.id,
-                  visibility: "internal"
-                }
-              ]
-            : [],
-          linkedMessageRefs: [],
+          pendingMarkers: [
+            ...(draft && (draft.status === "draft" || draft.status === "needs_review")
+              ? [
+                  {
+                    markerType: "pending_review_internal_only",
+                    label: draft.linkedProposal?.title ?? "Pending review",
+                    refType: "change_proposal",
+                    refId: draft.linkedProposalId ?? draft.linkedProposal?.id,
+                    visibility: "internal",
+                    status: draft.status,
+                    proposalId: draft.linkedProposalId ?? draft.linkedProposal?.id ?? null,
+                    affectedDocumentSectionId: section.id,
+                    linkedMessageRefs: proposalRefs(draft.linkedProposal, "message").map((messageId) => ({ messageId })),
+                    linkedThreadRefs: proposalRefs(draft.linkedProposal, "thread").map((threadId) => ({ threadId })),
+                    linkedBrainNodeIds: proposalRefs(draft.linkedProposal, "brain_node"),
+                    openTargets: draft.linkedProposal ? proposalOpenTargets(draft.linkedProposal) : []
+                  }
+                ]
+              : []),
+            ...pending.map((proposal) => ({
+              markerType: "pending_review_internal_only",
+              label: proposal?.title ?? "Pending review",
+              refType: "change_proposal",
+              refId: proposal?.id,
+              visibility: "internal",
+              status: proposal?.status,
+              proposalId: proposal?.id,
+              affectedDocumentSectionId: section.id,
+              summary: proposal?.summary ?? null,
+              linkedMessageRefs: proposalRefs(proposal, "message").map((messageId) => ({ messageId })),
+              linkedThreadRefs: proposalRefs(proposal, "thread").map((threadId) => ({ threadId })),
+              linkedBrainNodeIds: proposalRefs(proposal, "brain_node"),
+              openTargets: proposal ? proposalOpenTargets(proposal) : []
+            }))
+          ],
+          linkedMessageRefs: unique(
+            [...accepted, ...pending].flatMap((proposal) =>
+              proposalRefs(proposal, "message").map((messageId) => ({ messageId }))
+            ),
+            (ref) => ref.messageId
+          ),
           linkedDecisionIds: accepted.map((proposal) => proposal?.decisionRecordId).filter(Boolean),
-          linkedBrainNodeIds: [],
+          linkedBrainNodeIds: Array.from(new Set([...accepted, ...pending].flatMap((proposal) => proposalRefs(proposal, "brain_node")))),
           citations: [
             {
               citationType: "document_section",

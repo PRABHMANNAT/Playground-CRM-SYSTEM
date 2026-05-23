@@ -3,7 +3,7 @@ import { AppError } from "../src/app/errors.js";
 import { ChangeProposalService } from "../src/modules/changes/service.js";
 
 describe("ChangeProposalService", () => {
-  it("blocks non-manager users before accepting authoritative truth changes", async () => {
+  it("blocks users without truth-approval authority before accepting authoritative truth changes", async () => {
     const prisma = {
       project: {
         findUniqueOrThrow: vi.fn()
@@ -13,6 +13,7 @@ describe("ChangeProposalService", () => {
       }
     } as any;
     const projectService = {
+      ensureProjectTruthApprover: vi.fn().mockRejectedValue(new AppError(403, "Truth approval authority required", "truth_approver_required")),
       ensureProjectManager: vi.fn().mockRejectedValue(new AppError(403, "Manager required", "manager_access_required")),
       ensureProjectAccess: vi.fn()
     };
@@ -29,7 +30,7 @@ describe("ChangeProposalService", () => {
     );
 
     await expect(service.accept("project-1", "proposal-1", "dev-1")).rejects.toMatchObject({
-      code: "manager_access_required",
+      code: "truth_approver_required",
       statusCode: 403
     });
     expect(prisma.specChangeProposal.findFirstOrThrow).not.toHaveBeenCalled();
@@ -55,7 +56,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue: vi.fn() } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       {} as any,
       { record: vi.fn() } as any
     );
@@ -147,7 +148,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       {} as any,
       { record: vi.fn() } as any
     );
@@ -244,7 +245,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue: vi.fn() } as any,
-      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       brainService as any,
       { record: vi.fn() } as any
     );
@@ -290,7 +291,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       {} as any,
       { record: vi.fn() } as any
     );
@@ -381,7 +382,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       {} as any,
       { record: vi.fn() } as any
     );
@@ -440,7 +441,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue: vi.fn() } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       {} as any,
       { record: vi.fn() } as any
     );
@@ -491,7 +492,7 @@ describe("ChangeProposalService", () => {
     const service = new ChangeProposalService(
       prisma,
       { enqueue: vi.fn().mockResolvedValue(undefined) } as any,
-      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectAccess: vi.fn() } as any,
+      { ensureProjectManager: vi.fn().mockResolvedValue(undefined), ensureProjectTruthApprover: vi.fn().mockResolvedValue({ authority: "manager", delegatedApproverGrantId: null }), ensureProjectAccess: vi.fn() } as any,
       brainService as any,
       { record: vi.fn() } as any
     );

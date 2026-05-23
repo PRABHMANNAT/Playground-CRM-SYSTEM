@@ -186,6 +186,118 @@ describe("LiveDocService", () => {
     });
   });
 
+  it("shows communication proposals as PRD-backed review markers without changing current truth until accepted", async () => {
+    prisma.projectLiveDocSource.findUnique.mockResolvedValue({
+      id: "source-1",
+      orgId: "org-1",
+      projectId: "project-1",
+      documentId: "doc-1",
+      documentVersionId: "ver-1",
+      sourceKind: "uploaded_prd",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      setByUserId: "user-1",
+      document: { id: "doc-1", title: "Core PRD", kind: "prd", currentVersionId: "ver-1" },
+      documentVersion: { id: "ver-1", status: "ready", parseRevision: 2, processedAt: new Date("2026-01-02T00:00:00.000Z") },
+      setter: { id: "user-1", displayName: "Dana Manager" }
+    });
+    prisma.documentSection.findMany.mockResolvedValue([
+      {
+        id: "section-1",
+        documentVersionId: "ver-1",
+        projectId: "project-1",
+        anchorId: "payments",
+        headingPath: ["Payments"],
+        pageNumber: 2,
+        normalizedText: "Original payment text.",
+        orderIndex: 0
+      }
+    ]);
+    prisma.specChangeLink.findMany.mockResolvedValue([
+      {
+        linkRefId: "section-1",
+        proposal: {
+          id: "proposal-pending",
+          title: "Client asked for ACH payments",
+          summary: "Fireflies transcript suggests ACH support.",
+          status: "needs_review",
+          links: [
+            { linkType: "document_section", linkRefId: "section-1" },
+            { linkType: "brain_node", linkRefId: "brain-1" },
+            { linkType: "message", linkRefId: "msg-1" },
+            { linkType: "thread", linkRefId: "thread-1" }
+          ]
+        }
+      },
+      {
+        linkRefId: "section-1",
+        proposal: {
+          id: "proposal-rejected",
+          title: "Rejected change",
+          summary: "Rejected changes are not current truth.",
+          status: "rejected",
+          links: [{ linkType: "document_section", linkRefId: "section-1" }]
+        }
+      }
+    ]);
+
+    const current = await service.getCurrent("project-1", "user-1") as any;
+    const section = current.sections[0];
+
+    expect(section.currentText).toBe("Original payment text.");
+    expect(section.hasPendingReview).toBe(true);
+    expect(section.pendingMarkers).toHaveLength(1);
+    expect(section.pendingMarkers[0]).toMatchObject({
+      markerType: "pending_review_internal_only",
+      proposalId: "proposal-pending",
+      affectedDocumentSectionId: "section-1",
+      linkedBrainNodeIds: ["brain-1"],
+      linkedMessageRefs: [{ messageId: "msg-1" }],
+      linkedThreadRefs: [{ threadId: "thread-1" }]
+    });
+    expect(JSON.stringify(section)).not.toContain("proposal-rejected");
+  });
+
+  it("lists Live Doc review items for a mapped PRD section", async () => {
+    prisma.specChangeProposal.findMany.mockResolvedValue([
+      {
+        id: "proposal-pending",
+        title: "Client asked for ACH payments",
+        summary: "Fireflies transcript suggests ACH support.",
+        status: "needs_review",
+        proposalType: "requirement_change",
+        createdAt: new Date("2026-01-03T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-03T00:00:00.000Z"),
+        links: [
+          { linkType: "document_section", linkRefId: "section-1" },
+          { linkType: "brain_node", linkRefId: "brain-1" },
+          { linkType: "message", linkRefId: "msg-1" },
+          { linkType: "thread", linkRefId: "thread-1" }
+        ],
+        decisionRecord: null
+      }
+    ]);
+
+    const items = await service.listReviewItems("project-1", "user-1", { sectionKey: "doc:section-1" }) as any;
+
+    expect(prisma.specChangeProposal.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: { in: ["detected", "needs_review"] },
+          links: { some: { linkType: "document_section", linkRefId: "section-1" } }
+        })
+      })
+    );
+    expect(items[0]).toMatchObject({
+      proposalId: "proposal-pending",
+      markerType: "pending_review_internal_only",
+      sectionKeys: ["doc:section-1"],
+      linkedBrainNodeIds: ["brain-1"],
+      linkedMessageRefs: [{ messageId: "msg-1" }],
+      linkedThreadRefs: [{ threadId: "thread-1" }]
+    });
+  });
+
   it("creates a draft revision and linked proposal when a section is edited", async () => {
     vi.spyOn(service as any, "ensureCurrentArtifact").mockResolvedValue({
       id: "live-doc-1",

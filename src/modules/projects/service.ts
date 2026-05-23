@@ -362,6 +362,169 @@ export class ProjectService {
     return member;
   }
 
+  async ensureProjectTruthApprover(projectId: string, userId: string) {
+    const member = await this.ensureProjectAccess(projectId, userId);
+    if (member.projectRole === "manager") {
+      return {
+        member,
+        authority: "manager" as const,
+        delegatedApproverGrantId: null
+      };
+    }
+
+    if (member.projectRole !== "client" && member.canApproveTruthChanges) {
+      return {
+        member,
+        authority: "delegated_truth_approver" as const,
+        delegatedApproverGrantId: member.id
+      };
+    }
+
+    throw new AppError(403, "Truth approval authority required", "truth_approver_required");
+  }
+
+  async ensureCanManageTruthApprovers(projectId: string, userId: string) {
+    return this.ensureProjectManager(projectId, userId);
+  }
+
+  async listTruthApprovers(projectId: string, actorUserId: string) {
+    await this.ensureProjectAccess(projectId, actorUserId);
+    const members = await this.prisma.projectMember.findMany({
+      where: {
+        projectId,
+        isActive: true,
+        OR: [{ projectRole: "manager" }, { canApproveTruthChanges: true }]
+      },
+      include: {
+        user: {
+          select: safeProjectMemberUserSelect
+        },
+        responsibilities: {
+          where: {
+            status: { in: ["open", "in_progress", "blocked"] }
+          },
+          select: {
+            area: true,
+            status: true
+          }
+        }
+      },
+      orderBy: [{ projectRole: "asc" }, { joinedAt: "asc" }]
+    });
+
+    return members.map((member) => this.toProjectMemberDto(member));
+  }
+
+  async grantTruthApprover(projectId: string, actorUserId: string, memberId: string) {
+    await this.ensureCanManageTruthApprovers(projectId, actorUserId);
+    const existing = await this.prisma.projectMember.findFirst({
+      where: { id: memberId, projectId },
+      include: {
+        project: { select: { orgId: true } },
+        user: { select: safeProjectMemberUserSelect }
+      }
+    });
+    if (!existing) {
+      throw new AppError(404, "Project member not found", "project_member_not_found");
+    }
+    if (!existing.isActive) {
+      throw new AppError(409, "Inactive project members cannot approve truth changes", "truth_approver_member_inactive");
+    }
+    if (existing.projectRole === "client") {
+      throw new AppError(403, "Client members cannot approve internal truth changes", "client_truth_approval_forbidden");
+    }
+
+    const member = await this.prisma.projectMember.update({
+      where: { id: memberId },
+      data: {
+        canApproveTruthChanges: true,
+        truthApprovalGrantedByUserId: actorUserId,
+        truthApprovalGrantedAt: new Date(),
+        truthApprovalRevokedByUserId: null,
+        truthApprovalRevokedAt: null
+      },
+      include: {
+        user: { select: safeProjectMemberUserSelect },
+        responsibilities: {
+          where: {
+            status: { in: ["open", "in_progress", "blocked"] }
+          },
+          select: {
+            area: true,
+            status: true
+          }
+        }
+      }
+    });
+
+    await this.auditService.record({
+      orgId: existing.project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "truth_approver_granted",
+      entityType: "project_member",
+      entityId: member.id,
+      payload: {
+        memberId: member.id,
+        userId: member.userId,
+        projectRole: member.projectRole
+      }
+    });
+
+    return this.toProjectMemberDto(member);
+  }
+
+  async revokeTruthApprover(projectId: string, actorUserId: string, memberId: string) {
+    await this.ensureCanManageTruthApprovers(projectId, actorUserId);
+    const existing = await this.prisma.projectMember.findFirst({
+      where: { id: memberId, projectId },
+      include: {
+        project: { select: { orgId: true } },
+        user: { select: safeProjectMemberUserSelect }
+      }
+    });
+    if (!existing) {
+      throw new AppError(404, "Project member not found", "project_member_not_found");
+    }
+
+    const member = await this.prisma.projectMember.update({
+      where: { id: memberId },
+      data: {
+        canApproveTruthChanges: false,
+        truthApprovalRevokedByUserId: actorUserId,
+        truthApprovalRevokedAt: new Date()
+      },
+      include: {
+        user: { select: safeProjectMemberUserSelect },
+        responsibilities: {
+          where: {
+            status: { in: ["open", "in_progress", "blocked"] }
+          },
+          select: {
+            area: true,
+            status: true
+          }
+        }
+      }
+    });
+
+    await this.auditService.record({
+      orgId: existing.project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "truth_approver_revoked",
+      entityType: "project_member",
+      entityId: member.id,
+      payload: {
+        memberId: member.id,
+        userId: member.userId,
+        projectRole: member.projectRole
+      }
+    });
+
+    return this.toProjectMemberDto(member);
+  }
+
   async ensureProjectMemberCanMutate(projectId: string, userId: string, _action = "mutate_project") {
     const member = await this.ensureProjectAccess(projectId, userId);
     if (!canProjectMemberMutate(this.env, this.toPolicyMembership(member))) {
@@ -445,6 +608,11 @@ export class ProjectService {
     roleInProject?: string | null;
     allocationPercent?: number | null;
     weeklyCapacityHours?: number | null;
+    canApproveTruthChanges?: boolean;
+    truthApprovalGrantedByUserId?: string | null;
+    truthApprovalGrantedAt?: Date | null;
+    truthApprovalRevokedByUserId?: string | null;
+    truthApprovalRevokedAt?: Date | null;
     isActive: boolean;
     joinedAt?: Date;
     updatedAt?: Date;
@@ -468,6 +636,11 @@ export class ProjectService {
       roleInProject: member.roleInProject ?? null,
       allocationPercent: member.allocationPercent ?? null,
       weeklyCapacityHours: member.weeklyCapacityHours ?? null,
+      canApproveTruthChanges: member.projectRole === "manager" || Boolean(member.canApproveTruthChanges),
+      truthApprovalGrantedByUserId: member.truthApprovalGrantedByUserId ?? null,
+      truthApprovalGrantedAt: member.truthApprovalGrantedAt ?? null,
+      truthApprovalRevokedByUserId: member.truthApprovalRevokedByUserId ?? null,
+      truthApprovalRevokedAt: member.truthApprovalRevokedAt ?? null,
       isActive: member.isActive,
       joinedAt: member.joinedAt,
       updatedAt: member.updatedAt,

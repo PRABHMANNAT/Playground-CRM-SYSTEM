@@ -9,6 +9,7 @@ import {
   liveDocCurrentQuerySchema,
   patchSectionBodySchema,
   projectParamsSchema,
+  reviewItemParamsSchema,
   setLiveDocSourceBodySchema,
   sectionParamsSchema
 } from "./schemas.js";
@@ -83,6 +84,61 @@ export const registerLiveDocRoutes: FastifyPluginAsync = async (app) => {
         params.projectId,
         request.authUser!.userId,
         query
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/review-items",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.listReviewItems(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/live-doc/sections/:sectionKey/review-items",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = sectionParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.listReviewItems(
+        params.projectId,
+        request.authUser!.userId,
+        { sectionKey: params.sectionKey }
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/live-doc/review-items/:proposalId/accept",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = reviewItemParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.acceptReviewItem(
+        params.projectId,
+        params.proposalId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/live-doc/review-items/:proposalId/reject",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = reviewItemParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.rejectReviewItem(
+        params.projectId,
+        params.proposalId,
+        request.authUser!.userId
       );
       return { data: result, meta: null, error: null };
     })

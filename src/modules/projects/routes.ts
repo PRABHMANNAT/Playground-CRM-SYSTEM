@@ -27,6 +27,10 @@ const memberParamsSchema = projectParamsSchema.extend({
   memberId: z.string().uuid()
 });
 
+const truthApproverBodySchema = z.object({
+  memberId: z.string().uuid()
+});
+
 const projectRoleSchema = z.enum(["manager", "dev", "client"]);
 
 const addProjectMemberSchema = z.object({
@@ -101,6 +105,18 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get(
+    "/projects/:projectId/truth-approvers",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectService.listTruthApprovers(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
     "/projects/:projectId/audit-events",
     authGuard(async (request) => {
       const params = projectParamsSchema.parse(request.params);
@@ -140,6 +156,35 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
         params.projectId,
         request.authUser!.userId,
         body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/truth-approvers",
+    authGuard(async (request) => {
+      requireManager(request);
+      const params = projectParamsSchema.parse(request.params);
+      const body = truthApproverBodySchema.parse(request.body);
+      const result = await request.appContext.services.projectService.grantTruthApprover(
+        params.projectId,
+        request.authUser!.userId,
+        body.memberId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.delete(
+    "/projects/:projectId/truth-approvers/:memberId",
+    authGuard(async (request) => {
+      requireManager(request);
+      const params = memberParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectService.revokeTruthApprover(
+        params.projectId,
+        request.authUser!.userId,
+        params.memberId
       );
       return { data: result, meta: null, error: null };
     })

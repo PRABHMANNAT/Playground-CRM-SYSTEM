@@ -22,6 +22,12 @@ function acceptedOverlayText(proposal: { newUnderstandingJson: unknown; summary:
   return proposal.summary;
 }
 
+function linkRefIds(proposal: { links?: Array<{ linkType: string; linkRefId: string }> }, linkType: string) {
+  return Array.from(
+    new Set((proposal.links ?? []).filter((link) => link.linkType === linkType).map((link) => link.linkRefId))
+  );
+}
+
 export class ChangeProposalService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -278,7 +284,7 @@ export class ChangeProposalService {
   }
 
   async accept(projectId: string, proposalId: string, actorUserId: string) {
-    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    const approval = await this.projectService.ensureProjectTruthApprover(projectId, actorUserId);
 
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
     const proposal = await this.prisma.specChangeProposal.findFirstOrThrow({
@@ -452,7 +458,16 @@ export class ChangeProposalService {
       eventType: "change_proposal_accepted",
       entityType: "spec_change_proposal",
       entityId: proposalId,
-      payload: {}
+      payload: {
+        acceptedByUserId: actorUserId,
+        acceptedByAuthority: approval.authority,
+        delegatedApproverGrantId: approval.delegatedApproverGrantId,
+        proposalId,
+        affectedDocumentSectionIds: linkRefIds(proposal, "document_section"),
+        affectedBrainNodeIds: linkRefIds(proposal, "brain_node"),
+        sourceMessageIds: linkRefIds(proposal, "message"),
+        sourceThreadIds: linkRefIds(proposal, "thread")
+      }
     });
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "change_proposal_accepted");
@@ -488,11 +503,12 @@ export class ChangeProposalService {
   }
 
   async reject(projectId: string, proposalId: string, actorUserId: string) {
-    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    const approval = await this.projectService.ensureProjectTruthApprover(projectId, actorUserId);
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
 
     const proposal = await this.prisma.specChangeProposal.findFirstOrThrow({
-      where: { id: proposalId, projectId }
+      where: { id: proposalId, projectId },
+      include: { links: true }
     });
 
     if (proposal.status === "accepted") {
@@ -549,7 +565,16 @@ export class ChangeProposalService {
       eventType: "change_proposal_rejected",
       entityType: "spec_change_proposal",
       entityId: proposalId,
-      payload: {}
+      payload: {
+        rejectedByUserId: actorUserId,
+        rejectedByAuthority: approval.authority,
+        delegatedApproverGrantId: approval.delegatedApproverGrantId,
+        proposalId,
+        affectedDocumentSectionIds: linkRefIds(proposal, "document_section"),
+        affectedBrainNodeIds: linkRefIds(proposal, "brain_node"),
+        sourceMessageIds: linkRefIds(proposal, "message"),
+        sourceThreadIds: linkRefIds(proposal, "thread")
+      }
     });
 
     await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "change_proposal_rejected");

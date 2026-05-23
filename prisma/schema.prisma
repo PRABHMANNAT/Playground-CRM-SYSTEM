@@ -858,6 +858,11 @@ model ProjectMember {
   roleInProject       String?     @map("role_in_project")
   allocationPercent   Int?        @map("allocation_percent")
   weeklyCapacityHours Int?        @map("weekly_capacity_hours")
+  canApproveTruthChanges Boolean  @default(false) @map("can_approve_truth_changes")
+  truthApprovalGrantedByUserId String? @map("truth_approval_granted_by_user_id") @db.Uuid
+  truthApprovalGrantedAt DateTime? @map("truth_approval_granted_at") @db.Timestamptz(6)
+  truthApprovalRevokedByUserId String? @map("truth_approval_revoked_by_user_id") @db.Uuid
+  truthApprovalRevokedAt DateTime? @map("truth_approval_revoked_at") @db.Timestamptz(6)
   isActive            Boolean     @default(true) @map("is_active")
   joinedAt            DateTime    @default(now()) @map("joined_at") @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -867,6 +872,7 @@ model ProjectMember {
   linkedContextEntries ProjectContextEntry[] @relation("linked_project_context_entries")
 
   @@unique([projectId, userId])
+  @@index([projectId, canApproveTruthChanges, isActive])
   @@map("project_members")
 }
 

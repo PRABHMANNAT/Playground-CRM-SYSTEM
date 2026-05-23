@@ -333,4 +333,92 @@ describe("ProjectService membership management", () => {
     expect(JSON.stringify(result)).not.toContain("must-not-leak");
     expect(JSON.stringify(result)).not.toContain("workspaceRoleDefault");
   });
+
+  it("treats active managers and delegated project members as truth approvers in MVP", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst
+      .mockResolvedValueOnce({ id: "manager-member", projectRole: "manager", canApproveTruthChanges: false })
+      .mockResolvedValueOnce({ id: "dev-member", projectRole: "dev", canApproveTruthChanges: true })
+      .mockResolvedValueOnce({ id: "client-member", projectRole: "client", canApproveTruthChanges: true });
+
+    const service = new ProjectService(prisma, auditService, jobs, {
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    } as any);
+
+    await expect(service.ensureProjectTruthApprover("project-1", "manager-1")).resolves.toMatchObject({
+      authority: "manager",
+      delegatedApproverGrantId: null
+    });
+    await expect(service.ensureProjectTruthApprover("project-1", "dev-1")).resolves.toMatchObject({
+      authority: "delegated_truth_approver",
+      delegatedApproverGrantId: "dev-member"
+    });
+    await expect(service.ensureProjectTruthApprover("project-1", "client-1")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "truth_approver_required"
+    });
+  });
+
+  it("keeps MVP truth-approval grants manager-controlled", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst
+      .mockResolvedValueOnce({ id: "manager-member", projectRole: "manager" })
+      .mockResolvedValueOnce({
+        id: "member-1",
+        projectId: "project-1",
+        userId: "dev-1",
+        projectRole: "dev",
+        isActive: true,
+        project: { orgId: "org-1" }
+      })
+      .mockResolvedValueOnce({ id: "manager-member", projectRole: "manager" })
+      .mockResolvedValueOnce({
+        id: "member-1",
+        projectId: "project-1",
+        userId: "dev-1",
+        projectRole: "dev",
+        isActive: true,
+        project: { orgId: "org-1" }
+      });
+    prisma.projectMember.update
+      .mockResolvedValueOnce({
+        id: "member-1",
+        projectId: "project-1",
+        userId: "dev-1",
+        projectRole: "dev",
+        canApproveTruthChanges: true,
+        isActive: true,
+        responsibilities: [],
+        user: { id: "dev-1", email: "dev@example.com", displayName: "Dev User", jobTitle: null, isActive: true }
+      })
+      .mockResolvedValueOnce({
+        id: "member-1",
+        projectId: "project-1",
+        userId: "dev-1",
+        projectRole: "dev",
+        canApproveTruthChanges: false,
+        isActive: true,
+        responsibilities: [],
+        user: { id: "dev-1", email: "dev@example.com", displayName: "Dev User", jobTitle: null, isActive: true }
+      });
+
+    const service = new ProjectService(prisma, auditService, jobs, {
+      MVP_MODE: true,
+      MVP_EQUAL_PROJECT_ACCESS: true,
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+    } as any);
+
+    await expect(service.grantTruthApprover("project-1", "manager-1", "member-1")).resolves.toMatchObject({
+      id: "member-1",
+      canApproveTruthChanges: true
+    });
+    await expect(service.revokeTruthApprover("project-1", "manager-1", "member-1")).resolves.toMatchObject({
+      id: "member-1",
+      canApproveTruthChanges: false
+    });
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approver_granted" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approver_revoked" }));
+  });
 });
