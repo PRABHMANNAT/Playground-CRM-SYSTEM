@@ -254,6 +254,8 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "brain", title: "Product Brain path", method: "POST", path: "/v1/projects/:projectId/brain/rebuild", assertion: "current brain or rebuild status exists", critical: true },
   { id: "socrates_session", title: "Create Socrates session", method: "POST", path: "/v1/projects/:projectId/socrates/sessions", assertion: "socratesSessionId exists", critical: true },
   { id: "socrates_answer", title: "Ask Socrates project question", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "done payload has citations and openTargets", critical: true },
+  { id: "agent_context_create", title: "Create Agent Context Pack", method: "POST", path: "/v1/projects/:projectId/agent-context-packs", assertion: "Agent Context pack body/citations/openTargets contract exists without agent execution", critical: true },
+  { id: "agent_context_lifecycle", title: "List/view/refresh/archive/delete Agent Context Pack", method: "GET", path: "/v1/projects/:projectId/agent-context-packs", assertion: "Agent Context pack lifecycle routes exist and do not mutate truth", critical: true },
   { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
   { id: "diagram_save", title: "Save diagram", method: "POST", path: "/v1/projects/:projectId/diagrams", assertion: "saved diagram remains active and project-scoped", critical: true },
   { id: "live_doc_embed", title: "Embed diagram into Live Doc", method: "POST", path: "/v1/projects/:projectId/live-doc/sections/:sectionKey/diagrams/:diagramId/embed", assertion: "Live Doc section references diagram", critical: true },
@@ -731,6 +733,7 @@ async function runMock(config: MvpSmokeConfig) {
   report.assertions.push(
     "socrates citations and openTargets verified",
     "MVP provider gating verified",
+    "MVP Agent Context provider gating verified",
     "MVP advanced ops gating verified",
     "client/internal leak checks passed",
     "response secret scan passed"

@@ -524,6 +524,65 @@ enum LiveDocRevisionEventType {
   published_refresh
 }
 
+enum AgentContextPackStatus {
+  active
+  archived
+  deleted
+  failed
+}
+
+enum AgentContextPackTaskType {
+  implementation
+  review
+  test_writing
+  planning
+  debugging
+  documentation
+  handoff
+  other
+}
+
+enum AgentContextPackSourceMode {
+  task_prompt
+  product_brain_node
+  product_brain_area
+  live_doc_section
+  coding_requirement
+  diagram
+  document_section
+  manual_context
+  responsibility_or_task
+  other
+}
+
+enum AgentContextPackBudgetPreset {
+  compact
+  normal
+  detailed
+}
+
+enum AgentContextPackVisibility {
+  internal
+  redacted
+}
+
+enum AgentContextEvidenceStatus {
+  original_source
+  current_accepted_truth
+  accepted_change
+  accepted_decision
+  communication_evidence
+  transcript_evidence
+  manual_context
+  derived_artifact
+  diagram
+  coding_requirement
+  responsibility_task
+  dashboard_signal
+  pending_suggestion
+  limitation
+}
+
 model Organization {
   id        String    @id @default(uuid()) @db.Uuid
   name      String
@@ -1921,6 +1980,81 @@ model LiveDocSectionRevision {
   @@index([proposalId, createdAt(sort: Desc)])
   @@index([draftId, createdAt(sort: Desc)])
   @@map("live_doc_section_revisions")
+}
+
+model AgentContextPack {
+  id                    String                         @id @default(uuid()) @db.Uuid
+  orgId                 String                         @map("org_id") @db.Uuid
+  projectId             String                         @map("project_id") @db.Uuid
+  createdByUserId       String                         @map("created_by_user_id") @db.Uuid
+  updatedByUserId       String?                        @map("updated_by_user_id") @db.Uuid
+  refreshedByUserId     String?                        @map("refreshed_by_user_id") @db.Uuid
+  title                 String
+  taskPrompt            String                         @map("task_prompt")
+  taskType              AgentContextPackTaskType       @map("task_type")
+  targetAgentJson       Json?                          @map("target_agent_json")
+  sourceMode            AgentContextPackSourceMode     @map("source_mode")
+  seedRefJson           Json?                          @map("seed_ref_json")
+  status                AgentContextPackStatus         @default(active)
+  visibility            AgentContextPackVisibility     @default(internal)
+  budgetPreset          AgentContextPackBudgetPreset   @default(normal) @map("budget_preset")
+  maxTokenBudget        Int?                           @map("max_token_budget")
+  tokenEstimate         Int                            @map("token_estimate")
+  tokenEstimateMethod   String                         @map("token_estimate_method")
+  sourceCount           Int                            @map("source_count")
+  evidenceCount         Int                            @map("evidence_count")
+  citationCount         Int                            @map("citation_count")
+  openTargetCount       Int                            @map("open_target_count")
+  productBrainVersionId String?                        @map("product_brain_version_id") @db.Uuid
+  liveDocVersionId      String?                        @map("live_doc_version_id") @db.Uuid
+  documentVersionId     String?                        @map("document_version_id") @db.Uuid
+  artifactVersionId     String?                        @map("artifact_version_id") @db.Uuid
+  sectionsJson          Json                           @map("sections_json")
+  bodyMarkdown          String                         @map("body_markdown")
+  limitationsJson       Json                           @map("limitations_json")
+  warningsJson          Json                           @map("warnings_json")
+  errorsJson            Json?                          @map("errors_json")
+  generatedAt           DateTime                       @map("generated_at") @db.Timestamptz(6)
+  refreshedAt           DateTime?                      @map("refreshed_at") @db.Timestamptz(6)
+  archivedAt            DateTime?                      @map("archived_at") @db.Timestamptz(6)
+  deletedAt             DateTime?                      @map("deleted_at") @db.Timestamptz(6)
+  createdAt             DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sources               AgentContextPackSource[]
+
+  @@index([orgId, projectId, status, updatedAt])
+  @@index([projectId, createdAt])
+  @@map("agent_context_packs")
+}
+
+model AgentContextPackSource {
+  id             String                         @id @default(uuid()) @db.Uuid
+  orgId          String                         @map("org_id") @db.Uuid
+  projectId      String                         @map("project_id") @db.Uuid
+  packId         String                         @map("pack_id") @db.Uuid
+  sourceType     String                         @map("source_type")
+  sourceRefType  String                         @map("source_ref_type")
+  sourceRefId    String                         @map("source_ref_id")
+  relationship   String
+  title          String
+  excerpt        String?
+  summary        String?
+  whyItMatters   String?                        @map("why_it_matters")
+  citationJson   Json?                          @map("citation_json")
+  openTargetJson Json?                          @map("open_target_json")
+  evidenceStatus AgentContextEvidenceStatus     @map("evidence_status")
+  confidence     Float?
+  sortOrder      Int                            @map("sort_order")
+  visibility     AgentContextPackVisibility     @default(internal)
+  provider       String?
+  sourceDomain   String?                        @map("source_domain")
+  createdAt      DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  pack           AgentContextPack               @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId])
+  @@index([packId, sortOrder])
+  @@index([projectId, sourceRefType, sourceRefId])
+  @@map("agent_context_pack_sources")
 }
 
 model JobRun {

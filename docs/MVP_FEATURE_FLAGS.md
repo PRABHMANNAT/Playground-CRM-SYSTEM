@@ -75,3 +75,7 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 - Captioned image/chart/screenshot context follows `MVP_ENABLE_IMAGE_CONTEXT`; AI vision summaries follow `MVP_ENABLE_IMAGE_VISION_SUMMARY` and default off.
 - Image/context attachment size and MIME allow lists are controlled by `MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES`, `MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES`, `MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES`, and `MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES`.
 - Audio transcription remains disabled by `MVP_ENABLE_AUDIO_TRANSCRIPTION=false`; Part 5 context upload rejects audio files even when image context is enabled.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

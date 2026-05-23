@@ -68,3 +68,7 @@ Production frontend source is intentionally not included here. The previous mock
 - Provider-neutral ops dry-runs (`ops:readiness:dry-run`, `ops:retention:dry-run`, `ops:metrics:dry-run`, `ops:db:static-audit`, `ops:worker:dry-run`, `ops:staging-seed:dry-run`, `ops:release-rehearsal:dry-run`, `ops:load:dry-run`) are handoff diagnostics only; your DB/infrastructure owner must still run real migration, backup/restore, worker, storage, AI, HTTP smoke, and load proof.
 - Production connector credentials require managed secret references (`CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`); local encrypted credential files are dev/pilot-only.
 - Architecture decisions live under `docs/adr/`, surface threat models live under `docs/threat-models/`, and SLO/rehearsal docs define what the teammate must prove once live infrastructure exists.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

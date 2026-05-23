@@ -994,6 +994,58 @@ function createContext() {
     getAnchorProvenance: vi.fn(async () => ({}))
   };
 
+  const agentContextPackService = {
+    createPack: vi.fn(async () => ({
+      id: "22222222-2222-4222-8222-222222222222",
+      status: "active",
+      title: "Implementation pack",
+      taskPrompt: "Implement KYC onboarding",
+      taskType: "implementation",
+      sourceMode: "task_prompt",
+      sections: { mission: { items: ["Implement KYC onboarding"] } },
+      bodyMarkdown: "# Mission\n- Implement KYC onboarding",
+      citations: [],
+      openTargets: [],
+      sources: [],
+      sourceCount: 0,
+      evidenceCount: 0,
+      citationCount: 0,
+      openTargetCount: 0,
+      tokenEstimate: 10,
+      tokenEstimateMethod: "chars_div_4",
+      limitations: ["No accepted Product Brain version was available for this pack."],
+      warnings: [],
+      generatedAt: "2026-05-01T00:00:00.000Z",
+      refreshedAt: null
+    })),
+    listPacks: vi.fn(async () => ({
+      items: [
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          title: "Implementation pack",
+          taskType: "implementation",
+          sourceMode: "task_prompt",
+          status: "active",
+          tokenEstimate: 10,
+          sourceCount: 0,
+          evidenceCount: 0
+        }
+      ],
+      meta: { page: 1, pageSize: 25, totalCount: 1, totalPages: 1 }
+    })),
+    getPack: vi.fn(async () => ({
+      id: "22222222-2222-4222-8222-222222222222",
+      status: "active",
+      title: "Implementation pack",
+      bodyMarkdown: "# Mission",
+      sources: [],
+      limitations: []
+    })),
+    refreshPack: vi.fn(async () => ({ id: "22222222-2222-4222-8222-222222222222", refreshedAt: "2026-05-02T00:00:00.000Z" })),
+    archivePack: vi.fn(async () => ({ id: "22222222-2222-4222-8222-222222222222", status: "archived" })),
+    deletePack: vi.fn(async () => ({ ok: true, deletedId: "22222222-2222-4222-8222-222222222222", status: "deleted" }))
+  };
+
   const auditService = {
     record: vi.fn(),
     listProjectEvents: vi.fn(async () => ({
@@ -1162,7 +1214,8 @@ function createContext() {
       projectOpsService,
       communicationsService,
       clientSharesService,
-      clientViewService
+      clientViewService,
+      agentContextPackService
     }
   } as unknown as AppContext;
 }
@@ -1268,6 +1321,7 @@ describe("route contracts", () => {
       { method: "GET", url: `/v1/projects/${projectId}/dashboard` },
       { method: "GET", url: `/v1/projects/${projectId}/responsibilities` },
       { method: "GET", url: `/v1/projects/${projectId}/context` },
+      { method: "GET", url: `/v1/projects/${projectId}/agent-context-packs` },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -1283,6 +1337,7 @@ describe("route contracts", () => {
     vi.mocked(context.services.dashboardService.getProjectDashboard).mockClear();
     vi.mocked(context.services.projectResponsibilitiesService.listResponsibilities).mockClear();
     vi.mocked(context.services.projectContextService.listContext).mockClear();
+    vi.mocked(context.services.agentContextPackService.listPacks).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -1314,8 +1369,48 @@ describe("route contracts", () => {
     expect(context.services.dashboardService.getProjectDashboard).not.toHaveBeenCalled();
     expect(context.services.projectResponsibilitiesService.listResponsibilities).not.toHaveBeenCalled();
     expect(context.services.projectContextService.listContext).not.toHaveBeenCalled();
+    expect(context.services.agentContextPackService.listPacks).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
+  });
+
+  it("supports Agent Context Pack create/list/view/refresh/archive/delete routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const packId = "22222222-2222-4222-8222-222222222222";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+    const createResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/agent-context-packs`,
+      headers,
+      payload: {
+        taskPrompt: "Implement KYC onboarding",
+        taskType: "implementation",
+        sourceMode: "task_prompt",
+        budgetPreset: "normal"
+      }
+    });
+    const listResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/agent-context-packs`, headers });
+    const getResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/agent-context-packs/${packId}`, headers });
+    const refreshResponse = await app.inject({ method: "POST", url: `/v1/projects/${projectId}/agent-context-packs/${packId}/refresh`, headers });
+    const archiveResponse = await app.inject({ method: "POST", url: `/v1/projects/${projectId}/agent-context-packs/${packId}/archive`, headers });
+    const deleteResponse = await app.inject({ method: "DELETE", url: `/v1/projects/${projectId}/agent-context-packs/${packId}`, headers });
+
+    expect(createResponse.statusCode).toBe(201);
+    expect(createResponse.json().data).toMatchObject({
+      id: packId,
+      tokenEstimateMethod: "chars_div_4"
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(getResponse.statusCode).toBe(200);
+    expect(refreshResponse.statusCode).toBe(200);
+    expect(archiveResponse.statusCode).toBe(200);
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(context.services.agentContextPackService.createPack).toHaveBeenCalledWith(
+      projectId,
+      "user-1",
+      expect.objectContaining({ taskPrompt: "Implement KYC onboarding" })
+    );
+    expect(context.services.agentContextPackService.refreshPack).toHaveBeenCalledWith(projectId, packId, "user-1");
   });
 
   it("enforces manager-only project creation", async () => {

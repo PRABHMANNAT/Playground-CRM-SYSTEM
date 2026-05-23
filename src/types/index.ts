@@ -30,6 +30,7 @@ import type { RecurringService } from "../modules/project-ops/recurring.service.
 import type { CalendarConnectionsService } from "../modules/project-ops/calendar-connections.service.js";
 import type { CostEntriesService } from "../modules/project-ops/cost-entries.service.js";
 import type { RollupsService } from "../modules/project-ops/rollups.service.js";
+import type { AgentContextPackService } from "../modules/agent-context/service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -55,6 +56,7 @@ export interface AppServices {
   rollupsService: RollupsService;
   clientSharesService: ClientSharesService;
   clientViewService: ClientViewService;
+  agentContextPackService: AgentContextPackService;
 }
 
 export interface AppContext {

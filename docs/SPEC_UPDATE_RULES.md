@@ -503,3 +503,7 @@ The update engine is not complete unless it can do all of the following:
 The system must never “quietly rewrite the PRD.”
 
 It must maintain a **living accepted truth on top of immutable sources**, with every meaningful change linked to the exact evidence that caused it.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

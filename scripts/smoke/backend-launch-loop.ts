@@ -181,6 +181,12 @@ export const ROUTE_PLAN = [
   "GET /v1/projects/:projectId/socrates/sessions/:sessionId/suggestions",
   "POST /v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream",
   "GET /v1/projects/:projectId/socrates/sessions/:sessionId/messages",
+  "POST /v1/projects/:projectId/agent-context-packs",
+  "GET /v1/projects/:projectId/agent-context-packs",
+  "GET /v1/projects/:projectId/agent-context-packs/:packId",
+  "POST /v1/projects/:projectId/agent-context-packs/:packId/refresh",
+  "POST /v1/projects/:projectId/agent-context-packs/:packId/archive",
+  "DELETE /v1/projects/:projectId/agent-context-packs/:packId",
   "GET /v1/projects/:projectId/dashboard",
   "POST /v1/projects/:projectId/dashboard/refresh",
   "GET /v1/projects/:projectId/team-summary",
@@ -1022,6 +1028,7 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
   });
   await runner.step("validate route sequence and redaction", async (step) => {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("socrates")), "Socrates routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("agent-context-packs")), "Agent Context Pack routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

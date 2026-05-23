@@ -83,3 +83,7 @@ Auth token responses from `/v1/auth/login` and `/v1/auth/signup` are used only t
 - HTTP failures are release blockers only after staging infrastructure and credentials are confirmed ready.
 - Dry-run/mock success does not prove a deploy, database, worker, storage, AI provider, or Fireflies live API.
 - If preflight is environment-blocked, DB/backend/frontend owners must provide the missing deployed API URL, migrated Postgres + pgvector, Redis/BullMQ worker, object storage, AI provider credentials, smoke users, and MVP profile flags before HTTP proof can run.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

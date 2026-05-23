@@ -863,3 +863,7 @@ Rules:
 - Apply revalidates payloads and references, then calls existing domain services. Product Brain truth and accepted Live Doc text are not silently mutated.
 - Client-safe contexts drop suggested actions.
 - Action audit events record IDs, type, status, result IDs, and failure reasons; they do not store hidden prompts or credentials.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

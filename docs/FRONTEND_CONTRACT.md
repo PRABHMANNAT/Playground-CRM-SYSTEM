@@ -1807,3 +1807,7 @@ Use these internal routes:
 Do not execute raw model suggestions in the frontend. Apply/reject always uses `actionId`, and the backend performs schema validation, project scoping, domain-service mutation, audit, and dashboard/suggestion refresh. Suggested actions are not applied automatically.
 
 Supported action types: PRD/SRS generation, manual context note creation, diagram create/generate, Live Doc diagram embed, coding requirements generation, responsibility/task create/update, and manual calendar meeting creation. Client-safe/tokenized client surfaces must not expose Socrates actions.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

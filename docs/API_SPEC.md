@@ -2393,3 +2393,7 @@ Safety rules:
 - Applying an already applied action returns the stored applied result without duplicating side effects. Concurrent Apply calls are serialized per action. Applying rejected/failed actions returns `409`. Domain failures store `status=failed` plus a bounded failure reason.
 - Action `result` contains only bounded entity IDs, open targets, and safe summaries; it must not include generated document bodies, context bodies, Mermaid source, hidden prompts, provider metadata, or credentials.
 - Audit events are `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, and `socrates_action_failed`. Target services still emit their own domain audit events. Audit payloads include IDs/counts/statuses, not raw hidden prompts or credentials.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

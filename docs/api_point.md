@@ -3876,3 +3876,7 @@ Create example:
 ```
 
 Apply calls existing domain services: document generation, manual context, persisted diagrams, Live Doc diagram embedding, coding requirements, responsibilities/tasks, and Project Ops meetings. Payload schemas are strict, bounded, project-scoped, and reject unsafe Mermaid/HTML/script content plus secret-like keys. Normal mode is manager-only for create/apply/reject; MVP equal-access mode allows active internal project members. Client JWTs and tokenized client routes are blocked. Audit events: `socrates_action_created`, `socrates_action_applied`, `socrates_action_rejected`, `socrates_action_failed`.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.

@@ -611,3 +611,7 @@ Backend launch readiness now requires the normal release gates plus AI ops evide
 MVP launch proof must run `npm run smoke:http:preflight`, `npm run smoke:backend:http`, and `npm run smoke:mvp:http` against deployed API, migrated DB, worker, storage, and AI infrastructure. If preflight is blocked, the release status is environment-blocked; dry-run/mock reports remain diagnostics only.
 
 Do not claim MVP public launch readiness from dry-run/mock results alone.
+
+## Agent Context Pack Step 1
+
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. They do not execute agents, create MCP tools, store agent runs, mutate Product Brain or Live Doc truth, accept or reject proposals, rewrite original PRD/SRS bytes, or create export templates. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers. See `docs/AGENT_CONTEXT_LAYER.md`.
