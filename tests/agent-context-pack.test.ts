@@ -3,6 +3,7 @@ import {
   createAgentContextPackSchema,
   createAgentRunSchema,
   reviewAgentRunSchema,
+  updateAgentRunSchema,
   updateAgentRunStatusSchema
 } from "../src/modules/agent-context/schemas.js";
 import { composeAgentContextPackSections } from "../src/modules/agent-context/composer.js";
@@ -154,12 +155,15 @@ describe("Agent Context Pack foundation", () => {
     expect(parsed.status).toBe("planned");
     expect(parsed.promptSource).toBe("context_pack");
     expect(parsed.possibleProductBrainImplications).toBe(true);
+    expect(updateAgentRunSchema.safeParse({ status: "accepted" }).success).toBe(false);
     expect(() => updateAgentRunStatusSchema.parse({ status: "accepted" })).not.toThrow();
     expect(() => reviewAgentRunSchema.parse({ reviewResult: "accepted", humanReviewNotes: "Useful implementation evidence." })).not.toThrow();
   });
 
   it("redacts secret-like content in agent-run text fields", () => {
     expect(redactAgentContextText("xoxb-testsecretvalue123456")).toContain("[redacted]");
+    expect(redactAgentContextText("ghp_abcdefghijklmnopqrstuvwxyz123456")).toContain("[redacted]");
+    expect(redactAgentContextText("AKIA1234567890ABCDEF")).toContain("[redacted]");
     expect(redactAgentContextText("postgresql://user:pass@example.supabase.co:5432/postgres")).toContain("[redacted]");
     expect(redactAgentContextText("-----BEGIN PRIVATE KEY-----")).toContain("[redacted]");
   });

@@ -169,7 +169,6 @@ export class AgentRunMemoryService {
       ...(input.taskDescription !== undefined ? { taskDescription: normalized.text.taskDescription } : {}),
       ...(input.promptSource !== undefined ? { promptSource: input.promptSource } : {}),
       ...(input.promptSent !== undefined ? { promptSent: normalized.text.promptSent, promptHash: normalized.text.promptSent ? hashText(normalized.text.promptSent) : null } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.outputSummary !== undefined ? { outputSummary: normalized.text.outputSummary } : {}),
       ...(input.fullOutput !== undefined ? { fullOutput: normalized.text.fullOutput } : {}),
       ...(input.implementationNotes !== undefined ? { implementationNotes: normalized.text.implementationNotes } : {}),
@@ -202,19 +201,37 @@ export class AgentRunMemoryService {
     await this.ensureAccess(projectId, actorUserId);
     const project = await this.loadProject(projectId);
     const existing = await this.loadRun(projectId, runId);
+    const reviewResult = reviewResultForStatus(input.status);
+    const statusNote = input.note ? redactAgentContextText(input.note) : null;
+    const data: Prisma.AgentRunUpdateInput = {
+      status: input.status,
+      updatedByUserId: actorUserId,
+      warningsJson: statusNote
+        ? mergeWarnings(existing.warningsJson, [`Status note: ${statusNote}`])
+        : (existing.warningsJson as Prisma.InputJsonValue)
+    };
+    if (reviewResult) {
+      data.humanReviewResult = reviewResult;
+      data.reviewedByUserId = actorUserId;
+      data.reviewedAt = new Date();
+      data.requiresHumanReview = false;
+      data.unverifiedClaims = reviewResult !== "accepted";
+      if (statusNote) data.humanReviewNotes = statusNote;
+    } else if (input.status === "human_reviewed") {
+      data.reviewedByUserId = actorUserId;
+      data.reviewedAt = new Date();
+      data.requiresHumanReview = false;
+    } else if (input.status === "completed") {
+      data.requiresHumanReview = true;
+    }
     const updated = await this.prisma.agentRun.update({
       where: { id: runId },
-      data: {
-        status: input.status,
-        updatedByUserId: actorUserId,
-        warningsJson: input.note
-          ? mergeWarnings(existing.warningsJson, [`Status note: ${redactAgentContextText(input.note)}`])
-          : (existing.warningsJson as Prisma.InputJsonValue)
-      }
+      data
     });
-    await this.audit(project.orgId, projectId, actorUserId, "agent_run_status_changed", updated, {
+    await this.audit(project.orgId, projectId, actorUserId, reviewResult ? `agent_run_${reviewResult}` : "agent_run_status_changed", updated, {
       previousStatus: existing.status,
-      newStatus: updated.status
+      newStatus: updated.status,
+      reviewResult
     });
     return this.toDto(updated);
   }
@@ -508,6 +525,13 @@ function mergeWarnings(existing: unknown, next: string[]) {
 
 function unique(values: string[]) {
   return [...new Set(values.filter(Boolean))];
+}
+
+function reviewResultForStatus(status: AgentRunStatus): Exclude<AgentRunReviewResult, "unreviewed"> | null {
+  if (status === "accepted" || status === "rejected" || status === "needs_follow_up" || status === "failed") {
+    return status;
+  }
+  return null;
 }
 
 function dtoToInput(run: AgentRun): Partial<CreateAgentRunInput> {

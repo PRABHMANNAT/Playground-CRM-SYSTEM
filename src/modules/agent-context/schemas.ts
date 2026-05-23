@@ -194,9 +194,7 @@ export const createAgentRunSchema = z.object({
   visibility: agentContextVisibilitySchema.default("internal")
 });
 
-export const updateAgentRunSchema = createAgentRunSchema.partial().omit({ status: true }).extend({
-  status: agentRunStatusSchema.optional()
-});
+export const updateAgentRunSchema = createAgentRunSchema.partial().omit({ status: true }).strict();
 
 export const updateAgentRunStatusSchema = z.object({
   status: agentRunStatusSchema,

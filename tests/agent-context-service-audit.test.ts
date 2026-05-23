@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { AgentContextPackService } from "../src/modules/agent-context/service.js";
+import { AgentRunMemoryService } from "../src/modules/agent-context/agent-runs.service.js";
 
 const projectId = "11111111-1111-4111-8111-111111111111";
 const userId = "22222222-2222-4222-8222-222222222222";
@@ -137,6 +138,100 @@ describe("AgentContextPackService audit hardening", () => {
     expect(dto.sources[0].provider).toBeNull();
     expect(dto.sources[0].sourceDomain).toBeNull();
     expect(dto.sections.relevantSourceEvidence.items[0].excerpt).toBe("[redacted]");
+  });
+});
+
+describe("AgentRunMemoryService audit hardening", () => {
+  it("records review metadata when terminal statuses are set through the status endpoint", async () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const run = {
+      id: "77777777-7777-4777-8777-777777777777",
+      orgId: "33333333-3333-4333-8333-333333333333",
+      projectId,
+      contextPackId: null,
+      contextPackGeneratedAt: null,
+      exportRefJson: null,
+      exportFormat: null,
+      createdByUserId: userId,
+      updatedByUserId: userId,
+      reviewedByUserId: null,
+      targetAgentJson: null,
+      provider: "codex",
+      agentLabel: "Codex",
+      taskTitle: "Implement auth routes",
+      taskType: "implementation",
+      taskDescription: null,
+      promptSource: "manually_pasted",
+      promptSent: null,
+      promptHash: null,
+      status: "completed",
+      outputSummary: "Agent output is pending review.",
+      fullOutput: null,
+      implementationNotes: null,
+      branchName: null,
+      commitSha: null,
+      prUrl: null,
+      filesChangedJson: [],
+      modulesTouchedJson: [],
+      testsRunJson: [],
+      testStatus: null,
+      docsUpdatedJson: [],
+      risksFoundJson: [],
+      followUpQuestionsJson: [],
+      humanReviewResult: "unreviewed",
+      humanReviewNotes: null,
+      possibleProductBrainImplications: false,
+      productBrainImplicationsJson: [],
+      limitationsJson: [],
+      warningsJson: [],
+      unverifiedClaims: true,
+      requiresHumanReview: true,
+      visibility: "internal",
+      indexedForSocrates: true,
+      indexedAt: now,
+      retrievalSummary: "Implement auth routes",
+      citationJson: { type: "agent_run", id: "77777777-7777-4777-8777-777777777777" },
+      openTargetJson: { targetType: "agent_run", targetRef: { agentRunId: "77777777-7777-4777-8777-777777777777" } },
+      reviewedAt: null,
+      archivedAt: null,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    const prisma = {
+      project: {
+        findUnique: vi.fn(async () => ({ id: projectId, orgId: "33333333-3333-4333-8333-333333333333" }))
+      },
+      agentRun: {
+        findFirst: vi.fn(async () => run),
+        update: vi.fn(async ({ data }) => ({ ...run, ...data, status: data.status, updatedAt: now }))
+      }
+    };
+    const projectService = { ensureProjectAccess: vi.fn(async () => ({ id: projectId })) };
+    const auditService = { record: vi.fn() };
+    const service = new AgentRunMemoryService(prisma as any, projectService as any, auditService as any);
+
+    const result = await service.updateStatus(projectId, run.id, userId, {
+      status: "accepted",
+      note: "Human reviewed; github_pat_abcdefghijklmnopqrstuvwxyz123456 was pasted and must redact."
+    });
+
+    expect(prisma.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        status: "accepted",
+        humanReviewResult: "accepted",
+        reviewedByUserId: userId,
+        reviewedAt: expect.any(Date),
+        requiresHumanReview: false,
+        unverifiedClaims: false,
+        humanReviewNotes: expect.stringContaining("[redacted]")
+      })
+    }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: "agent_run_accepted",
+      payload: expect.objectContaining({ previousStatus: "completed", newStatus: "accepted", reviewResult: "accepted" })
+    }));
+    expect(result.humanReviewResult).toBe("accepted");
   });
 });
 

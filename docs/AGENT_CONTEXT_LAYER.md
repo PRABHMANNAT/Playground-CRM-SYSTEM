@@ -114,6 +114,8 @@ Additional project-scoped internal routes:
 - `POST /v1/projects/:projectId/agent-runs/:runId/archive`
 - `DELETE /v1/projects/:projectId/agent-runs/:runId`
 
+`PATCH` updates run metadata only. Lifecycle changes must use `/status` or `/review` so accepted, rejected, failed, and needs-follow-up states record reviewer metadata and audit events.
+
 Socrates can answer internal agent-memory questions such as "what did Codex do last?" by citing `agent_run` evidence and opening the Agent Run record. Socrates labels the result as implementation evidence and warns when agent claims are unverified. Client-safe Socrates contexts do not retrieve internal agent runs unless a future explicit safe projection exists.
 
 Project dashboards include a lightweight Agent Run summary: recent runs, runs needing review, runs needing follow-up, accepted/rejected counts, latest run per provider, and a link to the Agent Runs surface. These dashboard signals are operational context, not Product Brain truth.
