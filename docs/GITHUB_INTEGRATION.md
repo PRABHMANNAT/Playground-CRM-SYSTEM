@@ -94,6 +94,10 @@ GITHUB_WRITE_ACTIONS_ENABLED=false
 
 Production deployments that enable GitHub integration must configure the GitHub App ID, private key, setup URL, and webhook secret if webhooks are enabled. Secret values must remain in managed environment/secret infrastructure, not database rows.
 
+## Engineering Evidence Index dependency
+
+Feature 13 Part 2 consumes Part 1 `GitHubEngineeringEvidence` records through the Engineering Evidence Index. It does not reimplement GitHub App installation, webhooks, user linking, or backfill. It normalizes existing GitHub evidence into provider-neutral `EngineeringEvidenceItem` rows and MVP-safe foundation views. GitHub remains read-first; Part 2 does not write to GitHub, create PRs/comments/branches/commits, auto-merge, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
+
 ## MVP Profile
 
 `mvp-v0` uses the same read-first contract but keeps GitHub as project engineering evidence only. `MVP_ENABLE_GITHUB_INTEGRATION=true` may expose readiness/status when configured, `MVP_GITHUB_READ_ONLY=true` is required, and `MVP_GITHUB_WRITE_ACTIONS_ENABLED=false`, `MVP_GITHUB_CONTENT_SCAN_ENABLED=false`, and `MVP_GITHUB_PR_AUTOMATION_ENABLED=false` are enforced. There is no client-facing GitHub integration, no PR creation, no repo mutation, no auto-merge, and no Product Brain/Live Doc/proposal truth mutation.

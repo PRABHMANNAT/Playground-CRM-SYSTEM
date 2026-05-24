@@ -28,13 +28,17 @@ Feature 13 GitHub Integration Foundation flags:
 - `GITHUB_CONTENT_SCAN_ENABLED=false`
 - `GITHUB_READ_ONLY_MODE=true`
 - `GITHUB_WRITE_ACTIONS_ENABLED=false`
+- `ENGINEERING_EVIDENCE_ENABLED=true`
+- `ENGINEERING_EVIDENCE_CONTENT_SCAN_ENABLED=false`
+- `ENGINEERING_EVIDENCE_SCAN_PATH_ALLOWLIST=`
+- `ENGINEERING_EVIDENCE_MAX_EXCERPT_CHARS=800`
 - `MVP_ENABLE_GITHUB_INTEGRATION=true`
 - `MVP_GITHUB_READ_ONLY=true`
 - `MVP_GITHUB_WRITE_ACTIONS_ENABLED=false`
 - `MVP_GITHUB_CONTENT_SCAN_ENABLED=false`
 - `MVP_GITHUB_PR_AUTOMATION_ENABLED=false`
 
-Feature 13 Part 1 uses a GitHub App installation plus optional identity-only GitHub user linking. It is read-first evidence ingestion only: no PR creation, comments, review requests, file writes, protected-branch pushes, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection.
+Feature 13 Part 1 uses a GitHub App installation plus optional identity-only GitHub user linking. Feature 13 Part 2 adds the Engineering Evidence Index foundation. Both are read-first evidence ingestion only: no PR creation, comments, review requests, file writes, protected-branch pushes, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection. Part 2 content scanning is disabled by default and must stay allowlist-bounded when enabled later.
 
 - `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
 - `.env.mvp.example` is the recommended MVP production profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.

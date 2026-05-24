@@ -29,6 +29,7 @@ import { registerProjectOpsRoutes } from "../modules/project-ops/routes.js";
 import { registerAgentContextPackRoutes } from "../modules/agent-context/routes.js";
 import { registerAgentFilesRoutes } from "../modules/agent-files/routes.js";
 import { registerGithubRoutes } from "../modules/github/routes.js";
+import { registerEngineeringEvidenceRoutes } from "../modules/engineering-evidence/routes.js";
 import { registerMcpRoutes } from "../modules/mcp/routes.js";
 
 declare module "fastify" {
@@ -142,6 +143,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerAgentContextPackRoutes, { prefix: "/v1" });
   await app.register(registerAgentFilesRoutes, { prefix: "/v1" });
   await app.register(registerGithubRoutes, { prefix: "/v1" });
+  await app.register(registerEngineeringEvidenceRoutes, { prefix: "/v1" });
   await app.register(registerMcpRoutes, { prefix: "/v1" });
   await app.register(registerLiveDocRoutes, { prefix: "/v1" });
   await app.register(registerClientViewRoutes, { prefix: "/v1" });

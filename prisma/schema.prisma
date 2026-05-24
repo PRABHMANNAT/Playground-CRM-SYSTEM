@@ -865,6 +865,9 @@ model Organization {
   githubWebhookEvents    GitHubWebhookEvent[]
   githubSyncRuns         GitHubSyncRun[]
   githubEvidenceItems    GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
+  engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
+  engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
 
   @@map("organizations")
 }
@@ -924,6 +927,8 @@ model User {
   githubUserLinks            GitHubUserLink[]
   startedGitHubSyncRuns      GitHubSyncRun[]           @relation("github_sync_starter")
   mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
+  mappedEngineeringEvidence  EngineeringEvidenceItem[] @relation("engineering_evidence_mapped_user")
+  createdEngineeringEvidenceManualEntries EngineeringEvidenceManualEntry[] @relation("engineering_evidence_manual_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -1006,6 +1011,9 @@ model Project {
   githubRepositoryLinks GitHubRepositoryProjectLink[]
   githubSyncRuns        GitHubSyncRun[]
   githubEvidenceItems   GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
+  engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
+  engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -2749,6 +2757,7 @@ model GitHubRepositoryProjectLink {
   webhookEvents       GitHubWebhookEvent[]
   syncRuns            GitHubSyncRun[]
   evidenceItems       GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
 
   @@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key")
   @@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx")
@@ -2875,6 +2884,107 @@ model GitHubEngineeringEvidence {
   @@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx")
   @@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx")
   @@map("github_engineering_evidence")
+}
+
+model EngineeringEvidenceItem {
+  id                  String    @id @default(uuid()) @db.Uuid
+  orgId               String    @map("org_id") @db.Uuid
+  projectId           String    @map("project_id") @db.Uuid
+  provider            String
+  sourceType          String    @map("source_type")
+  sourceSubType       String    @map("source_sub_type")
+  evidenceKey         String    @map("evidence_key")
+  repositoryLinkId    String?   @map("repository_link_id") @db.Uuid
+  repositoryOwner     String?   @map("repository_owner")
+  repositoryName      String?   @map("repository_name")
+  branch              String?
+  sha                 String?
+  pullRequestNumber   Int?      @map("pull_request_number")
+  filePath            String?   @map("file_path")
+  lineStart           Int?      @map("line_start")
+  lineEnd             Int?      @map("line_end")
+  routeMethod         String?   @map("route_method")
+  routePath           String?   @map("route_path")
+  environment         String?
+  actorGithubUserId   String?   @map("actor_github_user_id")
+  actorGithubLogin    String?   @map("actor_github_login")
+  mappedUserId        String?   @map("mapped_user_id") @db.Uuid
+  occurredAt          DateTime? @map("occurred_at") @db.Timestamptz(6)
+  status              String    @default("active")
+  confidence          String    @default("medium")
+  severity            String?
+  sourceUrl           String?   @map("source_url")
+  providerRawId       String?   @map("provider_raw_id")
+  title               String?
+  summary             String?
+  citationJson        Json      @default("{}") @map("citation_json")
+  openTargetJson      Json      @default("{}") @map("open_target_json")
+  metadataJson        Json      @default("{}") @map("metadata_json")
+  archivedAt          DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization @relation(fields: [orgId], references: [id])
+  project             Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repositoryLink      GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+  mappedUser          User?        @relation("engineering_evidence_mapped_user", fields: [mappedUserId], references: [id])
+
+  @@unique([projectId, evidenceKey], map: "engineering_evidence_project_key")
+  @@index([orgId, projectId, sourceType, sourceSubType, occurredAt], map: "engineering_evidence_org_project_source_time_idx")
+  @@index([projectId, provider, status, updatedAt], map: "engineering_evidence_project_provider_status_idx")
+  @@index([projectId, repositoryLinkId, branch, occurredAt], map: "engineering_evidence_project_repo_branch_idx")
+  @@index([projectId, pullRequestNumber, sourceSubType], map: "engineering_evidence_project_pr_type_idx")
+  @@index([projectId, filePath], map: "engineering_evidence_project_file_idx")
+  @@index([projectId, routeMethod, routePath], map: "engineering_evidence_project_route_idx")
+  @@map("engineering_evidence_items")
+}
+
+model EngineeringEvidenceRefreshRun {
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  startedByUserId String?  @map("started_by_user_id") @db.Uuid
+  status         String    @default("running")
+  sourceTypesJson Json     @default("[]") @map("source_types_json")
+  countsJson     Json      @default("{}") @map("counts_json")
+  warningsJson   Json      @default("[]") @map("warnings_json")
+  errorsJson     Json      @default("[]") @map("errors_json")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [orgId], references: [id])
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, status, createdAt], map: "engineering_evidence_refresh_org_project_status_idx")
+  @@map("engineering_evidence_refresh_runs")
+}
+
+model EngineeringEvidenceManualEntry {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  entryType       String    @map("entry_type")
+  targetKind      String    @map("target_kind")
+  targetRef       String?   @map("target_ref")
+  title           String
+  summary         String?
+  status          String
+  confidence      String    @default("medium")
+  severity        String?
+  citationJson    Json      @default("{}") @map("citation_json")
+  openTargetJson  Json      @default("{}") @map("open_target_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       User         @relation("engineering_evidence_manual_creator", fields: [createdByUserId], references: [id])
+
+  @@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx")
+  @@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx")
+  @@map("engineering_evidence_manual_entries")
 }
 
 model JobRun {

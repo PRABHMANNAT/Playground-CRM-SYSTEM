@@ -110,3 +110,7 @@ MVP smoke now includes Feature 12 Step 1 route coverage for previewing and gener
 ## GitHub Foundation
 
 MVP dry-run/mock smoke includes Feature 13 route coverage for readiness, repo status/linking, webhook ingestion, backfill, and sync runs. Mock mode verifies valid webhook acceptance, invalid signature rejection, duplicate delivery dedupe, read-only enforcement, no GitHub writes, no auto-merge, no repo mutation, and no Product Brain/Live Doc/proposal mutation. HTTP mode is not live GitHub proof unless real staging GitHub App/webhook configuration is present.
+
+## Engineering Evidence Index
+
+MVP dry-run/mock smoke includes Feature 13 Part 2 route coverage for engineering evidence, source counts, Mock vs Real, Integration Seams, Branch & Deploy Truth, TODO/FIXME, and manual registry entries. Mock mode verifies the route contract and read-only/no-truth-mutation assertions only. It does not prove final FDE dashboard intelligence, real GitHub backfill, production/staging deployment truth, frontend repo scanning, or HTTP launch readiness.

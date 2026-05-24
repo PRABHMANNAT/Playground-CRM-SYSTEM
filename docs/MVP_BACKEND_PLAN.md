@@ -170,3 +170,9 @@ Step 1 deliberately excludes GitHub writes, PR creation, commits, local CLI sync
 MVP implements the read-first GitHub foundation only: GitHub App installation records, repository metadata, repository-project links, optional identity-only user links, signed webhook ingestion with delivery dedupe, sync-run records, and normalized engineering evidence. MVP keeps `GITHUB_READ_ONLY_MODE=true`, rejects write flags, disables content scan and PR automation, and stores no raw GitHub tokens/private keys/webhook secrets/OAuth secrets in Prisma.
 
 Future FDE dashboard intelligence, conflict radar, safe-to-touch scoring, rationale trace, TODO aggregation, comments, PR creation, branch creation, file writes, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, and proposal acceptance/rejection are out of scope.
+
+## Feature 13 Part 2 Backend Plan
+
+The MVP Engineering Evidence Index builds on the GitHub foundation instead of reimplementing it. It normalizes Part 1 GitHub evidence, Agent Run Memory, route registry metadata, and manual registry entries into project-scoped `EngineeringEvidenceItem` rows. It exposes internal foundation APIs for engineering evidence, Mock vs Real, Integration Seams, Branch & Deploy Truth, TODO/FIXME, and manual entries.
+
+The MVP implementation stays read-first and internal-only by default. It does not scan broad repository contents unless future allowlisted scanning is explicitly configured, does not expose client-facing engineering evidence, does not write to GitHub, does not mutate deploy providers, does not update Product Brain or Live Doc truth, and does not accept/reject proposals.

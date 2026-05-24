@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: 116643d
+Git commit: b9f2aec
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -124,6 +124,7 @@ Source files used:
 - `prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql`
 - `prisma/migrations/0033_mvp_truth_approver_members/migration.sql`
 - `prisma/migrations/0034_mvp_github_integration_foundation/migration.sql`
+- `prisma/migrations/0035_mvp_engineering_evidence_index/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -206,6 +207,8 @@ Source files used:
 - `src/modules/diagrams/schemas.ts`
 - `src/modules/documents/routes.ts`
 - `src/modules/documents/schemas.ts`
+- `src/modules/engineering-evidence/routes.ts`
+- `src/modules/engineering-evidence/schemas.ts`
 - `src/modules/github/routes.ts`
 - `src/modules/github/schemas.ts`
 - `src/modules/live-doc/routes.ts`
@@ -244,11 +247,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 74
+Prisma model count: 77
 
 Prisma enum count: 98
 
-Migration count: 34
+Migration count: 35
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -306,6 +309,9 @@ model Organization {
   githubWebhookEvents    GitHubWebhookEvent[]
   githubSyncRuns         GitHubSyncRun[]
   githubEvidenceItems    GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
+  engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
+  engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
 
   @@map("organizations")
 }
@@ -349,6 +355,9 @@ model Organization {
 | githubWebhookEvents | githubWebhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
 | githubSyncRuns | githubSyncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
 | githubEvidenceItems | githubEvidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+| engineeringEvidenceItems | engineeringEvidenceItems | EngineeringEvidenceItem[] | no | yes | - | - | EngineeringEvidenceItem | - |
+| engineeringEvidenceRefreshRuns | engineeringEvidenceRefreshRuns | EngineeringEvidenceRefreshRun[] | no | yes | - | - | EngineeringEvidenceRefreshRun | - |
+| engineeringEvidenceManualEntries | engineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | EngineeringEvidenceManualEntry | - |
 
 Constraints and mappings:
 
@@ -417,6 +426,8 @@ model User {
   githubUserLinks            GitHubUserLink[]
   startedGitHubSyncRuns      GitHubSyncRun[]           @relation("github_sync_starter")
   mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
+  mappedEngineeringEvidence  EngineeringEvidenceItem[] @relation("engineering_evidence_mapped_user")
+  createdEngineeringEvidenceManualEntries EngineeringEvidenceManualEntry[] @relation("engineering_evidence_manual_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -479,6 +490,8 @@ model User {
 | githubUserLinks | githubUserLinks | GitHubUserLink[] | no | yes | - | - | GitHubUserLink | - |
 | startedGitHubSyncRuns | startedGitHubSyncRuns | GitHubSyncRun[] | no | yes | - | - | @relation("github_sync_starter") | @relation("github_sync_starter") |
 | mappedGitHubEvidence | mappedGitHubEvidence | GitHubEngineeringEvidence[] | no | yes | - | - | @relation("github_evidence_mapped_user") | @relation("github_evidence_mapped_user") |
+| mappedEngineeringEvidence | mappedEngineeringEvidence | EngineeringEvidenceItem[] | no | yes | - | - | @relation("engineering_evidence_mapped_user") | @relation("engineering_evidence_mapped_user") |
+| createdEngineeringEvidenceManualEntries | createdEngineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | @relation("engineering_evidence_manual_creator") | @relation("engineering_evidence_manual_creator") |
 
 Constraints and mappings:
 
@@ -595,6 +608,9 @@ model Project {
   githubRepositoryLinks GitHubRepositoryProjectLink[]
   githubSyncRuns        GitHubSyncRun[]
   githubEvidenceItems   GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
+  engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
+  engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -665,6 +681,9 @@ model Project {
 | githubRepositoryLinks | githubRepositoryLinks | GitHubRepositoryProjectLink[] | no | yes | - | - | GitHubRepositoryProjectLink | - |
 | githubSyncRuns | githubSyncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
 | githubEvidenceItems | githubEvidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+| engineeringEvidenceItems | engineeringEvidenceItems | EngineeringEvidenceItem[] | no | yes | - | - | EngineeringEvidenceItem | - |
+| engineeringEvidenceRefreshRuns | engineeringEvidenceRefreshRuns | EngineeringEvidenceRefreshRun[] | no | yes | - | - | EngineeringEvidenceRefreshRun | - |
+| engineeringEvidenceManualEntries | engineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | EngineeringEvidenceManualEntry | - |
 
 Constraints and mappings:
 
@@ -4820,6 +4839,7 @@ model GitHubRepositoryProjectLink {
   webhookEvents       GitHubWebhookEvent[]
   syncRuns            GitHubSyncRun[]
   evidenceItems       GitHubEngineeringEvidence[]
+  engineeringEvidenceItems EngineeringEvidenceItem[]
 
   @@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key")
   @@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx")
@@ -4850,6 +4870,7 @@ model GitHubRepositoryProjectLink {
 | webhookEvents | webhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
 | syncRuns | syncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
 | evidenceItems | evidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+| engineeringEvidenceItems | engineeringEvidenceItems | EngineeringEvidenceItem[] | no | yes | - | - | EngineeringEvidenceItem | - |
 
 Constraints and mappings:
 
@@ -5143,6 +5164,241 @@ Constraints and mappings:
 - `@@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx")`
 - `@@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx")`
 - `@@map("github_engineering_evidence")`
+
+
+### EngineeringEvidenceItem
+
+DB table: `engineering_evidence_items`
+
+Primary key: `id`
+
+```prisma
+model EngineeringEvidenceItem {
+  id                  String    @id @default(uuid()) @db.Uuid
+  orgId               String    @map("org_id") @db.Uuid
+  projectId           String    @map("project_id") @db.Uuid
+  provider            String
+  sourceType          String    @map("source_type")
+  sourceSubType       String    @map("source_sub_type")
+  evidenceKey         String    @map("evidence_key")
+  repositoryLinkId    String?   @map("repository_link_id") @db.Uuid
+  repositoryOwner     String?   @map("repository_owner")
+  repositoryName      String?   @map("repository_name")
+  branch              String?
+  sha                 String?
+  pullRequestNumber   Int?      @map("pull_request_number")
+  filePath            String?   @map("file_path")
+  lineStart           Int?      @map("line_start")
+  lineEnd             Int?      @map("line_end")
+  routeMethod         String?   @map("route_method")
+  routePath           String?   @map("route_path")
+  environment         String?
+  actorGithubUserId   String?   @map("actor_github_user_id")
+  actorGithubLogin    String?   @map("actor_github_login")
+  mappedUserId        String?   @map("mapped_user_id") @db.Uuid
+  occurredAt          DateTime? @map("occurred_at") @db.Timestamptz(6)
+  status              String    @default("active")
+  confidence          String    @default("medium")
+  severity            String?
+  sourceUrl           String?   @map("source_url")
+  providerRawId       String?   @map("provider_raw_id")
+  title               String?
+  summary             String?
+  citationJson        Json      @default("{}") @map("citation_json")
+  openTargetJson      Json      @default("{}") @map("open_target_json")
+  metadataJson        Json      @default("{}") @map("metadata_json")
+  archivedAt          DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization @relation(fields: [orgId], references: [id])
+  project             Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repositoryLink      GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+  mappedUser          User?        @relation("engineering_evidence_mapped_user", fields: [mappedUserId], references: [id])
+
+  @@unique([projectId, evidenceKey], map: "engineering_evidence_project_key")
+  @@index([orgId, projectId, sourceType, sourceSubType, occurredAt], map: "engineering_evidence_org_project_source_time_idx")
+  @@index([projectId, provider, status, updatedAt], map: "engineering_evidence_project_provider_status_idx")
+  @@index([projectId, repositoryLinkId, branch, occurredAt], map: "engineering_evidence_project_repo_branch_idx")
+  @@index([projectId, pullRequestNumber, sourceSubType], map: "engineering_evidence_project_pr_type_idx")
+  @@index([projectId, filePath], map: "engineering_evidence_project_file_idx")
+  @@index([projectId, routeMethod, routePath], map: "engineering_evidence_project_route_idx")
+  @@map("engineering_evidence_items")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| provider | provider | String | no | no | - | - | - | - |
+| sourceType | source_type | String | no | no | - | - | - | @map("source_type") |
+| sourceSubType | source_sub_type | String | no | no | - | - | - | @map("source_sub_type") |
+| evidenceKey | evidence_key | String | no | no | - | - | - | @map("evidence_key") |
+| repositoryLinkId | repository_link_id | String? | yes | no | - | @db.Uuid | - | @map("repository_link_id") @db.Uuid |
+| repositoryOwner | repository_owner | String? | yes | no | - | - | - | @map("repository_owner") |
+| repositoryName | repository_name | String? | yes | no | - | - | - | @map("repository_name") |
+| branch | branch | String? | yes | no | - | - | - | - |
+| sha | sha | String? | yes | no | - | - | - | - |
+| pullRequestNumber | pull_request_number | Int? | yes | no | - | - | - | @map("pull_request_number") |
+| filePath | file_path | String? | yes | no | - | - | - | @map("file_path") |
+| lineStart | line_start | Int? | yes | no | - | - | - | @map("line_start") |
+| lineEnd | line_end | Int? | yes | no | - | - | - | @map("line_end") |
+| routeMethod | route_method | String? | yes | no | - | - | - | @map("route_method") |
+| routePath | route_path | String? | yes | no | - | - | - | @map("route_path") |
+| environment | environment | String? | yes | no | - | - | - | - |
+| actorGithubUserId | actor_github_user_id | String? | yes | no | - | - | - | @map("actor_github_user_id") |
+| actorGithubLogin | actor_github_login | String? | yes | no | - | - | - | @map("actor_github_login") |
+| mappedUserId | mapped_user_id | String? | yes | no | - | @db.Uuid | - | @map("mapped_user_id") @db.Uuid |
+| occurredAt | occurred_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("occurred_at") @db.Timestamptz(6) |
+| status | status | String | no | no | @default("active") | - | - | @default("active") |
+| confidence | confidence | String | no | no | @default("medium") | - | - | @default("medium") |
+| severity | severity | String? | yes | no | - | - | - | - |
+| sourceUrl | source_url | String? | yes | no | - | - | - | @map("source_url") |
+| providerRawId | provider_raw_id | String? | yes | no | - | - | - | @map("provider_raw_id") |
+| title | title | String? | yes | no | - | - | - | - |
+| summary | summary | String? | yes | no | - | - | - | - |
+| citationJson | citation_json | Json | no | no | @default("{}") @map("citation_json") | - | - | @default("{}") @map("citation_json") |
+| openTargetJson | open_target_json | Json | no | no | @default("{}") @map("open_target_json") | - | - | @default("{}") @map("open_target_json") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| repositoryLink | repositoryLink | GitHubRepositoryProjectLink? | yes | no | - | - | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) |
+| mappedUser | mappedUser | User? | yes | no | - | - | @relation("engineering_evidence_mapped_user", fields: [mappedUserId], references: [id]) | @relation("engineering_evidence_mapped_user", fields: [mappedUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([projectId, evidenceKey], map: "engineering_evidence_project_key")`
+- `@@index([orgId, projectId, sourceType, sourceSubType, occurredAt], map: "engineering_evidence_org_project_source_time_idx")`
+- `@@index([projectId, provider, status, updatedAt], map: "engineering_evidence_project_provider_status_idx")`
+- `@@index([projectId, repositoryLinkId, branch, occurredAt], map: "engineering_evidence_project_repo_branch_idx")`
+- `@@index([projectId, pullRequestNumber, sourceSubType], map: "engineering_evidence_project_pr_type_idx")`
+- `@@index([projectId, filePath], map: "engineering_evidence_project_file_idx")`
+- `@@index([projectId, routeMethod, routePath], map: "engineering_evidence_project_route_idx")`
+- `@@map("engineering_evidence_items")`
+
+
+### EngineeringEvidenceRefreshRun
+
+DB table: `engineering_evidence_refresh_runs`
+
+Primary key: `id`
+
+```prisma
+model EngineeringEvidenceRefreshRun {
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  startedByUserId String?  @map("started_by_user_id") @db.Uuid
+  status         String    @default("running")
+  sourceTypesJson Json     @default("[]") @map("source_types_json")
+  countsJson     Json      @default("{}") @map("counts_json")
+  warningsJson   Json      @default("[]") @map("warnings_json")
+  errorsJson     Json      @default("[]") @map("errors_json")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [orgId], references: [id])
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, status, createdAt], map: "engineering_evidence_refresh_org_project_status_idx")
+  @@map("engineering_evidence_refresh_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| startedByUserId | started_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("started_by_user_id") @db.Uuid |
+| status | status | String | no | no | @default("running") | - | - | @default("running") |
+| sourceTypesJson | source_types_json | Json | no | no | @default("[]") @map("source_types_json") | - | - | @default("[]") @map("source_types_json") |
+| countsJson | counts_json | Json | no | no | @default("{}") @map("counts_json") | - | - | @default("{}") @map("counts_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| errorsJson | errors_json | Json | no | no | @default("[]") @map("errors_json") | - | - | @default("[]") @map("errors_json") |
+| startedAt | started_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, createdAt], map: "engineering_evidence_refresh_org_project_status_idx")`
+- `@@map("engineering_evidence_refresh_runs")`
+
+
+### EngineeringEvidenceManualEntry
+
+DB table: `engineering_evidence_manual_entries`
+
+Primary key: `id`
+
+```prisma
+model EngineeringEvidenceManualEntry {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  entryType       String    @map("entry_type")
+  targetKind      String    @map("target_kind")
+  targetRef       String?   @map("target_ref")
+  title           String
+  summary         String?
+  status          String
+  confidence      String    @default("medium")
+  severity        String?
+  citationJson    Json      @default("{}") @map("citation_json")
+  openTargetJson  Json      @default("{}") @map("open_target_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       User         @relation("engineering_evidence_manual_creator", fields: [createdByUserId], references: [id])
+
+  @@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx")
+  @@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx")
+  @@map("engineering_evidence_manual_entries")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| entryType | entry_type | String | no | no | - | - | - | @map("entry_type") |
+| targetKind | target_kind | String | no | no | - | - | - | @map("target_kind") |
+| targetRef | target_ref | String? | yes | no | - | - | - | @map("target_ref") |
+| title | title | String | no | no | - | - | - | - |
+| summary | summary | String? | yes | no | - | - | - | - |
+| status | status | String | no | no | - | - | - | - |
+| confidence | confidence | String | no | no | @default("medium") | - | - | @default("medium") |
+| severity | severity | String? | yes | no | - | - | - | - |
+| citationJson | citation_json | Json | no | no | @default("{}") @map("citation_json") | - | - | @default("{}") @map("citation_json") |
+| openTargetJson | open_target_json | Json | no | no | @default("{}") @map("open_target_json") | - | - | @default("{}") @map("open_target_json") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| createdBy | createdBy | User | no | no | - | - | @relation("engineering_evidence_manual_creator", fields: [createdByUserId], references: [id]) | @relation("engineering_evidence_manual_creator", fields: [createdByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx")`
+- `@@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx")`
+- `@@map("engineering_evidence_manual_entries")`
 
 
 ### JobRun
@@ -6773,10 +7029,10 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 31 |
-| User | users | 9 | 43 |
+| Organization | organizations | 2 | 34 |
+| User | users | 9 | 45 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 52 |
+| Project | projects | 5 | 55 |
 | ProjectMember | project_members | 14 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
@@ -6840,11 +7096,14 @@ enum ClientShareStatus {
 | AgentMarkdownFileDriftReport | agent_markdown_file_drift_reports | 14 | 1 |
 | GitHubInstallation | github_installations | 13 | 6 |
 | GitHubRepository | github_repositories | 10 | 5 |
-| GitHubRepositoryProjectLink | github_repository_project_links | 10 | 8 |
+| GitHubRepositoryProjectLink | github_repository_project_links | 10 | 9 |
 | GitHubUserLink | github_user_links | 11 | 2 |
 | GitHubWebhookEvent | github_webhook_events | 12 | 4 |
 | GitHubSyncRun | github_sync_runs | 13 | 5 |
 | GitHubEngineeringEvidence | github_engineering_evidence | 22 | 6 |
+| EngineeringEvidenceItem | engineering_evidence_items | 26 | 4 |
+| EngineeringEvidenceRefreshRun | engineering_evidence_refresh_runs | 11 | 2 |
+| EngineeringEvidenceManualEntry | engineering_evidence_manual_entries | 12 | 3 |
 | JobRun | job_runs | 9 | 0 |
 | ProjectClientShare | project_client_shares | 12 | 3 |
 
@@ -7117,6 +7376,19 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | GitHubEngineeringEvidence | @@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx") |
 | GitHubEngineeringEvidence | @@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx") |
 | GitHubEngineeringEvidence | @@map("github_engineering_evidence") |
+| EngineeringEvidenceItem | @@unique([projectId, evidenceKey], map: "engineering_evidence_project_key") |
+| EngineeringEvidenceItem | @@index([orgId, projectId, sourceType, sourceSubType, occurredAt], map: "engineering_evidence_org_project_source_time_idx") |
+| EngineeringEvidenceItem | @@index([projectId, provider, status, updatedAt], map: "engineering_evidence_project_provider_status_idx") |
+| EngineeringEvidenceItem | @@index([projectId, repositoryLinkId, branch, occurredAt], map: "engineering_evidence_project_repo_branch_idx") |
+| EngineeringEvidenceItem | @@index([projectId, pullRequestNumber, sourceSubType], map: "engineering_evidence_project_pr_type_idx") |
+| EngineeringEvidenceItem | @@index([projectId, filePath], map: "engineering_evidence_project_file_idx") |
+| EngineeringEvidenceItem | @@index([projectId, routeMethod, routePath], map: "engineering_evidence_project_route_idx") |
+| EngineeringEvidenceItem | @@map("engineering_evidence_items") |
+| EngineeringEvidenceRefreshRun | @@index([orgId, projectId, status, createdAt], map: "engineering_evidence_refresh_org_project_status_idx") |
+| EngineeringEvidenceRefreshRun | @@map("engineering_evidence_refresh_runs") |
+| EngineeringEvidenceManualEntry | @@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx") |
+| EngineeringEvidenceManualEntry | @@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx") |
+| EngineeringEvidenceManualEntry | @@map("engineering_evidence_manual_entries") |
 | JobRun | @@map("job_runs") |
 | ProjectClientShare | @@index([projectId, status]) |
 | ProjectClientShare | @@index([orgId, status]) |
@@ -7161,7 +7433,8 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0031_product_brain_agent_files_step3 | prisma/migrations/0031_product_brain_agent_files_step3/migration.sql | 4761 |
 | 0032_mvp_prd_backed_live_doc_source | prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql | 2845 |
 | 0033_mvp_truth_approver_members | prisma/migrations/0033_mvp_truth_approver_members/migration.sql | 490 |
-| 0034_mvp_github_integration_foundation | prisma/migrations/0034_mvp_github_integration_foundation/migration.sql | 14810 |
+| 0034_mvp_github_integration_foundation | prisma/migrations/0034_mvp_github_integration_foundation/migration.sql | 14809 |
+| 0035_mvp_engineering_evidence_index | prisma/migrations/0035_mvp_engineering_evidence_index/migration.sql | 5957 |
 
 
 ## 7. API Request/Response Schemas
@@ -7319,6 +7592,22 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/generate | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/generation-templates | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | internalAuthGuard + requireManager |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/branch-deploy-truth | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/branch-deploy-truth/manual | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/branch-deploy-truth/refresh | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/engineering-evidence | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/engineering-evidence/:evidenceId | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/engineering-evidence/manual | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/engineering-evidence/refresh | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/engineering-evidence/sources | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/integration-seams | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/integration-seams/manual | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/integration-seams/refresh | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/mock-real-registry | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/mock-real-registry/manual | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/mock-real-registry/refresh | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/todo-fixme | internalAuthGuard |
+| src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/todo-fixme/refresh | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/callback | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/install-url | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/installations | internalAuthGuard |
@@ -7574,6 +7863,11 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/schemas.ts | documentGenerationKindSchema |
 | src/modules/documents/schemas.ts | documentGenerationTemplateSchema |
 | src/modules/documents/schemas.ts | documentGenerationBodySchema |
+| src/modules/engineering-evidence/schemas.ts | engineeringEvidenceParamsSchema |
+| src/modules/engineering-evidence/schemas.ts | engineeringEvidenceItemParamsSchema |
+| src/modules/engineering-evidence/schemas.ts | listEngineeringEvidenceQuerySchema |
+| src/modules/engineering-evidence/schemas.ts | refreshEngineeringEvidenceSchema |
+| src/modules/engineering-evidence/schemas.ts | manualEngineeringEvidenceSchema |
 | src/modules/github/schemas.ts | githubInstallationIdParamsSchema |
 | src/modules/github/schemas.ts | projectGithubParamsSchema |
 | src/modules/github/schemas.ts | projectGithubRepositoryParamsSchema |
@@ -7725,6 +8019,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | diagrams | src/modules/diagrams/service.ts |
 | documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
+| engineering-evidence | src/modules/engineering-evidence/service.ts |
 | github | src/modules/github/service.ts |
 | live-doc | src/modules/live-doc/service.ts |
 | mcp | src/modules/mcp/service.ts |
@@ -8428,6 +8723,10 @@ Source: `src/config/env.ts`.
 | GITHUB_SYNC_MAX_COMMIT_BACKFILL | z.coerce.number().int().min(1).max(5000).default(500) | 500 | no | no |
 | GITHUB_WEBHOOK_MAX_PAYLOAD_BYTES | z.coerce.number().int().min(1024).max(10 * 1024 * 1024).default(1024 * 1024) | 1024 * 1024 | no | no |
 | GITHUB_ALLOWED_REPO_OWNER_ALLOWLIST | z.string().default("") | "" | no | no |
+| ENGINEERING_EVIDENCE_ENABLED | booleanString("true") | - | yes | no |
+| ENGINEERING_EVIDENCE_CONTENT_SCAN_ENABLED | booleanString("false") | - | yes | no |
+| ENGINEERING_EVIDENCE_SCAN_PATH_ALLOWLIST | z.string().default("") | "" | no | no |
+| ENGINEERING_EVIDENCE_MAX_EXCERPT_CHARS | z.coerce.number().int().min(120).max(4000).default(800) | 800 | no | no |
 | MCP_ENABLED | booleanString("false") | - | yes | no |
 | MCP_MODE | z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev") | "local_dev" | no | no |
 | MCP_ALLOW_CONTROLLED_WRITES | booleanString("false") | - | yes | no |

@@ -35,6 +35,7 @@ import { AgentRunMemoryService } from "./modules/agent-context/agent-runs.servic
 import { AgentQualityDriftService } from "./modules/agent-context/quality-drift.service.js";
 import { AgentFilesService } from "./modules/agent-files/service.js";
 import { GitHubIntegrationService } from "./modules/github/service.js";
+import { EngineeringEvidenceService } from "./modules/engineering-evidence/service.js";
 import { McpService } from "./modules/mcp/service.js";
 import type { AppContext } from "./types/index.js";
 
@@ -204,6 +205,7 @@ export function buildContext(input: {
   const agentQualityDriftService = new AgentQualityDriftService(input.prisma, input.env, projectService, auditService);
   const agentFilesService = new AgentFilesService(input.prisma, input.env, projectService, auditService);
   const githubIntegrationService = new GitHubIntegrationService(input.prisma, input.env, projectService, auditService);
+  const engineeringEvidenceService = new EngineeringEvidenceService(input.prisma, input.env, projectService, auditService);
   const mcpService = new McpService(
     input.prisma,
     input.env,
@@ -243,6 +245,7 @@ export function buildContext(input: {
     agentQualityDriftService,
     agentFilesService,
     githubIntegrationService,
+    engineeringEvidenceService,
     mcpService
   };
 

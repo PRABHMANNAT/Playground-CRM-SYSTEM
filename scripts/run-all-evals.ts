@@ -20,12 +20,16 @@ async function main() {
   await run("scripts/run-message-intelligence-evals.ts");
   await run("scripts/run-agent-files-evals.ts");
   await run("scripts/run-github-integration-evals.ts");
+  await run("scripts/run-engineering-evidence-evals.ts");
 
   const socrates = JSON.parse(await readFile(path.resolve("evals", "outputs", "socrates-report.json"), "utf8"));
   const messages = JSON.parse(await readFile(path.resolve("evals", "outputs", "message-intelligence-report.json"), "utf8"));
   const agentFiles = JSON.parse(await readFile(path.resolve("evals", "outputs", "agent-files-report.json"), "utf8"));
   const githubIntegration = JSON.parse(
     await readFile(path.resolve("evals", "outputs", "github-integration-report.json"), "utf8")
+  );
+  const engineeringEvidence = JSON.parse(
+    await readFile(path.resolve("evals", "outputs", "engineering-evidence-report.json"), "utf8")
   );
   const summary = {
     suite: "all",
@@ -34,17 +38,23 @@ async function main() {
       socrates: socrates.summary,
       message_intelligence: messages.summary,
       agent_files: agentFiles.summary,
-      github_integration: githubIntegration.summary
+      github_integration: githubIntegration.summary,
+      engineering_evidence: engineeringEvidence.summary
     },
     gate: {
       passed: Boolean(
-        socrates.gate?.passed && messages.gate?.passed && agentFiles.gate?.passed && githubIntegration.gate?.passed
+        socrates.gate?.passed &&
+          messages.gate?.passed &&
+          agentFiles.gate?.passed &&
+          githubIntegration.gate?.passed &&
+          engineeringEvidence.gate?.passed
       ),
       reasons: [
         ...(socrates.gate?.reasons ?? []),
         ...(messages.gate?.reasons ?? []),
         ...(agentFiles.gate?.reasons ?? []),
-        ...(githubIntegration.gate?.reasons ?? [])
+        ...(githubIntegration.gate?.reasons ?? []),
+        ...(engineeringEvidence.gate?.reasons ?? [])
       ]
     }
   };
@@ -60,6 +70,7 @@ async function main() {
       `- Message intelligence: ${messages.summary.passed}/${messages.summary.total}`,
       `- Agent Files: ${agentFiles.summary.passed}/${agentFiles.summary.total}`,
       `- GitHub Integration: ${githubIntegration.summary.passed}/${githubIntegration.summary.total}`,
+      `- Engineering Evidence: ${engineeringEvidence.summary.passed}/${engineeringEvidence.summary.total}`,
       `- Gate passed: ${summary.gate.passed ? "yes" : "no"}`,
       `- Gate reasons: ${summary.gate.reasons.length > 0 ? summary.gate.reasons.join("; ") : "None"}`
     ].join("\n")

@@ -244,6 +244,21 @@ export const ROUTE_PLAN = [
   "POST /v1/projects/:projectId/github/backfill",
   "GET /v1/projects/:projectId/github/sync-runs",
   "POST /v1/projects/:projectId/github/repositories/:repoLinkId/archive",
+  "GET /v1/projects/:projectId/engineering-evidence",
+  "GET /v1/projects/:projectId/engineering-evidence/:evidenceId",
+  "POST /v1/projects/:projectId/engineering-evidence/refresh",
+  "GET /v1/projects/:projectId/engineering-evidence/sources",
+  "GET /v1/projects/:projectId/mock-real-registry",
+  "POST /v1/projects/:projectId/mock-real-registry/refresh",
+  "POST /v1/projects/:projectId/mock-real-registry/manual",
+  "GET /v1/projects/:projectId/integration-seams",
+  "POST /v1/projects/:projectId/integration-seams/refresh",
+  "POST /v1/projects/:projectId/integration-seams/manual",
+  "GET /v1/projects/:projectId/branch-deploy-truth",
+  "POST /v1/projects/:projectId/branch-deploy-truth/refresh",
+  "POST /v1/projects/:projectId/branch-deploy-truth/manual",
+  "GET /v1/projects/:projectId/todo-fixme",
+  "POST /v1/projects/:projectId/todo-fixme/refresh",
   "GET /v1/mcp/readiness",
   "POST /v1/mcp/tokens",
   "GET /v1/mcp/tokens",
@@ -1115,6 +1130,11 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/projects/:projectId/github/repositories/link")), "Feature 13 GitHub repo link route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/projects/:projectId/github/backfill")), "Feature 13 GitHub backfill route is included");
     runner.assert(step, !ROUTE_PLAN.some((route) => /github.*(merge|comment|create-pr|files\/write|contents)/i.test(route)), "Feature 13 route plan exposes no GitHub write actions");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/engineering-evidence")), "Feature 13 Part 2 engineering evidence routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/mock-real-registry")), "Feature 13 Part 2 Mock vs Real routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/integration-seams")), "Feature 13 Part 2 Integration Seam routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/branch-deploy-truth")), "Feature 13 Part 2 Branch & Deploy Truth routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/todo-fixme")), "Feature 13 Part 2 TODO/FIXME routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

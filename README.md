@@ -23,6 +23,7 @@ Production frontend source is intentionally not included here. The previous mock
 - [Fireflies API Discovery](docs/FIREFLIES_API_DISCOVERY.md)
 - [GitHub Integration Foundation](docs/GITHUB_INTEGRATION.md)
 - [FDE Readiness Dashboard](docs/FDE_READINESS_DASHBOARD.md)
+- [Engineering Evidence Index](docs/ENGINEERING_EVIDENCE_INDEX.md)
 - [API Specification](docs/API_SPEC.md)
 - [API Endpoint Guide](docs/api_point.md)
 - [Schema Source of Truth](docs/schema.md)
@@ -55,6 +56,7 @@ Production frontend source is intentionally not included here. The previous mock
 - OCR-heavy behavior, AI vision summaries by default, raw audio transcription, direct WhatsApp integration, server-side Mermaid rendering, image/PDF diagram export, and autonomous Socrates execution without user apply remain deferred. MVP smoke exists now; dry-run/mock are diagnostics and HTTP smoke is the real staging proof once deployed infrastructure is ready.
 - Fireflies.ai meeting transcripts are communication evidence under provider enum `fireflies_ai`; they do not become Product Brain truth automatically.
 - Feature 13 Part 1 adds a read-first GitHub App integration foundation for installation/repo mapping, optional identity linking, verified webhooks, backfill sync runs, and normalized engineering evidence. It does not write to GitHub, create PRs, comment, auto-merge, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
+- Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index foundation for GitHub records, Agent Runs, route metadata, manual registry notes, Mock vs Real, seams, branch/deploy, and TODO/FIXME evidence. It is read-first, internal-only by default, and does not implement the final dashboard intelligence layer or GitHub writes.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
 - MVP mode exposes only `manual_import` and `fireflies_ai` as direct communication providers; Slack/Gmail/Outlook/Teams/WhatsApp Business remain future/full-product code gated off in MVP mode.

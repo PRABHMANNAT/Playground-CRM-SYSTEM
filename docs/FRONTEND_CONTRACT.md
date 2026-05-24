@@ -1862,3 +1862,18 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 Frontend setup screens can use `/v1/github/readiness`, `/v1/github/install-url`, `/v1/github/installations`, `/v1/github/installations/:installationId/repositories`, `/v1/projects/:projectId/github`, `/v1/projects/:projectId/github/repositories/link`, `/v1/projects/:projectId/github/backfill`, `/v1/projects/:projectId/github/sync-runs`, and `/v1/github/user-link*` routes. Responses expose readiness, read-only mode, write-action-disabled status, installation/repo metadata, repository-project links, sync runs, webhook status summaries, warnings, and limitations.
 
 The UI must label GitHub data as engineering evidence, not Product Brain truth. MVP screens must not expose client-facing GitHub integration, write automation, PR creation, comments, merge actions, repo mutation, or hidden-provider details.
+
+## MVP Engineering Evidence Index Contract
+
+Frontend FDE setup/readiness screens can use these internal read-first routes:
+
+- `GET /v1/projects/:projectId/engineering-evidence`
+- `GET /v1/projects/:projectId/engineering-evidence/sources`
+- `POST /v1/projects/:projectId/engineering-evidence/refresh`
+- `GET /v1/projects/:projectId/mock-real-registry`
+- `GET /v1/projects/:projectId/integration-seams`
+- `GET /v1/projects/:projectId/branch-deploy-truth`
+- `GET /v1/projects/:projectId/todo-fixme`
+- Manual registry POST routes under `/manual`
+
+Render source counts, status, confidence, severity, citations/openTargets, warnings, and limitations. Copy must say engineering evidence is evidence, not Product Brain truth, and Part 2 is not full Conflict Radar, Safe-to-Touch, Rationale Trace, final dashboard intelligence, GitHub write automation, PR creation, comments, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection. If no frontend source is connected, seam status should be shown as `unknown` with explicit low-confidence limitations. Deployment truth must not claim staging or production without deployment evidence.

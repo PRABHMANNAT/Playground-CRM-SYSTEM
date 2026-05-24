@@ -1138,6 +1138,25 @@ function createContext() {
     getFileVersion: vi.fn(async () => ({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" }))
   };
 
+  const engineeringEvidenceService = {
+    listEvidence: vi.fn(async () => ({
+      projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      items: [{ id: "11111111-1111-4111-8111-111111111111", sourceType: "github", sourceSubType: "pull_request", notice: "Engineering evidence is evidence, not Product Brain truth." }],
+      evidenceCount: 1,
+      readOnly: true,
+      truthMutationAllowed: false,
+      githubWritesAllowed: false
+    })),
+    getEvidence: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111", readOnly: true, truthMutationAllowed: false })),
+    refresh: vi.fn(async () => ({ status: "completed", normalizedCount: 1, readOnly: true, truthMutationAllowed: false })),
+    listSources: vi.fn(async () => ({ projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90", counts: { "github:github:pull_request": 1 }, readOnly: true })),
+    listMockRealRegistry: vi.fn(async () => ({ items: [{ id: "mock-real:1", status: "mocked" }], readOnly: true, truthMutationAllowed: false })),
+    listIntegrationSeams: vi.fn(async () => ({ items: [{ id: "seam:1", status: "unknown" }], readOnly: true, truthMutationAllowed: false })),
+    listBranchDeployTruth: vi.fn(async () => ({ items: [{ id: "branch:1", status: "open_pr" }], readOnly: true, truthMutationAllowed: false })),
+    listTodoFixme: vi.fn(async () => ({ items: [{ id: "todo:1", label: "TODO" }], readOnly: true, truthMutationAllowed: false })),
+    createManualEntry: vi.fn(async () => ({ id: "manual-1", manual: true, readOnly: true, truthMutationAllowed: false }))
+  };
+
   const auditService = {
     record: vi.fn(),
     listProjectEvents: vi.fn(async () => ({
@@ -1309,7 +1328,8 @@ function createContext() {
       clientViewService,
       agentContextPackService,
       agentRunMemoryService,
-      agentFilesService
+      agentFilesService,
+      engineeringEvidenceService
     }
   } as unknown as AppContext;
 }
@@ -1419,6 +1439,8 @@ describe("route contracts", () => {
       { method: "POST", url: `/v1/projects/${projectId}/agent-context-packs/22222222-2222-4222-8222-222222222222/exports`, payload: { format: "markdown" } },
       { method: "GET", url: `/v1/projects/${projectId}/agent-files` },
       { method: "POST", url: `/v1/projects/${projectId}/agent-files/default/generate`, payload: {} },
+      { method: "GET", url: `/v1/projects/${projectId}/engineering-evidence` },
+      { method: "POST", url: `/v1/projects/${projectId}/engineering-evidence/refresh`, payload: {} },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -1438,6 +1460,8 @@ describe("route contracts", () => {
     vi.mocked(context.services.agentContextPackService.generateExport).mockClear();
     vi.mocked(context.services.agentFilesService.listFileSets).mockClear();
     vi.mocked(context.services.agentFilesService.generateFileSet).mockClear();
+    vi.mocked(context.services.engineeringEvidenceService.listEvidence).mockClear();
+    vi.mocked(context.services.engineeringEvidenceService.refresh).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -1473,6 +1497,8 @@ describe("route contracts", () => {
     expect(context.services.agentContextPackService.generateExport).not.toHaveBeenCalled();
     expect(context.services.agentFilesService.listFileSets).not.toHaveBeenCalled();
     expect(context.services.agentFilesService.generateFileSet).not.toHaveBeenCalled();
+    expect(context.services.engineeringEvidenceService.listEvidence).not.toHaveBeenCalled();
+    expect(context.services.engineeringEvidenceService.refresh).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -1642,6 +1668,57 @@ describe("route contracts", () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.json().error.code).toBe("agent_context_client_safe_export_unavailable");
+  });
+
+  it("supports MVP Engineering Evidence Index foundation routes", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const evidenceId = "11111111-1111-4111-8111-111111111111";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    const listResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/engineering-evidence`, headers });
+    expect(listResponse.statusCode).toBe(200);
+    expect(context.services.engineeringEvidenceService.listEvidence).toHaveBeenCalledWith(
+      projectId,
+      { userId: "user-1", orgId: "org-1" },
+      expect.objectContaining({ limit: 50 })
+    );
+
+    const sourcesResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/engineering-evidence/sources`, headers });
+    expect(sourcesResponse.statusCode).toBe(200);
+
+    const refreshResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/engineering-evidence/refresh`,
+      headers,
+      payload: { sourceTypes: ["github", "agent_run", "route_registry"] }
+    });
+    expect(refreshResponse.statusCode).toBe(202);
+
+    const itemResponse = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/engineering-evidence/${evidenceId}`, headers });
+    expect(itemResponse.statusCode).toBe(200);
+
+    for (const route of ["mock-real-registry", "integration-seams", "branch-deploy-truth", "todo-fixme"]) {
+      const response = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/${route}`, headers });
+      expect(response.statusCode).toBe(200);
+    }
+
+    const manualResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/branch-deploy-truth/manual`,
+      headers,
+      payload: {
+        targetKind: "deploy_state",
+        title: "Manual MVP deploy note",
+        status: "unknown",
+        confidence: "medium"
+      }
+    });
+    expect(manualResponse.statusCode).toBe(201);
+    expect(context.services.engineeringEvidenceService.createManualEntry).toHaveBeenCalledWith(
+      projectId,
+      { userId: "user-1", orgId: "org-1" },
+      expect.objectContaining({ entryType: "branch_deploy_truth", status: "unknown" })
+    );
   });
 
   it("enforces manager-only project creation", async () => {

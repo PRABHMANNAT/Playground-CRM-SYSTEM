@@ -35,6 +35,7 @@ import type { AgentRunMemoryService } from "../modules/agent-context/agent-runs.
 import type { AgentQualityDriftService } from "../modules/agent-context/quality-drift.service.js";
 import type { AgentFilesService } from "../modules/agent-files/service.js";
 import type { GitHubIntegrationService } from "../modules/github/service.js";
+import type { EngineeringEvidenceService } from "../modules/engineering-evidence/service.js";
 import type { McpService } from "../modules/mcp/service.js";
 
 export interface AppServices {
@@ -66,6 +67,7 @@ export interface AppServices {
   agentQualityDriftService: AgentQualityDriftService;
   agentFilesService: AgentFilesService;
   githubIntegrationService: GitHubIntegrationService;
+  engineeringEvidenceService: EngineeringEvidenceService;
   mcpService: McpService;
 }
 

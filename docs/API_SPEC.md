@@ -2531,3 +2531,28 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 ## Feature 13 GitHub Integration Foundation
 
 GitHub routes are internal `/v1` routes for readiness, install URL/callback, installation/repository listing, project repository links, backfill, sync-run listing, user-link status/start/callback/revoke, and `POST /v1/webhooks/github`. They require authenticated non-client access except the signed webhook endpoint, enforce project/org scoping, and expose read-only status/warnings. Installation callbacks and repository linking verify GitHub App installation/repository metadata outside test mode before persistence. User identity callbacks accept direct GitHub IDs only in test mode; production user linking requires OAuth code exchange. Webhooks verify `X-Hub-Signature-256`, dedupe by delivery ID/event/installation, and also dedupe invalid-signature deliveries before processing. Backfill is read-only and pulls bounded repository metadata, branches, PRs, PR changed files, commits, commit changed files, PR reviews, and PR review comments into normalized engineering evidence. The contract intentionally excludes GitHub PR creation, comments, review requests, file writes, branch writes, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, accepted decisions, and proposal accept/reject actions.
+
+## Feature 13 Part 2 Engineering Evidence Index
+
+MVP Feature 13 Part 2 adds read-first internal APIs:
+
+- `GET /v1/projects/:projectId/engineering-evidence`
+- `GET /v1/projects/:projectId/engineering-evidence/:evidenceId`
+- `POST /v1/projects/:projectId/engineering-evidence/refresh`
+- `GET /v1/projects/:projectId/engineering-evidence/sources`
+- `POST /v1/projects/:projectId/engineering-evidence/manual`
+- `GET /v1/projects/:projectId/mock-real-registry`
+- `POST /v1/projects/:projectId/mock-real-registry/refresh`
+- `POST /v1/projects/:projectId/mock-real-registry/manual`
+- `GET /v1/projects/:projectId/integration-seams`
+- `POST /v1/projects/:projectId/integration-seams/refresh`
+- `POST /v1/projects/:projectId/integration-seams/manual`
+- `GET /v1/projects/:projectId/branch-deploy-truth`
+- `POST /v1/projects/:projectId/branch-deploy-truth/refresh`
+- `POST /v1/projects/:projectId/branch-deploy-truth/manual`
+- `GET /v1/projects/:projectId/todo-fixme`
+- `POST /v1/projects/:projectId/todo-fixme/refresh`
+
+The refresh flow normalizes Part 1 GitHub evidence, Agent Run Memory, backend route registry evidence, and manual entries into provider-neutral engineering evidence. Foundation views expose Mock vs Real, Integration Seams, Branch & Deploy Truth, and TODO/FIXME inputs for future FDE screens. Responses include read-only/no-truth-mutation warnings, limitations, confidence, citations/openTargets, and source counts where available.
+
+These routes are internal project routes and block client-token users. In `mvp-v0`, active internal project members may read safe evidence according to the MVP access profile, while setup/manual/refresh paths remain authenticated internal operations. Part 2 does not implement full Conflict Radar, Safe-to-Touch, Rationale Trace, final dashboard intelligence, GitHub writes, PR creation, comments, auto-merge, broad repo scanning, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decisions.

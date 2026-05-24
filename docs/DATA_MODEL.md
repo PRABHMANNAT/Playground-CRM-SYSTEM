@@ -1589,4 +1589,14 @@ The migration is additive and does not alter Product Brain, Live Doc, documents,
 
 Feature 13 Part 1 adds additive tables for read-first GitHub App installation and engineering evidence: `github_installations`, `github_repositories`, `github_repository_project_links`, `github_user_links`, `github_webhook_events`, `github_sync_runs`, and `github_engineering_evidence`. The tables are org/project scoped where applicable, link repositories to projects explicitly, store sync/webhook/evidence metadata, and keep optional GitHub user identity mapping separate from app installation access.
 
+## Feature 13 Part 2: MVP Engineering Evidence Models
+
+Feature 13 Part 2 adds additive provider-neutral tables: `engineering_evidence_items`, `engineering_evidence_refresh_runs`, and `engineering_evidence_manual_entries`.
+
+`engineering_evidence_items` stores read-first project-scoped evidence from Part 1 GitHub records, Agent Run Memory, backend route registry metadata, and manual registry entries. Queryable fields include provider, source type/subtype, repository link, repository owner/name, branch, SHA, PR number, file path, line range, route method/path, environment, GitHub actor identity, mapped Orchestra user, status, confidence, severity, source URL, provider raw ID, normalized title/summary, citations, openTargets, metadata, timestamps, and archive marker.
+
+`engineering_evidence_refresh_runs` records refresh status, source types, counts, warnings, and errors. `engineering_evidence_manual_entries` stores internal manual engineering notes for Mock vs Real, Integration Seams, Branch & Deploy Truth, TODO/FIXME, and general evidence.
+
+The migration is additive and does not change Product Brain, Live Doc, documents, communications, Agent Context, Agent Files, MCP, auth, membership, proposal, or GitHub Part 1 tables. It stores no raw GitHub tokens, GitHub private keys, webhook secrets, OAuth secrets, provider credentials, raw MCP tokens, raw `.env` values, or full unbounded repository contents.
+
 The tables do not store raw GitHub tokens, private keys, webhook secrets, OAuth secrets, provider credentials, MCP tokens, raw repository contents, or unbounded webhook payloads. GitHub rows are engineering evidence and cannot mutate Product Brain, Live Doc, accepted decisions, accepted changes, proposals, or source documents.

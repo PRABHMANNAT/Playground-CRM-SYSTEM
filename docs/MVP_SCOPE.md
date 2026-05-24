@@ -137,4 +137,8 @@ MVP does not write generated files to GitHub or the local repo, open PRs, create
 
 MVP includes the read-first GitHub Integration Foundation: GitHub App installation metadata, repository/project mapping, optional identity-only GitHub user linking, signed webhook ingestion, dedupe, safe backfill sync runs, and normalized engineering evidence for future FDE Readiness Dashboard work. Backfill covers bounded repository metadata, branches, PRs, PR changed files, commits, commit changed files, PR reviews, and PR review comments without repo mutation or unbounded source-content storage.
 
+## Feature 13 Part 2 Scope
+
+MVP includes the read-first Engineering Evidence Index foundation: provider-neutral evidence items, refresh runs, manual registry entries, Mock vs Real foundation, Integration Seams foundation, Branch & Deploy Truth foundation, TODO/FIXME foundation, and Agent Run evidence normalization. Engineering evidence is evidence, not Product Brain truth. Part 2 does not implement final FDE dashboard intelligence, Conflict Radar, Safe-to-Touch, Rationale Trace, GitHub writes, PR creation, comments, auto-merge, broad repo scanning, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection.
+
 MVP does not implement client-facing GitHub integration, GitHub PR creation, comments, review requests, branch creation, file writes, repo mutation, broad content scanning, auto-merge, Product Brain mutation, Live Doc mutation, accepted-decision creation, or proposal acceptance/rejection through GitHub data.
