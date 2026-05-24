@@ -1349,6 +1349,85 @@ describe("DashboardService", () => {
     expect(JSON.stringify(payload)).toContain("no GitHub writes");
   });
 
+  it("excludes MVP-hidden provider details from stored readiness dashboard rows", async () => {
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [],
+          changeProposals: [],
+          decisions: [],
+          artifacts: [],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(async ({ data }) => ({ id: "snap-fde-mvp", computedAt: new Date(), payloadJson: data.payloadJson })), update: vi.fn() },
+      engineeringEvidenceItem: { findMany: vi.fn().mockResolvedValue([]) },
+      engineeringEvidenceManualEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      fdeReadinessFinding: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "hidden-provider-finding",
+            findingType: "conflict",
+            findingSubType: "communication_overlap",
+            targetKind: "file",
+            targetRef: "src/modules/dashboard/service.ts",
+            status: "active",
+            severity: "watch",
+            confidence: "medium",
+            summary: "Slack thread client-payment-change indicates a possible overlap",
+            whyItMatters: "Gmail and Microsoft Teams evidence mention the same file.",
+            suggestedAction: "Check the Slack thread before editing.",
+            sourceDomainsJson: ["slack"],
+            evidenceIdsJson: [],
+            affectedJson: { files: ["src/modules/dashboard/service.ts"] },
+            actorsJson: [],
+            citationsJson: [{ provider: "slack", title: "Slack thread client-payment-change", sourceType: "communication" }],
+            openTargetsJson: [{ targetType: "slack_thread", targetRef: { channel: "client-payment-change" } }],
+            reasonsJson: ["Slack and Gmail evidence"],
+            limitationsJson: [],
+            warningsJson: []
+          }
+        ])
+      },
+      fdeRationaleTrace: { findMany: vi.fn().mockResolvedValue([]) },
+      fdeDecisionEngineeringLink: { findMany: vi.fn().mockResolvedValue([]) }
+    } as any;
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"] } as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+    const serialized = JSON.stringify(payload).toLowerCase();
+
+    expect(serialized).not.toContain("slack");
+    expect(serialized).not.toContain("gmail");
+    expect(serialized).not.toContain("microsoft teams");
+    expect(serialized).not.toContain("client-payment-change");
+    expect(JSON.stringify(payload)).toContain("Some communication providers are disabled in MVP mode");
+  });
+
   it("creates MVP dashboard context snapshots through Agent Context Packs without truth mutation", async () => {
     const createPack = vi.fn().mockResolvedValue({ id: "context-pack-1", title: "Context snapshot" });
     const prisma = {

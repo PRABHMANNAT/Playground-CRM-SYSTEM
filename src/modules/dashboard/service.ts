@@ -80,6 +80,8 @@ type DashboardReadinessSections = {
 const SNAPSHOT_STALE_MS = 5 * 60 * 1000;
 const BRAIN_STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 const READ_ONLY_WARNING = "MVP FDE readiness dashboard is read-first: no GitHub writes, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, or proposal accept/reject.";
+const MVP_HIDDEN_PROVIDER_LIMITATION = "Some communication providers are disabled in MVP mode, so their evidence was not included.";
+const MVP_HIDDEN_PROVIDER_TERMS = ["slack", "gmail", "outlook", "microsoft_teams", "microsoft teams", "teams", "whatsapp", "whatsapp_business"];
 
 type TeamMember = {
   membershipId: string;
@@ -1394,15 +1396,15 @@ export class DashboardService {
     ]);
     const visibleEvidence = this.filterMvpDashboardEvidence(evidence);
     const visibleManualEntries = this.filterMvpDashboardEvidence(manualEntries);
-    const mockItems = this.buildMockRealDashboardItems(visibleEvidence, visibleManualEntries);
-    const seamItems = this.buildIntegrationSeamDashboardItems(visibleEvidence, visibleManualEntries);
-    const conflictItems = this.findingItems(findings, "conflict");
-    const safeItems = this.findingItems(findings, "safe_to_touch");
-    const duplicateItems = this.findingItems(findings, "duplicate_work");
-    const liveItems = this.findingItems(findings, "live_working_signal");
-    const branchDeployItems = this.buildBranchDeployDashboardItems(visibleEvidence, visibleManualEntries);
-    const todoItems = this.buildTodoDashboardItems(visibleEvidence, visibleManualEntries);
-    const traceItems = traces.map((trace: any) => ({
+    const mockItems = this.sanitizeMvpDashboardItems(this.buildMockRealDashboardItems(visibleEvidence, visibleManualEntries));
+    const seamItems = this.sanitizeMvpDashboardItems(this.buildIntegrationSeamDashboardItems(visibleEvidence, visibleManualEntries));
+    const conflictItems = this.sanitizeMvpDashboardItems(this.findingItems(findings, "conflict"));
+    const safeItems = this.sanitizeMvpDashboardItems(this.findingItems(findings, "safe_to_touch"));
+    const duplicateItems = this.sanitizeMvpDashboardItems(this.findingItems(findings, "duplicate_work"));
+    const liveItems = this.sanitizeMvpDashboardItems(this.findingItems(findings, "live_working_signal"));
+    const branchDeployItems = this.sanitizeMvpDashboardItems(this.buildBranchDeployDashboardItems(visibleEvidence, visibleManualEntries));
+    const todoItems = this.sanitizeMvpDashboardItems(this.buildTodoDashboardItems(visibleEvidence, visibleManualEntries));
+    const traceItems = this.sanitizeMvpDashboardItems(traces.map((trace: any) => ({
       id: trace.id,
       anchorType: trace.anchorType,
       anchorRef: trace.anchorRef,
@@ -1414,8 +1416,8 @@ export class DashboardService {
       citations: asArray(trace.citationsJson),
       openTargets: asArray(trace.openTargetsJson),
       limitations: asArray(trace.limitationsJson)
-    }));
-    const decisionLinkItems = decisionLinks.map((link: any) => ({
+    })));
+    const decisionLinkItems = this.sanitizeMvpDashboardItems(decisionLinks.map((link: any) => ({
       id: link.id,
       decisionId: link.decisionId,
       targetType: link.targetType,
@@ -1425,7 +1427,7 @@ export class DashboardService {
       citations: asArray(link.citationsJson),
       openTargets: asArray(link.openTargetsJson),
       limitations: asArray(link.limitationsJson)
-    }));
+    })));
     const mockCounts = countBy(mockItems, (item: any) => item.status ?? "unknown");
     const seamCounts = countBy(seamItems, (item: any) => item.status ?? "unknown");
     const conflictCounts = countBy(conflictItems, (item: any) => item.severity ?? "info");
@@ -1467,7 +1469,7 @@ export class DashboardService {
       warnings: [READ_ONLY_WARNING]
     };
     const contextSnapshotSuggestions = this.buildContextSnapshotSuggestions({ conflictItems, safeItems, seamItems, mockItems, branchDeployItems, todoItems });
-    const hiddenProviderWarning = isMvpMode(this.env) ? ["Some communication providers are disabled in MVP mode, so their evidence was not included."] : [];
+    const hiddenProviderWarning = isMvpMode(this.env) ? [MVP_HIDDEN_PROVIDER_LIMITATION] : [];
     return {
       readinessSummary,
       mockVsRealRegistry: { counts: withKnownStatuses(mockCounts, ["real", "partial", "mocked", "assumed", "broken", "deprecated", "unknown"]), items: mockItems, limitations: mockItems.length ? [] : ["No Mock vs Real evidence available yet."] },
@@ -1515,6 +1517,23 @@ export class DashboardService {
       if (!provider) return true;
       return ["github", "orchestra", "manual", "manual_import", "fireflies_ai", "route_registry"].includes(provider) ||
         isProviderEnabledForMvp(this.env, provider as CommunicationProvider);
+    });
+  }
+
+  private sanitizeMvpDashboardItems<T extends unknown>(items: T[]): T[] {
+    if (!isMvpMode(this.env)) return items;
+    return items.map((item) => {
+      const hadHiddenProvider = containsMvpHiddenProviderValue(item);
+      const sanitized = sanitizeMvpHiddenProviderValue(item);
+      const normalized = sanitized && typeof sanitized === "object" ? sanitized as Record<string, unknown> : item as Record<string, unknown>;
+      if (hadHiddenProvider) {
+        normalized.limitations = uniqueStrings([...asArray(normalized.limitations).map(String), MVP_HIDDEN_PROVIDER_LIMITATION]);
+        normalized.warnings = uniqueStrings([...asArray(normalized.warnings).map(String), MVP_HIDDEN_PROVIDER_LIMITATION]);
+        normalized.citations = asArray(normalized.citations).filter((citation) => !containsMvpHiddenProviderValue(citation));
+        normalized.openTargets = asArray(normalized.openTargets).filter((target) => !containsMvpHiddenProviderValue(target));
+        normalized.sourceDomains = asArray(normalized.sourceDomains).filter((source) => !containsMvpHiddenProviderValue(source));
+      }
+      return normalized as T;
     });
   }
 
@@ -2554,6 +2573,52 @@ function countAgentQualityFindingPressure(rows: Array<{ findingsJson?: unknown }
 
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function uniqueStrings(items: string[]) {
+  return Array.from(new Set(items.filter(Boolean)));
+}
+
+function containsMvpHiddenProviderValue(value: unknown): boolean {
+  const serialized = safeStringify(value).toLowerCase();
+  return MVP_HIDDEN_PROVIDER_TERMS.some((term) => serialized.includes(term));
+}
+
+function sanitizeMvpHiddenProviderValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => sanitizeMvpHiddenProviderValue(item))
+      .filter((item) => item !== null);
+  }
+  if (value && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    if (isMvpHiddenProviderObject(source)) return null;
+    return Object.entries(source).reduce<Record<string, unknown>>((acc, [key, entry]) => {
+      const sanitized = sanitizeMvpHiddenProviderValue(entry);
+      if (sanitized !== null) acc[key] = sanitized;
+      return acc;
+    }, {});
+  }
+  if (typeof value === "string" && containsMvpHiddenProviderValue(value)) {
+    return "[mvp-hidden-provider-evidence]";
+  }
+  return value;
+}
+
+function isMvpHiddenProviderObject(value: Record<string, unknown>) {
+  const providerKeys = ["provider", "providerName", "sourceProvider", "sourceType", "sourceDomain", "targetType", "type"];
+  return providerKeys.some((key) => {
+    const entry = value[key];
+    return typeof entry === "string" && MVP_HIDDEN_PROVIDER_TERMS.some((term) => entry.toLowerCase().includes(term));
+  });
+}
+
+function safeStringify(value: unknown) {
+  try {
+    return JSON.stringify(value ?? "");
+  } catch {
+    return String(value ?? "");
+  }
 }
 
 function countBy<T>(items: T[], keyFn: (item: T) => string | null | undefined): Record<string, number> {

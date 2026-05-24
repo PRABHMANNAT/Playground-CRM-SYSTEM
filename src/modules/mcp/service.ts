@@ -57,6 +57,14 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
 
 const ALL_TOOLS: McpToolName[] = [...DEFAULT_READ_TOOLS, "orchestra.refresh_agent_files", "orchestra.record_agent_run"];
 
+const READINESS_MCP_TOOLS = new Set<McpToolName>([
+  "orchestra.get_readiness_dashboard",
+  "orchestra.get_conflict_radar",
+  "orchestra.get_safe_to_touch",
+  "orchestra.get_live_working_map",
+  "orchestra.get_rationale_trace"
+]);
+
 const SECRET_VALUE_PATTERN =
   /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|mcp_[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|postgresql:\/\/\S+:\S+@\S+|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ANON_KEY)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
 
@@ -450,6 +458,13 @@ export class McpService {
     }
 
     await this.auditSafe(principal, "mcp_tool_invoked", projectId ?? null, { toolName, result: "ok" });
+    if (READINESS_MCP_TOOLS.has(toolName)) {
+      await this.auditSafe(principal, "dashboard.mcp_readiness_read", projectId ?? null, {
+        dashboardKind: "fde_readiness",
+        toolName,
+        result: "ok"
+      });
+    }
     return toMcpToolResult(this.wrapEvidence(data));
   }
 
@@ -490,6 +505,13 @@ export class McpService {
       throw new AppError(404, "MCP resource not found", "mcp_resource_not_found");
     }
     await this.auditSafe(principal, "mcp_resource_read", parsed.projectId ?? null, { uri });
+    if (parsed.kind === "dashboard") {
+      await this.auditSafe(principal, "dashboard.mcp_readiness_read", parsed.projectId ?? null, {
+        dashboardKind: "fde_readiness",
+        uri,
+        result: "ok"
+      });
+    }
     return {
       contents: [
         {
