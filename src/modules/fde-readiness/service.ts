@@ -447,8 +447,15 @@ export class FdeReadinessIntelligenceService {
       ...(query.targetKind ? { targetKind: query.targetKind } : {}),
       ...(query.targetRef ? { targetRef: query.targetRef } : {})
     };
-    const rows = await this.prisma.fdeReadinessFinding.findMany({ where, orderBy: [{ severity: "desc" }, { updatedAt: "desc" }], take: query.limit });
-    return this.baseCollection(projectId, rows.map((row: any) => this.findingDto(row)));
+    const rows = await this.prisma.fdeReadinessFinding.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }],
+      take: Math.min(query.limit * 5, 1000)
+    });
+    const sortedRows = rows
+      .sort((a: any, b: any) => severityRank(b.severity) - severityRank(a.severity) || timestamp(b.updatedAt) - timestamp(a.updatedAt))
+      .slice(0, query.limit);
+    return this.baseCollection(projectId, sortedRows.map((row: any) => this.findingDto(row)));
   }
 
   private async loadProject(projectId: string, actor: Actor) {
@@ -705,6 +712,13 @@ function freshness(date: Date | null) {
 
 function timestamp(date: Date | null) {
   return date ? date.getTime() : 0;
+}
+
+function severityRank(severity: string | null | undefined) {
+  if (severity === "blocking") return 3;
+  if (severity === "watch") return 2;
+  if (severity === "info") return 1;
+  return 0;
 }
 
 function redact(value: string) {

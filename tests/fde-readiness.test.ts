@@ -161,6 +161,51 @@ describe("FdeReadinessIntelligenceService", () => {
     }));
   });
 
+  it("orders listed findings by readiness severity before recency", async () => {
+    const older = new Date("2026-05-23T00:00:00Z");
+    const newer = new Date("2026-05-24T00:00:00Z");
+    const row = (id: string, severity: string, updatedAt: Date) => ({
+      id,
+      projectId,
+      findingType: "conflict",
+      findingSubType: "overlapping_edit",
+      findingKey: id,
+      targetKind: "file",
+      targetRef: `src/${id}.ts`,
+      status: "active",
+      severity,
+      confidence: "high",
+      summary: id,
+      whyItMatters: null,
+      suggestedAction: null,
+      sourceDomainsJson: ["github"],
+      evidenceIdsJson: [],
+      affectedJson: {},
+      actorsJson: [],
+      citationsJson: [],
+      openTargetsJson: [],
+      reasonsJson: [],
+      limitationsJson: [],
+      warningsJson: [],
+      updatedAt
+    });
+    const { service, prisma } = createService([], {
+      fdeReadinessFinding: {
+        upsert: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([
+          row("recent-watch", "watch", newer),
+          row("old-blocking", "blocking", older),
+          row("recent-info", "info", newer)
+        ])
+      }
+    });
+
+    const result = await service.listConflicts(projectId, actor, { limit: 3 });
+
+    expect(prisma.fdeReadinessFinding.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 15 }));
+    expect(result.items.map((item: any) => item.severity)).toEqual(["blocking", "watch", "info"]);
+  });
+
   it("fails disabled mode and does not call Product Brain, Live Doc, proposal, or GitHub write services", async () => {
     const { service, prisma } = createService([], {});
     (service as any).env.FDE_READINESS_INTELLIGENCE_ENABLED = false;
