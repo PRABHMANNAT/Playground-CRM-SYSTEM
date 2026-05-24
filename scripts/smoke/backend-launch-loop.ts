@@ -1647,11 +1647,28 @@ async function runHttp(config: SmokeConfig): Promise<SmokeReport> {
     const dashboardPayload = isRecord(getPath(dashboardData, ["data"]))
       ? requireRecordPath(dashboardData, ["data"], "project dashboard payload")
       : requireRecordPath(dashboardData, [], "project dashboard payload");
+    const dashboardKind = requireStringPath(dashboardPayload, ["dashboardKind"], "project dashboard kind");
+    runner.assert(step, dashboardKind === "fde_readiness", "Project dashboard is readiness-first with dashboardKind=fde_readiness");
+    requireRecordPath(dashboardPayload, ["readinessSummary"], "project dashboard readinessSummary");
+    requireRecordPath(dashboardPayload, ["operationalSummary"], "project dashboard operationalSummary");
+    requireRecordPath(dashboardPayload, ["mockVsRealRegistry"], "project dashboard Mock vs Real section");
+    requireRecordPath(dashboardPayload, ["integrationSeams"], "project dashboard Integration Seams section");
+    requireRecordPath(dashboardPayload, ["conflictRadar"], "project dashboard Conflict Radar section");
+    requireRecordPath(dashboardPayload, ["safeToTouchMap"], "project dashboard Safe-to-Touch section");
+    requireRecordPath(dashboardPayload, ["liveWorkingMap"], "project dashboard Live Working Map section");
+    requireRecordPath(dashboardPayload, ["rationaleTraces"], "project dashboard Rationale Trace section");
+    requireRecordPath(dashboardPayload, ["decisionLog"], "project dashboard Decision Log section");
+    requireRecordPath(dashboardPayload, ["branchDeployTruth"], "project dashboard Branch & Deploy Truth section");
+    requireRecordPath(dashboardPayload, ["agentActivity"], "project dashboard Agent Activity section");
+    requireRecordPath(dashboardPayload, ["todoFixme"], "project dashboard TODO/FIXME section");
+    requireRecordPath(dashboardPayload, ["contextSnapshotSuggestions"], "project dashboard Context Snapshot Suggestions section");
     requireStringPath(dashboardPayload, ["computedAt"], "project dashboard");
-    requireRecordPath(dashboardPayload, ["documents"], "project dashboard documents");
-    requireRecordPath(dashboardPayload, ["brain"], "project dashboard brain");
-    requireRecordPath(dashboardPayload, ["changes"], "project dashboard changes");
-    requireRecordPath(dashboardPayload, ["communication"], "project dashboard communication");
+    requireRecordPath(dashboardPayload, ["operationalSummary", "documents"], "project dashboard operational documents");
+    requireRecordPath(dashboardPayload, ["operationalSummary", "brain"], "project dashboard operational brain");
+    requireRecordPath(dashboardPayload, ["operationalSummary", "changes"], "project dashboard operational changes");
+    requireRecordPath(dashboardPayload, ["operationalSummary", "communication"], "project dashboard operational communication");
+    runner.proof("fdeDashboardReadinessFirstVerified", true);
+    runner.proof("operationalSummaryPreserved", true);
     runner.proof("dashboardFreshnessVerified", true);
     runner.proof("dashboardPressureVerified", true);
     const teamSummary = await runner.request(step, "GET", `/v1/projects/${projectId}/team-summary`, undefined, { token: managerToken });

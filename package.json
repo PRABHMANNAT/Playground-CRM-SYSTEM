@@ -44,6 +44,10 @@
     "ops:staging-seed:dry-run": "tsx scripts/ops/production-readiness.ts --check=staging-seed",
     "ops:release-rehearsal:dry-run": "tsx scripts/ops/production-readiness.ts --check=release-rehearsal",
     "ops:load:dry-run": "tsx scripts/ops/production-readiness.ts --check=load",
+    "feature13:release-gate": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp",
+    "feature13:release-gate:dry-run": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp --allow-missing-live-db",
+    "feature13:release-gate:mvp": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp",
+    "feature13:release-gate:mvp:dry-run": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp --allow-missing-live-db",
     "ops:github-secrets:check": "tsx scripts/ops/check-github-actions-secrets.ts",
     "security:scan:local": "tsx scripts/ops/security-scan-local.ts"
   },

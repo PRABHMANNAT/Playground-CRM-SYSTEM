@@ -16,6 +16,9 @@ The authoritative commands remain:
 ```powershell
 npm run eval:socrates
 npm run eval:messages
+npm run eval:github-integration
+npm run eval:engineering-evidence
+npm run eval:fde-readiness
 npm run eval:all
 ```
 
@@ -43,6 +46,16 @@ It validates more than answer text. The gate scores:
 Fireflies.ai coverage is part of the communication and Socrates eval surface. Meeting transcript cases validate false-positive resistance, explicit requirement-change language, explicit approval/decision language, blocker/risk/action-item classification, ambiguous discussion handling, invalid-ref suppression, duplicate/edited transcript behavior, timestamped segment citations, current-truth precedence over raw transcripts, provenance citation to the original meeting segment, and client-safe transcript leakage denial.
 
 Part 10 adds MVP Socrates eval categories for generated PRD/SRS quality, manual context retrieval, image-caption retrieval, coding requirements extraction, Mermaid diagram safety, responsibility/task Q&A, Socrates action suggestion behavior, Fireflies transcript retrieval, MVP provider gating, and low-evidence honesty. These cases run in `npm run eval:socrates` and `npm run eval:all`; dry-run/mock smoke never replaces eval gates and cannot claim live AI launch proof.
+
+Feature 13 Part 5 adds a production hardening release gate around the GitHub-powered FDE Readiness Dashboard. The Feature 13 eval/smoke set must cover GitHub evidence normalization, Mock vs Real accuracy, Integration Seam accuracy, Conflict Radar, Safe-to-Touch scoring, Duplicate Work, Live Working Map evidence, Branch & Deploy Truth honesty, TODO/FIXME aggregation, dashboard prioritization, Context Snapshot quality, Socrates readiness Q&A, Product Brain Agent Files readiness projection honesty, and MVP disabled-provider leakage. Rationale Trace evals are mandatory: weak semantic distractors must be labeled low confidence or abstained, not confirmed.
+
+Run the static release gate after evals:
+
+```powershell
+npm run feature13:release-gate:dry-run
+```
+
+The release gate is not a replacement for evals. It verifies that evals/smoke/docs are wired, that Feature 13 migrations are additive, that the dashboard route remains readiness-first, and that read-only/truth-model guardrails remain present. Non-dry-run release still requires live Supabase schema verification and real HTTP smoke before launch proof can be claimed.
 
 The MVP Socrates eval release floor is at least 85 synthetic cases, enforced by `SOCRATES_TARGETS` and `tests/mvp-eval-coverage.test.ts`. Current materialized MVP Socrates cases: 85. Release floor: 85.
 

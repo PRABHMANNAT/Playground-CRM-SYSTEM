@@ -22,3 +22,4 @@ artifacts/smoke/*.md
 artifacts/ops/*.json
 artifacts/ops/*.md
 !artifacts/ops/.gitkeep
+supabase/.temp/

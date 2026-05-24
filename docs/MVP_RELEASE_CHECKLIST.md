@@ -47,9 +47,12 @@ npm run smoke:backend:dry-run
 npm run smoke:backend:mock
 npm run smoke:mvp:dry-run
 npm run smoke:mvp:mock
+npm run feature13:release-gate:dry-run
 ```
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
+
+Feature 13 release hardening requires the dry-run release gate plus live Supabase compatibility verification. The dry-run gate checks the GitHub/FDE migrations for destructive operations, confirms the canonical dashboard payload is readiness-first, checks truth/no-write guardrails, validates Socrates/MCP/Agent Files readiness wiring, verifies smoke/eval/doc wiring, and confirms MVP hidden-provider redaction. The non-dry-run gate remains blocked until an operator sets `FEATURE13_LIVE_DB_VERIFIED=true` after live Supabase schema/drift verification. It is still not public launch proof unless real HTTP smoke has passed and `FEATURE13_HTTP_SMOKE_VERIFIED=true` is set.
 
 MVP Socrates eval minimums are required before pilot: at least 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). Current materialized MVP Socrates cases: 85. Release floor: 85. `tests/mvp-eval-coverage.test.ts` enforces both the per-category minimums and the total 85-case floor. `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals, total case counts below 85, or category counts below minimum block the backend release.
 
@@ -89,11 +92,14 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - HTTP backend smoke or MVP smoke has not passed.
 - HTTP smoke preflight is blocked by missing staging env, deployed API, DB, worker, storage, AI, or smoke users.
 - Database migrations cannot apply from zero.
+- Feature 13 release gate fails, live Supabase compatibility is not verified, or the database differs from the Prisma migration shape.
 - `pgvector`, worker, storage, Redis/BullMQ where required, or AI providers are unavailable.
 - `SIGNUP_MODE=open` in staging or production.
 - Security headers or rate limiting disabled in staging or production.
 - Connector credentials are stored as raw secrets instead of managed references.
 - Dry-run/mock smoke is presented as launch proof.
+- Feature 13 evidence, readiness findings, rationale traces, context snapshots, Socrates answers, MCP reads, or generated agent files are presented as accepted Product Brain truth.
+- Any Feature 13 route can write GitHub, create PRs, comment on GitHub, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
 
 ## Agent Context Pack Step 1
 

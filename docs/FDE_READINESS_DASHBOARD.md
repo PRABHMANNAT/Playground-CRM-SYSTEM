@@ -1,6 +1,6 @@
 # FDE Readiness Dashboard
 
-Feature 13 Part 1 implements the GitHub Integration Foundation. Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index. Part 3 creates FDE Readiness Intelligence on top of that evidence for Conflict Radar, Safe-to-Touch, Duplicate Work Detection, Live Working Map, Rationale Trace, and decision engineering links. Part 4 makes the FDE Readiness Dashboard the main project dashboard at `GET /v1/projects/:projectId/dashboard`.
+Feature 13 Part 1 implements the GitHub Integration Foundation. Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index. Part 3 creates FDE Readiness Intelligence on top of that evidence for Conflict Radar, Safe-to-Touch, Duplicate Work Detection, Live Working Map, Rationale Trace, and decision engineering links. Part 4 makes the FDE Readiness Dashboard the main project dashboard at `GET /v1/projects/:projectId/dashboard`. Part 5 is the production-hardening layer: database compatibility checks, safety gates, evals, smoke, docs, and release rollout controls for both `main` and `mvp-v0`.
 
 Implemented now:
 
@@ -31,6 +31,7 @@ Implemented now:
 - Socrates/RAG readiness source contract: answers can cite readiness findings while distinguishing them from accepted Product Brain truth.
 - Read-only MCP readiness tools/resources where MCP is enabled.
 - Product Brain Agent Files include Engineering Readiness projection lines where Feature 12 exists.
+- Feature 13 release gate diagnostics in `npm run feature13:release-gate:dry-run`; real release also requires live Supabase verification and real HTTP smoke.
 
 Part 4 scope limits:
 
@@ -51,6 +52,14 @@ Part 4 scope limits:
 - Live Doc mutation.
 - Proposal acceptance/rejection.
 - Accepted decision creation.
+
+Part 5 hardening limits:
+
+- Dry-run/mock smoke is diagnostic only and is not launch proof.
+- Real launch readiness requires HTTP smoke against the deployed API, migrated Supabase database, worker, storage, and AI providers.
+- Rationale Trace can be `confirmed`, `possible`, or low-confidence/abstained; weak semantic matches must not be promoted to confirmed rationale.
+- GitHub evidence, agent claims, dashboard findings, MCP reads, context snapshots, and generated agent files remain evidence/projections/warnings.
+- No Feature 13 path may accept/reject proposals, mutate Product Brain, mutate Live Doc, create accepted decisions, write GitHub, trigger deploys, or auto-merge.
 
 GitHub data and FDE readiness findings are engineering evidence, not Product Brain truth. Readiness intelligence remains an operational warning/provenance layer unless a future reviewed workflow explicitly promotes a change through Orchestra's truth-gated path. Low-confidence rationale traces are possible related rationale, not confirmed truth.
 
@@ -76,4 +85,21 @@ All routes require active internal project membership, enforce org/project scope
 
 ## Database Safety
 
-Part 4 reuses the existing `dashboard_snapshots`, Agent Context Pack, MCP, Product Brain Agent Files, Engineering Evidence, and FDE Readiness Intelligence models. It does not add a new migration in `mvp-v0`; no tables, columns, enum values, indexes, constraints, credentials, or raw repository contents are added for Part 4. No raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or Supabase keys are stored in the database by this dashboard work.
+Part 4 reuses the existing `dashboard_snapshots`, Agent Context Pack, MCP, Product Brain Agent Files, Engineering Evidence, and FDE Readiness Intelligence models. It does not add a new migration in `mvp-v0`; no tables, columns, enum values, indexes, constraints, credentials, or raw repository contents are added for Part 4. Part 5 also prefers no schema changes and treats migration work as a database compatibility operation only.
+
+The Supabase production project must be checked before release with:
+
+```powershell
+npm run prisma:generate
+npx prisma validate
+supabase db push --linked --dry-run
+npm run feature13:release-gate:dry-run
+```
+
+No raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or Supabase keys are stored in the database by this dashboard work. If migrations are required to synchronize an existing Supabase database, they must be additive, ordered, validated against the current database, and applied without reset, drop, truncate, destructive rename, or `db push` as the production source of truth.
+
+## Part 5 Release Gate
+
+`npm run feature13:release-gate:dry-run` performs static Feature 13 release checks for schema models, migration safety, dashboard contract, truth/no-write guardrails, Socrates/MCP/Agent Files integration, eval/smoke wiring, docs, secret patterns, and MVP provider gating. In `mvp-v0`, the default `feature13:release-gate` profile is MVP. In `main`, the default profile is full-product.
+
+The non-dry-run release gate is intentionally blocked unless `FEATURE13_LIVE_DB_VERIFIED=true` is set by an operator after live Supabase drift/schema verification. It is not HTTP launch proof unless `FEATURE13_HTTP_SMOKE_VERIFIED=true` is also set after real HTTP smoke against deployed infrastructure.
