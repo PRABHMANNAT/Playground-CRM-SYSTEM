@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createSign, randomBytes } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
@@ -27,6 +27,13 @@ const SUPPORTED_WEBHOOK_EVENTS = [
   "deployment_status",
   "issue_comment"
 ];
+
+const GITHUB_API_BASE_URL = "https://api.github.com";
+const GITHUB_API_VERSION = "2022-11-28";
+
+function githubWarning(scope: string, error: unknown) {
+  return `${scope} backfill skipped: ${error instanceof AppError ? error.message : "GitHub API request failed"}`;
+}
 
 type Actor = {
   userId: string;
@@ -139,24 +146,38 @@ export class GitHubIntegrationService {
       payload: { githubInstallationId: input.installationId, setupAction: input.setupAction ?? null }
     });
 
+    const installationPayload = await this.resolveInstallationPayload(input.installationId);
+    const normalized = normalizeInstallation(installationPayload);
     const installation = await this.prisma.gitHubInstallation.upsert({
       where: {
         orgId_githubInstallationId: {
           orgId: actor.orgId,
-          githubInstallationId: input.installationId
+          githubInstallationId: normalized.githubInstallationId
         }
       },
       create: {
         orgId: actor.orgId,
-        githubInstallationId: input.installationId,
-        status: "active",
-        installedAt: new Date(),
-        eventsJson: SUPPORTED_WEBHOOK_EVENTS
+        githubInstallationId: normalized.githubInstallationId,
+        githubAccountId: normalized.githubAccountId,
+        githubAccountLogin: normalized.githubAccountLogin,
+        githubAccountType: normalized.githubAccountType,
+        repositorySelection: normalized.repositorySelection,
+        permissionsJson: normalized.permissions as Prisma.InputJsonValue,
+        eventsJson: normalized.events as Prisma.InputJsonValue,
+        status: normalized.suspendedAt ? "suspended" : input.setupAction === "request" ? "pending" : "active",
+        installedAt: normalized.installedAt ?? new Date()
       },
       update: {
-        status: input.setupAction === "request" ? "pending" : "active",
+        githubAccountId: normalized.githubAccountId,
+        githubAccountLogin: normalized.githubAccountLogin,
+        githubAccountType: normalized.githubAccountType,
+        repositorySelection: normalized.repositorySelection,
+        permissionsJson: normalized.permissions as Prisma.InputJsonValue,
+        eventsJson: normalized.events as Prisma.InputJsonValue,
+        status: normalized.suspendedAt ? "suspended" : input.setupAction === "request" ? "pending" : "active",
         archivedAt: null,
-        installedAt: new Date()
+        suspendedAt: normalized.suspendedAt,
+        installedAt: normalized.installedAt ?? new Date()
       }
     });
 
@@ -184,6 +205,7 @@ export class GitHubIntegrationService {
   async listInstallationRepositories(actor: Actor, installationId: string) {
     this.assertIntegrationEnabled();
     const installation = await this.getInstallationById(actor.orgId, installationId);
+    await this.refreshInstallationRepositories(installation);
     const rows = await this.prisma.gitHubRepository.findMany({
       where: { orgId: actor.orgId, installationId: installation.id, archivedAt: null },
       orderBy: [{ owner: "asc" }, { name: "asc" }]
@@ -203,35 +225,37 @@ export class GitHubIntegrationService {
     const installation = input.installationId
       ? await this.getInstallationById(actor.orgId, input.installationId)
       : await this.getInstallationByGitHubId(actor.orgId, input.githubInstallationId!);
+    const verifiedRepository = await this.resolveRepositoryForInstallation(installation, input);
+    this.assertOwnerAllowed(verifiedRepository.owner);
 
     const repository = await this.prisma.gitHubRepository.upsert({
       where: {
         installationId_githubRepositoryId: {
           installationId: installation.id,
-          githubRepositoryId: input.githubRepositoryId
+          githubRepositoryId: verifiedRepository.githubRepositoryId
         }
       },
       create: {
         orgId: actor.orgId,
         installationId: installation.id,
-        githubRepositoryId: input.githubRepositoryId,
-        owner: input.owner,
-        name: input.name,
-        fullName: input.fullName ?? `${input.owner}/${input.name}`,
-        defaultBranch: input.defaultBranch ?? null,
-        private: input.private,
-        fork: input.fork,
-        htmlUrl: input.htmlUrl ?? null,
+        githubRepositoryId: verifiedRepository.githubRepositoryId,
+        owner: verifiedRepository.owner,
+        name: verifiedRepository.name,
+        fullName: verifiedRepository.fullName,
+        defaultBranch: verifiedRepository.defaultBranch,
+        private: verifiedRepository.private,
+        fork: verifiedRepository.fork,
+        htmlUrl: verifiedRepository.htmlUrl,
         status: "active"
       },
       update: {
-        owner: input.owner,
-        name: input.name,
-        fullName: input.fullName ?? `${input.owner}/${input.name}`,
-        defaultBranch: input.defaultBranch ?? null,
-        private: input.private,
-        fork: input.fork,
-        htmlUrl: input.htmlUrl ?? null,
+        owner: verifiedRepository.owner,
+        name: verifiedRepository.name,
+        fullName: verifiedRepository.fullName,
+        defaultBranch: verifiedRepository.defaultBranch,
+        private: verifiedRepository.private,
+        fork: verifiedRepository.fork,
+        htmlUrl: verifiedRepository.htmlUrl,
         status: "active",
         archivedAt: null
       }
@@ -363,19 +387,11 @@ export class GitHubIntegrationService {
         installationId: link.installationId,
         repositoryLinkId: link.id,
         mode: input.mode,
-        status: this.env.GITHUB_BACKFILL_ENABLED && !input.dryRun ? "completed_with_warnings" : "completed_with_warnings",
-        startedByUserId: actor.userId,
-        finishedAt: new Date(),
-        countsJson: { repositories: 1, evidenceItems: 1 },
-        warningsJson: [
-          input.dryRun
-            ? "Dry-run backfill recorded readiness only; no GitHub API was called."
-            : "Backfill foundation is read-only and stores repository metadata only until live GitHub API credentials are enabled."
-        ]
+        status: "running",
+        startedByUserId: actor.userId
       }
     });
 
-    await this.writeEvidenceForRepository(link.id, projectId, actor.orgId, link.installationId, link.repositoryId, link.repository);
     await this.auditService.record({
       orgId: actor.orgId,
       projectId,
@@ -385,16 +401,55 @@ export class GitHubIntegrationService {
       entityId: syncRun.id,
       payload: { repoLinkId: link.id, dryRun: input.dryRun, mode: input.mode, readOnlyMode: true }
     });
+    let completedRun = syncRun;
+    try {
+      const result =
+        this.env.GITHUB_BACKFILL_ENABLED && !input.dryRun
+          ? await this.runReadOnlyBackfill(link, input)
+          : {
+              counts: { repositories: 1, evidenceItems: 1 },
+              warnings: ["Dry-run backfill recorded readiness only; no GitHub API was called."]
+            };
+      completedRun = await this.prisma.gitHubSyncRun.update({
+        where: { id: syncRun.id },
+        data: {
+          status: result.warnings.length > 0 ? "completed_with_warnings" : "completed",
+          finishedAt: new Date(),
+          countsJson: result.counts,
+          warningsJson: result.warnings
+        }
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "GitHub backfill failed";
+      completedRun = await this.prisma.gitHubSyncRun.update({
+        where: { id: syncRun.id },
+        data: {
+          status: "failed",
+          finishedAt: new Date(),
+          errorsJson: [{ message: message.slice(0, 500) }]
+        }
+      });
+      await this.auditService.record({
+        orgId: actor.orgId,
+        projectId,
+        actorUserId: actor.userId,
+        eventType: "github.backfill.failed",
+        entityType: "github_sync_run",
+        entityId: syncRun.id,
+        payload: { repoLinkId: link.id, error: message.slice(0, 200) }
+      });
+      throw new AppError(502, "GitHub read-only backfill failed", "github_backfill_failed");
+    }
     await this.auditService.record({
       orgId: actor.orgId,
       projectId,
       actorUserId: actor.userId,
       eventType: "github.backfill.completed",
       entityType: "github_sync_run",
-      entityId: syncRun.id,
-      payload: { repoLinkId: link.id, status: syncRun.status, writeActionsEnabled: false }
+      entityId: completedRun.id,
+      payload: { repoLinkId: link.id, status: completedRun.status, writeActionsEnabled: false }
     });
-    return this.toSyncRunDto(syncRun);
+    return this.toSyncRunDto(completedRun);
   }
 
   async listSyncRuns(projectId: string, actor: Actor, limit: number) {
@@ -449,19 +504,25 @@ export class GitHubIntegrationService {
       throw new AppError(403, "GitHub user linking is disabled", "github_user_linking_disabled");
     }
     const identity =
-      input.githubUserId && input.githubLogin
+      input.githubUserId && input.githubLogin && this.allowMockGitHubApi()
         ? {
             githubUserId: input.githubUserId,
             githubLogin: input.githubLogin,
             githubAvatarUrl: input.githubAvatarUrl ?? null,
             githubEmailHash: input.githubEmail ? hashEmail(input.githubEmail) : null
           }
-        : input.code
+          : input.githubUserId || input.githubLogin
+            ? null
+            : input.code
           ? await this.exchangeUserCodeForIdentity(input.code)
           : null;
 
     if (!identity) {
-      throw new AppError(400, "GitHub identity callback did not include linkable identity", "github_user_identity_missing");
+      throw new AppError(
+        400,
+        "GitHub identity callback requires OAuth code exchange outside test mode",
+        "github_user_identity_missing"
+      );
     }
 
     const link = await this.prisma.gitHubUserLink.upsert({
@@ -847,7 +908,277 @@ export class GitHubIntegrationService {
     );
   }
 
+  private async runReadOnlyBackfill(
+    link: {
+      id: string;
+      orgId: string;
+      projectId: string;
+      installationId: string;
+      repositoryId: string;
+      repository: {
+        id: string;
+        githubRepositoryId: string;
+        owner: string;
+        name: string;
+        fullName: string;
+        defaultBranch: string | null;
+        htmlUrl: string | null;
+        private: boolean;
+      };
+      installation: { id: string; githubInstallationId: string };
+    },
+    input: BackfillInput
+  ) {
+    const counts = { repositories: 0, branches: 0, pullRequests: 0, commits: 0, evidenceItems: 0 };
+    const warnings: string[] = [];
+    const repositoryPayload = await this.githubRequest<unknown>(
+      `/repos/${encodeURIComponent(link.repository.owner)}/${encodeURIComponent(link.repository.name)}`,
+      link.installation.githubInstallationId
+    );
+    const verifiedRepository = normalizeRepository(repositoryPayload);
+    await this.prisma.gitHubRepository.update({
+      where: { id: link.repositoryId },
+      data: {
+        owner: verifiedRepository.owner,
+        name: verifiedRepository.name,
+        fullName: verifiedRepository.fullName,
+        defaultBranch: verifiedRepository.defaultBranch,
+        private: verifiedRepository.private,
+        fork: verifiedRepository.fork,
+        htmlUrl: verifiedRepository.htmlUrl,
+        lastSyncedAt: new Date()
+      }
+    });
+    await this.writeEvidenceForRepository(
+      link.id,
+      link.projectId,
+      link.orgId,
+      link.installationId,
+      link.repositoryId,
+      { ...link.repository, ...verifiedRepository }
+    );
+    counts.repositories += 1;
+    counts.evidenceItems += 1;
+
+    const branches = await this.githubRequest<unknown[]>(
+      `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/branches?per_page=${this.env.GITHUB_SYNC_PAGE_SIZE}`,
+      link.installation.githubInstallationId
+    ).catch((error) => {
+      warnings.push(githubWarning("branches", error));
+      return [];
+    });
+    for (const branch of branches.slice(0, this.env.GITHUB_SYNC_PAGE_SIZE)) {
+      const record = asRecord(branch);
+      const name = typeof record.name === "string" ? record.name : null;
+      if (!name) continue;
+      await this.writeEvidence(
+        link,
+        { ...link.repository, ...verifiedRepository },
+        {
+          evidenceType: "github_branch",
+          providerId: `branch:${verifiedRepository.githubRepositoryId}:${name}`,
+          title: `Branch ${name}`,
+          branch: name,
+          sha: typeof asRecord(record.commit).sha === "string" ? String(asRecord(record.commit).sha) : null,
+          status: "active",
+          sourceUrl: verifiedRepository.htmlUrl ? `${verifiedRepository.htmlUrl}/tree/${encodeURIComponent(name)}` : null,
+          occurredAt: new Date(),
+          payload: sanitizePayload({ protected: record.protected })
+        }
+      );
+      counts.branches += 1;
+      counts.evidenceItems += 1;
+    }
+
+    if (input.mode === "incremental" || input.mode === "full") {
+      const prs = await this.githubRequest<unknown[]>(
+        `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/pulls?state=all&per_page=${Math.min(this.env.GITHUB_SYNC_MAX_PR_BACKFILL, this.env.GITHUB_SYNC_PAGE_SIZE)}`,
+        link.installation.githubInstallationId
+      ).catch((error) => {
+        warnings.push(githubWarning("pull_requests", error));
+        return [];
+      });
+      for (const pr of prs.slice(0, this.env.GITHUB_SYNC_MAX_PR_BACKFILL)) {
+        const prRecord = asRecord(pr);
+        const prNumber = typeof prRecord.number === "number" ? prRecord.number : null;
+        await this.writeEvidence(
+          link,
+          { ...link.repository, ...verifiedRepository },
+          {
+            evidenceType: "github_pull_request",
+            providerId: `pr:${verifiedRepository.githubRepositoryId}:${prNumber ?? prRecord.id ?? "unknown"}`,
+            title: typeof prRecord.title === "string" ? prRecord.title : null,
+            summary: typeof prRecord.body === "string" ? redactAndLimit(prRecord.body) : null,
+            branch: typeof asRecord(prRecord.head).ref === "string" ? String(asRecord(prRecord.head).ref) : null,
+            sha: typeof asRecord(prRecord.head).sha === "string" ? String(asRecord(prRecord.head).sha) : null,
+            pullRequestNumber: prNumber,
+            status: typeof prRecord.state === "string" ? prRecord.state : null,
+            actorGithubUserId: toProviderId(asRecord(prRecord.user).id),
+            actorGithubLogin: typeof asRecord(prRecord.user).login === "string" ? String(asRecord(prRecord.user).login) : null,
+            sourceUrl: typeof prRecord.html_url === "string" ? prRecord.html_url : null,
+            occurredAt: githubDate(prRecord.updated_at),
+            payload: sanitizePayload({ draft: prRecord.draft, mergedAt: prRecord.merged_at })
+          }
+        );
+        counts.pullRequests += 1;
+        counts.evidenceItems += 1;
+      }
+
+      const commits = await this.githubRequest<unknown[]>(
+        `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/commits?per_page=${Math.min(this.env.GITHUB_SYNC_MAX_COMMIT_BACKFILL, this.env.GITHUB_SYNC_PAGE_SIZE)}`,
+        link.installation.githubInstallationId
+      ).catch((error) => {
+        warnings.push(githubWarning("commits", error));
+        return [];
+      });
+      for (const commit of commits.slice(0, this.env.GITHUB_SYNC_MAX_COMMIT_BACKFILL)) {
+        const record = asRecord(commit);
+        const sha = typeof record.sha === "string" ? record.sha : null;
+        if (!sha) continue;
+        const commitInfo = asRecord(record.commit);
+        await this.writeEvidence(
+          link,
+          { ...link.repository, ...verifiedRepository },
+          {
+            evidenceType: "github_commit",
+            providerId: `commit:${verifiedRepository.githubRepositoryId}:${sha}`,
+            title: typeof commitInfo.message === "string" ? redactAndLimit(commitInfo.message, 240) : null,
+            sha,
+            status: "seen",
+            actorGithubUserId: toProviderId(asRecord(record.author).id),
+            actorGithubLogin: typeof asRecord(record.author).login === "string" ? String(asRecord(record.author).login) : null,
+            sourceUrl: typeof record.html_url === "string" ? record.html_url : null,
+            occurredAt: githubDate(asRecord(commitInfo.author).date),
+            payload: sanitizePayload({ parents: Array.isArray(record.parents) ? record.parents.length : 0 })
+          }
+        );
+        counts.commits += 1;
+        counts.evidenceItems += 1;
+      }
+    } else {
+      warnings.push("Repository metadata mode skipped PR and commit backfill by request.");
+    }
+
+    return { counts, warnings };
+  }
+
+  private async resolveInstallationPayload(githubInstallationId: string) {
+    if (this.allowMockGitHubApi()) {
+      return {
+        installation: {
+          id: githubInstallationId,
+          repository_selection: "selected",
+          permissions: {},
+          events: SUPPORTED_WEBHOOK_EVENTS,
+          created_at: new Date().toISOString()
+        }
+      };
+    }
+    this.assertGitHubAppConfigured();
+    const installation = await this.githubAppRequest<unknown>(`/app/installations/${encodeURIComponent(githubInstallationId)}`);
+    return { installation };
+  }
+
+  private async refreshInstallationRepositories(installation: { id: string; orgId: string; githubInstallationId: string }) {
+    if (this.allowMockGitHubApi()) return;
+    const response = await this.githubRequest<unknown>(
+      `/installation/repositories?per_page=${this.env.GITHUB_SYNC_MAX_REPOS_PER_INSTALLATION}`,
+      installation.githubInstallationId
+    );
+    const repositories = Array.isArray(asRecord(response).repositories) ? (asRecord(response).repositories as unknown[]) : [];
+    for (const repositoryPayload of repositories.slice(0, this.env.GITHUB_SYNC_MAX_REPOS_PER_INSTALLATION)) {
+      const repository = normalizeRepository(repositoryPayload);
+      if (repository.githubRepositoryId === "unknown") continue;
+      await this.upsertRepository(installation, repository);
+    }
+  }
+
+  private async resolveRepositoryForInstallation(
+    installation: { id: string; orgId: string; githubInstallationId: string },
+    input: LinkRepositoryInput
+  ) {
+    if (this.allowMockGitHubApi()) {
+      return {
+        githubRepositoryId: input.githubRepositoryId,
+        owner: input.owner,
+        name: input.name,
+        fullName: input.fullName ?? `${input.owner}/${input.name}`,
+        defaultBranch: input.defaultBranch ?? null,
+        private: input.private,
+        fork: input.fork,
+        htmlUrl: input.htmlUrl ?? null
+      };
+    }
+    const repository = normalizeRepository(
+      await this.githubRequest<unknown>(
+        `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}`,
+        installation.githubInstallationId
+      )
+    );
+    if (repository.githubRepositoryId !== input.githubRepositoryId) {
+      throw new AppError(403, "GitHub repository does not belong to the selected installation", "github_repository_not_in_installation");
+    }
+    await this.upsertRepository(installation, repository);
+    return repository;
+  }
+
+  private async upsertRepository(
+    installation: { id: string; orgId: string },
+    repository: ReturnType<typeof normalizeRepository>
+  ) {
+    return this.prisma.gitHubRepository.upsert({
+      where: {
+        installationId_githubRepositoryId: {
+          installationId: installation.id,
+          githubRepositoryId: repository.githubRepositoryId
+        }
+      },
+      create: {
+        orgId: installation.orgId,
+        installationId: installation.id,
+        githubRepositoryId: repository.githubRepositoryId,
+        owner: repository.owner,
+        name: repository.name,
+        fullName: repository.fullName,
+        defaultBranch: repository.defaultBranch,
+        private: repository.private,
+        fork: repository.fork,
+        htmlUrl: repository.htmlUrl,
+        status: "active"
+      },
+      update: {
+        owner: repository.owner,
+        name: repository.name,
+        fullName: repository.fullName,
+        defaultBranch: repository.defaultBranch,
+        private: repository.private,
+        fork: repository.fork,
+        htmlUrl: repository.htmlUrl,
+        status: "active",
+        archivedAt: null
+      }
+    });
+  }
+
   private async storeUnauthenticatedWebhook(deliveryId: string, eventType: string, payload: unknown) {
+    const existing = await this.prisma.gitHubWebhookEvent.findFirst({
+      where: {
+        githubDeliveryId: deliveryId,
+        eventType,
+        installationId: null
+      },
+      select: { id: true }
+    });
+    if (existing) {
+      await this.prisma.gitHubWebhookEvent.update({
+        where: { id: existing.id },
+        data: {
+          status: "duplicate",
+          processedAt: new Date()
+        }
+      });
+      return;
+    }
     await this.prisma.gitHubWebhookEvent
       .create({
         data: {
@@ -950,6 +1281,88 @@ export class GitHubIntegrationService {
     if (!this.env.GITHUB_APP_SETUP_URL) missing.push("GITHUB_APP_SETUP_URL");
     if (this.env.GITHUB_WEBHOOKS_ENABLED && !this.env.GITHUB_APP_WEBHOOK_SECRET) missing.push("GITHUB_APP_WEBHOOK_SECRET");
     return missing;
+  }
+
+  private allowMockGitHubApi() {
+    return this.env.NODE_ENV === "test";
+  }
+
+  private assertGitHubAppConfigured() {
+    const missing = this.getMissingConfiguration();
+    if (missing.length > 0) {
+      throw new AppError(503, "GitHub App credentials are not configured", "github_app_credentials_missing");
+    }
+  }
+
+  private async githubAppRequest<T>(path: string): Promise<T> {
+    const response = await fetch(`${GITHUB_API_BASE_URL}${path}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${this.createGitHubAppJwt()}`,
+        "X-GitHub-Api-Version": GITHUB_API_VERSION
+      }
+    });
+    return this.parseGitHubResponse<T>(response, "github_app_api_failed");
+  }
+
+  private async githubRequest<T>(path: string, githubInstallationId: string): Promise<T> {
+    const token = await this.createInstallationAccessToken(githubInstallationId);
+    const response = await fetch(`${GITHUB_API_BASE_URL}${path}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": GITHUB_API_VERSION
+      }
+    });
+    return this.parseGitHubResponse<T>(response, "github_installation_api_failed");
+  }
+
+  private async createInstallationAccessToken(githubInstallationId: string) {
+    this.assertGitHubAppConfigured();
+    const response = await fetch(
+      `${GITHUB_API_BASE_URL}/app/installations/${encodeURIComponent(githubInstallationId)}/access_tokens`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${this.createGitHubAppJwt()}`,
+          "X-GitHub-Api-Version": GITHUB_API_VERSION
+        }
+      }
+    );
+    const data = await this.parseGitHubResponse<Record<string, unknown>>(response, "github_installation_token_failed");
+    const token = typeof data.token === "string" ? data.token : null;
+    if (!token) {
+      throw new AppError(502, "GitHub installation access token response was incomplete", "github_installation_token_missing");
+    }
+    return token;
+  }
+
+  private createGitHubAppJwt() {
+    this.assertGitHubAppConfigured();
+    const now = Math.floor(Date.now() / 1000);
+    const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
+    const payload = base64UrlJson({
+      iat: now - 60,
+      exp: now + 9 * 60,
+      iss: this.env.GITHUB_APP_ID
+    });
+    const input = `${header}.${payload}`;
+    const signer = createSign("RSA-SHA256");
+    signer.update(input);
+    signer.end();
+    const privateKey = this.env.GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n");
+    return `${input}.${signer.sign(privateKey).toString("base64url")}`;
+  }
+
+  private async parseGitHubResponse<T>(response: Response, code: string): Promise<T> {
+    if (!response.ok) {
+      if (response.status === 403 || response.status === 429) {
+        throw new AppError(429, "GitHub API rate limit or permission error", "github_rate_limited");
+      }
+      throw new AppError(502, "GitHub API request failed", code);
+    }
+    return (await response.json()) as T;
   }
 
   private async getInstallationById(orgId: string, installationId: string) {
@@ -1150,4 +1563,26 @@ function summarizeRecord(value: unknown, keys: string[]) {
 
 function hashEmail(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+function base64UrlJson(value: unknown) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function toProviderId(value: unknown) {
+  if (typeof value === "string" && value.trim()) return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+function redactAndLimit(value: string, maxLength = 4000) {
+  const sanitized = sanitizePayload({ value }).value;
+  const text = typeof sanitized === "string" ? sanitized : "[redacted]";
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...[truncated]` : text;
+}
+
+function githubDate(value: unknown) {
+  if (typeof value !== "string") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }

@@ -5,6 +5,7 @@ import { createGitHubWebhookSignature, verifyGitHubWebhookSignature } from "../s
 import { normalizeWebhookEvidence, sanitizePayload } from "../src/modules/github/normalizers.js";
 
 const env = {
+  NODE_ENV: "test",
   GITHUB_INTEGRATION_ENABLED: true,
   GITHUB_WEBHOOKS_ENABLED: true,
   GITHUB_BACKFILL_ENABLED: false,
@@ -150,6 +151,104 @@ describe("GitHub integration foundation", () => {
       where: { id: "event-1" },
       data: { status: "duplicate", processedAt: expect.any(Date) }
     });
+  });
+
+  it("dedupes repeated invalid-signature webhook deliveries without relying on nullable unique indexes", async () => {
+    const update = vi.fn().mockResolvedValue({});
+    const create = vi.fn().mockResolvedValue({});
+    const service = new GitHubIntegrationService(
+      {
+        gitHubWebhookEvent: {
+          findFirst: vi.fn().mockResolvedValue({ id: "event-invalid-1" }),
+          update,
+          create
+        }
+      } as never,
+      env as never,
+      {} as never,
+      {} as never
+    );
+
+    await expect(
+      service.handleWebhook({
+        headers: {
+          "x-github-delivery": "delivery-invalid-1",
+          "x-github-event": "pull_request",
+          "x-hub-signature-256": "sha256=bad"
+        },
+        rawBody: JSON.stringify({ repository: repositoryPayload() }),
+        body: { repository: repositoryPayload() }
+      })
+    ).rejects.toMatchObject({ code: "github_webhook_invalid_signature" });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "event-invalid-1" },
+      data: { status: "duplicate", processedAt: expect.any(Date) }
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects direct GitHub identity callbacks outside test mode", async () => {
+    const service = new GitHubIntegrationService(
+      {} as never,
+      { ...env, NODE_ENV: "production", GITHUB_USER_LINKING_ENABLED: true } as never,
+      {} as never,
+      {} as never
+    );
+
+    await expect(
+      service.handleUserLinkCallback(
+        { orgId: "org-1", userId: "user-1" },
+        { githubUserId: "123", githubLogin: "octocat" }
+      )
+    ).rejects.toMatchObject({ code: "github_user_identity_missing" });
+  });
+
+  it("fails closed for live installation callbacks when GitHub App credentials cannot verify installation metadata", async () => {
+    const service = new GitHubIntegrationService(
+      {
+        gitHubInstallation: { upsert: vi.fn() }
+      } as never,
+      { ...env, NODE_ENV: "production", GITHUB_APP_PRIVATE_KEY: "invalid-private-key" } as never,
+      {} as never,
+      { record: vi.fn().mockResolvedValue({}) } as never
+    );
+
+    await expect(
+      service.handleInstallationCallback({ orgId: "org-1", userId: "user-1" }, { installationId: "10" })
+    ).rejects.toThrow();
+  });
+
+  it("fails closed for live repository linking when installation repository access cannot be verified", async () => {
+    const repositoryUpsert = vi.fn();
+    const service = new GitHubIntegrationService(
+      {
+        project: { findFirstOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" }) },
+        gitHubInstallation: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: "installation-1",
+            orgId: "org-1",
+            githubInstallationId: "10"
+          })
+        },
+        gitHubRepository: { upsert: repositoryUpsert }
+      } as never,
+      { ...env, NODE_ENV: "production", GITHUB_APP_PRIVATE_KEY: "invalid-private-key" } as never,
+      { ensureProjectManager: vi.fn().mockResolvedValue({}) } as never,
+      {} as never
+    );
+
+    await expect(
+      service.linkRepository("project-1", { orgId: "org-1", userId: "user-1" }, {
+        installationId: "installation-1",
+        githubRepositoryId: "987",
+        owner: "acme",
+        name: "app",
+        private: true,
+        fork: false
+      })
+    ).rejects.toThrow();
+    expect(repositoryUpsert).not.toHaveBeenCalled();
   });
 });
 

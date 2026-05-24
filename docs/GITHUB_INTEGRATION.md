@@ -9,6 +9,9 @@ GitHub evidence is not Product Brain truth. PRs, commits, branches, reviews, che
 - Uses GitHub App installation metadata and optional GitHub user linking.
 - Does not use personal access tokens as product architecture.
 - Does not store raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or unbounded repository contents in Prisma.
+- Installation callbacks verify installation metadata with the GitHub App API outside test mode before persisting.
+- Repository/project links verify installation-scoped repository access outside test mode before persisting.
+- Direct `github_user_id`/`github_login` identity callbacks are test-mode only; production user linking requires OAuth code exchange.
 - Verifies webhook signatures with `GITHUB_APP_WEBHOOK_SECRET`.
 - Dedupes webhook deliveries by GitHub delivery ID, event type, and installation.
 - Stores bounded, redacted webhook metadata and normalized evidence only.
@@ -70,6 +73,8 @@ Supported events:
 - `issue_comment`
 
 Unsupported events are ignored safely after signature verification. Webhook payloads are never trusted for project IDs; the service resolves installation and repository mapping server-side.
+
+Invalid-signature deliveries are stored as bounded redacted metadata and deduped by delivery ID/event before any processing. Null installation values are not relied on for database uniqueness.
 
 ## Environment
 
