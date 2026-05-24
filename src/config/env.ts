@@ -313,6 +313,26 @@ const envSchema = z.object({
   SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT: z.coerce.number().int().min(1).max(10000).default(500),
   SOCRATES_MAX_DAILY_COST_PER_PROJECT: z.coerce.number().min(0).default(0),
   SOCRATES_MAX_DAILY_COST_PER_USER: z.coerce.number().min(0).default(0),
+  GITHUB_APP_ID: optionalBlankString(z.string().min(1)),
+  GITHUB_APP_PRIVATE_KEY: optionalBlankString(z.string().min(1)),
+  GITHUB_APP_CLIENT_ID: optionalBlankString(z.string().min(1)),
+  GITHUB_APP_CLIENT_SECRET: optionalBlankString(z.string().min(1)),
+  GITHUB_APP_WEBHOOK_SECRET: optionalBlankString(z.string().min(1)),
+  GITHUB_APP_CALLBACK_URL: optionalBlankString(z.string().url()),
+  GITHUB_APP_SETUP_URL: optionalBlankString(z.string().url()),
+  GITHUB_INTEGRATION_ENABLED: booleanString("false"),
+  GITHUB_WEBHOOKS_ENABLED: booleanString("false"),
+  GITHUB_BACKFILL_ENABLED: booleanString("false"),
+  GITHUB_USER_LINKING_ENABLED: booleanString("false"),
+  GITHUB_CONTENT_SCAN_ENABLED: booleanString("false"),
+  GITHUB_READ_ONLY_MODE: booleanString("true"),
+  GITHUB_WRITE_ACTIONS_ENABLED: booleanString("false"),
+  GITHUB_SYNC_PAGE_SIZE: z.coerce.number().int().min(1).max(100).default(50),
+  GITHUB_SYNC_MAX_REPOS_PER_INSTALLATION: z.coerce.number().int().min(1).max(1000).default(100),
+  GITHUB_SYNC_MAX_PR_BACKFILL: z.coerce.number().int().min(1).max(1000).default(100),
+  GITHUB_SYNC_MAX_COMMIT_BACKFILL: z.coerce.number().int().min(1).max(5000).default(500),
+  GITHUB_WEBHOOK_MAX_PAYLOAD_BYTES: z.coerce.number().int().min(1024).max(10 * 1024 * 1024).default(1024 * 1024),
+  GITHUB_ALLOWED_REPO_OWNER_ALLOWLIST: z.string().default(""),
   MCP_ENABLED: booleanString("false"),
   MCP_MODE: z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev"),
   MCP_ALLOW_CONTROLLED_WRITES: booleanString("false"),
@@ -326,6 +346,11 @@ const envSchema = z.object({
   MVP_ENABLE_AGENT_FILES_GITHUB_PR_SYNC: booleanString("false"),
   MVP_ENABLE_AGENT_FILES_GITHUB_BRANCH_SYNC: booleanString("false"),
   MVP_ENABLE_AGENT_FILES_ADVANCED_SYNC: booleanString("false"),
+  MVP_ENABLE_GITHUB_INTEGRATION: booleanString("true"),
+  MVP_GITHUB_READ_ONLY: booleanString("true"),
+  MVP_GITHUB_WRITE_ACTIONS_ENABLED: booleanString("false"),
+  MVP_GITHUB_CONTENT_SCAN_ENABLED: booleanString("false"),
+  MVP_GITHUB_PR_AUTOMATION_ENABLED: booleanString("false"),
   MCP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(120),
   MCP_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   METRICS_TOKEN: z.string().optional(),
@@ -369,6 +394,58 @@ const envSchema = z.object({
       path: ["FIREFLIES_WEBHOOK_SECRET"],
       message: "FIREFLIES_WEBHOOK_SECRET is required when Fireflies webhooks are enabled"
     });
+  }
+
+  if (value.GITHUB_WRITE_ACTIONS_ENABLED || value.MVP_GITHUB_WRITE_ACTIONS_ENABLED) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["GITHUB_WRITE_ACTIONS_ENABLED"],
+      message: "Feature 13 Part 1 is read-only; GitHub write actions must remain disabled"
+    });
+  }
+
+  if (!value.GITHUB_READ_ONLY_MODE || !value.MVP_GITHUB_READ_ONLY) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["GITHUB_READ_ONLY_MODE"],
+      message: "Feature 13 Part 1 requires GitHub read-only mode"
+    });
+  }
+
+  if (value.GITHUB_CONTENT_SCAN_ENABLED || value.MVP_GITHUB_CONTENT_SCAN_ENABLED) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["GITHUB_CONTENT_SCAN_ENABLED"],
+      message: "Repository content scanning is out of scope for Feature 13 Part 1 and must remain disabled"
+    });
+  }
+
+  if (value.MVP_GITHUB_PR_AUTOMATION_ENABLED) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["MVP_GITHUB_PR_AUTOMATION_ENABLED"],
+      message: "MVP GitHub PR automation is out of scope for Feature 13 Part 1 and must remain disabled"
+    });
+  }
+
+  if (value.GITHUB_WEBHOOKS_ENABLED && !value.GITHUB_APP_WEBHOOK_SECRET) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["GITHUB_APP_WEBHOOK_SECRET"],
+      message: "GITHUB_APP_WEBHOOK_SECRET is required when GitHub webhooks are enabled"
+    });
+  }
+
+  if (value.GITHUB_USER_LINKING_ENABLED) {
+    for (const field of ["GITHUB_APP_CLIENT_ID", "GITHUB_APP_CLIENT_SECRET", "GITHUB_APP_CALLBACK_URL"] as const) {
+      if (!value[field]) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when GitHub user linking is enabled`
+        });
+      }
+    }
   }
 
   if (isProductionDeployment && value.QUEUE_MODE === "inline") {
@@ -465,6 +542,18 @@ const envSchema = z.object({
         path: ["MCP_MODE"],
         message: "MVP does not support client-facing MCP; use local_dev or team_internal"
       });
+    }
+
+    if (value.GITHUB_INTEGRATION_ENABLED) {
+      for (const field of ["GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY", "GITHUB_APP_SETUP_URL"] as const) {
+        if (!value[field]) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [field],
+            message: `${field} is required in production when GitHub integration is enabled`
+          });
+        }
+      }
     }
 
     for (const field of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"] as const) {

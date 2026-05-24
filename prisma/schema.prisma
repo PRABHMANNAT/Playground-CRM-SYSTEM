@@ -684,6 +684,63 @@ enum AgentMarkdownDriftSeverity {
   critical
 }
 
+enum GitHubIntegrationStatus {
+  pending
+  active
+  archived
+  suspended
+  revoked
+  failed
+}
+
+enum GitHubUserLinkStatus {
+  active
+  revoked
+}
+
+enum GitHubWebhookEventStatus {
+  received
+  ignored
+  queued
+  processed
+  failed
+  duplicate
+  unauthorized
+  invalid_signature
+}
+
+enum GitHubSyncRunStatus {
+  queued
+  running
+  completed
+  completed_with_warnings
+  failed
+  canceled
+}
+
+enum GitHubEvidenceType {
+  github_repository
+  github_branch
+  github_pull_request
+  github_pull_request_file
+  github_commit
+  github_commit_file
+  github_review
+  github_review_comment
+  github_issue_comment
+  github_check_run
+  github_deployment
+  github_deployment_status
+  github_workflow_run
+}
+
+enum GitHubEvidenceStatus {
+  active
+  archived
+  deleted
+  unknown
+}
+
 enum AgentRunStatus {
   planned
   context_generated
@@ -801,6 +858,13 @@ model Organization {
   liveDocSectionDiagrams  LiveDocSectionDiagram[]
   projectCodingRequirements ProjectCodingRequirements[]
   socratesActions       SocratesAction[]
+  githubInstallations    GitHubInstallation[]
+  githubRepositories     GitHubRepository[]
+  githubRepositoryLinks  GitHubRepositoryProjectLink[]
+  githubUserLinks        GitHubUserLink[]
+  githubWebhookEvents    GitHubWebhookEvent[]
+  githubSyncRuns         GitHubSyncRun[]
+  githubEvidenceItems    GitHubEngineeringEvidence[]
 
   @@map("organizations")
 }
@@ -856,6 +920,10 @@ model User {
   createdSocratesActions SocratesAction[] @relation("created_socrates_actions")
   appliedSocratesActions SocratesAction[] @relation("applied_socrates_actions")
   rejectedSocratesActions SocratesAction[] @relation("rejected_socrates_actions")
+  linkedGitHubRepositories   GitHubRepositoryProjectLink[] @relation("github_repository_linker")
+  githubUserLinks            GitHubUserLink[]
+  startedGitHubSyncRuns      GitHubSyncRun[]           @relation("github_sync_starter")
+  mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
 
   @@unique([orgId, email])
   @@map("users")
@@ -935,6 +1003,9 @@ model Project {
   liveDocSectionDiagrams LiveDocSectionDiagram[]
   codingRequirements    ProjectCodingRequirements[]
   socratesActions       SocratesAction[]
+  githubRepositoryLinks GitHubRepositoryProjectLink[]
+  githubSyncRuns        GitHubSyncRun[]
+  githubEvidenceItems   GitHubEngineeringEvidence[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -2598,6 +2669,212 @@ model AgentMarkdownFileDriftReport {
   @@index([orgId, projectId, highestSeverity, createdAt], map: "amfdr_org_project_severity_created_idx")
   @@index([projectId, fileSetId, createdAt], map: "amfdr_project_set_created_idx")
   @@map("agent_markdown_file_drift_reports")
+}
+
+model GitHubInstallation {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  orgId                 String                  @map("org_id") @db.Uuid
+  githubInstallationId  String                  @map("github_installation_id")
+  githubAccountId       String?                 @map("github_account_id")
+  githubAccountLogin    String?                 @map("github_account_login")
+  githubAccountType     String?                 @map("github_account_type")
+  repositorySelection   String?                 @map("repository_selection")
+  permissionsJson       Json                    @default("{}") @map("permissions_json")
+  eventsJson            Json                    @default("[]") @map("events_json")
+  status                GitHubIntegrationStatus @default(pending)
+  installedAt           DateTime?               @map("installed_at") @db.Timestamptz(6)
+  suspendedAt           DateTime?               @map("suspended_at") @db.Timestamptz(6)
+  archivedAt            DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [orgId], references: [id])
+  repositories          GitHubRepository[]
+  repositoryLinks       GitHubRepositoryProjectLink[]
+  webhookEvents         GitHubWebhookEvent[]
+  syncRuns              GitHubSyncRun[]
+  evidenceItems         GitHubEngineeringEvidence[]
+
+  @@unique([orgId, githubInstallationId], map: "github_installations_org_installation_key")
+  @@index([orgId, status, updatedAt], map: "github_installations_org_status_updated_idx")
+  @@map("github_installations")
+}
+
+model GitHubRepository {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  orgId                String                  @map("org_id") @db.Uuid
+  installationId       String                  @map("installation_id") @db.Uuid
+  githubRepositoryId   String                  @map("github_repository_id")
+  owner                String
+  name                 String
+  fullName             String                  @map("full_name")
+  defaultBranch        String?                 @map("default_branch")
+  private              Boolean                 @default(false)
+  fork                 Boolean                 @default(false)
+  htmlUrl              String?                 @map("html_url")
+  status               GitHubIntegrationStatus @default(active)
+  lastSyncedAt         DateTime?               @map("last_synced_at") @db.Timestamptz(6)
+  archivedAt           DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization            @relation(fields: [orgId], references: [id])
+  installation         GitHubInstallation      @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  projectLinks         GitHubRepositoryProjectLink[]
+  webhookEvents        GitHubWebhookEvent[]
+  evidenceItems        GitHubEngineeringEvidence[]
+
+  @@unique([installationId, githubRepositoryId], map: "github_repositories_installation_repo_key")
+  @@index([orgId, owner, name], map: "github_repositories_org_owner_name_idx")
+  @@index([orgId, status, updatedAt], map: "github_repositories_org_status_updated_idx")
+  @@map("github_repositories")
+}
+
+model GitHubRepositoryProjectLink {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  orgId               String                  @map("org_id") @db.Uuid
+  projectId           String                  @map("project_id") @db.Uuid
+  installationId      String                  @map("installation_id") @db.Uuid
+  repositoryId        String                  @map("repository_id") @db.Uuid
+  linkedByUserId      String?                 @map("linked_by_user_id") @db.Uuid
+  status              GitHubIntegrationStatus @default(active)
+  syncCursorJson      Json                    @default("{}") @map("sync_cursor_json")
+  lastSyncedAt        DateTime?               @map("last_synced_at") @db.Timestamptz(6)
+  archivedAt          DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization            @relation(fields: [orgId], references: [id])
+  project             Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation        GitHubInstallation      @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  repository          GitHubRepository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  linkedByUser        User?                   @relation("github_repository_linker", fields: [linkedByUserId], references: [id])
+  webhookEvents       GitHubWebhookEvent[]
+  syncRuns            GitHubSyncRun[]
+  evidenceItems       GitHubEngineeringEvidence[]
+
+  @@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key")
+  @@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx")
+  @@index([installationId, repositoryId, status], map: "github_repository_project_links_install_repo_status_idx")
+  @@map("github_repository_project_links")
+}
+
+model GitHubUserLink {
+  id              String               @id @default(uuid()) @db.Uuid
+  orgId           String               @map("org_id") @db.Uuid
+  userId          String               @map("user_id") @db.Uuid
+  githubUserId    String               @map("github_user_id")
+  githubLogin     String               @map("github_login")
+  githubAvatarUrl String?              @map("github_avatar_url")
+  githubEmailHash String?              @map("github_email_hash")
+  status          GitHubUserLinkStatus @default(active)
+  linkedAt        DateTime             @default(now()) @map("linked_at") @db.Timestamptz(6)
+  revokedAt       DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  lastSeenAt      DateTime?            @map("last_seen_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization         @relation(fields: [orgId], references: [id])
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId, githubUserId], map: "github_user_links_org_user_github_key")
+  @@index([orgId, githubLogin, status], map: "github_user_links_org_login_status_idx")
+  @@map("github_user_links")
+}
+
+model GitHubWebhookEvent {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String?                  @map("org_id") @db.Uuid
+  installationId    String?                  @map("installation_id") @db.Uuid
+  repositoryId      String?                  @map("repository_id") @db.Uuid
+  repositoryLinkId  String?                  @map("repository_link_id") @db.Uuid
+  githubDeliveryId  String                   @map("github_delivery_id")
+  eventType         String                   @map("event_type")
+  action            String?
+  status            GitHubWebhookEventStatus @default(received)
+  payloadJson       Json                     @default("{}") @map("payload_json")
+  errorMessage      String?                  @map("error_message")
+  receivedAt        DateTime                 @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt       DateTime?                @map("processed_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization?            @relation(fields: [orgId], references: [id])
+  installation      GitHubInstallation?      @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  repository        GitHubRepository?        @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  repositoryLink    GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+
+  @@unique([githubDeliveryId, eventType, installationId], map: "github_webhook_events_delivery_event_install_key")
+  @@index([orgId, status, receivedAt], map: "github_webhook_events_org_status_received_idx")
+  @@index([repositoryLinkId, eventType, receivedAt], map: "github_webhook_events_link_event_received_idx")
+  @@map("github_webhook_events")
+}
+
+model GitHubSyncRun {
+  id                String                  @id @default(uuid()) @db.Uuid
+  orgId             String                  @map("org_id") @db.Uuid
+  projectId         String?                 @map("project_id") @db.Uuid
+  installationId    String?                 @map("installation_id") @db.Uuid
+  repositoryLinkId  String?                 @map("repository_link_id") @db.Uuid
+  mode              String                  @default("backfill")
+  status            GitHubSyncRunStatus     @default(queued)
+  startedByUserId   String?                 @map("started_by_user_id") @db.Uuid
+  startedAt         DateTime                @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime?               @map("finished_at") @db.Timestamptz(6)
+  cursorJson        Json                    @default("{}") @map("cursor_json")
+  countsJson        Json                    @default("{}") @map("counts_json")
+  warningsJson      Json                    @default("[]") @map("warnings_json")
+  errorsJson        Json                    @default("[]") @map("errors_json")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization            @relation(fields: [orgId], references: [id])
+  project           Project?                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation      GitHubInstallation?     @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  repositoryLink    GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+  startedByUser     User?                   @relation("github_sync_starter", fields: [startedByUserId], references: [id])
+
+  @@index([orgId, projectId, status, createdAt], map: "github_sync_runs_org_project_status_created_idx")
+  @@index([repositoryLinkId, status, createdAt], map: "github_sync_runs_link_status_created_idx")
+  @@map("github_sync_runs")
+}
+
+model GitHubEngineeringEvidence {
+  id                  String               @id @default(uuid()) @db.Uuid
+  orgId               String               @map("org_id") @db.Uuid
+  projectId           String               @map("project_id") @db.Uuid
+  installationId      String               @map("installation_id") @db.Uuid
+  repositoryId        String               @map("repository_id") @db.Uuid
+  repositoryLinkId    String               @map("repository_link_id") @db.Uuid
+  githubRepositoryId  String               @map("github_repository_id")
+  repositoryOwner     String               @map("repository_owner")
+  repositoryName      String               @map("repository_name")
+  evidenceType        GitHubEvidenceType   @map("evidence_type")
+  providerId          String               @map("provider_id")
+  title               String?
+  summary             String?
+  branch              String?
+  sha                 String?
+  pullRequestNumber   Int?                 @map("pull_request_number")
+  path                String?
+  status              String?
+  actorGithubUserId   String?              @map("actor_github_user_id")
+  actorGithubLogin    String?              @map("actor_github_login")
+  mappedUserId        String?              @map("mapped_user_id") @db.Uuid
+  sourceUrl           String?              @map("source_url")
+  occurredAt          DateTime?            @map("occurred_at") @db.Timestamptz(6)
+  payloadJson         Json                 @default("{}") @map("payload_json")
+  citationJson        Json                 @default("{}") @map("citation_json")
+  openTargetJson      Json                 @default("{}") @map("open_target_json")
+  evidenceStatus      GitHubEvidenceStatus @default(active) @map("evidence_status")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization         @relation(fields: [orgId], references: [id])
+  project             Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation        GitHubInstallation   @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  repository          GitHubRepository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryLink      GitHubRepositoryProjectLink @relation(fields: [repositoryLinkId], references: [id], onDelete: Cascade)
+  mappedUser          User?                @relation("github_evidence_mapped_user", fields: [mappedUserId], references: [id])
+
+  @@unique([repositoryLinkId, evidenceType, providerId], map: "github_engineering_evidence_link_type_provider_key")
+  @@index([orgId, projectId, evidenceType, occurredAt], map: "github_engineering_evidence_org_project_type_time_idx")
+  @@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx")
+  @@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx")
+  @@map("github_engineering_evidence")
 }
 
 model JobRun {

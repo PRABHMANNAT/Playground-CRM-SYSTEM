@@ -60,3 +60,7 @@ Reports redact access tokens, refresh tokens, raw client share tokens, authoriza
 
 - `docs/fixtures/smoke/launch-loop-prd.md` is uploaded as pasted Markdown through `/v1/projects/:projectId/documents/upload`.
 - `fixtures/manual-import-requirement-change.json` is imported through `/v1/projects/:projectId/communications/import`.
+
+## Feature 13 GitHub Diagnostics
+
+Backend and MVP dry-run/mock smoke cover the GitHub foundation route plan, read-only configuration, signed webhook behavior, duplicate delivery handling, normalized mock PR/branch/commit/review evidence, and absence of GitHub write routes. These checks are diagnostics only; live GitHub proof requires deployed HTTP smoke with a real GitHub App installation and webhook secret.

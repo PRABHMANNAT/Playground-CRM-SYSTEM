@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: ee5ee70
+Git commit: 116643d
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -123,6 +123,7 @@ Source files used:
 - `prisma/migrations/0031_product_brain_agent_files_step3/migration.sql`
 - `prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql`
 - `prisma/migrations/0033_mvp_truth_approver_members/migration.sql`
+- `prisma/migrations/0034_mvp_github_integration_foundation/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -205,6 +206,8 @@ Source files used:
 - `src/modules/diagrams/schemas.ts`
 - `src/modules/documents/routes.ts`
 - `src/modules/documents/schemas.ts`
+- `src/modules/github/routes.ts`
+- `src/modules/github/schemas.ts`
 - `src/modules/live-doc/routes.ts`
 - `src/modules/live-doc/schemas.ts`
 - `src/modules/mcp/routes.ts`
@@ -241,11 +244,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 67
+Prisma model count: 74
 
-Prisma enum count: 92
+Prisma enum count: 98
 
-Migration count: 33
+Migration count: 34
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -296,6 +299,13 @@ model Organization {
   liveDocSectionDiagrams  LiveDocSectionDiagram[]
   projectCodingRequirements ProjectCodingRequirements[]
   socratesActions       SocratesAction[]
+  githubInstallations    GitHubInstallation[]
+  githubRepositories     GitHubRepository[]
+  githubRepositoryLinks  GitHubRepositoryProjectLink[]
+  githubUserLinks        GitHubUserLink[]
+  githubWebhookEvents    GitHubWebhookEvent[]
+  githubSyncRuns         GitHubSyncRun[]
+  githubEvidenceItems    GitHubEngineeringEvidence[]
 
   @@map("organizations")
 }
@@ -332,6 +342,13 @@ model Organization {
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 | projectCodingRequirements | projectCodingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
 | socratesActions | socratesActions | SocratesAction[] | no | yes | - | - | SocratesAction | - |
+| githubInstallations | githubInstallations | GitHubInstallation[] | no | yes | - | - | GitHubInstallation | - |
+| githubRepositories | githubRepositories | GitHubRepository[] | no | yes | - | - | GitHubRepository | - |
+| githubRepositoryLinks | githubRepositoryLinks | GitHubRepositoryProjectLink[] | no | yes | - | - | GitHubRepositoryProjectLink | - |
+| githubUserLinks | githubUserLinks | GitHubUserLink[] | no | yes | - | - | GitHubUserLink | - |
+| githubWebhookEvents | githubWebhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
+| githubSyncRuns | githubSyncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
+| githubEvidenceItems | githubEvidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
 
 Constraints and mappings:
 
@@ -396,6 +413,10 @@ model User {
   createdSocratesActions SocratesAction[] @relation("created_socrates_actions")
   appliedSocratesActions SocratesAction[] @relation("applied_socrates_actions")
   rejectedSocratesActions SocratesAction[] @relation("rejected_socrates_actions")
+  linkedGitHubRepositories   GitHubRepositoryProjectLink[] @relation("github_repository_linker")
+  githubUserLinks            GitHubUserLink[]
+  startedGitHubSyncRuns      GitHubSyncRun[]           @relation("github_sync_starter")
+  mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
 
   @@unique([orgId, email])
   @@map("users")
@@ -454,6 +475,10 @@ model User {
 | createdSocratesActions | createdSocratesActions | SocratesAction[] | no | yes | - | - | @relation("created_socrates_actions") | @relation("created_socrates_actions") |
 | appliedSocratesActions | appliedSocratesActions | SocratesAction[] | no | yes | - | - | @relation("applied_socrates_actions") | @relation("applied_socrates_actions") |
 | rejectedSocratesActions | rejectedSocratesActions | SocratesAction[] | no | yes | - | - | @relation("rejected_socrates_actions") | @relation("rejected_socrates_actions") |
+| linkedGitHubRepositories | linkedGitHubRepositories | GitHubRepositoryProjectLink[] | no | yes | - | - | @relation("github_repository_linker") | @relation("github_repository_linker") |
+| githubUserLinks | githubUserLinks | GitHubUserLink[] | no | yes | - | - | GitHubUserLink | - |
+| startedGitHubSyncRuns | startedGitHubSyncRuns | GitHubSyncRun[] | no | yes | - | - | @relation("github_sync_starter") | @relation("github_sync_starter") |
+| mappedGitHubEvidence | mappedGitHubEvidence | GitHubEngineeringEvidence[] | no | yes | - | - | @relation("github_evidence_mapped_user") | @relation("github_evidence_mapped_user") |
 
 Constraints and mappings:
 
@@ -567,6 +592,9 @@ model Project {
   liveDocSectionDiagrams LiveDocSectionDiagram[]
   codingRequirements    ProjectCodingRequirements[]
   socratesActions       SocratesAction[]
+  githubRepositoryLinks GitHubRepositoryProjectLink[]
+  githubSyncRuns        GitHubSyncRun[]
+  githubEvidenceItems   GitHubEngineeringEvidence[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -634,6 +662,9 @@ model Project {
 | liveDocSectionDiagrams | liveDocSectionDiagrams | LiveDocSectionDiagram[] | no | yes | - | - | LiveDocSectionDiagram | - |
 | codingRequirements | codingRequirements | ProjectCodingRequirements[] | no | yes | - | - | ProjectCodingRequirements | - |
 | socratesActions | socratesActions | SocratesAction[] | no | yes | - | - | SocratesAction | - |
+| githubRepositoryLinks | githubRepositoryLinks | GitHubRepositoryProjectLink[] | no | yes | - | - | GitHubRepositoryProjectLink | - |
+| githubSyncRuns | githubSyncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
+| githubEvidenceItems | githubEvidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
 
 Constraints and mappings:
 
@@ -4625,6 +4656,495 @@ Constraints and mappings:
 - `@@map("agent_markdown_file_drift_reports")`
 
 
+### GitHubInstallation
+
+DB table: `github_installations`
+
+Primary key: `id`
+
+```prisma
+model GitHubInstallation {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  orgId                 String                  @map("org_id") @db.Uuid
+  githubInstallationId  String                  @map("github_installation_id")
+  githubAccountId       String?                 @map("github_account_id")
+  githubAccountLogin    String?                 @map("github_account_login")
+  githubAccountType     String?                 @map("github_account_type")
+  repositorySelection   String?                 @map("repository_selection")
+  permissionsJson       Json                    @default("{}") @map("permissions_json")
+  eventsJson            Json                    @default("[]") @map("events_json")
+  status                GitHubIntegrationStatus @default(pending)
+  installedAt           DateTime?               @map("installed_at") @db.Timestamptz(6)
+  suspendedAt           DateTime?               @map("suspended_at") @db.Timestamptz(6)
+  archivedAt            DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [orgId], references: [id])
+  repositories          GitHubRepository[]
+  repositoryLinks       GitHubRepositoryProjectLink[]
+  webhookEvents         GitHubWebhookEvent[]
+  syncRuns              GitHubSyncRun[]
+  evidenceItems         GitHubEngineeringEvidence[]
+
+  @@unique([orgId, githubInstallationId], map: "github_installations_org_installation_key")
+  @@index([orgId, status, updatedAt], map: "github_installations_org_status_updated_idx")
+  @@map("github_installations")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| githubInstallationId | github_installation_id | String | no | no | - | - | - | @map("github_installation_id") |
+| githubAccountId | github_account_id | String? | yes | no | - | - | - | @map("github_account_id") |
+| githubAccountLogin | github_account_login | String? | yes | no | - | - | - | @map("github_account_login") |
+| githubAccountType | github_account_type | String? | yes | no | - | - | - | @map("github_account_type") |
+| repositorySelection | repository_selection | String? | yes | no | - | - | - | @map("repository_selection") |
+| permissionsJson | permissions_json | Json | no | no | @default("{}") @map("permissions_json") | - | - | @default("{}") @map("permissions_json") |
+| eventsJson | events_json | Json | no | no | @default("[]") @map("events_json") | - | - | @default("[]") @map("events_json") |
+| status | status | GitHubIntegrationStatus | no | no | @default(pending) | - | - | @default(pending) |
+| installedAt | installed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("installed_at") @db.Timestamptz(6) |
+| suspendedAt | suspended_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("suspended_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| repositories | repositories | GitHubRepository[] | no | yes | - | - | GitHubRepository | - |
+| repositoryLinks | repositoryLinks | GitHubRepositoryProjectLink[] | no | yes | - | - | GitHubRepositoryProjectLink | - |
+| webhookEvents | webhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
+| syncRuns | syncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
+| evidenceItems | evidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+
+Constraints and mappings:
+
+- `@@unique([orgId, githubInstallationId], map: "github_installations_org_installation_key")`
+- `@@index([orgId, status, updatedAt], map: "github_installations_org_status_updated_idx")`
+- `@@map("github_installations")`
+
+
+### GitHubRepository
+
+DB table: `github_repositories`
+
+Primary key: `id`
+
+```prisma
+model GitHubRepository {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  orgId                String                  @map("org_id") @db.Uuid
+  installationId       String                  @map("installation_id") @db.Uuid
+  githubRepositoryId   String                  @map("github_repository_id")
+  owner                String
+  name                 String
+  fullName             String                  @map("full_name")
+  defaultBranch        String?                 @map("default_branch")
+  private              Boolean                 @default(false)
+  fork                 Boolean                 @default(false)
+  htmlUrl              String?                 @map("html_url")
+  status               GitHubIntegrationStatus @default(active)
+  lastSyncedAt         DateTime?               @map("last_synced_at") @db.Timestamptz(6)
+  archivedAt           DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization            @relation(fields: [orgId], references: [id])
+  installation         GitHubInstallation      @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  projectLinks         GitHubRepositoryProjectLink[]
+  webhookEvents        GitHubWebhookEvent[]
+  evidenceItems        GitHubEngineeringEvidence[]
+
+  @@unique([installationId, githubRepositoryId], map: "github_repositories_installation_repo_key")
+  @@index([orgId, owner, name], map: "github_repositories_org_owner_name_idx")
+  @@index([orgId, status, updatedAt], map: "github_repositories_org_status_updated_idx")
+  @@map("github_repositories")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| installationId | installation_id | String | no | no | - | @db.Uuid | - | @map("installation_id") @db.Uuid |
+| githubRepositoryId | github_repository_id | String | no | no | - | - | - | @map("github_repository_id") |
+| owner | owner | String | no | no | - | - | - | - |
+| name | name | String | no | no | - | - | - | - |
+| fullName | full_name | String | no | no | - | - | - | @map("full_name") |
+| defaultBranch | default_branch | String? | yes | no | - | - | - | @map("default_branch") |
+| private | private | Boolean | no | no | @default(false) | - | - | @default(false) |
+| fork | fork | Boolean | no | no | @default(false) | - | - | @default(false) |
+| htmlUrl | html_url | String? | yes | no | - | - | - | @map("html_url") |
+| status | status | GitHubIntegrationStatus | no | no | @default(active) | - | - | @default(active) |
+| lastSyncedAt | last_synced_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_synced_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| installation | installation | GitHubInstallation | no | no | - | - | @relation(fields: [installationId], references: [id], onDelete: Cascade) | @relation(fields: [installationId], references: [id], onDelete: Cascade) |
+| projectLinks | projectLinks | GitHubRepositoryProjectLink[] | no | yes | - | - | GitHubRepositoryProjectLink | - |
+| webhookEvents | webhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
+| evidenceItems | evidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+
+Constraints and mappings:
+
+- `@@unique([installationId, githubRepositoryId], map: "github_repositories_installation_repo_key")`
+- `@@index([orgId, owner, name], map: "github_repositories_org_owner_name_idx")`
+- `@@index([orgId, status, updatedAt], map: "github_repositories_org_status_updated_idx")`
+- `@@map("github_repositories")`
+
+
+### GitHubRepositoryProjectLink
+
+DB table: `github_repository_project_links`
+
+Primary key: `id`
+
+```prisma
+model GitHubRepositoryProjectLink {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  orgId               String                  @map("org_id") @db.Uuid
+  projectId           String                  @map("project_id") @db.Uuid
+  installationId      String                  @map("installation_id") @db.Uuid
+  repositoryId        String                  @map("repository_id") @db.Uuid
+  linkedByUserId      String?                 @map("linked_by_user_id") @db.Uuid
+  status              GitHubIntegrationStatus @default(active)
+  syncCursorJson      Json                    @default("{}") @map("sync_cursor_json")
+  lastSyncedAt        DateTime?               @map("last_synced_at") @db.Timestamptz(6)
+  archivedAt          DateTime?               @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization            @relation(fields: [orgId], references: [id])
+  project             Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation        GitHubInstallation      @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  repository          GitHubRepository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  linkedByUser        User?                   @relation("github_repository_linker", fields: [linkedByUserId], references: [id])
+  webhookEvents       GitHubWebhookEvent[]
+  syncRuns            GitHubSyncRun[]
+  evidenceItems       GitHubEngineeringEvidence[]
+
+  @@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key")
+  @@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx")
+  @@index([installationId, repositoryId, status], map: "github_repository_project_links_install_repo_status_idx")
+  @@map("github_repository_project_links")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| installationId | installation_id | String | no | no | - | @db.Uuid | - | @map("installation_id") @db.Uuid |
+| repositoryId | repository_id | String | no | no | - | @db.Uuid | - | @map("repository_id") @db.Uuid |
+| linkedByUserId | linked_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("linked_by_user_id") @db.Uuid |
+| status | status | GitHubIntegrationStatus | no | no | @default(active) | - | - | @default(active) |
+| syncCursorJson | sync_cursor_json | Json | no | no | @default("{}") @map("sync_cursor_json") | - | - | @default("{}") @map("sync_cursor_json") |
+| lastSyncedAt | last_synced_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_synced_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| installation | installation | GitHubInstallation | no | no | - | - | @relation(fields: [installationId], references: [id], onDelete: Cascade) | @relation(fields: [installationId], references: [id], onDelete: Cascade) |
+| repository | repository | GitHubRepository | no | no | - | - | @relation(fields: [repositoryId], references: [id], onDelete: Cascade) | @relation(fields: [repositoryId], references: [id], onDelete: Cascade) |
+| linkedByUser | linkedByUser | User? | yes | no | - | - | @relation("github_repository_linker", fields: [linkedByUserId], references: [id]) | @relation("github_repository_linker", fields: [linkedByUserId], references: [id]) |
+| webhookEvents | webhookEvents | GitHubWebhookEvent[] | no | yes | - | - | GitHubWebhookEvent | - |
+| syncRuns | syncRuns | GitHubSyncRun[] | no | yes | - | - | GitHubSyncRun | - |
+| evidenceItems | evidenceItems | GitHubEngineeringEvidence[] | no | yes | - | - | GitHubEngineeringEvidence | - |
+
+Constraints and mappings:
+
+- `@@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key")`
+- `@@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx")`
+- `@@index([installationId, repositoryId, status], map: "github_repository_project_links_install_repo_status_idx")`
+- `@@map("github_repository_project_links")`
+
+
+### GitHubUserLink
+
+DB table: `github_user_links`
+
+Primary key: `id`
+
+```prisma
+model GitHubUserLink {
+  id              String               @id @default(uuid()) @db.Uuid
+  orgId           String               @map("org_id") @db.Uuid
+  userId          String               @map("user_id") @db.Uuid
+  githubUserId    String               @map("github_user_id")
+  githubLogin     String               @map("github_login")
+  githubAvatarUrl String?              @map("github_avatar_url")
+  githubEmailHash String?              @map("github_email_hash")
+  status          GitHubUserLinkStatus @default(active)
+  linkedAt        DateTime             @default(now()) @map("linked_at") @db.Timestamptz(6)
+  revokedAt       DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  lastSeenAt      DateTime?            @map("last_seen_at") @db.Timestamptz(6)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization         @relation(fields: [orgId], references: [id])
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId, githubUserId], map: "github_user_links_org_user_github_key")
+  @@index([orgId, githubLogin, status], map: "github_user_links_org_login_status_idx")
+  @@map("github_user_links")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| userId | user_id | String | no | no | - | @db.Uuid | - | @map("user_id") @db.Uuid |
+| githubUserId | github_user_id | String | no | no | - | - | - | @map("github_user_id") |
+| githubLogin | github_login | String | no | no | - | - | - | @map("github_login") |
+| githubAvatarUrl | github_avatar_url | String? | yes | no | - | - | - | @map("github_avatar_url") |
+| githubEmailHash | github_email_hash | String? | yes | no | - | - | - | @map("github_email_hash") |
+| status | status | GitHubUserLinkStatus | no | no | @default(active) | - | - | @default(active) |
+| linkedAt | linked_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("linked_at") @db.Timestamptz(6) |
+| revokedAt | revoked_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("revoked_at") @db.Timestamptz(6) |
+| lastSeenAt | last_seen_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("last_seen_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| user | user | User | no | no | - | - | @relation(fields: [userId], references: [id], onDelete: Cascade) | @relation(fields: [userId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@unique([orgId, userId, githubUserId], map: "github_user_links_org_user_github_key")`
+- `@@index([orgId, githubLogin, status], map: "github_user_links_org_login_status_idx")`
+- `@@map("github_user_links")`
+
+
+### GitHubWebhookEvent
+
+DB table: `github_webhook_events`
+
+Primary key: `id`
+
+```prisma
+model GitHubWebhookEvent {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String?                  @map("org_id") @db.Uuid
+  installationId    String?                  @map("installation_id") @db.Uuid
+  repositoryId      String?                  @map("repository_id") @db.Uuid
+  repositoryLinkId  String?                  @map("repository_link_id") @db.Uuid
+  githubDeliveryId  String                   @map("github_delivery_id")
+  eventType         String                   @map("event_type")
+  action            String?
+  status            GitHubWebhookEventStatus @default(received)
+  payloadJson       Json                     @default("{}") @map("payload_json")
+  errorMessage      String?                  @map("error_message")
+  receivedAt        DateTime                 @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt       DateTime?                @map("processed_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization?            @relation(fields: [orgId], references: [id])
+  installation      GitHubInstallation?      @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  repository        GitHubRepository?        @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  repositoryLink    GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+
+  @@unique([githubDeliveryId, eventType, installationId], map: "github_webhook_events_delivery_event_install_key")
+  @@index([orgId, status, receivedAt], map: "github_webhook_events_org_status_received_idx")
+  @@index([repositoryLinkId, eventType, receivedAt], map: "github_webhook_events_link_event_received_idx")
+  @@map("github_webhook_events")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String? | yes | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| installationId | installation_id | String? | yes | no | - | @db.Uuid | - | @map("installation_id") @db.Uuid |
+| repositoryId | repository_id | String? | yes | no | - | @db.Uuid | - | @map("repository_id") @db.Uuid |
+| repositoryLinkId | repository_link_id | String? | yes | no | - | @db.Uuid | - | @map("repository_link_id") @db.Uuid |
+| githubDeliveryId | github_delivery_id | String | no | no | - | - | - | @map("github_delivery_id") |
+| eventType | event_type | String | no | no | - | - | - | @map("event_type") |
+| action | action | String? | yes | no | - | - | - | - |
+| status | status | GitHubWebhookEventStatus | no | no | @default(received) | - | - | @default(received) |
+| payloadJson | payload_json | Json | no | no | @default("{}") @map("payload_json") | - | - | @default("{}") @map("payload_json") |
+| errorMessage | error_message | String? | yes | no | - | - | - | @map("error_message") |
+| receivedAt | received_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("received_at") @db.Timestamptz(6) |
+| processedAt | processed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("processed_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization? | yes | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| installation | installation | GitHubInstallation? | yes | no | - | - | @relation(fields: [installationId], references: [id], onDelete: SetNull) | @relation(fields: [installationId], references: [id], onDelete: SetNull) |
+| repository | repository | GitHubRepository? | yes | no | - | - | @relation(fields: [repositoryId], references: [id], onDelete: SetNull) | @relation(fields: [repositoryId], references: [id], onDelete: SetNull) |
+| repositoryLink | repositoryLink | GitHubRepositoryProjectLink? | yes | no | - | - | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) |
+
+Constraints and mappings:
+
+- `@@unique([githubDeliveryId, eventType, installationId], map: "github_webhook_events_delivery_event_install_key")`
+- `@@index([orgId, status, receivedAt], map: "github_webhook_events_org_status_received_idx")`
+- `@@index([repositoryLinkId, eventType, receivedAt], map: "github_webhook_events_link_event_received_idx")`
+- `@@map("github_webhook_events")`
+
+
+### GitHubSyncRun
+
+DB table: `github_sync_runs`
+
+Primary key: `id`
+
+```prisma
+model GitHubSyncRun {
+  id                String                  @id @default(uuid()) @db.Uuid
+  orgId             String                  @map("org_id") @db.Uuid
+  projectId         String?                 @map("project_id") @db.Uuid
+  installationId    String?                 @map("installation_id") @db.Uuid
+  repositoryLinkId  String?                 @map("repository_link_id") @db.Uuid
+  mode              String                  @default("backfill")
+  status            GitHubSyncRunStatus     @default(queued)
+  startedByUserId   String?                 @map("started_by_user_id") @db.Uuid
+  startedAt         DateTime                @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime?               @map("finished_at") @db.Timestamptz(6)
+  cursorJson        Json                    @default("{}") @map("cursor_json")
+  countsJson        Json                    @default("{}") @map("counts_json")
+  warningsJson      Json                    @default("[]") @map("warnings_json")
+  errorsJson        Json                    @default("[]") @map("errors_json")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization            @relation(fields: [orgId], references: [id])
+  project           Project?                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation      GitHubInstallation?     @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  repositoryLink    GitHubRepositoryProjectLink? @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull)
+  startedByUser     User?                   @relation("github_sync_starter", fields: [startedByUserId], references: [id])
+
+  @@index([orgId, projectId, status, createdAt], map: "github_sync_runs_org_project_status_created_idx")
+  @@index([repositoryLinkId, status, createdAt], map: "github_sync_runs_link_status_created_idx")
+  @@map("github_sync_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String? | yes | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| installationId | installation_id | String? | yes | no | - | @db.Uuid | - | @map("installation_id") @db.Uuid |
+| repositoryLinkId | repository_link_id | String? | yes | no | - | @db.Uuid | - | @map("repository_link_id") @db.Uuid |
+| mode | mode | String | no | no | @default("backfill") | - | - | @default("backfill") |
+| status | status | GitHubSyncRunStatus | no | no | @default(queued) | - | - | @default(queued) |
+| startedByUserId | started_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("started_by_user_id") @db.Uuid |
+| startedAt | started_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| cursorJson | cursor_json | Json | no | no | @default("{}") @map("cursor_json") | - | - | @default("{}") @map("cursor_json") |
+| countsJson | counts_json | Json | no | no | @default("{}") @map("counts_json") | - | - | @default("{}") @map("counts_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| errorsJson | errors_json | Json | no | no | @default("[]") @map("errors_json") | - | - | @default("[]") @map("errors_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project? | yes | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| installation | installation | GitHubInstallation? | yes | no | - | - | @relation(fields: [installationId], references: [id], onDelete: SetNull) | @relation(fields: [installationId], references: [id], onDelete: SetNull) |
+| repositoryLink | repositoryLink | GitHubRepositoryProjectLink? | yes | no | - | - | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) | @relation(fields: [repositoryLinkId], references: [id], onDelete: SetNull) |
+| startedByUser | startedByUser | User? | yes | no | - | - | @relation("github_sync_starter", fields: [startedByUserId], references: [id]) | @relation("github_sync_starter", fields: [startedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, createdAt], map: "github_sync_runs_org_project_status_created_idx")`
+- `@@index([repositoryLinkId, status, createdAt], map: "github_sync_runs_link_status_created_idx")`
+- `@@map("github_sync_runs")`
+
+
+### GitHubEngineeringEvidence
+
+DB table: `github_engineering_evidence`
+
+Primary key: `id`
+
+```prisma
+model GitHubEngineeringEvidence {
+  id                  String               @id @default(uuid()) @db.Uuid
+  orgId               String               @map("org_id") @db.Uuid
+  projectId           String               @map("project_id") @db.Uuid
+  installationId      String               @map("installation_id") @db.Uuid
+  repositoryId        String               @map("repository_id") @db.Uuid
+  repositoryLinkId    String               @map("repository_link_id") @db.Uuid
+  githubRepositoryId  String               @map("github_repository_id")
+  repositoryOwner     String               @map("repository_owner")
+  repositoryName      String               @map("repository_name")
+  evidenceType        GitHubEvidenceType   @map("evidence_type")
+  providerId          String               @map("provider_id")
+  title               String?
+  summary             String?
+  branch              String?
+  sha                 String?
+  pullRequestNumber   Int?                 @map("pull_request_number")
+  path                String?
+  status              String?
+  actorGithubUserId   String?              @map("actor_github_user_id")
+  actorGithubLogin    String?              @map("actor_github_login")
+  mappedUserId        String?              @map("mapped_user_id") @db.Uuid
+  sourceUrl           String?              @map("source_url")
+  occurredAt          DateTime?            @map("occurred_at") @db.Timestamptz(6)
+  payloadJson         Json                 @default("{}") @map("payload_json")
+  citationJson        Json                 @default("{}") @map("citation_json")
+  openTargetJson      Json                 @default("{}") @map("open_target_json")
+  evidenceStatus      GitHubEvidenceStatus @default(active) @map("evidence_status")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization         @relation(fields: [orgId], references: [id])
+  project             Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  installation        GitHubInstallation   @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  repository          GitHubRepository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryLink      GitHubRepositoryProjectLink @relation(fields: [repositoryLinkId], references: [id], onDelete: Cascade)
+  mappedUser          User?                @relation("github_evidence_mapped_user", fields: [mappedUserId], references: [id])
+
+  @@unique([repositoryLinkId, evidenceType, providerId], map: "github_engineering_evidence_link_type_provider_key")
+  @@index([orgId, projectId, evidenceType, occurredAt], map: "github_engineering_evidence_org_project_type_time_idx")
+  @@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx")
+  @@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx")
+  @@map("github_engineering_evidence")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| installationId | installation_id | String | no | no | - | @db.Uuid | - | @map("installation_id") @db.Uuid |
+| repositoryId | repository_id | String | no | no | - | @db.Uuid | - | @map("repository_id") @db.Uuid |
+| repositoryLinkId | repository_link_id | String | no | no | - | @db.Uuid | - | @map("repository_link_id") @db.Uuid |
+| githubRepositoryId | github_repository_id | String | no | no | - | - | - | @map("github_repository_id") |
+| repositoryOwner | repository_owner | String | no | no | - | - | - | @map("repository_owner") |
+| repositoryName | repository_name | String | no | no | - | - | - | @map("repository_name") |
+| evidenceType | evidence_type | GitHubEvidenceType | no | no | - | - | - | @map("evidence_type") |
+| providerId | provider_id | String | no | no | - | - | - | @map("provider_id") |
+| title | title | String? | yes | no | - | - | - | - |
+| summary | summary | String? | yes | no | - | - | - | - |
+| branch | branch | String? | yes | no | - | - | - | - |
+| sha | sha | String? | yes | no | - | - | - | - |
+| pullRequestNumber | pull_request_number | Int? | yes | no | - | - | - | @map("pull_request_number") |
+| path | path | String? | yes | no | - | - | - | - |
+| status | status | String? | yes | no | - | - | - | - |
+| actorGithubUserId | actor_github_user_id | String? | yes | no | - | - | - | @map("actor_github_user_id") |
+| actorGithubLogin | actor_github_login | String? | yes | no | - | - | - | @map("actor_github_login") |
+| mappedUserId | mapped_user_id | String? | yes | no | - | @db.Uuid | - | @map("mapped_user_id") @db.Uuid |
+| sourceUrl | source_url | String? | yes | no | - | - | - | @map("source_url") |
+| occurredAt | occurred_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("occurred_at") @db.Timestamptz(6) |
+| payloadJson | payload_json | Json | no | no | @default("{}") @map("payload_json") | - | - | @default("{}") @map("payload_json") |
+| citationJson | citation_json | Json | no | no | @default("{}") @map("citation_json") | - | - | @default("{}") @map("citation_json") |
+| openTargetJson | open_target_json | Json | no | no | @default("{}") @map("open_target_json") | - | - | @default("{}") @map("open_target_json") |
+| evidenceStatus | evidence_status | GitHubEvidenceStatus | no | no | @default(active) @map("evidence_status") | - | - | @default(active) @map("evidence_status") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| installation | installation | GitHubInstallation | no | no | - | - | @relation(fields: [installationId], references: [id], onDelete: Cascade) | @relation(fields: [installationId], references: [id], onDelete: Cascade) |
+| repository | repository | GitHubRepository | no | no | - | - | @relation(fields: [repositoryId], references: [id], onDelete: Cascade) | @relation(fields: [repositoryId], references: [id], onDelete: Cascade) |
+| repositoryLink | repositoryLink | GitHubRepositoryProjectLink | no | no | - | - | @relation(fields: [repositoryLinkId], references: [id], onDelete: Cascade) | @relation(fields: [repositoryLinkId], references: [id], onDelete: Cascade) |
+| mappedUser | mappedUser | User? | yes | no | - | - | @relation("github_evidence_mapped_user", fields: [mappedUserId], references: [id]) | @relation("github_evidence_mapped_user", fields: [mappedUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([repositoryLinkId, evidenceType, providerId], map: "github_engineering_evidence_link_type_provider_key")`
+- `@@index([orgId, projectId, evidenceType, occurredAt], map: "github_engineering_evidence_org_project_type_time_idx")`
+- `@@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx")`
+- `@@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx")`
+- `@@map("github_engineering_evidence")`
+
+
 ### JobRun
 
 DB table: `job_runs`
@@ -5980,6 +6500,105 @@ enum AgentMarkdownDriftSeverity {
 ```
 
 
+### GitHubIntegrationStatus
+
+Values: `pending`, `active`, `archived`, `suspended`, `revoked`, `failed`
+
+```prisma
+enum GitHubIntegrationStatus {
+  pending
+  active
+  archived
+  suspended
+  revoked
+  failed
+}
+```
+
+
+### GitHubUserLinkStatus
+
+Values: `active`, `revoked`
+
+```prisma
+enum GitHubUserLinkStatus {
+  active
+  revoked
+}
+```
+
+
+### GitHubWebhookEventStatus
+
+Values: `received`, `ignored`, `queued`, `processed`, `failed`, `duplicate`, `unauthorized`, `invalid_signature`
+
+```prisma
+enum GitHubWebhookEventStatus {
+  received
+  ignored
+  queued
+  processed
+  failed
+  duplicate
+  unauthorized
+  invalid_signature
+}
+```
+
+
+### GitHubSyncRunStatus
+
+Values: `queued`, `running`, `completed`, `completed_with_warnings`, `failed`, `canceled`
+
+```prisma
+enum GitHubSyncRunStatus {
+  queued
+  running
+  completed
+  completed_with_warnings
+  failed
+  canceled
+}
+```
+
+
+### GitHubEvidenceType
+
+Values: `github_repository`, `github_branch`, `github_pull_request`, `github_pull_request_file`, `github_commit`, `github_commit_file`, `github_review`, `github_review_comment`, `github_issue_comment`, `github_check_run`, `github_deployment`, `github_deployment_status`, `github_workflow_run`
+
+```prisma
+enum GitHubEvidenceType {
+  github_repository
+  github_branch
+  github_pull_request
+  github_pull_request_file
+  github_commit
+  github_commit_file
+  github_review
+  github_review_comment
+  github_issue_comment
+  github_check_run
+  github_deployment
+  github_deployment_status
+  github_workflow_run
+}
+```
+
+
+### GitHubEvidenceStatus
+
+Values: `active`, `archived`, `deleted`, `unknown`
+
+```prisma
+enum GitHubEvidenceStatus {
+  active
+  archived
+  deleted
+  unknown
+}
+```
+
+
 ### AgentRunStatus
 
 Values: `planned`, `context_generated`, `sent_to_agent`, `running`, `completed`, `human_reviewed`, `accepted`, `rejected`, `needs_follow_up`, `failed`, `archived`, `deleted`
@@ -6154,10 +6773,10 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 24 |
-| User | users | 9 | 39 |
+| Organization | organizations | 2 | 31 |
+| User | users | 9 | 43 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 49 |
+| Project | projects | 5 | 52 |
 | ProjectMember | project_members | 14 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
@@ -6219,6 +6838,13 @@ enum ClientShareStatus {
 | AgentMarkdownSyncRun | agent_markdown_sync_runs | 11 | 1 |
 | AgentMarkdownFileQualityReport | agent_markdown_file_quality_reports | 17 | 1 |
 | AgentMarkdownFileDriftReport | agent_markdown_file_drift_reports | 14 | 1 |
+| GitHubInstallation | github_installations | 13 | 6 |
+| GitHubRepository | github_repositories | 10 | 5 |
+| GitHubRepositoryProjectLink | github_repository_project_links | 10 | 8 |
+| GitHubUserLink | github_user_links | 11 | 2 |
+| GitHubWebhookEvent | github_webhook_events | 12 | 4 |
+| GitHubSyncRun | github_sync_runs | 13 | 5 |
+| GitHubEngineeringEvidence | github_engineering_evidence | 22 | 6 |
 | JobRun | job_runs | 9 | 0 |
 | ProjectClientShare | project_client_shares | 12 | 3 |
 
@@ -6465,6 +7091,32 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | AgentMarkdownFileDriftReport | @@index([orgId, projectId, highestSeverity, createdAt], map: "amfdr_org_project_severity_created_idx") |
 | AgentMarkdownFileDriftReport | @@index([projectId, fileSetId, createdAt], map: "amfdr_project_set_created_idx") |
 | AgentMarkdownFileDriftReport | @@map("agent_markdown_file_drift_reports") |
+| GitHubInstallation | @@unique([orgId, githubInstallationId], map: "github_installations_org_installation_key") |
+| GitHubInstallation | @@index([orgId, status, updatedAt], map: "github_installations_org_status_updated_idx") |
+| GitHubInstallation | @@map("github_installations") |
+| GitHubRepository | @@unique([installationId, githubRepositoryId], map: "github_repositories_installation_repo_key") |
+| GitHubRepository | @@index([orgId, owner, name], map: "github_repositories_org_owner_name_idx") |
+| GitHubRepository | @@index([orgId, status, updatedAt], map: "github_repositories_org_status_updated_idx") |
+| GitHubRepository | @@map("github_repositories") |
+| GitHubRepositoryProjectLink | @@unique([projectId, repositoryId], map: "github_repository_project_links_project_repo_key") |
+| GitHubRepositoryProjectLink | @@index([orgId, projectId, status], map: "github_repository_project_links_org_project_status_idx") |
+| GitHubRepositoryProjectLink | @@index([installationId, repositoryId, status], map: "github_repository_project_links_install_repo_status_idx") |
+| GitHubRepositoryProjectLink | @@map("github_repository_project_links") |
+| GitHubUserLink | @@unique([orgId, userId, githubUserId], map: "github_user_links_org_user_github_key") |
+| GitHubUserLink | @@index([orgId, githubLogin, status], map: "github_user_links_org_login_status_idx") |
+| GitHubUserLink | @@map("github_user_links") |
+| GitHubWebhookEvent | @@unique([githubDeliveryId, eventType, installationId], map: "github_webhook_events_delivery_event_install_key") |
+| GitHubWebhookEvent | @@index([orgId, status, receivedAt], map: "github_webhook_events_org_status_received_idx") |
+| GitHubWebhookEvent | @@index([repositoryLinkId, eventType, receivedAt], map: "github_webhook_events_link_event_received_idx") |
+| GitHubWebhookEvent | @@map("github_webhook_events") |
+| GitHubSyncRun | @@index([orgId, projectId, status, createdAt], map: "github_sync_runs_org_project_status_created_idx") |
+| GitHubSyncRun | @@index([repositoryLinkId, status, createdAt], map: "github_sync_runs_link_status_created_idx") |
+| GitHubSyncRun | @@map("github_sync_runs") |
+| GitHubEngineeringEvidence | @@unique([repositoryLinkId, evidenceType, providerId], map: "github_engineering_evidence_link_type_provider_key") |
+| GitHubEngineeringEvidence | @@index([orgId, projectId, evidenceType, occurredAt], map: "github_engineering_evidence_org_project_type_time_idx") |
+| GitHubEngineeringEvidence | @@index([repositoryLinkId, branch, occurredAt], map: "github_engineering_evidence_link_branch_time_idx") |
+| GitHubEngineeringEvidence | @@index([repositoryLinkId, pullRequestNumber, evidenceType], map: "github_engineering_evidence_link_pr_type_idx") |
+| GitHubEngineeringEvidence | @@map("github_engineering_evidence") |
 | JobRun | @@map("job_runs") |
 | ProjectClientShare | @@index([projectId, status]) |
 | ProjectClientShare | @@index([orgId, status]) |
@@ -6509,6 +7161,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0031_product_brain_agent_files_step3 | prisma/migrations/0031_product_brain_agent_files_step3/migration.sql | 4761 |
 | 0032_mvp_prd_backed_live_doc_source | prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql | 2845 |
 | 0033_mvp_truth_approver_members | prisma/migrations/0033_mvp_truth_approver_members/migration.sql | 490 |
+| 0034_mvp_github_integration_foundation | prisma/migrations/0034_mvp_github_integration_foundation/migration.sql | 14810 |
 
 
 ## 7. API Request/Response Schemas
@@ -6666,6 +7319,21 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/generate | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | GET | /projects/:projectId/documents/generation-templates | internalAuthGuard + requireManager |
 | src/modules/documents/routes.ts | POST | /projects/:projectId/documents/upload | internalAuthGuard + requireManager |
+| src/modules/github/routes.ts | GET | /github/callback | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/install-url | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/installations | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/installations/:installationId/repositories | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/readiness | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/user-link | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/user-link/callback | internalAuthGuard |
+| src/modules/github/routes.ts | POST | /github/user-link/revoke | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /github/user-link/start | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /projects/:projectId/github | internalAuthGuard |
+| src/modules/github/routes.ts | POST | /projects/:projectId/github/backfill | internalAuthGuard |
+| src/modules/github/routes.ts | POST | /projects/:projectId/github/repositories/:repoLinkId/archive | provider webhook verification |
+| src/modules/github/routes.ts | POST | /projects/:projectId/github/repositories/link | internalAuthGuard |
+| src/modules/github/routes.ts | GET | /projects/:projectId/github/sync-runs | internalAuthGuard |
+| src/modules/github/routes.ts | POST | /webhooks/github | provider webhook verification |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/comments | internalAuthGuard |
 | src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/current | internalAuthGuard |
@@ -6906,6 +7574,14 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/schemas.ts | documentGenerationKindSchema |
 | src/modules/documents/schemas.ts | documentGenerationTemplateSchema |
 | src/modules/documents/schemas.ts | documentGenerationBodySchema |
+| src/modules/github/schemas.ts | githubInstallationIdParamsSchema |
+| src/modules/github/schemas.ts | projectGithubParamsSchema |
+| src/modules/github/schemas.ts | projectGithubRepositoryParamsSchema |
+| src/modules/github/schemas.ts | githubCallbackQuerySchema |
+| src/modules/github/schemas.ts | githubUserCallbackQuerySchema |
+| src/modules/github/schemas.ts | linkGithubRepositorySchema |
+| src/modules/github/schemas.ts | backfillGithubSchema |
+| src/modules/github/schemas.ts | syncRunQuerySchema |
 | src/modules/live-doc/schemas.ts | projectParamsSchema |
 | src/modules/live-doc/schemas.ts | setLiveDocSourceBodySchema |
 | src/modules/live-doc/schemas.ts | sectionParamsSchema |
@@ -7049,6 +7725,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | diagrams | src/modules/diagrams/service.ts |
 | documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
+| github | src/modules/github/service.ts |
 | live-doc | src/modules/live-doc/service.ts |
 | mcp | src/modules/mcp/service.ts |
 | project-ops | src/modules/project-ops/calendar-connections.service.ts |
@@ -7731,6 +8408,26 @@ Source: `src/config/env.ts`.
 | SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT | z.coerce.number().int().min(1).max(10000).default(500) | 500 | no | no |
 | SOCRATES_MAX_DAILY_COST_PER_PROJECT | z.coerce.number().min(0).default(0) | 0 | no | no |
 | SOCRATES_MAX_DAILY_COST_PER_USER | z.coerce.number().min(0).default(0) | 0 | no | no |
+| GITHUB_APP_ID | optionalBlankString(z.string().min(1)) | - | yes | no |
+| GITHUB_APP_PRIVATE_KEY | optionalBlankString(z.string().min(1)) | - | yes | yes |
+| GITHUB_APP_CLIENT_ID | optionalBlankString(z.string().min(1)) | - | yes | no |
+| GITHUB_APP_CLIENT_SECRET | optionalBlankString(z.string().min(1)) | - | yes | yes |
+| GITHUB_APP_WEBHOOK_SECRET | optionalBlankString(z.string().min(1)) | - | yes | yes |
+| GITHUB_APP_CALLBACK_URL | optionalBlankString(z.string().url()) | - | yes | no |
+| GITHUB_APP_SETUP_URL | optionalBlankString(z.string().url()) | - | yes | no |
+| GITHUB_INTEGRATION_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_WEBHOOKS_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_BACKFILL_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_USER_LINKING_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_CONTENT_SCAN_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_READ_ONLY_MODE | booleanString("true") | - | yes | no |
+| GITHUB_WRITE_ACTIONS_ENABLED | booleanString("false") | - | yes | no |
+| GITHUB_SYNC_PAGE_SIZE | z.coerce.number().int().min(1).max(100).default(50) | 50 | no | no |
+| GITHUB_SYNC_MAX_REPOS_PER_INSTALLATION | z.coerce.number().int().min(1).max(1000).default(100) | 100 | no | no |
+| GITHUB_SYNC_MAX_PR_BACKFILL | z.coerce.number().int().min(1).max(1000).default(100) | 100 | no | no |
+| GITHUB_SYNC_MAX_COMMIT_BACKFILL | z.coerce.number().int().min(1).max(5000).default(500) | 500 | no | no |
+| GITHUB_WEBHOOK_MAX_PAYLOAD_BYTES | z.coerce.number().int().min(1024).max(10 * 1024 * 1024).default(1024 * 1024) | 1024 * 1024 | no | no |
+| GITHUB_ALLOWED_REPO_OWNER_ALLOWLIST | z.string().default("") | "" | no | no |
 | MCP_ENABLED | booleanString("false") | - | yes | no |
 | MCP_MODE | z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev") | "local_dev" | no | no |
 | MCP_ALLOW_CONTROLLED_WRITES | booleanString("false") | - | yes | no |
@@ -7744,6 +8441,11 @@ Source: `src/config/env.ts`.
 | MVP_ENABLE_AGENT_FILES_GITHUB_PR_SYNC | booleanString("false") | - | yes | no |
 | MVP_ENABLE_AGENT_FILES_GITHUB_BRANCH_SYNC | booleanString("false") | - | yes | no |
 | MVP_ENABLE_AGENT_FILES_ADVANCED_SYNC | booleanString("false") | - | yes | no |
+| MVP_ENABLE_GITHUB_INTEGRATION | booleanString("true") | - | yes | no |
+| MVP_GITHUB_READ_ONLY | booleanString("true") | - | yes | no |
+| MVP_GITHUB_WRITE_ACTIONS_ENABLED | booleanString("false") | - | yes | no |
+| MVP_GITHUB_CONTENT_SCAN_ENABLED | booleanString("false") | - | yes | no |
+| MVP_GITHUB_PR_AUTOMATION_ENABLED | booleanString("false") | - | yes | no |
 | MCP_RATE_LIMIT_MAX | z.coerce.number().int().min(1).max(100000).default(120) | 120 | no | no |
 | MCP_RATE_LIMIT_WINDOW_MS | z.coerce.number().int().min(1000).max(86400000).default(60000) | 60000 | no | no |
 | METRICS_TOKEN | z.string().optional() | - | no | yes |

@@ -131,3 +131,11 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
 Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+
+## Feature 13 GitHub Foundation Checks
+
+- Confirm only `main` and `mvp-v0` branches are used for backend delivery.
+- Confirm GitHub flags are read-only: `GITHUB_READ_ONLY_MODE=true`, `GITHUB_WRITE_ACTIONS_ENABLED=false`, `GITHUB_CONTENT_SCAN_ENABLED=false`, `MVP_GITHUB_PR_AUTOMATION_ENABLED=false`.
+- Confirm migrations are additive and do not store raw tokens, private keys, webhook secrets, OAuth secrets, PATs, or unbounded repo contents.
+- Run GitHub unit/API tests, `npm run eval:github-integration`, backend dry-run/mock smoke, MVP dry-run/mock smoke, and Fireflies dry-run/mock smoke.
+- Do not claim live GitHub/HTTP launch proof until deployed API, migrated DB, worker/storage/AI, and a real GitHub App/webhook configuration are tested.

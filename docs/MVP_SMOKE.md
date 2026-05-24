@@ -106,3 +106,7 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 ## Product Brain Agent Files
 
 MVP smoke now includes Feature 12 Step 1 route coverage for previewing and generating Product Brain Agent Files. Dry-run/mock smoke verifies the contract shape only. HTTP mode, when real backend infrastructure is available, previews the default file set, generates persisted file versions inside Orchestra, asserts all seven Markdown files exist, checks MVP branch rules in `AGENTS.md`, checks hidden provider details are not leaked, and verifies `noRepoWrite: true`.
+
+## GitHub Foundation
+
+MVP dry-run/mock smoke includes Feature 13 route coverage for readiness, repo status/linking, webhook ingestion, backfill, and sync runs. Mock mode verifies valid webhook acceptance, invalid signature rejection, duplicate delivery dedupe, read-only enforcement, no GitHub writes, no auto-merge, no repo mutation, and no Product Brain/Live Doc/proposal mutation. HTTP mode is not live GitHub proof unless real staging GitHub App/webhook configuration is present.

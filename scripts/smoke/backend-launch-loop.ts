@@ -229,6 +229,21 @@ export const ROUTE_PLAN = [
   "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs",
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId",
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions",
+  "GET /v1/github/readiness",
+  "GET /v1/github/install-url",
+  "GET /v1/github/callback",
+  "GET /v1/github/installations",
+  "GET /v1/github/installations/:installationId/repositories",
+  "GET /v1/github/user-link",
+  "GET /v1/github/user-link/start",
+  "GET /v1/github/user-link/callback",
+  "POST /v1/github/user-link/revoke",
+  "POST /v1/webhooks/github",
+  "GET /v1/projects/:projectId/github",
+  "POST /v1/projects/:projectId/github/repositories/link",
+  "POST /v1/projects/:projectId/github/backfill",
+  "GET /v1/projects/:projectId/github/sync-runs",
+  "POST /v1/projects/:projectId/github/repositories/:repoLinkId/archive",
   "GET /v1/mcp/readiness",
   "POST /v1/mcp/tokens",
   "GET /v1/mcp/tokens",
@@ -1095,6 +1110,11 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/github-readiness")), "Feature 12 Step 3 GitHub readiness route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/sync/github-pr")), "Feature 12 Step 3 gated GitHub PR sync route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/release-gate")), "Feature 12 Step 3 release gate route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route === "GET /v1/github/readiness"), "Feature 13 GitHub readiness route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route === "POST /v1/webhooks/github"), "Feature 13 GitHub webhook route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/projects/:projectId/github/repositories/link")), "Feature 13 GitHub repo link route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/projects/:projectId/github/backfill")), "Feature 13 GitHub backfill route is included");
+    runner.assert(step, !ROUTE_PLAN.some((route) => /github.*(merge|comment|create-pr|files\/write|contents)/i.test(route)), "Feature 13 route plan exposes no GitHub write actions");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

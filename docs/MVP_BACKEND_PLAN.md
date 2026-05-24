@@ -164,3 +164,9 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 MVP Product Brain Agent Files are implemented as deterministic backend projections under `/v1/projects/:projectId/agent-files`. The service creates default file sets, previews generated Markdown, persists generated file versions inside Orchestra, records content hashes and source metadata, applies MVP provider gating, redacts secret-like content, and emits audit events.
 
 Step 1 deliberately excludes GitHub writes, PR creation, commits, local CLI sync, automatic sync, MCP resources for agent files, Product Brain mutation, Live Doc mutation, and proposal acceptance/rejection.
+
+## Feature 13 Part 1 Backend Plan
+
+MVP implements the read-first GitHub foundation only: GitHub App installation records, repository metadata, repository-project links, optional identity-only user links, signed webhook ingestion with delivery dedupe, sync-run records, and normalized engineering evidence. MVP keeps `GITHUB_READ_ONLY_MODE=true`, rejects write flags, disables content scan and PR automation, and stores no raw GitHub tokens/private keys/webhook secrets/OAuth secrets in Prisma.
+
+Future FDE dashboard intelligence, conflict radar, safe-to-touch scoring, rationale trace, TODO aggregation, comments, PR creation, branch creation, file writes, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, and proposal acceptance/rejection are out of scope.

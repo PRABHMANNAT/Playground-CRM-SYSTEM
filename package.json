@@ -20,6 +20,7 @@
     "eval:socrates": "tsx scripts/run-socrates-evals.ts",
     "eval:messages": "tsx scripts/run-message-intelligence-evals.ts",
     "eval:agent-files": "tsx scripts/run-agent-files-evals.ts",
+    "eval:github-integration": "tsx scripts/run-github-integration-evals.ts",
     "eval:all": "tsx scripts/run-all-evals.ts",
     "smoke:backend": "tsx scripts/smoke/backend-launch-loop.ts",
     "smoke:backend:http": "tsx scripts/smoke/backend-launch-loop.ts --mode=http",

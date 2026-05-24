@@ -278,6 +278,9 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "agent_quality_socrates", title: "Ask Socrates about Step 5 review results", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "Socrates can cite agent_quality_review evidence and open target", critical: true },
   { id: "agent_files", title: "Preview/generate Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/default/generate", assertion: "all seven generated Markdown files exist inside Orchestra only and include MVP-safe branch rules", critical: true },
   { id: "agent_files_step2", title: "Refresh/diff/download MVP Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/file-sets/:fileSetId/refresh", assertion: "staleness, refresh, diff, manifest, latest, and bundle contracts work without repo writes or disabled-provider leakage", critical: true },
+  { id: "agent_files_step3", title: "Quality/drift/release-gate MVP Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality/refresh", assertion: "quality, drift, release-gate, and GitHub PR readiness checks work without GitHub writes", critical: true },
+  { id: "github_foundation", title: "GitHub Integration Foundation readiness", method: "GET", path: "/v1/github/readiness", assertion: "MVP GitHub foundation is read-only, route-registered, and truth-safe", critical: true },
+  { id: "github_project_status", title: "Project GitHub integration status", method: "GET", path: "/v1/projects/:projectId/github", assertion: "project GitHub status is scoped and exposes no write actions", critical: true },
   { id: "mcp_readiness", title: "MCP readiness and token contracts", method: "GET", path: "/v1/mcp/readiness", assertion: "MVP MCP is local/team only, read-only by default, token-scoped, and controlled writes are gated", critical: true },
   { id: "mcp_context", title: "MCP read-only context tools", method: "POST", path: "/v1/mcp", assertion: "MVP MCP exposes read-only project context and excludes hidden providers unless enabled", critical: true },
   { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
@@ -767,6 +770,7 @@ async function runMock(config: MvpSmokeConfig) {
     "MVP Agent Context export templates and provider gating verified",
     "MVP Agent Quality and Drift Detection routes verified",
     "MVP Product Brain Agent Files preview/generate routes verified",
+    "MVP GitHub foundation read-only routes verified",
     "MVP MCP read-only token and provider gating verified",
     "MVP advanced ops gating verified",
     "client/internal leak checks passed",
@@ -1608,6 +1612,30 @@ async function runHttp(config: MvpSmokeConfig) {
     const releaseGate = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/release-gate`, undefined, { token: managerToken });
     runner.assert(step, ["pass", "pass_with_warnings", "fail"].includes(String(getPath(dataOf(releaseGate), ["status"]))), "release gate returns a status", releaseGate.body);
     runner.assert(step, !JSON.stringify(dataOf(prSync)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 3 outputs do not leak disabled providers", prSync.body);
+  });
+
+  await runner.step("github_foundation", "GitHub Integration Foundation readiness", async (step) => {
+    const readiness = await runner.request(step, "GET", "/v1/github/readiness", undefined, { token: managerToken });
+    const data = dataOf(readiness);
+    runner.assert(step, getPath(data, ["readOnlyMode"]) === true, "MVP GitHub foundation is read-only", readiness.body);
+    runner.assert(step, getPath(data, ["writeActionsEnabled"]) === false, "MVP GitHub writes are disabled", readiness.body);
+    runner.assert(step, getPath(data, ["contentScanEnabled"]) === false, "MVP GitHub content scan is disabled", readiness.body);
+    runner.assert(step, getPath(data, ["truthModel", "githubWritesAllowed"]) === false, "GitHub writes are not available", readiness.body);
+    runner.assert(step, getPath(data, ["truthModel", "productBrainMutationAllowed"]) === false, "GitHub cannot mutate Product Brain", readiness.body);
+    runner.assert(step, getPath(data, ["truthModel", "liveDocMutationAllowed"]) === false, "GitHub cannot mutate Live Doc", readiness.body);
+    runner.assert(step, getPath(data, ["truthModel", "proposalAcceptRejectAllowed"]) === false, "GitHub cannot accept/reject proposals", readiness.body);
+    runner.assert(step, optionalArrayPath(data, ["supportedWebhookEvents"]).includes("pull_request"), "GitHub webhook events include pull_request", readiness.body);
+  });
+
+  await runner.step("github_project_status", "Project GitHub integration status", async (step) => {
+    const projectId = runner.getId("projectId");
+    const status = await runner.request(step, "GET", `/v1/projects/${projectId}/github`, undefined, { token: managerToken });
+    const data = dataOf(status);
+    runner.assert(step, getPath(data, ["projectId"]) === projectId, "project GitHub status is project-scoped", status.body);
+    runner.assert(step, getPath(data, ["readOnlyMode"]) === true, "project GitHub status is read-only", status.body);
+    runner.assert(step, getPath(data, ["writeActionsEnabled"]) === false, "project GitHub status exposes no write actions", status.body);
+    runner.assert(step, Array.isArray(getPath(data, ["linkedRepositories"])), "linkedRepositories list exists", status.body);
+    runner.assert(step, !JSON.stringify(data).match(/gh[pousr]_|github_pat_|PRIVATE KEY|WEBHOOK_SECRET|CLIENT_SECRET/i), "GitHub status omits credentials and tokens", status.body);
   });
 
   await runner.step("responsibility", "Create responsibility/task", async (step) => {

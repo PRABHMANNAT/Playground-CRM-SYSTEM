@@ -19,6 +19,23 @@ Product Brain Agent Files Step 3 flags:
 
 These keep GitHub PR/branch sync disabled or readiness-gated by default in `mvp-v0`. Quality/drift/release-gate checks still run inside Orchestra and must not expose disabled Slack/Gmail/Outlook/Teams/WhatsApp evidence.
 
+Feature 13 GitHub Integration Foundation flags:
+
+- `GITHUB_INTEGRATION_ENABLED=false`
+- `GITHUB_WEBHOOKS_ENABLED=false`
+- `GITHUB_BACKFILL_ENABLED=false`
+- `GITHUB_USER_LINKING_ENABLED=false`
+- `GITHUB_CONTENT_SCAN_ENABLED=false`
+- `GITHUB_READ_ONLY_MODE=true`
+- `GITHUB_WRITE_ACTIONS_ENABLED=false`
+- `MVP_ENABLE_GITHUB_INTEGRATION=true`
+- `MVP_GITHUB_READ_ONLY=true`
+- `MVP_GITHUB_WRITE_ACTIONS_ENABLED=false`
+- `MVP_GITHUB_CONTENT_SCAN_ENABLED=false`
+- `MVP_GITHUB_PR_AUTOMATION_ENABLED=false`
+
+Feature 13 Part 1 uses a GitHub App installation plus optional identity-only GitHub user linking. It is read-first evidence ingestion only: no PR creation, comments, review requests, file writes, protected-branch pushes, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection.
+
 - `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
 - `.env.mvp.example` is the recommended MVP production profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.
 - `.env.mvp.staging.example` is the recommended MVP staging proof profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`.

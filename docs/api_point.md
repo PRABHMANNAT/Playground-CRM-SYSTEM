@@ -3903,3 +3903,25 @@ Typical flow:
 4. `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions` lists generated versions for one file.
 
 Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import and Fireflies evidence are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+
+## Feature 13 Part 1 GitHub Integration Foundation
+
+Read-first GitHub setup routes:
+
+1. `GET /v1/github/readiness`
+2. `GET /v1/github/install-url`
+3. `GET /v1/github/callback?installation_id=...`
+4. `GET /v1/github/installations`
+5. `GET /v1/github/installations/:installationId/repositories`
+6. `GET /v1/github/user-link`
+7. `GET /v1/github/user-link/start`
+8. `GET /v1/github/user-link/callback`
+9. `POST /v1/github/user-link/revoke`
+10. `POST /v1/webhooks/github`
+11. `GET /v1/projects/:projectId/github`
+12. `POST /v1/projects/:projectId/github/repositories/link`
+13. `POST /v1/projects/:projectId/github/backfill`
+14. `GET /v1/projects/:projectId/github/sync-runs`
+15. `POST /v1/projects/:projectId/github/repositories/:repoLinkId/archive`
+
+These endpoints use GitHub App installation evidence and optional identity-only user linking. They do not create PRs, comments, review requests, branches, commits, file writes, deployments, auto-merge actions, Product Brain mutations, Live Doc mutations, accepted decisions, or proposal accept/reject actions.

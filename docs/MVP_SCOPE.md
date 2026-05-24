@@ -132,3 +132,9 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 MVP includes Product Brain Agent Files foundation: project-scoped default file sets, deterministic Markdown preview, generated file-version persistence inside Orchestra, citations/openTargets, limitations, warnings, content hashes, branch/profile metadata, and additive database tables.
 
 MVP does not write generated files to GitHub or the local repo, open PRs, create commits, create a CLI, auto-sync, expose agent files through MCP, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import and Fireflies are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+
+## Feature 13 Part 1 Scope
+
+MVP includes the read-first GitHub Integration Foundation: GitHub App installation metadata, repository/project mapping, optional identity-only GitHub user linking, signed webhook ingestion, dedupe, safe backfill sync runs, and normalized engineering evidence for future FDE Readiness Dashboard work.
+
+MVP does not implement client-facing GitHub integration, GitHub PR creation, comments, review requests, branch creation, file writes, repo mutation, broad content scanning, auto-merge, Product Brain mutation, Live Doc mutation, accepted-decision creation, or proposal acceptance/rejection through GitHub data.

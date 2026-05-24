@@ -151,3 +151,7 @@ If two docs disagree, treat code, Prisma schema, route schemas, and generated `s
 The `mvp-v0` branch is the same backend codebase with runtime flags, not a separate backend repo. Use [MVP_SCOPE.md](MVP_SCOPE.md), [MVP_FEATURE_FLAGS.md](MVP_FEATURE_FLAGS.md), and [MVP_BACKEND_PLAN.md](MVP_BACKEND_PLAN.md) for MVP launch handoff.
 
 When `MVP_MODE=true` and `MVP_EQUAL_PROJECT_ACCESS=true`, active internal project members with project role `manager` or `dev` can perform selected MVP-safe actions equally. Client workspace users, project-role clients, client-share tokens, inactive members, non-members, and wrong-project users remain blocked. The DB team still uses the same Prisma schema and migrations; role fields, audit, Product Brain versions, and truth-gating internals remain intact.
+
+## Feature 13 GitHub Foundation
+
+Feature 13 Part 1 adds read-first GitHub App installation, repository/project mapping, optional identity-only GitHub user linking, webhook verification/dedupe, safe backfill sync runs, and normalized engineering evidence for future FDE Readiness Dashboard work. `mvp-v0` keeps the same foundation read-only and MVP-safe: no client-facing GitHub surface, no PR creation, no comments, no repo mutation, no auto-merge, and no truth mutation.
