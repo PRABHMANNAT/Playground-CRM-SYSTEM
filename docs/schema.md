@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: d815b1a
+Git commit: ee5ee70
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -115,14 +115,14 @@ Source files used:
 - `prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql`
 - `prisma/migrations/0024_socrates_action_applying_status/migration.sql`
 - `prisma/migrations/0025_agent_context_pack_step1/migration.sql`
-- `prisma/migrations/0025_mvp_prd_backed_live_doc_source/migration.sql`
 - `prisma/migrations/0026_agent_run_memory_step3/migration.sql`
-- `prisma/migrations/0026_mvp_truth_approver_members/migration.sql`
 - `prisma/migrations/0027_orchestra_mcp_step4/migration.sql`
 - `prisma/migrations/0028_agent_quality_drift_step5/migration.sql`
 - `prisma/migrations/0029_product_brain_agent_files_step1/migration.sql`
 - `prisma/migrations/0030_product_brain_agent_files_step2/migration.sql`
 - `prisma/migrations/0031_product_brain_agent_files_step3/migration.sql`
+- `prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql`
+- `prisma/migrations/0033_mvp_truth_approver_members/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -6501,14 +6501,14 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0023_mvp_socrates_project_event_open_targets | prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql | 77 |
 | 0024_socrates_action_applying_status | prisma/migrations/0024_socrates_action_applying_status/migration.sql | 87 |
 | 0025_agent_context_pack_step1 | prisma/migrations/0025_agent_context_pack_step1/migration.sql | 4228 |
-| 0025_mvp_prd_backed_live_doc_source | prisma/migrations/0025_mvp_prd_backed_live_doc_source/migration.sql | 2845 |
 | 0026_agent_run_memory_step3 | prisma/migrations/0026_agent_run_memory_step3/migration.sql | 3537 |
-| 0026_mvp_truth_approver_members | prisma/migrations/0026_mvp_truth_approver_members/migration.sql | 490 |
 | 0027_orchestra_mcp_step4 | prisma/migrations/0027_orchestra_mcp_step4/migration.sql | 1527 |
 | 0028_agent_quality_drift_step5 | prisma/migrations/0028_agent_quality_drift_step5/migration.sql | 3583 |
 | 0029_product_brain_agent_files_step1 | prisma/migrations/0029_product_brain_agent_files_step1/migration.sql | 6759 |
 | 0030_product_brain_agent_files_step2 | prisma/migrations/0030_product_brain_agent_files_step2/migration.sql | 1033 |
 | 0031_product_brain_agent_files_step3 | prisma/migrations/0031_product_brain_agent_files_step3/migration.sql | 4761 |
+| 0032_mvp_prd_backed_live_doc_source | prisma/migrations/0032_mvp_prd_backed_live_doc_source/migration.sql | 2845 |
+| 0033_mvp_truth_approver_members | prisma/migrations/0033_mvp_truth_approver_members/migration.sql | 490 |
 
 
 ## 7. API Request/Response Schemas
