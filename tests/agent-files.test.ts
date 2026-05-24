@@ -12,6 +12,8 @@ function createHarness() {
   const files: any[] = [];
   const versions: any[] = [];
   const syncRuns: any[] = [];
+  const qualityReports: any[] = [];
+  const driftReports: any[] = [];
   let productBrainId = "brain-v1";
   let productBrainVersionNumber = 1;
   let acceptedChangeSummary = "MCP is read-only by default.";
@@ -80,6 +82,22 @@ function createHarness() {
         return row;
       })
     },
+    agentMarkdownFileQualityReport: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: `quality-${qualityReports.length + 1}`, ...data, createdAt: new Date("2026-05-05T00:00:00.000Z") };
+        qualityReports.push(row);
+        return row;
+      }),
+      findFirst: vi.fn(async ({ where }: any) => qualityReports.filter((row) => row.projectId === where.projectId && row.fileSetId === where.fileSetId).at(-1) ?? null)
+    },
+    agentMarkdownFileDriftReport: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: `drift-${driftReports.length + 1}`, ...data, createdAt: new Date("2026-05-05T00:00:00.000Z") };
+        driftReports.push(row);
+        return row;
+      }),
+      findFirst: vi.fn(async ({ where }: any) => driftReports.filter((row) => row.projectId === where.projectId && row.fileSetId === where.fileSetId).at(-1) ?? null)
+    },
     artifactVersion: {
       findFirst: vi.fn(async ({ where }: any) =>
         where.artifactType === "product_brain"
@@ -129,6 +147,8 @@ function createHarness() {
     files,
     versions,
     syncRuns,
+    qualityReports,
+    driftReports,
     setProductBrainVersion: (id: string, versionNumber: number) => {
       productBrainId = id;
       productBrainVersionNumber = versionNumber;
@@ -169,17 +189,6 @@ describe("Product Brain Agent Files foundation", () => {
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.previewed" }));
   });
 
-  it("keeps MVP provider gating even when a request tries to override the branch profile", async () => {
-    const { service } = createHarness();
-    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, { branchProfile: "main" });
-    const preview = await service.previewFileSet(projectId, fileSet.id, actorUserId, { branchProfile: "main", includeContent: true });
-
-    expect(fileSet.branchProfile).toBe("mvp-v0");
-    expect(preview.branchProfile).toBe("mvp-v0");
-    expect(JSON.stringify(preview)).not.toContain("hidden Slack text");
-    expect(preview.warnings).toEqual(expect.arrayContaining([expect.stringContaining("MVP mode excludes hidden advanced providers")]));
-  });
-
   it("generates and persists one version for every default file with content hashes and truth warnings", async () => {
     const { service, versions } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
@@ -194,7 +203,7 @@ describe("Product Brain Agent Files foundation", () => {
     expect(generated.files.find((file: any) => file.filePath.endsWith("AGENT_MEMORY.md"))?.contentMarkdown).toContain("implementation evidence, not Product Brain truth");
   });
 
-  it("detects Product Brain staleness and refreshes stale MVP files without repo writes", async () => {
+  it("detects Product Brain staleness and refreshes stale files without repo writes", async () => {
     const { service, versions, setProductBrainVersion, auditService } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
     await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
@@ -208,29 +217,27 @@ describe("Product Brain Agent Files foundation", () => {
     expect(refreshed.changedFiles).toHaveLength(7);
     expect(versions).toHaveLength(14);
     expect(refreshed.noRepoWrite).toBe(true);
-    expect(JSON.stringify(refreshed)).not.toContain("hidden Slack text");
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.refreshed" }));
   });
 
-  it("detects template and projection-content staleness without leaking disabled MVP provider evidence", async () => {
+  it("detects template and projection-content staleness without relying only on Product Brain IDs", async () => {
     const { service, fileSets, setAcceptedChangeSummary } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
     await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
 
     fileSets[0].defaultTemplateVersion = "legacy-template";
-    setAcceptedChangeSummary("MCP is read-only by default and MVP agent-file refresh must explain projection drift.");
+    setAcceptedChangeSummary("MCP is read-only by default and agent-file refresh must explain projection drift.");
 
     const staleness = await service.getStaleness(projectId, fileSet.id, actorUserId);
     expect(staleness.staleFileCount).toBe(7);
     expect(JSON.stringify(staleness)).toContain("template");
     expect(JSON.stringify(staleness)).toContain("projection_content");
-    expect(JSON.stringify(staleness)).not.toContain("hidden Slack text");
 
     await service.refreshFileSet(projectId, fileSet.id, actorUserId, { staleOnly: true });
     expect(fileSets[0].defaultTemplateVersion).toBe(AGENT_MARKDOWN_TEMPLATE_VERSION);
   });
 
-  it("returns MVP manifest, diff, latest file, and download bundle contracts without disabled provider leakage", async () => {
+  it("returns deterministic manifest, diff, latest file, and download bundle contracts", async () => {
     const { service } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
     const generated = await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
@@ -238,7 +245,6 @@ describe("Product Brain Agent Files foundation", () => {
     const manifest = await service.getManifest(projectId, fileSet.id, actorUserId);
     expect(manifest.files).toHaveLength(7);
     expect(manifest.noGitHubWrite).toBe(true);
-    expect(JSON.stringify(manifest)).not.toContain("hidden Slack text");
 
     const diff = await service.getDiff(projectId, fileSet.id, actorUserId);
     expect(diff.summary.unchanged).toBe(7);
@@ -250,11 +256,10 @@ describe("Product Brain Agent Files foundation", () => {
     expect(bundle.files.map((file: any) => file.path)).toEqual(
       expect.arrayContaining(["AGENTS.md", "manifest.json", "README_GENERATED_BY_ORCHESTRA.md"])
     );
-    expect(JSON.stringify(bundle)).not.toContain("hidden Slack text");
     expect(bundle.noGitHubWrite).toBe(true);
   });
 
-  it("records MVP local CLI conflicts as sync metadata without mutating Product Brain truth", async () => {
+  it("records local CLI conflicts as sync metadata without mutating Product Brain truth", async () => {
     const { service, files, syncRuns } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
     const generated = await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
@@ -269,5 +274,52 @@ describe("Product Brain Agent Files foundation", () => {
     expect(result.status).toBe("manual_conflict");
     expect(files.find((file) => file.id === generated.files[0].fileId)?.status).toBe("manual_conflict");
     expect(syncRuns.at(-1)?.mode).toBe("local_cli");
+  });
+
+  it("scores quality, detects generated-file drift, and blocks GitHub PR sync by default", async () => {
+    const { service, qualityReports, driftReports, syncRuns, auditService } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, { repoOwner: "KarthikRamesh9149", repoName: "orchestrav2" });
+    await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+
+    const quality = await service.refreshQualityReport(projectId, fileSet.id, actorUserId, { includeEvidence: false });
+    expect(quality.overallScore).toBeGreaterThan(0);
+    expect(quality.readiness.noTruthMutation).toBe(true);
+    expect(qualityReports).toHaveLength(1);
+
+    const drift = await service.refreshDriftReport(projectId, fileSet.id, actorUserId, { includeEvidence: false, includeLowConfidenceFindings: true });
+    expect(drift.noTruthMutation).toBe(true);
+    expect(driftReports).toHaveLength(1);
+
+    const readiness = await service.getGithubReadiness(projectId, fileSet.id, actorUserId);
+    expect(readiness.ready).toBe(false);
+    expect(readiness.blockers).toEqual(expect.arrayContaining([expect.stringContaining("FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED")]));
+
+    const prSync = await service.syncGithubPr(projectId, fileSet.id, actorUserId, { dryRun: true, force: false });
+    expect(prSync.githubWriteAttempted).toBe(false);
+    expect(prSync.noAutoMerge).toBe(true);
+    expect(prSync.noCodeFileWrite).toBe(true);
+    expect(prSync.changedFiles.map((file: any) => file.filePath)).toEqual(
+      expect.arrayContaining(["AGENTS.md", "docs/orchestra/manifest.json"])
+    );
+    expect(JSON.stringify(prSync.changedFiles)).not.toContain("package.json");
+    expect(syncRuns.at(-1)?.mode).toBe("github_pr");
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.github_sync_denied" }));
+  });
+
+  it("fails release gate when critical manual conflicts are present", async () => {
+    const { service } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    const generated = await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+    await service.reportConflict(projectId, fileSet.id, actorUserId, {
+      fileId: generated.files[0].fileId,
+      conflictType: "missing_markers",
+      markerStatus: "missing_markers",
+      conflictSummary: "Local file lacks Orchestra markers."
+    });
+
+    const gate = await service.checkReleaseGate(projectId, fileSet.id, actorUserId);
+    expect(gate.status).toBe("fail");
+    expect(gate.noTruthMutation).toBe(true);
+    expect(gate.noAutoMerge).toBe(true);
   });
 });

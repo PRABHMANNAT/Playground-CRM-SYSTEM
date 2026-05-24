@@ -7,10 +7,13 @@ import {
   agentFileVersionParamsSchema,
   createAgentFileSyncRunSchema,
   createAgentFileSetSchema,
+  githubPrSyncSchema,
   listAgentFileSetsQuerySchema,
   previewAgentFileSetSchema,
   projectAgentFilesParamsSchema,
   refreshAgentFileSetSchema,
+  refreshDriftReportSchema,
+  refreshQualityReportSchema,
   reportAgentFileConflictSchema,
   updateAgentFileSyncRunSchema
 } from "./schemas.js";
@@ -210,6 +213,116 @@ export const registerAgentFilesRoutes: FastifyPluginAsync = async (app) => {
     internalAuthGuard(async (request) => {
       const params = agentFileSetParamsSchema.parse(request.params);
       const result = await request.appContext.services.agentFilesService.getManifest(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/github-readiness",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentFilesService.getGithubReadiness(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/sync/github-pr",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const body = githubPrSyncSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentFilesService.syncGithubPr(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/quality",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentFilesService.getQualityReport(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/quality/refresh",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const body = refreshQualityReportSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentFilesService.refreshQualityReport(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/drift",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentFilesService.getDriftReport(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/drift/refresh",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const body = refreshDriftReportSchema.parse(request.body ?? {});
+      const result = await request.appContext.services.agentFilesService.refreshDriftReport(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentFilesService.checkReleaseGate(
+        params.projectId,
+        params.fileSetId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate/check",
+    internalAuthGuard(async (request) => {
+      const params = agentFileSetParamsSchema.parse(request.params);
+      const result = await request.appContext.services.agentFilesService.checkReleaseGate(
         params.projectId,
         params.fileSetId,
         request.authUser!.userId

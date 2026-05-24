@@ -2505,6 +2505,19 @@ The default MVP file set contains exactly seven Markdown projections: `AGENTS.md
 
 Preview returns all seven generated files with content hashes, citations/openTargets, limitations, warnings, stale-reason metadata, Product Brain/Live Doc version metadata, and `noRepoWrite: true`. Generate and refresh persist file versions inside Orchestra only. Step 2 staleness/diff/download/manifest/latest/conflict/sync-run APIs provide safe sync metadata and a JSON download bundle; they do not write to GitHub, commit files, open PRs, create a CLI binary, mutate Product Brain, mutate Live Doc, or accept/reject proposals. In MVP mode, manual import and Fireflies are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless `MVP_ENABLED_COMMUNICATION_PROVIDERS` explicitly enables it.
 
+Step 3 adds MVP-safe quality, drift, release-gate, GitHub readiness, and gated PR sync contract APIs:
+
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/github-readiness`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync/github-pr`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality/refresh`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift/refresh`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate/check`
+
+`POST /sync/github-pr` accepts `{ dryRun, baseBranch, syncBranch, selectedFileIds, title, body, force }`. MVP PR sync is disabled or readiness-gated by default, never auto-merges, never writes code files, never pushes directly to protected branches, and filters disabled providers from file content, PR body, quality/drift reports, dashboard signals, and MCP output.
+
 Responses include scores, score labels, recommendations, findings, matched/missing requirements, hallucinated assumptions, MVP-mode violations, risks, test/docs gaps, open questions, carry-forward notes, citations, openTargets, limitations, and warnings. The review-pressure endpoint also returns bounded counts for MVP-mode violations, test gaps, and docs gaps so dashboard cards can show operational pressure without loading full report bodies. All routes require active internal project membership and preserve MVP equal-access policy.
 
 ## Communication-Led Live Doc Review Flow

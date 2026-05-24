@@ -97,6 +97,16 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 ## Agent Context Pack Step 1
 
 Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+
+Feature 12 Step 3 release checklist:
+
+- Quality report exists and has no critical findings.
+- Drift report exists and has no critical findings.
+- Release gate is `pass` or understood `pass_with_warnings`.
+- GitHub PR sync is disabled/readiness-gated by default in MVP.
+- Any dry-run PR plan includes only generated Markdown agent files.
+- No auto-merge, direct protected-branch write, code-file write, Product Brain mutation, Live Doc mutation, or proposal accept/reject path is enabled.
+- Disabled provider evidence is excluded from generated files, reports, dashboard summaries, MCP outputs, and PR body text.
 ## Feature 11 Step 5 Release Checks
 
 - Generate a context pack and quality report.

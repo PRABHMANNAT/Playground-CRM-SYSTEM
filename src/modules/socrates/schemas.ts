@@ -123,6 +123,11 @@ export const citationSchema = z.object({
     "coding_requirements",
     "agent_run",
     "agent_quality_review",
+    "agent_markdown_file",
+    "agent_markdown_file_version",
+    "agent_markdown_quality_report",
+    "agent_markdown_drift_report",
+    "agent_markdown_sync_run",
   ]),
   refId: z.string().min(1).max(200),
   label: z.string(),
@@ -219,6 +224,42 @@ export const openTargetRefSchema = z.union([
       reviewId: z.string().uuid(),
       agentRunId: z.string().uuid().optional(),
       contextPackId: z.string().uuid().optional(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_markdown_file"),
+    targetRef: z.object({
+      fileSetId: z.string().uuid(),
+      fileId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_markdown_file_version"),
+    targetRef: z.object({
+      fileSetId: z.string().uuid(),
+      fileId: z.string().uuid(),
+      versionId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_markdown_quality_report"),
+    targetRef: z.object({
+      fileSetId: z.string().uuid(),
+      reportId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_markdown_drift_report"),
+    targetRef: z.object({
+      fileSetId: z.string().uuid(),
+      reportId: z.string().uuid(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    targetType: z.literal("agent_markdown_sync_run"),
+    targetRef: z.object({
+      fileSetId: z.string().uuid(),
+      syncRunId: z.string().uuid(),
     }).strict(),
   }).strict(),
 ]);

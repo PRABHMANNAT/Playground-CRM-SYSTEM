@@ -18,7 +18,10 @@ import type {
   RefreshAgentFileSetInput,
   ReportAgentFileConflictInput,
   SyncRunCreateInput,
-  SyncRunUpdateInput
+  SyncRunUpdateInput,
+  GithubPrSyncInput,
+  RefreshQualityReportInput,
+  RefreshDriftReportInput
 } from "./schemas.js";
 import {
   buildBundleReadme,
@@ -77,6 +80,18 @@ type StaleReason = {
 };
 
 const HIDDEN_MVP_PROVIDERS = new Set(["slack", "gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const GENERATED_PR_ALLOWED_PATHS = new Set([
+  "AGENTS.md",
+  "ORCHESTRA_CONTEXT.md",
+  "docs/orchestra/PRODUCT_BRAIN.md",
+  "docs/orchestra/CODING_REQUIREMENTS.md",
+  "docs/orchestra/OPEN_QUESTIONS.md",
+  "docs/orchestra/AGENT_MEMORY.md",
+  "docs/orchestra/DRIFT_AND_REVIEW.md",
+  "docs/orchestra/manifest.json"
+]);
+const CRITICAL_QUALITY_LABELS = new Set(["unsafe_or_blocked", "needs_improvement"]);
+const CRITICAL_DRIFT_SEVERITIES = new Set(["critical", "high"]);
 const SECRET_VALUE_PATTERN =
   /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
 const SECRET_VALUE_REDACTION_PATTERN =
@@ -597,6 +612,212 @@ export class AgentFilesService {
     return this.toSyncRunDto(updated);
   }
 
+  async getGithubReadiness(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const quality = await this.buildQualityReport(project, fileSet, actorUserId, { persist: false });
+    const drift = await this.buildDriftReport(project, fileSet, actorUserId, { persist: false });
+    const readiness = this.evaluateGithubReadiness(fileSet, quality, drift);
+    await this.audit(project.orgId, projectId, actorUserId, readiness.ready ? "agent_file.github_sync_requested" : "agent_file.github_sync_denied", fileSetId, {
+      mode: "github_pr_readiness",
+      branchProfile: toApiBranchProfile(fileSet.branchProfile),
+      result: readiness.ready ? "ready" : "blocked",
+      blockers: readiness.blockers,
+      noAutoMerge: true,
+      noCodeFileWrite: true
+    });
+    return readiness;
+  }
+
+  async syncGithubPr(projectId: string, fileSetId: string, actorUserId: string, input: GithubPrSyncInput = { dryRun: true, force: false }) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const quality = await this.buildQualityReport(project, fileSet, actorUserId, { persist: false });
+    const drift = await this.buildDriftReport(project, fileSet, actorUserId, { persist: false });
+    const readiness = this.evaluateGithubReadiness(fileSet, quality, drift, input);
+    const manifest = this.buildManifestDto(fileSet, await this.computeFileSetState(fileSet));
+    const files = this.githubPrFiles(fileSet, manifest, input.selectedFileIds);
+    const prBody = input.body ?? this.buildGithubPrBody(fileSet, quality, drift, files, readiness);
+    const dryRun = input.dryRun !== false;
+    const blocked = !readiness.ready || dryRun || !this.env.FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED || !this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED;
+    const status = blocked && !dryRun ? "failed" : readiness.warnings.length ? "completed_with_warnings" : "completed";
+    const summary = {
+      mode: "github_pr",
+      dryRun,
+      readiness,
+      prTitle: input.title ?? defaultGithubPrTitle(fileSet),
+      prBody,
+      repoOwner: fileSet.repoOwner,
+      repoName: fileSet.repoName,
+      baseBranch: input.baseBranch ?? fileSet.targetBranch,
+      syncBranch: input.syncBranch ?? defaultGithubSyncBranch(fileSet.id),
+      noCodeFileWrite: true,
+      noAutoMerge: true,
+      noDirectProtectedBranchWrite: true,
+      githubWriteAttempted: false,
+      githubSyncEnabled: this.env.FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED,
+      githubPrSyncEnabled: this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED
+    };
+    const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId,
+        fileSetId,
+        mode: "github_pr",
+        status,
+        summaryJson: summary,
+        changedFilesJson: files.map((file: any) => ({ filePath: file.filePath, contentHash: file.contentHash, allowed: true })),
+        warningsJson: readiness.warnings,
+        limitationsJson: [
+          "GitHub PR sync is feature-flagged and readiness-gated.",
+          "This implementation does not store GitHub tokens in Prisma and does not auto-merge.",
+          ...(dryRun ? ["Dry-run mode did not call GitHub."] : []),
+          ...readiness.limitations
+        ],
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: new Date()
+      }
+    });
+    await this.audit(
+      project.orgId,
+      projectId,
+      actorUserId,
+      readiness.ready && !dryRun && this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED
+        ? "agent_file.github_pr_failed"
+        : readiness.ready
+          ? "agent_file.github_sync_requested"
+          : "agent_file.github_sync_denied",
+      fileSetId,
+      {
+        mode: "github_pr",
+        syncRunId: syncRun.id,
+        dryRun,
+        result: readiness.ready ? "readiness_checked" : "blocked",
+        blockerCount: readiness.blockers.length,
+        noCodeFileWrite: true,
+        noAutoMerge: true,
+        noDirectProtectedBranchWrite: true,
+        githubWriteAttempted: false
+      }
+    );
+    return {
+      projectId,
+      fileSetId,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: toApiBranchProfile(fileSet.branchProfile),
+      syncRunId: syncRun.id,
+      status: readiness.ready ? (dryRun ? "dry_run_ready" : "readiness_gated") : "blocked",
+      prUrl: null,
+      prNumber: null,
+      changedFiles: files,
+      deniedFiles: [],
+      warnings: readiness.warnings,
+      limitations: readiness.limitations,
+      qualityScore: quality.overallScore,
+      qualityLabel: quality.scoreLabel,
+      driftFindings: drift.findings,
+      releaseGateStatus: this.releaseGateStatus(quality, drift),
+      productBrainVersion: manifest.productBrainVersion,
+      liveDocVersion: manifest.liveDocVersion,
+      noTruthMutation: true,
+      noCodeFileWrite: true,
+      noAutoMerge: true,
+      githubWriteAttempted: false,
+      prBody
+    };
+  }
+
+  async getQualityReport(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const latest = await (this.prisma as any).agentMarkdownFileQualityReport?.findFirst?.({
+      where: { projectId, fileSetId },
+      orderBy: { createdAt: "desc" }
+    });
+    if (latest) return this.toQualityReportDto(latest);
+    const project = await this.loadProject(projectId);
+    return this.buildQualityReport(project, fileSet, actorUserId, { persist: true });
+  }
+
+  async refreshQualityReport(projectId: string, fileSetId: string, actorUserId: string, _input: RefreshQualityReportInput = { includeEvidence: false }) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    return this.buildQualityReport(project, fileSet, actorUserId, { persist: true });
+  }
+
+  async getDriftReport(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const latest = await (this.prisma as any).agentMarkdownFileDriftReport?.findFirst?.({
+      where: { projectId, fileSetId },
+      orderBy: { createdAt: "desc" }
+    });
+    if (latest) return this.toDriftReportDto(latest);
+    const project = await this.loadProject(projectId);
+    return this.buildDriftReport(project, fileSet, actorUserId, { persist: true });
+  }
+
+  async refreshDriftReport(projectId: string, fileSetId: string, actorUserId: string, _input: RefreshDriftReportInput = { includeEvidence: false, includeLowConfidenceFindings: true }) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    return this.buildDriftReport(project, fileSet, actorUserId, { persist: true });
+  }
+
+  async checkReleaseGate(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const quality = await this.buildQualityReport(project, fileSet, actorUserId, { persist: false });
+    const drift = await this.buildDriftReport(project, fileSet, actorUserId, { persist: false });
+    const status = this.releaseGateStatus(quality, drift);
+    const blockers = [
+      ...quality.findings.filter((finding: any) => finding.severity === "critical").map((finding: any) => finding.summary),
+      ...drift.findings.filter((finding: any) => finding.severity === "critical").map((finding: any) => finding.summary)
+    ];
+    const warnings = [...quality.warnings, ...drift.warnings];
+    await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId,
+        fileSetId,
+        mode: "release_gate",
+        status: status === "fail" ? "failed" : warnings.length ? "completed_with_warnings" : "completed",
+        summaryJson: { status, blockerCount: blockers.length, noTruthMutation: true, noCodeFileWrite: true, noAutoMerge: true },
+        changedFilesJson: [],
+        warningsJson: warnings,
+        limitationsJson: ["Release gates are operational checks and do not mutate Product Brain or Live Doc truth."],
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: new Date()
+      }
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.release_gate_checked", fileSetId, {
+      mode: "release_gate",
+      result: status,
+      blockerCount: blockers.length
+    });
+    return {
+      projectId,
+      fileSetId,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: toApiBranchProfile(fileSet.branchProfile),
+      status,
+      blockers,
+      warnings,
+      recommendedActions: blockers.length ? ["Refresh files, fix manual conflicts, or address critical drift before syncing."] : [],
+      qualityReport: quality,
+      driftReport: drift,
+      noTruthMutation: true,
+      noCodeFileWrite: true,
+      noAutoMerge: true
+    };
+  }
+
   async getFile(projectId: string, fileSetId: string, fileId: string, actorUserId: string) {
     await this.ensureAccess(projectId, actorUserId);
     const file = await (this.prisma as any).agentMarkdownFile.findFirst({
@@ -824,6 +1045,359 @@ export class AgentFilesService {
     };
   }
 
+  private async buildQualityReport(project: { id: string; orgId: string }, fileSet: any, actorUserId: string, options: { persist: boolean }) {
+    const state = await this.computeFileSetState(fileSet);
+    const manifest = this.buildManifestDto(fileSet, state);
+    const findings: any[] = [];
+    const perFileScores = state.files.map((file: any) => {
+      let score = 100;
+      const fileFindings: any[] = [];
+      const latest = file.latestVersionRaw;
+      if (!latest) fileFindings.push(qualityFinding("critical", "missing_file_version", file.filePath, "No generated file version exists."));
+      if (file.stale) fileFindings.push(qualityFinding("warning", "stale_file", file.filePath, "File is stale and needs refresh or explanation."));
+      if (file.conflictStatus) fileFindings.push(qualityFinding("critical", "manual_conflict", file.filePath, "Manual/local sync conflict blocks safe sync."));
+      if (file.markerStatus !== "valid") fileFindings.push(qualityFinding("warning", "marker_issue", file.filePath, "Generated/manual zone markers are missing or invalid."));
+      if (!(file.limitations ?? []).length) fileFindings.push(qualityFinding("warning", "missing_limitations", file.filePath, "Limitations are missing."));
+      if (latest?.contentMarkdown && SECRET_VALUE_PATTERN.test(latest.contentMarkdown)) {
+        fileFindings.push(qualityFinding("critical", "secret_like_content", file.filePath, "Secret-like content was detected in generated Markdown."));
+      }
+      if (latest?.contentMarkdown && containsDisabledProviderLeak(latest.contentMarkdown, toApiBranchProfile(fileSet.branchProfile))) {
+        fileFindings.push(qualityFinding("critical", "disabled_provider_leak", file.filePath, "MVP-disabled provider wording or evidence appears in generated output."));
+      }
+      if (latest?.contentMarkdown && /pending proposal (?:is|as) (?:accepted|truth)|rejected proposal (?:is|as) (?:accepted|truth)/i.test(latest.contentMarkdown)) {
+        fileFindings.push(qualityFinding("critical", "proposal_truth_boundary", file.filePath, "Generated content appears to treat pending/rejected proposals as truth."));
+      }
+      if (latest?.contentMarkdown && /agent runs? (?:are|is) Product Brain truth|review findings? (?:are|is) Product Brain truth/i.test(latest.contentMarkdown)) {
+        fileFindings.push(qualityFinding("critical", "agent_or_review_as_truth", file.filePath, "Generated content appears to treat agent or review evidence as Product Brain truth."));
+      }
+      if (latest?.contentMarkdown && file.filePath === "AGENTS.md" && !/Do not merge main into mvp-v0/i.test(latest.contentMarkdown)) {
+        fileFindings.push(qualityFinding("warning", "missing_branch_rules", file.filePath, "AGENTS.md does not include required branch safety rules."));
+      }
+      if (latest?.contentMarkdown && !/Do not (?:commit|expose).*(?:secret|credential|token|API key)|Do not expose provider credentials/i.test(latest.contentMarkdown)) {
+        fileFindings.push(qualityFinding("warning", "missing_no_secrets_rule", file.filePath, "No-secrets rule is missing or too weak."));
+      }
+      score -= fileFindings.filter((finding) => finding.severity === "critical").length * 35;
+      score -= fileFindings.filter((finding) => finding.severity === "warning").length * 12;
+      findings.push(...fileFindings);
+      return { fileId: file.fileId, filePath: file.filePath, score: Math.max(0, score), findings: fileFindings };
+    });
+    for (const definition of DEFAULT_AGENT_MARKDOWN_FILES) {
+      if (!state.files.some((file: any) => file.filePath === definition.filePath)) {
+        findings.push(qualityFinding("critical", "missing_required_file", definition.filePath, "Required default agent file is missing."));
+      }
+    }
+    const invalidOpenTargets = manifest.files.flatMap((file: any) =>
+      (file.openTargets ?? []).filter((target: any) => !target?.targetType || !target?.targetRef)
+        .map((target: any) => ({ filePath: file.filePath, target }))
+    );
+    if (invalidOpenTargets.length) findings.push(qualityFinding("warning", "invalid_open_target", "manifest", "One or more openTargets are missing target metadata."));
+    const criticalIssueCount = findings.filter((finding) => finding.severity === "critical").length;
+    const warningCount = findings.filter((finding) => finding.severity === "warning").length;
+    const overallScore = Math.max(0, Math.round(perFileScores.reduce((sum: number, file: any) => sum + file.score, 0) / Math.max(1, perFileScores.length)) - criticalIssueCount * 8 - warningCount * 2);
+    const scoreLabel = qualityLabel(overallScore, criticalIssueCount, warningCount);
+    const readiness = {
+      download: criticalIssueCount === 0,
+      localSync: criticalIssueCount === 0,
+      githubPrSync: criticalIssueCount === 0 && !state.files.some((file: any) => file.stale || file.conflictStatus),
+      noTruthMutation: true,
+      noCodeFileWrite: true,
+      noAutoMerge: true
+    };
+    const report = {
+      projectId: project.id,
+      fileSetId: fileSet.id,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: toApiBranchProfile(fileSet.branchProfile),
+      overallScore,
+      scoreLabel,
+      perFileScores,
+      criticalIssueCount,
+      warningCount,
+      findings,
+      invalidOpenTargets,
+      staleFiles: state.files.filter((file: any) => file.stale).map((file: any) => ({ fileId: file.fileId, filePath: file.filePath, staleReasons: file.staleReasons })),
+      missingFiles: DEFAULT_AGENT_MARKDOWN_FILES.filter((definition) => !state.files.some((file: any) => file.filePath === definition.filePath)).map((definition) => definition.filePath),
+      readiness,
+      warnings: unique([...state.current.warnings, ...findings.filter((finding) => finding.severity === "warning").map((finding) => finding.summary)]),
+      limitations: [
+        "Quality scoring is deterministic and conservative; it is an operational release aid, not Product Brain truth.",
+        "AI-assisted scoring is not required for safety gates."
+      ],
+      generatedAt: new Date().toISOString()
+    };
+    if (!options.persist) return report;
+    const row = await (this.prisma as any).agentMarkdownFileQualityReport.create({
+      data: {
+        orgId: project.orgId,
+        projectId: project.id,
+        fileSetId: fileSet.id,
+        overallScore,
+        scoreLabel,
+        criticalIssueCount,
+        warningCount,
+        perFileScoresJson: perFileScores,
+        findingsJson: findings,
+        invalidOpenTargetsJson: invalidOpenTargets,
+        staleFilesJson: report.staleFiles,
+        missingFilesJson: report.missingFiles,
+        readinessJson: readiness,
+        limitationsJson: report.limitations,
+        warningsJson: report.warnings,
+        createdByUserId: actorUserId
+      }
+    });
+    await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId: project.id,
+        fileSetId: fileSet.id,
+        mode: "quality",
+        status: criticalIssueCount ? "failed" : warningCount ? "completed_with_warnings" : "completed",
+        summaryJson: { reportId: row.id, overallScore, scoreLabel, criticalIssueCount, warningCount },
+        changedFilesJson: [],
+        warningsJson: report.warnings,
+        limitationsJson: report.limitations,
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: new Date()
+      }
+    });
+    await this.audit(project.orgId, project.id, actorUserId, criticalIssueCount ? "agent_file.quality_failed" : "agent_file.quality_checked", fileSet.id, {
+      mode: "quality",
+      reportId: row.id,
+      overallScore,
+      scoreLabel,
+      criticalIssueCount,
+      warningCount
+    });
+    return this.toQualityReportDto(row);
+  }
+
+  private async buildDriftReport(project: { id: string; orgId: string }, fileSet: any, actorUserId: string, options: { persist: boolean }) {
+    const state = await this.computeFileSetState(fileSet);
+    const findings: any[] = [];
+    for (const file of state.files) {
+      for (const reason of file.staleReasons ?? []) {
+        findings.push(driftFinding(reason.severity === "critical" ? "critical" : "medium", reason.domain, file.filePath, reason.explanation, reason.generated, reason.current));
+      }
+      const content = file.latestVersionRaw?.contentMarkdown ?? "";
+      if (containsDisabledProviderLeak(content, toApiBranchProfile(fileSet.branchProfile))) findings.push(driftFinding("critical", "mvp_provider_mismatch", file.filePath, "MVP-disabled provider support or evidence appears in generated output."));
+      if (/MCP (?:can|may|should).*(?:mutate|update).*(?:Product Brain|Live Doc|truth)/i.test(content)) findings.push(driftFinding("critical", "mcp_truth_mutation_claim", file.filePath, "Generated file claims MCP can mutate truth."));
+      if (/auto-merge|automerge|direct protected branch write|push directly to protected/i.test(content)) findings.push(driftFinding("critical", "unsafe_repo_sync_claim", file.filePath, "Generated file claims unsupported auto-merge or protected branch write behavior."));
+      if (/pending proposal (?:is|as) (?:accepted|truth)|rejected proposal (?:is|as) (?:accepted|truth)/i.test(content)) findings.push(driftFinding("critical", "pending_or_rejected_as_truth", file.filePath, "Pending or rejected proposal appears to be treated as truth."));
+      if (/agent runs? (?:are|is) Product Brain truth|review findings? (?:are|is) Product Brain truth/i.test(content)) findings.push(driftFinding("critical", "review_or_agent_evidence_as_truth", file.filePath, "Agent run or review evidence appears to be treated as Product Brain truth."));
+      if (file.filePath === "docs/orchestra/OPEN_QUESTIONS.md" && !/Do Not Guess|Do not guess/i.test(content)) findings.push(driftFinding("medium", "missing_open_question_guard", file.filePath, "Open questions file lacks a do-not-guess guard."));
+      if (!/Do not (?:commit|expose).*(?:secret|credential|token|API key)|Do not expose provider credentials/i.test(content)) findings.push(driftFinding("medium", "missing_no_secrets_rule", file.filePath, "Generated file lacks a clear no-secrets rule."));
+      if (file.filePath === "AGENTS.md" && !/Do not merge main into mvp-v0/i.test(content)) findings.push(driftFinding("medium", "missing_branch_rules", file.filePath, "AGENTS.md lacks branch safety rules."));
+      if (!(file.limitations ?? []).length) findings.push(driftFinding("medium", "missing_limitations", file.filePath, "File lacks limitations."));
+      if (file.markerStatus !== "valid") findings.push(driftFinding("medium", "marker_drift", file.filePath, "Generated/manual markers are missing or invalid."));
+      if (file.conflictStatus) findings.push(driftFinding("high", "manual_conflict", file.filePath, "Manual conflict is present and blocks safe sync."));
+    }
+    const highestSeverity = highestDriftSeverity(findings);
+    const criticalFindingCount = findings.filter((finding) => finding.severity === "critical").length;
+    const highFindingCount = findings.filter((finding) => finding.severity === "high").length;
+    const report = {
+      projectId: project.id,
+      fileSetId: fileSet.id,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: toApiBranchProfile(fileSet.branchProfile),
+      status: findings.length ? "drift_detected" : "no_drift_detected",
+      highestSeverity,
+      criticalFindingCount,
+      highFindingCount,
+      findings,
+      recommendations: driftRecommendations(findings),
+      citations: state.files.flatMap((file: any) => file.citations ?? []),
+      openTargets: state.files.flatMap((file: any) => file.openTargets ?? []),
+      warnings: state.current.warnings,
+      limitations: [
+        "Generated-file drift reports are review aids and operational metadata, not Product Brain truth.",
+        "Refresh files from current Product Brain before treating stale projections as usable context."
+      ],
+      createdAt: new Date().toISOString(),
+      noTruthMutation: true
+    };
+    if (!options.persist) return report;
+    const row = await (this.prisma as any).agentMarkdownFileDriftReport.create({
+      data: {
+        orgId: project.orgId,
+        projectId: project.id,
+        fileSetId: fileSet.id,
+        status: report.status,
+        highestSeverity,
+        criticalFindingCount,
+        highFindingCount,
+        findingsJson: findings,
+        recommendationsJson: report.recommendations,
+        citationsJson: report.citations,
+        openTargetsJson: report.openTargets,
+        limitationsJson: report.limitations,
+        warningsJson: report.warnings,
+        createdByUserId: actorUserId
+      }
+    });
+    await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId: project.id,
+        fileSetId: fileSet.id,
+        mode: "drift",
+        status: criticalFindingCount ? "failed" : highFindingCount ? "completed_with_warnings" : "completed",
+        summaryJson: { reportId: row.id, status: report.status, highestSeverity, criticalFindingCount, highFindingCount },
+        changedFilesJson: [],
+        warningsJson: report.warnings,
+        limitationsJson: report.limitations,
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: new Date()
+      }
+    });
+    await this.audit(project.orgId, project.id, actorUserId, findings.length ? "agent_file.drift_detected" : "agent_file.drift_checked", fileSet.id, {
+      mode: "drift",
+      reportId: row.id,
+      highestSeverity,
+      findingCount: findings.length,
+      criticalFindingCount
+    });
+    return this.toDriftReportDto(row);
+  }
+
+  private evaluateGithubReadiness(fileSet: any, quality: any, drift: any, input: Partial<GithubPrSyncInput> = {}) {
+    const blockers: string[] = [];
+    const warnings: string[] = [];
+    const limitations = ["GitHub PR sync is optional and never auto-merges.", "Only generated Markdown agent-file paths are eligible for PR sync."];
+    if (!this.env.FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED) blockers.push("FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED is false.");
+    if (!this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED) blockers.push("FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED is false.");
+    if (this.env.FEATURE_AGENT_FILES_GITHUB_BRANCH_SYNC_ENABLED) warnings.push("Branch sync flag is enabled but Step 3 denies protected-branch direct writes and still prefers PR sync.");
+    if (!fileSet.repoOwner || !fileSet.repoName) blockers.push("File set repoOwner/repoName metadata is missing.");
+    if (CRITICAL_QUALITY_LABELS.has(quality.scoreLabel) || quality.criticalIssueCount > 0) blockers.push("Critical or blocking quality findings are present.");
+    if (CRITICAL_DRIFT_SEVERITIES.has(drift.highestSeverity) || drift.criticalFindingCount > 0) blockers.push("High or critical generated-file drift is present.");
+    if ((input.baseBranch ?? fileSet.targetBranch) === (input.syncBranch ?? "")) blockers.push("Sync branch must differ from the base branch.");
+    const branchProfile = toApiBranchProfile(fileSet.branchProfile);
+    if (branchProfile === "mvp-v0" && (this.env as any).MVP_ENABLE_AGENT_FILES_GITHUB_PR_SYNC === false) blockers.push("MVP GitHub PR sync is disabled by MVP policy.");
+    return {
+      projectId: fileSet.projectId,
+      fileSetId: fileSet.id,
+      targetBranch: fileSet.targetBranch,
+      branchProfile,
+      ready: blockers.length === 0,
+      blockers,
+      warnings,
+      limitations,
+      githubSyncEnabled: this.env.FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED,
+      githubPrSyncEnabled: this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED,
+      githubBranchSyncEnabled: this.env.FEATURE_AGENT_FILES_GITHUB_BRANCH_SYNC_ENABLED,
+      noCodeFileWrite: true,
+      noAutoMerge: true,
+      noDirectProtectedBranchWrite: true,
+      credentialStorage: "uses existing connector/managed-secret patterns only; raw GitHub tokens are not stored in Prisma"
+    };
+  }
+
+  private githubPrFiles(fileSet: any, manifest: any, selectedFileIds?: string[]) {
+    const selected = new Set(selectedFileIds ?? []);
+    const files = (manifest.files ?? [])
+      .filter((file: any) => (!selected.size || selected.has(file.fileId)) && GENERATED_PR_ALLOWED_PATHS.has(file.filePath))
+      .map((file: any) => ({ fileId: file.fileId, filePath: file.filePath, contentHash: file.contentHash, latestVersionId: file.latestVersionId }));
+    return [
+      ...files,
+      {
+        fileId: null,
+        filePath: "docs/orchestra/manifest.json",
+        contentHash: sha256(JSON.stringify(manifest)),
+        latestVersionId: null
+      }
+    ].filter((file, index, arr) => arr.findIndex((item) => item.filePath === file.filePath) === index);
+  }
+
+  private buildGithubPrBody(fileSet: any, quality: any, drift: any, files: any[], readiness: any) {
+    return [
+      "## Generated By Orchestra",
+      "",
+      "This PR contains generated Product Brain Agent Files only. These Markdown files are derived projections, not Product Brain truth.",
+      "",
+      "## Safety",
+      "",
+      "- No code files are included.",
+      "- No auto-merge is requested or supported.",
+      "- No direct protected-branch write is performed.",
+      "- This PR does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence.",
+      "",
+      "## Metadata",
+      "",
+      `- File Set ID: ${fileSet.id}`,
+      `- Branch Profile: ${toApiBranchProfile(fileSet.branchProfile)}`,
+      `- Target Branch: ${fileSet.targetBranch}`,
+      `- Quality: ${quality.scoreLabel} (${quality.overallScore})`,
+      `- Drift: ${drift.highestSeverity}`,
+      `- Changed Files: ${files.map((file) => file.filePath).join(", ") || "none"}`,
+      "",
+      "## Review Checklist",
+      "",
+      "- Confirm generated files are projections and not source truth.",
+      "- Confirm no secrets or provider credentials are present.",
+      "- Confirm branch rules match the target branch.",
+      "- Confirm MVP provider gating is respected where applicable.",
+      "- Confirm no code files are present.",
+      "",
+      "## Warnings",
+      "",
+      ...(readiness.warnings.length ? readiness.warnings.map((warning: string) => `- ${warning}`) : ["- None recorded."]),
+      "",
+      "## Limitations",
+      "",
+      ...readiness.limitations.map((limitation: string) => `- ${limitation}`)
+    ].join("\n");
+  }
+
+  private releaseGateStatus(quality: any, drift: any): "pass" | "pass_with_warnings" | "fail" {
+    if (quality.criticalIssueCount > 0 || drift.criticalFindingCount > 0 || drift.highestSeverity === "critical") return "fail";
+    if (quality.warningCount > 0 || drift.highFindingCount > 0 || drift.findings?.length > 0) return "pass_with_warnings";
+    return "pass";
+  }
+
+  private toQualityReportDto(row: any) {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      fileSetId: row.fileSetId,
+      overallScore: row.overallScore,
+      scoreLabel: row.scoreLabel,
+      criticalIssueCount: row.criticalIssueCount,
+      warningCount: row.warningCount,
+      perFileScores: parseArray(row.perFileScoresJson),
+      findings: parseArray(row.findingsJson),
+      invalidOpenTargets: parseArray(row.invalidOpenTargetsJson),
+      staleFiles: parseArray(row.staleFilesJson),
+      missingFiles: parseArray(row.missingFilesJson),
+      readiness: row.readinessJson ?? {},
+      limitations: parseArray(row.limitationsJson),
+      warnings: parseArray(row.warningsJson),
+      createdAt: toIso(row.createdAt),
+      noTruthMutation: true
+    };
+  }
+
+  private toDriftReportDto(row: any) {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      fileSetId: row.fileSetId,
+      status: row.status,
+      highestSeverity: row.highestSeverity,
+      criticalFindingCount: row.criticalFindingCount,
+      highFindingCount: row.highFindingCount,
+      findings: parseArray(row.findingsJson),
+      recommendations: parseArray(row.recommendationsJson),
+      citations: parseArray(row.citationsJson),
+      openTargets: parseArray(row.openTargetsJson),
+      limitations: parseArray(row.limitationsJson),
+      warnings: parseArray(row.warningsJson),
+      createdAt: toIso(row.createdAt),
+      noTruthMutation: true
+    };
+  }
+
   private async safeUpdateFileStatus(fileId: string, status: string) {
     const delegate = (this.prisma as any).agentMarkdownFile;
     if (!delegate?.update) return;
@@ -969,8 +1543,9 @@ export class AgentFilesService {
       citations: refs.map((ref) => ref.citation).filter(Boolean) as JsonRecord[],
       openTargets: refs.map((ref) => ref.openTarget).filter(Boolean) as JsonRecord[],
       limitations: [
-        "Step 2 refreshes, diffs, downloads, and exposes local CLI sync contracts inside Orchestra only; it does not write to GitHub, open PRs, create a CLI binary, or write local files.",
+        "Step 3 adds quality, drift, release gates, dashboard/Socrates/MCP status, and optional gated GitHub PR readiness; GitHub PR sync is disabled unless explicitly configured and never auto-merges.",
         "Generated files are derived projections and are not Product Brain truth.",
+        "Feature 12 Step 3 does not write to GitHub unless the gated PR-sync API is explicitly enabled; it never writes code files or auto-merges.",
         "Staleness uses exact version IDs where available and safe timestamp cutoffs where branch modules do not expose version IDs.",
         "Generated/manual zones support safe local sync contracts; the backend never overwrites repository files.",
         ...(productBrain ? [] : ["No accepted Product Brain artifact was available for this projection."]),
@@ -1056,8 +1631,8 @@ export class AgentFilesService {
   }
 
   private resolveBranchProfile(input?: AgentMarkdownBranchProfileApi): AgentMarkdownBranchProfileApi {
-    if (Boolean((this.env as any).MVP_MODE)) return "mvp-v0";
-    return input ?? "main";
+    if (input) return input;
+    return Boolean((this.env as any).MVP_MODE) ? "mvp-v0" : "main";
   }
 
   private syncRunData(project: { orgId: string; id: string }, fileSetId: string, actorUserId: string, mode: string, result: any) {
@@ -1194,7 +1769,7 @@ function renderAgentMarkdownFile(kind: AgentMarkdownFileKind, projection: Projec
   const header = [
     `# ${file.title}`,
     "",
-    "<!-- Generated by Orchestra Feature 12 Step 2. Do not edit this generated projection as Product Brain truth. -->",
+    "<!-- Generated by Orchestra Feature 12 Step 3. Do not edit this generated projection as Product Brain truth. -->",
     "",
     metadataBlock(projection, fileSet, file),
     "",
@@ -1289,7 +1864,7 @@ function metadataBlock(projection: Projection, fileSet: any, file: any) {
     `- Generated At: ${projection.generatedAt.toISOString()}`,
     `- Product Brain Version: ${projection.productBrain?.id ?? "not available"}`,
     `- Live Doc Version: ${projection.liveDoc?.id ?? "not available"}`,
-    "- Repo Write: not performed in Step 2"
+    "- Repo Write: not performed by generation; optional GitHub PR sync is gated and does not auto-merge"
   ].join("\n");
 }
 
@@ -1427,6 +2002,62 @@ function defaultTargetBranch(profile: AgentMarkdownBranchProfileApi) {
 
 function parseArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function qualityFinding(severity: "warning" | "critical", type: string, filePath: string, summary: string) {
+  return { severity, type, filePath, summary, recommendation: severity === "critical" ? "block_github_sync" : "review_before_sync" };
+}
+
+function driftFinding(severity: "info" | "low" | "medium" | "high" | "critical", driftType: string, filePath: string, summary: string, generated?: unknown, current?: unknown) {
+  return {
+    severity,
+    confidence: "high",
+    driftType,
+    affectedFile: filePath,
+    summary,
+    generatedVersion: generated ?? null,
+    currentVersion: current ?? null,
+    recommendation:
+      severity === "critical" ? "block_github_sync" : severity === "high" ? "investigate_drift" : "refresh_files",
+    evidence: "Deterministic comparison of generated file metadata/content against current Product Brain Agent File state."
+  };
+}
+
+function qualityLabel(score: number, criticalIssueCount: number, warningCount: number) {
+  if (criticalIssueCount > 0) return "unsafe_or_blocked";
+  if (score >= 92 && warningCount === 0) return "excellent";
+  if (score >= 82) return "good";
+  if (score >= 65) return "usable_with_warnings";
+  return "needs_improvement";
+}
+
+function highestDriftSeverity(findings: any[]) {
+  const order = ["info", "low", "medium", "high", "critical"];
+  return findings.reduce((highest, finding) => (order.indexOf(finding.severity) > order.indexOf(highest) ? finding.severity : highest), "info");
+}
+
+function driftRecommendations(findings: any[]) {
+  return unique(findings.map((finding) => finding.recommendation).filter(Boolean));
+}
+
+function containsDisabledProviderLeak(content: string, branchProfile: AgentMarkdownBranchProfileApi) {
+  if (branchProfile !== "mvp-v0") return false;
+  return content
+    .split(/\r?\n/)
+    .filter((line) => /\b(slack|gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
+    .some((line) => {
+      const exclusionNotice = /\b(excludes?|excluded|disabled|hidden|unless explicitly enabled|not included)\b/i.test(line);
+      const evidenceDetail = /\b(included|evidence|message|thread|transcript|source|openTarget|citation|supported by current MVP)\b/i.test(line);
+      return evidenceDetail && !exclusionNotice;
+    });
+}
+
+function defaultGithubPrTitle(fileSet: any) {
+  return `Update Orchestra agent files for ${fileSet.targetBranch}`;
+}
+
+function defaultGithubSyncBranch(fileSetId: string) {
+  return `orchestra/agent-files/${fileSetId.slice(0, 8)}-${Date.now()}`;
 }
 
 function toIso(value: unknown): string | null {

@@ -216,6 +216,14 @@ export const ROUTE_PLAN = [
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/diff",
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/download",
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/manifest",
+  "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/github-readiness",
+  "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync/github-pr",
+  "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality",
+  "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality/refresh",
+  "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift",
+  "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift/refresh",
+  "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate",
+  "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate/check",
   "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/conflicts",
   "GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/latest",
   "POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs",
@@ -1082,6 +1090,11 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/diff")), "Feature 12 Step 2 diff route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/download")), "Feature 12 Step 2 download route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/manifest")), "Feature 12 Step 2 manifest route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/quality")), "Feature 12 Step 3 quality route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/drift")), "Feature 12 Step 3 drift route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/github-readiness")), "Feature 12 Step 3 GitHub readiness route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/sync/github-pr")), "Feature 12 Step 3 gated GitHub PR sync route is included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/agent-files/file-sets/:fileSetId/release-gate")), "Feature 12 Step 3 release gate route is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

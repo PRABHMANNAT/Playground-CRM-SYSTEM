@@ -402,6 +402,31 @@ export class SocratesService {
       const domains = domainsFromPlan(retrievalPlan);
 
       const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+      const agentFileAnswer = await this.buildAgentFileAnswer(projectId, userContent, isClientContext);
+      if (agentFileAnswer) {
+        await this.persistAgentRunMemoryAnswer(projectId, assistantMessage.id, agentFileAnswer);
+        sendEvent("delta", { text: agentFileAnswer.answer_md });
+        sendEvent("done", {
+          assistantMessageId: assistantMessage.id,
+          answer_md: agentFileAnswer.answer_md,
+          citations: agentFileAnswer.citations,
+          open_targets: agentFileAnswer.open_targets,
+          suggested_prompts: agentFileAnswer.suggested_prompts,
+          confidence: agentFileAnswer.confidence,
+          limitations: agentFileAnswer.limitations,
+        });
+        await this.auditService.record({
+          orgId: project.orgId,
+          projectId,
+          actorUserId,
+          eventType: "socrates_agent_file_status_answered",
+          entityType: "socrates_message",
+          entityId: assistantMessage.id,
+          payload: { deterministic: true, answerType: "agent_files" },
+        });
+        return;
+      }
+
       const agentRunAnswer = await this.buildAgentRunMemoryAnswer(projectId, userContent, isClientContext);
       if (agentRunAnswer) {
         await this.persistAgentRunMemoryAnswer(projectId, assistantMessage.id, agentRunAnswer);
@@ -918,6 +943,139 @@ export class SocratesService {
       await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
       reply.raw.end();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Product Brain Agent Files
+  // ---------------------------------------------------------------------------
+
+  private isAgentFileQuestion(content: string) {
+    return /\b(agent files?|AGENTS\.md|ORCHESTRA_CONTEXT|PRODUCT_BRAIN\.md|CODING_REQUIREMENTS\.md|OPEN_QUESTIONS\.md|AGENT_MEMORY\.md|DRIFT_AND_REVIEW\.md|repo agent files?|github pr sync|release gate|generated markdown|file set|stale files?|quality score|drift report)\b/i.test(content);
+  }
+
+  private async buildAgentFileAnswer(projectId: string, userContent: string, isClientContext: boolean): Promise<AnswerSchema | null> {
+    if (!this.isAgentFileQuestion(userContent)) return null;
+    if (isClientContext) {
+      return {
+        answer_md:
+          "Product Brain Agent Files are internal generated projections for coding agents. This client-safe context cannot read internal agent-file content without an explicit server-side projection.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: ["Ask an internal project member to review agent files."],
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["Internal agent-file status is not exposed to client-safe Socrates contexts."]
+      } as AnswerSchema;
+    }
+
+    const fileSet = await (this.prisma as any).agentMarkdownFileSet?.findFirst?.({
+      where: { projectId, status: "active", archivedAt: null },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        files: {
+          where: { archivedAt: null },
+          orderBy: { generationOrder: "asc" },
+          include: { versions: { orderBy: { versionNumber: "desc" }, take: 1 } }
+        },
+        syncRuns: { orderBy: { createdAt: "desc" }, take: 3 },
+        qualityReports: { orderBy: { createdAt: "desc" }, take: 1 },
+        driftReports: { orderBy: { createdAt: "desc" }, take: 1 }
+      }
+    });
+    if (!fileSet) {
+      return {
+        answer_md: "No active Product Brain Agent File Set is configured for this project yet.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: ["Create the default MVP Product Brain Agent File Set.", "Generate the seven default agent files."],
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["No AgentMarkdownFileSet exists for this project."]
+      } as AnswerSchema;
+    }
+
+    const files = fileSet.files ?? [];
+    const latestQuality = fileSet.qualityReports?.[0] ?? null;
+    const latestDrift = fileSet.driftReports?.[0] ?? null;
+    const lastSync = fileSet.syncRuns?.[0] ?? null;
+    const staleFiles = files.filter((file: any) => file.status === "stale");
+    const conflictedFiles = files.filter((file: any) => file.status === "manual_conflict");
+    const generatedLines = files.map((file: any, index: number) => {
+      const latest = file.versions?.[0] ?? null;
+      return `${index + 1}. ${file.filePath} (${file.status}; latest version ${latest?.versionNumber ?? "not generated"}; Product Brain ${latest?.generatedFromProductBrainVersionId ?? "not recorded"})`;
+    });
+    const answer = [
+      "Product Brain Agent Files are generated Markdown projections, not Product Brain truth.",
+      "",
+      `File set: ${fileSet.name} (${fileSet.id}) on ${fileSet.targetBranch}, profile ${fileSet.branchProfile}.`,
+      "",
+      "Files:",
+      ...generatedLines,
+      "",
+      `Stale files: ${staleFiles.length}. Manual conflicts: ${conflictedFiles.length}.`,
+      latestQuality ? `Quality score: ${latestQuality.scoreLabel} (${latestQuality.overallScore}). Critical issues: ${latestQuality.criticalIssueCount}.` : "Quality score: not checked yet.",
+      latestDrift ? `Drift status: ${latestDrift.status}; highest severity ${latestDrift.highestSeverity}; critical findings ${latestDrift.criticalFindingCount}.` : "Drift status: not checked yet.",
+      lastSync ? `Last sync run: ${lastSync.mode} (${lastSync.status}).` : "Last sync run: none recorded.",
+      "",
+      "MVP mode includes manual_import and Fireflies evidence by default; disabled provider evidence remains excluded. Agent-file metadata does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence."
+    ].join("\n");
+
+    return {
+      answer_md: answer,
+      citations: [
+        ...files.map((file: any) => ({
+          type: "agent_markdown_file" as const,
+          refId: file.id,
+          label: `Agent file: ${file.filePath}`,
+          confidence: 0.86
+        })),
+        ...(latestQuality
+          ? [{
+              type: "agent_markdown_quality_report" as const,
+              refId: latestQuality.id,
+              label: `Agent file quality: ${latestQuality.scoreLabel}`,
+              confidence: 0.84
+            }]
+          : []),
+        ...(latestDrift
+          ? [{
+              type: "agent_markdown_drift_report" as const,
+              refId: latestDrift.id,
+              label: `Agent file drift: ${latestDrift.highestSeverity}`,
+              confidence: 0.84
+            }]
+          : []),
+        ...(lastSync
+          ? [{
+              type: "agent_markdown_sync_run" as const,
+              refId: lastSync.id,
+              label: `Agent file sync: ${lastSync.mode}`,
+              confidence: 0.8
+            }]
+          : [])
+      ],
+      open_targets: [
+        ...files.map((file: any) => ({
+          targetType: "agent_markdown_file" as const,
+          targetRef: { fileSetId: fileSet.id, fileId: file.id }
+        })),
+        ...(latestQuality ? [{ targetType: "agent_markdown_quality_report" as const, targetRef: { fileSetId: fileSet.id, reportId: latestQuality.id } }] : []),
+        ...(latestDrift ? [{ targetType: "agent_markdown_drift_report" as const, targetRef: { fileSetId: fileSet.id, reportId: latestDrift.id } }] : []),
+        ...(lastSync ? [{ targetType: "agent_markdown_sync_run" as const, targetRef: { fileSetId: fileSet.id, syncRunId: lastSync.id } }] : [])
+      ],
+      suggested_prompts: [
+        "Which MVP agent files are stale?",
+        "Why is GitHub PR sync blocked?",
+        "What is the current agent-file quality score?"
+      ],
+      suggested_actions: [],
+      confidence: "medium",
+      limitations: [
+        "This answer summarizes persisted agent-file operational metadata and does not inspect the repository.",
+        "Generated files, quality reports, drift reports, and sync runs are not Product Brain truth.",
+        "MVP GitHub PR sync is disabled or readiness-gated by default."
+      ]
+    } as AnswerSchema;
   }
 
   // ---------------------------------------------------------------------------

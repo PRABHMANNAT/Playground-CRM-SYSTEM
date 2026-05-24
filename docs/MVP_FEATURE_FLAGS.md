@@ -4,6 +4,21 @@ These flags are runtime profile controls for `mvp-v0`. Normal/full-product behav
 
 Environment templates:
 
+Product Brain Agent Files Step 3 flags:
+
+- `FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED=false`
+- `FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED=false`
+- `FEATURE_AGENT_FILES_GITHUB_BRANCH_SYNC_ENABLED=false`
+- `FEATURE_AGENT_FILES_QUALITY_ENABLED=true`
+- `FEATURE_AGENT_FILES_DRIFT_ENABLED=true`
+- `FEATURE_AGENT_FILES_MCP_READ_ENABLED=true`
+- `FEATURE_AGENT_FILES_MCP_REFRESH_ENABLED=false`
+- `MVP_ENABLE_AGENT_FILES_GITHUB_PR_SYNC=false`
+- `MVP_ENABLE_AGENT_FILES_GITHUB_BRANCH_SYNC=false`
+- `MVP_ENABLE_AGENT_FILES_ADVANCED_SYNC=false`
+
+These keep GitHub PR/branch sync disabled or readiness-gated by default in `mvp-v0`. Quality/drift/release-gate checks still run inside Orchestra and must not expose disabled Slack/Gmail/Outlook/Teams/WhatsApp evidence.
+
 - `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
 - `.env.mvp.example` is the recommended MVP production profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.
 - `.env.mvp.staging.example` is the recommended MVP staging proof profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`.

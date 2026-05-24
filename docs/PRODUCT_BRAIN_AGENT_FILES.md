@@ -1,8 +1,8 @@
 # Product Brain Agent Files
 
-Feature 12 Step 1 adds the MVP-safe backend foundation for Product Brain Agent Files. Step 2 makes those files self-updating inside Orchestra with staleness checks, refresh, diff, download bundle, local CLI sync contract APIs, generated/manual zone markers, conflict reporting, and MCP read access.
+Feature 12 Step 1 adds the MVP-safe backend foundation for Product Brain Agent Files. Step 2 makes those files self-updating inside Orchestra with staleness checks, refresh, diff, download bundle, local CLI sync contract APIs, generated/manual zone markers, conflict reporting, and MCP read access. Step 3 adds MVP-safe quality scoring, generated-file drift detection, release gates, dashboard/Socrates status integration, MCP quality/drift reads, and GitHub PR sync readiness.
 
-Step 2 still does not write to GitHub, commit files, open PRs, create GitHub branches, create a local CLI binary, auto-merge, or write local files from the backend. Generated files are derived projections only; they are not Product Brain truth.
+In `mvp-v0`, GitHub PR sync is disabled or readiness-gated by default. If enabled later, it may only include allowlisted generated Markdown files, never code files, and never auto-merges or pushes directly to protected branches. Generated files, quality reports, drift reports, sync runs, and PRs are derived projections or operational metadata only; they are not Product Brain truth.
 
 ## Default MVP File Set
 
@@ -46,6 +46,14 @@ MVP agent files include only MVP-safe communication evidence. Manual import and 
 - `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/diff`
 - `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/download`
 - `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/manifest`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/github-readiness`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync/github-pr`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/quality/refresh`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/drift/refresh`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/release-gate/check`
 - `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/conflicts`
 - `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/latest`
 - `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs`
@@ -67,6 +75,10 @@ MCP exposes read-only MVP-safe agent-file resources and tools where MCP is enabl
 - `orchestra.get_agent_file`
 - `orchestra.get_agent_file_status`
 - `orchestra.get_stale_agent_files`
+- `orchestra.get_agent_file_quality`
+- `orchestra.get_agent_file_drift`
+- `orchestra.get_agent_file_sync_status`
+- `orchestra.get_agent_file_github_readiness`
 
 `orchestra.refresh_agent_files` is optional and controlled-write gated. It only regenerates versions inside Orchestra and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or repository files.
 
@@ -78,4 +90,6 @@ The generator redacts secret-like strings before returning or persisting Markdow
 
 ## Database
 
-The Step 1 migration is additive. It adds `agent_markdown_file_sets`, `agent_markdown_files`, `agent_markdown_file_versions`, `agent_markdown_sync_runs`, and supporting enums/indexes. Step 2 adds enum values for file status and sync modes only. It stores no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, or signed URLs.
+The Step 1 migration is additive. It adds `agent_markdown_file_sets`, `agent_markdown_files`, `agent_markdown_file_versions`, `agent_markdown_sync_runs`, and supporting enums/indexes. Step 2 adds enum values for file status and sync modes only. Step 3 additively adds quality/drift report tables plus sync/citation enum values. It stores no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, or signed URLs.
+
+Quality and drift reports are deterministic release aids. They check all seven files, MVP provider gating, limitations/citations/openTargets, stale/conflict status, generated/manual markers, secret-like content, branch rules, truth-boundary wording, unsupported GitHub/MCP/auto-merge claims, and readiness for download/local sync/GitHub PR sync.

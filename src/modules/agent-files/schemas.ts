@@ -106,6 +106,34 @@ export const updateAgentFileSyncRunSchema = z
   })
   .strict();
 
+export const githubPrSyncSchema = z
+  .object({
+    baseBranch: safeText("baseBranch", 1, 120).optional(),
+    syncBranch: safeText("syncBranch", 1, 160).optional(),
+    title: safeText("title", 1, 180).optional(),
+    body: safeText("body", 1, 4000).optional(),
+    selectedFileIds: z.array(z.string().uuid()).max(20).optional(),
+    dryRun: z.boolean().default(true),
+    force: z.boolean().default(false)
+  })
+  .strict()
+  .default({});
+
+export const refreshQualityReportSchema = z
+  .object({
+    includeEvidence: z.boolean().default(false)
+  })
+  .strict()
+  .default({});
+
+export const refreshDriftReportSchema = z
+  .object({
+    includeEvidence: z.boolean().default(false),
+    includeLowConfidenceFindings: z.boolean().default(true)
+  })
+  .strict()
+  .default({});
+
 export const listAgentFileSetsQuerySchema = z
   .object({
     includeArchived: z.coerce.boolean().default(false)
@@ -119,3 +147,6 @@ export type ReportAgentFileConflictInput = z.infer<typeof reportAgentFileConflic
 export type SyncRunCreateInput = z.infer<typeof createAgentFileSyncRunSchema>;
 export type SyncRunUpdateInput = z.infer<typeof updateAgentFileSyncRunSchema>;
 export type ListAgentFileSetsQuery = z.infer<typeof listAgentFileSetsQuerySchema>;
+export type GithubPrSyncInput = z.infer<typeof githubPrSyncSchema>;
+export type RefreshQualityReportInput = z.infer<typeof refreshQualityReportSchema>;
+export type RefreshDriftReportInput = z.infer<typeof refreshDriftReportSchema>;

@@ -38,6 +38,10 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.get_agent_file",
   "orchestra.get_agent_file_status",
   "orchestra.get_stale_agent_files",
+  "orchestra.get_agent_file_quality",
+  "orchestra.get_agent_file_drift",
+  "orchestra.get_agent_file_sync_status",
+  "orchestra.get_agent_file_github_readiness",
   "orchestra.list_open_questions",
   "orchestra.list_pending_changes",
   "orchestra.get_accepted_changes",
@@ -375,8 +379,28 @@ export class McpService {
         data = { ...staleness, files: staleness.files.filter((file: any) => file.stale || file.conflictStatus) };
         break;
       }
+      case "orchestra.get_agent_file_quality": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.getQualityReport(requiredProjectId(args), fileSet.id, principal.user.id);
+        break;
+      }
+      case "orchestra.get_agent_file_drift": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.getDriftReport(requiredProjectId(args), fileSet.id, principal.user.id);
+        break;
+      }
+      case "orchestra.get_agent_file_sync_status": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.listSyncRuns(requiredProjectId(args), fileSet.id, principal.user.id);
+        break;
+      }
+      case "orchestra.get_agent_file_github_readiness": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.getGithubReadiness(requiredProjectId(args), fileSet.id, principal.user.id);
+        break;
+      }
       case "orchestra.refresh_agent_files": {
-        if (!this.env.MCP_ALLOW_CONTROLLED_WRITES || principal.token.readOnly || !principal.token.allowControlledWrites) {
+        if (!this.env.MCP_ALLOW_CONTROLLED_WRITES || !this.env.FEATURE_AGENT_FILES_MCP_REFRESH_ENABLED || principal.token.readOnly || !principal.token.allowControlledWrites) {
           throw new AppError(403, "MCP refresh_agent_files is disabled for this token", "mcp_controlled_write_denied");
         }
         const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);

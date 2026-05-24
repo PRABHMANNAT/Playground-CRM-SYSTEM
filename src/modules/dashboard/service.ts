@@ -202,6 +202,26 @@ type AgentQualityReviewSummary = {
   quickLink: string;
 };
 
+type AgentFileSummary = {
+  configured: boolean;
+  fileSetId: string | null;
+  generatedFileCount: number;
+  staleFileCount: number;
+  manualConflictCount: number;
+  latestGeneratedAt: string | null;
+  latestRefreshAt: string | null;
+  lastSyncStatus: string | null;
+  lastGithubPrSyncStatus: string | null;
+  lastPrUrl: string | null;
+  qualityScore: number | null;
+  qualityLabel: string | null;
+  criticalWarningCount: number;
+  driftFindingCount: number;
+  criticalDriftCount: number;
+  releaseGateStatus: "pass" | "pass_with_warnings" | "fail" | "not_checked";
+  quickLink: string;
+};
+
 function emptyAgentRunSummary(projectId: string): AgentRunSummary {
   return {
     recent: [],
@@ -226,6 +246,28 @@ function emptyAgentQualityReviewSummary(projectId: string): AgentQualityReviewSu
     testGapCount: 0,
     docsGapCount: 0,
     quickLink: `/projects/${projectId}/agent-quality-reviews`
+  };
+}
+
+function emptyAgentFileSummary(projectId: string): AgentFileSummary {
+  return {
+    configured: false,
+    fileSetId: null,
+    generatedFileCount: 0,
+    staleFileCount: 0,
+    manualConflictCount: 0,
+    latestGeneratedAt: null,
+    latestRefreshAt: null,
+    lastSyncStatus: null,
+    lastGithubPrSyncStatus: null,
+    lastPrUrl: null,
+    qualityScore: null,
+    qualityLabel: null,
+    criticalWarningCount: 0,
+    driftFindingCount: 0,
+    criticalDriftCount: 0,
+    releaseGateStatus: "not_checked",
+    quickLink: `/projects/${projectId}/agent-files`
   };
 }
 
@@ -399,6 +441,7 @@ type ProjectDashboardPayload = {
   communication: CommunicationSummary;
   agentRuns: AgentRunSummary;
   agentQualityReviews: AgentQualityReviewSummary;
+  agentFiles: AgentFileSummary;
   responsibilities: ResponsibilitySummary;
   manualContext: ManualContextSummary;
   diagrams: DiagramSummary;
@@ -970,7 +1013,7 @@ export class DashboardService {
       }
     });
 
-    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps, agentRuns, agentQualityReviews] = await Promise.all([
+    const [responsibilitySummary, manualContextSummary, diagramSummary, engineeringSummary, projectOps, agentRuns, agentQualityReviews, agentFiles] = await Promise.all([
       this.projectResponsibilitiesService?.buildProjectResponsibilitySummary(projectId) ??
         Promise.resolve(this.emptyResponsibilitySummary(projectId)),
       this.projectContextService?.buildContextSummary(projectId) ?? Promise.resolve(this.emptyManualContextSummary(projectId)),
@@ -993,7 +1036,8 @@ export class DashboardService {
           subscriptions: { activeCount: 0, monthlyCost: 0, annualCost: 0, items: [] }
         }),
       this.buildAgentRunSummary(projectId),
-      this.buildAgentQualityReviewSummary(projectId)
+      this.buildAgentQualityReviewSummary(projectId),
+      this.buildAgentFileSummary(projectId)
     ]);
     const teamSummary = this.buildTeamSummary(project.members, responsibilitySummary);
     const documents = this.buildDocumentReadiness(project.documents);
@@ -1039,6 +1083,7 @@ export class DashboardService {
       communication,
       agentRuns,
       agentQualityReviews,
+      agentFiles,
       responsibilities: responsibilitySummary,
       manualContext: manualContextSummary,
       diagrams: diagramSummary,
@@ -1419,6 +1464,53 @@ export class DashboardService {
         selectedRefType: "dashboard_scope",
         selectedRefId: projectId
       }
+    };
+  }
+
+  private async buildAgentFileSummary(projectId: string): Promise<AgentFileSummary> {
+    if (!(this.prisma as any).agentMarkdownFileSet) return emptyAgentFileSummary(projectId);
+    const fileSet = await (this.prisma as any).agentMarkdownFileSet.findFirst({
+      where: { projectId, status: "active", archivedAt: null },
+      orderBy: { updatedAt: "desc" }
+    });
+    if (!fileSet) return emptyAgentFileSummary(projectId);
+    const [generatedFileCount, staleFileCount, manualConflictCount, latestVersion, latestRefresh, lastSync, lastGithubPrSync, latestQuality, latestDrift] = await Promise.all([
+      (this.prisma as any).agentMarkdownFile.count({ where: { projectId, fileSetId: fileSet.id, archivedAt: null } }),
+      (this.prisma as any).agentMarkdownFile.count({ where: { projectId, fileSetId: fileSet.id, status: "stale", archivedAt: null } }),
+      (this.prisma as any).agentMarkdownFile.count({ where: { projectId, fileSetId: fileSet.id, status: "manual_conflict", archivedAt: null } }),
+      (this.prisma as any).agentMarkdownFileVersion.findFirst({ where: { projectId, fileSetId: fileSet.id }, orderBy: { generatedAt: "desc" }, select: { generatedAt: true } }),
+      (this.prisma as any).agentMarkdownSyncRun.findFirst({ where: { projectId, fileSetId: fileSet.id, mode: "refresh" }, orderBy: { createdAt: "desc" }, select: { finishedAt: true, createdAt: true, status: true } }),
+      (this.prisma as any).agentMarkdownSyncRun.findFirst({ where: { projectId, fileSetId: fileSet.id }, orderBy: { createdAt: "desc" }, select: { status: true, summaryJson: true } }),
+      (this.prisma as any).agentMarkdownSyncRun.findFirst({ where: { projectId, fileSetId: fileSet.id, mode: "github_pr" }, orderBy: { createdAt: "desc" }, select: { status: true, summaryJson: true } }),
+      (this.prisma as any).agentMarkdownFileQualityReport?.findFirst?.({ where: { projectId, fileSetId: fileSet.id }, orderBy: { createdAt: "desc" } }) ?? Promise.resolve(null),
+      (this.prisma as any).agentMarkdownFileDriftReport?.findFirst?.({ where: { projectId, fileSetId: fileSet.id }, orderBy: { createdAt: "desc" } }) ?? Promise.resolve(null)
+    ]);
+    const releaseGateStatus =
+      Number(latestQuality?.criticalIssueCount ?? 0) > 0 || Number(latestDrift?.criticalFindingCount ?? 0) > 0
+        ? "fail"
+        : Number(latestQuality?.warningCount ?? 0) > 0 || Number(latestDrift?.highFindingCount ?? 0) > 0
+          ? "pass_with_warnings"
+          : latestQuality || latestDrift
+            ? "pass"
+            : "not_checked";
+    return {
+      configured: true,
+      fileSetId: fileSet.id,
+      generatedFileCount,
+      staleFileCount,
+      manualConflictCount,
+      latestGeneratedAt: latestVersion?.generatedAt?.toISOString() ?? null,
+      latestRefreshAt: (latestRefresh?.finishedAt ?? latestRefresh?.createdAt)?.toISOString() ?? null,
+      lastSyncStatus: lastSync?.status ?? null,
+      lastGithubPrSyncStatus: lastGithubPrSync?.status ?? null,
+      lastPrUrl: typeof lastGithubPrSync?.summaryJson?.prUrl === "string" ? lastGithubPrSync.summaryJson.prUrl : null,
+      qualityScore: latestQuality?.overallScore ?? null,
+      qualityLabel: latestQuality?.scoreLabel ?? null,
+      criticalWarningCount: Number(latestQuality?.criticalIssueCount ?? 0),
+      driftFindingCount: Array.isArray(latestDrift?.findingsJson) ? latestDrift.findingsJson.length : 0,
+      criticalDriftCount: Number(latestDrift?.criticalFindingCount ?? 0),
+      releaseGateStatus,
+      quickLink: `/projects/${projectId}/agent-files`
     };
   }
 

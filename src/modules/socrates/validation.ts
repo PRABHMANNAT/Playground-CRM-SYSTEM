@@ -58,6 +58,11 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
   "coding_requirements",
   "agent_run",
   "agent_quality_review",
+  "agent_markdown_file",
+  "agent_markdown_file_version",
+  "agent_markdown_quality_report",
+  "agent_markdown_drift_report",
+  "agent_markdown_sync_run",
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
@@ -74,6 +79,11 @@ const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
   "project_event",
   "agent_run",
   "agent_quality_review",
+  "agent_markdown_file",
+  "agent_markdown_file_version",
+  "agent_markdown_quality_report",
+  "agent_markdown_drift_report",
+  "agent_markdown_sync_run",
 ]);
 
 const DASHBOARD_FILTERS = new Set(["snapshot", "status", "review_pressure", "brain_freshness", "project"]);
@@ -316,6 +326,31 @@ export class CitationValidationService {
           where: { id: citation.refId, projectId, deletedAt: null, archivedAt: null },
         });
         return review ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_file": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const file = await this.prisma.agentMarkdownFile.findFirst({ where: { id: citation.refId, projectId, archivedAt: null } });
+        return file ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_file_version": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const version = await this.prisma.agentMarkdownFileVersion.findFirst({ where: { id: citation.refId, projectId } });
+        return version ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_quality_report": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const report = await (this.prisma as any).agentMarkdownFileQualityReport.findFirst({ where: { id: citation.refId, projectId } });
+        return report ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_drift_report": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const report = await (this.prisma as any).agentMarkdownFileDriftReport.findFirst({ where: { id: citation.refId, projectId } });
+        return report ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_sync_run": {
+        if (isClientContext) return { valid: false, reason: "client_forbidden" };
+        const syncRun = await this.prisma.agentMarkdownSyncRun.findFirst({ where: { id: citation.refId, projectId } });
+        return syncRun ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }
@@ -593,6 +628,51 @@ export class OpenTargetValidationService {
           where: { id: target.targetRef.reviewId, projectId: input.projectId, deletedAt: null, archivedAt: null },
         });
         return review ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_file": {
+        if (!this.hasCitation(input, "agent_markdown_file", target.targetRef.fileId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const file = await this.prisma.agentMarkdownFile.findFirst({
+          where: { id: target.targetRef.fileId, fileSetId: target.targetRef.fileSetId, projectId: input.projectId, archivedAt: null },
+        });
+        return file ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_file_version": {
+        if (!this.hasCitation(input, "agent_markdown_file_version", target.targetRef.versionId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const version = await this.prisma.agentMarkdownFileVersion.findFirst({
+          where: { id: target.targetRef.versionId, fileId: target.targetRef.fileId, fileSetId: target.targetRef.fileSetId, projectId: input.projectId },
+        });
+        return version ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_quality_report": {
+        if (!this.hasCitation(input, "agent_markdown_quality_report", target.targetRef.reportId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const report = await (this.prisma as any).agentMarkdownFileQualityReport.findFirst({
+          where: { id: target.targetRef.reportId, fileSetId: target.targetRef.fileSetId, projectId: input.projectId },
+        });
+        return report ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_drift_report": {
+        if (!this.hasCitation(input, "agent_markdown_drift_report", target.targetRef.reportId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const report = await (this.prisma as any).agentMarkdownFileDriftReport.findFirst({
+          where: { id: target.targetRef.reportId, fileSetId: target.targetRef.fileSetId, projectId: input.projectId },
+        });
+        return report ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "agent_markdown_sync_run": {
+        if (!this.hasCitation(input, "agent_markdown_sync_run", target.targetRef.syncRunId)) {
+          return { valid: false, reason: "not_backed_by_citation" };
+        }
+        const syncRun = await this.prisma.agentMarkdownSyncRun.findFirst({
+          where: { id: target.targetRef.syncRunId, fileSetId: target.targetRef.fileSetId, projectId: input.projectId },
+        });
+        return syncRun ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
     }
   }

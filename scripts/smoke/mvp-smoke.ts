@@ -1593,6 +1593,23 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.assert(step, !JSON.stringify(dataOf(download)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 2 outputs do not leak disabled providers", download.body);
   });
 
+  await runner.step("agent_files_step3", "Quality/drift/release-gate MVP Product Brain Agent Files", async (step) => {
+    const projectId = runner.getId("projectId");
+    const fileSetId = runner.getId("agentFileSetId");
+    const quality = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/quality/refresh`, {}, { token: managerToken });
+    runner.assert(step, typeof getPath(dataOf(quality), ["overallScore"]) === "number", "quality score works", quality.body);
+    const drift = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/drift/refresh`, {}, { token: managerToken });
+    runner.assert(step, typeof getPath(dataOf(drift), ["highestSeverity"]) === "string", "drift report works", drift.body);
+    const readiness = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/github-readiness`, undefined, { token: managerToken });
+    runner.assert(step, getPath(dataOf(readiness), ["ready"]) === false, "MVP GitHub PR sync is readiness-gated by default", readiness.body);
+    const prSync = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/sync/github-pr`, { dryRun: true }, { token: managerToken });
+    runner.assert(step, getPath(dataOf(prSync), ["githubWriteAttempted"]) === false, "dry-run GitHub PR sync does not write GitHub", prSync.body);
+    runner.assert(step, getPath(dataOf(prSync), ["noAutoMerge"]) === true, "auto-merge is denied", prSync.body);
+    const releaseGate = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/release-gate`, undefined, { token: managerToken });
+    runner.assert(step, ["pass", "pass_with_warnings", "fail"].includes(String(getPath(dataOf(releaseGate), ["status"]))), "release gate returns a status", releaseGate.body);
+    runner.assert(step, !JSON.stringify(dataOf(prSync)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 3 outputs do not leak disabled providers", prSync.body);
+  });
+
   await runner.step("responsibility", "Create responsibility/task", async (step) => {
     const projectId = runner.getId("projectId");
     const responsibility = await runner.request(

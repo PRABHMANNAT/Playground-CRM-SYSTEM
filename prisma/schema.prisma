@@ -399,6 +399,11 @@ enum SocratesCitationType {
   coding_requirements
   agent_run
   agent_quality_review
+  agent_markdown_file
+  agent_markdown_file_version
+  agent_markdown_quality_report
+  agent_markdown_drift_report
+  agent_markdown_sync_run
 }
 
 enum SocratesOpenTargetType {
@@ -417,6 +422,11 @@ enum SocratesOpenTargetType {
   project_event
   agent_run
   agent_quality_review
+  agent_markdown_file
+  agent_markdown_file_version
+  agent_markdown_quality_report
+  agent_markdown_drift_report
+  agent_markdown_sync_run
 }
 
 enum DashboardSnapshotScope {
@@ -641,6 +651,11 @@ enum AgentMarkdownSyncMode {
   manifest
   local_cli
   mcp_read
+  github_pr
+  github_branch
+  quality
+  drift
+  release_gate
   future_download
   future_local_cli
   future_github_pr
@@ -651,6 +666,22 @@ enum AgentMarkdownSyncStatus {
   completed
   completed_with_warnings
   failed
+}
+
+enum AgentMarkdownQualityLabel {
+  excellent
+  good
+  usable_with_warnings
+  needs_improvement
+  unsafe_or_blocked
+}
+
+enum AgentMarkdownDriftSeverity {
+  info
+  low
+  medium
+  high
+  critical
 }
 
 enum AgentRunStatus {
@@ -2425,6 +2456,8 @@ model AgentMarkdownFileSet {
   files                  AgentMarkdownFile[]
   versions               AgentMarkdownFileVersion[]
   syncRuns               AgentMarkdownSyncRun[]
+  qualityReports         AgentMarkdownFileQualityReport[]
+  driftReports           AgentMarkdownFileDriftReport[]
 
   @@index([orgId, projectId, status, updatedAt], map: "amfs_org_project_status_updated_idx")
   @@index([projectId, branchProfile, targetBranch], map: "amfs_project_profile_branch_idx")
@@ -2515,6 +2548,56 @@ model AgentMarkdownSyncRun {
   @@index([orgId, projectId, status, createdAt], map: "amsr_org_project_status_created_idx")
   @@index([projectId, fileSetId, createdAt], map: "amsr_project_set_created_idx")
   @@map("agent_markdown_sync_runs")
+}
+
+model AgentMarkdownFileQualityReport {
+  id                       String                     @id @default(uuid()) @db.Uuid
+  orgId                    String                     @map("org_id") @db.Uuid
+  projectId                String                     @map("project_id") @db.Uuid
+  fileSetId                String                     @map("file_set_id") @db.Uuid
+  overallScore             Int                        @map("overall_score")
+  scoreLabel               AgentMarkdownQualityLabel  @map("score_label")
+  criticalIssueCount       Int                        @default(0) @map("critical_issue_count")
+  warningCount             Int                        @default(0) @map("warning_count")
+  perFileScoresJson        Json                       @default("[]") @map("per_file_scores_json")
+  findingsJson             Json                       @default("[]") @map("findings_json")
+  invalidOpenTargetsJson   Json                       @default("[]") @map("invalid_open_targets_json")
+  staleFilesJson           Json                       @default("[]") @map("stale_files_json")
+  missingFilesJson         Json                       @default("[]") @map("missing_files_json")
+  readinessJson            Json                       @default("{}") @map("readiness_json")
+  limitationsJson          Json                       @default("[]") @map("limitations_json")
+  warningsJson             Json                       @default("[]") @map("warnings_json")
+  createdByUserId          String                     @map("created_by_user_id") @db.Uuid
+  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet                  AgentMarkdownFileSet       @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, scoreLabel, createdAt], map: "amfqr_org_project_label_created_idx")
+  @@index([projectId, fileSetId, createdAt], map: "amfqr_project_set_created_idx")
+  @@map("agent_markdown_file_quality_reports")
+}
+
+model AgentMarkdownFileDriftReport {
+  id                       String                       @id @default(uuid()) @db.Uuid
+  orgId                    String                       @map("org_id") @db.Uuid
+  projectId                String                       @map("project_id") @db.Uuid
+  fileSetId                String                       @map("file_set_id") @db.Uuid
+  status                   String                       @default("completed")
+  highestSeverity          AgentMarkdownDriftSeverity   @default(info) @map("highest_severity")
+  criticalFindingCount     Int                          @default(0) @map("critical_finding_count")
+  highFindingCount         Int                          @default(0) @map("high_finding_count")
+  findingsJson             Json                         @default("[]") @map("findings_json")
+  recommendationsJson      Json                         @default("[]") @map("recommendations_json")
+  citationsJson            Json                         @default("[]") @map("citations_json")
+  openTargetsJson          Json                         @default("[]") @map("open_targets_json")
+  limitationsJson          Json                         @default("[]") @map("limitations_json")
+  warningsJson             Json                         @default("[]") @map("warnings_json")
+  createdByUserId          String                       @map("created_by_user_id") @db.Uuid
+  createdAt                DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet                  AgentMarkdownFileSet         @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, highestSeverity, createdAt], map: "amfdr_org_project_severity_created_idx")
+  @@index([projectId, fileSetId, createdAt], map: "amfdr_project_set_created_idx")
+  @@map("agent_markdown_file_drift_reports")
 }
 
 model JobRun {
