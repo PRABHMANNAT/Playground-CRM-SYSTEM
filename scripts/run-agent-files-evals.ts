@@ -62,6 +62,14 @@ async function main() {
       "MVP provider exclusion guardrail is missing"
     ),
     check(
+      "agent_files_mvp_profile_override_guard",
+      "mvp_provider_gating",
+      "MVP mode forces the mvp-v0 branch profile even if a request tries to preview or generate with another profile",
+      serviceSource.includes('if (Boolean((this.env as any).MVP_MODE)) return "mvp-v0"') &&
+        serviceSource.includes("this.resolveBranchProfile(overrideProfile ?? toApiBranchProfile(fileSet.branchProfile))"),
+      "MVP branch profile override guard is missing"
+    ),
+    check(
       "agent_files_truth_guardrails",
       "truth_safety",
       "Generated Markdown labels projections as non-truth and blocks Product Brain/Live Doc mutation",

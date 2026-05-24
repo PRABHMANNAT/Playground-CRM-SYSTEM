@@ -1125,6 +1125,19 @@ function createContext() {
     deleteRun: vi.fn(async () => ({ ok: true, deletedId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "deleted", deletedAt: "2026-01-01T00:00:00.000Z" }))
   };
 
+  const agentFilesService = {
+    listFileSets: vi.fn(async () => ({ items: [], meta: { totalCount: 0 } })),
+    createDefaultFileSet: vi.fn(async () => ({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", files: [] })),
+    getOrCreateDefault: vi.fn(async () => ({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", files: [] })),
+    getFileSet: vi.fn(async () => ({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", files: [] })),
+    previewFileSet: vi.fn(async () => ({ fileSetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", files: [], noRepoWrite: true })),
+    generateFileSet: vi.fn(async () => ({ fileSetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", files: [], noRepoWrite: true })),
+    archiveFileSet: vi.fn(async () => ({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", status: "archived" })),
+    getFile: vi.fn(async () => ({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" })),
+    listFileVersions: vi.fn(async () => ({ items: [], meta: { totalCount: 0 } })),
+    getFileVersion: vi.fn(async () => ({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" }))
+  };
+
   const auditService = {
     record: vi.fn(),
     listProjectEvents: vi.fn(async () => ({
@@ -1295,7 +1308,8 @@ function createContext() {
       clientSharesService,
       clientViewService,
       agentContextPackService,
-      agentRunMemoryService
+      agentRunMemoryService,
+      agentFilesService
     }
   } as unknown as AppContext;
 }
@@ -1403,6 +1417,8 @@ describe("route contracts", () => {
       { method: "GET", url: `/v1/projects/${projectId}/context` },
       { method: "GET", url: `/v1/projects/${projectId}/agent-context-packs` },
       { method: "POST", url: `/v1/projects/${projectId}/agent-context-packs/22222222-2222-4222-8222-222222222222/exports`, payload: { format: "markdown" } },
+      { method: "GET", url: `/v1/projects/${projectId}/agent-files` },
+      { method: "POST", url: `/v1/projects/${projectId}/agent-files/default/generate`, payload: {} },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -1420,6 +1436,8 @@ describe("route contracts", () => {
     vi.mocked(context.services.projectContextService.listContext).mockClear();
     vi.mocked(context.services.agentContextPackService.listPacks).mockClear();
     vi.mocked(context.services.agentContextPackService.generateExport).mockClear();
+    vi.mocked(context.services.agentFilesService.listFileSets).mockClear();
+    vi.mocked(context.services.agentFilesService.generateFileSet).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -1453,6 +1471,8 @@ describe("route contracts", () => {
     expect(context.services.projectContextService.listContext).not.toHaveBeenCalled();
     expect(context.services.agentContextPackService.listPacks).not.toHaveBeenCalled();
     expect(context.services.agentContextPackService.generateExport).not.toHaveBeenCalled();
+    expect(context.services.agentFilesService.listFileSets).not.toHaveBeenCalled();
+    expect(context.services.agentFilesService.generateFileSet).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });

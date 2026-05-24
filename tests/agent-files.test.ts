@@ -135,6 +135,17 @@ describe("Product Brain Agent Files foundation", () => {
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.previewed" }));
   });
 
+  it("keeps MVP provider gating even when a request tries to override the branch profile", async () => {
+    const { service } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, { branchProfile: "main" });
+    const preview = await service.previewFileSet(projectId, fileSet.id, actorUserId, { branchProfile: "main", includeContent: true });
+
+    expect(fileSet.branchProfile).toBe("mvp-v0");
+    expect(preview.branchProfile).toBe("mvp-v0");
+    expect(JSON.stringify(preview)).not.toContain("hidden Slack text");
+    expect(preview.warnings).toEqual(expect.arrayContaining([expect.stringContaining("MVP mode excludes hidden advanced providers")]));
+  });
+
   it("generates and persists one version for every default file with content hashes and truth warnings", async () => {
     const { service, versions } = createHarness();
     const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});

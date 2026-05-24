@@ -265,7 +265,7 @@ export class AgentFilesService {
   }
 
   private async buildFiles(fileSet: any, overrideProfile?: AgentMarkdownBranchProfileApi) {
-    const branchProfile = overrideProfile ?? toApiBranchProfile(fileSet.branchProfile);
+    const branchProfile = this.resolveBranchProfile(overrideProfile ?? toApiBranchProfile(fileSet.branchProfile));
     const projection = await this.buildProjection(fileSet.projectId, branchProfile);
     const files = (fileSet.files ?? []).map((file: any) => {
       const contentMarkdown = renderAgentMarkdownFile(file.fileKind, projection, fileSet, file);
@@ -477,8 +477,8 @@ export class AgentFilesService {
   }
 
   private resolveBranchProfile(input?: AgentMarkdownBranchProfileApi): AgentMarkdownBranchProfileApi {
-    if (input) return input;
-    return Boolean((this.env as any).MVP_MODE) ? "mvp-v0" : "main";
+    if (Boolean((this.env as any).MVP_MODE)) return "mvp-v0";
+    return input ?? "main";
   }
 
   private syncRunData(project: { orgId: string; id: string }, fileSetId: string, actorUserId: string, mode: "preview" | "generate", result: any) {
