@@ -55,6 +55,20 @@ describe("Agent Context Pack foundation", () => {
         sourceMode: "task_prompt"
       })
     ).toThrow();
+    expect(() =>
+      createAgentContextPackSchema.parse({
+        taskPrompt: "Use ghp_123456789012345678901234567890123456 in the export",
+        taskType: "implementation",
+        sourceMode: "task_prompt"
+      })
+    ).toThrow();
+    expect(() =>
+      createAgentContextPackSchema.parse({
+        taskPrompt: "Use mcp_abcdefghijklmnopqrstuvwxyz123456 in the export",
+        taskType: "implementation",
+        sourceMode: "task_prompt"
+      })
+    ).toThrow();
   });
 
   it("keeps pending suggestions out of current accepted truth while preserving them as limitations", () => {
@@ -163,6 +177,7 @@ describe("Agent Context Pack foundation", () => {
   it("redacts secret-like content in agent-run text fields", () => {
     expect(redactAgentContextText("xoxb-testsecretvalue123456")).toContain("[redacted]");
     expect(redactAgentContextText("ghp_abcdefghijklmnopqrstuvwxyz123456")).toContain("[redacted]");
+    expect(redactAgentContextText("mcp_abcdefghijklmnopqrstuvwxyz123456")).toContain("[redacted]");
     expect(redactAgentContextText("AKIA1234567890ABCDEF")).toContain("[redacted]");
     expect(redactAgentContextText("postgresql://user:pass@example.supabase.co:5432/postgres")).toContain("[redacted]");
     expect(redactAgentContextText("-----BEGIN PRIVATE KEY-----")).toContain("[redacted]");

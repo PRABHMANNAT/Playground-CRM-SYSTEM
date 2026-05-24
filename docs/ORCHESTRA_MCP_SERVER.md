@@ -53,6 +53,8 @@ MVP supports `local_dev` and `team_internal`. `client_safe_future` is rejected i
 
 Raw MCP tokens are generated as high-entropy `mcp_...` values and returned only once at creation. The database stores only `token_hash` and `token_prefix`; token listing never returns the secret.
 
+MCP request validation and response serialization treat tool arguments, evidence excerpts, and resource payloads as untrusted. Script-like content and token-shaped values including GitHub tokens, MCP tokens, bearer tokens, AWS access keys, Postgres URLs, Supabase keys, and private keys are rejected at request boundaries where possible and redacted from MCP output.
+
 MCP tokens are scoped to explicit project IDs and an allowlist of tool names. The token owner must still be an active internal user and an active project member at use time. Client users are denied from internal MCP.
 
 ## Database Safety

@@ -53,7 +53,7 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
 const ALL_TOOLS: McpToolName[] = [...DEFAULT_READ_TOOLS, "orchestra.refresh_agent_files", "orchestra.record_agent_run"];
 
 const SECRET_VALUE_PATTERN =
-  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
+  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|mcp_[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|postgresql:\/\/\S+:\S+@\S+|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ANON_KEY)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
 
 type McpTokenRecord = {
   id: string;

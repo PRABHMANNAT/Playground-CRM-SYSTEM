@@ -43,7 +43,11 @@ function createHarness(overrides: Record<string, unknown> = {}) {
       findFirst: vi.fn(async ({ where }: any) => (where.id === "project-1" ? { id: "project-1" } : null))
     },
     artifactVersion: {
-      findFirst: vi.fn(async () => ({ id: "artifact-1", versionNumber: 1, payloadJson: { unresolvedAreas: ["Confirm billing copy"] } }))
+      findFirst: vi.fn(async () => ({
+        id: "artifact-1",
+        versionNumber: 1,
+        payloadJson: { unresolvedAreas: ["Confirm billing copy", "Do not expose mcp_abcdefghijklmnopqrstuvwxyz123456"] }
+      }))
     },
     brainNode: {
       findMany: vi.fn(async () => [])
@@ -239,6 +243,8 @@ describe("McpService", () => {
 
     const text = (response.result as any).content[0].text;
     expect(text).toContain("Confirm billing copy");
+    expect(text).not.toContain("mcp_abcdefghijklmnopqrstuvwxyz123456");
+    expect(text).toContain("[redacted]");
     expect(text).toContain("not accepted Product Brain truth");
   });
 

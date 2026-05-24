@@ -151,6 +151,8 @@ MCP token/admin routes:
 
 Step 4 adds the normal Prisma migration `0027_orchestra_mcp_step4` on `mvp-v0`. It creates `mcp_tokens`, `McpTokenMode`, and `McpTokenStatus` only. The migration is additive and invocation history uses existing `audit_events`.
 
+Feature 11 treats pack, export, run, review, and MCP text as untrusted input. Request validators reject script-like payloads and token-shaped secrets such as GitHub tokens, MCP tokens, bearer tokens, AWS access keys, Postgres URLs, Supabase keys, and private keys where those fields are accepted. Stored/output evidence and MCP responses run through the same redaction policy before being returned to agents.
+
 See `docs/ORCHESTRA_MCP_SERVER.md` for MVP setup and database-safety notes.
 ## Feature 11 Step 5: MVP Agent Quality and Drift Detection
 
