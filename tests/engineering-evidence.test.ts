@@ -98,6 +98,8 @@ describe("EngineeringEvidenceService", () => {
         expect.objectContaining({ provider: "orchestra", sourceType: "agent_activity", sourceSubType: "agent_run", status: "unverified" })
       ])
     );
+    expect(created.every((item: any) => Object.keys(item.citationJson).length > 0)).toBe(true);
+    expect(created.every((item: any) => Object.keys(item.openTargetJson).length > 0)).toBe(true);
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "engineering_evidence.refresh_completed" }));
   });
 
@@ -141,6 +143,38 @@ describe("EngineeringEvidenceService", () => {
       items: [expect.objectContaining({ label: "TODO", filePath: "src/billing/mock-client.ts" })]
     });
     expect(prisma.engineeringEvidenceItem.findMany).toHaveBeenCalled();
+  });
+
+  it("classifies mock-real partial and assumed signals without overclaiming real status", async () => {
+    const partial = evidenceItem({
+      id: "ev-partial",
+      sourceSubType: "changed_file",
+      filePath: "src/billing/client.ts",
+      title: "Billing integration partial implementation"
+    });
+    const assumed = evidenceItem({
+      id: "ev-assumed",
+      sourceSubType: "changed_file",
+      filePath: "src/billing/contract.ts",
+      summary: "Assumed API contract from frontend note"
+    });
+    const { service } = createService({
+      engineeringEvidenceItem: {
+        upsert: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([partial, assumed]),
+        findFirst: vi.fn()
+      },
+      engineeringEvidenceManualEntry: {
+        findMany: vi.fn().mockResolvedValue([])
+      }
+    });
+
+    await expect(service.listMockRealRegistry(projectId, actor)).resolves.toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ status: "partial", targetName: "src/billing/client.ts" }),
+        expect.objectContaining({ status: "assumed", targetName: "src/billing/contract.ts" })
+      ])
+    });
   });
 
   it("creates manual registry evidence as manual evidence only", async () => {

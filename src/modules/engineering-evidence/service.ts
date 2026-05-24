@@ -378,8 +378,8 @@ export class EngineeringEvidenceService {
       providerRawId: item.providerRawId ?? null,
       title: item.title ? redact(item.title) : null,
       summary: item.summary ? redact(item.summary) : null,
-      citationJson: redactJson(item.citationJson ?? {}),
-      openTargetJson: redactJson(item.openTargetJson ?? {}),
+      citationJson: redactJson(withCitationFallback(item, project)),
+      openTargetJson: redactJson(withOpenTargetFallback(item)),
       metadataJson: redactJson(item.metadataJson ?? {})
     };
     return this.prisma.engineeringEvidenceItem.upsert({
@@ -579,6 +579,8 @@ function githubSubType(type: string) {
 
 function classifyMockReal(item: any) {
   const text = `${item.filePath ?? ""} ${item.title ?? ""} ${item.summary ?? ""}`.toLowerCase();
+  if (/(partial|partially implemented|incomplete|wip)/.test(text)) return "partial";
+  if (/(assumed|assumption|unverified contract|expected contract)/.test(text)) return "assumed";
   if (/(mock|stub|fixture|demo|fake)/.test(text)) return "mocked";
   if (item.routePath) return "real";
   return "unknown";
@@ -620,6 +622,49 @@ function redact(value: string) {
     .replace(/postgresql:\/\/\S+:\S+@\S+/gi, "[redacted]")
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted]")
     .slice(0, 4000);
+}
+
+function withCitationFallback(item: NormalizedEvidence, project: { id: string; orgId: string }) {
+  if (hasJsonContent(item.citationJson)) return item.citationJson;
+  return {
+    source: item.sourceType,
+    sourceSubType: item.sourceSubType,
+    provider: item.provider,
+    projectId: project.id,
+    orgId: project.orgId,
+    providerRawId: item.providerRawId ?? item.evidenceKey,
+    repositoryLinkId: item.repositoryLinkId ?? null,
+    sourceUrl: item.sourceUrl ?? null
+  };
+}
+
+function withOpenTargetFallback(item: NormalizedEvidence) {
+  if (hasJsonContent(item.openTargetJson)) return item.openTargetJson;
+  return {
+    targetType: item.sourceSubType,
+    targetRef: {
+      provider: item.provider,
+      providerRawId: item.providerRawId ?? item.evidenceKey,
+      repositoryLinkId: item.repositoryLinkId ?? null,
+      repository: item.repositoryOwner && item.repositoryName ? `${item.repositoryOwner}/${item.repositoryName}` : null,
+      branch: item.branch ?? null,
+      sha: item.sha ?? null,
+      pullRequestNumber: item.pullRequestNumber ?? null,
+      filePath: item.filePath ?? null,
+      routeMethod: item.routeMethod ?? null,
+      routePath: item.routePath ?? null,
+      sourceUrl: item.sourceUrl ?? null
+    }
+  };
+}
+
+function hasJsonContent(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (typeof value === "number" || typeof value === "boolean") return true;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
+  return false;
 }
 
 function redactJson(value: unknown): Prisma.InputJsonValue {
