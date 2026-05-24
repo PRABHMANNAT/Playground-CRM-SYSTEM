@@ -102,6 +102,14 @@ Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, ci
 - Generate a context pack and quality report.
 - Export the pack, record a manual agent run, and generate an agent-run quality review.
 - Confirm review findings cite `agent_quality_review`/`agent_run` evidence and preserve openTargets.
+
+## Feature 12 Step 1 Release Checks
+
+- Preview the default Product Brain Agent File Set and confirm all seven Markdown files are present.
+- Generate the default file set and confirm versions are persisted inside Orchestra only.
+- Confirm `AGENTS.md` includes MVP branch rules and no hidden-provider details.
+- Confirm generated responses return `noRepoWrite: true`.
+- Confirm Product Brain, Live Doc, proposals, GitHub, and repository files are not mutated by preview/generate.
 - Confirm dashboard/review pressure exposes possible drift and follow-up counts.
 - Confirm disabled MVP providers are flagged/excluded.
 - Confirm review reports do not mutate Product Brain, Live Doc, proposals, accepted decisions, source evidence, or repository state.

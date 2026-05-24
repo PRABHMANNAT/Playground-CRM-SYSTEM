@@ -18,19 +18,22 @@ async function run(scriptPath: string) {
 async function main() {
   await run("scripts/run-socrates-evals.ts");
   await run("scripts/run-message-intelligence-evals.ts");
+  await run("scripts/run-agent-files-evals.ts");
 
   const socrates = JSON.parse(await readFile(path.resolve("evals", "outputs", "socrates-report.json"), "utf8"));
   const messages = JSON.parse(await readFile(path.resolve("evals", "outputs", "message-intelligence-report.json"), "utf8"));
+  const agentFiles = JSON.parse(await readFile(path.resolve("evals", "outputs", "agent-files-report.json"), "utf8"));
   const summary = {
     suite: "all",
     generatedAt: new Date().toISOString(),
     reports: {
       socrates: socrates.summary,
-      message_intelligence: messages.summary
+      message_intelligence: messages.summary,
+      agent_files: agentFiles.summary
     },
     gate: {
-      passed: Boolean(socrates.gate?.passed && messages.gate?.passed),
-      reasons: [...(socrates.gate?.reasons ?? []), ...(messages.gate?.reasons ?? [])]
+      passed: Boolean(socrates.gate?.passed && messages.gate?.passed && agentFiles.gate?.passed),
+      reasons: [...(socrates.gate?.reasons ?? []), ...(messages.gate?.reasons ?? []), ...(agentFiles.gate?.reasons ?? [])]
     }
   };
   await writeFile(path.resolve("evals", "outputs", "eval-summary.json"), JSON.stringify(summary, null, 2));
@@ -43,6 +46,7 @@ async function main() {
       "",
       `- Socrates: ${socrates.summary.passed}/${socrates.summary.total}`,
       `- Message intelligence: ${messages.summary.passed}/${messages.summary.total}`,
+      `- Agent Files: ${agentFiles.summary.passed}/${agentFiles.summary.total}`,
       `- Gate passed: ${summary.gate.passed ? "yes" : "no"}`,
       `- Gate reasons: ${summary.gate.reasons.length > 0 ? summary.gate.reasons.join("; ") : "None"}`
     ].join("\n")

@@ -27,6 +27,7 @@ Use this order for launch onboarding:
 - [FRONTEND_CONTRACT.md](FRONTEND_CONTRACT.md) is the primary page integration contract.
 - [API_SPEC.md](API_SPEC.md) defines route groups, role requirements, request/response expectations, and smoke coverage.
 - [ORCHESTRA_MCP_SERVER.md](ORCHESTRA_MCP_SERVER.md) documents Feature 11 Step 4 MVP MCP setup, token safety, provider gating, and database-safe migration behavior.
+- [PRODUCT_BRAIN_AGENT_FILES.md](PRODUCT_BRAIN_AGENT_FILES.md) documents Feature 12 Step 1 MVP-safe generated Markdown file sets, preview/generate APIs, no-repo-write behavior, and truth boundaries.
 - [api_point.md](api_point.md) gives practical endpoint examples and auth request flows.
 - [auth.md](auth.md) explains access tokens, refresh tokens, client-share tokens, and role restrictions.
 - [PAGES_AND_CONTEXT.md](PAGES_AND_CONTEXT.md) maps pages to Socrates context, selected refs, and open targets.
@@ -99,6 +100,7 @@ Release proof rules:
 - [SOCRATES_RAG_SPEC.md](SOCRATES_RAG_SPEC.md) is the Socrates/RAG contract.
 - [SPEC_UPDATE_RULES.md](SPEC_UPDATE_RULES.md) defines truth-gated spec update behavior.
 - [AI_RUNBOOK.md](AI_RUNBOOK.md) covers AI operation and troubleshooting.
+- [PRODUCT_BRAIN_AGENT_FILES.md](PRODUCT_BRAIN_AGENT_FILES.md) covers generated Product Brain Agent Files.
 
 Feature docs are product references, not the source of database or route truth. If feature docs conflict with route schemas, Prisma schema, or generated `schema.md`, update the feature doc.
 

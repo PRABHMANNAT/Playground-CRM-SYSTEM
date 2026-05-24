@@ -276,6 +276,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "agent_quality_pack", title: "Score Agent Context Pack quality", method: "POST", path: "/v1/projects/:projectId/agent-context-packs/:packId/quality-reports", assertion: "quality report scores context coverage, citations, redaction, and disabled MVP providers", critical: true },
   { id: "agent_quality_review", title: "Review Agent Run drift", method: "POST", path: "/v1/projects/:projectId/agent-runs/:runId/quality-reviews", assertion: "manual run review flags drift, test/docs gaps, MVP violations, and follow-ups without mutating truth", critical: true },
   { id: "agent_quality_socrates", title: "Ask Socrates about Step 5 review results", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "Socrates can cite agent_quality_review evidence and open target", critical: true },
+  { id: "agent_files", title: "Preview/generate Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/default/generate", assertion: "all seven generated Markdown files exist inside Orchestra only and include MVP-safe branch rules", critical: true },
   { id: "mcp_readiness", title: "MCP readiness and token contracts", method: "GET", path: "/v1/mcp/readiness", assertion: "MVP MCP is local/team only, read-only by default, token-scoped, and controlled writes are gated", critical: true },
   { id: "mcp_context", title: "MCP read-only context tools", method: "POST", path: "/v1/mcp", assertion: "MVP MCP exposes read-only project context and excludes hidden providers unless enabled", critical: true },
   { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
@@ -316,6 +317,7 @@ const REQUIRED_HTTP_CREATED_IDS = [
   "codingRequirementsId",
   "responsibilityId",
   "socratesSessionId",
+  "agentFileSetId",
   "socratesActionId",
   "calendarEventId"
 ];
@@ -763,6 +765,7 @@ async function runMock(config: MvpSmokeConfig) {
     "MVP Agent Context provider gating verified",
     "MVP Agent Context export templates and provider gating verified",
     "MVP Agent Quality and Drift Detection routes verified",
+    "MVP Product Brain Agent Files preview/generate routes verified",
     "MVP MCP read-only token and provider gating verified",
     "MVP advanced ops gating verified",
     "client/internal leak checks passed",
@@ -1553,6 +1556,24 @@ async function runHttp(config: MvpSmokeConfig) {
     await runner.request(step, "GET", `/v1/projects/${projectId}/coding-requirements/history?page=1&pageSize=10`, undefined, { token: managerToken });
     const flowchart = await runner.request(step, "GET", `/v1/projects/${projectId}/coding-requirements/flowchart`, undefined, { token: managerToken });
     runner.assert(step, typeof getPath(dataOf(flowchart), ["mermaid"]) === "string", "schema-valid payload and Mermaid flowchart exist", flowchart.body);
+  });
+
+  await runner.step("agent_files", "Preview/generate Product Brain Agent Files", async (step) => {
+    const projectId = runner.getId("projectId");
+    const preview = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/default/preview`, {}, { token: managerToken });
+    const previewData = dataOf(preview);
+    runner.id("agentFileSetId", requireStringPath(previewData, ["fileSetId"], "agent file set id"));
+    const previewFiles = optionalArrayPath(previewData, ["files"]);
+    runner.assert(step, previewFiles.length === 7, "default MVP agent file preview returns all seven files", preview.body);
+    const agentsFile = previewFiles.find((file: any) => file.filePath === "AGENTS.md");
+    runner.assert(step, JSON.stringify(agentsFile).includes("Do not merge main into mvp-v0"), "AGENTS.md includes MVP branch rules", agentsFile);
+    runner.assert(step, !JSON.stringify(previewData).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "disabled provider details are not leaked", preview.body);
+
+    const generated = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/default/generate`, {}, { token: managerToken });
+    const generatedData = dataOf(generated);
+    runner.assert(step, optionalArrayPath(generatedData, ["files"]).length === 7, "default MVP agent file generate persists all seven files", generated.body);
+    runner.assert(step, getPath(generatedData, ["noRepoWrite"]) === true, "agent files do not write to GitHub or local repo", generated.body);
+    runner.assert(step, JSON.stringify(generatedData).includes("generated Markdown inside Orchestra only"), "limitations are present", generated.body);
   });
 
   await runner.step("responsibility", "Create responsibility/task", async (step) => {

@@ -594,6 +594,53 @@ enum AgentContextEvidenceStatus {
   limitation
 }
 
+enum AgentMarkdownBranchProfile {
+  main
+  mvp_v0 @map("mvp-v0")
+  custom
+}
+
+enum AgentMarkdownFileSetStatus {
+  active
+  archived
+}
+
+enum AgentMarkdownFileKind {
+  agents
+  root_context
+  product_brain
+  coding_requirements
+  open_questions
+  agent_memory
+  drift_and_review
+  custom
+}
+
+enum AgentMarkdownFileStatus {
+  active
+  archived
+}
+
+enum AgentMarkdownFileVersionStatus {
+  generated
+  archived
+}
+
+enum AgentMarkdownSyncMode {
+  preview
+  generate
+  future_download
+  future_local_cli
+  future_github_pr
+}
+
+enum AgentMarkdownSyncStatus {
+  running
+  completed
+  completed_with_warnings
+  failed
+}
+
 enum AgentRunStatus {
   planned
   context_generated
@@ -2341,6 +2388,121 @@ model AgentQualityReview {
   @@index([projectId, scoreLabel, createdAt])
   @@index([projectId, needsFollowUp, createdAt])
   @@map("agent_quality_reviews")
+}
+
+model AgentMarkdownFileSet {
+  id                     String                       @id @default(uuid()) @db.Uuid
+  orgId                  String                       @map("org_id") @db.Uuid
+  projectId              String                       @map("project_id") @db.Uuid
+  name                   String
+  description            String?
+  repoOwner              String?                      @map("repo_owner")
+  repoName               String?                      @map("repo_name")
+  targetBranch           String                       @map("target_branch")
+  branchProfile          AgentMarkdownBranchProfile   @map("branch_profile")
+  status                 AgentMarkdownFileSetStatus   @default(active)
+  visibility             AgentContextPackVisibility   @default(internal)
+  redactionMode          String                       @default("internal") @map("redaction_mode")
+  sourceDomainsJson      Json                         @default("[]") @map("source_domains_json")
+  defaultTemplateVersion String                       @default("feature12-step1-v1") @map("default_template_version")
+  createdByUserId        String                       @map("created_by_user_id") @db.Uuid
+  updatedByUserId        String?                      @map("updated_by_user_id") @db.Uuid
+  archivedAt             DateTime?                    @map("archived_at") @db.Timestamptz(6)
+  createdAt              DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  files                  AgentMarkdownFile[]
+  versions               AgentMarkdownFileVersion[]
+  syncRuns               AgentMarkdownSyncRun[]
+
+  @@index([orgId, projectId, status, updatedAt], map: "amfs_org_project_status_updated_idx")
+  @@index([projectId, branchProfile, targetBranch], map: "amfs_project_profile_branch_idx")
+  @@map("agent_markdown_file_sets")
+}
+
+model AgentMarkdownFile {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String                   @map("org_id") @db.Uuid
+  projectId         String                   @map("project_id") @db.Uuid
+  fileSetId         String                   @map("file_set_id") @db.Uuid
+  filePath          String                   @map("file_path")
+  fileKind          AgentMarkdownFileKind    @map("file_kind")
+  templateKey       String                   @map("template_key")
+  title             String
+  description       String?
+  status            AgentMarkdownFileStatus  @default(active)
+  sourceDomainsJson Json                     @default("[]") @map("source_domains_json")
+  generationOrder   Int                      @map("generation_order")
+  required          Boolean                  @default(true)
+  createdByUserId   String                   @map("created_by_user_id") @db.Uuid
+  updatedByUserId   String?                  @map("updated_by_user_id") @db.Uuid
+  archivedAt        DateTime?                @map("archived_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  fileSet           AgentMarkdownFileSet     @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+  versions          AgentMarkdownFileVersion[]
+
+  @@unique([fileSetId, filePath], map: "amf_file_set_path_key")
+  @@index([orgId, projectId, status], map: "amf_org_project_status_idx")
+  @@index([projectId, fileKind], map: "amf_project_kind_idx")
+  @@map("agent_markdown_files")
+}
+
+model AgentMarkdownFileVersion {
+  id                                   String                         @id @default(uuid()) @db.Uuid
+  orgId                                String                         @map("org_id") @db.Uuid
+  projectId                            String                         @map("project_id") @db.Uuid
+  fileSetId                            String                         @map("file_set_id") @db.Uuid
+  fileId                               String                         @map("file_id") @db.Uuid
+  versionNumber                        Int                            @map("version_number")
+  contentMarkdown                      String                         @map("content_markdown")
+  contentHash                          String                         @map("content_hash")
+  generatedFromProductBrainVersionId   String?                        @map("generated_from_product_brain_version_id") @db.Uuid
+  generatedFromLiveDocVersionId        String?                        @map("generated_from_live_doc_version_id") @db.Uuid
+  generatedFromDocumentVersionIdsJson  Json                           @default("[]") @map("generated_from_document_version_ids_json")
+  generatedFromArtifactVersionIdsJson  Json                           @default("[]") @map("generated_from_artifact_version_ids_json")
+  contextPackIdsJson                   Json                           @default("[]") @map("context_pack_ids_json")
+  agentRunCutoffAt                     DateTime?                      @map("agent_run_cutoff_at") @db.Timestamptz(6)
+  reviewCutoffAt                       DateTime?                      @map("review_cutoff_at") @db.Timestamptz(6)
+  sourceRefsJson                       Json                           @default("[]") @map("source_refs_json")
+  citationsJson                        Json                           @default("[]") @map("citations_json")
+  openTargetsJson                      Json                           @default("[]") @map("open_targets_json")
+  limitationsJson                      Json                           @default("[]") @map("limitations_json")
+  warningsJson                         Json                           @default("[]") @map("warnings_json")
+  staleReasonsJson                     Json                           @default("[]") @map("stale_reasons_json")
+  status                               AgentMarkdownFileVersionStatus @default(generated)
+  generatedByUserId                    String                         @map("generated_by_user_id") @db.Uuid
+  generatedAt                          DateTime                       @map("generated_at") @db.Timestamptz(6)
+  createdAt                            DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet                              AgentMarkdownFileSet           @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+  file                                 AgentMarkdownFile              @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionNumber], map: "amfv_file_version_key")
+  @@index([orgId, projectId, generatedAt], map: "amfv_org_project_generated_idx")
+  @@index([projectId, fileSetId, generatedAt], map: "amfv_project_set_generated_idx")
+  @@index([projectId, contentHash], map: "amfv_project_hash_idx")
+  @@map("agent_markdown_file_versions")
+}
+
+model AgentMarkdownSyncRun {
+  id               String                    @id @default(uuid()) @db.Uuid
+  orgId            String                    @map("org_id") @db.Uuid
+  projectId        String                    @map("project_id") @db.Uuid
+  fileSetId        String                    @map("file_set_id") @db.Uuid
+  mode             AgentMarkdownSyncMode
+  status           AgentMarkdownSyncStatus   @default(running)
+  summaryJson      Json                      @default("{}") @map("summary_json")
+  changedFilesJson Json                      @default("[]") @map("changed_files_json")
+  warningsJson     Json                      @default("[]") @map("warnings_json")
+  limitationsJson  Json                      @default("[]") @map("limitations_json")
+  createdByUserId  String                    @map("created_by_user_id") @db.Uuid
+  startedAt        DateTime                  @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime?                 @map("finished_at") @db.Timestamptz(6)
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet          AgentMarkdownFileSet      @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, status, createdAt], map: "amsr_org_project_status_created_idx")
+  @@index([projectId, fileSetId, createdAt], map: "amsr_project_set_created_idx")
+  @@map("agent_markdown_sync_runs")
 }
 
 model JobRun {

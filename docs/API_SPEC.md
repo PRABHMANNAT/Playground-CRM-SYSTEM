@@ -2473,6 +2473,27 @@ Feature 11 Step 5 adds internal MVP routes:
 - `GET /v1/projects/:projectId/agent-quality-reviews/:reviewId/findings`
 - `POST /v1/projects/:projectId/agent-quality-reviews/:reviewId/archive`
 
+## Feature 12 Step 1: Product Brain Agent Files
+
+Feature 12 Step 1 adds internal MVP project-scoped Product Brain Agent File routes:
+
+- `GET /v1/projects/:projectId/agent-files`
+- `POST /v1/projects/:projectId/agent-files/file-sets`
+- `GET /v1/projects/:projectId/agent-files/default`
+- `POST /v1/projects/:projectId/agent-files/default/preview`
+- `POST /v1/projects/:projectId/agent-files/default/generate`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/preview`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/generate`
+- `POST /v1/projects/:projectId/agent-files/file-sets/:fileSetId/archive`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions`
+- `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions/:versionId`
+
+The default MVP file set contains exactly seven Markdown projections: `AGENTS.md`, `ORCHESTRA_CONTEXT.md`, `docs/orchestra/PRODUCT_BRAIN.md`, `docs/orchestra/CODING_REQUIREMENTS.md`, `docs/orchestra/OPEN_QUESTIONS.md`, `docs/orchestra/AGENT_MEMORY.md`, and `docs/orchestra/DRIFT_AND_REVIEW.md`.
+
+Preview returns all seven generated files with content hashes, citations/openTargets, limitations, warnings, stale-reason metadata, Product Brain/Live Doc version metadata, and `noRepoWrite: true`. Generate persists file versions inside Orchestra only; it does not write to GitHub, commit files, open PRs, create a CLI, trigger automatic sync, mutate Product Brain, mutate Live Doc, or accept/reject proposals. In MVP mode, manual import and Fireflies are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless `MVP_ENABLED_COMMUNICATION_PROVIDERS` explicitly enables it.
+
 Responses include scores, score labels, recommendations, findings, matched/missing requirements, hallucinated assumptions, MVP-mode violations, risks, test/docs gaps, open questions, carry-forward notes, citations, openTargets, limitations, and warnings. The review-pressure endpoint also returns bounded counts for MVP-mode violations, test gaps, and docs gaps so dashboard cards can show operational pressure without loading full report bodies. All routes require active internal project membership and preserve MVP equal-access policy.
 
 ## Communication-Led Live Doc Review Flow

@@ -1,8 +1,8 @@
 # Orchestra Schema Source of Truth
 
-Generated: 2026-05-23
+Generated: 2026-05-24
 
-Git commit: c7487c1
+Git commit: 7c8fb2b
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -117,6 +117,8 @@ Source files used:
 - `prisma/migrations/0025_agent_context_pack_step1/migration.sql`
 - `prisma/migrations/0026_agent_run_memory_step3/migration.sql`
 - `prisma/migrations/0027_orchestra_mcp_step4/migration.sql`
+- `prisma/migrations/0028_agent_quality_drift_step5/migration.sql`
+- `prisma/migrations/0029_product_brain_agent_files_step1/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -156,6 +158,8 @@ Source files used:
 - `src/lib/retrieval/vector.ts`
 - `src/modules/agent-context/routes.ts`
 - `src/modules/agent-context/schemas.ts`
+- `src/modules/agent-files/routes.ts`
+- `src/modules/agent-files/schemas.ts`
 - `src/modules/auth/routes.ts`
 - `src/modules/brain/routes.ts`
 - `src/modules/brain/schemas.ts`
@@ -233,11 +237,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 59
+Prisma model count: 64
 
-Prisma enum count: 78
+Prisma enum count: 89
 
-Migration count: 27
+Migration count: 29
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -3999,6 +4003,399 @@ Constraints and mappings:
 - `@@map("mcp_tokens")`
 
 
+### AgentQualityReview
+
+DB table: `agent_quality_reviews`
+
+Primary key: `id`
+
+```prisma
+model AgentQualityReview {
+  id                         String                     @id @default(uuid()) @db.Uuid
+  orgId                      String                     @map("org_id") @db.Uuid
+  projectId                  String                     @map("project_id") @db.Uuid
+  contextPackId              String?                    @map("context_pack_id") @db.Uuid
+  agentRunId                 String?                    @map("agent_run_id") @db.Uuid
+  exportRefJson              Json?                      @map("export_ref_json")
+  createdByUserId            String                     @map("created_by_user_id") @db.Uuid
+  archivedByUserId           String?                    @map("archived_by_user_id") @db.Uuid
+  reviewType                 AgentQualityReviewType     @map("review_type")
+  reviewMode                 String                     @default("deterministic") @map("review_mode")
+  status                     AgentQualityReviewStatus   @default(completed)
+  overallScore               Float                      @map("overall_score")
+  scoreLabel                 AgentQualityScoreLabel     @map("score_label")
+  recommendation             AgentQualityRecommendation
+  readinessToExport          Boolean?                   @map("readiness_to_export")
+  needsFollowUp              Boolean                    @default(false) @map("needs_follow_up")
+  highSeverityFindingCount   Int                        @default(0) @map("high_severity_finding_count")
+  criticalFindingCount       Int                        @default(0) @map("critical_finding_count")
+  summary                    String
+  inputSummary               String?                    @map("input_summary")
+  scoresJson                 Json                       @map("scores_json")
+  findingsJson               Json                       @map("findings_json")
+  matchedRequirementsJson    Json                       @map("matched_requirements_json")
+  missingRequirementsJson    Json                       @map("missing_requirements_json")
+  hallucinatedAssumptionsJson Json                      @map("hallucinated_assumptions_json")
+  driftFindingsJson          Json                       @map("drift_findings_json")
+  riskFindingsJson           Json                       @map("risk_findings_json")
+  testGapsJson               Json                       @map("test_gaps_json")
+  docsGapsJson               Json                       @map("docs_gaps_json")
+  openQuestionsJson          Json                       @map("open_questions_json")
+  carryForwardNotesJson      Json                       @map("carry_forward_notes_json")
+  citationsJson              Json                       @map("citations_json")
+  openTargetsJson            Json                       @map("open_targets_json")
+  limitationsJson            Json                       @map("limitations_json")
+  warningsJson               Json                       @map("warnings_json")
+  modelMetadataJson          Json?                      @map("model_metadata_json")
+  fallbackMetadataJson       Json?                      @map("fallback_metadata_json")
+  indexedForSocrates         Boolean                    @default(true) @map("indexed_for_socrates")
+  indexedAt                  DateTime?                  @map("indexed_at") @db.Timestamptz(6)
+  retrievalSummary           String?                    @map("retrieval_summary")
+  archivedAt                 DateTime?                  @map("archived_at") @db.Timestamptz(6)
+  deletedAt                  DateTime?                  @map("deleted_at") @db.Timestamptz(6)
+  createdAt                  DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([orgId, projectId, reviewType, status, createdAt])
+  @@index([projectId, contextPackId, reviewType, createdAt])
+  @@index([projectId, agentRunId, reviewType, createdAt])
+  @@index([projectId, scoreLabel, createdAt])
+  @@index([projectId, needsFollowUp, createdAt])
+  @@map("agent_quality_reviews")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| contextPackId | context_pack_id | String? | yes | no | - | @db.Uuid | - | @map("context_pack_id") @db.Uuid |
+| agentRunId | agent_run_id | String? | yes | no | - | @db.Uuid | - | @map("agent_run_id") @db.Uuid |
+| exportRefJson | export_ref_json | Json? | yes | no | - | - | - | @map("export_ref_json") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| archivedByUserId | archived_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("archived_by_user_id") @db.Uuid |
+| reviewType | review_type | AgentQualityReviewType | no | no | - | - | - | @map("review_type") |
+| reviewMode | review_mode | String | no | no | @default("deterministic") @map("review_mode") | - | - | @default("deterministic") @map("review_mode") |
+| status | status | AgentQualityReviewStatus | no | no | @default(completed) | - | - | @default(completed) |
+| overallScore | overall_score | Float | no | no | - | - | - | @map("overall_score") |
+| scoreLabel | score_label | AgentQualityScoreLabel | no | no | - | - | - | @map("score_label") |
+| recommendation | recommendation | AgentQualityRecommendation | no | no | - | - | - | - |
+| readinessToExport | readiness_to_export | Boolean? | yes | no | - | - | - | @map("readiness_to_export") |
+| needsFollowUp | needs_follow_up | Boolean | no | no | @default(false) @map("needs_follow_up") | - | - | @default(false) @map("needs_follow_up") |
+| highSeverityFindingCount | high_severity_finding_count | Int | no | no | @default(0) @map("high_severity_finding_count") | - | - | @default(0) @map("high_severity_finding_count") |
+| criticalFindingCount | critical_finding_count | Int | no | no | @default(0) @map("critical_finding_count") | - | - | @default(0) @map("critical_finding_count") |
+| summary | summary | String | no | no | - | - | - | - |
+| inputSummary | input_summary | String? | yes | no | - | - | - | @map("input_summary") |
+| scoresJson | scores_json | Json | no | no | - | - | - | @map("scores_json") |
+| findingsJson | findings_json | Json | no | no | - | - | - | @map("findings_json") |
+| matchedRequirementsJson | matched_requirements_json | Json | no | no | - | - | - | @map("matched_requirements_json") |
+| missingRequirementsJson | missing_requirements_json | Json | no | no | - | - | - | @map("missing_requirements_json") |
+| hallucinatedAssumptionsJson | hallucinated_assumptions_json | Json | no | no | - | - | - | @map("hallucinated_assumptions_json") |
+| driftFindingsJson | drift_findings_json | Json | no | no | - | - | - | @map("drift_findings_json") |
+| riskFindingsJson | risk_findings_json | Json | no | no | - | - | - | @map("risk_findings_json") |
+| testGapsJson | test_gaps_json | Json | no | no | - | - | - | @map("test_gaps_json") |
+| docsGapsJson | docs_gaps_json | Json | no | no | - | - | - | @map("docs_gaps_json") |
+| openQuestionsJson | open_questions_json | Json | no | no | - | - | - | @map("open_questions_json") |
+| carryForwardNotesJson | carry_forward_notes_json | Json | no | no | - | - | - | @map("carry_forward_notes_json") |
+| citationsJson | citations_json | Json | no | no | - | - | - | @map("citations_json") |
+| openTargetsJson | open_targets_json | Json | no | no | - | - | - | @map("open_targets_json") |
+| limitationsJson | limitations_json | Json | no | no | - | - | - | @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | - | - | - | @map("warnings_json") |
+| modelMetadataJson | model_metadata_json | Json? | yes | no | - | - | - | @map("model_metadata_json") |
+| fallbackMetadataJson | fallback_metadata_json | Json? | yes | no | - | - | - | @map("fallback_metadata_json") |
+| indexedForSocrates | indexed_for_socrates | Boolean | no | no | @default(true) @map("indexed_for_socrates") | - | - | @default(true) @map("indexed_for_socrates") |
+| indexedAt | indexed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("indexed_at") @db.Timestamptz(6) |
+| retrievalSummary | retrieval_summary | String? | yes | no | - | - | - | @map("retrieval_summary") |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| deletedAt | deleted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("deleted_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, reviewType, status, createdAt])`
+- `@@index([projectId, contextPackId, reviewType, createdAt])`
+- `@@index([projectId, agentRunId, reviewType, createdAt])`
+- `@@index([projectId, scoreLabel, createdAt])`
+- `@@index([projectId, needsFollowUp, createdAt])`
+- `@@map("agent_quality_reviews")`
+
+
+### AgentMarkdownFileSet
+
+DB table: `agent_markdown_file_sets`
+
+Primary key: `id`
+
+```prisma
+model AgentMarkdownFileSet {
+  id                     String                       @id @default(uuid()) @db.Uuid
+  orgId                  String                       @map("org_id") @db.Uuid
+  projectId              String                       @map("project_id") @db.Uuid
+  name                   String
+  description            String?
+  repoOwner              String?                      @map("repo_owner")
+  repoName               String?                      @map("repo_name")
+  targetBranch           String                       @map("target_branch")
+  branchProfile          AgentMarkdownBranchProfile   @map("branch_profile")
+  status                 AgentMarkdownFileSetStatus   @default(active)
+  visibility             AgentContextPackVisibility   @default(internal)
+  redactionMode          String                       @default("internal") @map("redaction_mode")
+  sourceDomainsJson      Json                         @default("[]") @map("source_domains_json")
+  defaultTemplateVersion String                       @default("feature12-step1-v1") @map("default_template_version")
+  createdByUserId        String                       @map("created_by_user_id") @db.Uuid
+  updatedByUserId        String?                      @map("updated_by_user_id") @db.Uuid
+  archivedAt             DateTime?                    @map("archived_at") @db.Timestamptz(6)
+  createdAt              DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  files                  AgentMarkdownFile[]
+  versions               AgentMarkdownFileVersion[]
+  syncRuns               AgentMarkdownSyncRun[]
+
+  @@index([orgId, projectId, status, updatedAt], map: "amfs_org_project_status_updated_idx")
+  @@index([projectId, branchProfile, targetBranch], map: "amfs_project_profile_branch_idx")
+  @@map("agent_markdown_file_sets")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| name | name | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| repoOwner | repo_owner | String? | yes | no | - | - | - | @map("repo_owner") |
+| repoName | repo_name | String? | yes | no | - | - | - | @map("repo_name") |
+| targetBranch | target_branch | String | no | no | - | - | - | @map("target_branch") |
+| branchProfile | branch_profile | AgentMarkdownBranchProfile | no | no | - | - | - | @map("branch_profile") |
+| status | status | AgentMarkdownFileSetStatus | no | no | @default(active) | - | - | @default(active) |
+| visibility | visibility | AgentContextPackVisibility | no | no | @default(internal) | - | - | @default(internal) |
+| redactionMode | redaction_mode | String | no | no | @default("internal") @map("redaction_mode") | - | - | @default("internal") @map("redaction_mode") |
+| sourceDomainsJson | source_domains_json | Json | no | no | @default("[]") @map("source_domains_json") | - | - | @default("[]") @map("source_domains_json") |
+| defaultTemplateVersion | default_template_version | String | no | no | @default("feature12-step1-v1") @map("default_template_version") | - | - | @default("feature12-step1-v1") @map("default_template_version") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| files | files | AgentMarkdownFile[] | no | yes | - | - | AgentMarkdownFile | - |
+| versions | versions | AgentMarkdownFileVersion[] | no | yes | - | - | AgentMarkdownFileVersion | - |
+| syncRuns | syncRuns | AgentMarkdownSyncRun[] | no | yes | - | - | AgentMarkdownSyncRun | - |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, updatedAt], map: "amfs_org_project_status_updated_idx")`
+- `@@index([projectId, branchProfile, targetBranch], map: "amfs_project_profile_branch_idx")`
+- `@@map("agent_markdown_file_sets")`
+
+
+### AgentMarkdownFile
+
+DB table: `agent_markdown_files`
+
+Primary key: `id`
+
+```prisma
+model AgentMarkdownFile {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String                   @map("org_id") @db.Uuid
+  projectId         String                   @map("project_id") @db.Uuid
+  fileSetId         String                   @map("file_set_id") @db.Uuid
+  filePath          String                   @map("file_path")
+  fileKind          AgentMarkdownFileKind    @map("file_kind")
+  templateKey       String                   @map("template_key")
+  title             String
+  description       String?
+  status            AgentMarkdownFileStatus  @default(active)
+  sourceDomainsJson Json                     @default("[]") @map("source_domains_json")
+  generationOrder   Int                      @map("generation_order")
+  required          Boolean                  @default(true)
+  createdByUserId   String                   @map("created_by_user_id") @db.Uuid
+  updatedByUserId   String?                  @map("updated_by_user_id") @db.Uuid
+  archivedAt        DateTime?                @map("archived_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  fileSet           AgentMarkdownFileSet     @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+  versions          AgentMarkdownFileVersion[]
+
+  @@unique([fileSetId, filePath], map: "amf_file_set_path_key")
+  @@index([orgId, projectId, status], map: "amf_org_project_status_idx")
+  @@index([projectId, fileKind], map: "amf_project_kind_idx")
+  @@map("agent_markdown_files")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| fileSetId | file_set_id | String | no | no | - | @db.Uuid | - | @map("file_set_id") @db.Uuid |
+| filePath | file_path | String | no | no | - | - | - | @map("file_path") |
+| fileKind | file_kind | AgentMarkdownFileKind | no | no | - | - | - | @map("file_kind") |
+| templateKey | template_key | String | no | no | - | - | - | @map("template_key") |
+| title | title | String | no | no | - | - | - | - |
+| description | description | String? | yes | no | - | - | - | - |
+| status | status | AgentMarkdownFileStatus | no | no | @default(active) | - | - | @default(active) |
+| sourceDomainsJson | source_domains_json | Json | no | no | @default("[]") @map("source_domains_json") | - | - | @default("[]") @map("source_domains_json") |
+| generationOrder | generation_order | Int | no | no | - | - | - | @map("generation_order") |
+| required | required | Boolean | no | no | @default(true) | - | - | @default(true) |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| updatedByUserId | updated_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("updated_by_user_id") @db.Uuid |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| fileSet | fileSet | AgentMarkdownFileSet | no | no | - | - | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) |
+| versions | versions | AgentMarkdownFileVersion[] | no | yes | - | - | AgentMarkdownFileVersion | - |
+
+Constraints and mappings:
+
+- `@@unique([fileSetId, filePath], map: "amf_file_set_path_key")`
+- `@@index([orgId, projectId, status], map: "amf_org_project_status_idx")`
+- `@@index([projectId, fileKind], map: "amf_project_kind_idx")`
+- `@@map("agent_markdown_files")`
+
+
+### AgentMarkdownFileVersion
+
+DB table: `agent_markdown_file_versions`
+
+Primary key: `id`
+
+```prisma
+model AgentMarkdownFileVersion {
+  id                                   String                         @id @default(uuid()) @db.Uuid
+  orgId                                String                         @map("org_id") @db.Uuid
+  projectId                            String                         @map("project_id") @db.Uuid
+  fileSetId                            String                         @map("file_set_id") @db.Uuid
+  fileId                               String                         @map("file_id") @db.Uuid
+  versionNumber                        Int                            @map("version_number")
+  contentMarkdown                      String                         @map("content_markdown")
+  contentHash                          String                         @map("content_hash")
+  generatedFromProductBrainVersionId   String?                        @map("generated_from_product_brain_version_id") @db.Uuid
+  generatedFromLiveDocVersionId        String?                        @map("generated_from_live_doc_version_id") @db.Uuid
+  generatedFromDocumentVersionIdsJson  Json                           @default("[]") @map("generated_from_document_version_ids_json")
+  generatedFromArtifactVersionIdsJson  Json                           @default("[]") @map("generated_from_artifact_version_ids_json")
+  contextPackIdsJson                   Json                           @default("[]") @map("context_pack_ids_json")
+  agentRunCutoffAt                     DateTime?                      @map("agent_run_cutoff_at") @db.Timestamptz(6)
+  reviewCutoffAt                       DateTime?                      @map("review_cutoff_at") @db.Timestamptz(6)
+  sourceRefsJson                       Json                           @default("[]") @map("source_refs_json")
+  citationsJson                        Json                           @default("[]") @map("citations_json")
+  openTargetsJson                      Json                           @default("[]") @map("open_targets_json")
+  limitationsJson                      Json                           @default("[]") @map("limitations_json")
+  warningsJson                         Json                           @default("[]") @map("warnings_json")
+  staleReasonsJson                     Json                           @default("[]") @map("stale_reasons_json")
+  status                               AgentMarkdownFileVersionStatus @default(generated)
+  generatedByUserId                    String                         @map("generated_by_user_id") @db.Uuid
+  generatedAt                          DateTime                       @map("generated_at") @db.Timestamptz(6)
+  createdAt                            DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet                              AgentMarkdownFileSet           @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+  file                                 AgentMarkdownFile              @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionNumber], map: "amfv_file_version_key")
+  @@index([orgId, projectId, generatedAt], map: "amfv_org_project_generated_idx")
+  @@index([projectId, fileSetId, generatedAt], map: "amfv_project_set_generated_idx")
+  @@index([projectId, contentHash], map: "amfv_project_hash_idx")
+  @@map("agent_markdown_file_versions")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| fileSetId | file_set_id | String | no | no | - | @db.Uuid | - | @map("file_set_id") @db.Uuid |
+| fileId | file_id | String | no | no | - | @db.Uuid | - | @map("file_id") @db.Uuid |
+| versionNumber | version_number | Int | no | no | - | - | - | @map("version_number") |
+| contentMarkdown | content_markdown | String | no | no | - | - | - | @map("content_markdown") |
+| contentHash | content_hash | String | no | no | - | - | - | @map("content_hash") |
+| generatedFromProductBrainVersionId | generated_from_product_brain_version_id | String? | yes | no | - | @db.Uuid | - | @map("generated_from_product_brain_version_id") @db.Uuid |
+| generatedFromLiveDocVersionId | generated_from_live_doc_version_id | String? | yes | no | - | @db.Uuid | - | @map("generated_from_live_doc_version_id") @db.Uuid |
+| generatedFromDocumentVersionIdsJson | generated_from_document_version_ids_json | Json | no | no | @default("[]") @map("generated_from_document_version_ids_json") | - | - | @default("[]") @map("generated_from_document_version_ids_json") |
+| generatedFromArtifactVersionIdsJson | generated_from_artifact_version_ids_json | Json | no | no | @default("[]") @map("generated_from_artifact_version_ids_json") | - | - | @default("[]") @map("generated_from_artifact_version_ids_json") |
+| contextPackIdsJson | context_pack_ids_json | Json | no | no | @default("[]") @map("context_pack_ids_json") | - | - | @default("[]") @map("context_pack_ids_json") |
+| agentRunCutoffAt | agent_run_cutoff_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("agent_run_cutoff_at") @db.Timestamptz(6) |
+| reviewCutoffAt | review_cutoff_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("review_cutoff_at") @db.Timestamptz(6) |
+| sourceRefsJson | source_refs_json | Json | no | no | @default("[]") @map("source_refs_json") | - | - | @default("[]") @map("source_refs_json") |
+| citationsJson | citations_json | Json | no | no | @default("[]") @map("citations_json") | - | - | @default("[]") @map("citations_json") |
+| openTargetsJson | open_targets_json | Json | no | no | @default("[]") @map("open_targets_json") | - | - | @default("[]") @map("open_targets_json") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| staleReasonsJson | stale_reasons_json | Json | no | no | @default("[]") @map("stale_reasons_json") | - | - | @default("[]") @map("stale_reasons_json") |
+| status | status | AgentMarkdownFileVersionStatus | no | no | @default(generated) | - | - | @default(generated) |
+| generatedByUserId | generated_by_user_id | String | no | no | - | @db.Uuid | - | @map("generated_by_user_id") @db.Uuid |
+| generatedAt | generated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("generated_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| fileSet | fileSet | AgentMarkdownFileSet | no | no | - | - | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) |
+| file | file | AgentMarkdownFile | no | no | - | - | @relation(fields: [fileId], references: [id], onDelete: Cascade) | @relation(fields: [fileId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@unique([fileId, versionNumber], map: "amfv_file_version_key")`
+- `@@index([orgId, projectId, generatedAt], map: "amfv_org_project_generated_idx")`
+- `@@index([projectId, fileSetId, generatedAt], map: "amfv_project_set_generated_idx")`
+- `@@index([projectId, contentHash], map: "amfv_project_hash_idx")`
+- `@@map("agent_markdown_file_versions")`
+
+
+### AgentMarkdownSyncRun
+
+DB table: `agent_markdown_sync_runs`
+
+Primary key: `id`
+
+```prisma
+model AgentMarkdownSyncRun {
+  id               String                    @id @default(uuid()) @db.Uuid
+  orgId            String                    @map("org_id") @db.Uuid
+  projectId        String                    @map("project_id") @db.Uuid
+  fileSetId        String                    @map("file_set_id") @db.Uuid
+  mode             AgentMarkdownSyncMode
+  status           AgentMarkdownSyncStatus   @default(running)
+  summaryJson      Json                      @default("{}") @map("summary_json")
+  changedFilesJson Json                      @default("[]") @map("changed_files_json")
+  warningsJson     Json                      @default("[]") @map("warnings_json")
+  limitationsJson  Json                      @default("[]") @map("limitations_json")
+  createdByUserId  String                    @map("created_by_user_id") @db.Uuid
+  startedAt        DateTime                  @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime?                 @map("finished_at") @db.Timestamptz(6)
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileSet          AgentMarkdownFileSet      @relation(fields: [fileSetId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, projectId, status, createdAt], map: "amsr_org_project_status_created_idx")
+  @@index([projectId, fileSetId, createdAt], map: "amsr_project_set_created_idx")
+  @@map("agent_markdown_sync_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| fileSetId | file_set_id | String | no | no | - | @db.Uuid | - | @map("file_set_id") @db.Uuid |
+| mode | mode | AgentMarkdownSyncMode | no | no | - | - | - | - |
+| status | status | AgentMarkdownSyncStatus | no | no | @default(running) | - | - | @default(running) |
+| summaryJson | summary_json | Json | no | no | @default("{}") @map("summary_json") | - | - | @default("{}") @map("summary_json") |
+| changedFilesJson | changed_files_json | Json | no | no | @default("[]") @map("changed_files_json") | - | - | @default("[]") @map("changed_files_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| createdByUserId | created_by_user_id | String | no | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| startedAt | started_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| fileSet | fileSet | AgentMarkdownFileSet | no | no | - | - | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) | @relation(fields: [fileSetId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, status, createdAt], map: "amsr_org_project_status_created_idx")`
+- `@@index([projectId, fileSetId, createdAt], map: "amsr_project_set_created_idx")`
+- `@@map("agent_markdown_sync_runs")`
+
+
 ### JobRun
 
 DB table: `job_runs`
@@ -4810,7 +5207,7 @@ enum SocratesActionType {
 
 ### SocratesCitationType
 
-Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `agent_run`
+Values: `live_doc_section`, `document_section`, `document_chunk`, `message`, `brain_node`, `product_brain`, `change_proposal`, `decision_record`, `dashboard_snapshot`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `agent_run`, `agent_quality_review`
 
 ```prisma
 enum SocratesCitationType {
@@ -4828,13 +5225,14 @@ enum SocratesCitationType {
   project_diagram
   coding_requirements
   agent_run
+  agent_quality_review
 }
 ```
 
 
 ### SocratesOpenTargetType
 
-Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `project_event`, `agent_run`
+Values: `live_doc_section`, `document_section`, `message`, `thread`, `brain_node`, `change_proposal`, `decision_record`, `dashboard_filter`, `project_responsibility`, `project_context`, `project_diagram`, `coding_requirements`, `project_event`, `agent_run`, `agent_quality_review`
 
 ```prisma
 enum SocratesOpenTargetType {
@@ -4852,6 +5250,7 @@ enum SocratesOpenTargetType {
   coding_requirements
   project_event
   agent_run
+  agent_quality_review
 }
 ```
 
@@ -5185,6 +5584,102 @@ enum AgentContextEvidenceStatus {
 ```
 
 
+### AgentMarkdownBranchProfile
+
+Values: `main`, `mvp_v0`, `custom`
+
+```prisma
+enum AgentMarkdownBranchProfile {
+  main
+  mvp_v0 @map("mvp-v0")
+  custom
+}
+```
+
+
+### AgentMarkdownFileSetStatus
+
+Values: `active`, `archived`
+
+```prisma
+enum AgentMarkdownFileSetStatus {
+  active
+  archived
+}
+```
+
+
+### AgentMarkdownFileKind
+
+Values: `agents`, `root_context`, `product_brain`, `coding_requirements`, `open_questions`, `agent_memory`, `drift_and_review`, `custom`
+
+```prisma
+enum AgentMarkdownFileKind {
+  agents
+  root_context
+  product_brain
+  coding_requirements
+  open_questions
+  agent_memory
+  drift_and_review
+  custom
+}
+```
+
+
+### AgentMarkdownFileStatus
+
+Values: `active`, `archived`
+
+```prisma
+enum AgentMarkdownFileStatus {
+  active
+  archived
+}
+```
+
+
+### AgentMarkdownFileVersionStatus
+
+Values: `generated`, `archived`
+
+```prisma
+enum AgentMarkdownFileVersionStatus {
+  generated
+  archived
+}
+```
+
+
+### AgentMarkdownSyncMode
+
+Values: `preview`, `generate`, `future_download`, `future_local_cli`, `future_github_pr`
+
+```prisma
+enum AgentMarkdownSyncMode {
+  preview
+  generate
+  future_download
+  future_local_cli
+  future_github_pr
+}
+```
+
+
+### AgentMarkdownSyncStatus
+
+Values: `running`, `completed`, `completed_with_warnings`, `failed`
+
+```prisma
+enum AgentMarkdownSyncStatus {
+  running
+  completed
+  completed_with_warnings
+  failed
+}
+```
+
+
 ### AgentRunStatus
 
 Values: `planned`, `context_generated`, `sent_to_agent`, `running`, `completed`, `human_reviewed`, `accepted`, `rejected`, `needs_follow_up`, `failed`, `archived`, `deleted`
@@ -5282,6 +5777,66 @@ enum McpTokenStatus {
 ```
 
 
+### AgentQualityReviewStatus
+
+Values: `queued`, `running`, `completed`, `completed_with_warnings`, `failed`, `archived`
+
+```prisma
+enum AgentQualityReviewStatus {
+  queued
+  running
+  completed
+  completed_with_warnings
+  failed
+  archived
+}
+```
+
+
+### AgentQualityReviewType
+
+Values: `context_pack_quality`, `agent_run_review`
+
+```prisma
+enum AgentQualityReviewType {
+  context_pack_quality
+  agent_run_review
+}
+```
+
+
+### AgentQualityScoreLabel
+
+Values: `excellent`, `good`, `usable_with_warnings`, `needs_improvement`, `unsafe_or_blocked`
+
+```prisma
+enum AgentQualityScoreLabel {
+  excellent
+  good
+  usable_with_warnings
+  needs_improvement
+  unsafe_or_blocked
+}
+```
+
+
+### AgentQualityRecommendation
+
+Values: `looks_aligned`, `aligned_with_warnings`, `needs_human_review`, `needs_follow_up`, `possible_drift`, `blocked_by_missing_evidence`, `unsafe_or_noncompliant`
+
+```prisma
+enum AgentQualityRecommendation {
+  looks_aligned
+  aligned_with_warnings
+  needs_human_review
+  needs_follow_up
+  possible_drift
+  blocked_by_missing_evidence
+  unsafe_or_noncompliant
+}
+```
+
+
 ### ClientShareStatus
 
 Values: `active`, `revoked`, `expired`
@@ -5356,6 +5911,11 @@ enum ClientShareStatus {
 | AgentContextPackSource | agent_context_pack_sources | 13 | 1 |
 | AgentRun | agent_runs | 48 | 0 |
 | McpToken | mcp_tokens | 15 | 0 |
+| AgentQualityReview | agent_quality_reviews | 40 | 0 |
+| AgentMarkdownFileSet | agent_markdown_file_sets | 14 | 3 |
+| AgentMarkdownFile | agent_markdown_files | 13 | 2 |
+| AgentMarkdownFileVersion | agent_markdown_file_versions | 23 | 2 |
+| AgentMarkdownSyncRun | agent_markdown_sync_runs | 11 | 1 |
 | JobRun | job_runs | 9 | 0 |
 | ProjectClientShare | project_client_shares | 12 | 3 |
 
@@ -5567,6 +6127,27 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | McpToken | @@index([tokenPrefix]) |
 | McpToken | @@index([status, expiresAt]) |
 | McpToken | @@map("mcp_tokens") |
+| AgentQualityReview | @@index([orgId, projectId, reviewType, status, createdAt]) |
+| AgentQualityReview | @@index([projectId, contextPackId, reviewType, createdAt]) |
+| AgentQualityReview | @@index([projectId, agentRunId, reviewType, createdAt]) |
+| AgentQualityReview | @@index([projectId, scoreLabel, createdAt]) |
+| AgentQualityReview | @@index([projectId, needsFollowUp, createdAt]) |
+| AgentQualityReview | @@map("agent_quality_reviews") |
+| AgentMarkdownFileSet | @@index([orgId, projectId, status, updatedAt], map: "amfs_org_project_status_updated_idx") |
+| AgentMarkdownFileSet | @@index([projectId, branchProfile, targetBranch], map: "amfs_project_profile_branch_idx") |
+| AgentMarkdownFileSet | @@map("agent_markdown_file_sets") |
+| AgentMarkdownFile | @@unique([fileSetId, filePath], map: "amf_file_set_path_key") |
+| AgentMarkdownFile | @@index([orgId, projectId, status], map: "amf_org_project_status_idx") |
+| AgentMarkdownFile | @@index([projectId, fileKind], map: "amf_project_kind_idx") |
+| AgentMarkdownFile | @@map("agent_markdown_files") |
+| AgentMarkdownFileVersion | @@unique([fileId, versionNumber], map: "amfv_file_version_key") |
+| AgentMarkdownFileVersion | @@index([orgId, projectId, generatedAt], map: "amfv_org_project_generated_idx") |
+| AgentMarkdownFileVersion | @@index([projectId, fileSetId, generatedAt], map: "amfv_project_set_generated_idx") |
+| AgentMarkdownFileVersion | @@index([projectId, contentHash], map: "amfv_project_hash_idx") |
+| AgentMarkdownFileVersion | @@map("agent_markdown_file_versions") |
+| AgentMarkdownSyncRun | @@index([orgId, projectId, status, createdAt], map: "amsr_org_project_status_created_idx") |
+| AgentMarkdownSyncRun | @@index([projectId, fileSetId, createdAt], map: "amsr_project_set_created_idx") |
+| AgentMarkdownSyncRun | @@map("agent_markdown_sync_runs") |
 | JobRun | @@map("job_runs") |
 | ProjectClientShare | @@index([projectId, status]) |
 | ProjectClientShare | @@index([orgId, status]) |
@@ -5605,6 +6186,8 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0025_agent_context_pack_step1 | prisma/migrations/0025_agent_context_pack_step1/migration.sql | 4229 |
 | 0026_agent_run_memory_step3 | prisma/migrations/0026_agent_run_memory_step3/migration.sql | 3538 |
 | 0027_orchestra_mcp_step4 | prisma/migrations/0027_orchestra_mcp_step4/migration.sql | 1527 |
+| 0028_agent_quality_drift_step5 | prisma/migrations/0028_agent_quality_drift_step5/migration.sql | 3583 |
+| 0029_product_brain_agent_files_step1 | prisma/migrations/0029_product_brain_agent_files_step1/migration.sql | 6759 |
 
 
 ## 7. API Request/Response Schemas
@@ -5625,15 +6208,39 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs/:packId/export-formats | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/exports | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/exports/preview | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/quality-reports | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs/:packId/quality-reports | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-context-packs/:packId/quality-reports/latest | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/quality-reports/refresh | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-context-packs/:packId/refresh | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-quality-reviews/:reviewId | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-quality-reviews/:reviewId/archive | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-quality-reviews/:reviewId/findings | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-quality-reviews/pressure | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs | internalAuthGuard |
 | src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs | internalAuthGuard |
 | src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
 | src/modules/agent-context/routes.ts | PATCH | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
 | src/modules/agent-context/routes.ts | DELETE | /projects/:projectId/agent-runs/:runId | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/archive | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/quality-reviews | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs/:runId/quality-reviews | internalAuthGuard |
+| src/modules/agent-context/routes.ts | GET | /projects/:projectId/agent-runs/:runId/quality-reviews/latest | internalAuthGuard |
+| src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/quality-reviews/refresh | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/review | internalAuthGuard |
 | src/modules/agent-context/routes.ts | POST | /projects/:projectId/agent-runs/:runId/status | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/default | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/default/generate | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/default/preview | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/archive | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions/:versionId | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/generate | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/preview | internalAuthGuard |
 | src/modules/auth/routes.ts | POST | /login | public or route-local validation |
 | src/modules/auth/routes.ts | POST | /logout | authGuard |
 | src/modules/auth/routes.ts | GET | /me | authGuard |
@@ -5822,6 +6429,9 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/agent-context/schemas.ts | agentRunTaskTypeSchema |
 | src/modules/agent-context/schemas.ts | agentRunPromptSourceSchema |
 | src/modules/agent-context/schemas.ts | agentRunReviewResultSchema |
+| src/modules/agent-context/schemas.ts | agentQualityReviewModeSchema |
+| src/modules/agent-context/schemas.ts | agentQualityReviewStatusSchema |
+| src/modules/agent-context/schemas.ts | agentQualityReviewTypeSchema |
 | src/modules/agent-context/schemas.ts | agentContextSeedReferenceSchema |
 | src/modules/agent-context/schemas.ts | createAgentContextPackSchema |
 | src/modules/agent-context/schemas.ts | listAgentContextPacksQuerySchema |
@@ -5834,6 +6444,19 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/agent-context/schemas.ts | reviewAgentRunSchema |
 | src/modules/agent-context/schemas.ts | listAgentRunsQuerySchema |
 | src/modules/agent-context/schemas.ts | agentRunParamsSchema |
+| src/modules/agent-context/schemas.ts | agentQualityReviewParamsSchema |
+| src/modules/agent-context/schemas.ts | createQualityReviewSchema |
+| src/modules/agent-context/schemas.ts | listQualityReviewsQuerySchema |
+| src/modules/agent-context/schemas.ts | listReviewFindingsQuerySchema |
+| src/modules/agent-files/schemas.ts | agentFileBranchProfileSchema |
+| src/modules/agent-files/schemas.ts | agentFileRedactionModeSchema |
+| src/modules/agent-files/schemas.ts | projectAgentFilesParamsSchema |
+| src/modules/agent-files/schemas.ts | agentFileSetParamsSchema |
+| src/modules/agent-files/schemas.ts | agentFileParamsSchema |
+| src/modules/agent-files/schemas.ts | agentFileVersionParamsSchema |
+| src/modules/agent-files/schemas.ts | createAgentFileSetSchema |
+| src/modules/agent-files/schemas.ts | previewAgentFileSetSchema |
+| src/modules/agent-files/schemas.ts | listAgentFileSetsQuerySchema |
 | src/modules/brain/schemas.ts | evidenceRefSchema |
 | src/modules/brain/schemas.ts | sourcePackageSchema |
 | src/modules/brain/schemas.ts | clarifiedBriefSchema |
@@ -5936,6 +6559,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/live-doc/schemas.ts | liveDocArtifactSchema |
 | src/modules/mcp/schemas.ts | mcpTokenModeSchema |
 | src/modules/mcp/schemas.ts | mcpToolNameSchema |
+| src/modules/mcp/schemas.ts | mcpPromptNameSchema |
 | src/modules/mcp/schemas.ts | createMcpTokenSchema |
 | src/modules/mcp/schemas.ts | revokeMcpTokenParamsSchema |
 | src/modules/mcp/schemas.ts | mcpJsonRpcRequestSchema |
@@ -6038,7 +6662,9 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | Module/source | File |
 | --- | --- |
 | agent-context | src/modules/agent-context/agent-runs.service.ts |
+| agent-context | src/modules/agent-context/quality-drift.service.ts |
 | agent-context | src/modules/agent-context/service.ts |
+| agent-files | src/modules/agent-files/service.ts |
 | audit | src/modules/audit/service.ts |
 | auth | src/modules/auth/service.ts |
 | brain | src/modules/brain/service.ts |

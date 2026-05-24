@@ -3890,3 +3890,16 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
 Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+
+## MVP Product Brain Agent Files
+
+Feature 12 Step 1 adds generated Markdown file-set endpoints under `/v1/projects/:projectId/agent-files`.
+
+Typical flow:
+
+1. `POST /v1/projects/:projectId/agent-files/file-sets` creates the default MVP file set.
+2. `POST /v1/projects/:projectId/agent-files/default/preview` previews all seven Markdown files without persisting final versions.
+3. `POST /v1/projects/:projectId/agent-files/default/generate` persists generated file versions inside Orchestra and returns `noRepoWrite: true`.
+4. `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions` lists generated versions for one file.
+
+Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import and Fireflies evidence are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.

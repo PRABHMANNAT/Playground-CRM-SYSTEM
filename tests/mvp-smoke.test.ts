@@ -107,6 +107,7 @@ describe("MVP smoke harness", () => {
         codingRequirementsId: "coding-1",
         responsibilityId: "responsibility-1",
         socratesSessionId: "session-1",
+        agentFileSetId: "agent-file-set-1",
         socratesActionId: "action-1",
         calendarEventId: "event-1"
       },

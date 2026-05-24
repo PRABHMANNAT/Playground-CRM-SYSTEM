@@ -1839,6 +1839,14 @@ The frontend can show context-pack quality scores, warnings, recommended fixes, 
 
 Project dashboard payloads and `/agent-quality-reviews/pressure` expose bounded review-pressure counts for possible drift, needs follow-up, high/critical findings, context packs needing improvement, MVP-mode violations, test gaps, and docs gaps. Treat these as operational review signals only.
 
+## Product Brain Agent Files Contract
+
+Feature 12 Step 1 lets the frontend show MVP-safe generated Markdown file sets for coding agents. The default file set has exactly seven files: `AGENTS.md`, `ORCHESTRA_CONTEXT.md`, `docs/orchestra/PRODUCT_BRAIN.md`, `docs/orchestra/CODING_REQUIREMENTS.md`, `docs/orchestra/OPEN_QUESTIONS.md`, `docs/orchestra/AGENT_MEMORY.md`, and `docs/orchestra/DRIFT_AND_REVIEW.md`.
+
+Use `POST /v1/projects/:projectId/agent-files/default/preview` for a non-persistent preview and `POST /v1/projects/:projectId/agent-files/default/generate` to persist generated versions inside Orchestra. Render file path, title, status, content hash, generated metadata, citations, openTargets, limitations, warnings, stale reasons, and generated Markdown content when included.
+
+UI copy must say Step 1 does not write to GitHub, open PRs, create commits, create a local CLI, overwrite repository files, expose MCP resources, auto-sync, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Generated files are derived projections and must be labeled as not source truth. In MVP mode, manual import and Fireflies are allowed by default; hidden Slack/Gmail/Outlook/Teams/WhatsApp provider evidence must not be shown unless flags explicitly enable it.
+
 Review output must be labeled as evidence/review aid. It does not accept an agent run, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
 
 ## Communication-Led Live Doc Review Flow
