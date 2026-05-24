@@ -207,7 +207,8 @@ function parseArgs(argv = process.argv.slice(2)) {
     repository: "KarthikRamesh9149/orchestrav2",
     requireFirefliesLive: false,
     json: false,
-    workflowEnv: false
+    workflowEnv: false,
+    staticOnly: false
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -217,6 +218,7 @@ function parseArgs(argv = process.argv.slice(2)) {
     else if (arg === "--require-fireflies-live") args.requireFirefliesLive = true;
     else if (arg === "--json") args.json = true;
     else if (arg === "--workflow-env") args.workflowEnv = true;
+    else if (arg === "--static") args.staticOnly = true;
     else throw new Error(`Unsupported argument: ${arg}`);
   }
 
@@ -327,7 +329,7 @@ async function main() {
     parseBoolean(process.env.VAR_FIREFLIES_SMOKE_EXPECT_LIVE_API_VALUE) ||
     parseBoolean(process.env.VAR_FIREFLIES_SMOKE_EXPECT_WEBHOOK_VALUE);
 
-  if (!args.workflowEnv && process.env.GITHUB_ACTIONS !== "true") {
+  if (args.staticOnly || (!args.workflowEnv && process.env.GITHUB_ACTIONS !== "true")) {
     await runStaticWorkflowSafetyCheck();
     return;
   }

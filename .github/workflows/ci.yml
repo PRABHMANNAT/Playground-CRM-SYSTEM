@@ -43,5 +43,5 @@ jobs:
       - run: npm run ops:release-rehearsal:dry-run
       - run: npm run ops:load:dry-run
       - run: npm run security:scan:local
-      - run: npm run ops:github-secrets:check
+      - run: npm run ops:github-secrets:check -- --static
       - run: git diff --check
