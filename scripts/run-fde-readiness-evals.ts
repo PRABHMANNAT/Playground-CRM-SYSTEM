@@ -15,12 +15,16 @@ function check(id: string, category: string, title: string, predicate: boolean, 
 
 async function main() {
   const migrationDir = await findFdeReadinessMigrationDir();
-  const [serviceSource, routesSource, schemaSource, migrationSource, docsSource] = await Promise.all([
+  const [serviceSource, routesSource, schemaSource, migrationSource, docsSource, dashboardSource, dashboardRoutesSource, mcpSource, agentFilesSource] = await Promise.all([
     readFile(path.resolve("src/modules/fde-readiness/service.ts"), "utf8"),
     readFile(path.resolve("src/modules/fde-readiness/routes.ts"), "utf8"),
     readFile(path.resolve("prisma/schema.prisma"), "utf8"),
     readFile(path.join(migrationDir, "migration.sql"), "utf8"),
-    readFile(path.resolve("docs/FDE_READINESS_DASHBOARD.md"), "utf8").catch(() => "")
+    readFile(path.resolve("docs/FDE_READINESS_DASHBOARD.md"), "utf8").catch(() => ""),
+    readFile(path.resolve("src/modules/dashboard/service.ts"), "utf8"),
+    readFile(path.resolve("src/modules/dashboard/routes.ts"), "utf8"),
+    readFile(path.resolve("src/modules/mcp/service.ts"), "utf8"),
+    readFile(path.resolve("src/modules/agent-files/service.ts"), "utf8")
   ]);
   const readinessSchemaSource = schemaSource.slice(
     schemaSource.indexOf("model FdeReadinessRun"),
@@ -142,6 +146,76 @@ async function main() {
         docsSource.includes("does not mutate Product Brain") &&
         docsSource.includes("does not write to GitHub"),
       "FDE readiness docs are missing critical scope/truth/no-write statements"
+    ),
+    check(
+      "fde_part4_canonical_dashboard",
+      "dashboard_contract",
+      "Part 4 makes the canonical project dashboard readiness-first and preserves operationalSummary",
+      dashboardSource.includes('dashboardKind: "fde_readiness"') &&
+        dashboardSource.indexOf("readinessSummary") < dashboardSource.indexOf("operationalSummary") &&
+        dashboardSource.includes("mockVsRealRegistry") &&
+        dashboardSource.includes("contextSnapshotSuggestions"),
+      "Dashboard service does not clearly expose readiness-first payload before operationalSummary"
+    ),
+    check(
+      "fde_part4_dashboard_subroutes",
+      "dashboard_contract",
+      "Part 4 dashboard subroutes and Context Snapshot route are registered",
+      [
+        "/dashboard/readiness",
+        "/dashboard/mock-real",
+        "/dashboard/seams",
+        "/dashboard/conflicts",
+        "/dashboard/files/:filePath/safe-to-touch",
+        "/dashboard/context-snapshot",
+        "/dashboard/rationale-trace",
+        "/dashboard/branch-deploy-truth",
+        "/dashboard/agent-activity"
+      ].every((fragment) => dashboardRoutesSource.includes(fragment)),
+      "Dashboard Part 4 supporting route contract is incomplete"
+    ),
+    check(
+      "fde_part4_context_snapshot_truth_safety",
+      "truth_safety",
+      "Context Snapshot uses Agent Context Packs and forbids GitHub/truth mutations",
+      dashboardSource.includes("agentContextPackService.createPack") &&
+        dashboardSource.includes("truthMutationAllowed: false") &&
+        dashboardSource.includes("githubWritesAllowed: false") &&
+        dashboardSource.includes("externalAgentExecution: false"),
+      "Context Snapshot is not clearly powered by Agent Context Packs or lacks truth/no-write flags"
+    ),
+    check(
+      "fde_part4_mcp_readiness_read_only",
+      "mcp",
+      "MCP readiness tools are read-only and expose no GitHub/deploy/truth writes",
+      [
+        "orchestra.get_readiness_dashboard",
+        "orchestra.get_conflict_radar",
+        "orchestra.get_safe_to_touch",
+        "orchestra.get_live_working_map",
+        "orchestra.get_rationale_trace",
+        "githubWritesAllowed: false",
+        "truthMutationAllowed: false"
+      ].every((fragment) => mcpSource.includes(fragment)),
+      "MCP readiness read tools are missing or do not include no-write/no-truth flags"
+    ),
+    check(
+      "fde_part4_agent_files_projection",
+      "agent_files",
+      "Product Brain Agent Files include engineering readiness as projection-only context",
+      agentFilesSource.includes("readinessProjectionLines") &&
+        agentFilesSource.includes("Engineering Readiness") &&
+        agentFilesSource.includes("do not change Product Brain or Live Doc truth"),
+      "Agent Files readiness projection is missing or overclaims truth"
+    ),
+    check(
+      "fde_part4_mvp_provider_gating",
+      "mvp_safety",
+      "Part 4 MVP dashboard and agent files exclude hidden provider evidence",
+      dashboardSource.includes("Some communication providers are disabled in MVP mode") &&
+        agentFilesSource.includes("disabled_provider_evidence_excluded") &&
+        mcpSource.includes("mvpAllowedProviderFilter"),
+      "MVP hidden provider gating is missing from Part 4 dashboard/MCP/agent-file paths"
     )
   ];
 

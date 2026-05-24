@@ -164,18 +164,6 @@ export function buildContext(input: {
     aiLimiter,
     socratesActionService
   );
-  const dashboardService = new DashboardService(
-    input.prisma,
-    projectService,
-    auditService,
-    input.telemetry,
-    projectOpsService,
-    projectResponsibilitiesService,
-    projectContextService,
-    projectDiagramService,
-    codingRequirementsService,
-    input.env
-  );
   const communicationsService = new CommunicationsService(
     input.prisma,
     input.env,
@@ -202,6 +190,19 @@ export function buildContext(input: {
     auditService
   );
   const agentContextPackService = new AgentContextPackService(input.prisma, input.env, projectService, auditService);
+  const dashboardService = new DashboardService(
+    input.prisma,
+    projectService,
+    auditService,
+    input.telemetry,
+    projectOpsService,
+    projectResponsibilitiesService,
+    projectContextService,
+    projectDiagramService,
+    codingRequirementsService,
+    input.env,
+    agentContextPackService
+  );
   const agentRunMemoryService = new AgentRunMemoryService(input.prisma, projectService, auditService);
   const agentQualityDriftService = new AgentQualityDriftService(input.prisma, input.env, projectService, auditService);
   const agentFilesService = new AgentFilesService(input.prisma, input.env, projectService, auditService);

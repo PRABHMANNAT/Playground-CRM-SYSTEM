@@ -44,6 +44,11 @@ export const mcpToolNameSchema = z.enum([
   "orchestra.get_accepted_changes",
   "orchestra.get_accepted_decisions",
   "orchestra.get_dashboard_summary",
+  "orchestra.get_readiness_dashboard",
+  "orchestra.get_conflict_radar",
+  "orchestra.get_safe_to_touch",
+  "orchestra.get_live_working_map",
+  "orchestra.get_rationale_trace",
   "orchestra.resolve_open_target",
   "orchestra.record_agent_run"
 ]);

@@ -1,8 +1,10 @@
 # Product Brain Agent Files
 
-Feature 12 Step 1 adds the MVP-safe backend foundation for Product Brain Agent Files. Step 2 makes those files self-updating inside Orchestra with staleness checks, refresh, diff, download bundle, local CLI sync contract APIs, generated/manual zone markers, conflict reporting, and MCP read access. Step 3 adds MVP-safe quality scoring, generated-file drift detection, release gates, dashboard/Socrates status integration, MCP quality/drift reads, and GitHub PR sync readiness.
+Feature 12 Step 1 adds the MVP-safe backend foundation for Product Brain Agent Files. Step 2 makes those files self-updating inside Orchestra with staleness checks, refresh, diff, download bundle, local CLI sync contract APIs, generated/manual zone markers, conflict reporting, and MCP read access. Step 3 adds MVP-safe quality scoring, generated-file drift detection, release gates, dashboard/Socrates status integration, MCP quality/drift reads, and GitHub PR sync readiness. Feature 13 Part 4 adds Engineering Readiness projection lines to generated agent-memory/drift files when a readiness-first dashboard snapshot exists.
 
 In `mvp-v0`, GitHub PR sync is disabled or readiness-gated by default. If enabled later, it may only include allowlisted generated Markdown files, never code files, and never auto-merges or pushes directly to protected branches. Generated files, quality reports, drift reports, sync runs, and PRs are derived projections or operational metadata only; they are not Product Brain truth.
+
+Engineering Readiness content summarizes Mock vs Real coverage, open seams, blocking conflicts, unsafe-to-touch files, agent runs needing review, and branch/deploy truth. It is generated from dashboard evidence and remains projection-only. It does not mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or repository files, and in MVP mode it excludes hidden provider evidence by default.
 
 Step 3 also treats user-supplied PR metadata and local CLI sync metadata as untrusted. Secret-like values in PR titles/bodies, conflict summaries, sync summaries, or changed-file metadata are blocked or redacted before storage and audit.
 

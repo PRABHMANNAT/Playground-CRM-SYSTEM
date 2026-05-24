@@ -47,6 +47,11 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.get_accepted_changes",
   "orchestra.get_accepted_decisions",
   "orchestra.get_dashboard_summary",
+  "orchestra.get_readiness_dashboard",
+  "orchestra.get_conflict_radar",
+  "orchestra.get_safe_to_touch",
+  "orchestra.get_live_working_map",
+  "orchestra.get_rationale_trace",
   "orchestra.resolve_open_target"
 ];
 
@@ -422,6 +427,21 @@ export class McpService {
       case "orchestra.get_dashboard_summary":
         data = await this.getDashboardSummary(requiredProjectId(args));
         break;
+      case "orchestra.get_readiness_dashboard":
+        data = await this.getDashboardSection(requiredProjectId(args), null);
+        break;
+      case "orchestra.get_conflict_radar":
+        data = await this.getDashboardSection(requiredProjectId(args), "conflictRadar");
+        break;
+      case "orchestra.get_safe_to_touch":
+        data = await this.getDashboardSection(requiredProjectId(args), "safeToTouchMap");
+        break;
+      case "orchestra.get_live_working_map":
+        data = await this.getDashboardSection(requiredProjectId(args), "liveWorkingMap");
+        break;
+      case "orchestra.get_rationale_trace":
+        data = await this.getDashboardSection(requiredProjectId(args), "rationaleTraces");
+        break;
       case "orchestra.resolve_open_target":
         data = await this.resolveOpenTarget(principal, args);
         break;
@@ -463,7 +483,9 @@ export class McpService {
         payload = await this.agentFilesService.getLatestFile(parsed.projectId, fileSet.id, file.id, principal.user.id);
       }
     } else if (parsed.projectId && parsed.kind === "dashboard") {
-      payload = await this.getDashboardSummary(parsed.projectId);
+      payload = parsed.subpath === "readiness"
+        ? await this.getDashboardSection(parsed.projectId, null)
+        : await this.getDashboardSummary(parsed.projectId);
     } else {
       throw new AppError(404, "MCP resource not found", "mcp_resource_not_found");
     }
@@ -852,6 +874,26 @@ export class McpService {
       : { evidenceType: "limitation", snapshot: null, limitations: ["No dashboard snapshot exists for this project."] };
   }
 
+  private async getDashboardSection(projectId: string, sectionKey: string | null) {
+    const summary = await this.getDashboardSummary(projectId);
+    const snapshot = (summary as any).snapshot;
+    const payload = snapshot?.payloadJson;
+    const data = sectionKey && payload && typeof payload === "object" ? (payload as Record<string, unknown>)[sectionKey] : payload;
+    return {
+      evidenceType: "readiness_dashboard_signal",
+      dashboardKind: payload && typeof payload === "object" ? (payload as any).dashboardKind ?? "unknown" : "unknown",
+      section: sectionKey,
+      data,
+      readOnly: true,
+      githubWritesAllowed: false,
+      truthMutationAllowed: false,
+      limitations: [
+        "MCP readiness tools are read-only dashboard evidence. They do not mutate Product Brain, Live Doc, proposals, GitHub, or deployments.",
+        "MVP mode excludes hidden provider evidence unless explicitly enabled."
+      ]
+    };
+  }
+
   private async listAgentQualityReviews(projectId: string, pageSize: number) {
     if (!(this.prisma as any).agentQualityReview) {
       return {
@@ -1046,7 +1088,8 @@ export class McpService {
       resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/OPEN_QUESTIONS.md`, "Open Questions Agent File", "Generated open questions projection."),
       resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/AGENT_MEMORY.md`, "Agent Memory Agent File", "Generated agent memory projection."),
       resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/DRIFT_AND_REVIEW.md`, "Drift And Review Agent File", "Generated drift and review projection."),
-      resource(`orchestra://projects/${projectId}/dashboard`, "Dashboard Summary", "Operational project signals.")
+      resource(`orchestra://projects/${projectId}/dashboard`, "Dashboard Summary", "Readiness-first MVP project dashboard signals."),
+      resource(`orchestra://projects/${projectId}/dashboard/readiness`, "FDE Readiness Dashboard", "Read-only MVP FDE readiness dashboard payload.")
     ]);
     return [resource("orchestra://projects", "Accessible Projects", "Projects scoped to this MCP token."), ...projectResources];
   }
@@ -1239,6 +1282,8 @@ function resource(uri: string, name: string, description: string) {
 function parseResourceUri(uri: string) {
   const agentFiles = /^orchestra:\/\/projects\/([^/]+)\/agent-files(?:\/(.+))?$/.exec(uri);
   if (agentFiles) return { projectId: agentFiles[1], kind: "agent-files", subpath: agentFiles[2] ?? null };
+  const dashboard = /^orchestra:\/\/projects\/([^/]+)\/dashboard(?:\/(.+))?$/.exec(uri);
+  if (dashboard) return { projectId: dashboard[1], kind: "dashboard", subpath: dashboard[2] ?? null };
   const match = /^orchestra:\/\/projects\/([^/]+)\/([^/]+)$/.exec(uri);
   return match ? { projectId: match[1], kind: match[2], subpath: null } : { projectId: null, kind: null, subpath: null };
 }

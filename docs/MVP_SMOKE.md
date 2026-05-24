@@ -1,6 +1,6 @@
 # MVP Smoke Harness
 
-`scripts/smoke/mvp-smoke.ts` is the MVP-specific release diagnostic and staging proof harness. It covers the `mvp-v0` backend loop: auth, project/team access, PRD/SRS, context/image context, manual and Fireflies transcript evidence, Product Brain path, Socrates with citations/open targets, diagrams, Live Doc embedding, coding requirements, responsibilities, Socrates actions, simple calendar, dashboard, provider gating, advanced-ops gating, client/internal denial, project scoping, and response secret checks.
+`scripts/smoke/mvp-smoke.ts` is the MVP-specific release diagnostic and staging proof harness. It covers the `mvp-v0` backend loop: auth, project/team access, PRD/SRS, context/image context, manual and Fireflies transcript evidence, Product Brain path, Socrates with citations/open targets, diagrams, Live Doc embedding, coding requirements, responsibilities, Socrates actions, simple calendar, the readiness-first FDE project dashboard, provider gating, advanced-ops gating, client/internal denial, project scoping, and response secret checks.
 
 ## Commands
 
@@ -22,6 +22,8 @@ For the full MVP frontend handoff, see [MVP_frontend.md](MVP_frontend.md).
 For the full DB owner handoff needed to make HTTP smoke runnable, see [MVP_DAtabase.md](MVP_DAtabase.md).
 
 Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the at-least-85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md), with `tests/mvp-eval-coverage.test.ts` enforcing the category minimums and total floor.
+
+Feature 13 Part 4 smoke coverage checks that the canonical project dashboard route is registered, returns `dashboardKind=fde_readiness`, preserves `operationalSummary`, exposes readiness sections and Context Snapshot routing, excludes hidden providers, and does not claim GitHub writes, auto-merge, deploy mutation, Product Brain mutation, Live Doc mutation, or proposal accept/reject.
 
 ## Modes
 

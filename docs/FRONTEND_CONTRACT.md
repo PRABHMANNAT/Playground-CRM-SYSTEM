@@ -1892,3 +1892,15 @@ Future FDE readiness screens can use internal Part 3 routes under `/v1/projects/
 Render all severity, confidence, reasons, suggested actions, citations/openTargets, warnings, and limitations. Show `unknown` when evidence is insufficient. Label low-confidence rationale traces as possible related rationale, not confirmed cause. The Live Working Map is near-real-time evidence from PRs, branches, commits, agent runs, context packs, manual entries, and refreshes; it is not VS Code/Cursor/IDE live presence.
 
 The UI must continue to say Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation. MVP screens must not surface hidden provider details from Slack, Gmail, Outlook, Teams, or WhatsApp unless a future MVP flag explicitly enables them.
+
+## MVP FDE Readiness Main Dashboard Contract
+
+Feature 13 Part 4 makes `GET /v1/projects/:projectId/dashboard` the canonical FDE readiness dashboard route. This is not `/dashboard-v2` and not a separate engineering dashboard. The response declares `dashboardKind=fde_readiness`, makes `readinessSummary` primary, and preserves old dashboard stats under `operationalSummary` for compatibility.
+
+The frontend can render screenshot-style sections from these payload keys: `mockVsRealRegistry`, `integrationSeams`, `conflictRadar`, `safeToTouchMap`, `liveWorkingMap`, `rationaleTraces`, `decisionLog`, `blockedWaitingGraph`, `duplicateWork`, `branchDeployTruth`, `agentActivity`, `todoFixme`, and `contextSnapshotSuggestions`. Top cards come from `readinessSummary.realCoverage`, `openSeams`, `blockingConflicts`, `decisionsToday`, `unsafeToTouchFiles`, `agentRunsNeedingReview`, `staleAgentContext`, and `deployTruth`.
+
+Supporting routes are available for focused panels: `/dashboard/readiness`, `/dashboard/mock-real`, `/dashboard/seams`, `/dashboard/conflicts`, `/dashboard/files/:filePath/safe-to-touch`, `/dashboard/context-snapshot`, `/dashboard/rationale-trace`, `/dashboard/branch-deploy-truth`, and `/dashboard/agent-activity`.
+
+Context Snapshot posts create a derived Agent Context Pack or return a safe dependency error. The frontend must not describe this as sending work to Claude, Codex, Cursor, GitHub, or a deployment system. Socrates readiness answers, MCP readiness reads, and generated Product Brain Agent Files must label readiness findings as evidence/warnings, not accepted Product Brain truth.
+
+MVP provider gating remains server-side. Hidden Slack/Gmail/Outlook/Teams/WhatsApp evidence must not appear in readiness dashboard sections, citations/openTargets, limitations, Socrates readiness answers, MCP output, or generated agent-file readiness content unless a future backend flag explicitly enables the provider.

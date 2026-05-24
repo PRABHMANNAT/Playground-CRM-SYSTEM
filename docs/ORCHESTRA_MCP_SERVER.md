@@ -86,3 +86,7 @@ MVP MCP read-only tools include `orchestra.list_agent_quality_reviews`, `orchest
 ## MVP Product Brain Agent Files
 
 Feature 12 Step 3 keeps MCP read-only by default and adds MVP-safe read access to Product Brain Agent File quality, drift, sync status, and GitHub readiness through `orchestra.get_agent_file_quality`, `orchestra.get_agent_file_drift`, `orchestra.get_agent_file_sync_status`, and `orchestra.get_agent_file_github_readiness`. The optional `orchestra.refresh_agent_files` tool is controlled-write gated, additionally gated by `FEATURE_AGENT_FILES_MCP_REFRESH_ENABLED`, and only regenerates file versions inside Orchestra. MCP does not expose GitHub PR sync by default and cannot write to GitHub, write local files, create PRs, auto-merge, mutate Product Brain, mutate Live Doc, or accept/reject proposals. MVP provider gating remains server-side for all MCP output.
+
+## Feature 13 Part 4 Readiness Dashboard Reads
+
+Where MCP is enabled, Feature 13 Part 4 adds read-only readiness tools/resources such as `orchestra.get_readiness_dashboard`, `orchestra.get_conflict_radar`, `orchestra.get_safe_to_touch`, `orchestra.get_live_working_map`, and `orchestra.get_rationale_trace`, plus `orchestra://projects/:projectId/dashboard/readiness`. These return dashboard evidence with read-only/no-truth-mutation warnings. They cannot write GitHub, create PRs, write files, deploy, auto-merge, mutate Product Brain, mutate Live Doc, accept/reject proposals, or create accepted decisions. MVP provider gating and secret redaction apply before output serialization.

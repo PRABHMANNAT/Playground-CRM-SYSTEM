@@ -352,3 +352,10 @@ The frontend can later build MVP-safe setup/status screens from `/v1/github/read
 Outside test mode, installation setup and repository linking can fail until GitHub App credentials are configured because the backend verifies installation/repository metadata with GitHub before persistence. Production user linking uses OAuth code exchange; direct GitHub user IDs/logins are not accepted from the frontend.
 
 Backfill status may report counts for repositories, branches, PRs, PR changed files, commits, commit changed files, PR reviews, and PR review comments. These are engineering-evidence counts, not readiness scores or Product Brain truth.
+## Feature 13 Part 4 FDE Readiness Dashboard
+
+The MVP project dashboard route `GET /v1/projects/:projectId/dashboard` is readiness-first and returns `dashboardKind=fde_readiness`. Existing MVP operational stats remain under `operationalSummary`; frontend code should treat `readinessSummary` and the readiness sections as the primary dashboard content.
+
+MVP supporting routes are internal-only: `/dashboard/readiness`, `/dashboard/mock-real`, `/dashboard/seams`, `/dashboard/conflicts`, `/dashboard/files/:filePath/safe-to-touch`, `/dashboard/context-snapshot`, `/dashboard/rationale-trace`, `/dashboard/branch-deploy-truth`, and `/dashboard/agent-activity`.
+
+Context Snapshot creates a derived Agent Context Pack or returns a safe dependency error. It does not execute external agents, write GitHub, auto-merge, deploy, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Hidden providers stay excluded from dashboard payloads, Socrates readiness answers, MCP output, Product Brain Agent Files, citations, openTargets, and limitations unless a future MVP flag explicitly enables them.

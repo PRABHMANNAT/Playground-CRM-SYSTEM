@@ -63,6 +63,7 @@ type Projection = {
   agentRuns: any[];
   qualityReviews: any[];
   dashboardSnapshot: any | null;
+  readinessDashboard: any | null;
   citations: JsonRecord[];
   openTargets: JsonRecord[];
   sourceRefs: ProjectionSource[];
@@ -1563,6 +1564,10 @@ export class AgentFilesService {
       qualityReviews,
       dashboardSnapshot
     });
+    const readinessDashboard =
+      dashboardSnapshot?.payloadJson && typeof dashboardSnapshot.payloadJson === "object" && dashboardSnapshot.payloadJson.dashboardKind === "fde_readiness"
+        ? dashboardSnapshot.payloadJson
+        : null;
     const providerWarnings =
       branchProfile === "mvp-v0"
         ? ["MVP mode excludes hidden advanced providers unless flags explicitly enable them."]
@@ -1585,6 +1590,7 @@ export class AgentFilesService {
       agentRuns,
       qualityReviews,
       dashboardSnapshot,
+      readinessDashboard,
       sourceRefs: refs,
       citations: refs.map((ref) => ref.citation).filter(Boolean) as JsonRecord[],
       openTargets: refs.map((ref) => ref.openTarget).filter(Boolean) as JsonRecord[],
@@ -1594,6 +1600,7 @@ export class AgentFilesService {
         "Feature 12 Step 3 does not write to GitHub unless the gated PR-sync API is explicitly enabled; it never writes code files or auto-merges.",
         "Staleness uses exact version IDs where available and safe timestamp cutoffs where branch modules do not expose version IDs.",
         "Generated/manual zones support safe local sync contracts; the backend never overwrites repository files.",
+        "Engineering readiness sections are dashboard projections and do not mutate Product Brain or Live Doc truth.",
         ...(productBrain ? [] : ["No accepted Product Brain artifact was available for this projection."]),
         ...(liveDoc ? [] : ["No accepted Live Doc artifact was available for this projection."])
       ],
@@ -1882,6 +1889,7 @@ function renderAgentMarkdownFile(kind: AgentMarkdownFileKind, projection: Projec
         section("Truth Warning", ["Agent memory is implementation evidence, not Product Brain truth. Human review is still required."]),
         section("Recent Agent Runs", projection.agentRuns.map((run) => `- ${run.taskTitle} (${run.provider ?? run.agentLabel ?? "agent"}): ${run.status}; branch=${run.branchName ?? "not recorded"}; review=${run.humanReviewResult ?? "unreviewed"}`)),
         section("Context Packs Used", projection.contextPacks.map((pack) => `- ${pack.title}: generated ${toIso(pack.generatedAt) ?? "unknown"}`)),
+        section("Engineering Readiness", readinessProjectionLines(projection)),
         section("Risks And Follow-ups", projection.agentRuns.flatMap((run) => [...parseArray(run.risksFoundJson), ...parseArray(run.followUpQuestionsJson)]).map(String).slice(0, 20))
       );
       break;
@@ -1889,6 +1897,7 @@ function renderAgentMarkdownFile(kind: AgentMarkdownFileKind, projection: Projec
       sections.push(
         section("Truth Warning", ["Quality and drift reviews are review aids, not accepted Product Brain truth."]),
         section("Recent Review Reports", projection.qualityReviews.map((review) => `- ${review.reviewType}: ${review.scoreLabel}; ${review.recommendation}; ${review.summary}`)),
+        section("Engineering Readiness", readinessProjectionLines(projection)),
         section("Possible Drift And Gaps", projection.qualityReviews.flatMap((review) => parseArray(review.findingsJson)).map((finding: any) => `- ${finding.type ?? "finding"} (${finding.severity ?? "unknown"}): ${finding.summary ?? JSON.stringify(finding)}`).slice(0, 30)),
         section("Carry-forward Notes", projection.qualityReviews.flatMap((review) => parseArray(review.carryForwardNotesJson)).map(String).slice(0, 20))
       );
@@ -1973,6 +1982,27 @@ function openQuestionLines(projection: Projection) {
   const fromReviews = projection.qualityReviews.flatMap((review) => parseArray(review.openQuestionsJson));
   const fromRuns = projection.agentRuns.flatMap((run) => parseArray(run.followUpQuestionsJson));
   return [...fromReviews, ...fromRuns].map(String).slice(0, 20);
+}
+
+function readinessProjectionLines(projection: Projection) {
+  const dashboard = projection.readinessDashboard;
+  if (!dashboard || typeof dashboard !== "object") {
+    return ["No FDE readiness dashboard snapshot is available yet."];
+  }
+  const readinessSummary = (dashboard as any).readinessSummary ?? {};
+  const getValue = (key: string) => {
+    const card = readinessSummary[key];
+    return card && typeof card === "object" ? `${card.value ?? "unknown"} (${card.status ?? "unknown"})` : "unknown";
+  };
+  return [
+    `Mock vs Real coverage: ${getValue("realCoverage")}`,
+    `Open seams: ${getValue("openSeams")}`,
+    `Blocking conflicts: ${getValue("blockingConflicts")}`,
+    `Unsafe-to-touch files: ${getValue("unsafeToTouchFiles")}`,
+    `Agent runs needing review: ${getValue("agentRunsNeedingReview")}`,
+    `Branch/deploy truth: ${getValue("deployTruth")}`,
+    "Readiness warnings are engineering evidence and do not change Product Brain or Live Doc truth."
+  ];
 }
 
 function citationLines(projection: Projection) {

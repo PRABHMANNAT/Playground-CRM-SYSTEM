@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: b9f2aec
+Git commit: 8fb6f6c
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -125,6 +125,7 @@ Source files used:
 - `prisma/migrations/0033_mvp_truth_approver_members/migration.sql`
 - `prisma/migrations/0034_mvp_github_integration_foundation/migration.sql`
 - `prisma/migrations/0035_mvp_engineering_evidence_index/migration.sql`
+- `prisma/migrations/0036_mvp_fde_readiness_intelligence/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -209,6 +210,8 @@ Source files used:
 - `src/modules/documents/schemas.ts`
 - `src/modules/engineering-evidence/routes.ts`
 - `src/modules/engineering-evidence/schemas.ts`
+- `src/modules/fde-readiness/routes.ts`
+- `src/modules/fde-readiness/schemas.ts`
 - `src/modules/github/routes.ts`
 - `src/modules/github/schemas.ts`
 - `src/modules/live-doc/routes.ts`
@@ -247,11 +250,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 77
+Prisma model count: 82
 
 Prisma enum count: 98
 
-Migration count: 35
+Migration count: 36
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -312,6 +315,10 @@ model Organization {
   engineeringEvidenceItems EngineeringEvidenceItem[]
   engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
   engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
+  fdeReadinessFindings FdeReadinessFinding[]
+  fdeReadinessRuns FdeReadinessRun[]
+  fdeRationaleTraces FdeRationaleTrace[]
+  fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@map("organizations")
 }
@@ -358,6 +365,10 @@ model Organization {
 | engineeringEvidenceItems | engineeringEvidenceItems | EngineeringEvidenceItem[] | no | yes | - | - | EngineeringEvidenceItem | - |
 | engineeringEvidenceRefreshRuns | engineeringEvidenceRefreshRuns | EngineeringEvidenceRefreshRun[] | no | yes | - | - | EngineeringEvidenceRefreshRun | - |
 | engineeringEvidenceManualEntries | engineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | EngineeringEvidenceManualEntry | - |
+| fdeReadinessFindings | fdeReadinessFindings | FdeReadinessFinding[] | no | yes | - | - | FdeReadinessFinding | - |
+| fdeReadinessRuns | fdeReadinessRuns | FdeReadinessRun[] | no | yes | - | - | FdeReadinessRun | - |
+| fdeRationaleTraces | fdeRationaleTraces | FdeRationaleTrace[] | no | yes | - | - | FdeRationaleTrace | - |
+| fdeDecisionEngineeringLinks | fdeDecisionEngineeringLinks | FdeDecisionEngineeringLink[] | no | yes | - | - | FdeDecisionEngineeringLink | - |
 
 Constraints and mappings:
 
@@ -428,6 +439,10 @@ model User {
   mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
   mappedEngineeringEvidence  EngineeringEvidenceItem[] @relation("engineering_evidence_mapped_user")
   createdEngineeringEvidenceManualEntries EngineeringEvidenceManualEntry[] @relation("engineering_evidence_manual_creator")
+  createdFdeReadinessFindings FdeReadinessFinding[] @relation("fde_readiness_finding_creator")
+  createdFdeReadinessRuns FdeReadinessRun[] @relation("fde_readiness_run_creator")
+  createdFdeRationaleTraces FdeRationaleTrace[] @relation("fde_rationale_trace_creator")
+  createdFdeDecisionLinks FdeDecisionEngineeringLink[] @relation("fde_decision_link_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -492,6 +507,10 @@ model User {
 | mappedGitHubEvidence | mappedGitHubEvidence | GitHubEngineeringEvidence[] | no | yes | - | - | @relation("github_evidence_mapped_user") | @relation("github_evidence_mapped_user") |
 | mappedEngineeringEvidence | mappedEngineeringEvidence | EngineeringEvidenceItem[] | no | yes | - | - | @relation("engineering_evidence_mapped_user") | @relation("engineering_evidence_mapped_user") |
 | createdEngineeringEvidenceManualEntries | createdEngineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | @relation("engineering_evidence_manual_creator") | @relation("engineering_evidence_manual_creator") |
+| createdFdeReadinessFindings | createdFdeReadinessFindings | FdeReadinessFinding[] | no | yes | - | - | @relation("fde_readiness_finding_creator") | @relation("fde_readiness_finding_creator") |
+| createdFdeReadinessRuns | createdFdeReadinessRuns | FdeReadinessRun[] | no | yes | - | - | @relation("fde_readiness_run_creator") | @relation("fde_readiness_run_creator") |
+| createdFdeRationaleTraces | createdFdeRationaleTraces | FdeRationaleTrace[] | no | yes | - | - | @relation("fde_rationale_trace_creator") | @relation("fde_rationale_trace_creator") |
+| createdFdeDecisionLinks | createdFdeDecisionLinks | FdeDecisionEngineeringLink[] | no | yes | - | - | @relation("fde_decision_link_creator") | @relation("fde_decision_link_creator") |
 
 Constraints and mappings:
 
@@ -611,6 +630,10 @@ model Project {
   engineeringEvidenceItems EngineeringEvidenceItem[]
   engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
   engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
+  fdeReadinessFindings FdeReadinessFinding[]
+  fdeReadinessRuns FdeReadinessRun[]
+  fdeRationaleTraces FdeRationaleTrace[]
+  fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -684,6 +707,10 @@ model Project {
 | engineeringEvidenceItems | engineeringEvidenceItems | EngineeringEvidenceItem[] | no | yes | - | - | EngineeringEvidenceItem | - |
 | engineeringEvidenceRefreshRuns | engineeringEvidenceRefreshRuns | EngineeringEvidenceRefreshRun[] | no | yes | - | - | EngineeringEvidenceRefreshRun | - |
 | engineeringEvidenceManualEntries | engineeringEvidenceManualEntries | EngineeringEvidenceManualEntry[] | no | yes | - | - | EngineeringEvidenceManualEntry | - |
+| fdeReadinessFindings | fdeReadinessFindings | FdeReadinessFinding[] | no | yes | - | - | FdeReadinessFinding | - |
+| fdeReadinessRuns | fdeReadinessRuns | FdeReadinessRun[] | no | yes | - | - | FdeReadinessRun | - |
+| fdeRationaleTraces | fdeRationaleTraces | FdeRationaleTrace[] | no | yes | - | - | FdeRationaleTrace | - |
+| fdeDecisionEngineeringLinks | fdeDecisionEngineeringLinks | FdeDecisionEngineeringLink[] | no | yes | - | - | FdeDecisionEngineeringLink | - |
 
 Constraints and mappings:
 
@@ -1910,6 +1937,7 @@ model DecisionRecord {
   proposals     SpecChangeProposal[]
   generatedFromMessageInsights MessageInsight[] @relation("generated_message_insights")
   generatedFromThreadInsights  ThreadInsight[]  @relation("generated_thread_insights")
+  fdeEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@map("decision_records")
 }
@@ -1932,6 +1960,7 @@ model DecisionRecord {
 | proposals | proposals | SpecChangeProposal[] | no | yes | - | - | SpecChangeProposal | - |
 | generatedFromMessageInsights | generatedFromMessageInsights | MessageInsight[] | no | yes | - | - | @relation("generated_message_insights") | @relation("generated_message_insights") |
 | generatedFromThreadInsights | generatedFromThreadInsights | ThreadInsight[] | no | yes | - | - | @relation("generated_thread_insights") | @relation("generated_thread_insights") |
+| fdeEngineeringLinks | fdeEngineeringLinks | FdeDecisionEngineeringLink[] | no | yes | - | - | FdeDecisionEngineeringLink | - |
 
 Constraints and mappings:
 
@@ -5401,6 +5430,351 @@ Constraints and mappings:
 - `@@map("engineering_evidence_manual_entries")`
 
 
+### FdeReadinessRun
+
+DB table: `fde_readiness_runs`
+
+Primary key: `id`
+
+```prisma
+model FdeReadinessRun {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  startedByUserId String?   @map("started_by_user_id") @db.Uuid
+  runType         String    @map("run_type")
+  status          String    @default("running")
+  countsJson      Json      @default("{}") @map("counts_json")
+  warningsJson    Json      @default("[]") @map("warnings_json")
+  errorsJson      Json      @default("[]") @map("errors_json")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  startedBy       User?        @relation("fde_readiness_run_creator", fields: [startedByUserId], references: [id])
+
+  @@index([orgId, projectId, runType, status, createdAt], map: "fde_readiness_runs_org_project_type_status_idx")
+  @@map("fde_readiness_runs")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| startedByUserId | started_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("started_by_user_id") @db.Uuid |
+| runType | run_type | String | no | no | - | - | - | @map("run_type") |
+| status | status | String | no | no | @default("running") | - | - | @default("running") |
+| countsJson | counts_json | Json | no | no | @default("{}") @map("counts_json") | - | - | @default("{}") @map("counts_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| errorsJson | errors_json | Json | no | no | @default("[]") @map("errors_json") | - | - | @default("[]") @map("errors_json") |
+| startedAt | started_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("started_at") @db.Timestamptz(6) |
+| finishedAt | finished_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("finished_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| startedBy | startedBy | User? | yes | no | - | - | @relation("fde_readiness_run_creator", fields: [startedByUserId], references: [id]) | @relation("fde_readiness_run_creator", fields: [startedByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, runType, status, createdAt], map: "fde_readiness_runs_org_project_type_status_idx")`
+- `@@map("fde_readiness_runs")`
+
+
+### FdeReadinessFinding
+
+DB table: `fde_readiness_findings`
+
+Primary key: `id`
+
+```prisma
+model FdeReadinessFinding {
+  id                String    @id @default(uuid()) @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  findingType       String    @map("finding_type")
+  findingSubType    String    @map("finding_sub_type")
+  findingKey        String    @map("finding_key")
+  targetKind        String?   @map("target_kind")
+  targetRef         String?   @map("target_ref")
+  status            String    @default("active")
+  severity          String    @default("info")
+  confidence        String    @default("medium")
+  summary           String
+  whyItMatters      String?   @map("why_it_matters")
+  suggestedAction   String?   @map("suggested_action")
+  sourceDomainsJson Json      @default("[]") @map("source_domains_json")
+  evidenceIdsJson   Json      @default("[]") @map("evidence_ids_json")
+  affectedJson      Json      @default("{}") @map("affected_json")
+  actorsJson        Json      @default("[]") @map("actors_json")
+  citationsJson     Json      @default("[]") @map("citations_json")
+  openTargetsJson   Json      @default("[]") @map("open_targets_json")
+  reasonsJson       Json      @default("[]") @map("reasons_json")
+  limitationsJson   Json      @default("[]") @map("limitations_json")
+  warningsJson      Json      @default("[]") @map("warnings_json")
+  metadataJson      Json      @default("{}") @map("metadata_json")
+  createdByUserId   String?   @map("created_by_user_id") @db.Uuid
+  dismissedAt       DateTime? @map("dismissed_at") @db.Timestamptz(6)
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization @relation(fields: [orgId], references: [id])
+  project           Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy         User?        @relation("fde_readiness_finding_creator", fields: [createdByUserId], references: [id])
+
+  @@unique([projectId, findingKey], map: "fde_readiness_findings_project_key")
+  @@index([orgId, projectId, findingType, status, updatedAt], map: "fde_findings_org_project_type_status_idx")
+  @@index([projectId, targetKind, targetRef], map: "fde_findings_project_target_idx")
+  @@index([projectId, severity, confidence], map: "fde_findings_project_severity_confidence_idx")
+  @@map("fde_readiness_findings")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| findingType | finding_type | String | no | no | - | - | - | @map("finding_type") |
+| findingSubType | finding_sub_type | String | no | no | - | - | - | @map("finding_sub_type") |
+| findingKey | finding_key | String | no | no | - | - | - | @map("finding_key") |
+| targetKind | target_kind | String? | yes | no | - | - | - | @map("target_kind") |
+| targetRef | target_ref | String? | yes | no | - | - | - | @map("target_ref") |
+| status | status | String | no | no | @default("active") | - | - | @default("active") |
+| severity | severity | String | no | no | @default("info") | - | - | @default("info") |
+| confidence | confidence | String | no | no | @default("medium") | - | - | @default("medium") |
+| summary | summary | String | no | no | - | - | - | - |
+| whyItMatters | why_it_matters | String? | yes | no | - | - | - | @map("why_it_matters") |
+| suggestedAction | suggested_action | String? | yes | no | - | - | - | @map("suggested_action") |
+| sourceDomainsJson | source_domains_json | Json | no | no | @default("[]") @map("source_domains_json") | - | - | @default("[]") @map("source_domains_json") |
+| evidenceIdsJson | evidence_ids_json | Json | no | no | @default("[]") @map("evidence_ids_json") | - | - | @default("[]") @map("evidence_ids_json") |
+| affectedJson | affected_json | Json | no | no | @default("{}") @map("affected_json") | - | - | @default("{}") @map("affected_json") |
+| actorsJson | actors_json | Json | no | no | @default("[]") @map("actors_json") | - | - | @default("[]") @map("actors_json") |
+| citationsJson | citations_json | Json | no | no | @default("[]") @map("citations_json") | - | - | @default("[]") @map("citations_json") |
+| openTargetsJson | open_targets_json | Json | no | no | @default("[]") @map("open_targets_json") | - | - | @default("[]") @map("open_targets_json") |
+| reasonsJson | reasons_json | Json | no | no | @default("[]") @map("reasons_json") | - | - | @default("[]") @map("reasons_json") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdByUserId | created_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| dismissedAt | dismissed_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("dismissed_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| createdBy | createdBy | User? | yes | no | - | - | @relation("fde_readiness_finding_creator", fields: [createdByUserId], references: [id]) | @relation("fde_readiness_finding_creator", fields: [createdByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([projectId, findingKey], map: "fde_readiness_findings_project_key")`
+- `@@index([orgId, projectId, findingType, status, updatedAt], map: "fde_findings_org_project_type_status_idx")`
+- `@@index([projectId, targetKind, targetRef], map: "fde_findings_project_target_idx")`
+- `@@index([projectId, severity, confidence], map: "fde_findings_project_severity_confidence_idx")`
+- `@@map("fde_readiness_findings")`
+
+
+### FdeRationaleTrace
+
+DB table: `fde_rationale_traces`
+
+Primary key: `id`
+
+```prisma
+model FdeRationaleTrace {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  anchorType      String    @map("anchor_type")
+  anchorRef       String    @map("anchor_ref")
+  status          String    @default("partial")
+  overallConfidence String  @default("unverified") @map("overall_confidence")
+  summary         String?
+  citationsJson   Json      @default("[]") @map("citations_json")
+  openTargetsJson Json      @default("[]") @map("open_targets_json")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  warningsJson    Json      @default("[]") @map("warnings_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  generatedAt     DateTime  @default(now()) @map("generated_at") @db.Timestamptz(6)
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       User?        @relation("fde_rationale_trace_creator", fields: [createdByUserId], references: [id])
+  hops            FdeRationaleTraceHop[]
+
+  @@index([orgId, projectId, anchorType, generatedAt], map: "fde_traces_org_project_anchor_idx")
+  @@map("fde_rationale_traces")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| anchorType | anchor_type | String | no | no | - | - | - | @map("anchor_type") |
+| anchorRef | anchor_ref | String | no | no | - | - | - | @map("anchor_ref") |
+| status | status | String | no | no | @default("partial") | - | - | @default("partial") |
+| overallConfidence | overall_confidence | String | no | no | @default("unverified") @map("overall_confidence") | - | - | @default("unverified") @map("overall_confidence") |
+| summary | summary | String? | yes | no | - | - | - | - |
+| citationsJson | citations_json | Json | no | no | @default("[]") @map("citations_json") | - | - | @default("[]") @map("citations_json") |
+| openTargetsJson | open_targets_json | Json | no | no | @default("[]") @map("open_targets_json") | - | - | @default("[]") @map("open_targets_json") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| warningsJson | warnings_json | Json | no | no | @default("[]") @map("warnings_json") | - | - | @default("[]") @map("warnings_json") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdByUserId | created_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| generatedAt | generated_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("generated_at") @db.Timestamptz(6) |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| createdBy | createdBy | User? | yes | no | - | - | @relation("fde_rationale_trace_creator", fields: [createdByUserId], references: [id]) | @relation("fde_rationale_trace_creator", fields: [createdByUserId], references: [id]) |
+| hops | hops | FdeRationaleTraceHop[] | no | yes | - | - | FdeRationaleTraceHop | - |
+
+Constraints and mappings:
+
+- `@@index([orgId, projectId, anchorType, generatedAt], map: "fde_traces_org_project_anchor_idx")`
+- `@@map("fde_rationale_traces")`
+
+
+### FdeRationaleTraceHop
+
+DB table: `fde_rationale_trace_hops`
+
+Primary key: `id`
+
+```prisma
+model FdeRationaleTraceHop {
+  id              String    @id @default(uuid()) @db.Uuid
+  traceId         String    @map("trace_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  hopOrder        Int       @map("hop_order")
+  hopType         String    @map("hop_type")
+  sourceType      String    @map("source_type")
+  sourceRef       String?   @map("source_ref")
+  title           String?
+  excerpt         String?
+  actor           String?
+  occurredAt      DateTime? @map("occurred_at") @db.Timestamptz(6)
+  confidence      String
+  citationJson    Json      @default("{}") @map("citation_json")
+  openTargetJson  Json      @default("{}") @map("open_target_json")
+  inclusionReason String?   @map("inclusion_reason")
+  orderingReason  String?   @map("ordering_reason")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  trace           FdeRationaleTrace @relation(fields: [traceId], references: [id], onDelete: Cascade)
+
+  @@unique([traceId, hopOrder], map: "fde_trace_hops_trace_order_key")
+  @@index([projectId, hopType, sourceType], map: "fde_trace_hops_project_type_idx")
+  @@map("fde_rationale_trace_hops")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| traceId | trace_id | String | no | no | - | @db.Uuid | - | @map("trace_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| hopOrder | hop_order | Int | no | no | - | - | - | @map("hop_order") |
+| hopType | hop_type | String | no | no | - | - | - | @map("hop_type") |
+| sourceType | source_type | String | no | no | - | - | - | @map("source_type") |
+| sourceRef | source_ref | String? | yes | no | - | - | - | @map("source_ref") |
+| title | title | String? | yes | no | - | - | - | - |
+| excerpt | excerpt | String? | yes | no | - | - | - | - |
+| actor | actor | String? | yes | no | - | - | - | - |
+| occurredAt | occurred_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("occurred_at") @db.Timestamptz(6) |
+| confidence | confidence | String | no | no | - | - | - | - |
+| citationJson | citation_json | Json | no | no | @default("{}") @map("citation_json") | - | - | @default("{}") @map("citation_json") |
+| openTargetJson | open_target_json | Json | no | no | @default("{}") @map("open_target_json") | - | - | @default("{}") @map("open_target_json") |
+| inclusionReason | inclusion_reason | String? | yes | no | - | - | - | @map("inclusion_reason") |
+| orderingReason | ordering_reason | String? | yes | no | - | - | - | @map("ordering_reason") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| trace | trace | FdeRationaleTrace | no | no | - | - | @relation(fields: [traceId], references: [id], onDelete: Cascade) | @relation(fields: [traceId], references: [id], onDelete: Cascade) |
+
+Constraints and mappings:
+
+- `@@unique([traceId, hopOrder], map: "fde_trace_hops_trace_order_key")`
+- `@@index([projectId, hopType, sourceType], map: "fde_trace_hops_project_type_idx")`
+- `@@map("fde_rationale_trace_hops")`
+
+
+### FdeDecisionEngineeringLink
+
+DB table: `fde_decision_engineering_links`
+
+Primary key: `id`
+
+```prisma
+model FdeDecisionEngineeringLink {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  decisionId      String    @map("decision_id") @db.Uuid
+  targetType      String    @map("target_type")
+  targetRef       String    @map("target_ref")
+  relationshipType String  @map("relationship_type")
+  confidence      String    @default("manual_linked")
+  evidenceIdsJson Json      @default("[]") @map("evidence_ids_json")
+  citationsJson   Json      @default("[]") @map("citations_json")
+  openTargetsJson Json      @default("[]") @map("open_targets_json")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  decision        DecisionRecord @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  createdBy       User?        @relation("fde_decision_link_creator", fields: [createdByUserId], references: [id])
+
+  @@unique([projectId, decisionId, targetType, targetRef, relationshipType], map: "fde_decision_links_project_target_key")
+  @@index([orgId, projectId, targetType, archivedAt], map: "fde_decision_links_org_project_target_idx")
+  @@map("fde_decision_engineering_links")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
+| decisionId | decision_id | String | no | no | - | @db.Uuid | - | @map("decision_id") @db.Uuid |
+| targetType | target_type | String | no | no | - | - | - | @map("target_type") |
+| targetRef | target_ref | String | no | no | - | - | - | @map("target_ref") |
+| relationshipType | relationship_type | String | no | no | - | - | - | @map("relationship_type") |
+| confidence | confidence | String | no | no | @default("manual_linked") | - | - | @default("manual_linked") |
+| evidenceIdsJson | evidence_ids_json | Json | no | no | @default("[]") @map("evidence_ids_json") | - | - | @default("[]") @map("evidence_ids_json") |
+| citationsJson | citations_json | Json | no | no | @default("[]") @map("citations_json") | - | - | @default("[]") @map("citations_json") |
+| openTargetsJson | open_targets_json | Json | no | no | @default("[]") @map("open_targets_json") | - | - | @default("[]") @map("open_targets_json") |
+| limitationsJson | limitations_json | Json | no | no | @default("[]") @map("limitations_json") | - | - | @default("[]") @map("limitations_json") |
+| metadataJson | metadata_json | Json | no | no | @default("{}") @map("metadata_json") | - | - | @default("{}") @map("metadata_json") |
+| createdByUserId | created_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("created_by_user_id") @db.Uuid |
+| archivedAt | archived_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("archived_at") @db.Timestamptz(6) |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id], onDelete: Cascade) | @relation(fields: [projectId], references: [id], onDelete: Cascade) |
+| decision | decision | DecisionRecord | no | no | - | - | @relation(fields: [decisionId], references: [id], onDelete: Cascade) | @relation(fields: [decisionId], references: [id], onDelete: Cascade) |
+| createdBy | createdBy | User? | yes | no | - | - | @relation("fde_decision_link_creator", fields: [createdByUserId], references: [id]) | @relation("fde_decision_link_creator", fields: [createdByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@unique([projectId, decisionId, targetType, targetRef, relationshipType], map: "fde_decision_links_project_target_key")`
+- `@@index([orgId, projectId, targetType, archivedAt], map: "fde_decision_links_org_project_target_idx")`
+- `@@map("fde_decision_engineering_links")`
+
+
 ### JobRun
 
 DB table: `job_runs`
@@ -7029,10 +7403,10 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 34 |
-| User | users | 9 | 45 |
+| Organization | organizations | 2 | 38 |
+| User | users | 9 | 49 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 55 |
+| Project | projects | 5 | 59 |
 | ProjectMember | project_members | 14 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
@@ -7052,7 +7426,7 @@ enum ClientShareStatus {
 | BrainSectionLink | brain_section_links | 5 | 4 |
 | SpecChangeProposal | spec_change_proposals | 13 | 9 |
 | SpecChangeLink | spec_change_links | 5 | 2 |
-| DecisionRecord | decision_records | 6 | 5 |
+| DecisionRecord | decision_records | 6 | 6 |
 | CommunicationThread | communication_threads | 11 | 6 |
 | CommunicationMessage | communication_messages | 18 | 9 |
 | CommunicationMessageRevision | communication_message_revisions | 10 | 3 |
@@ -7104,6 +7478,11 @@ enum ClientShareStatus {
 | EngineeringEvidenceItem | engineering_evidence_items | 26 | 4 |
 | EngineeringEvidenceRefreshRun | engineering_evidence_refresh_runs | 11 | 2 |
 | EngineeringEvidenceManualEntry | engineering_evidence_manual_entries | 12 | 3 |
+| FdeReadinessRun | fde_readiness_runs | 11 | 3 |
+| FdeReadinessFinding | fde_readiness_findings | 24 | 3 |
+| FdeRationaleTrace | fde_rationale_traces | 15 | 4 |
+| FdeRationaleTraceHop | fde_rationale_trace_hops | 13 | 1 |
+| FdeDecisionEngineeringLink | fde_decision_engineering_links | 15 | 4 |
 | JobRun | job_runs | 9 | 0 |
 | ProjectClientShare | project_client_shares | 12 | 3 |
 
@@ -7389,6 +7768,21 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | EngineeringEvidenceManualEntry | @@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx") |
 | EngineeringEvidenceManualEntry | @@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx") |
 | EngineeringEvidenceManualEntry | @@map("engineering_evidence_manual_entries") |
+| FdeReadinessRun | @@index([orgId, projectId, runType, status, createdAt], map: "fde_readiness_runs_org_project_type_status_idx") |
+| FdeReadinessRun | @@map("fde_readiness_runs") |
+| FdeReadinessFinding | @@unique([projectId, findingKey], map: "fde_readiness_findings_project_key") |
+| FdeReadinessFinding | @@index([orgId, projectId, findingType, status, updatedAt], map: "fde_findings_org_project_type_status_idx") |
+| FdeReadinessFinding | @@index([projectId, targetKind, targetRef], map: "fde_findings_project_target_idx") |
+| FdeReadinessFinding | @@index([projectId, severity, confidence], map: "fde_findings_project_severity_confidence_idx") |
+| FdeReadinessFinding | @@map("fde_readiness_findings") |
+| FdeRationaleTrace | @@index([orgId, projectId, anchorType, generatedAt], map: "fde_traces_org_project_anchor_idx") |
+| FdeRationaleTrace | @@map("fde_rationale_traces") |
+| FdeRationaleTraceHop | @@unique([traceId, hopOrder], map: "fde_trace_hops_trace_order_key") |
+| FdeRationaleTraceHop | @@index([projectId, hopType, sourceType], map: "fde_trace_hops_project_type_idx") |
+| FdeRationaleTraceHop | @@map("fde_rationale_trace_hops") |
+| FdeDecisionEngineeringLink | @@unique([projectId, decisionId, targetType, targetRef, relationshipType], map: "fde_decision_links_project_target_key") |
+| FdeDecisionEngineeringLink | @@index([orgId, projectId, targetType, archivedAt], map: "fde_decision_links_org_project_target_idx") |
+| FdeDecisionEngineeringLink | @@map("fde_decision_engineering_links") |
 | JobRun | @@map("job_runs") |
 | ProjectClientShare | @@index([projectId, status]) |
 | ProjectClientShare | @@index([orgId, status]) |
@@ -7435,6 +7829,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0033_mvp_truth_approver_members | prisma/migrations/0033_mvp_truth_approver_members/migration.sql | 490 |
 | 0034_mvp_github_integration_foundation | prisma/migrations/0034_mvp_github_integration_foundation/migration.sql | 14809 |
 | 0035_mvp_engineering_evidence_index | prisma/migrations/0035_mvp_engineering_evidence_index/migration.sql | 5957 |
+| 0036_mvp_fde_readiness_intelligence | prisma/migrations/0036_mvp_fde_readiness_intelligence/migration.sql | 8423 |
 
 
 ## 7. API Request/Response Schemas
@@ -7572,7 +7967,16 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/communications/communications.routes.ts | POST | /webhooks/whatsapp-business | provider webhook verification |
 | src/modules/dashboard/routes.ts | GET | /dashboard/general | internalAuthGuard + requireManager |
 | src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard | internalAuthGuard + requireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/agent-activity | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/branch-deploy-truth | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/conflicts | internalAuthGuard |
+| src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/context-snapshot | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/files/:filePath/safe-to-touch | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/mock-real | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/rationale-trace | internalAuthGuard |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/readiness | internalAuthGuard |
 | src/modules/dashboard/routes.ts | POST | /projects/:projectId/dashboard/refresh | internalAuthGuard + requireManager |
+| src/modules/dashboard/routes.ts | GET | /projects/:projectId/dashboard/seams | internalAuthGuard |
 | src/modules/dashboard/routes.ts | GET | /projects/:projectId/team-summary | internalAuthGuard + requireManager |
 | src/modules/diagrams/routes.ts | POST | /projects/:projectId/diagrams | internalAuthGuard |
 | src/modules/diagrams/routes.ts | GET | /projects/:projectId/diagrams | internalAuthGuard |
@@ -7608,6 +8012,21 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/mock-real-registry/refresh | internalAuthGuard |
 | src/modules/engineering-evidence/routes.ts | GET | /projects/:projectId/todo-fixme | internalAuthGuard |
 | src/modules/engineering-evidence/routes.ts | POST | /projects/:projectId/todo-fixme/refresh | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/conflicts | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/conflicts/refresh | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/decision-links | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/decision-links | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/duplicates | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/duplicates/refresh | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/live-working-map | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/live-working-map/refresh | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/rationale-traces | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/rationale-traces | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/rationale-traces/:traceId | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/refresh | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/safe-to-touch | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | GET | /projects/:projectId/fde-readiness/safe-to-touch/file | internalAuthGuard |
+| src/modules/fde-readiness/routes.ts | POST | /projects/:projectId/fde-readiness/safe-to-touch/refresh | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/callback | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/install-url | internalAuthGuard |
 | src/modules/github/routes.ts | GET | /github/installations | internalAuthGuard |
@@ -7841,6 +8260,8 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/dashboard/schemas.ts | projectParamsSchema |
 | src/modules/dashboard/schemas.ts | generalDashboardQuerySchema |
 | src/modules/dashboard/schemas.ts | projectDashboardQuerySchema |
+| src/modules/dashboard/schemas.ts | dashboardFileParamsSchema |
+| src/modules/dashboard/schemas.ts | dashboardContextSnapshotSchema |
 | src/modules/diagrams/schemas.ts | projectDiagramTypeSchema |
 | src/modules/diagrams/schemas.ts | projectDiagramSourceSchema |
 | src/modules/diagrams/schemas.ts | projectDiagramParamsSchema |
@@ -7868,6 +8289,12 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/engineering-evidence/schemas.ts | listEngineeringEvidenceQuerySchema |
 | src/modules/engineering-evidence/schemas.ts | refreshEngineeringEvidenceSchema |
 | src/modules/engineering-evidence/schemas.ts | manualEngineeringEvidenceSchema |
+| src/modules/fde-readiness/schemas.ts | fdeReadinessParamsSchema |
+| src/modules/fde-readiness/schemas.ts | fdeTraceParamsSchema |
+| src/modules/fde-readiness/schemas.ts | safeToTouchFileQuerySchema |
+| src/modules/fde-readiness/schemas.ts | fdeFindingQuerySchema |
+| src/modules/fde-readiness/schemas.ts | rationaleTraceInputSchema |
+| src/modules/fde-readiness/schemas.ts | decisionEngineeringLinkInputSchema |
 | src/modules/github/schemas.ts | githubInstallationIdParamsSchema |
 | src/modules/github/schemas.ts | projectGithubParamsSchema |
 | src/modules/github/schemas.ts | projectGithubRepositoryParamsSchema |
@@ -8020,6 +8447,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | documents | src/modules/documents/document-generation.service.ts |
 | documents | src/modules/documents/service.ts |
 | engineering-evidence | src/modules/engineering-evidence/service.ts |
+| fde-readiness | src/modules/fde-readiness/service.ts |
 | github | src/modules/github/service.ts |
 | live-doc | src/modules/live-doc/service.ts |
 | mcp | src/modules/mcp/service.ts |
@@ -8406,6 +8834,8 @@ Validation schemas:
 | src/modules/dashboard/schemas.ts | projectParamsSchema |
 | src/modules/dashboard/schemas.ts | generalDashboardQuerySchema |
 | src/modules/dashboard/schemas.ts | projectDashboardQuerySchema |
+| src/modules/dashboard/schemas.ts | dashboardFileParamsSchema |
+| src/modules/dashboard/schemas.ts | dashboardContextSnapshotSchema |
 
 Runtime invariants:
 
@@ -8727,6 +9157,9 @@ Source: `src/config/env.ts`.
 | ENGINEERING_EVIDENCE_CONTENT_SCAN_ENABLED | booleanString("false") | - | yes | no |
 | ENGINEERING_EVIDENCE_SCAN_PATH_ALLOWLIST | z.string().default("") | "" | no | no |
 | ENGINEERING_EVIDENCE_MAX_EXCERPT_CHARS | z.coerce.number().int().min(120).max(4000).default(800) | 800 | no | no |
+| FDE_READINESS_INTELLIGENCE_ENABLED | booleanString("true") | - | yes | no |
+| FDE_READINESS_SEMANTIC_MATCHING_ENABLED | booleanString("false") | - | yes | no |
+| FDE_READINESS_MAX_EVIDENCE_ITEMS | z.coerce.number().int().min(25).max(2000).default(500) | 500 | no | no |
 | MCP_ENABLED | booleanString("false") | - | yes | no |
 | MCP_MODE | z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev") | "local_dev" | no | no |
 | MCP_ALLOW_CONTROLLED_WRITES | booleanString("false") | - | yes | no |

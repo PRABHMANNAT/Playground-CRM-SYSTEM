@@ -37,6 +37,12 @@ Part 9 makes the MVP runtime profile explicit:
 - Finance, subscription, cost-entry, renewal, and recurring meeting-series routes are hidden or disabled by default in MVP mode.
 - Dashboard MVP payloads expose bounded communication/calendar summaries and omit finance/subscription/cost details when their flags are off.
 
+## Feature 13 Part 4 FDE Readiness Dashboard
+
+Part 4 makes the canonical project dashboard route, `GET /v1/projects/:projectId/dashboard`, readiness-first in `mvp-v0`. The response uses `dashboardKind=fde_readiness`, keeps old MVP operational stats under `operationalSummary`, and exposes MVP-safe readiness sections for Mock vs Real, Integration Seams, Conflict Radar, Safe-to-Touch, Live Working Map, Rationale Trace/Decision Log, Duplicate Work, Branch & Deploy Truth, Agent Activity, TODO/FIXME, and Context Snapshot suggestions.
+
+This dashboard is read-first. It does not write GitHub, create PRs, comment, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, accept/reject proposals, create accepted decisions, or claim true IDE live presence. Context Snapshot is powered by Agent Context Packs and does not execute external agents. Hidden Slack/Gmail/Outlook/Teams/WhatsApp evidence remains excluded by default.
+
 ## Included Through Part 8 On `mvp-v0`
 
 - Part 2: lightweight `ProjectResponsibility` rows for team ownership/task context, dashboard summaries, audit events, and Socrates `project_responsibility` evidence.

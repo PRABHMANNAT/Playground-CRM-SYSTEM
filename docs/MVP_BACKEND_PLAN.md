@@ -29,8 +29,15 @@ MVP mode simplifies the UI-facing model: active internal project members with ro
 - Live Doc version-history visibility gate.
 - Finance, subscription, and external-calendar visibility gates.
 - Part 9 defaults gate advanced communication providers to Fireflies/manual import only, keep simple calendar visible, and disable finance/subscription/cost/recurring ops surfaces in MVP mode unless explicitly enabled.
+- Feature 13 Part 4 makes `GET /v1/projects/:projectId/dashboard` the readiness-first FDE dashboard, with old bounded dashboard stats preserved under `operationalSummary`.
 
 Socrates Q&A keeps its existing project-access behavior in Part 1. The new MVP policy exposes `canProjectMemberUseSocrates` for later action-layer work, but Part 1 does not widen or replace Socrates route authorization.
+
+## Feature 13 Part 4 Backend Notes
+
+Part 4 builds on GitHub Foundation, Engineering Evidence Index, FDE Readiness Intelligence, Agent Context Packs, Product Brain Agent Files, MCP, and Socrates retrieval. It does not duplicate those systems. The dashboard assembler consumes existing evidence/readiness snapshots, creates dashboard snapshots in the existing dashboard snapshot table, and uses Agent Context Pack creation for Context Snapshot.
+
+The MVP backend keeps this surface internal and read-first: no GitHub writes, PR creation, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, proposal accept/reject, accepted-decision creation, or hidden-provider leakage.
 
 ## Part 2 Status
 

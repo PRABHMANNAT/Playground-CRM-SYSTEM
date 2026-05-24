@@ -280,6 +280,15 @@ export const ROUTE_PLAN = [
   "POST /v1/mcp",
   "POST /v1/mcp/tokens/:tokenId/revoke",
   "GET /v1/projects/:projectId/dashboard",
+  "GET /v1/projects/:projectId/dashboard/readiness",
+  "GET /v1/projects/:projectId/dashboard/mock-real",
+  "GET /v1/projects/:projectId/dashboard/seams",
+  "GET /v1/projects/:projectId/dashboard/conflicts",
+  "GET /v1/projects/:projectId/dashboard/files/:filePath/safe-to-touch",
+  "POST /v1/projects/:projectId/dashboard/context-snapshot",
+  "GET /v1/projects/:projectId/dashboard/rationale-trace",
+  "GET /v1/projects/:projectId/dashboard/branch-deploy-truth",
+  "GET /v1/projects/:projectId/dashboard/agent-activity",
   "POST /v1/projects/:projectId/dashboard/refresh",
   "GET /v1/projects/:projectId/team-summary",
   "GET /v1/dashboard/general",
@@ -1156,6 +1165,11 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/live-working-map")), "Feature 13 Part 3 Live Working Map routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/rationale-traces")), "Feature 13 Part 3 Rationale Trace routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/decision-links")), "Feature 13 Part 3 decision engineering link routes are included");
+    runner.assert(step, ROUTE_PLAN.includes("GET /v1/projects/:projectId/dashboard"), "Feature 13 Part 4 canonical dashboard route is registered");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/dashboard/readiness")), "Feature 13 Part 4 readiness subroute is registered");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/dashboard/context-snapshot")), "Feature 13 Part 4 Context Snapshot route is registered");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/dashboard/files/:filePath/safe-to-touch")), "Feature 13 Part 4 Safe-to-Touch dashboard route is registered");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/dashboard/branch-deploy-truth")), "Feature 13 Part 4 Branch & Deploy dashboard route is registered");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

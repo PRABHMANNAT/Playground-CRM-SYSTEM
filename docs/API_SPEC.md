@@ -2580,3 +2580,28 @@ MVP Feature 13 Part 3 adds read-first internal APIs:
 Responses include `projectId`, generated/refreshed timestamps, items, status, severity/confidence, evidence counts, citations/openTargets, limitations, warnings, and the read-only/no-truth-mutation notice. Conflict findings cover overlap, route collision, drift/TODO, branch/deploy mismatch, and agent overlap when backed by engineering evidence. Safe-to-Touch returns `green`, `yellow`, `red`, or `unknown`; `unknown` is required when evidence is insufficient. Rationale traces preserve hop confidence labels and may return partial/low-confidence traces rather than overclaiming.
 
 These routes are internal project routes and block client-token users. In `mvp-v0`, hidden providers such as Slack, Gmail, Outlook, Teams, and WhatsApp are excluded unless a future MVP flag explicitly enables them. Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, true IDE presence, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation.
+
+## Feature 13 Part 4 Main FDE Readiness Dashboard
+
+The canonical project dashboard route is now readiness-first:
+
+- `GET /v1/projects/:projectId/dashboard`
+
+The response declares `dashboardKind: "fde_readiness"` and places `readinessSummary` before `operationalSummary` in the backend builder contract. Existing dashboard stats remain available under `operationalSummary` and are also retained in legacy top-level fields during the compatibility window. The readiness payload includes Mock vs Real Registry, Integration Seams, Conflict Radar, Safe-to-Touch Map, Live Working Map, Rationale Trace/Decision Log, blocked/waiting graph, Duplicate Work, Branch & Deploy Truth, Agent Activity, TODO/FIXME, Context Snapshot suggestions, citations, openTargets, limitations, and read-only warnings.
+
+Supporting routes:
+
+- `GET /v1/projects/:projectId/dashboard/readiness`
+- `GET /v1/projects/:projectId/dashboard/mock-real`
+- `GET /v1/projects/:projectId/dashboard/seams`
+- `GET /v1/projects/:projectId/dashboard/conflicts`
+- `GET /v1/projects/:projectId/dashboard/files/:filePath/safe-to-touch`
+- `POST /v1/projects/:projectId/dashboard/context-snapshot`
+- `GET /v1/projects/:projectId/dashboard/rationale-trace`
+- `GET /v1/projects/:projectId/dashboard/branch-deploy-truth`
+- `GET /v1/projects/:projectId/dashboard/agent-activity`
+- `POST /v1/projects/:projectId/dashboard/refresh`
+
+Context Snapshot is a dashboard-triggered Agent Context Pack. It accepts `targetType`, `targetRef`, optional `taskPrompt`, `audience`, `detailLevel`, branch/profile context, related-evidence preference, and client-safe/internal mode. It creates derived context only; it does not execute external agents, write files, write GitHub, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
+
+In `mvp-v0`, the dashboard is internal and MVP-safe. Manual import and Fireflies evidence are allowed by default, GitHub evidence remains read-only engineering evidence when enabled, and hidden providers are excluded without leaking provider details. MCP readiness tools are read-only where MCP is enabled. Product Brain Agent Files may include Engineering Readiness projection lines, but generated files remain projections rather than Product Brain truth. Part 4 adds no database migration in this branch and stores no raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or full unbounded repository contents.

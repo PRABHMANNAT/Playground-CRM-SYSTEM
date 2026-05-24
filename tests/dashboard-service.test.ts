@@ -1229,6 +1229,174 @@ describe("DashboardService", () => {
     });
   });
 
+  it("builds the MVP canonical project dashboard as readiness-first while preserving operationalSummary", async () => {
+    const snapshotCreate = vi.fn(async ({ data }) => ({
+      id: "snap-fde-mvp",
+      computedAt: new Date("2026-05-24T00:00:00.000Z"),
+      payloadJson: data.payloadJson
+    }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ orgId: "org-1" }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "project-1",
+          orgId: "org-1",
+          name: "Apollo",
+          slug: "apollo",
+          status: "active",
+          description: null,
+          previewUrl: null,
+          members: [],
+          documents: [],
+          changeProposals: [],
+          decisions: [{ id: "decision-1", title: "Use readiness dashboard", status: "accepted", acceptedAt: new Date() }],
+          artifacts: [],
+          communicationConnectors: [],
+          messageInsights: []
+        })
+      },
+      dashboardSnapshot: { findFirst: vi.fn().mockResolvedValue(null), create: snapshotCreate, update: vi.fn() },
+      engineeringEvidenceItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "evidence-route-real",
+            sourceType: "github",
+            sourceSubType: "route real",
+            routeMethod: "GET",
+            routePath: "/v1/projects/:projectId/dashboard",
+            filePath: "src/modules/dashboard/routes.ts",
+            title: "Dashboard route is wired",
+            summary: "real route",
+            confidence: "high",
+            occurredAt: new Date(),
+            updatedAt: new Date(),
+            citationJson: { type: "engineering_evidence", id: "evidence-route-real" },
+            openTargetJson: { targetType: "file", targetRef: { path: "src/modules/dashboard/routes.ts" } }
+          }
+        ])
+      },
+      engineeringEvidenceManualEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      fdeReadinessFinding: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "conflict-1",
+            findingType: "conflict",
+            findingSubType: "overlapping_edit",
+            targetKind: "file",
+            targetRef: "src/modules/dashboard/service.ts",
+            status: "active",
+            severity: "blocking",
+            confidence: "high",
+            summary: "Two open PRs edit dashboard service",
+            whyItMatters: "Concurrent edits can conflict.",
+            suggestedAction: "Inspect both PRs before editing.",
+            sourceDomainsJson: ["github"],
+            evidenceIdsJson: ["evidence-route-real"],
+            affectedJson: { files: ["src/modules/dashboard/service.ts"] },
+            actorsJson: [],
+            citationsJson: [{ type: "fde_readiness_finding", id: "conflict-1" }],
+            openTargetsJson: [{ targetType: "file", targetRef: { path: "src/modules/dashboard/service.ts" } }],
+            reasonsJson: ["same file overlap"],
+            limitationsJson: [],
+            warningsJson: []
+          },
+          {
+            id: "safe-1",
+            findingType: "safe_to_touch",
+            findingSubType: "red",
+            targetKind: "file",
+            targetRef: "src/modules/dashboard/service.ts",
+            status: "red",
+            severity: "blocking",
+            confidence: "high",
+            summary: "Dashboard service is unsafe to touch",
+            whyItMatters: "Blocking conflict exists.",
+            suggestedAction: "Resolve conflict first.",
+            sourceDomainsJson: ["github"],
+            evidenceIdsJson: ["evidence-route-real"],
+            affectedJson: { files: ["src/modules/dashboard/service.ts"] },
+            actorsJson: [],
+            citationsJson: [{ type: "fde_readiness_finding", id: "safe-1" }],
+            openTargetsJson: [{ targetType: "file", targetRef: { path: "src/modules/dashboard/service.ts" } }],
+            reasonsJson: ["blocking conflict"],
+            limitationsJson: [],
+            warningsJson: []
+          }
+        ])
+      },
+      fdeRationaleTrace: { findMany: vi.fn().mockResolvedValue([]) },
+      fdeDecisionEngineeringLink: { findMany: vi.fn().mockResolvedValue([]) }
+    } as any;
+    const service = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    const payload = await service.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+    const keys = Object.keys(payload);
+
+    expect(payload.dashboardKind).toBe("fde_readiness");
+    expect(keys.indexOf("readinessSummary")).toBeLessThan(keys.indexOf("operationalSummary"));
+    expect(payload.readinessSummary.blockingConflicts).toMatchObject({ value: 1, status: "red" });
+    expect(payload.readinessSummary.unsafeToTouchFiles).toMatchObject({ value: 1, status: "red" });
+    expect(payload.operationalSummary).toMatchObject({ documents: payload.documents, decisions: payload.decisions });
+    expect((payload.conflictRadar.items as any[])[0]).toMatchObject({ summary: "Two open PRs edit dashboard service" });
+    expect(JSON.stringify(payload)).toContain("no GitHub writes");
+  });
+
+  it("creates MVP dashboard context snapshots through Agent Context Packs without truth mutation", async () => {
+    const createPack = vi.fn().mockResolvedValue({ id: "context-pack-1", title: "Context snapshot" });
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1", name: "Apollo" })
+      }
+    } as any;
+    const audit = { record: vi.fn() };
+    const service = new DashboardService(
+      prisma,
+      { ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      audit as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { MVP_MODE: true } as any,
+      { createPack } as any
+    );
+
+    const result = await service.createContextSnapshot("project-1", "manager-1", {
+      targetType: "file",
+      targetRef: "src/modules/dashboard/service.ts",
+      audience: "Codex",
+      detailLevel: "compact",
+      includeRelatedEvidence: true
+    });
+
+    expect(createPack).toHaveBeenCalledWith(
+      "project-1",
+      "manager-1",
+      expect.objectContaining({
+        visibility: "internal",
+        targetAgent: { name: "Codex", kind: "codex" },
+        includeEvidenceDomains: expect.arrayContaining(["dashboard", "fde_readiness", "product_brain", "live_doc"])
+      })
+    );
+    expect(result).toMatchObject({
+      dashboardKind: "fde_readiness",
+      truthMutationAllowed: false,
+      githubWritesAllowed: false,
+      externalAgentExecution: false
+    });
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "dashboard.context_snapshot.created" }));
+  });
+
   it("rejects general dashboard refresh jobs that carry a projectId", async () => {
     const jobRunUpsert = vi.fn().mockResolvedValue(undefined);
     const prisma = {

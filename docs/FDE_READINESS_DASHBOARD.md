@@ -1,6 +1,6 @@
 # FDE Readiness Dashboard
 
-Feature 13 Part 1 implements the GitHub Integration Foundation. Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index. Part 3 creates FDE Readiness Intelligence on top of that evidence for Conflict Radar, Safe-to-Touch, Duplicate Work Detection, Live Working Map, Rationale Trace, and decision engineering links.
+Feature 13 Part 1 implements the GitHub Integration Foundation. Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index. Part 3 creates FDE Readiness Intelligence on top of that evidence for Conflict Radar, Safe-to-Touch, Duplicate Work Detection, Live Working Map, Rationale Trace, and decision engineering links. Part 4 makes the FDE Readiness Dashboard the main project dashboard at `GET /v1/projects/:projectId/dashboard`.
 
 Implemented now:
 
@@ -23,17 +23,30 @@ Implemented now:
 - Rationale Trace records and trace hops with confidence labels.
 - Decision engineering links to existing accepted decisions.
 - Frontend/API readiness contracts for future setup screens.
+- Canonical readiness-first project dashboard payload with `dashboardKind=fde_readiness`.
+- `readinessSummary` top cards for Real Coverage, Open Seams, Blocking Conflicts, Decisions Today, Unsafe-to-Touch Files, Agent Runs Needing Review, stale context, and deploy truth.
+- Existing operational dashboard stats preserved under `operationalSummary`.
+- Dashboard sections for Mock vs Real, Integration Seams, Conflict Radar, Safe-to-Touch, Live Working Map, Rationale Trace/Decision Log, blocked/waiting graph, duplicate work, Branch & Deploy Truth, Agent Activity, TODO/FIXME, and Context Snapshot suggestions.
+- Dashboard Context Snapshot endpoint powered by Agent Context Packs.
+- Socrates/RAG readiness source contract: answers can cite readiness findings while distinguishing them from accepted Product Brain truth.
+- Read-only MCP readiness tools/resources where MCP is enabled.
+- Product Brain Agent Files include Engineering Readiness projection lines where Feature 12 exists.
 
-Not implemented in Part 3:
+Part 4 scope limits:
 
-- Part 3 does not write to GitHub.
-- Part 3 does not mutate Product Brain.
+- This is not `/dashboard-v2`; the canonical route is `GET /v1/projects/:projectId/dashboard`.
+- Part 3 does not implement the final full dashboard replacement; Part 4 makes the existing canonical dashboard readiness-first.
+- Part 4 does not implement frontend UI code.
+- Context Snapshot creates or previews an Agent Context Pack; it does not execute Claude, Codex, Cursor, or other external agents.
+- Socrates readiness answers are grounded explanations, not accepted truth.
+- MCP readiness tools are read-only.
+- Generated Product Brain Agent Files are projections, not source truth.
+- Part 4 does not write to GitHub.
+- Part 4 does not mutate Product Brain.
 - GitHub write automation.
 - GitHub PR creation, branch creation, comments, review requests, file writes, or auto-merge.
 - Deploy actions.
-- Context Snapshot Button.
 - True VS Code/Cursor/IDE live presence.
-- Part 3 does not implement the final full dashboard replacement.
 - Product Brain mutation.
 - Live Doc mutation.
 - Proposal acceptance/rejection.
@@ -41,4 +54,26 @@ Not implemented in Part 3:
 
 GitHub data and FDE readiness findings are engineering evidence, not Product Brain truth. Readiness intelligence remains an operational warning/provenance layer unless a future reviewed workflow explicitly promotes a change through Orchestra's truth-gated path. Low-confidence rationale traces are possible related rationale, not confirmed truth.
 
-MVP note: `mvp-v0` includes a read-first, MVP-safe intelligence layer. It excludes hidden communication providers by default, broad repo scanning, client-facing readiness output, PR automation, repo writes, auto-merge, true IDE presence, direct deploy actions, and any Product Brain/Live Doc/proposal mutation.
+MVP note: `mvp-v0` includes a read-first, MVP-safe dashboard profile. It excludes hidden communication providers by default, broad repo scanning, client-facing readiness output, PR automation, repo writes, auto-merge, true IDE presence, direct deploy actions, and any Product Brain/Live Doc/proposal mutation.
+
+## Part 4 API Contract
+
+`GET /v1/projects/:projectId/dashboard` returns a readiness-first payload. The primary fields are `dashboardKind`, `computedAt`, `project`, `readinessSummary`, section payloads, `contextSnapshotSuggestions`, `operationalSummary`, `quickLinks`, `limitations`, `warnings`, `citations`, and `openTargets`.
+
+Supporting dashboard routes are internal and project-scoped:
+
+- `GET /v1/projects/:projectId/dashboard/readiness`
+- `GET /v1/projects/:projectId/dashboard/mock-real`
+- `GET /v1/projects/:projectId/dashboard/seams`
+- `GET /v1/projects/:projectId/dashboard/conflicts`
+- `GET /v1/projects/:projectId/dashboard/files/:filePath/safe-to-touch`
+- `POST /v1/projects/:projectId/dashboard/context-snapshot`
+- `GET /v1/projects/:projectId/dashboard/rationale-trace`
+- `GET /v1/projects/:projectId/dashboard/branch-deploy-truth`
+- `GET /v1/projects/:projectId/dashboard/agent-activity`
+
+All routes require active internal project membership, enforce org/project scope, block client-token access, preserve citations/openTargets, and include read-only/no-truth-mutation warnings. In MVP mode, disabled provider evidence is excluded with generic limitations only.
+
+## Database Safety
+
+Part 4 reuses the existing `dashboard_snapshots`, Agent Context Pack, MCP, Product Brain Agent Files, Engineering Evidence, and FDE Readiness Intelligence models. It does not add a new migration in `mvp-v0`; no tables, columns, enum values, indexes, constraints, credentials, or raw repository contents are added for Part 4. No raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or Supabase keys are stored in the database by this dashboard work.

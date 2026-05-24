@@ -884,3 +884,9 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 ## Feature 13 GitHub Evidence
 
 GitHub PRs, commits, branches, reviews, comments, checks, workflows, and deployment metadata are engineering evidence only. Socrates/RAG may later cite normalized GitHub evidence/openTargets, but answers must distinguish GitHub evidence from accepted Product Brain truth and must not infer accepted decisions, Live Doc updates, proposal acceptance, or implementation readiness from GitHub data alone. In `mvp-v0`, GitHub evidence remains internal and read-only.
+
+## Feature 13 Part 4 Readiness Questions
+
+Socrates can answer readiness questions from the readiness-first dashboard snapshot and FDE readiness evidence: whether a file is safe to touch, which endpoints are mocked, which seams are open, why a route is risky, what agents changed, which decisions explain a module, what branch/deploy truth is known, and what to read before editing. Answers must cite dashboard/readiness evidence, preserve openTargets, and explicitly distinguish accepted Product Brain truth and Live Doc current truth from engineering evidence, agent claims, dashboard warnings, and low-confidence rationale traces.
+
+Readiness answers are not accepted truth and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, deployments, MCP state, or Product Brain Agent Files. In `mvp-v0`, disabled provider evidence is filtered before retrieval/output and low-confidence traces must be described as possible related rationale, not confirmed cause.

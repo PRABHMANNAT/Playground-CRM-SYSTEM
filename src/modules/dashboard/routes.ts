@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
+  dashboardContextSnapshotSchema,
+  dashboardFileParamsSchema,
   generalDashboardQuerySchema,
   projectDashboardQuerySchema,
   projectParamsSchema
@@ -34,6 +36,124 @@ export const registerDashboardRoutes: FastifyPluginAsync = async (app) => {
         params.projectId,
         request.authUser!.userId,
         { forceRefresh: query.forceRefresh }
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/readiness",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "readinessSummary"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/mock-real",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "mockVsRealRegistry"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/seams",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "integrationSeams"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/conflicts",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "conflictRadar"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/files/:filePath/safe-to-touch",
+    authGuard(async (request) => {
+      const params = dashboardFileParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getSafeToTouchForFile(
+        params.projectId,
+        request.authUser!.userId,
+        decodeURIComponent(params.filePath)
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/dashboard/context-snapshot",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const body = dashboardContextSnapshotSchema.parse(request.body);
+      const result = await request.appContext.services.dashboardService.createContextSnapshot(
+        params.projectId,
+        request.authUser!.userId,
+        body
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/rationale-trace",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "rationaleTraces"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/branch-deploy-truth",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "branchDeployTruth"
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/dashboard/agent-activity",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.dashboardService.getProjectDashboardSection(
+        params.projectId,
+        request.authUser!.userId,
+        "agentActivity"
       );
       return { data: result, meta: null, error: null };
     })

@@ -17,8 +17,9 @@ Branch strategy: `main` remains the full-product/future backend branch, while `m
 - Coding requirements generation/current/history/flowchart.
 - Persisted Socrates action suggestions with explicit Apply/Reject.
 - Simple manual calendar/events display.
-- MVP dashboard summary with bounded communication/calendar/team/document/brain/context fields.
+- MVP FDE Readiness Dashboard at `GET /v1/projects/:projectId/dashboard`, with `dashboardKind=fde_readiness`, readiness top cards/sections, Context Snapshot support through Agent Context Packs, and legacy bounded dashboard stats under `operationalSummary`.
 - MVP provider gating: `manual_import` and `fireflies_ai` enabled; Slack, Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled.
+- Readiness dashboard, Socrates readiness answers, MCP readiness reads, and Product Brain Agent Files readiness projections remain evidence/warnings only and do not mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or deployments.
 
 ## Deferred Or Out Of MVP
 
