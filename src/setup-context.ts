@@ -36,6 +36,7 @@ import { AgentQualityDriftService } from "./modules/agent-context/quality-drift.
 import { AgentFilesService } from "./modules/agent-files/service.js";
 import { GitHubIntegrationService } from "./modules/github/service.js";
 import { EngineeringEvidenceService } from "./modules/engineering-evidence/service.js";
+import { FdeReadinessIntelligenceService } from "./modules/fde-readiness/service.js";
 import { McpService } from "./modules/mcp/service.js";
 import type { AppContext } from "./types/index.js";
 
@@ -206,6 +207,7 @@ export function buildContext(input: {
   const agentFilesService = new AgentFilesService(input.prisma, input.env, projectService, auditService);
   const githubIntegrationService = new GitHubIntegrationService(input.prisma, input.env, projectService, auditService);
   const engineeringEvidenceService = new EngineeringEvidenceService(input.prisma, input.env, projectService, auditService);
+  const fdeReadinessService = new FdeReadinessIntelligenceService(input.prisma, input.env, projectService, auditService);
   const mcpService = new McpService(
     input.prisma,
     input.env,
@@ -246,6 +248,7 @@ export function buildContext(input: {
     agentFilesService,
     githubIntegrationService,
     engineeringEvidenceService,
+    fdeReadinessService,
     mcpService
   };
 

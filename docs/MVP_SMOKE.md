@@ -114,3 +114,7 @@ MVP dry-run/mock smoke includes Feature 13 route coverage for readiness, repo st
 ## Engineering Evidence Index
 
 MVP dry-run/mock smoke includes Feature 13 Part 2 route coverage for engineering evidence, source counts, Mock vs Real, Integration Seams, Branch & Deploy Truth, TODO/FIXME, and manual registry entries. Mock mode verifies the route contract and read-only/no-truth-mutation assertions only. It does not prove final FDE dashboard intelligence, real GitHub backfill, production/staging deployment truth, frontend repo scanning, or HTTP launch readiness.
+
+## FDE Readiness Intelligence
+
+MVP dry-run/mock smoke includes Feature 13 Part 3 route coverage for Conflict Radar, Safe-to-Touch, Duplicate Work, Live Working Map, Rationale Trace, and decision engineering links. Mock mode verifies read-first/no-truth-mutation/no-GitHub-write assertions and hidden-provider exclusion semantics only. It does not prove final dashboard replacement, Context Snapshot Button, true IDE live presence, deployed HTTP readiness, production database migration, or live GitHub/deploy provider evidence.

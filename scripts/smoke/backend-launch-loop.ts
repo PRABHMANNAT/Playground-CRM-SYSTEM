@@ -259,6 +259,21 @@ export const ROUTE_PLAN = [
   "POST /v1/projects/:projectId/branch-deploy-truth/manual",
   "GET /v1/projects/:projectId/todo-fixme",
   "POST /v1/projects/:projectId/todo-fixme/refresh",
+  "GET /v1/projects/:projectId/fde-readiness/conflicts",
+  "POST /v1/projects/:projectId/fde-readiness/conflicts/refresh",
+  "GET /v1/projects/:projectId/fde-readiness/safe-to-touch",
+  "GET /v1/projects/:projectId/fde-readiness/safe-to-touch/file",
+  "POST /v1/projects/:projectId/fde-readiness/safe-to-touch/refresh",
+  "GET /v1/projects/:projectId/fde-readiness/duplicates",
+  "POST /v1/projects/:projectId/fde-readiness/duplicates/refresh",
+  "GET /v1/projects/:projectId/fde-readiness/live-working-map",
+  "POST /v1/projects/:projectId/fde-readiness/live-working-map/refresh",
+  "GET /v1/projects/:projectId/fde-readiness/rationale-traces",
+  "POST /v1/projects/:projectId/fde-readiness/rationale-traces",
+  "GET /v1/projects/:projectId/fde-readiness/rationale-traces/:traceId",
+  "GET /v1/projects/:projectId/fde-readiness/decision-links",
+  "POST /v1/projects/:projectId/fde-readiness/decision-links",
+  "POST /v1/projects/:projectId/fde-readiness/refresh",
   "GET /v1/mcp/readiness",
   "POST /v1/mcp/tokens",
   "GET /v1/mcp/tokens",
@@ -1135,6 +1150,12 @@ async function runMock(config: SmokeConfig): Promise<SmokeReport> {
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/integration-seams")), "Feature 13 Part 2 Integration Seam routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/branch-deploy-truth")), "Feature 13 Part 2 Branch & Deploy Truth routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/todo-fixme")), "Feature 13 Part 2 TODO/FIXME routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/conflicts")), "Feature 13 Part 3 Conflict Radar routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/safe-to-touch")), "Feature 13 Part 3 Safe-to-Touch routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/duplicates")), "Feature 13 Part 3 duplicate work routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/live-working-map")), "Feature 13 Part 3 Live Working Map routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/rationale-traces")), "Feature 13 Part 3 Rationale Trace routes are included");
+    runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/fde-readiness/decision-links")), "Feature 13 Part 3 decision engineering link routes are included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("fireflies_ai")), "Fireflies transcript import diagnostic is included");
     runner.assert(step, ROUTE_PLAN.some((route) => route.includes("/v1/webhooks/fireflies")), "Fireflies webhook diagnostic is included");
     runner.assert(step, JSON.stringify(redact({ accessToken: "secret", nested: { credentialsRef: "vault:x" } })).includes("[REDACTED]"), "secret fields are redacted");

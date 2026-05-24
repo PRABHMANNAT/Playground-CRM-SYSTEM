@@ -868,6 +868,10 @@ model Organization {
   engineeringEvidenceItems EngineeringEvidenceItem[]
   engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
   engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
+  fdeReadinessFindings FdeReadinessFinding[]
+  fdeReadinessRuns FdeReadinessRun[]
+  fdeRationaleTraces FdeRationaleTrace[]
+  fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@map("organizations")
 }
@@ -929,6 +933,10 @@ model User {
   mappedGitHubEvidence       GitHubEngineeringEvidence[] @relation("github_evidence_mapped_user")
   mappedEngineeringEvidence  EngineeringEvidenceItem[] @relation("engineering_evidence_mapped_user")
   createdEngineeringEvidenceManualEntries EngineeringEvidenceManualEntry[] @relation("engineering_evidence_manual_creator")
+  createdFdeReadinessFindings FdeReadinessFinding[] @relation("fde_readiness_finding_creator")
+  createdFdeReadinessRuns FdeReadinessRun[] @relation("fde_readiness_run_creator")
+  createdFdeRationaleTraces FdeRationaleTrace[] @relation("fde_rationale_trace_creator")
+  createdFdeDecisionLinks FdeDecisionEngineeringLink[] @relation("fde_decision_link_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -1014,6 +1022,10 @@ model Project {
   engineeringEvidenceItems EngineeringEvidenceItem[]
   engineeringEvidenceRefreshRuns EngineeringEvidenceRefreshRun[]
   engineeringEvidenceManualEntries EngineeringEvidenceManualEntry[]
+  fdeReadinessFindings FdeReadinessFinding[]
+  fdeReadinessRuns FdeReadinessRun[]
+  fdeRationaleTraces FdeRationaleTrace[]
+  fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -1532,6 +1544,7 @@ model DecisionRecord {
   proposals     SpecChangeProposal[]
   generatedFromMessageInsights MessageInsight[] @relation("generated_message_insights")
   generatedFromThreadInsights  ThreadInsight[]  @relation("generated_thread_insights")
+  fdeEngineeringLinks FdeDecisionEngineeringLink[]
 
   @@map("decision_records")
 }
@@ -2985,6 +2998,151 @@ model EngineeringEvidenceManualEntry {
   @@index([orgId, projectId, entryType, status], map: "engineering_manual_org_project_type_status_idx")
   @@index([projectId, targetKind, targetRef], map: "engineering_manual_project_target_idx")
   @@map("engineering_evidence_manual_entries")
+}
+
+model FdeReadinessRun {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  startedByUserId String?   @map("started_by_user_id") @db.Uuid
+  runType         String    @map("run_type")
+  status          String    @default("running")
+  countsJson      Json      @default("{}") @map("counts_json")
+  warningsJson    Json      @default("[]") @map("warnings_json")
+  errorsJson      Json      @default("[]") @map("errors_json")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  startedBy       User?        @relation("fde_readiness_run_creator", fields: [startedByUserId], references: [id])
+
+  @@index([orgId, projectId, runType, status, createdAt], map: "fde_readiness_runs_org_project_type_status_idx")
+  @@map("fde_readiness_runs")
+}
+
+model FdeReadinessFinding {
+  id                String    @id @default(uuid()) @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  findingType       String    @map("finding_type")
+  findingSubType    String    @map("finding_sub_type")
+  findingKey        String    @map("finding_key")
+  targetKind        String?   @map("target_kind")
+  targetRef         String?   @map("target_ref")
+  status            String    @default("active")
+  severity          String    @default("info")
+  confidence        String    @default("medium")
+  summary           String
+  whyItMatters      String?   @map("why_it_matters")
+  suggestedAction   String?   @map("suggested_action")
+  sourceDomainsJson Json      @default("[]") @map("source_domains_json")
+  evidenceIdsJson   Json      @default("[]") @map("evidence_ids_json")
+  affectedJson      Json      @default("{}") @map("affected_json")
+  actorsJson        Json      @default("[]") @map("actors_json")
+  citationsJson     Json      @default("[]") @map("citations_json")
+  openTargetsJson   Json      @default("[]") @map("open_targets_json")
+  reasonsJson       Json      @default("[]") @map("reasons_json")
+  limitationsJson   Json      @default("[]") @map("limitations_json")
+  warningsJson      Json      @default("[]") @map("warnings_json")
+  metadataJson      Json      @default("{}") @map("metadata_json")
+  createdByUserId   String?   @map("created_by_user_id") @db.Uuid
+  dismissedAt       DateTime? @map("dismissed_at") @db.Timestamptz(6)
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization @relation(fields: [orgId], references: [id])
+  project           Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy         User?        @relation("fde_readiness_finding_creator", fields: [createdByUserId], references: [id])
+
+  @@unique([projectId, findingKey], map: "fde_readiness_findings_project_key")
+  @@index([orgId, projectId, findingType, status, updatedAt], map: "fde_findings_org_project_type_status_idx")
+  @@index([projectId, targetKind, targetRef], map: "fde_findings_project_target_idx")
+  @@index([projectId, severity, confidence], map: "fde_findings_project_severity_confidence_idx")
+  @@map("fde_readiness_findings")
+}
+
+model FdeRationaleTrace {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  anchorType      String    @map("anchor_type")
+  anchorRef       String    @map("anchor_ref")
+  status          String    @default("partial")
+  overallConfidence String  @default("unverified") @map("overall_confidence")
+  summary         String?
+  citationsJson   Json      @default("[]") @map("citations_json")
+  openTargetsJson Json      @default("[]") @map("open_targets_json")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  warningsJson    Json      @default("[]") @map("warnings_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  generatedAt     DateTime  @default(now()) @map("generated_at") @db.Timestamptz(6)
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy       User?        @relation("fde_rationale_trace_creator", fields: [createdByUserId], references: [id])
+  hops            FdeRationaleTraceHop[]
+
+  @@index([orgId, projectId, anchorType, generatedAt], map: "fde_traces_org_project_anchor_idx")
+  @@map("fde_rationale_traces")
+}
+
+model FdeRationaleTraceHop {
+  id              String    @id @default(uuid()) @db.Uuid
+  traceId         String    @map("trace_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  hopOrder        Int       @map("hop_order")
+  hopType         String    @map("hop_type")
+  sourceType      String    @map("source_type")
+  sourceRef       String?   @map("source_ref")
+  title           String?
+  excerpt         String?
+  actor           String?
+  occurredAt      DateTime? @map("occurred_at") @db.Timestamptz(6)
+  confidence      String
+  citationJson    Json      @default("{}") @map("citation_json")
+  openTargetJson  Json      @default("{}") @map("open_target_json")
+  inclusionReason String?   @map("inclusion_reason")
+  orderingReason  String?   @map("ordering_reason")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  trace           FdeRationaleTrace @relation(fields: [traceId], references: [id], onDelete: Cascade)
+
+  @@unique([traceId, hopOrder], map: "fde_trace_hops_trace_order_key")
+  @@index([projectId, hopType, sourceType], map: "fde_trace_hops_project_type_idx")
+  @@map("fde_rationale_trace_hops")
+}
+
+model FdeDecisionEngineeringLink {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  decisionId      String    @map("decision_id") @db.Uuid
+  targetType      String    @map("target_type")
+  targetRef       String    @map("target_ref")
+  relationshipType String  @map("relationship_type")
+  confidence      String    @default("manual_linked")
+  evidenceIdsJson Json      @default("[]") @map("evidence_ids_json")
+  citationsJson   Json      @default("[]") @map("citations_json")
+  openTargetsJson Json      @default("[]") @map("open_targets_json")
+  limitationsJson Json      @default("[]") @map("limitations_json")
+  metadataJson    Json      @default("{}") @map("metadata_json")
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [orgId], references: [id])
+  project         Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  decision        DecisionRecord @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  createdBy       User?        @relation("fde_decision_link_creator", fields: [createdByUserId], references: [id])
+
+  @@unique([projectId, decisionId, targetType, targetRef, relationshipType], map: "fde_decision_links_project_target_key")
+  @@index([orgId, projectId, targetType, archivedAt], map: "fde_decision_links_org_project_target_idx")
+  @@map("fde_decision_engineering_links")
 }
 
 model JobRun {

@@ -32,13 +32,16 @@ Feature 13 GitHub Integration Foundation flags:
 - `ENGINEERING_EVIDENCE_CONTENT_SCAN_ENABLED=false`
 - `ENGINEERING_EVIDENCE_SCAN_PATH_ALLOWLIST=`
 - `ENGINEERING_EVIDENCE_MAX_EXCERPT_CHARS=800`
+- `FDE_READINESS_INTELLIGENCE_ENABLED=true`
+- `FDE_READINESS_SEMANTIC_MATCHING_ENABLED=false`
+- `FDE_READINESS_MAX_EVIDENCE_ITEMS=500`
 - `MVP_ENABLE_GITHUB_INTEGRATION=true`
 - `MVP_GITHUB_READ_ONLY=true`
 - `MVP_GITHUB_WRITE_ACTIONS_ENABLED=false`
 - `MVP_GITHUB_CONTENT_SCAN_ENABLED=false`
 - `MVP_GITHUB_PR_AUTOMATION_ENABLED=false`
 
-Feature 13 Part 1 uses a GitHub App installation plus optional identity-only GitHub user linking. Feature 13 Part 2 adds the Engineering Evidence Index foundation. Both are read-first evidence ingestion only: no PR creation, comments, review requests, file writes, protected-branch pushes, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection. Part 2 content scanning is disabled by default and must stay allowlist-bounded when enabled later.
+Feature 13 Part 1 uses a GitHub App installation plus optional identity-only GitHub user linking. Feature 13 Part 2 adds the Engineering Evidence Index foundation. Feature 13 Part 3 adds MVP-safe FDE Readiness Intelligence. All three are read-first evidence/intelligence only: no PR creation, comments, review requests, file writes, protected-branch pushes, auto-merge, deploy actions, Product Brain mutation, Live Doc mutation, accepted decision creation, or proposal acceptance/rejection. Part 2 content scanning is disabled by default and must stay allowlist-bounded when enabled later. Part 3 semantic matching is disabled in MVP by default so hidden providers and weak semantic matches cannot become blocking findings.
 
 - `.env.example` is the default local/full-backend example and intentionally keeps broad/full-backend values.
 - `.env.mvp.example` is the recommended MVP production profile with `NODE_ENV=production` and `DEPLOYMENT_ENV=production`.

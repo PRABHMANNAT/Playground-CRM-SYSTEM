@@ -1877,3 +1877,18 @@ Frontend FDE setup/readiness screens can use these internal read-first routes:
 - Manual registry POST routes under `/manual`
 
 Render source counts, status, confidence, severity, citations/openTargets, warnings, and limitations. Copy must say engineering evidence is evidence, not Product Brain truth, and Part 2 is not full Conflict Radar, Safe-to-Touch, Rationale Trace, final dashboard intelligence, GitHub write automation, PR creation, comments, auto-merge, Product Brain mutation, Live Doc mutation, or proposal acceptance/rejection. If no frontend source is connected, seam status should be shown as `unknown` with explicit low-confidence limitations. Deployment truth must not claim staging or production without deployment evidence.
+
+## MVP FDE Readiness Intelligence Contract
+
+Future FDE readiness screens can use internal Part 3 routes under `/v1/projects/:projectId/fde-readiness/*` for:
+
+- Conflict Radar findings.
+- Safe-to-Touch file/module/route statuses.
+- Duplicate work findings.
+- Live Working Map activity signals.
+- Rationale traces and trace hops.
+- Decision engineering links.
+
+Render all severity, confidence, reasons, suggested actions, citations/openTargets, warnings, and limitations. Show `unknown` when evidence is insufficient. Label low-confidence rationale traces as possible related rationale, not confirmed cause. The Live Working Map is near-real-time evidence from PRs, branches, commits, agent runs, context packs, manual entries, and refreshes; it is not VS Code/Cursor/IDE live presence.
+
+The UI must continue to say Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation. MVP screens must not surface hidden provider details from Slack, Gmail, Outlook, Teams, or WhatsApp unless a future MVP flag explicitly enables them.

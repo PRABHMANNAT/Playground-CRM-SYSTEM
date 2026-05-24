@@ -1157,6 +1157,24 @@ function createContext() {
     createManualEntry: vi.fn(async () => ({ id: "manual-1", manual: true, readOnly: true, truthMutationAllowed: false }))
   };
 
+  const fdeReadinessService = {
+    listConflicts: vi.fn(async () => ({ projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90", items: [{ id: "conflict-1", severity: "blocking" }], readOnly: true, truthMutationAllowed: false })),
+    refreshConflicts: vi.fn(async () => ({ status: "completed", counts: { conflict: 1 }, readOnly: true, truthMutationAllowed: false })),
+    listSafeToTouch: vi.fn(async () => ({ projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90", items: [{ id: "safe-1", status: "yellow" }], readOnly: true, truthMutationAllowed: false })),
+    getSafeToTouchForFile: vi.fn(async () => ({ projectId: "37e6d602-cc1b-4cc9-bc6c-5547241fbf90", item: { status: "yellow", targetRef: "src/api/billing.ts" }, readOnly: true, truthMutationAllowed: false })),
+    refreshSafeToTouch: vi.fn(async () => ({ status: "completed", counts: { safe_to_touch: 1 }, readOnly: true, truthMutationAllowed: false })),
+    listDuplicates: vi.fn(async () => ({ items: [{ id: "duplicate-1", severity: "watch" }], readOnly: true, truthMutationAllowed: false })),
+    refreshDuplicates: vi.fn(async () => ({ status: "completed", counts: { duplicate_work: 1 }, readOnly: true, truthMutationAllowed: false })),
+    listLiveWorkingMap: vi.fn(async () => ({ items: [{ id: "live-1", targetKind: "file" }], readOnly: true, truthMutationAllowed: false })),
+    refreshLiveWorkingMap: vi.fn(async () => ({ status: "completed", counts: { live_working_signal: 1 }, readOnly: true, truthMutationAllowed: false })),
+    listRationaleTraces: vi.fn(async () => ({ items: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "partial" }], readOnly: true, truthMutationAllowed: false })),
+    createRationaleTrace: vi.fn(async () => ({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "partial", readOnly: true, truthMutationAllowed: false })),
+    getRationaleTrace: vi.fn(async () => ({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", hops: [], readOnly: true, truthMutationAllowed: false })),
+    listDecisionEngineeringLinks: vi.fn(async () => ({ items: [{ id: "decision-link-1" }], readOnly: true, truthMutationAllowed: false })),
+    createDecisionEngineeringLink: vi.fn(async () => ({ id: "decision-link-1", readOnly: true, truthMutationAllowed: false })),
+    refreshAll: vi.fn(async () => ({ status: "completed", counts: { conflict: 1, safe_to_touch: 1 }, readOnly: true, truthMutationAllowed: false }))
+  };
+
   const auditService = {
     record: vi.fn(),
     listProjectEvents: vi.fn(async () => ({
@@ -1276,6 +1294,9 @@ function createContext() {
       SOCRATES_RERANK_TOP_K: 8,
       SOCRATES_MAX_CITATIONS: 6,
       SOCRATES_MAX_OUTPUT_TOKENS: 1800,
+      FDE_READINESS_INTELLIGENCE_ENABLED: true,
+      FDE_READINESS_SEMANTIC_MATCHING_ENABLED: false,
+      FDE_READINESS_MAX_EVIDENCE_ITEMS: 500,
       METRICS_TOKEN: undefined
     },
     logger: pino({ enabled: false }),
@@ -1329,7 +1350,8 @@ function createContext() {
       agentContextPackService,
       agentRunMemoryService,
       agentFilesService,
-      engineeringEvidenceService
+      engineeringEvidenceService,
+      fdeReadinessService
     }
   } as unknown as AppContext;
 }
@@ -1441,6 +1463,8 @@ describe("route contracts", () => {
       { method: "POST", url: `/v1/projects/${projectId}/agent-files/default/generate`, payload: {} },
       { method: "GET", url: `/v1/projects/${projectId}/engineering-evidence` },
       { method: "POST", url: `/v1/projects/${projectId}/engineering-evidence/refresh`, payload: {} },
+      { method: "GET", url: `/v1/projects/${projectId}/fde-readiness/conflicts` },
+      { method: "POST", url: `/v1/projects/${projectId}/fde-readiness/refresh`, payload: {} },
       { method: "GET", url: `/v1/projects/${projectId}/financials` },
       { method: "GET", url: `/v1/projects/${projectId}/client-shares` }
     ];
@@ -1462,6 +1486,8 @@ describe("route contracts", () => {
     vi.mocked(context.services.agentFilesService.generateFileSet).mockClear();
     vi.mocked(context.services.engineeringEvidenceService.listEvidence).mockClear();
     vi.mocked(context.services.engineeringEvidenceService.refresh).mockClear();
+    vi.mocked(context.services.fdeReadinessService.listConflicts).mockClear();
+    vi.mocked(context.services.fdeReadinessService.refreshAll).mockClear();
     vi.mocked(context.services.projectOpsService.getFinancialSummary).mockClear();
     vi.mocked(context.services.clientSharesService.listShares).mockClear();
 
@@ -1499,6 +1525,8 @@ describe("route contracts", () => {
     expect(context.services.agentFilesService.generateFileSet).not.toHaveBeenCalled();
     expect(context.services.engineeringEvidenceService.listEvidence).not.toHaveBeenCalled();
     expect(context.services.engineeringEvidenceService.refresh).not.toHaveBeenCalled();
+    expect(context.services.fdeReadinessService.listConflicts).not.toHaveBeenCalled();
+    expect(context.services.fdeReadinessService.refreshAll).not.toHaveBeenCalled();
     expect(context.services.projectOpsService.getFinancialSummary).not.toHaveBeenCalled();
     expect(context.services.clientSharesService.listShares).not.toHaveBeenCalled();
   });
@@ -1719,6 +1747,73 @@ describe("route contracts", () => {
       { userId: "user-1", orgId: "org-1" },
       expect.objectContaining({ entryType: "branch_deploy_truth", status: "unknown" })
     );
+  });
+
+  it("supports MVP FDE Readiness Intelligence routes without truth mutation", async () => {
+    const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+    vi.mocked(context.services.changeProposalService.accept).mockClear();
+    vi.mocked(context.services.liveDocService.patchSection).mockClear();
+    vi.mocked(context.services.brainService.rebuild).mockClear();
+
+    for (const route of ["conflicts", "safe-to-touch", "duplicates", "live-working-map", "rationale-traces", "decision-links"]) {
+      const response = await app.inject({ method: "GET", url: `/v1/projects/${projectId}/fde-readiness/${route}`, headers });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().data.truthMutationAllowed).toBe(false);
+    }
+
+    const fileResponse = await app.inject({
+      method: "GET",
+      url: `/v1/projects/${projectId}/fde-readiness/safe-to-touch/file?filePath=src%2Fapi%2Fbilling.ts`,
+      headers
+    });
+    expect(fileResponse.statusCode).toBe(200);
+    expect(context.services.fdeReadinessService.getSafeToTouchForFile).toHaveBeenCalledWith(
+      projectId,
+      { userId: "user-1", orgId: "org-1" },
+      "src/api/billing.ts"
+    );
+
+    for (const route of ["conflicts", "safe-to-touch", "duplicates", "live-working-map"]) {
+      const response = await app.inject({ method: "POST", url: `/v1/projects/${projectId}/fde-readiness/${route}/refresh`, headers });
+      expect(response.statusCode).toBe(202);
+    }
+
+    const traceResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/fde-readiness/rationale-traces`,
+      headers,
+      payload: { anchorType: "file", anchorRef: "src/api/billing.ts" }
+    });
+    expect(traceResponse.statusCode).toBe(201);
+    expect(context.services.fdeReadinessService.createRationaleTrace).toHaveBeenCalledWith(
+      projectId,
+      { userId: "user-1", orgId: "org-1" },
+      expect.objectContaining({ anchorType: "file" })
+    );
+
+    const linkResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/fde-readiness/decision-links`,
+      headers,
+      payload: {
+        decisionId: "22222222-2222-4222-8222-222222222222",
+        targetType: "file",
+        targetRef: "src/api/billing.ts",
+        relationshipType: "implements_decision"
+      }
+    });
+    expect(linkResponse.statusCode).toBe(201);
+
+    const refreshAllResponse = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/fde-readiness/refresh`,
+      headers
+    });
+    expect(refreshAllResponse.statusCode).toBe(202);
+    expect(context.services.changeProposalService.accept).not.toHaveBeenCalled();
+    expect(context.services.liveDocService.patchSection).not.toHaveBeenCalled();
+    expect(context.services.brainService.rebuild).not.toHaveBeenCalled();
   });
 
   it("enforces manager-only project creation", async () => {

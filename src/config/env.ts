@@ -337,6 +337,9 @@ const envSchema = z.object({
   ENGINEERING_EVIDENCE_CONTENT_SCAN_ENABLED: booleanString("false"),
   ENGINEERING_EVIDENCE_SCAN_PATH_ALLOWLIST: z.string().default(""),
   ENGINEERING_EVIDENCE_MAX_EXCERPT_CHARS: z.coerce.number().int().min(120).max(4000).default(800),
+  FDE_READINESS_INTELLIGENCE_ENABLED: booleanString("true"),
+  FDE_READINESS_SEMANTIC_MATCHING_ENABLED: booleanString("false"),
+  FDE_READINESS_MAX_EVIDENCE_ITEMS: z.coerce.number().int().min(25).max(2000).default(500),
   MCP_ENABLED: booleanString("false"),
   MCP_MODE: z.enum(["local_dev", "team_internal", "client_safe_future"]).default("local_dev"),
   MCP_ALLOW_CONTROLLED_WRITES: booleanString("false"),
@@ -429,6 +432,14 @@ const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["MVP_GITHUB_PR_AUTOMATION_ENABLED"],
       message: "MVP GitHub PR automation is out of scope for Feature 13 Part 1 and must remain disabled"
+    });
+  }
+
+  if (value.MVP_MODE && value.FDE_READINESS_SEMANTIC_MATCHING_ENABLED) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["FDE_READINESS_SEMANTIC_MATCHING_ENABLED"],
+      message: "MVP FDE readiness intelligence is deterministic/read-first; semantic matching must remain disabled"
     });
   }
 

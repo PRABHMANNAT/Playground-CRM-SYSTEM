@@ -36,6 +36,7 @@ import type { AgentQualityDriftService } from "../modules/agent-context/quality-
 import type { AgentFilesService } from "../modules/agent-files/service.js";
 import type { GitHubIntegrationService } from "../modules/github/service.js";
 import type { EngineeringEvidenceService } from "../modules/engineering-evidence/service.js";
+import type { FdeReadinessIntelligenceService } from "../modules/fde-readiness/service.js";
 import type { McpService } from "../modules/mcp/service.js";
 
 export interface AppServices {
@@ -68,6 +69,7 @@ export interface AppServices {
   agentFilesService: AgentFilesService;
   githubIntegrationService: GitHubIntegrationService;
   engineeringEvidenceService: EngineeringEvidenceService;
+  fdeReadinessService: FdeReadinessIntelligenceService;
   mcpService: McpService;
 }
 

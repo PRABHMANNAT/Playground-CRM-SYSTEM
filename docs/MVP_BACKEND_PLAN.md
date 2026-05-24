@@ -175,4 +175,10 @@ Future FDE dashboard intelligence, conflict radar, safe-to-touch scoring, ration
 
 The MVP Engineering Evidence Index builds on the GitHub foundation instead of reimplementing it. It normalizes Part 1 GitHub evidence, Agent Run Memory, route registry metadata, and manual registry entries into project-scoped `EngineeringEvidenceItem` rows. It exposes internal foundation APIs for engineering evidence, Mock vs Real, Integration Seams, Branch & Deploy Truth, TODO/FIXME, and manual entries.
 
+## Feature 13 Part 3 Backend Plan
+
+The MVP FDE Readiness Intelligence layer builds on Part 1 and Part 2. It reads Engineering Evidence, accepted decisions, Agent Context/Run evidence, Product Brain/Live Doc links where available, Fireflies/manual transcript evidence, and manual registry entries to create Conflict Radar findings, Safe-to-Touch signals, Duplicate Work findings, Live Working Map signals, Rationale Trace hops, and decision engineering links.
+
+Part 3 is internal, read-first, and MVP-safe. It excludes hidden providers by default, does not claim true IDE live presence, and does not implement the final dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, Product Brain mutation, Live Doc mutation, accepted decision creation, or proposal acceptance/rejection.
+
 The MVP implementation stays read-first and internal-only by default. It does not scan broad repository contents unless future allowlisted scanning is explicitly configured, does not expose client-facing engineering evidence, does not write to GitHub, does not mutate deploy providers, does not update Product Brain or Live Doc truth, and does not accept/reject proposals.

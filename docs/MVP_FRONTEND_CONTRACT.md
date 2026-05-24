@@ -30,6 +30,18 @@ Simple calendar display remains available through `/v1/calendar` and project mee
 
 Part 3 lets internal project members generate a basic PRD or SRS and persist it as a normal source document.
 
+## Feature 13 Part 3 FDE Readiness Intelligence
+
+`mvp-v0` exposes MVP-safe internal readiness intelligence under `/v1/projects/:projectId/fde-readiness/*`. The frontend can render Conflict Radar, Safe-to-Touch, Duplicate Work, Live Working Map, Rationale Trace, and decision engineering link data from these routes. Every panel should show confidence, severity/status, citations/openTargets, warnings, limitations, and the read-only/no-truth-mutation notice.
+
+MVP behavior is intentionally conservative:
+
+- `unknown` is valid when evidence is insufficient.
+- Low-confidence rationale trace hops are possible related rationale, not confirmed cause.
+- Live Working Map is evidence freshness, not true IDE live presence.
+- Hidden providers remain excluded by default.
+- GitHub writes, PR creation, comments, auto-merge, deploy actions, Product Brain mutation, Live Doc mutation, and proposal acceptance/rejection are not available.
+
 Routes:
 
 - `GET /v1/projects/:projectId/documents/generation-templates`

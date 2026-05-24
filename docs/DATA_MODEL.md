@@ -1600,3 +1600,15 @@ Feature 13 Part 2 adds additive provider-neutral tables: `engineering_evidence_i
 The migration is additive and does not change Product Brain, Live Doc, documents, communications, Agent Context, Agent Files, MCP, auth, membership, proposal, or GitHub Part 1 tables. It stores no raw GitHub tokens, GitHub private keys, webhook secrets, OAuth secrets, provider credentials, raw MCP tokens, raw `.env` values, or full unbounded repository contents.
 
 The tables do not store raw GitHub tokens, private keys, webhook secrets, OAuth secrets, provider credentials, MCP tokens, raw repository contents, or unbounded webhook payloads. GitHub rows are engineering evidence and cannot mutate Product Brain, Live Doc, accepted decisions, accepted changes, proposals, or source documents.
+
+## Feature 13 Part 3: MVP FDE Readiness Intelligence Models
+
+Feature 13 Part 3 adds additive read-model tables: `fde_readiness_runs`, `fde_readiness_findings`, `fde_rationale_traces`, `fde_rationale_trace_hops`, and `fde_decision_engineering_links`.
+
+`fde_readiness_findings` stores Conflict Radar, Safe-to-Touch, Duplicate Work, and Live Working Map signals with project/org scope, target kind/ref, status, severity, confidence, reasons, affected entities, evidence IDs, citations, openTargets, warnings, limitations, and archive/dismiss markers. Findings are operational warnings, not Product Brain truth.
+
+`fde_rationale_traces` and `fde_rationale_trace_hops` store trace anchors and ordered provenance hops. Hop confidence labels distinguish exact links, manual links, strong/weak semantic evidence, and unverified evidence. Weak traces remain partial or possible related rationale.
+
+`fde_decision_engineering_links` links existing accepted `decision_records` to engineering targets such as files, routes, PRs, branches, Product Brain nodes, Live Doc sections, agent runs, or manual links. It does not create accepted decisions.
+
+The migration is additive and does not alter Product Brain, Live Doc, communications, source documents, accepted changes, accepted decisions, proposals, GitHub Part 1, or Engineering Evidence Part 2 tables. It stores no raw tokens, private keys, webhook secrets, OAuth secrets, provider credentials, raw MCP tokens, raw `.env` values, or full repository contents.

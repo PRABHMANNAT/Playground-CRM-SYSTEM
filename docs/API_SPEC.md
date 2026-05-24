@@ -2556,3 +2556,27 @@ MVP Feature 13 Part 2 adds read-first internal APIs:
 The refresh flow normalizes Part 1 GitHub evidence, Agent Run Memory, backend route registry evidence, and manual entries into provider-neutral engineering evidence. Foundation views expose Mock vs Real, Integration Seams, Branch & Deploy Truth, and TODO/FIXME inputs for future FDE screens. Responses include read-only/no-truth-mutation warnings, limitations, confidence, citations/openTargets, and source counts where available.
 
 These routes are internal project routes and block client-token users. In `mvp-v0`, active internal project members may read safe evidence according to the MVP access profile, while setup/manual/refresh paths remain authenticated internal operations. Part 2 does not implement full Conflict Radar, Safe-to-Touch, Rationale Trace, final dashboard intelligence, GitHub writes, PR creation, comments, auto-merge, broad repo scanning, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decisions.
+
+## Feature 13 Part 3 FDE Readiness Intelligence
+
+MVP Feature 13 Part 3 adds read-first internal APIs:
+
+- `GET /v1/projects/:projectId/fde-readiness/conflicts`
+- `POST /v1/projects/:projectId/fde-readiness/conflicts/refresh`
+- `GET /v1/projects/:projectId/fde-readiness/safe-to-touch`
+- `GET /v1/projects/:projectId/fde-readiness/safe-to-touch/file?filePath=...`
+- `POST /v1/projects/:projectId/fde-readiness/safe-to-touch/refresh`
+- `GET /v1/projects/:projectId/fde-readiness/duplicates`
+- `POST /v1/projects/:projectId/fde-readiness/duplicates/refresh`
+- `GET /v1/projects/:projectId/fde-readiness/live-working-map`
+- `POST /v1/projects/:projectId/fde-readiness/live-working-map/refresh`
+- `GET /v1/projects/:projectId/fde-readiness/rationale-traces`
+- `POST /v1/projects/:projectId/fde-readiness/rationale-traces`
+- `GET /v1/projects/:projectId/fde-readiness/rationale-traces/:traceId`
+- `GET /v1/projects/:projectId/fde-readiness/decision-links`
+- `POST /v1/projects/:projectId/fde-readiness/decision-links`
+- `POST /v1/projects/:projectId/fde-readiness/refresh`
+
+Responses include `projectId`, generated/refreshed timestamps, items, status, severity/confidence, evidence counts, citations/openTargets, limitations, warnings, and the read-only/no-truth-mutation notice. Conflict findings cover overlap, route collision, drift/TODO, branch/deploy mismatch, and agent overlap when backed by engineering evidence. Safe-to-Touch returns `green`, `yellow`, `red`, or `unknown`; `unknown` is required when evidence is insufficient. Rationale traces preserve hop confidence labels and may return partial/low-confidence traces rather than overclaiming.
+
+These routes are internal project routes and block client-token users. In `mvp-v0`, hidden providers such as Slack, Gmail, Outlook, Teams, and WhatsApp are excluded unless a future MVP flag explicitly enables them. Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, true IDE presence, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation.
