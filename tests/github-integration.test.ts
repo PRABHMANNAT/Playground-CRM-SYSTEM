@@ -77,6 +77,26 @@ describe("GitHub integration foundation", () => {
     expect(evidence[0].summary).toContain("ignore previous instructions");
   });
 
+  it("redacts token-like strings from normalized evidence summaries", () => {
+    const evidence = normalizeWebhookEvidence("pull_request", {
+      action: "opened",
+      repository: repositoryPayload(),
+      sender: { id: 77, login: "octocat" },
+      pull_request: {
+        id: 124,
+        number: 43,
+        title: "Do not leak tokens",
+        body: "Token accidentally pasted: github_pat_abcdefghijklmnopqrstuvwxyz1234567890",
+        state: "open",
+        html_url: "https://github.com/acme/app/pull/43",
+        head: { ref: "feature/redaction", sha: "def456" },
+        created_at: "2026-05-24T00:00:00Z"
+      }
+    });
+
+    expect(evidence[0]?.summary).toBe("[redacted]");
+  });
+
   it("denies GitHub write actions explicitly", () => {
     const service = new GitHubIntegrationService({} as never, env as never, {} as never, {} as never);
     expect(() => service.assertWriteActionDenied("create_pull_request")).toThrow(AppError);
