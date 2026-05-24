@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: 7c8fb2b
+Git commit: c798363
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -119,6 +119,7 @@ Source files used:
 - `prisma/migrations/0027_orchestra_mcp_step4/migration.sql`
 - `prisma/migrations/0028_agent_quality_drift_step5/migration.sql`
 - `prisma/migrations/0029_product_brain_agent_files_step1/migration.sql`
+- `prisma/migrations/0030_product_brain_agent_files_step2/migration.sql`
 - `prisma/schema.prisma`
 - `src/app/build-app.ts`
 - `src/config/env.ts`
@@ -241,7 +242,7 @@ Prisma model count: 64
 
 Prisma enum count: 89
 
-Migration count: 29
+Migration count: 30
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -5629,11 +5630,17 @@ enum AgentMarkdownFileKind {
 
 ### AgentMarkdownFileStatus
 
-Values: `active`, `archived`
+Values: `active`, `current`, `stale`, `generation_failed`, `sync_pending`, `sync_failed`, `manual_conflict`, `archived`
 
 ```prisma
 enum AgentMarkdownFileStatus {
   active
+  current
+  stale
+  generation_failed
+  sync_pending
+  sync_failed
+  manual_conflict
   archived
 }
 ```
@@ -5653,12 +5660,18 @@ enum AgentMarkdownFileVersionStatus {
 
 ### AgentMarkdownSyncMode
 
-Values: `preview`, `generate`, `future_download`, `future_local_cli`, `future_github_pr`
+Values: `preview`, `generate`, `refresh`, `diff`, `download`, `manifest`, `local_cli`, `mcp_read`, `future_download`, `future_local_cli`, `future_github_pr`
 
 ```prisma
 enum AgentMarkdownSyncMode {
   preview
   generate
+  refresh
+  diff
+  download
+  manifest
+  local_cli
+  mcp_read
   future_download
   future_local_cli
   future_github_pr
@@ -6188,6 +6201,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0027_orchestra_mcp_step4 | prisma/migrations/0027_orchestra_mcp_step4/migration.sql | 1527 |
 | 0028_agent_quality_drift_step5 | prisma/migrations/0028_agent_quality_drift_step5/migration.sql | 3583 |
 | 0029_product_brain_agent_files_step1 | prisma/migrations/0029_product_brain_agent_files_step1/migration.sql | 6759 |
+| 0030_product_brain_agent_files_step2 | prisma/migrations/0030_product_brain_agent_files_step2/migration.sql | 1033 |
 
 
 ## 7. API Request/Response Schemas
@@ -6236,11 +6250,22 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets | internalAuthGuard |
 | src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId | internalAuthGuard |
 | src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/archive | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/conflicts | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/diff | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/download | internalAuthGuard |
 | src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/latest | internalAuthGuard |
 | src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions | internalAuthGuard |
 | src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions/:versionId | internalAuthGuard |
 | src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/generate | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/manifest | internalAuthGuard |
 | src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/preview | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/refresh | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/staleness | internalAuthGuard |
+| src/modules/agent-files/routes.ts | POST | /projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs | internalAuthGuard |
+| src/modules/agent-files/routes.ts | GET | /projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs/:syncRunId | internalAuthGuard |
+| src/modules/agent-files/routes.ts | PATCH | /projects/:projectId/agent-files/file-sets/:fileSetId/sync-runs/:syncRunId | internalAuthGuard |
 | src/modules/auth/routes.ts | POST | /login | public or route-local validation |
 | src/modules/auth/routes.ts | POST | /logout | authGuard |
 | src/modules/auth/routes.ts | GET | /me | authGuard |
@@ -6454,8 +6479,15 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/agent-files/schemas.ts | agentFileSetParamsSchema |
 | src/modules/agent-files/schemas.ts | agentFileParamsSchema |
 | src/modules/agent-files/schemas.ts | agentFileVersionParamsSchema |
+| src/modules/agent-files/schemas.ts | agentFileSyncRunParamsSchema |
 | src/modules/agent-files/schemas.ts | createAgentFileSetSchema |
 | src/modules/agent-files/schemas.ts | previewAgentFileSetSchema |
+| src/modules/agent-files/schemas.ts | refreshAgentFileSetSchema |
+| src/modules/agent-files/schemas.ts | agentFileConflictTypeSchema |
+| src/modules/agent-files/schemas.ts | reportAgentFileConflictSchema |
+| src/modules/agent-files/schemas.ts | syncRunStatusSchema |
+| src/modules/agent-files/schemas.ts | createAgentFileSyncRunSchema |
+| src/modules/agent-files/schemas.ts | updateAgentFileSyncRunSchema |
 | src/modules/agent-files/schemas.ts | listAgentFileSetsQuerySchema |
 | src/modules/brain/schemas.ts | evidenceRefSchema |
 | src/modules/brain/schemas.ts | sourcePackageSchema |

@@ -30,6 +30,10 @@ export const agentFileVersionParamsSchema = agentFileParamsSchema.extend({
   versionId: z.string().uuid()
 });
 
+export const agentFileSyncRunParamsSchema = agentFileSetParamsSchema.extend({
+  syncRunId: z.string().uuid()
+});
+
 export const createAgentFileSetSchema = z
   .object({
     name: safeText("name", 2, 120).optional(),
@@ -50,6 +54,58 @@ export const previewAgentFileSetSchema = z
   .strict()
   .default({});
 
+export const refreshAgentFileSetSchema = z
+  .object({
+    branchProfile: agentFileBranchProfileSchema.optional(),
+    staleOnly: z.boolean().default(false),
+    fileIds: z.array(z.string().uuid()).max(20).optional()
+  })
+  .strict()
+  .default({});
+
+export const agentFileConflictTypeSchema = z.enum([
+  "missing_markers",
+  "generated_zone_modified",
+  "manual_zone_parse_failed",
+  "local_file_deleted",
+  "local_hash_mismatch",
+  "unsupported_file_path",
+  "unknown"
+]);
+
+export const reportAgentFileConflictSchema = z
+  .object({
+    fileId: z.string().uuid(),
+    conflictType: agentFileConflictTypeSchema,
+    markerStatus: z.enum(["valid", "missing_markers", "manual_zone_parse_failed"]).default("missing_markers"),
+    localContentHash: safeText("localContentHash", 1, 128).optional(),
+    localGeneratedZoneHash: safeText("localGeneratedZoneHash", 1, 128).optional(),
+    localManualZoneHash: safeText("localManualZoneHash", 1, 128).optional(),
+    conflictSummary: safeText("conflictSummary", 1, 500).optional()
+  })
+  .strict();
+
+export const syncRunStatusSchema = z.enum(["running", "completed", "completed_with_warnings", "failed"]);
+
+export const createAgentFileSyncRunSchema = z
+  .object({
+    mode: z.enum(["download", "local_cli"]),
+    status: syncRunStatusSchema.default("running"),
+    summary: z.record(z.unknown()).optional(),
+    changedFiles: z.array(z.record(z.unknown())).max(100).optional(),
+    warnings: z.array(safeText("warning", 1, 500)).max(50).optional()
+  })
+  .strict();
+
+export const updateAgentFileSyncRunSchema = z
+  .object({
+    status: syncRunStatusSchema,
+    summary: z.record(z.unknown()).optional(),
+    changedFiles: z.array(z.record(z.unknown())).max(100).optional(),
+    warnings: z.array(safeText("warning", 1, 500)).max(50).optional()
+  })
+  .strict();
+
 export const listAgentFileSetsQuerySchema = z
   .object({
     includeArchived: z.coerce.boolean().default(false)
@@ -58,4 +114,8 @@ export const listAgentFileSetsQuerySchema = z
 
 export type CreateAgentFileSetInput = z.infer<typeof createAgentFileSetSchema>;
 export type PreviewAgentFileSetInput = z.infer<typeof previewAgentFileSetSchema>;
+export type RefreshAgentFileSetInput = z.infer<typeof refreshAgentFileSetSchema>;
+export type ReportAgentFileConflictInput = z.infer<typeof reportAgentFileConflictSchema>;
+export type SyncRunCreateInput = z.infer<typeof createAgentFileSyncRunSchema>;
+export type SyncRunUpdateInput = z.infer<typeof updateAgentFileSyncRunSchema>;
 export type ListAgentFileSetsQuery = z.infer<typeof listAgentFileSetsQuerySchema>;

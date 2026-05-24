@@ -208,6 +208,7 @@ export function buildContext(input: {
     projectService,
     agentContextPackService,
     agentRunMemoryService,
+    agentFilesService,
     auditService
   );
 

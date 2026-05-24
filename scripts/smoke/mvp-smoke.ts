@@ -277,6 +277,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "agent_quality_review", title: "Review Agent Run drift", method: "POST", path: "/v1/projects/:projectId/agent-runs/:runId/quality-reviews", assertion: "manual run review flags drift, test/docs gaps, MVP violations, and follow-ups without mutating truth", critical: true },
   { id: "agent_quality_socrates", title: "Ask Socrates about Step 5 review results", method: "POST", path: "/v1/projects/:projectId/socrates/sessions/:sessionId/messages/stream", assertion: "Socrates can cite agent_quality_review evidence and open target", critical: true },
   { id: "agent_files", title: "Preview/generate Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/default/generate", assertion: "all seven generated Markdown files exist inside Orchestra only and include MVP-safe branch rules", critical: true },
+  { id: "agent_files_step2", title: "Refresh/diff/download MVP Product Brain Agent Files", method: "POST", path: "/v1/projects/:projectId/agent-files/file-sets/:fileSetId/refresh", assertion: "staleness, refresh, diff, manifest, latest, and bundle contracts work without repo writes or disabled-provider leakage", critical: true },
   { id: "mcp_readiness", title: "MCP readiness and token contracts", method: "GET", path: "/v1/mcp/readiness", assertion: "MVP MCP is local/team only, read-only by default, token-scoped, and controlled writes are gated", critical: true },
   { id: "mcp_context", title: "MCP read-only context tools", method: "POST", path: "/v1/mcp", assertion: "MVP MCP exposes read-only project context and excludes hidden providers unless enabled", critical: true },
   { id: "diagram_generate", title: "Generate Mermaid diagram", method: "POST", path: "/v1/projects/:projectId/diagrams/generate", assertion: "Mermaid source is valid; saved diagramId is asserted by the save step", critical: true },
@@ -1573,7 +1574,23 @@ async function runHttp(config: MvpSmokeConfig) {
     const generatedData = dataOf(generated);
     runner.assert(step, optionalArrayPath(generatedData, ["files"]).length === 7, "default MVP agent file generate persists all seven files", generated.body);
     runner.assert(step, getPath(generatedData, ["noRepoWrite"]) === true, "agent files do not write to GitHub or local repo", generated.body);
-    runner.assert(step, JSON.stringify(generatedData).includes("generated Markdown inside Orchestra only"), "limitations are present", generated.body);
+    runner.assert(step, JSON.stringify(generatedData).includes("inside Orchestra only"), "limitations are present", generated.body);
+  });
+
+  await runner.step("agent_files_step2", "Refresh/diff/download MVP Product Brain Agent Files", async (step) => {
+    const projectId = runner.getId("projectId");
+    const fileSetId = runner.getId("agentFileSetId");
+    const staleness = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/staleness`, undefined, { token: managerToken });
+    runner.assert(step, optionalArrayPath(dataOf(staleness), ["files"]).length === 7, "staleness contract returns all seven files", staleness.body);
+    const diff = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/diff`, undefined, { token: managerToken });
+    runner.assert(step, typeof getPath(dataOf(diff), ["summary"]) === "object", "diff summary exists", diff.body);
+    const refresh = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/refresh`, { staleOnly: true }, { token: managerToken });
+    runner.assert(step, getPath(dataOf(refresh), ["noRepoWrite"]) === true, "refresh does not write repo files", refresh.body);
+    const manifest = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/manifest`, undefined, { token: managerToken });
+    runner.assert(step, optionalArrayPath(dataOf(manifest), ["files"]).length === 7, "manifest includes all generated files", manifest.body);
+    const download = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/download`, undefined, { token: managerToken });
+    runner.assert(step, JSON.stringify(dataOf(download)).includes("README_GENERATED_BY_ORCHESTRA.md"), "download bundle includes generated README", download.body);
+    runner.assert(step, !JSON.stringify(dataOf(download)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 2 outputs do not leak disabled providers", download.body);
   });
 
   await runner.step("responsibility", "Create responsibility/task", async (step) => {

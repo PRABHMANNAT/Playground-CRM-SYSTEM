@@ -12,6 +12,8 @@ function createHarness() {
   const files: any[] = [];
   const versions: any[] = [];
   const syncRuns: any[] = [];
+  let productBrainId = "brain-v1";
+  let productBrainVersionNumber = 1;
 
   const prisma = {
     project: {
@@ -37,12 +39,17 @@ function createHarness() {
     },
     agentMarkdownFile: {
       createMany: vi.fn(async ({ data }: any) => {
-        data.forEach((item: any, index: number) => files.push({ id: `file-${index + 1}`, ...item, createdAt: new Date("2026-05-01T00:00:00.000Z"), updatedAt: new Date("2026-05-01T00:00:00.000Z"), archivedAt: null }));
+        data.forEach((item: any, index: number) => files.push({ id: `37e6d602-cc1b-4cc9-bc6c-5547241fbf9${index}`, ...item, status: item.status ?? "active", createdAt: new Date("2026-05-01T00:00:00.000Z"), updatedAt: new Date("2026-05-01T00:00:00.000Z"), archivedAt: null }));
         return { count: data.length };
       }),
       findFirst: vi.fn(async ({ where }: any) => {
         const file = files.find((item) => item.id === where.id && item.fileSetId === where.fileSetId);
         return file ? { ...file, versions: versions.filter((version) => version.fileId === file.id).sort((a, b) => b.versionNumber - a.versionNumber).slice(0, 1) } : null;
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const file = files.find((item) => item.id === where.id);
+        if (file) Object.assign(file, data, { updatedAt: new Date("2026-05-04T00:00:00.000Z") });
+        return file;
       })
     },
     agentMarkdownFileVersion: {
@@ -59,12 +66,19 @@ function createHarness() {
         const row = { id: `sync-${syncRuns.length + 1}`, ...data, createdAt: new Date("2026-05-03T00:00:00.000Z") };
         syncRuns.push(row);
         return row;
+      }),
+      findMany: vi.fn(async ({ where }: any) => syncRuns.filter((row) => row.projectId === where.projectId && row.fileSetId === where.fileSetId)),
+      findFirst: vi.fn(async ({ where }: any) => syncRuns.find((row) => row.id === where.id && row.projectId === where.projectId && row.fileSetId === where.fileSetId) ?? null),
+      update: vi.fn(async ({ where, data }: any) => {
+        const row = syncRuns.find((item) => item.id === where.id);
+        if (row) Object.assign(row, data);
+        return row;
       })
     },
     artifactVersion: {
       findFirst: vi.fn(async ({ where }: any) =>
         where.artifactType === "product_brain"
-          ? { id: "brain-v1", projectId, artifactType: "product_brain", versionNumber: 1, status: "accepted", payloadJson: { mission: "Keep Product Brain current." }, changeSummary: "Accepted truth", createdAt: new Date("2026-05-01T00:00:00.000Z") }
+          ? { id: productBrainId, projectId, artifactType: "product_brain", versionNumber: productBrainVersionNumber, status: "accepted", payloadJson: { mission: "Keep Product Brain current." }, changeSummary: "Accepted truth", createdAt: new Date("2026-05-01T00:00:00.000Z") }
           : { id: "live-v1", projectId, artifactType: "live_doc", versionNumber: 1, status: "accepted", payloadJson: { summary: "Live Doc current layer." }, changeSummary: "Current live doc", createdAt: new Date("2026-05-01T00:00:00.000Z") }
       )
     },
@@ -102,7 +116,18 @@ function createHarness() {
     projectService as any,
     auditService as any
   );
-  return { service, prisma, auditService, files, versions, syncRuns };
+  return {
+    service,
+    prisma,
+    auditService,
+    files,
+    versions,
+    syncRuns,
+    setProductBrainVersion: (id: string, versionNumber: number) => {
+      productBrainId = id;
+      productBrainVersionNumber = versionNumber;
+    }
+  };
 }
 
 describe("Product Brain Agent Files foundation", () => {
@@ -155,6 +180,67 @@ describe("Product Brain Agent Files foundation", () => {
     expect(versions).toHaveLength(7);
     expect(generated.noRepoWrite).toBe(true);
     expect(generated.files.every((file: any) => /^[a-f0-9]{64}$/.test(file.contentHash))).toBe(true);
+    expect(generated.files.every((file: any) => file.contentMarkdown.includes("ORCHESTRA BEGIN generated"))).toBe(true);
+    expect(generated.files.every((file: any) => file.contentMarkdown.includes("ORCHESTRA BEGIN manual-notes"))).toBe(true);
     expect(generated.files.find((file: any) => file.filePath.endsWith("AGENT_MEMORY.md"))?.contentMarkdown).toContain("implementation evidence, not Product Brain truth");
+  });
+
+  it("detects Product Brain staleness and refreshes stale MVP files without repo writes", async () => {
+    const { service, versions, setProductBrainVersion, auditService } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+    setProductBrainVersion("brain-v2", 2);
+
+    const staleness = await service.getStaleness(projectId, fileSet.id, actorUserId);
+    expect(staleness.staleFileCount).toBe(7);
+    expect(JSON.stringify(staleness)).toContain("product_brain");
+
+    const refreshed = await service.refreshFileSet(projectId, fileSet.id, actorUserId, { staleOnly: true });
+    expect(refreshed.changedFiles).toHaveLength(7);
+    expect(versions).toHaveLength(14);
+    expect(refreshed.noRepoWrite).toBe(true);
+    expect(JSON.stringify(refreshed)).not.toContain("hidden Slack text");
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.refreshed" }));
+  });
+
+  it("returns MVP manifest, diff, latest file, and download bundle contracts without disabled provider leakage", async () => {
+    const { service } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    const generated = await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+
+    const manifest = await service.getManifest(projectId, fileSet.id, actorUserId);
+    expect(manifest.files).toHaveLength(7);
+    expect(manifest.noGitHubWrite).toBe(true);
+    expect(JSON.stringify(manifest)).not.toContain("hidden Slack text");
+
+    const diff = await service.getDiff(projectId, fileSet.id, actorUserId);
+    expect(diff.summary.unchanged).toBe(7);
+
+    const latest = await service.getLatestFile(projectId, fileSet.id, generated.files[0].fileId, actorUserId);
+    expect(latest.latestVersion.contentMarkdown).toContain("ORCHESTRA BEGIN generated");
+
+    const bundle = await service.downloadBundle(projectId, fileSet.id, actorUserId);
+    expect(bundle.files.map((file: any) => file.path)).toEqual(
+      expect.arrayContaining(["AGENTS.md", "manifest.json", "README_GENERATED_BY_ORCHESTRA.md"])
+    );
+    expect(JSON.stringify(bundle)).not.toContain("hidden Slack text");
+    expect(bundle.noGitHubWrite).toBe(true);
+  });
+
+  it("records MVP local CLI conflicts as sync metadata without mutating Product Brain truth", async () => {
+    const { service, files, syncRuns } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    const generated = await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+    const result = await service.reportConflict(projectId, fileSet.id, actorUserId, {
+      fileId: generated.files[0].fileId,
+      conflictType: "generated_zone_modified",
+      markerStatus: "valid",
+      localContentHash: "abc123",
+      conflictSummary: "Local generated zone differs from latest Orchestra hash."
+    });
+
+    expect(result.status).toBe("manual_conflict");
+    expect(files.find((file) => file.id === generated.files[0].fileId)?.status).toBe("manual_conflict");
+    expect(syncRuns.at(-1)?.mode).toBe("local_cli");
   });
 });

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
@@ -12,7 +11,23 @@ import {
   toApiBranchProfile,
   toDbBranchProfile
 } from "./default-files.js";
-import type { CreateAgentFileSetInput, ListAgentFileSetsQuery, PreviewAgentFileSetInput } from "./schemas.js";
+import type {
+  CreateAgentFileSetInput,
+  ListAgentFileSetsQuery,
+  PreviewAgentFileSetInput,
+  RefreshAgentFileSetInput,
+  ReportAgentFileConflictInput,
+  SyncRunCreateInput,
+  SyncRunUpdateInput
+} from "./schemas.js";
+import {
+  buildBundleReadme,
+  diffSummary,
+  parseAgentFileZones,
+  preserveManualZone,
+  sha256,
+  wrapGeneratedMarkdown
+} from "./sync.js";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -51,6 +66,14 @@ type Projection = {
   limitations: string[];
   warnings: string[];
   staleReasons: string[];
+};
+
+type StaleReason = {
+  domain: string;
+  severity: "info" | "warning" | "critical";
+  generated: string | null;
+  current: string | null;
+  explanation: string;
 };
 
 const HIDDEN_MVP_PROVIDERS = new Set(["slack", "gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
@@ -223,6 +246,343 @@ export class AgentFilesService {
     return { ...result, files: persistedFiles, syncRunId: syncRun.id, noRepoWrite: true };
   }
 
+  async getStaleness(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const state = await this.computeFileSetState(fileSet);
+    for (const file of state.files) {
+      await this.safeUpdateFileStatus(file.fileId, file.stale ? "stale" : "current");
+      if (file.stale) {
+        await this.audit(project.orgId, projectId, actorUserId, "agent_file.marked_stale", file.fileId, {
+          fileSetId,
+          filePath: file.filePath,
+          reasons: file.staleReasons.map((reason: StaleReason) => ({ domain: reason.domain, severity: reason.severity }))
+        });
+      }
+    }
+    return {
+      projectId,
+      fileSetId,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: state.current.branchProfile,
+      staleFileCount: state.files.filter((file: any) => file.stale).length,
+      conflictFileCount: state.files.filter((file: any) => file.status === "manual_conflict").length,
+      files: state.files,
+      limitations: state.current.limitations,
+      warnings: state.current.warnings,
+      noRepoWrite: true
+    };
+  }
+
+  async refreshFileSet(projectId: string, fileSetId: string, actorUserId: string, input: RefreshAgentFileSetInput = { staleOnly: false }) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const state = await this.computeFileSetState(fileSet, input.branchProfile);
+    const selected = new Set(input.fileIds ?? []);
+    const generatedAt = new Date();
+    const changedFiles: any[] = [];
+    const unchangedFiles: any[] = [];
+    const conflictedFiles: any[] = [];
+
+    for (const file of state.files) {
+      if (selected.size && !selected.has(file.fileId)) continue;
+      if (input.staleOnly && !file.stale) {
+        unchangedFiles.push(file);
+        continue;
+      }
+      if (file.status === "manual_conflict") {
+        conflictedFiles.push(file);
+        continue;
+      }
+      const next = state.current.files.find((item: any) => item.fileId === file.fileId);
+      if (!next) continue;
+      const latest = file.latestVersionRaw;
+      if (latest?.contentHash === next.contentHash) {
+        await this.safeUpdateFileStatus(file.fileId, "current");
+        unchangedFiles.push(file);
+        continue;
+      }
+      const version = await (this.prisma as any).agentMarkdownFileVersion.create({
+        data: this.versionData(project, fileSetId, file.fileId, actorUserId, state.current, next, generatedAt, Number(latest?.versionNumber ?? 0) + 1)
+      });
+      await this.safeUpdateFileStatus(file.fileId, "current");
+      const persisted = { ...next, latestVersion: this.toVersionDto(version, false) };
+      changedFiles.push(persisted);
+      await this.audit(project.orgId, projectId, actorUserId, "agent_file.version_created", file.fileId, {
+        fileSetId,
+        filePath: file.filePath,
+        versionNumber: version.versionNumber,
+        contentHash: next.contentHash,
+        mode: "refresh"
+      });
+    }
+
+    const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: this.syncRunData(project, fileSetId, actorUserId, "refresh", {
+        ...state.current,
+        files: changedFiles,
+        warnings: [...state.current.warnings, ...conflictedFiles.map((file: any) => `Manual conflict blocked refresh for ${file.filePath}.`)]
+      })
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.refreshed", fileSetId, {
+      branchProfile: state.current.branchProfile,
+      changedFileCount: changedFiles.length,
+      unchangedFileCount: unchangedFiles.length,
+      conflictFileCount: conflictedFiles.length,
+      staleOnly: Boolean(input.staleOnly),
+      syncRunId: syncRun.id,
+      noRepoWrite: true
+    });
+    return {
+      ...state.current,
+      files: state.files.map((file: any) => changedFiles.find((changed: any) => changed.fileId === file.fileId) ?? file),
+      changedFiles,
+      unchangedFiles,
+      conflictedFiles,
+      syncRunId: syncRun.id,
+      noRepoWrite: true
+    };
+  }
+
+  async getDiff(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const state = await this.computeFileSetState(fileSet);
+    const files = state.files.map((file: any) => {
+      const next = state.current.files.find((item: any) => item.fileId === file.fileId);
+      const action = file.status === "manual_conflict" ? "conflict" : !file.latestVersionRaw ? "create" : file.stale ? "update" : "unchanged";
+      return {
+        fileId: file.fileId,
+        filePath: file.filePath,
+        action,
+        stale: file.stale,
+        conflictStatus: file.status === "manual_conflict" ? "manual_conflict" : null,
+        summary: next ? diffSummary(file.latestVersionRaw?.contentMarkdown, next.contentMarkdown) : null,
+        staleReasons: file.staleReasons,
+        warnings: file.warnings,
+        limitations: file.limitations
+      };
+    });
+    await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: this.syncRunData(project, fileSetId, actorUserId, "diff", { ...state.current, files })
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.diff_generated", fileSetId, {
+      branchProfile: state.current.branchProfile,
+      fileCount: files.length,
+      noRepoWrite: true
+    });
+    return {
+      projectId,
+      fileSetId,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: state.current.branchProfile,
+      files,
+      summary: {
+        create: files.filter((file: any) => file.action === "create").length,
+        update: files.filter((file: any) => file.action === "update").length,
+        unchanged: files.filter((file: any) => file.action === "unchanged").length,
+        conflict: files.filter((file: any) => file.action === "conflict").length
+      },
+      productBrainVersion: state.current.productBrainVersion,
+      liveDocVersion: state.current.liveDocVersion,
+      limitations: state.current.limitations,
+      warnings: state.current.warnings,
+      noRepoWrite: true
+    };
+  }
+
+  async getManifest(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const state = await this.computeFileSetState(fileSet);
+    const manifest = this.buildManifestDto(fileSet, state);
+    await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: this.syncRunData(project, fileSetId, actorUserId, "manifest", { ...state.current, files: manifest.files })
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.manifest_generated", fileSetId, {
+      branchProfile: state.current.branchProfile,
+      fileCount: manifest.files.length
+    });
+    return manifest;
+  }
+
+  async downloadBundle(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const fileSet = await this.loadFileSet(projectId, fileSetId);
+    const state = await this.computeFileSetState(fileSet);
+    const manifest = this.buildManifestDto(fileSet, state);
+    const generatedAt = new Date().toISOString();
+    const markdownFiles = state.files.map((file: any) => {
+      const latest = file.latestVersionRaw;
+      const next = state.current.files.find((item: any) => item.fileId === file.fileId);
+      const contentMarkdown = latest?.contentMarkdown ?? next?.contentMarkdown ?? "";
+      return { path: file.filePath, contentMarkdown, contentHash: sha256(contentMarkdown) };
+    });
+    const manifestContent = JSON.stringify(manifest, null, 2);
+    const readmeContent = buildBundleReadme({
+      projectId,
+      fileSetId,
+      branchProfile: state.current.branchProfile,
+      targetBranch: fileSet.targetBranch,
+      generatedAt,
+      limitations: state.current.limitations,
+      warnings: state.current.warnings
+    });
+    const files = [
+      ...markdownFiles,
+      { path: "manifest.json", contentMarkdown: manifestContent, contentHash: sha256(manifestContent) },
+      { path: "README_GENERATED_BY_ORCHESTRA.md", contentMarkdown: readmeContent, contentHash: sha256(readmeContent) }
+    ];
+    const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: this.syncRunData(project, fileSetId, actorUserId, "download", { ...state.current, files })
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.downloaded", fileSetId, {
+      branchProfile: state.current.branchProfile,
+      fileCount: files.length,
+      syncRunId: syncRun.id,
+      noGitHubWrite: true,
+      noRepoWrite: true
+    });
+    return {
+      projectId,
+      fileSetId,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: state.current.branchProfile,
+      contentType: "application/vnd.orchestra.agent-files.bundle+json",
+      generatedAt,
+      files,
+      manifest,
+      syncRunId: syncRun.id,
+      noRepoWrite: true,
+      noGitHubWrite: true
+    };
+  }
+
+  async getLatestFile(projectId: string, fileSetId: string, fileId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const file = await this.getFile(projectId, fileSetId, fileId, actorUserId);
+    const version = await (this.prisma as any).agentMarkdownFileVersion.findFirst({
+      where: { projectId, fileSetId, fileId },
+      orderBy: { versionNumber: "desc" }
+    });
+    if (!version) throw new AppError(404, "Generated file version not found", "agent_file_version_not_found");
+    const project = await this.loadProject(projectId);
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.latest_fetched", fileId, { fileSetId, filePath: file.filePath });
+    return { ...file, latestVersion: this.toVersionDto(version, true), zones: parseAgentFileZones(version.contentMarkdown), noRepoWrite: true };
+  }
+
+  async reportConflict(projectId: string, fileSetId: string, actorUserId: string, input: ReportAgentFileConflictInput) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    const file = await this.getFile(projectId, fileSetId, input.fileId, actorUserId);
+    await this.safeUpdateFileStatus(input.fileId, "manual_conflict");
+    const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId,
+        fileSetId,
+        mode: "local_cli",
+        status: "completed_with_warnings",
+        summaryJson: {
+          fileId: input.fileId,
+          filePath: file.filePath,
+          conflictType: input.conflictType,
+          markerStatus: input.markerStatus,
+          conflictSummary: input.conflictSummary,
+          generatedZoneHash: input.localGeneratedZoneHash ?? null,
+          manualZoneHash: input.localManualZoneHash ?? null,
+          localContentHash: input.localContentHash ?? null
+        },
+        changedFilesJson: [{ fileId: input.fileId, filePath: file.filePath, conflictType: input.conflictType }],
+        warningsJson: [`Local sync conflict reported: ${input.conflictType}.`],
+        limitationsJson: ["Conflict reports are sync metadata, not Product Brain truth."],
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: new Date()
+      }
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.conflict_detected", input.fileId, {
+      fileSetId,
+      filePath: file.filePath,
+      conflictType: input.conflictType,
+      markerStatus: input.markerStatus,
+      syncRunId: syncRun.id
+    });
+    return { fileId: input.fileId, fileSetId, status: "manual_conflict", syncRunId: syncRun.id };
+  }
+
+  async createSyncRun(projectId: string, fileSetId: string, actorUserId: string, input: SyncRunCreateInput) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    await this.loadFileSet(projectId, fileSetId);
+    const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
+      data: {
+        orgId: project.orgId,
+        projectId,
+        fileSetId,
+        mode: input.mode,
+        status: input.status ?? "running",
+        summaryJson: input.summary ?? {},
+        changedFilesJson: input.changedFiles ?? [],
+        warningsJson: input.warnings ?? [],
+        limitationsJson: ["Sync runs are operational metadata, not Product Brain truth."],
+        createdByUserId: actorUserId,
+        startedAt: new Date(),
+        finishedAt: input.status && input.status !== "running" ? new Date() : null
+      }
+    });
+    await this.audit(project.orgId, projectId, actorUserId, "agent_file.sync_started", fileSetId, {
+      mode: input.mode,
+      syncRunId: syncRun.id,
+      noRepoWrite: true
+    });
+    return this.toSyncRunDto(syncRun);
+  }
+
+  async listSyncRuns(projectId: string, fileSetId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    await this.loadFileSet(projectId, fileSetId);
+    const rows = await (this.prisma as any).agentMarkdownSyncRun.findMany({
+      where: { projectId, fileSetId },
+      orderBy: { createdAt: "desc" },
+      take: 50
+    });
+    return { items: rows.map((row: any) => this.toSyncRunDto(row)), meta: { totalCount: rows.length } };
+  }
+
+  async getSyncRun(projectId: string, fileSetId: string, syncRunId: string, actorUserId: string) {
+    await this.ensureAccess(projectId, actorUserId);
+    const row = await (this.prisma as any).agentMarkdownSyncRun.findFirst({ where: { id: syncRunId, projectId, fileSetId } });
+    if (!row) throw new AppError(404, "Agent file sync run not found", "agent_file_sync_run_not_found");
+    return this.toSyncRunDto(row);
+  }
+
+  async updateSyncRun(projectId: string, fileSetId: string, syncRunId: string, actorUserId: string, input: SyncRunUpdateInput) {
+    await this.ensureAccess(projectId, actorUserId);
+    const project = await this.loadProject(projectId);
+    await this.getSyncRun(projectId, fileSetId, syncRunId, actorUserId);
+    const updated = await (this.prisma as any).agentMarkdownSyncRun.update({
+      where: { id: syncRunId },
+      data: {
+        status: input.status,
+        summaryJson: input.summary ?? undefined,
+        changedFilesJson: input.changedFiles ?? undefined,
+        warningsJson: input.warnings ?? undefined,
+        finishedAt: input.status === "running" ? null : new Date()
+      }
+    });
+    await this.audit(project.orgId, projectId, actorUserId, input.status === "failed" ? "agent_file.sync_failed" : "agent_file.sync_completed", fileSetId, {
+      syncRunId,
+      status: input.status
+    });
+    return this.toSyncRunDto(updated);
+  }
+
   async getFile(projectId: string, fileSetId: string, fileId: string, actorUserId: string) {
     await this.ensureAccess(projectId, actorUserId);
     const file = await (this.prisma as any).agentMarkdownFile.findFirst({
@@ -264,14 +624,197 @@ export class AgentFilesService {
     return this.toFileSetDto({ ...updated, files: [] });
   }
 
+  private async computeFileSetState(fileSet: any, overrideProfile?: AgentMarkdownBranchProfileApi) {
+    const current = await this.buildFiles(fileSet, overrideProfile);
+    const currentById = new Map(current.files.map((file: any) => [file.fileId, file]));
+    const files = (fileSet.files ?? []).map((file: any) => {
+      const latest = file.versions?.[0] ?? null;
+      const next = currentById.get(file.id) as any | undefined;
+      const staleReasons = this.computeStaleReasons(latest, next, current, fileSet);
+      const zones = latest?.contentMarkdown ? parseAgentFileZones(latest.contentMarkdown) : null;
+      const hasConflict = file.status === "manual_conflict" || zones?.markerStatus === "manual_zone_parse_failed";
+      return {
+        fileId: file.id,
+        filePath: file.filePath,
+        fileKind: file.fileKind,
+        templateKey: file.templateKey,
+        title: file.title,
+        currentStatus: hasConflict ? "manual_conflict" : staleReasons.length ? "stale" : "current",
+        status: hasConflict ? "manual_conflict" : staleReasons.length ? "stale" : "current",
+        stale: staleReasons.length > 0,
+        staleReasons,
+        conflictStatus: hasConflict ? "manual_conflict" : null,
+        latestVersion: latest ? this.toVersionDto(latest, false) : null,
+        latestVersionRaw: latest,
+        contentHash: next?.contentHash ?? latest?.contentHash ?? null,
+        generatedZoneHash: zones?.generatedZoneHash ?? next?.generatedZoneHash ?? null,
+        manualZoneHash: zones?.manualZoneHash ?? next?.manualZoneHash ?? null,
+        markerStatus: zones?.markerStatus ?? next?.markerStatus ?? "missing_markers",
+        productBrainVersion: current.productBrainVersion,
+        liveDocVersion: current.liveDocVersion,
+        contextPackIds: current.contextPackIds,
+        agentRunCutoffAt: current.agentRunCutoffAt,
+        reviewCutoffAt: current.reviewCutoffAt,
+        limitations: next?.limitations ?? current.limitations,
+        warnings: next?.warnings ?? current.warnings,
+        citations: next?.citations ?? [],
+        openTargets: next?.openTargets ?? []
+      };
+    });
+    return { current, files };
+  }
+
+  private computeStaleReasons(latest: any | null, next: any | undefined, current: any, fileSet: any): StaleReason[] {
+    const reasons: StaleReason[] = [];
+    if (!latest) {
+      reasons.push({
+        domain: "generated_file",
+        severity: "critical",
+        generated: null,
+        current: next?.contentHash ?? null,
+        explanation: "No generated version exists for this required agent file."
+      });
+      return reasons;
+    }
+    if (latest.generatedFromProductBrainVersionId !== (current.productBrainVersion?.artifactVersionId ?? null)) {
+      reasons.push({
+        domain: "product_brain",
+        severity: "critical",
+        generated: latest.generatedFromProductBrainVersionId,
+        current: current.productBrainVersion?.artifactVersionId ?? null,
+        explanation: "The current Product Brain version differs from the version used to generate this file."
+      });
+    }
+    if (latest.generatedFromLiveDocVersionId !== (current.liveDocVersion?.artifactVersionId ?? null)) {
+      reasons.push({
+        domain: "live_doc",
+        severity: "warning",
+        generated: latest.generatedFromLiveDocVersionId,
+        current: current.liveDocVersion?.artifactVersionId ?? null,
+        explanation: "The current Live Doc version differs from the version used to generate this file."
+      });
+    }
+    if (dateIso(latest.agentRunCutoffAt) !== dateIso(current.agentRunCutoffAt)) {
+      reasons.push({
+        domain: "agent_runs",
+        severity: "warning",
+        generated: dateIso(latest.agentRunCutoffAt),
+        current: dateIso(current.agentRunCutoffAt),
+        explanation: "Agent run memory changed after this file was generated."
+      });
+    }
+    if (dateIso(latest.reviewCutoffAt) !== dateIso(current.reviewCutoffAt)) {
+      reasons.push({
+        domain: "agent_quality_reviews",
+        severity: "warning",
+        generated: dateIso(latest.reviewCutoffAt),
+        current: dateIso(current.reviewCutoffAt),
+        explanation: "Agent quality or drift review evidence changed after this file was generated."
+      });
+    }
+    return reasons;
+  }
+
+  private versionData(
+    project: { orgId: string; id: string },
+    fileSetId: string,
+    fileId: string,
+    actorUserId: string,
+    result: any,
+    file: any,
+    generatedAt: Date,
+    versionNumber: number
+  ) {
+    return {
+      orgId: project.orgId,
+      projectId: project.id,
+      fileSetId,
+      fileId,
+      versionNumber,
+      contentMarkdown: file.contentMarkdown,
+      contentHash: file.contentHash,
+      generatedFromProductBrainVersionId: result.productBrainVersion?.artifactVersionId ?? null,
+      generatedFromLiveDocVersionId: result.liveDocVersion?.artifactVersionId ?? null,
+      generatedFromDocumentVersionIdsJson: result.documentVersionIds,
+      generatedFromArtifactVersionIdsJson: result.artifactVersionIds,
+      contextPackIdsJson: result.contextPackIds,
+      agentRunCutoffAt: result.agentRunCutoffAt,
+      reviewCutoffAt: result.reviewCutoffAt,
+      sourceRefsJson: file.sourceRefs,
+      citationsJson: file.citations,
+      openTargetsJson: file.openTargets,
+      limitationsJson: file.limitations,
+      warningsJson: file.warnings,
+      staleReasonsJson: file.staleReasons,
+      status: "generated",
+      generatedByUserId: actorUserId,
+      generatedAt
+    };
+  }
+
+  private buildManifestDto(fileSet: any, state: any) {
+    return {
+      projectId: fileSet.projectId,
+      fileSetId: fileSet.id,
+      targetBranch: fileSet.targetBranch,
+      branchProfile: state.current.branchProfile,
+      templateVersion: state.current.templateVersion,
+      generatedAt: new Date().toISOString(),
+      productBrainVersion: state.current.productBrainVersion,
+      liveDocVersion: state.current.liveDocVersion,
+      documentVersionIds: state.current.documentVersionIds,
+      artifactVersionIds: state.current.artifactVersionIds,
+      contextPackIds: state.current.contextPackIds,
+      agentRunCutoffAt: state.current.agentRunCutoffAt,
+      reviewCutoffAt: state.current.reviewCutoffAt,
+      files: state.files.map((file: any) => ({
+        fileId: file.fileId,
+        filePath: file.filePath,
+        fileKind: file.fileKind,
+        status: file.status,
+        stale: file.stale,
+        staleReasons: file.staleReasons,
+        conflictStatus: file.conflictStatus,
+        latestVersionId: file.latestVersion?.id ?? null,
+        contentHash: file.latestVersion?.contentHash ?? file.contentHash,
+        generatedZoneHash: file.generatedZoneHash,
+        manualZoneHash: file.manualZoneHash,
+        markerStatus: file.markerStatus,
+        limitations: file.limitations,
+        warnings: file.warnings,
+        citations: file.citations,
+        openTargets: file.openTargets
+      })),
+      limitations: state.current.limitations,
+      warnings: state.current.warnings,
+      noRepoWrite: true,
+      noGitHubWrite: true
+    };
+  }
+
+  private async safeUpdateFileStatus(fileId: string, status: string) {
+    const delegate = (this.prisma as any).agentMarkdownFile;
+    if (!delegate?.update) return;
+    try {
+      await delegate.update({ where: { id: fileId }, data: { status } });
+    } catch {
+      // Older test doubles or partially migrated databases may not expose new enum values yet.
+    }
+  }
+
   private async buildFiles(fileSet: any, overrideProfile?: AgentMarkdownBranchProfileApi) {
     const branchProfile = this.resolveBranchProfile(overrideProfile ?? toApiBranchProfile(fileSet.branchProfile));
     const projection = await this.buildProjection(fileSet.projectId, branchProfile);
     const files = (fileSet.files ?? []).map((file: any) => {
       const contentMarkdown = renderAgentMarkdownFile(file.fileKind, projection, fileSet, file);
-      const safeMarkdown = redactText(contentMarkdown);
+      const safeMarkdownBase = redactText(contentMarkdown);
+      const previousContent = file.versions?.[0]?.contentMarkdown;
+      const merged = preserveManualZone(previousContent, safeMarkdownBase);
+      const safeMarkdown = merged.content;
+      const zones = parseAgentFileZones(safeMarkdown);
       const warnings = [...projection.warnings];
       if (SECRET_VALUE_PATTERN.test(contentMarkdown)) warnings.push("Secret-like content was redacted from generated Markdown.");
+      if (merged.conflict) warnings.push(`Manual zone conflict detected: ${merged.conflict}.`);
       return {
         fileId: file.id,
         filePath: file.filePath,
@@ -280,6 +823,9 @@ export class AgentFilesService {
         title: file.title,
         contentMarkdown: safeMarkdown,
         contentHash: sha256(safeMarkdown),
+        generatedZoneHash: zones.generatedZoneHash,
+        manualZoneHash: zones.manualZoneHash,
+        markerStatus: zones.markerStatus,
         sourceRefs: projection.sourceRefs,
         citations: projection.citations,
         openTargets: projection.openTargets,
@@ -391,9 +937,10 @@ export class AgentFilesService {
       citations: refs.map((ref) => ref.citation).filter(Boolean) as JsonRecord[],
       openTargets: refs.map((ref) => ref.openTarget).filter(Boolean) as JsonRecord[],
       limitations: [
-        "Step 1 previews and persists generated Markdown inside Orchestra only; it does not write to GitHub, open PRs, create a CLI, or sync local files.",
+        "Step 2 refreshes, diffs, downloads, and exposes local CLI sync contracts inside Orchestra only; it does not write to GitHub, open PRs, create a CLI binary, or write local files.",
         "Generated files are derived projections and are not Product Brain truth.",
-        "Staleness is metadata-only in Step 1; automatic trigger/diff engines are out of scope.",
+        "Staleness uses exact version IDs where available and safe timestamp cutoffs where branch modules do not expose version IDs.",
+        "Generated/manual zones support safe local sync contracts; the backend never overwrites repository files.",
         ...(productBrain ? [] : ["No accepted Product Brain artifact was available for this projection."]),
         ...(liveDoc ? [] : ["No accepted Live Doc artifact was available for this projection."])
       ],
@@ -481,7 +1028,7 @@ export class AgentFilesService {
     return input ?? "main";
   }
 
-  private syncRunData(project: { orgId: string; id: string }, fileSetId: string, actorUserId: string, mode: "preview" | "generate", result: any) {
+  private syncRunData(project: { orgId: string; id: string }, fileSetId: string, actorUserId: string, mode: string, result: any) {
     return {
       orgId: project.orgId,
       projectId: project.id,
@@ -540,6 +1087,7 @@ export class AgentFilesService {
   }
 
   private toVersionDto(row: any, includeContent: boolean) {
+    const zones = row.contentMarkdown ? parseAgentFileZones(row.contentMarkdown) : null;
     return {
       id: row.id,
       projectId: row.projectId,
@@ -548,6 +1096,9 @@ export class AgentFilesService {
       versionNumber: row.versionNumber,
       contentHash: row.contentHash,
       ...(includeContent ? { contentMarkdown: row.contentMarkdown } : {}),
+      generatedZoneHash: zones?.generatedZoneHash ?? null,
+      manualZoneHash: zones?.manualZoneHash ?? null,
+      markerStatus: zones?.markerStatus ?? null,
       generatedFromProductBrainVersionId: row.generatedFromProductBrainVersionId,
       generatedFromLiveDocVersionId: row.generatedFromLiveDocVersionId,
       documentVersionIds: parseArray(row.generatedFromDocumentVersionIdsJson),
@@ -562,6 +1113,23 @@ export class AgentFilesService {
       staleReasons: parseArray(row.staleReasonsJson),
       status: row.status,
       generatedAt: toIso(row.generatedAt),
+      createdAt: toIso(row.createdAt)
+    };
+  }
+
+  private toSyncRunDto(row: any) {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      fileSetId: row.fileSetId,
+      mode: row.mode,
+      status: row.status,
+      summary: row.summaryJson ?? {},
+      changedFiles: parseArray(row.changedFilesJson),
+      warnings: parseArray(row.warningsJson),
+      limitations: parseArray(row.limitationsJson),
+      startedAt: toIso(row.startedAt),
+      finishedAt: toIso(row.finishedAt),
       createdAt: toIso(row.createdAt)
     };
   }
@@ -594,7 +1162,7 @@ function renderAgentMarkdownFile(kind: AgentMarkdownFileKind, projection: Projec
   const header = [
     `# ${file.title}`,
     "",
-    "<!-- Generated by Orchestra Feature 12 Step 1. Do not edit this generated projection as Product Brain truth. -->",
+    "<!-- Generated by Orchestra Feature 12 Step 2. Do not edit this generated projection as Product Brain truth. -->",
     "",
     metadataBlock(projection, fileSet, file),
     "",
@@ -689,7 +1257,7 @@ function metadataBlock(projection: Projection, fileSet: any, file: any) {
     `- Generated At: ${projection.generatedAt.toISOString()}`,
     `- Product Brain Version: ${projection.productBrain?.id ?? "not available"}`,
     `- Live Doc Version: ${projection.liveDoc?.id ?? "not available"}`,
-    "- Repo Write: not performed in Step 1"
+    "- Repo Write: not performed in Step 2"
   ].join("\n");
 }
 
@@ -833,6 +1401,10 @@ function toIso(value: unknown): string | null {
   return value instanceof Date ? value.toISOString() : typeof value === "string" ? value : null;
 }
 
+function dateIso(value: unknown): string | null {
+  return toIso(value);
+}
+
 function maxDate(values: unknown[]): Date | null {
   const dates = values.filter((value): value is Date => value instanceof Date);
   if (!dates.length) return null;
@@ -841,10 +1413,6 @@ function maxDate(values: unknown[]): Date | null {
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
-}
-
-function sha256(value: string) {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 function redactText(value: string) {

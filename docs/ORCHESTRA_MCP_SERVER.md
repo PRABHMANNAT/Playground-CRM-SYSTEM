@@ -80,3 +80,7 @@ Prompt names are allowlisted. Every prompt includes the rule: if Orchestra conte
 ## MVP Step 5 Review Resources
 
 MVP MCP read-only tools include `orchestra.list_agent_quality_reviews`, `orchestra.get_agent_quality_review`, and `orchestra.get_project_review_pressure`. Project context search can return review evidence labeled as `quality_drift_review_aid_not_truth`. MCP remains local/team read-only by default and cannot use review reports to mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence.
+
+## MVP Product Brain Agent Files
+
+Feature 12 Step 2 adds MVP-safe read-only MCP access to Product Brain Agent Files through `orchestra://projects/:projectId/agent-files` resources and `orchestra.list_agent_files`, `orchestra.get_agent_file`, `orchestra.get_agent_file_status`, and `orchestra.get_stale_agent_files`. The optional `orchestra.refresh_agent_files` tool is controlled-write gated and only regenerates file versions inside Orchestra. It cannot write to GitHub, write local files, create PRs, mutate Product Brain, mutate Live Doc, or accept/reject proposals. MVP provider gating remains server-side for MCP output.

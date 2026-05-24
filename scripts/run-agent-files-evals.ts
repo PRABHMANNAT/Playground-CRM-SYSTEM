@@ -41,8 +41,8 @@ async function main() {
     check(
       "agent_files_template_version",
       "agent_files_contract",
-      "Default file set has a stable Feature 12 Step 1 template version",
-      AGENT_MARKDOWN_TEMPLATE_VERSION === "feature12-step1-v1",
+      "Default file set has a stable Feature 12 Step 2 template version",
+      AGENT_MARKDOWN_TEMPLATE_VERSION === "feature12-step2-v1",
       `Unexpected template version ${AGENT_MARKDOWN_TEMPLATE_VERSION}`
     ),
     check(
@@ -82,7 +82,7 @@ async function main() {
       "agent_files_no_repo_write",
       "repo_safety",
       "Preview and generate APIs do not write to GitHub or the local repository",
-      serviceSource.includes("Repo Write: not performed in Step 1") &&
+      serviceSource.includes("Repo Write: not performed in Step 2") &&
         serviceSource.includes("noRepoWrite") &&
         !serviceSource.match(/octokit|createPullRequest|git push|writeFile\(/i),
       "Generator source either lacks no-repo-write guardrails or appears to perform repo writes"
@@ -93,6 +93,33 @@ async function main() {
       "Project-scoped preview/generate/file-version routes are registered",
       ["/agent-files/default/preview", "/agent-files/default/generate", "/versions/:versionId"].every((fragment) => routesSource.includes(fragment)),
       "Agent file route source is missing a required route"
+    ),
+    check(
+      "agent_files_step2_routes",
+      "api_contract",
+      "Step 2 refresh, staleness, diff, download, manifest, latest, conflict, and sync-run routes are registered",
+      ["/refresh", "/staleness", "/diff", "/download", "/manifest", "/latest", "/conflicts", "/sync-runs"].every((fragment) =>
+        routesSource.includes(fragment)
+      ),
+      "Agent file Step 2 route source is missing a required route"
+    ),
+    check(
+      "agent_files_markers_and_conflicts",
+      "safe_sync",
+      "Generated/manual zone markers, conflict reports, and local CLI sync metadata are implemented",
+      serviceSource.includes("wrapGeneratedMarkdown") &&
+        serviceSource.includes("manual_conflict") &&
+        serviceSource.includes("agent_file.conflict_detected"),
+      "Safe sync marker or conflict handling path is missing"
+    ),
+    check(
+      "agent_files_mcp_read",
+      "mcp_read_only",
+      "MCP read access for MVP agent files is registered without GitHub writes",
+      (await readFile(path.resolve("src/modules/mcp/service.ts"), "utf8")).includes("orchestra.list_agent_files") &&
+        (await readFile(path.resolve("src/modules/mcp/service.ts"), "utf8")).includes("agent-files") &&
+        !(await readFile(path.resolve("src/modules/mcp/service.ts"), "utf8")).match(/octokit|createPullRequest|git push|writeFile\(/i),
+      "MCP agent file read access is missing or appears to include repo-write behavior"
     ),
     check(
       "agent_files_secret_redaction",

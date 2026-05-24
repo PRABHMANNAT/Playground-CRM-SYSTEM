@@ -78,6 +78,13 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     { ensureProjectAccess: vi.fn(async () => ({ id: "member-1" })) } as any,
     {} as any,
     { createRun: vi.fn(async () => ({ id: "run-1" })) } as any,
+    {
+      getOrCreateDefault: vi.fn(async () => ({ id: "file-set-1", files: [] })),
+      getManifest: vi.fn(async () => ({ files: [] })),
+      getStaleness: vi.fn(async () => ({ files: [] })),
+      getLatestFile: vi.fn(async () => ({ id: "file-1" })),
+      refreshFileSet: vi.fn(async () => ({ files: [] }))
+    } as any,
     auditService as any
   );
 

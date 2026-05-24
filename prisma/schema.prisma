@@ -618,6 +618,12 @@ enum AgentMarkdownFileKind {
 
 enum AgentMarkdownFileStatus {
   active
+  current
+  stale
+  generation_failed
+  sync_pending
+  sync_failed
+  manual_conflict
   archived
 }
 
@@ -629,6 +635,12 @@ enum AgentMarkdownFileVersionStatus {
 enum AgentMarkdownSyncMode {
   preview
   generate
+  refresh
+  diff
+  download
+  manifest
+  local_cli
+  mcp_read
   future_download
   future_local_cli
   future_github_pr

@@ -20,7 +20,7 @@ export interface DefaultAgentMarkdownFileDefinition {
   generationOrder: number;
 }
 
-export const AGENT_MARKDOWN_TEMPLATE_VERSION = "feature12-step1-v1";
+export const AGENT_MARKDOWN_TEMPLATE_VERSION = "feature12-step2-v1";
 
 export const DEFAULT_AGENT_MARKDOWN_FILES: DefaultAgentMarkdownFileDefinition[] = [
   {

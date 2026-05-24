@@ -7,6 +7,7 @@ import { ProjectService } from "../projects/service.js";
 import { AgentContextPackService } from "../agent-context/service.js";
 import { AgentRunMemoryService } from "../agent-context/agent-runs.service.js";
 import { createAgentRunSchema } from "../agent-context/schemas.js";
+import { AgentFilesService } from "../agent-files/service.js";
 import {
   type CreateMcpTokenInput,
   type McpPromptName,
@@ -33,6 +34,10 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.list_agent_quality_reviews",
   "orchestra.get_agent_quality_review",
   "orchestra.get_project_review_pressure",
+  "orchestra.list_agent_files",
+  "orchestra.get_agent_file",
+  "orchestra.get_agent_file_status",
+  "orchestra.get_stale_agent_files",
   "orchestra.list_open_questions",
   "orchestra.list_pending_changes",
   "orchestra.get_accepted_changes",
@@ -41,7 +46,7 @@ const DEFAULT_READ_TOOLS: McpToolName[] = [
   "orchestra.resolve_open_target"
 ];
 
-const ALL_TOOLS: McpToolName[] = [...DEFAULT_READ_TOOLS, "orchestra.record_agent_run"];
+const ALL_TOOLS: McpToolName[] = [...DEFAULT_READ_TOOLS, "orchestra.refresh_agent_files", "orchestra.record_agent_run"];
 
 const SECRET_VALUE_PATTERN =
   /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
@@ -91,6 +96,7 @@ export class McpService {
     private readonly projectService: ProjectService,
     private readonly agentContextPackService: AgentContextPackService,
     private readonly agentRunMemoryService: AgentRunMemoryService,
+    private readonly agentFilesService: AgentFilesService,
     private readonly auditService: AuditService
   ) {}
 
@@ -135,7 +141,9 @@ export class McpService {
     const tokenHash = hashToken(rawToken);
     const requestedTools = input.allowedTools?.length ? Array.from(new Set(input.allowedTools)) : DEFAULT_READ_TOOLS;
     const allowedTools = requestedTools.filter((tool) =>
-      tool === "orchestra.record_agent_run" ? input.allowControlledWrites : DEFAULT_READ_TOOLS.includes(tool)
+      tool === "orchestra.record_agent_run" || tool === "orchestra.refresh_agent_files"
+        ? input.allowControlledWrites
+        : DEFAULT_READ_TOOLS.includes(tool)
     );
 
     const row = await this.prisma.mcpToken.create({
@@ -342,6 +350,39 @@ export class McpService {
       case "orchestra.get_project_review_pressure":
         data = await this.getProjectReviewPressure(requiredProjectId(args));
         break;
+      case "orchestra.list_agent_files": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = { fileSet, truthModel: "Agent files are derived projections, not Product Brain truth." };
+        break;
+      }
+      case "orchestra.get_agent_file": {
+        const projectIdForFile = requiredProjectId(args);
+        const fileSet = await this.agentFilesService.getOrCreateDefault(projectIdForFile, principal.user.id);
+        const filePath = String(args.filePath ?? "");
+        const file = (fileSet.files ?? []).find((item: any) => item.filePath === filePath || item.id === String(args.fileId ?? ""));
+        if (!file) throw new AppError(404, "Agent file not found", "mcp_agent_file_not_found");
+        data = await this.agentFilesService.getLatestFile(projectIdForFile, fileSet.id, file.id, principal.user.id);
+        break;
+      }
+      case "orchestra.get_agent_file_status": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.getStaleness(requiredProjectId(args), fileSet.id, principal.user.id);
+        break;
+      }
+      case "orchestra.get_stale_agent_files": {
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        const staleness = await this.agentFilesService.getStaleness(requiredProjectId(args), fileSet.id, principal.user.id);
+        data = { ...staleness, files: staleness.files.filter((file: any) => file.stale || file.conflictStatus) };
+        break;
+      }
+      case "orchestra.refresh_agent_files": {
+        if (!this.env.MCP_ALLOW_CONTROLLED_WRITES || principal.token.readOnly || !principal.token.allowControlledWrites) {
+          throw new AppError(403, "MCP refresh_agent_files is disabled for this token", "mcp_controlled_write_denied");
+        }
+        const fileSet = await this.agentFilesService.getOrCreateDefault(requiredProjectId(args), principal.user.id);
+        data = await this.agentFilesService.refreshFileSet(requiredProjectId(args), fileSet.id, principal.user.id, { staleOnly: true });
+        break;
+      }
       case "orchestra.list_open_questions":
         data = await this.listOpenQuestions(requiredProjectId(args));
         break;
@@ -388,6 +429,15 @@ export class McpService {
       payload = await this.agentRunMemoryService.listRuns(parsed.projectId, principal.user.id, { page: 1, pageSize: 25 });
     } else if (parsed.projectId && parsed.kind === "agent-quality-reviews") {
       payload = await this.listAgentQualityReviews(parsed.projectId, 25);
+    } else if (parsed.projectId && parsed.kind === "agent-files") {
+      const fileSet = await this.agentFilesService.getOrCreateDefault(parsed.projectId, principal.user.id);
+      if (!parsed.subpath) {
+        payload = await this.agentFilesService.getManifest(parsed.projectId, fileSet.id, principal.user.id);
+      } else {
+        const file = (fileSet.files ?? []).find((item: any) => item.filePath === parsed.subpath);
+        if (!file) throw new AppError(404, "MCP agent file resource not found", "mcp_agent_file_not_found");
+        payload = await this.agentFilesService.getLatestFile(parsed.projectId, fileSet.id, file.id, principal.user.id);
+      }
     } else if (parsed.projectId && parsed.kind === "dashboard") {
       payload = await this.getDashboardSummary(parsed.projectId);
     } else {
@@ -964,6 +1014,14 @@ export class McpService {
       resource(`orchestra://projects/${projectId}/context-packs`, "Context Packs", "Derived Agent Context Packs."),
       resource(`orchestra://projects/${projectId}/agent-runs`, "Agent Runs", "Manual implementation evidence from external agent work."),
       resource(`orchestra://projects/${projectId}/agent-quality-reviews`, "Agent Quality Reviews", "Step 5 quality and drift review reports."),
+      resource(`orchestra://projects/${projectId}/agent-files`, "Product Brain Agent Files", "Generated Markdown file manifest and status."),
+      resource(`orchestra://projects/${projectId}/agent-files/AGENTS.md`, "AGENTS.md", "Generated coding-agent instructions."),
+      resource(`orchestra://projects/${projectId}/agent-files/ORCHESTRA_CONTEXT.md`, "ORCHESTRA_CONTEXT.md", "Generated short project context."),
+      resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/PRODUCT_BRAIN.md`, "Product Brain Agent File", "Generated Product Brain projection."),
+      resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/CODING_REQUIREMENTS.md`, "Coding Requirements Agent File", "Generated coding requirements projection."),
+      resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/OPEN_QUESTIONS.md`, "Open Questions Agent File", "Generated open questions projection."),
+      resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/AGENT_MEMORY.md`, "Agent Memory Agent File", "Generated agent memory projection."),
+      resource(`orchestra://projects/${projectId}/agent-files/docs/orchestra/DRIFT_AND_REVIEW.md`, "Drift And Review Agent File", "Generated drift and review projection."),
       resource(`orchestra://projects/${projectId}/dashboard`, "Dashboard Summary", "Operational project signals.")
     ]);
     return [resource("orchestra://projects", "Accessible Projects", "Projects scoped to this MCP token."), ...projectResources];
@@ -1155,8 +1213,10 @@ function resource(uri: string, name: string, description: string) {
 }
 
 function parseResourceUri(uri: string) {
+  const agentFiles = /^orchestra:\/\/projects\/([^/]+)\/agent-files(?:\/(.+))?$/.exec(uri);
+  if (agentFiles) return { projectId: agentFiles[1], kind: "agent-files", subpath: agentFiles[2] ?? null };
   const match = /^orchestra:\/\/projects\/([^/]+)\/([^/]+)$/.exec(uri);
-  return match ? { projectId: match[1], kind: match[2] } : { projectId: null, kind: null };
+  return match ? { projectId: match[1], kind: match[2], subpath: null } : { projectId: null, kind: null, subpath: null };
 }
 
 function findSectionInPayload(payload: unknown, sectionKey: string): unknown {
