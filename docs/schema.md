@@ -2,7 +2,7 @@
 
 Generated: 2026-05-24
 
-Git commit: 2c85785
+Git commit: d815b1a
 
 This document is generated from runtime repository sources. The actual code, Prisma schema, migrations, and Zod schemas remain authoritative. If this file drifts, update `scripts/docs/generate-schema-md.ts` and regenerate it instead of hand-editing stale examples.
 
@@ -115,7 +115,9 @@ Source files used:
 - `prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql`
 - `prisma/migrations/0024_socrates_action_applying_status/migration.sql`
 - `prisma/migrations/0025_agent_context_pack_step1/migration.sql`
+- `prisma/migrations/0025_mvp_prd_backed_live_doc_source/migration.sql`
 - `prisma/migrations/0026_agent_run_memory_step3/migration.sql`
+- `prisma/migrations/0026_mvp_truth_approver_members/migration.sql`
 - `prisma/migrations/0027_orchestra_mcp_step4/migration.sql`
 - `prisma/migrations/0028_agent_quality_drift_step5/migration.sql`
 - `prisma/migrations/0029_product_brain_agent_files_step1/migration.sql`
@@ -239,11 +241,11 @@ Source files used:
 
 Primary source: `prisma/schema.prisma`.
 
-Prisma model count: 66
+Prisma model count: 67
 
-Prisma enum count: 91
+Prisma enum count: 92
 
-Migration count: 31
+Migration count: 33
 
 All primary identifiers in the current Prisma schema are UUID-based where model IDs use `@default(uuid()) @db.Uuid`. Older non-UUID examples formerly in `docs/schema.md` are not runtime source of truth.
 
@@ -285,6 +287,7 @@ model Organization {
   calendarConnections    ProjectCalendarConnection[]
   calendarSyncRuns       ProjectCalendarSyncRun[]
   projectCostEntries     ProjectCostEntry[]
+  liveDocSources         ProjectLiveDocSource[]
   projectResponsibilities ProjectResponsibility[]
   projectContextEntries   ProjectContextEntry[]
   projectContextChunks    ProjectContextChunk[]
@@ -320,6 +323,7 @@ model Organization {
 | calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+| liveDocSources | liveDocSources | ProjectLiveDocSource[] | no | yes | - | - | ProjectLiveDocSource | - |
 | projectResponsibilities | projectResponsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
 | projectContextEntries | projectContextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
 | projectContextChunks | projectContextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
@@ -370,6 +374,7 @@ model User {
   liveDocDrafts        LiveDocSectionDraft[] @relation("live_doc_draft_creator")
   liveDocComments      LiveDocComment[]      @relation("live_doc_comment_author")
   liveDocRevisions     LiveDocSectionRevision[] @relation("live_doc_revision_actor")
+  liveDocSourcesSet    ProjectLiveDocSource[] @relation("live_doc_source_setter")
   createdProjectEvents       ProjectEvent[]            @relation("created_project_events")
   createdProjectDeadlines    ProjectDeadline[]         @relation("created_project_deadlines")
   updatedProjectFinancials   ProjectFinancialSummary[] @relation("updated_project_financials")
@@ -427,6 +432,7 @@ model User {
 | liveDocDrafts | liveDocDrafts | LiveDocSectionDraft[] | no | yes | - | - | @relation("live_doc_draft_creator") | @relation("live_doc_draft_creator") |
 | liveDocComments | liveDocComments | LiveDocComment[] | no | yes | - | - | @relation("live_doc_comment_author") | @relation("live_doc_comment_author") |
 | liveDocRevisions | liveDocRevisions | LiveDocSectionRevision[] | no | yes | - | - | @relation("live_doc_revision_actor") | @relation("live_doc_revision_actor") |
+| liveDocSourcesSet | liveDocSourcesSet | ProjectLiveDocSource[] | no | yes | - | - | @relation("live_doc_source_setter") | @relation("live_doc_source_setter") |
 | createdProjectEvents | createdProjectEvents | ProjectEvent[] | no | yes | - | - | @relation("created_project_events") | @relation("created_project_events") |
 | createdProjectDeadlines | createdProjectDeadlines | ProjectDeadline[] | no | yes | - | - | @relation("created_project_deadlines") | @relation("created_project_deadlines") |
 | updatedProjectFinancials | updatedProjectFinancials | ProjectFinancialSummary[] | no | yes | - | - | @relation("updated_project_financials") | @relation("updated_project_financials") |
@@ -552,6 +558,7 @@ model Project {
   calendarConnections  ProjectCalendarConnection[]
   calendarSyncRuns     ProjectCalendarSyncRun[]
   projectCostEntries   ProjectCostEntry[]
+  liveDocSource        ProjectLiveDocSource?
   responsibilities      ProjectResponsibility[]
   contextEntries        ProjectContextEntry[]
   contextChunks         ProjectContextChunk[]
@@ -618,6 +625,7 @@ model Project {
 | calendarConnections | calendarConnections | ProjectCalendarConnection[] | no | yes | - | - | ProjectCalendarConnection | - |
 | calendarSyncRuns | calendarSyncRuns | ProjectCalendarSyncRun[] | no | yes | - | - | ProjectCalendarSyncRun | - |
 | projectCostEntries | projectCostEntries | ProjectCostEntry[] | no | yes | - | - | ProjectCostEntry | - |
+| liveDocSource | liveDocSource | ProjectLiveDocSource? | yes | no | - | - | ProjectLiveDocSource | - |
 | responsibilities | responsibilities | ProjectResponsibility[] | no | yes | - | - | ProjectResponsibility | - |
 | contextEntries | contextEntries | ProjectContextEntry[] | no | yes | - | - | ProjectContextEntry | - |
 | contextChunks | contextChunks | ProjectContextChunk[] | no | yes | - | - | ProjectContextChunk | - |
@@ -648,6 +656,11 @@ model ProjectMember {
   roleInProject       String?     @map("role_in_project")
   allocationPercent   Int?        @map("allocation_percent")
   weeklyCapacityHours Int?        @map("weekly_capacity_hours")
+  canApproveTruthChanges Boolean  @default(false) @map("can_approve_truth_changes")
+  truthApprovalGrantedByUserId String? @map("truth_approval_granted_by_user_id") @db.Uuid
+  truthApprovalGrantedAt DateTime? @map("truth_approval_granted_at") @db.Timestamptz(6)
+  truthApprovalRevokedByUserId String? @map("truth_approval_revoked_by_user_id") @db.Uuid
+  truthApprovalRevokedAt DateTime? @map("truth_approval_revoked_at") @db.Timestamptz(6)
   isActive            Boolean     @default(true) @map("is_active")
   joinedAt            DateTime    @default(now()) @map("joined_at") @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -657,6 +670,7 @@ model ProjectMember {
   linkedContextEntries ProjectContextEntry[] @relation("linked_project_context_entries")
 
   @@unique([projectId, userId])
+  @@index([projectId, canApproveTruthChanges, isActive])
   @@map("project_members")
 }
 ```
@@ -670,6 +684,11 @@ model ProjectMember {
 | roleInProject | role_in_project | String? | yes | no | - | - | - | @map("role_in_project") |
 | allocationPercent | allocation_percent | Int? | yes | no | - | - | - | @map("allocation_percent") |
 | weeklyCapacityHours | weekly_capacity_hours | Int? | yes | no | - | - | - | @map("weekly_capacity_hours") |
+| canApproveTruthChanges | can_approve_truth_changes | Boolean | no | no | @default(false) @map("can_approve_truth_changes") | - | - | @default(false) @map("can_approve_truth_changes") |
+| truthApprovalGrantedByUserId | truth_approval_granted_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("truth_approval_granted_by_user_id") @db.Uuid |
+| truthApprovalGrantedAt | truth_approval_granted_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("truth_approval_granted_at") @db.Timestamptz(6) |
+| truthApprovalRevokedByUserId | truth_approval_revoked_by_user_id | String? | yes | no | - | @db.Uuid | - | @map("truth_approval_revoked_by_user_id") @db.Uuid |
+| truthApprovalRevokedAt | truth_approval_revoked_at | DateTime? | yes | no | - | @db.Timestamptz(6) | - | @map("truth_approval_revoked_at") @db.Timestamptz(6) |
 | isActive | is_active | Boolean | no | no | @default(true) @map("is_active") | - | - | @default(true) @map("is_active") |
 | joinedAt | joined_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("joined_at") @db.Timestamptz(6) |
 | updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
@@ -681,6 +700,7 @@ model ProjectMember {
 Constraints and mappings:
 
 - `@@unique([projectId, userId])`
+- `@@index([projectId, canApproveTruthChanges, isActive])`
 - `@@map("project_members")`
 
 
@@ -1194,6 +1214,7 @@ model Document {
   project          Project             @relation(fields: [projectId], references: [id])
   uploader         User                @relation("uploaded_documents", fields: [uploadedBy], references: [id])
   versions         DocumentVersion[]
+  liveDocSources   ProjectLiveDocSource[]
 
   @@map("documents")
 }
@@ -1213,6 +1234,7 @@ model Document {
 | project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
 | uploader | uploader | User | no | no | - | - | @relation("uploaded_documents", fields: [uploadedBy], references: [id]) | @relation("uploaded_documents", fields: [uploadedBy], references: [id]) |
 | versions | versions | DocumentVersion[] | no | yes | - | - | DocumentVersion | - |
+| liveDocSources | liveDocSources | ProjectLiveDocSource[] | no | yes | - | - | ProjectLiveDocSource | - |
 
 Constraints and mappings:
 
@@ -1247,6 +1269,7 @@ model DocumentVersion {
   uploader         User                  @relation("uploaded_versions", fields: [uploadedBy], references: [id])
   sections         DocumentSection[]
   chunks           DocumentChunk[]
+  liveDocSources   ProjectLiveDocSource[]
 
   @@unique([documentId, checksumSha256])
   @@index([documentId, createdAt(sort: Desc)])
@@ -1277,6 +1300,7 @@ model DocumentVersion {
 | uploader | uploader | User | no | no | - | - | @relation("uploaded_versions", fields: [uploadedBy], references: [id]) | @relation("uploaded_versions", fields: [uploadedBy], references: [id]) |
 | sections | sections | DocumentSection[] | no | yes | - | - | DocumentSection | - |
 | chunks | chunks | DocumentChunk[] | no | yes | - | - | DocumentChunk | - |
+| liveDocSources | liveDocSources | ProjectLiveDocSource[] | no | yes | - | - | ProjectLiveDocSource | - |
 
 Constraints and mappings:
 
@@ -1418,6 +1442,63 @@ Constraints and mappings:
 - `@@index([projectId, sectionId])`
 - `@@index([documentVersionId, parseRevision, sectionId])`
 - `@@map("document_chunks")`
+
+
+### ProjectLiveDocSource
+
+DB table: `project_live_doc_sources`
+
+Primary key: `id`
+
+```prisma
+model ProjectLiveDocSource {
+  id                String                   @id @default(uuid()) @db.Uuid
+  orgId             String                   @map("org_id") @db.Uuid
+  projectId         String                   @unique @map("project_id") @db.Uuid
+  documentId        String                   @map("document_id") @db.Uuid
+  documentVersionId String?                  @map("document_version_id") @db.Uuid
+  sourceKind        ProjectLiveDocSourceKind @map("source_kind")
+  setByUserId       String                   @map("set_by_user_id") @db.Uuid
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization             @relation(fields: [orgId], references: [id])
+  project           Project                  @relation(fields: [projectId], references: [id])
+  document          Document                 @relation(fields: [documentId], references: [id])
+  documentVersion   DocumentVersion?         @relation(fields: [documentVersionId], references: [id])
+  setter            User                     @relation("live_doc_source_setter", fields: [setByUserId], references: [id])
+
+  @@index([orgId])
+  @@index([documentId])
+  @@index([documentVersionId])
+  @@index([sourceKind])
+  @@map("project_live_doc_sources")
+}
+```
+
+| Prisma field | DB column | Type | Optional | List | Default | DB type | Relation | Attributes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
+| orgId | org_id | String | no | no | - | @db.Uuid | - | @map("org_id") @db.Uuid |
+| projectId | project_id | String | no | no | - | @db.Uuid | - | @unique @map("project_id") @db.Uuid |
+| documentId | document_id | String | no | no | - | @db.Uuid | - | @map("document_id") @db.Uuid |
+| documentVersionId | document_version_id | String? | yes | no | - | @db.Uuid | - | @map("document_version_id") @db.Uuid |
+| sourceKind | source_kind | ProjectLiveDocSourceKind | no | no | - | - | - | @map("source_kind") |
+| setByUserId | set_by_user_id | String | no | no | - | @db.Uuid | - | @map("set_by_user_id") @db.Uuid |
+| createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
+| updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
+| organization | organization | Organization | no | no | - | - | @relation(fields: [orgId], references: [id]) | @relation(fields: [orgId], references: [id]) |
+| project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
+| document | document | Document | no | no | - | - | @relation(fields: [documentId], references: [id]) | @relation(fields: [documentId], references: [id]) |
+| documentVersion | documentVersion | DocumentVersion? | yes | no | - | - | @relation(fields: [documentVersionId], references: [id]) | @relation(fields: [documentVersionId], references: [id]) |
+| setter | setter | User | no | no | - | - | @relation("live_doc_source_setter", fields: [setByUserId], references: [id]) | @relation("live_doc_source_setter", fields: [setByUserId], references: [id]) |
+
+Constraints and mappings:
+
+- `@@index([orgId])`
+- `@@index([documentId])`
+- `@@index([documentVersionId])`
+- `@@index([sourceKind])`
+- `@@map("project_live_doc_sources")`
 
 
 ### ArtifactVersion
@@ -3464,18 +3545,22 @@ Primary key: `id`
 model LiveDocSectionDraft {
   id              String              @id @default(uuid()) @db.Uuid
   projectId       String              @map("project_id") @db.Uuid
-  artifactVersionId String            @map("artifact_version_id") @db.Uuid
+  artifactVersionId String?           @map("artifact_version_id") @db.Uuid
   sectionKey      String              @map("section_key")
   sectionLabel    String              @map("section_label")
   baseContent     String              @map("base_content")
   proposedContent String              @map("proposed_content")
+  sourceDocumentId String?            @map("source_document_id") @db.Uuid
+  sourceDocumentVersionId String?     @map("source_document_version_id") @db.Uuid
+  documentSectionId String?           @map("document_section_id") @db.Uuid
+  anchorId        String?             @map("anchor_id")
   status          LiveDocDraftStatus
   createdBy       String              @map("created_by") @db.Uuid
   linkedProposalId String?            @map("linked_proposal_id") @db.Uuid
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   project         Project             @relation(fields: [projectId], references: [id])
-  artifactVersion ArtifactVersion     @relation(fields: [artifactVersionId], references: [id])
+  artifactVersion ArtifactVersion?    @relation(fields: [artifactVersionId], references: [id])
   creator         User                @relation("live_doc_draft_creator", fields: [createdBy], references: [id])
   linkedProposal  SpecChangeProposal? @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id])
   comments        LiveDocComment[]
@@ -3484,6 +3569,7 @@ model LiveDocSectionDraft {
   @@unique([projectId, sectionKey])
   @@index([projectId, status, updatedAt(sort: Desc)])
   @@index([artifactVersionId, sectionKey])
+  @@index([projectId, documentSectionId])
   @@map("live_doc_section_drafts")
 }
 ```
@@ -3492,18 +3578,22 @@ model LiveDocSectionDraft {
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | id | id | String | no | no | @default(uuid()) | @db.Uuid | - | @id @default(uuid()) @db.Uuid |
 | projectId | project_id | String | no | no | - | @db.Uuid | - | @map("project_id") @db.Uuid |
-| artifactVersionId | artifact_version_id | String | no | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
+| artifactVersionId | artifact_version_id | String? | yes | no | - | @db.Uuid | - | @map("artifact_version_id") @db.Uuid |
 | sectionKey | section_key | String | no | no | - | - | - | @map("section_key") |
 | sectionLabel | section_label | String | no | no | - | - | - | @map("section_label") |
 | baseContent | base_content | String | no | no | - | - | - | @map("base_content") |
 | proposedContent | proposed_content | String | no | no | - | - | - | @map("proposed_content") |
+| sourceDocumentId | source_document_id | String? | yes | no | - | @db.Uuid | - | @map("source_document_id") @db.Uuid |
+| sourceDocumentVersionId | source_document_version_id | String? | yes | no | - | @db.Uuid | - | @map("source_document_version_id") @db.Uuid |
+| documentSectionId | document_section_id | String? | yes | no | - | @db.Uuid | - | @map("document_section_id") @db.Uuid |
+| anchorId | anchor_id | String? | yes | no | - | - | - | @map("anchor_id") |
 | status | status | LiveDocDraftStatus | no | no | - | - | - | - |
 | createdBy | created_by | String | no | no | - | @db.Uuid | - | @map("created_by") @db.Uuid |
 | linkedProposalId | linked_proposal_id | String? | yes | no | - | @db.Uuid | - | @map("linked_proposal_id") @db.Uuid |
 | createdAt | created_at | DateTime | no | no | @default(now()) | @db.Timestamptz(6) | - | @default(now()) @map("created_at") @db.Timestamptz(6) |
 | updatedAt | updated_at | DateTime | no | no | - | @db.Timestamptz(6) | - | @updatedAt @map("updated_at") @db.Timestamptz(6) |
 | project | project | Project | no | no | - | - | @relation(fields: [projectId], references: [id]) | @relation(fields: [projectId], references: [id]) |
-| artifactVersion | artifactVersion | ArtifactVersion | no | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
+| artifactVersion | artifactVersion | ArtifactVersion? | yes | no | - | - | @relation(fields: [artifactVersionId], references: [id]) | @relation(fields: [artifactVersionId], references: [id]) |
 | creator | creator | User | no | no | - | - | @relation("live_doc_draft_creator", fields: [createdBy], references: [id]) | @relation("live_doc_draft_creator", fields: [createdBy], references: [id]) |
 | linkedProposal | linkedProposal | SpecChangeProposal? | yes | no | - | - | @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id]) | @relation("live_doc_linked_proposal", fields: [linkedProposalId], references: [id]) |
 | comments | comments | LiveDocComment[] | no | yes | - | - | LiveDocComment | - |
@@ -3514,6 +3604,7 @@ Constraints and mappings:
 - `@@unique([projectId, sectionKey])`
 - `@@index([projectId, status, updatedAt(sort: Desc)])`
 - `@@index([artifactVersionId, sectionKey])`
+- `@@index([projectId, documentSectionId])`
 - `@@map("live_doc_section_drafts")`
 
 
@@ -3583,6 +3674,10 @@ model LiveDocSectionRevision {
   draftId         String?                   @map("draft_id") @db.Uuid
   proposalId      String?                   @map("proposal_id") @db.Uuid
   actorUserId     String?                   @map("actor_user_id") @db.Uuid
+  sourceDocumentId String?                  @map("source_document_id") @db.Uuid
+  sourceDocumentVersionId String?           @map("source_document_version_id") @db.Uuid
+  documentSectionId String?                 @map("document_section_id") @db.Uuid
+  anchorId        String?                   @map("anchor_id")
   eventType       LiveDocRevisionEventType  @map("event_type")
   previousContent String?                   @map("previous_content")
   nextContent     String?                   @map("next_content")
@@ -3598,6 +3693,7 @@ model LiveDocSectionRevision {
   @@index([projectId, sectionKey, createdAt(sort: Desc)])
   @@index([proposalId, createdAt(sort: Desc)])
   @@index([draftId, createdAt(sort: Desc)])
+  @@index([projectId, documentSectionId])
   @@map("live_doc_section_revisions")
 }
 ```
@@ -3611,6 +3707,10 @@ model LiveDocSectionRevision {
 | draftId | draft_id | String? | yes | no | - | @db.Uuid | - | @map("draft_id") @db.Uuid |
 | proposalId | proposal_id | String? | yes | no | - | @db.Uuid | - | @map("proposal_id") @db.Uuid |
 | actorUserId | actor_user_id | String? | yes | no | - | @db.Uuid | - | @map("actor_user_id") @db.Uuid |
+| sourceDocumentId | source_document_id | String? | yes | no | - | @db.Uuid | - | @map("source_document_id") @db.Uuid |
+| sourceDocumentVersionId | source_document_version_id | String? | yes | no | - | @db.Uuid | - | @map("source_document_version_id") @db.Uuid |
+| documentSectionId | document_section_id | String? | yes | no | - | @db.Uuid | - | @map("document_section_id") @db.Uuid |
+| anchorId | anchor_id | String? | yes | no | - | - | - | @map("anchor_id") |
 | eventType | event_type | LiveDocRevisionEventType | no | no | - | - | - | @map("event_type") |
 | previousContent | previous_content | String? | yes | no | - | - | - | @map("previous_content") |
 | nextContent | next_content | String? | yes | no | - | - | - | @map("next_content") |
@@ -3628,6 +3728,7 @@ Constraints and mappings:
 - `@@index([projectId, sectionKey, createdAt(sort: Desc)])`
 - `@@index([proposalId, createdAt(sort: Desc)])`
 - `@@index([draftId, createdAt(sort: Desc)])`
+- `@@index([projectId, documentSectionId])`
 - `@@map("live_doc_section_revisions")`
 
 
@@ -4878,6 +4979,20 @@ enum DocumentKind {
 ```
 
 
+### ProjectLiveDocSourceKind
+
+Values: `uploaded_prd`, `uploaded_srs`, `generated_prd`, `generated_srs`
+
+```prisma
+enum ProjectLiveDocSourceKind {
+  uploaded_prd
+  uploaded_srs
+  generated_prd
+  generated_srs
+}
+```
+
+
 ### DocumentVisibility
 
 Values: `internal`, `shared_with_client`
@@ -6039,11 +6154,11 @@ enum ClientShareStatus {
 
 | Prisma model | DB table | Mapped field count | Relation field count |
 | --- | --- | --- | --- |
-| Organization | organizations | 2 | 23 |
-| User | users | 9 | 38 |
+| Organization | organizations | 2 | 24 |
+| User | users | 9 | 39 |
 | RefreshToken | refresh_tokens | 6 | 2 |
-| Project | projects | 5 | 48 |
-| ProjectMember | project_members | 9 | 4 |
+| Project | projects | 5 | 49 |
+| ProjectMember | project_members | 14 | 4 |
 | ProjectResponsibility | project_responsibilities | 8 | 5 |
 | ProjectContextEntry | project_context_entries | 13 | 8 |
 | ProjectContextChunk | project_context_chunks | 11 | 3 |
@@ -6051,10 +6166,11 @@ enum ClientShareStatus {
 | ProjectDiagram | project_diagrams | 14 | 8 |
 | LiveDocSectionDiagram | live_doc_section_diagrams | 7 | 4 |
 | ProjectCodingRequirements | project_coding_requirements | 7 | 5 |
-| Document | documents | 5 | 3 |
-| DocumentVersion | document_versions | 13 | 5 |
+| Document | documents | 5 | 4 |
+| DocumentVersion | document_versions | 13 | 6 |
 | DocumentSection | document_sections | 16 | 4 |
 | DocumentChunk | document_chunks | 11 | 3 |
+| ProjectLiveDocSource | project_live_doc_sources | 8 | 5 |
 | ArtifactVersion | artifact_versions | 10 | 12 |
 | BrainNode | brain_nodes | 6 | 5 |
 | BrainEdge | brain_edges | 7 | 4 |
@@ -6089,9 +6205,9 @@ enum ClientShareStatus {
 | ProjectDeadline | project_deadlines | 9 | 3 |
 | ProjectFinancialSummary | project_financial_summaries | 7 | 3 |
 | ProjectSubscription | project_subscriptions | 8 | 3 |
-| LiveDocSectionDraft | live_doc_section_drafts | 10 | 6 |
+| LiveDocSectionDraft | live_doc_section_drafts | 14 | 6 |
 | LiveDocComment | live_doc_comments | 9 | 3 |
-| LiveDocSectionRevision | live_doc_section_revisions | 12 | 5 |
+| LiveDocSectionRevision | live_doc_section_revisions | 16 | 5 |
 | AgentContextPack | agent_context_packs | 33 | 1 |
 | AgentContextPackSource | agent_context_pack_sources | 13 | 1 |
 | AgentRun | agent_runs | 48 | 0 |
@@ -6120,6 +6236,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | Project | @@unique([orgId, slug]) |
 | Project | @@map("projects") |
 | ProjectMember | @@unique([projectId, userId]) |
+| ProjectMember | @@index([projectId, canApproveTruthChanges, isActive]) |
 | ProjectMember | @@map("project_members") |
 | ProjectResponsibility | @@index([orgId]) |
 | ProjectResponsibility | @@index([projectId, status]) |
@@ -6173,6 +6290,11 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | DocumentChunk | @@index([projectId, sectionId]) |
 | DocumentChunk | @@index([documentVersionId, parseRevision, sectionId]) |
 | DocumentChunk | @@map("document_chunks") |
+| ProjectLiveDocSource | @@index([orgId]) |
+| ProjectLiveDocSource | @@index([documentId]) |
+| ProjectLiveDocSource | @@index([documentVersionId]) |
+| ProjectLiveDocSource | @@index([sourceKind]) |
+| ProjectLiveDocSource | @@map("project_live_doc_sources") |
 | ArtifactVersion | @@unique([projectId, artifactType, versionNumber]) |
 | ArtifactVersion | @@map("artifact_versions") |
 | BrainNode | @@unique([artifactVersionId, nodeKey]) |
@@ -6288,6 +6410,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | LiveDocSectionDraft | @@unique([projectId, sectionKey]) |
 | LiveDocSectionDraft | @@index([projectId, status, updatedAt(sort: Desc)]) |
 | LiveDocSectionDraft | @@index([artifactVersionId, sectionKey]) |
+| LiveDocSectionDraft | @@index([projectId, documentSectionId]) |
 | LiveDocSectionDraft | @@map("live_doc_section_drafts") |
 | LiveDocComment | @@index([projectId, sectionKey, createdAt(sort: Desc)]) |
 | LiveDocComment | @@index([draftId, createdAt(sort: Desc)]) |
@@ -6295,6 +6418,7 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | LiveDocSectionRevision | @@index([projectId, sectionKey, createdAt(sort: Desc)]) |
 | LiveDocSectionRevision | @@index([proposalId, createdAt(sort: Desc)]) |
 | LiveDocSectionRevision | @@index([draftId, createdAt(sort: Desc)]) |
+| LiveDocSectionRevision | @@index([projectId, documentSectionId]) |
 | LiveDocSectionRevision | @@map("live_doc_section_revisions") |
 | AgentContextPack | @@index([orgId, projectId, status, updatedAt]) |
 | AgentContextPack | @@index([projectId, createdAt]) |
@@ -6376,8 +6500,10 @@ Model-level indexes and uniques are generated from `@@index`, `@@unique`, and `@
 | 0022_mvp_socrates_actions | prisma/migrations/0022_mvp_socrates_actions/migration.sql | 2790 |
 | 0023_mvp_socrates_project_event_open_targets | prisma/migrations/0023_mvp_socrates_project_event_open_targets/migration.sql | 77 |
 | 0024_socrates_action_applying_status | prisma/migrations/0024_socrates_action_applying_status/migration.sql | 87 |
-| 0025_agent_context_pack_step1 | prisma/migrations/0025_agent_context_pack_step1/migration.sql | 4229 |
-| 0026_agent_run_memory_step3 | prisma/migrations/0026_agent_run_memory_step3/migration.sql | 3538 |
+| 0025_agent_context_pack_step1 | prisma/migrations/0025_agent_context_pack_step1/migration.sql | 4228 |
+| 0025_mvp_prd_backed_live_doc_source | prisma/migrations/0025_mvp_prd_backed_live_doc_source/migration.sql | 2845 |
+| 0026_agent_run_memory_step3 | prisma/migrations/0026_agent_run_memory_step3/migration.sql | 3537 |
+| 0026_mvp_truth_approver_members | prisma/migrations/0026_mvp_truth_approver_members/migration.sql | 490 |
 | 0027_orchestra_mcp_step4 | prisma/migrations/0027_orchestra_mcp_step4/migration.sql | 1527 |
 | 0028_agent_quality_drift_step5 | prisma/migrations/0028_agent_quality_drift_step5/migration.sql | 3583 |
 | 0029_product_brain_agent_files_step1 | prisma/migrations/0029_product_brain_agent_files_step1/migration.sql | 6759 |
@@ -6544,9 +6670,15 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/comments | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/current | internalAuthGuard |
 | src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/diagrams/generate | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/review-items | internalAuthGuard |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/review-items/:proposalId/accept | internalAuthGuard |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/review-items/:proposalId/reject | internalAuthGuard |
 | src/modules/live-doc/routes.ts | PATCH | /projects/:projectId/live-doc/sections/:sectionKey | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/history | internalAuthGuard |
 | src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/provenance | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/sections/:sectionKey/review-items | internalAuthGuard |
+| src/modules/live-doc/routes.ts | GET | /projects/:projectId/live-doc/source | internalAuthGuard |
+| src/modules/live-doc/routes.ts | POST | /projects/:projectId/live-doc/source | internalAuthGuard |
 | src/modules/mcp/routes.ts | POST | /mcp | public or route-local validation |
 | src/modules/mcp/routes.ts | GET | /mcp/readiness | internalAuthGuard |
 | src/modules/mcp/routes.ts | GET | /mcp/tokens | internalAuthGuard |
@@ -6608,9 +6740,12 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | GET | /projects | internalAuthGuard |
 | src/modules/projects/routes.ts | GET | /projects/:projectId | internalAuthGuard |
 | src/modules/projects/routes.ts | GET | /projects/:projectId/audit-events | internalAuthGuard + requireManager |
-| src/modules/projects/routes.ts | GET | /projects/:projectId/members | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/members | internalAuthGuard |
 | src/modules/projects/routes.ts | POST | /projects/:projectId/members | internalAuthGuard + requireManager |
 | src/modules/projects/routes.ts | PATCH | /projects/:projectId/members/:memberId | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | GET | /projects/:projectId/truth-approvers | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | POST | /projects/:projectId/truth-approvers | internalAuthGuard + requireManager |
+| src/modules/projects/routes.ts | DELETE | /projects/:projectId/truth-approvers/:memberId | internalAuthGuard + requireManager |
 | src/modules/socrates/actions.routes.ts | GET | /projects/:projectId/socrates/actions | internalAuthGuard |
 | src/modules/socrates/actions.routes.ts | GET | /projects/:projectId/socrates/actions/:actionId | internalAuthGuard |
 | src/modules/socrates/actions.routes.ts | POST | /projects/:projectId/socrates/actions/:actionId/apply | internalAuthGuard |
@@ -6772,7 +6907,9 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/documents/schemas.ts | documentGenerationTemplateSchema |
 | src/modules/documents/schemas.ts | documentGenerationBodySchema |
 | src/modules/live-doc/schemas.ts | projectParamsSchema |
+| src/modules/live-doc/schemas.ts | setLiveDocSourceBodySchema |
 | src/modules/live-doc/schemas.ts | sectionParamsSchema |
+| src/modules/live-doc/schemas.ts | reviewItemParamsSchema |
 | src/modules/live-doc/schemas.ts | liveDocCurrentQuerySchema |
 | src/modules/live-doc/schemas.ts | patchSectionBodySchema |
 | src/modules/live-doc/schemas.ts | listCommentsQuerySchema |
@@ -6875,6 +7012,7 @@ API request validation is defined by exported Zod schemas in module `schemas.ts`
 | src/modules/projects/routes.ts | createProjectSchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectParamsSchema | inline route/service schema |
 | src/modules/projects/routes.ts | auditEventsQuerySchema | inline route/service schema |
+| src/modules/projects/routes.ts | truthApproverBodySchema | inline route/service schema |
 | src/modules/projects/routes.ts | projectRoleSchema | inline route/service schema |
 | src/modules/projects/routes.ts | addProjectMemberSchema | inline route/service schema |
 | src/modules/diagrams/service.ts | generatedDiagramSchema | inline route/service schema |
@@ -7727,11 +7865,3 @@ DB handoff owners should verify:
 - pgvector/extension requirements are confirmed from migrations before provisioning.
 - Credential vault files and environment secrets are not database seed data.
 - API/frontend teams consume DTOs, not raw table rows.
-
-## Communication-Led Live Doc Review Flow
-
-Communication-derived product changes are reviewable Live Doc markers, not automatic truth. When an MVP-enabled communication path (`manual_import` or `fireflies_ai`) produces a strong requirement or decision change, the backend creates or updates a `spec_change_proposal` linked to the exact PRD/SRS-backed `document_section`, affected brain nodes, and source message/thread/transcript evidence. `GET /v1/projects/:projectId/live-doc/current` exposes pending internal markers on the mapped `doc:<documentSectionId>` Live Doc section without changing `originalText`, `currentText`, or `effectiveText`.
-
-Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
-
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
