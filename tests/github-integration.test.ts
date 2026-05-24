@@ -250,6 +250,169 @@ describe("GitHub integration foundation", () => {
     ).rejects.toThrow();
     expect(repositoryUpsert).not.toHaveBeenCalled();
   });
+
+  it("backfills branches, PRs, reviews, and changed files through read-only GitHub API calls", async () => {
+    const fetchMock = vi.fn(async (input: { toString(): string }, init?: RequestInit) => {
+      const url = input.toString();
+      if (url.endsWith("/app/installations/10/access_tokens")) {
+        expect(init?.method).toBe("POST");
+        return jsonResponse({ token: "installation-token" });
+      }
+      if (url.endsWith("/repos/acme/app")) return jsonResponse(repositoryPayload());
+      if (url.includes("/branches?")) return jsonResponse([{ name: "main", commit: { sha: "branch-sha" }, protected: true }]);
+      if (url.includes("/pulls?")) {
+        return jsonResponse([
+          {
+            id: 4242,
+            number: 42,
+            title: "Feature PR",
+            body: "Implements the safe path",
+            state: "open",
+            html_url: "https://github.com/acme/app/pull/42",
+            updated_at: "2026-05-24T00:00:00Z",
+            head: { ref: "feature/safe", sha: "pr-sha" },
+            user: { id: 77, login: "octocat" }
+          }
+        ]);
+      }
+      if (url.includes("/pulls/42/files?")) {
+        return jsonResponse([
+          {
+            filename: "src/index.ts",
+            sha: "file-sha",
+            status: "modified",
+            additions: 3,
+            deletions: 1,
+            changes: 4,
+            blob_url: "https://github.com/acme/app/blob/pr/src/index.ts"
+          }
+        ]);
+      }
+      if (url.includes("/pulls/42/reviews?")) {
+        return jsonResponse([
+          {
+            id: 9001,
+            state: "APPROVED",
+            body: "Looks bounded",
+            html_url: "https://github.com/acme/app/pull/42#pullrequestreview-9001",
+            commit_id: "pr-sha",
+            submitted_at: "2026-05-24T01:00:00Z",
+            user: { id: 88, login: "reviewer" }
+          }
+        ]);
+      }
+      if (url.includes("/pulls/42/comments?")) {
+        return jsonResponse([
+          {
+            id: 9002,
+            path: "src/index.ts",
+            body: "Keep this scoped",
+            html_url: "https://github.com/acme/app/pull/42#discussion_r9002",
+            commit_id: "pr-sha",
+            updated_at: "2026-05-24T01:10:00Z",
+            user: { id: 89, login: "commenter" }
+          }
+        ]);
+      }
+      if (url.includes("/commits?")) {
+        return jsonResponse([
+          {
+            sha: "commit-sha",
+            html_url: "https://github.com/acme/app/commit/commit-sha",
+            author: { id: 77, login: "octocat" },
+            commit: { message: "Bounded change", author: { date: "2026-05-24T02:00:00Z" } }
+          }
+        ]);
+      }
+      if (url.endsWith("/commits/commit-sha")) {
+        return jsonResponse({
+          files: [
+            {
+              filename: "src/worker.ts",
+              status: "added",
+              additions: 9,
+              deletions: 0,
+              changes: 9,
+              blob_url: "https://github.com/acme/app/blob/main/src/worker.ts"
+            }
+          ]
+        });
+      }
+      throw new Error(`Unexpected GitHub API call: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const evidenceUpsert = vi.fn().mockResolvedValue({});
+    const syncRun = {
+      id: "sync-1",
+      projectId: "project-1",
+      repositoryLinkId: "repo-link-1",
+      mode: "incremental",
+      status: "running",
+      startedByUserId: "user-1",
+      startedAt: new Date("2026-05-24T00:00:00Z"),
+      finishedAt: null,
+      countsJson: {},
+      warningsJson: [],
+      errorsJson: [],
+      createdAt: new Date("2026-05-24T00:00:00Z")
+    };
+    const service = new GitHubIntegrationService(
+      {
+        gitHubRepositoryProjectLink: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: "repo-link-1",
+            orgId: "org-1",
+            projectId: "project-1",
+            installationId: "installation-1",
+            repositoryId: "repository-1",
+            repository: { id: "repository-1", ...repositoryPayloadAsRow() },
+            installation: { id: "installation-1", githubInstallationId: "10" }
+          })
+        },
+        gitHubSyncRun: {
+          create: vi.fn().mockResolvedValue(syncRun),
+          update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ ...syncRun, ...data }))
+        },
+        gitHubRepository: { update: vi.fn().mockResolvedValue({}) },
+        gitHubEngineeringEvidence: { upsert: evidenceUpsert },
+        gitHubUserLink: { findFirst: vi.fn().mockResolvedValue(null) }
+      } as never,
+      { ...env, GITHUB_BACKFILL_ENABLED: true } as never,
+      { ensureProjectManager: vi.fn().mockResolvedValue({}) } as never,
+      { record: vi.fn().mockResolvedValue({}) } as never
+    );
+
+    const result = await service.triggerBackfill("project-1", { orgId: "org-1", userId: "user-1" }, { dryRun: false, mode: "incremental" });
+
+    expect(result.counts).toMatchObject({
+      repositories: 1,
+      branches: 1,
+      pullRequests: 1,
+      pullRequestFiles: 1,
+      commits: 1,
+      commitFiles: 1,
+      reviews: 1,
+      reviewComments: 1
+    });
+    const evidenceTypes = evidenceUpsert.mock.calls.map((call) => call[0].create.evidenceType);
+    expect(evidenceTypes).toEqual(
+      expect.arrayContaining([
+        "github_repository",
+        "github_branch",
+        "github_pull_request",
+        "github_pull_request_file",
+        "github_review",
+        "github_review_comment",
+        "github_commit",
+        "github_commit_file"
+      ])
+    );
+    const unsafeRepoWrites = fetchMock.mock.calls.filter(([, init]) => {
+      const method = String(init?.method ?? "GET").toUpperCase();
+      return method !== "GET" && !String(fetchMock.mock.calls[0][0]).endsWith("/access_tokens");
+    });
+    expect(unsafeRepoWrites).toHaveLength(0);
+  });
 });
 
 function repositoryPayload() {
@@ -263,4 +426,24 @@ function repositoryPayload() {
     html_url: "https://github.com/acme/app",
     owner: { id: 10, login: "acme", type: "Organization" }
   };
+}
+
+function repositoryPayloadAsRow() {
+  return {
+    githubRepositoryId: "987",
+    owner: "acme",
+    name: "app",
+    fullName: "acme/app",
+    defaultBranch: "main",
+    private: true,
+    fork: false,
+    htmlUrl: "https://github.com/acme/app"
+  };
+}
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  });
 }

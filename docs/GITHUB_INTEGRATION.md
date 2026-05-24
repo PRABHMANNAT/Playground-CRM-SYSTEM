@@ -42,6 +42,8 @@ Routes are under `/v1`:
 
 Internal routes require authenticated non-client users. Project routes enforce active project membership; repository linking, archive, and backfill require project setup/manager access. In `mvp-v0`, safe read/status routes are available to active internal project members under the MVP equal-access profile, while setup/backfill actions remain server-side guarded and all GitHub write actions remain unavailable.
 
+Backfill is read-only. In incremental/full mode it pulls bounded repository metadata, branches, pull requests, PR changed files, commits, commit changed files, PR reviews, and PR review comments. It stores normalized engineering evidence only and does not fetch or store unbounded repository contents.
+
 ## Data Model
 
 New additive models:

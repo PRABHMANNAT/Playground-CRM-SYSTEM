@@ -135,6 +135,6 @@ MVP does not write generated files to GitHub or the local repo, open PRs, create
 
 ## Feature 13 Part 1 Scope
 
-MVP includes the read-first GitHub Integration Foundation: GitHub App installation metadata, repository/project mapping, optional identity-only GitHub user linking, signed webhook ingestion, dedupe, safe backfill sync runs, and normalized engineering evidence for future FDE Readiness Dashboard work.
+MVP includes the read-first GitHub Integration Foundation: GitHub App installation metadata, repository/project mapping, optional identity-only GitHub user linking, signed webhook ingestion, dedupe, safe backfill sync runs, and normalized engineering evidence for future FDE Readiness Dashboard work. Backfill covers bounded repository metadata, branches, PRs, PR changed files, commits, commit changed files, PR reviews, and PR review comments without repo mutation or unbounded source-content storage.
 
 MVP does not implement client-facing GitHub integration, GitHub PR creation, comments, review requests, branch creation, file writes, repo mutation, broad content scanning, auto-merge, Product Brain mutation, Live Doc mutation, accepted-decision creation, or proposal acceptance/rejection through GitHub data.

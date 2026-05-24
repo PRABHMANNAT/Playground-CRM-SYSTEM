@@ -929,7 +929,17 @@ export class GitHubIntegrationService {
     },
     input: BackfillInput
   ) {
-    const counts = { repositories: 0, branches: 0, pullRequests: 0, commits: 0, evidenceItems: 0 };
+    const counts = {
+      repositories: 0,
+      branches: 0,
+      pullRequests: 0,
+      pullRequestFiles: 0,
+      commits: 0,
+      commitFiles: 0,
+      reviews: 0,
+      reviewComments: 0,
+      evidenceItems: 0
+    };
     const warnings: string[] = [];
     const repositoryPayload = await this.githubRequest<unknown>(
       `/repos/${encodeURIComponent(link.repository.owner)}/${encodeURIComponent(link.repository.name)}`,
@@ -1022,6 +1032,114 @@ export class GitHubIntegrationService {
         );
         counts.pullRequests += 1;
         counts.evidenceItems += 1;
+
+        if (prNumber !== null) {
+          const prFiles = await this.githubRequest<unknown[]>(
+            `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/pulls/${prNumber}/files?per_page=${this.env.GITHUB_SYNC_PAGE_SIZE}`,
+            link.installation.githubInstallationId
+          ).catch((error) => {
+            warnings.push(githubWarning(`pull_request_${prNumber}_files`, error));
+            return [];
+          });
+          for (const file of prFiles.slice(0, this.env.GITHUB_SYNC_PAGE_SIZE)) {
+            const fileRecord = asRecord(file);
+            const path = typeof fileRecord.filename === "string" ? fileRecord.filename : null;
+            if (!path) continue;
+            await this.writeEvidence(
+              link,
+              { ...link.repository, ...verifiedRepository },
+              {
+                evidenceType: "github_pull_request_file",
+                providerId: `pr_file:${verifiedRepository.githubRepositoryId}:${prNumber}:${hashStable(path)}`,
+                title: path,
+                branch: typeof asRecord(prRecord.head).ref === "string" ? String(asRecord(prRecord.head).ref) : null,
+                sha: typeof fileRecord.sha === "string" ? fileRecord.sha : null,
+                pullRequestNumber: prNumber,
+                path,
+                status: typeof fileRecord.status === "string" ? fileRecord.status : "changed",
+                actorGithubUserId: toProviderId(asRecord(prRecord.user).id),
+                actorGithubLogin: typeof asRecord(prRecord.user).login === "string" ? String(asRecord(prRecord.user).login) : null,
+                sourceUrl: typeof fileRecord.blob_url === "string" ? fileRecord.blob_url : typeof prRecord.html_url === "string" ? prRecord.html_url : null,
+                occurredAt: githubDate(prRecord.updated_at),
+                payload: sanitizePayload({
+                  additions: fileRecord.additions,
+                  deletions: fileRecord.deletions,
+                  changes: fileRecord.changes,
+                  previousFilename: fileRecord.previous_filename
+                })
+              }
+            );
+            counts.pullRequestFiles += 1;
+            counts.evidenceItems += 1;
+          }
+
+          const reviews = await this.githubRequest<unknown[]>(
+            `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/pulls/${prNumber}/reviews?per_page=${this.env.GITHUB_SYNC_PAGE_SIZE}`,
+            link.installation.githubInstallationId
+          ).catch((error) => {
+            warnings.push(githubWarning(`pull_request_${prNumber}_reviews`, error));
+            return [];
+          });
+          for (const review of reviews.slice(0, this.env.GITHUB_SYNC_PAGE_SIZE)) {
+            const reviewRecord = asRecord(review);
+            const reviewId = reviewRecord.id;
+            await this.writeEvidence(
+              link,
+              { ...link.repository, ...verifiedRepository },
+              {
+                evidenceType: "github_review",
+                providerId: `review:${verifiedRepository.githubRepositoryId}:${reviewId ?? "unknown"}`,
+                title: `PR review ${reviewRecord.state ?? "submitted"}`,
+                summary: typeof reviewRecord.body === "string" ? redactAndLimit(reviewRecord.body) : null,
+                branch: typeof asRecord(prRecord.head).ref === "string" ? String(asRecord(prRecord.head).ref) : null,
+                sha: typeof reviewRecord.commit_id === "string" ? reviewRecord.commit_id : null,
+                pullRequestNumber: prNumber,
+                status: typeof reviewRecord.state === "string" ? reviewRecord.state : null,
+                actorGithubUserId: toProviderId(asRecord(reviewRecord.user).id),
+                actorGithubLogin: typeof asRecord(reviewRecord.user).login === "string" ? String(asRecord(reviewRecord.user).login) : null,
+                sourceUrl: typeof reviewRecord.html_url === "string" ? reviewRecord.html_url : typeof prRecord.html_url === "string" ? prRecord.html_url : null,
+                occurredAt: githubDate(reviewRecord.submitted_at),
+                payload: sanitizePayload({ state: reviewRecord.state })
+              }
+            );
+            counts.reviews += 1;
+            counts.evidenceItems += 1;
+          }
+
+          const reviewComments = await this.githubRequest<unknown[]>(
+            `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/pulls/${prNumber}/comments?per_page=${this.env.GITHUB_SYNC_PAGE_SIZE}`,
+            link.installation.githubInstallationId
+          ).catch((error) => {
+            warnings.push(githubWarning(`pull_request_${prNumber}_review_comments`, error));
+            return [];
+          });
+          for (const comment of reviewComments.slice(0, this.env.GITHUB_SYNC_PAGE_SIZE)) {
+            const commentRecord = asRecord(comment);
+            const commentId = commentRecord.id;
+            await this.writeEvidence(
+              link,
+              { ...link.repository, ...verifiedRepository },
+              {
+                evidenceType: "github_review_comment",
+                providerId: `review_comment:${verifiedRepository.githubRepositoryId}:${commentId ?? "unknown"}`,
+                title: typeof commentRecord.path === "string" ? commentRecord.path : null,
+                summary: typeof commentRecord.body === "string" ? redactAndLimit(commentRecord.body) : null,
+                branch: typeof asRecord(prRecord.head).ref === "string" ? String(asRecord(prRecord.head).ref) : null,
+                sha: typeof commentRecord.commit_id === "string" ? commentRecord.commit_id : null,
+                pullRequestNumber: prNumber,
+                path: typeof commentRecord.path === "string" ? commentRecord.path : null,
+                status: "seen",
+                actorGithubUserId: toProviderId(asRecord(commentRecord.user).id),
+                actorGithubLogin: typeof asRecord(commentRecord.user).login === "string" ? String(asRecord(commentRecord.user).login) : null,
+                sourceUrl: typeof commentRecord.html_url === "string" ? commentRecord.html_url : typeof prRecord.html_url === "string" ? prRecord.html_url : null,
+                occurredAt: githubDate(commentRecord.updated_at ?? commentRecord.created_at),
+                payload: sanitizePayload({ position: commentRecord.position, line: commentRecord.line })
+              }
+            );
+            counts.reviewComments += 1;
+            counts.evidenceItems += 1;
+          }
+        }
       }
 
       const commits = await this.githubRequest<unknown[]>(
@@ -1054,6 +1172,44 @@ export class GitHubIntegrationService {
         );
         counts.commits += 1;
         counts.evidenceItems += 1;
+
+        const commitDetail = await this.githubRequest<unknown>(
+          `/repos/${encodeURIComponent(verifiedRepository.owner)}/${encodeURIComponent(verifiedRepository.name)}/commits/${encodeURIComponent(sha)}`,
+          link.installation.githubInstallationId
+        ).catch((error) => {
+          warnings.push(githubWarning(`commit_${sha}_files`, error));
+          return null;
+        });
+        const files = Array.isArray(asRecord(commitDetail).files) ? (asRecord(commitDetail).files as unknown[]) : [];
+        for (const file of files.slice(0, this.env.GITHUB_SYNC_PAGE_SIZE)) {
+          const fileRecord = asRecord(file);
+          const path = typeof fileRecord.filename === "string" ? fileRecord.filename : null;
+          if (!path) continue;
+          await this.writeEvidence(
+            link,
+            { ...link.repository, ...verifiedRepository },
+            {
+              evidenceType: "github_commit_file",
+              providerId: `commit_file:${verifiedRepository.githubRepositoryId}:${sha}:${hashStable(path)}`,
+              title: path,
+              sha,
+              path,
+              status: typeof fileRecord.status === "string" ? fileRecord.status : "changed",
+              actorGithubUserId: toProviderId(asRecord(record.author).id),
+              actorGithubLogin: typeof asRecord(record.author).login === "string" ? String(asRecord(record.author).login) : null,
+              sourceUrl: typeof fileRecord.blob_url === "string" ? fileRecord.blob_url : typeof record.html_url === "string" ? record.html_url : null,
+              occurredAt: githubDate(asRecord(commitInfo.author).date),
+              payload: sanitizePayload({
+                additions: fileRecord.additions,
+                deletions: fileRecord.deletions,
+                changes: fileRecord.changes,
+                previousFilename: fileRecord.previous_filename
+              })
+            }
+          );
+          counts.commitFiles += 1;
+          counts.evidenceItems += 1;
+        }
       }
     } else {
       warnings.push("Repository metadata mode skipped PR and commit backfill by request.");
@@ -1340,6 +1496,9 @@ export class GitHubIntegrationService {
 
   private createGitHubAppJwt() {
     this.assertGitHubAppConfigured();
+    if (this.allowMockGitHubApi()) {
+      return "test-github-app-jwt";
+    }
     const now = Math.floor(Date.now() / 1000);
     const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
     const payload = base64UrlJson({
@@ -1563,6 +1722,10 @@ function summarizeRecord(value: unknown, keys: string[]) {
 
 function hashEmail(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+function hashStable(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 24);
 }
 
 function base64UrlJson(value: unknown) {
