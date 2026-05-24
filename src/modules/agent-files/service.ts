@@ -226,12 +226,19 @@ export class AgentFilesService {
           generatedAt
         }
       });
+      await this.safeUpdateFileStatus(file.fileId, "current");
       persistedFiles.push({ ...file, latestVersion: this.toVersionDto(version, false) });
       await this.audit(project.orgId, projectId, actorUserId, "agent_file.version_created", file.fileId, {
         fileSetId,
         filePath: file.filePath,
         versionNumber: version.versionNumber,
         contentHash: file.contentHash
+      });
+    }
+    if (fileSet.defaultTemplateVersion !== AGENT_MARKDOWN_TEMPLATE_VERSION) {
+      await (this.prisma as any).agentMarkdownFileSet.update({
+        where: { id: fileSetId },
+        data: { defaultTemplateVersion: AGENT_MARKDOWN_TEMPLATE_VERSION, updatedByUserId: actorUserId }
       });
     }
     const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
@@ -316,6 +323,13 @@ export class AgentFilesService {
         versionNumber: version.versionNumber,
         contentHash: next.contentHash,
         mode: "refresh"
+      });
+    }
+
+    if (fileSet.defaultTemplateVersion !== AGENT_MARKDOWN_TEMPLATE_VERSION) {
+      await (this.prisma as any).agentMarkdownFileSet.update({
+        where: { id: fileSetId },
+        data: { defaultTemplateVersion: AGENT_MARKDOWN_TEMPLATE_VERSION, updatedByUserId: actorUserId }
       });
     }
 
@@ -712,6 +726,24 @@ export class AgentFilesService {
         explanation: "Agent quality or drift review evidence changed after this file was generated."
       });
     }
+    if (fileSet.defaultTemplateVersion !== AGENT_MARKDOWN_TEMPLATE_VERSION) {
+      reasons.push({
+        domain: "template",
+        severity: "warning",
+        generated: fileSet.defaultTemplateVersion,
+        current: AGENT_MARKDOWN_TEMPLATE_VERSION,
+        explanation: "The generated file template version changed after this file was generated."
+      });
+    }
+    if (next?.contentMarkdown && stableProjectionHash(latest.contentMarkdown) !== stableProjectionHash(next.contentMarkdown)) {
+      reasons.push({
+        domain: "projection_content",
+        severity: "warning",
+        generated: stableProjectionHash(latest.contentMarkdown),
+        current: stableProjectionHash(next.contentMarkdown),
+        explanation: "The current generated projection differs from the persisted file version."
+      });
+    }
     return reasons;
   }
 
@@ -841,7 +873,7 @@ export class AgentFilesService {
       repoName: fileSet.repoName,
       targetBranch: fileSet.targetBranch,
       branchProfile,
-      templateVersion: fileSet.defaultTemplateVersion,
+      templateVersion: AGENT_MARKDOWN_TEMPLATE_VERSION,
       generatedAt: projection.generatedAt.toISOString(),
       productBrainVersion: projection.productBrain
         ? { artifactVersionId: projection.productBrain.id, versionNumber: projection.productBrain.versionNumber }
@@ -1253,7 +1285,7 @@ function metadataBlock(projection: Projection, fileSet: any, file: any) {
     `- File Path: ${file.filePath}`,
     `- Branch Profile: ${projection.branchProfile}`,
     `- Target Branch: ${fileSet.targetBranch}`,
-    `- Template Version: ${fileSet.defaultTemplateVersion}`,
+    `- Template Version: ${AGENT_MARKDOWN_TEMPLATE_VERSION}`,
     `- Generated At: ${projection.generatedAt.toISOString()}`,
     `- Product Brain Version: ${projection.productBrain?.id ?? "not available"}`,
     `- Live Doc Version: ${projection.liveDoc?.id ?? "not available"}`,
@@ -1417,6 +1449,10 @@ function unique<T>(values: T[]): T[] {
 
 function redactText(value: string) {
   return value.replace(SECRET_VALUE_REDACTION_PATTERN, "[redacted]");
+}
+
+function stableProjectionHash(markdown: string) {
+  return sha256(markdown.replace(/- Generated At: .+/g, "- Generated At: [generated-at]"));
 }
 
 function truncate(value: string, max: number) {

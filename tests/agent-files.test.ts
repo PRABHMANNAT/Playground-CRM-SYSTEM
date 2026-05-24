@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_AGENT_MARKDOWN_FILES } from "../src/modules/agent-files/default-files.js";
+import { AGENT_MARKDOWN_TEMPLATE_VERSION, DEFAULT_AGENT_MARKDOWN_FILES } from "../src/modules/agent-files/default-files.js";
 import { AgentFilesService } from "../src/modules/agent-files/service.js";
 
 const projectId = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
@@ -14,6 +14,7 @@ function createHarness() {
   const syncRuns: any[] = [];
   let productBrainId = "brain-v1";
   let productBrainVersionNumber = 1;
+  let acceptedChangeSummary = "MCP is read-only by default.";
 
   const prisma = {
     project: {
@@ -35,7 +36,11 @@ function createHarness() {
         return row ? { ...row, files: files.filter((file) => file.fileSetId === row.id).sort((a, b) => a.generationOrder - b.generationOrder).map((file) => ({ ...file, versions: versions.filter((version) => version.fileId === file.id).sort((a, b) => b.versionNumber - a.versionNumber).slice(0, 1) })) } : null;
       }),
       findMany: vi.fn(async () => fileSets.map((row) => ({ ...row, files: files.filter((file) => file.fileSetId === row.id) }))),
-      update: vi.fn(async ({ where, data }: any) => ({ ...fileSets.find((item) => item.id === where.id), ...data, updatedAt: new Date("2026-05-02T00:00:00.000Z") }))
+      update: vi.fn(async ({ where, data }: any) => {
+        const row = fileSets.find((item) => item.id === where.id);
+        if (row) Object.assign(row, data, { updatedAt: new Date("2026-05-02T00:00:00.000Z") });
+        return row;
+      })
     },
     agentMarkdownFile: {
       createMany: vi.fn(async ({ data }: any) => {
@@ -83,7 +88,7 @@ function createHarness() {
       )
     },
     brainNode: { findMany: vi.fn(async () => [{ id: "node-1", title: "Agent safety", summary: "Agents cannot mutate Product Brain.", status: "accepted", createdAt: new Date("2026-05-01T00:00:00.000Z") }]) },
-    specChangeProposal: { findMany: vi.fn(async () => [{ id: "change-1", title: "Accepted MCP safety", summary: "MCP is read-only by default.", status: "accepted", acceptedAt: new Date("2026-05-01T00:00:00.000Z") }]) },
+    specChangeProposal: { findMany: vi.fn(async () => [{ id: "change-1", title: "Accepted MCP safety", summary: acceptedChangeSummary, status: "accepted", acceptedAt: new Date("2026-05-01T00:00:00.000Z") }]) },
     decisionRecord: { findMany: vi.fn(async () => [{ id: "decision-1", title: "Branch safety", statement: "Do not merge main into mvp-v0.", status: "accepted", acceptedAt: new Date("2026-05-01T00:00:00.000Z") }]) },
     projectCodingRequirements: { findMany: vi.fn(async () => [{ id: "coding-1", artifactVersionId: "coding-v1", artifactVersion: { payloadJson: { backend: "Project-scoped APIs only." } } }]) },
     projectDiagram: { findMany: vi.fn(async () => []) },
@@ -120,12 +125,16 @@ function createHarness() {
     service,
     prisma,
     auditService,
+    fileSets,
     files,
     versions,
     syncRuns,
     setProductBrainVersion: (id: string, versionNumber: number) => {
       productBrainId = id;
       productBrainVersionNumber = versionNumber;
+    },
+    setAcceptedChangeSummary: (summary: string) => {
+      acceptedChangeSummary = summary;
     }
   };
 }
@@ -201,6 +210,24 @@ describe("Product Brain Agent Files foundation", () => {
     expect(refreshed.noRepoWrite).toBe(true);
     expect(JSON.stringify(refreshed)).not.toContain("hidden Slack text");
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.refreshed" }));
+  });
+
+  it("detects template and projection-content staleness without leaking disabled MVP provider evidence", async () => {
+    const { service, fileSets, setAcceptedChangeSummary } = createHarness();
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    await service.generateFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+
+    fileSets[0].defaultTemplateVersion = "legacy-template";
+    setAcceptedChangeSummary("MCP is read-only by default and MVP agent-file refresh must explain projection drift.");
+
+    const staleness = await service.getStaleness(projectId, fileSet.id, actorUserId);
+    expect(staleness.staleFileCount).toBe(7);
+    expect(JSON.stringify(staleness)).toContain("template");
+    expect(JSON.stringify(staleness)).toContain("projection_content");
+    expect(JSON.stringify(staleness)).not.toContain("hidden Slack text");
+
+    await service.refreshFileSet(projectId, fileSet.id, actorUserId, { staleOnly: true });
+    expect(fileSets[0].defaultTemplateVersion).toBe(AGENT_MARKDOWN_TEMPLATE_VERSION);
   });
 
   it("returns MVP manifest, diff, latest file, and download bundle contracts without disabled provider leakage", async () => {
