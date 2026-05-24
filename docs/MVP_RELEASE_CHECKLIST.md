@@ -48,6 +48,7 @@ npm run smoke:backend:mock
 npm run smoke:mvp:dry-run
 npm run smoke:mvp:mock
 npm run feature13:release-gate:dry-run
+npm run ops:mvp:supabase-alignment
 ```
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
@@ -67,6 +68,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 
 ## Required Staging Proof
 
+- Confirm Supabase database alignment with [MVP_SUPABASE_PRODUCTION_ALIGNMENT.md](MVP_SUPABASE_PRODUCTION_ALIGNMENT.md) and [MVP_DATABASE_PRODUCTION_CHECKLIST.md](MVP_DATABASE_PRODUCTION_CHECKLIST.md). Prisma migrations are canonical; `public._prisma_migrations` must match `prisma/migrations`, and Supabase-native migration tracking may remain empty while Prisma remains the app migration system.
 - `npm run smoke:http:preflight` runs first and reports no blockers for backend or MVP HTTP smoke.
 - The manual GitHub HTTP smoke workflow requires Environment `staging` secrets/variables; configure them from [MVP_HTTP_SMOKE_SECRETS.md](MVP_HTTP_SMOKE_SECRETS.md) before triggering it.
 - `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
@@ -81,6 +83,8 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - Full MVP frontend handoff: [MVP_frontend.md](MVP_frontend.md).
 - API contract: [API_SPEC.md](API_SPEC.md) and [api_point.md](api_point.md).
 - DB handoff: [DB_HANDOFF.md](DB_HANDOFF.md).
+- MVP Supabase alignment: [MVP_SUPABASE_PRODUCTION_ALIGNMENT.md](MVP_SUPABASE_PRODUCTION_ALIGNMENT.md).
+- MVP DB production checklist: [MVP_DATABASE_PRODUCTION_CHECKLIST.md](MVP_DATABASE_PRODUCTION_CHECKLIST.md).
 - Full MVP DB/runtime owner handoff: [MVP_DAtabase.md](MVP_DAtabase.md).
 - Runtime/deploy: [ENV_AND_DEPLOYMENT.md](ENV_AND_DEPLOYMENT.md).
 - MVP smoke: [MVP_SMOKE.md](MVP_SMOKE.md).
@@ -93,6 +97,8 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - HTTP smoke preflight is blocked by missing staging env, deployed API, DB, worker, storage, AI, or smoke users.
 - Database migrations cannot apply from zero.
 - Feature 13 release gate fails, live Supabase compatibility is not verified, or the database differs from the Prisma migration shape.
+- Prisma migration state does not match `public._prisma_migrations` in the target Supabase database.
+- The frontend requires direct Supabase table access without reviewed, scoped RLS policies.
 - `pgvector`, worker, storage, Redis/BullMQ where required, or AI providers are unavailable.
 - `SIGNUP_MODE=open` in staging or production.
 - Security headers or rate limiting disabled in staging or production.

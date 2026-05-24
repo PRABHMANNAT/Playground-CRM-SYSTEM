@@ -4,6 +4,8 @@ This contract describes the `mvp-v0` runtime profile on the same Orchestra backe
 
 Frontend teams should use this with [MVP_frontend.md](MVP_frontend.md), [API_SPEC.md](API_SPEC.md), [api_point.md](api_point.md), [MVP_SMOKE.md](MVP_SMOKE.md), and [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md). The frontend must use backend state, backend citations/open targets, and backend Socrates action IDs; it must not synthesize Product Brain truth, fabricate open targets, or apply Socrates actions without the explicit Apply endpoint.
 
+The MVP frontend must use Orchestra backend API routes for application data. It must not query Supabase tables directly with anon/authenticated clients. Current Supabase RLS is intentionally backend-only and denies direct table access unless a future scoped RLS architecture is explicitly implemented and documented.
+
 ## Part 10 MVP Proof Contract
 
 The backend now exposes diagnostic MVP smoke commands:

@@ -8,6 +8,7 @@
 npm run smoke:http:preflight
 npm run smoke:mvp:dry-run
 npm run smoke:mvp:mock
+npm run ops:mvp:supabase-alignment
 npm run smoke:mvp:http
 ```
 
@@ -20,6 +21,8 @@ For manual HTTP smoke GitHub Environment secret setup, see [MVP_HTTP_SMOKE_SECRE
 For the full MVP frontend handoff, see [MVP_frontend.md](MVP_frontend.md).
 
 For the full DB owner handoff needed to make HTTP smoke runnable, see [MVP_DAtabase.md](MVP_DAtabase.md).
+
+For connected Supabase alignment, run `npm run ops:mvp:supabase-alignment` with `DATABASE_URL` set privately. The script is read-only and checks Prisma migration state, required MVP table families, RLS hard-deny posture, extension/index warnings, and raw-secret column shape. Its report is diagnostic evidence only and is not HTTP launch proof.
 
 Smoke diagnostics are not a substitute for Socrates evals. MVP release also requires `npm run eval:socrates` and `npm run eval:all` to pass the at-least-85-case MVP Socrates eval floor documented in [EVALS.md](EVALS.md), with `tests/mvp-eval-coverage.test.ts` enforcing the category minimums and total floor.
 
@@ -57,6 +60,8 @@ Generated reports are local artifacts. Do not commit runtime reports unless repo
 - `MVP_SMOKE_BASE_URL` or `SMOKE_BASE_URL` points to the deployed API.
 - Smoke auth credentials exist, are scoped to test data, and the manager/dev/client users can participate in the same smoke org/project profile. The HTTP harness can create missing users, but pre-seeding the smoke users in one org is the preferred staging setup.
 - PostgreSQL migrations are deployed and `pgvector` is enabled.
+- Prisma migrations are the canonical source of truth; `public._prisma_migrations` matches `prisma/migrations`.
+- Direct Supabase table access is not required by the MVP frontend; the backend API enforces auth, org/project scoping, MVP provider gating, and client-safe filtering.
 - Worker, Redis/BullMQ if used, storage, and AI provider configuration are available.
 - `MVP_MODE=true` and MVP flags match `.env.mvp.example` and `docs/MVP_FEATURE_FLAGS.md`.
 - Optional live Fireflies proof is configured only when `MVP_SMOKE_EXPECT_FIREFLIES_LIVE=true`.

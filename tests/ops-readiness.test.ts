@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { runMvpSupabaseAlignment } from "../scripts/ops/mvp-supabase-alignment.js";
 import { runOpsDryRun } from "../scripts/ops/production-readiness.js";
 import { runLocalSecurityScan } from "../scripts/ops/security-scan-local.js";
 
@@ -46,6 +47,27 @@ describe("provider-neutral production readiness diagnostics", () => {
       liveDbExplainPending: true
     });
     expect(report.canBeUsedForLaunchProof).toBe(false);
+  });
+
+  it("runs MVP Supabase alignment diagnostics without printing secrets or requiring live DB", async () => {
+    const originalDatabaseUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+
+    try {
+      const report = await runMvpSupabaseAlignment();
+      const markdown = await readFile(report.reportMarkdownPath, "utf8");
+
+      expect(report.status).toBe("passed_with_warnings");
+      expect(report.proofLevel).toBe("static");
+      expect(report.databaseUrlPresent).toBe(false);
+      expect(report.checks.some((check) => check.name === "Prisma migration source of truth" && check.status === "passed")).toBe(true);
+      expect(report.checks.some((check) => check.name === "Connected DB proof" && check.status === "skipped")).toBe(true);
+      expect(markdown).toContain("This report is read-only");
+      expect(markdown).not.toMatch(/postgresql:\/\/|postgres:\/\//i);
+    } finally {
+      if (originalDatabaseUrl) process.env.DATABASE_URL = originalDatabaseUrl;
+      else delete process.env.DATABASE_URL;
+    }
   });
 
   it("runs worker dry-run without connecting to Redis", async () => {

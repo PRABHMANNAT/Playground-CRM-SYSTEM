@@ -16,6 +16,8 @@ Production frontend source is intentionally not included here. The previous mock
 - [MVP Backend Plan](docs/MVP_BACKEND_PLAN.md)
 - [MVP Frontend Contract](docs/MVP_FRONTEND_CONTRACT.md)
 - [MVP Frontend Handoff](docs/MVP_frontend.md)
+- [MVP Supabase Production Alignment](docs/MVP_SUPABASE_PRODUCTION_ALIGNMENT.md)
+- [MVP Database Production Checklist](docs/MVP_DATABASE_PRODUCTION_CHECKLIST.md)
 - [MVP Smoke](docs/MVP_SMOKE.md)
 - [MVP HTTP Smoke Secrets](docs/MVP_HTTP_SMOKE_SECRETS.md)
 - [MVP Release Checklist](docs/MVP_RELEASE_CHECKLIST.md)

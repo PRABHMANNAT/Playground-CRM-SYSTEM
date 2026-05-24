@@ -49,7 +49,8 @@
     "feature13:release-gate:mvp": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp",
     "feature13:release-gate:mvp:dry-run": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp --allow-missing-live-db",
     "ops:github-secrets:check": "tsx scripts/ops/check-github-actions-secrets.ts",
-    "security:scan:local": "tsx scripts/ops/security-scan-local.ts"
+    "security:scan:local": "tsx scripts/ops/security-scan-local.ts",
+    "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

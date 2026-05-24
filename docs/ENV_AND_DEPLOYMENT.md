@@ -26,6 +26,8 @@ Default local/full-backend values are documented in `.env.example`. MVP producti
 
 Production-like HTTP smoke requires DB migrations, seed, API, worker, Redis/BullMQ, object storage, pgvector/vector indexes, and AI credentials. See `DB_HANDOFF.md`; for the full MVP DB/runtime owner handoff, see `MVP_DAtabase.md`.
 
+For the connected MVP Supabase posture, see `MVP_SUPABASE_PRODUCTION_ALIGNMENT.md` and `MVP_DATABASE_PRODUCTION_CHECKLIST.md`. Prisma migrations are canonical for `mvp-v0`; `public._prisma_migrations` is the migration state that matters for the app, and Supabase-native migration tracking may remain empty while the app uses Prisma. Direct Supabase frontend table access is not part of MVP; frontend clients must use the backend API.
+
 For manual HTTP smoke GitHub Environment secret setup, see `MVP_HTTP_SMOKE_SECRETS.md`.
 
 The HTTP smoke runner treats malformed route envelopes, missing IDs/statuses, missing Socrates citations/open targets, missing dashboard freshness/pressure proof, missing Product Brain version increments, and client-safe internal field leaks as failures. Mock and dry-run modes never prove deployment readiness.
@@ -845,3 +847,5 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 GitHub integration is disabled until configured. Set `GITHUB_INTEGRATION_ENABLED=true` only with a GitHub App ID, private key in managed environment/secret storage, setup URL, and webhook secret when webhooks are enabled. Keep `GITHUB_READ_ONLY_MODE=true`, `GITHUB_WRITE_ACTIONS_ENABLED=false`, and `GITHUB_CONTENT_SCAN_ENABLED=false` for Part 1. In `mvp-v0`, keep `MVP_GITHUB_READ_ONLY=true`, `MVP_GITHUB_WRITE_ACTIONS_ENABLED=false`, `MVP_GITHUB_CONTENT_SCAN_ENABLED=false`, and `MVP_GITHUB_PR_AUTOMATION_ENABLED=false`.
 
 Never store raw GitHub tokens, app private keys, webhook secrets, OAuth secrets, or PATs in the database. Production migration remains normal Prisma migration deployment; do not use `db push` as the production source of truth.
+
+MVP Supabase checks should include `npm run ops:mvp:supabase-alignment` with `DATABASE_URL` supplied privately. The checker is read-only and must not be treated as HTTP launch proof.

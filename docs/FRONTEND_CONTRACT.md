@@ -2,6 +2,8 @@
 
 This is a backend/API handoff contract, not proof that production frontend source exists in this repository. The previous mock React/Vite frontend was removed from the active backend repo. The frontend owner must build the real app from this contract, [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md), [API_SPEC.md](API_SPEC.md), and [api_point.md](api_point.md).
 
+The frontend must call the Orchestra backend API for application data. Direct Supabase table reads/writes are not part of the MVP contract. Supabase RLS is configured as a backend-only hard-deny posture unless a future architecture adds reviewed, org/project-scoped RLS policies and explicit frontend contract changes.
+
 ## Socrates Retrieval Behavior
 
 No route, SSE event, citation, or open-target wire shape changes are required for AI Layer Part 1. The backend now uses Product Brain as the retrieval spine before answering:
