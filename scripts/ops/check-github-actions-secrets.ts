@@ -1,10 +1,13 @@
 import { execFile } from "node:child_process";
-import { appendFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, "../..");
 
 export interface SecretGroup {
   label: string;
@@ -80,12 +83,50 @@ export const REQUIRED_VARIABLE_NAMES = [
   "SMOKE_ALLOW_LOCALHOST_HTTP"
 ] as const;
 
+interface StaticFinding {
+  file: string;
+  line: number;
+  message: string;
+}
+
+const STATIC_SECRET_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
+  { name: "GitHub token", pattern: /(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}/g },
+  { name: "GitHub private key", pattern: /-----BEGIN (?:RSA |EC |OPENSSH |)PRIVATE KEY-----/g },
+  {
+    name: "GitHub webhook/OAuth/private-key assignment",
+    pattern: /(WEBHOOK_SECRET|OAUTH_CLIENT_SECRET|GITHUB_PRIVATE_KEY|GITHUB_APP_PRIVATE_KEY)\s*[:=]\s*["']?[^"'\s$][^"'\s]*/gi
+  }
+];
+
+const FORBIDDEN_WORKFLOW_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
+  { name: "workflow write-all permission", pattern: /^\s*permissions:\s*write-all\s*$/im },
+  { name: "workflow contents write permission", pattern: /^\s*contents:\s*write\s*$/im },
+  { name: "workflow pull-request write permission", pattern: /^\s*pull-requests:\s*write\s*$/im },
+  { name: "git push from CI", pattern: /\bgit\s+push\b/i },
+  { name: "GitHub PR creation action", pattern: /peter-evans\/create-pull-request/i },
+  { name: "GitHub script write escape hatch", pattern: /actions\/github-script/i },
+  { name: "GitHub CLI PR creation", pattern: /\bgh\s+pr\s+create\b/i },
+  { name: "GitHub CLI merge", pattern: /\bgh\s+pr\s+merge\b/i }
+];
+
 function parseBoolean(value: string | undefined) {
   return ["1", "true", "yes", "y", "on"].includes((value ?? "").toLowerCase());
 }
 
 function envFlagName(prefix: "SECRET" | "VAR", name: string) {
   return `${prefix}_${name}_PRESENT`;
+}
+
+function lineFor(content: string, offset: number) {
+  return content.slice(0, offset).split(/\r?\n/).length;
+}
+
+async function gitLsFiles(args: string[]) {
+  const { stdout } = await execFileAsync("git", ["ls-files", ...args], { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 });
+  return stdout
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 function groupIsPresent(group: SecretGroup, presentSecrets: Set<string>) {
@@ -224,6 +265,59 @@ async function writeStepSummary(markdown: string) {
   await appendFile(summaryPath, `${markdown}\n`);
 }
 
+async function runStaticWorkflowSafetyCheck() {
+  const startedAt = new Date().toISOString();
+  const files = await gitLsFiles([".github", "package.json", "package-lock.json"]);
+  const findings: StaticFinding[] = [];
+
+  for (const file of files) {
+    const content = await readFile(path.resolve(repoRoot, file), "utf8");
+    for (const { name, pattern } of STATIC_SECRET_PATTERNS) {
+      for (const match of content.matchAll(pattern)) {
+        findings.push({ file, line: lineFor(content, match.index ?? 0), message: `matched ${name}` });
+      }
+    }
+    if (!file.startsWith(".github/")) continue;
+    for (const { name, pattern } of FORBIDDEN_WORKFLOW_PATTERNS) {
+      const match = pattern.exec(content);
+      if (match) findings.push({ file, line: lineFor(content, match.index), message: `matched ${name}` });
+    }
+    if (!/^\s*permissions:\s*$/im.test(content) || !/^\s*contents:\s*read\s*$/im.test(content)) {
+      findings.push({ file, line: 1, message: "workflow must explicitly set read-only contents permission" });
+    }
+  }
+
+  const report = {
+    status: findings.length ? "failed" : "passed",
+    proofLevel: "static",
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    scannedFiles: files.length,
+    findings
+  };
+  const reportJsonPath = path.resolve(repoRoot, "artifacts/ops/github-actions-secret-check-report.json");
+  const reportMarkdownPath = path.resolve(repoRoot, "artifacts/ops/github-actions-secret-check-report.md");
+  const markdown = [
+    "# GitHub Actions Secret and Write-Safety Check",
+    "",
+    `- Status: ${report.status}`,
+    `- Proof level: ${report.proofLevel}`,
+    `- Scanned files: ${report.scannedFiles}`,
+    `- Started: ${report.startedAt}`,
+    `- Finished: ${report.finishedAt}`,
+    "",
+    "## Findings",
+    findings.length ? findings.map((finding) => `- ${finding.file}:${finding.line} ${finding.message}`).join("\n") : "- none",
+    "",
+    "This static check verifies committed workflow/config files only. It does not inspect GitHub repository settings or organization-level secrets."
+  ].join("\n");
+  await mkdir(path.dirname(reportJsonPath), { recursive: true });
+  await writeFile(reportJsonPath, `${JSON.stringify(report, null, 2)}\n`);
+  await writeFile(reportMarkdownPath, `${markdown}\n`);
+  console.log(`GitHub Actions secret check ${report.status}. Report: ${reportMarkdownPath}`);
+  if (findings.length) process.exitCode = 1;
+}
+
 async function main() {
   const args = parseArgs();
   const requireFirefliesLive =
@@ -232,6 +326,11 @@ async function main() {
     parseBoolean(process.env.VAR_MVP_SMOKE_EXPECT_FIREFLIES_LIVE_VALUE) ||
     parseBoolean(process.env.VAR_FIREFLIES_SMOKE_EXPECT_LIVE_API_VALUE) ||
     parseBoolean(process.env.VAR_FIREFLIES_SMOKE_EXPECT_WEBHOOK_VALUE);
+
+  if (!args.workflowEnv && process.env.GITHUB_ACTIONS !== "true") {
+    await runStaticWorkflowSafetyCheck();
+    return;
+  }
 
   let report: ReadinessReport;
   try {
