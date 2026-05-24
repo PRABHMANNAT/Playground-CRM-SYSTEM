@@ -24,7 +24,7 @@ MVP limits:
 - No proposal acceptance/rejection
 - No automatic GitHub PR ingestion
 - No repo scanning
-- No drift detection
+- No MCP-owned drift detection or truth mutation. Feature 12 MCP can read MVP-safe agent-file drift reports generated inside Orchestra, but MCP does not turn drift findings into Product Brain truth.
 
 ## MVP Provider Gating
 

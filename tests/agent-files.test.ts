@@ -268,12 +268,13 @@ describe("Product Brain Agent Files foundation", () => {
       conflictType: "generated_zone_modified",
       markerStatus: "valid",
       localContentHash: "abc123",
-      conflictSummary: "Local generated zone differs from latest Orchestra hash."
+      conflictSummary: "Local generated zone differs from latest Orchestra hash. ghp_123456789012345678901234567890123456"
     });
 
     expect(result.status).toBe("manual_conflict");
     expect(files.find((file) => file.id === generated.files[0].fileId)?.status).toBe("manual_conflict");
     expect(syncRuns.at(-1)?.mode).toBe("local_cli");
+    expect(JSON.stringify(syncRuns.at(-1))).not.toContain("ghp_123456789012345678901234567890123456");
   });
 
   it("scores quality, detects generated-file drift, and blocks GitHub PR sync by default", async () => {
@@ -304,6 +305,24 @@ describe("Product Brain Agent Files foundation", () => {
     expect(JSON.stringify(prSync.changedFiles)).not.toContain("package.json");
     expect(syncRuns.at(-1)?.mode).toBe("github_pr");
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.github_sync_denied" }));
+
+    const unsafePrSync = await service.syncGithubPr(projectId, fileSet.id, actorUserId, {
+      dryRun: true,
+      force: false,
+      body: "Generated projection with leaked ghp_123456789012345678901234567890123456 token"
+    });
+    expect(unsafePrSync.status).toBe("blocked");
+    expect(JSON.stringify(unsafePrSync)).not.toContain("ghp_123456789012345678901234567890123456");
+    expect(JSON.stringify(syncRuns.at(-1))).not.toContain("ghp_123456789012345678901234567890123456");
+
+    const metadataRun = await service.createSyncRun(projectId, fileSet.id, actorUserId, {
+      mode: "local_cli",
+      status: "completed",
+      summary: { note: "local CLI saw mcp_123456789012345678901234567890 secret" },
+      changedFiles: [{ filePath: "AGENTS.md", note: "Bearer 123456789012345678901234567890" }]
+    });
+    expect(JSON.stringify(metadataRun)).not.toContain("mcp_123456789012345678901234567890");
+    expect(JSON.stringify(metadataRun)).not.toContain("Bearer 123456789012345678901234567890");
   });
 
   it("fails release gate when critical manual conflicts are present", async () => {

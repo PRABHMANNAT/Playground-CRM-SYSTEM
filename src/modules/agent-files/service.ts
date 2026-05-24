@@ -93,9 +93,9 @@ const GENERATED_PR_ALLOWED_PATHS = new Set([
 const CRITICAL_QUALITY_LABELS = new Set(["unsafe_or_blocked", "needs_improvement"]);
 const CRITICAL_DRIFT_SEVERITIES = new Set(["critical", "high"]);
 const SECRET_VALUE_PATTERN =
-  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
+  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|mcp_[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
 const SECRET_VALUE_REDACTION_PATTERN =
-  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/gi;
+  /\b(sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|mcp_[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|DATABASE_URL)\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/gi;
 
 export class AgentFilesService {
   constructor(
@@ -510,6 +510,8 @@ export class AgentFilesService {
     const project = await this.loadProject(projectId);
     const file = await this.getFile(projectId, fileSetId, input.fileId, actorUserId);
     await this.safeUpdateFileStatus(input.fileId, "manual_conflict");
+    const conflictSummary = input.conflictSummary ? redactText(input.conflictSummary) : input.conflictSummary;
+    const conflictSummaryRedacted = conflictSummary !== input.conflictSummary;
     const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
       data: {
         orgId: project.orgId,
@@ -522,7 +524,7 @@ export class AgentFilesService {
           filePath: file.filePath,
           conflictType: input.conflictType,
           markerStatus: input.markerStatus,
-          conflictSummary: input.conflictSummary,
+          conflictSummary,
           generatedZoneHash: input.localGeneratedZoneHash ?? null,
           manualZoneHash: input.localManualZoneHash ?? null,
           localContentHash: input.localContentHash ?? null
@@ -542,6 +544,13 @@ export class AgentFilesService {
       markerStatus: input.markerStatus,
       syncRunId: syncRun.id
     });
+    if (conflictSummaryRedacted) {
+      await this.audit(project.orgId, projectId, actorUserId, "agent_file.secret_like_content_redacted_or_blocked", fileSetId, {
+        mode: "local_cli",
+        syncRunId: syncRun.id,
+        metadataFields: ["conflictSummary"]
+      });
+    }
     return { fileId: input.fileId, fileSetId, status: "manual_conflict", syncRunId: syncRun.id };
   }
 
@@ -549,6 +558,9 @@ export class AgentFilesService {
     await this.ensureAccess(projectId, actorUserId);
     const project = await this.loadProject(projectId);
     await this.loadFileSet(projectId, fileSetId);
+    const summaryJson = redactJsonValue(input.summary ?? {});
+    const changedFilesJson = redactJsonValue(input.changedFiles ?? []);
+    const metadataRedacted = JSON.stringify(summaryJson) !== JSON.stringify(input.summary ?? {}) || JSON.stringify(changedFilesJson) !== JSON.stringify(input.changedFiles ?? []);
     const syncRun = await (this.prisma as any).agentMarkdownSyncRun.create({
       data: {
         orgId: project.orgId,
@@ -556,8 +568,8 @@ export class AgentFilesService {
         fileSetId,
         mode: input.mode,
         status: input.status ?? "running",
-        summaryJson: input.summary ?? {},
-        changedFilesJson: input.changedFiles ?? [],
+        summaryJson,
+        changedFilesJson,
         warningsJson: input.warnings ?? [],
         limitationsJson: ["Sync runs are operational metadata, not Product Brain truth."],
         createdByUserId: actorUserId,
@@ -570,6 +582,13 @@ export class AgentFilesService {
       syncRunId: syncRun.id,
       noRepoWrite: true
     });
+    if (metadataRedacted) {
+      await this.audit(project.orgId, projectId, actorUserId, "agent_file.secret_like_content_redacted_or_blocked", fileSetId, {
+        mode: input.mode,
+        syncRunId: syncRun.id,
+        metadataFields: ["summary", "changedFiles"]
+      });
+    }
     return this.toSyncRunDto(syncRun);
   }
 
@@ -595,12 +614,17 @@ export class AgentFilesService {
     await this.ensureAccess(projectId, actorUserId);
     const project = await this.loadProject(projectId);
     await this.getSyncRun(projectId, fileSetId, syncRunId, actorUserId);
+    const summaryJson = input.summary === undefined ? undefined : redactJsonValue(input.summary);
+    const changedFilesJson = input.changedFiles === undefined ? undefined : redactJsonValue(input.changedFiles);
+    const metadataRedacted =
+      (input.summary !== undefined && JSON.stringify(summaryJson) !== JSON.stringify(input.summary)) ||
+      (input.changedFiles !== undefined && JSON.stringify(changedFilesJson) !== JSON.stringify(input.changedFiles));
     const updated = await (this.prisma as any).agentMarkdownSyncRun.update({
       where: { id: syncRunId },
       data: {
         status: input.status,
-        summaryJson: input.summary ?? undefined,
-        changedFilesJson: input.changedFiles ?? undefined,
+        summaryJson,
+        changedFilesJson,
         warningsJson: input.warnings ?? undefined,
         finishedAt: input.status === "running" ? null : new Date()
       }
@@ -609,6 +633,12 @@ export class AgentFilesService {
       syncRunId,
       status: input.status
     });
+    if (metadataRedacted) {
+      await this.audit(project.orgId, projectId, actorUserId, "agent_file.secret_like_content_redacted_or_blocked", fileSetId, {
+        syncRunId,
+        metadataFields: ["summary", "changedFiles"]
+      });
+    }
     return this.toSyncRunDto(updated);
   }
 
@@ -639,7 +669,16 @@ export class AgentFilesService {
     const readiness = this.evaluateGithubReadiness(fileSet, quality, drift, input);
     const manifest = this.buildManifestDto(fileSet, await this.computeFileSetState(fileSet));
     const files = this.githubPrFiles(fileSet, manifest, input.selectedFileIds);
-    const prBody = input.body ?? this.buildGithubPrBody(fileSet, quality, drift, files, readiness);
+    let prTitle = input.title ?? defaultGithubPrTitle(fileSet);
+    let prBody = input.body ?? this.buildGithubPrBody(fileSet, quality, drift, files, readiness);
+    const unsafePrMetadata = SECRET_VALUE_PATTERN.test(`${prTitle}\n${prBody}`);
+    if (unsafePrMetadata) {
+      prTitle = redactText(prTitle);
+      prBody = redactText(prBody);
+      readiness.ready = false;
+      readiness.blockers = unique([...readiness.blockers, "PR title/body contains secret-like content."]);
+      readiness.warnings = unique([...readiness.warnings, "Secret-like PR metadata was redacted and GitHub PR sync was blocked."]);
+    }
     const dryRun = input.dryRun !== false;
     const blocked = !readiness.ready || dryRun || !this.env.FEATURE_AGENT_FILES_GITHUB_SYNC_ENABLED || !this.env.FEATURE_AGENT_FILES_GITHUB_PR_SYNC_ENABLED;
     const status = blocked && !dryRun ? "failed" : readiness.warnings.length ? "completed_with_warnings" : "completed";
@@ -647,7 +686,7 @@ export class AgentFilesService {
       mode: "github_pr",
       dryRun,
       readiness,
-      prTitle: input.title ?? defaultGithubPrTitle(fileSet),
+      prTitle,
       prBody,
       repoOwner: fileSet.repoOwner,
       repoName: fileSet.repoName,
@@ -681,6 +720,13 @@ export class AgentFilesService {
         finishedAt: new Date()
       }
     });
+    if (unsafePrMetadata) {
+      await this.audit(project.orgId, projectId, actorUserId, "agent_file.secret_like_content_redacted_or_blocked", fileSetId, {
+        mode: "github_pr",
+        syncRunId: syncRun.id,
+        metadataFields: ["title", "body"]
+      });
+    }
     await this.audit(
       project.orgId,
       projectId,
@@ -2080,6 +2126,15 @@ function unique<T>(values: T[]): T[] {
 
 function redactText(value: string) {
   return value.replace(SECRET_VALUE_REDACTION_PATTERN, "[redacted]");
+}
+
+function redactJsonValue(value: unknown): unknown {
+  if (typeof value === "string") return redactText(value);
+  if (Array.isArray(value)) return value.map((item) => redactJsonValue(item));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, redactJsonValue(item)]));
+  }
+  return value;
 }
 
 function stableProjectionHash(markdown: string) {

@@ -4,6 +4,8 @@ Feature 12 Step 1 adds the MVP-safe backend foundation for Product Brain Agent F
 
 In `mvp-v0`, GitHub PR sync is disabled or readiness-gated by default. If enabled later, it may only include allowlisted generated Markdown files, never code files, and never auto-merges or pushes directly to protected branches. Generated files, quality reports, drift reports, sync runs, and PRs are derived projections or operational metadata only; they are not Product Brain truth.
 
+Step 3 also treats user-supplied PR metadata and local CLI sync metadata as untrusted. Secret-like values in PR titles/bodies, conflict summaries, sync summaries, or changed-file metadata are blocked or redacted before storage and audit.
+
 ## Default MVP File Set
 
 The default file set contains exactly seven Markdown files:

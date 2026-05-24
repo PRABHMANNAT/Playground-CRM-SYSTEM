@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const safeTextPattern =
-  /<\s*script\b|<\/\s*script\b|javascript\s*:|OPENAI_API_KEY\s*=|ANTHROPIC_API_KEY\s*=|FIREFLIES_API_KEY\s*=|DATABASE_URL\s*=|JWT_ACCESS_SECRET\s*=|JWT_REFRESH_SECRET\s*=/i;
+  /<\s*script\b|<\/\s*script\b|javascript\s*:|sk-[A-Za-z0-9_-]{12,}|xox[abprs]-[A-Za-z0-9-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|mcp_[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|OPENAI_API_KEY\s*=|ANTHROPIC_API_KEY\s*=|FIREFLIES_API_KEY\s*=|DATABASE_URL\s*=|JWT_ACCESS_SECRET\s*=|JWT_REFRESH_SECRET\s*=|CLIENT_SHARE_TOKEN_SECRET\s*=|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/i;
 
 const safeText = (label: string, min = 1, max = 200) =>
   z
