@@ -163,6 +163,38 @@ describe("EngineeringEvidenceService", () => {
       create: expect.objectContaining({ provider: "manual", sourceType: "manual_registry", sourceSubType: "mock_real" })
     }));
   });
+
+  it("deep-redacts secret-like content from manual evidence JSON before persistence", async () => {
+    const { service, prisma } = createService();
+
+    await service.createManualEntry(projectId, actor, {
+      entryType: "general",
+      targetKind: "repository_note",
+      title: "Secret note github_pat_abcdefghijklmnopqrstuvwxyz1234567890",
+      summary: "OPENAI_API_KEY=sk-1234567890abcdefghijklmnopqrst",
+      status: "open",
+      confidence: "medium",
+      citations: [{ url: "https://example.test", token: "ghp_abcdefghijklmnopqrstuvwxyz123456" }],
+      openTargets: [{ targetType: "file", ref: { bearer: "Bearer abcdefghijklmnopqrstuvwxyz123456" } }],
+      metadata: {
+        nested: {
+          databaseUrl: "postgresql://user:pass@example.test:5432/orchestra",
+          mcpToken: "mcp_abcdefghijklmnopqrstuvwxyz123456"
+        }
+      }
+    });
+
+    const manualCreate = prisma.engineeringEvidenceManualEntry.create.mock.calls.at(-1)?.[0].data;
+    const evidenceCreate = prisma.engineeringEvidenceItem.upsert.mock.calls.at(-1)?.[0].create;
+    const persisted = JSON.stringify({ manualCreate, evidenceCreate });
+
+    expect(persisted).not.toContain("github_pat_");
+    expect(persisted).not.toContain("ghp_");
+    expect(persisted).not.toContain("sk-1234567890");
+    expect(persisted).not.toContain("postgresql://user:pass");
+    expect(persisted).not.toContain("mcp_abcdefghijklmnopqrstuvwxyz");
+    expect(persisted).toContain("[redacted]");
+  });
 });
 
 function githubEvidence(evidenceType: string, providerId: string, overrides: Record<string, unknown>) {

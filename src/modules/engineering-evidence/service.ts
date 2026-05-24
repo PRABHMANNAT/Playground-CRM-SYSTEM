@@ -209,9 +209,9 @@ export class EngineeringEvidenceService {
         status: normalizedInput.status,
         confidence: normalizedInput.confidence,
         severity: normalizedInput.severity ?? null,
-        citationJson: { citations: normalizedInput.citations, manual: true } as Prisma.InputJsonValue,
-        openTargetJson: { openTargets: normalizedInput.openTargets, manual: true } as Prisma.InputJsonValue,
-        metadataJson: normalizedInput.metadata as Prisma.InputJsonValue
+        citationJson: redactJson({ citations: normalizedInput.citations, manual: true }),
+        openTargetJson: redactJson({ openTargets: normalizedInput.openTargets, manual: true }),
+        metadataJson: redactJson(normalizedInput.metadata)
       }
     });
     await this.upsertEvidence(project, {
@@ -374,13 +374,13 @@ export class EngineeringEvidenceService {
       status: item.status ?? "active",
       confidence: item.confidence ?? "medium",
       severity: item.severity ?? null,
-      sourceUrl: item.sourceUrl ?? null,
+      sourceUrl: item.sourceUrl ? redact(item.sourceUrl) : null,
       providerRawId: item.providerRawId ?? null,
       title: item.title ? redact(item.title) : null,
       summary: item.summary ? redact(item.summary) : null,
-      citationJson: (item.citationJson ?? {}) as Prisma.InputJsonValue,
-      openTargetJson: (item.openTargetJson ?? {}) as Prisma.InputJsonValue,
-      metadataJson: (item.metadataJson ?? {}) as Prisma.InputJsonValue
+      citationJson: redactJson(item.citationJson ?? {}),
+      openTargetJson: redactJson(item.openTargetJson ?? {}),
+      metadataJson: redactJson(item.metadataJson ?? {})
     };
     return this.prisma.engineeringEvidenceItem.upsert({
       where: { projectId_evidenceKey: { projectId: project.id, evidenceKey: item.evidenceKey } },
@@ -612,8 +612,33 @@ function redact(value: string) {
   return value
     .replace(/\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g, "[redacted]")
     .replace(/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, "[redacted]")
-    .replace(/\bsk-[A-Za-z0-9]{20,}\b/g, "[redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+    .replace(/\bmcp_[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+    .replace(/\bxox[abprs]-[A-Za-z0-9-]{12,}\b/g, "[redacted]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{20,}\b/g, "Bearer [redacted]")
+    .replace(/\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|FIREFLIES_API_KEY|GITHUB_APP_PRIVATE_KEY|GITHUB_APP_WEBHOOK_SECRET|GITHUB_APP_CLIENT_SECRET|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|CLIENT_SHARE_TOKEN_SECRET|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ANON_KEY|DATABASE_URL|PRIVATE_KEY)\s*=\s*\S+/gi, "[redacted]")
+    .replace(/postgresql:\/\/\S+:\S+@\S+/gi, "[redacted]")
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted]")
     .slice(0, 4000);
+}
+
+function redactJson(value: unknown): Prisma.InputJsonValue {
+  return redactJsonValue(value) as Prisma.InputJsonValue;
+}
+
+function redactJsonValue(value: unknown): unknown {
+  if (value === null) return null;
+  if (typeof value === "string") return redact(value);
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.map((item) => redactJsonValue(item));
+  if (typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, nested]) => nested !== undefined)
+        .map(([key, nested]) => [key, redactJsonValue(nested)])
+    );
+  }
+  return redact(String(value));
 }
 
 function hashText(value: string) {
