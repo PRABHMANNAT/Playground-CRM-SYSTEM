@@ -1616,7 +1616,7 @@ export class AgentFilesService {
       take: 20
     });
     if (branchProfile !== "mvp-v0") return rows.slice(0, 10);
-    const allowed = new Set(((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS ?? ["manual_import", "fireflies_ai", "slack", "clickup"]).map(String));
+    const allowed = new Set(((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS ?? ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]).map(String));
     const visible = rows.filter((row: any) => allowed.has(String(row.provider)) && !HIDDEN_MVP_PROVIDERS.has(String(row.provider)));
     if (rows.length !== visible.length) {
       const project = await this.loadProject(projectId);
@@ -1957,7 +1957,7 @@ function sharedConstraints(branchProfile: AgentMarkdownBranchProfileApi) {
     "Pending proposals and rejected proposals are not current truth.",
     "Agent runs are implementation evidence.",
     "Quality/drift reviews are review aids.",
-    ...(branchProfile === "mvp-v0" ? ["MVP profile allows manual_import, fireflies_ai, slack, and clickup evidence by default; hidden providers are excluded."] : [])
+    ...(branchProfile === "mvp-v0" ? ["MVP profile allows manual_import, fireflies_ai, slack, clickup, and granola evidence by default; hidden providers are excluded."] : [])
   ];
 }
 

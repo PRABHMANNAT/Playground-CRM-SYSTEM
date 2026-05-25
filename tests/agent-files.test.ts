@@ -123,7 +123,8 @@ function createHarness(env: any = { MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PR
     communicationMessage: {
       findMany: vi.fn(async () => [
         { id: "slack-1", provider: "slack", bodyText: "hidden Slack text should not leak", sentAt: new Date("2026-05-01T00:00:00.000Z") },
-        { id: "ff-1", provider: "fireflies_ai", bodyText: "Fireflies evidence says preserve citations.", sentAt: new Date("2026-05-01T00:00:00.000Z") }
+        { id: "ff-1", provider: "fireflies_ai", bodyText: "Fireflies evidence says preserve citations.", sentAt: new Date("2026-05-01T00:00:00.000Z") },
+        { id: "granola-1", provider: "granola", bodyText: "Granola evidence says scope changed in the kickoff note.", sentAt: new Date("2026-05-01T00:00:00.000Z") }
       ])
     },
     agentContextPack: { findMany: vi.fn(async () => [{ id: "pack-1", title: "MCP pack", taskPrompt: "Implement safely.", generatedAt: new Date("2026-05-01T00:00:00.000Z") }]) },
@@ -195,6 +196,14 @@ describe("Product Brain Agent Files foundation", () => {
     const preview = await service.previewFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
 
     expect(JSON.stringify(preview)).toContain("hidden Slack text should not leak");
+  });
+
+  it("includes Granola evidence in MVP agent files through the default provider profile", async () => {
+    const { service } = createHarness({ MVP_MODE: true });
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    const preview = await service.previewFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+
+    expect(JSON.stringify(preview)).toContain("Granola evidence says scope changed in the kickoff note.");
   });
 
   it("generates and persists one version for every default file with content hashes and truth warnings", async () => {

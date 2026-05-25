@@ -1219,7 +1219,7 @@ export class McpService {
     const envRecord = this.env as unknown as Record<string, unknown>;
     if (envRecord.MVP_MODE !== true) return null;
     const providers = envRecord.MVP_ENABLED_COMMUNICATION_PROVIDERS;
-    return Array.isArray(providers) ? providers.map(String) : ["manual_import", "fireflies_ai", "slack", "clickup"];
+    return Array.isArray(providers) ? providers.map(String) : ["manual_import", "fireflies_ai", "slack", "clickup", "granola"];
   }
 }
 

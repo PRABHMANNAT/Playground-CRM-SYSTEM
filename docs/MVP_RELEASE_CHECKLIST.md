@@ -18,7 +18,7 @@ Branch strategy: `main` remains the full-product/future backend branch, while `m
 - Persisted Socrates action suggestions with explicit Apply/Reject.
 - Simple manual calendar/events display.
 - MVP FDE Readiness Dashboard at `GET /v1/projects/:projectId/dashboard`, with `dashboardKind=fde_readiness`, readiness top cards/sections, Context Snapshot support through Agent Context Packs, and legacy bounded dashboard stats under `operationalSummary`.
-- MVP provider gating: `manual_import`, `fireflies_ai`, `slack`, and `clickup` enabled/visible; Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled by default.
+- MVP provider gating: `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` enabled/visible; Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled by default.
 - Readiness dashboard, Socrates readiness answers, MCP readiness reads, and Product Brain Agent Files readiness projections remain evidence/warnings only and do not mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or deployments.
 
 ## Deferred Or Out Of MVP
@@ -56,7 +56,7 @@ CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readine
 
 Feature 13 release hardening requires the dry-run release gate plus live Supabase compatibility verification. The dry-run gate checks the GitHub/FDE migrations for destructive operations, confirms the canonical dashboard payload is readiness-first, checks truth/no-write guardrails, validates Socrates/MCP/Agent Files readiness wiring, verifies smoke/eval/doc wiring, and confirms MVP hidden-provider redaction. The non-dry-run gate remains blocked until an operator sets `FEATURE13_LIVE_DB_VERIFIED=true` after live Supabase schema/drift verification. It is still not public launch proof unless real HTTP smoke has passed and `FEATURE13_HTTP_SMOKE_VERIFIED=true` is set.
 
-Slack and ClickUp production hardening requires `npm run communications:release-gate:dry-run` plus live Supabase schema/drift verification and deployed provider HTTP smoke before launch proof. The dry-run gate checks the MVP provider profile, env/examples, OAuth state, webhook raw-body/signature rejection, idempotency, read-only/no-truth-mutation guardrails, docs/evals/smoke wiring, and secret/overclaim protections. It remains diagnostic until `COMMUNICATION_PROVIDERS_LIVE_DB_VERIFIED=true` and `COMMUNICATION_PROVIDERS_HTTP_SMOKE_VERIFIED=true` are set by the release owner after real verification.
+Slack, ClickUp, and Granola production hardening requires `npm run communications:release-gate:dry-run` plus live Supabase schema/drift verification and deployed provider HTTP smoke before launch proof. The dry-run gate checks the MVP provider profile, env/examples, OAuth/API-key setup paths, webhook raw-body/signature rejection for providers that support webhooks, Granola polling-only behavior, idempotency, read-only/no-truth-mutation guardrails, docs/evals/smoke wiring, and secret/overclaim protections. It remains diagnostic until `COMMUNICATION_PROVIDERS_LIVE_DB_VERIFIED=true` and `COMMUNICATION_PROVIDERS_HTTP_SMOKE_VERIFIED=true` are set by the release owner after real verification.
 
 MVP Socrates eval minimums are required before pilot: at least 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). Current materialized MVP Socrates cases: 85. Release floor: 85. `tests/mvp-eval-coverage.test.ts` enforces both the per-category minimums and the total 85-case floor. `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals, total case counts below 85, or category counts below minimum block the backend release.
 
@@ -77,6 +77,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 - `npm run smoke:backend:http` passes against deployed API, migrated DB, worker, storage, and AI infrastructure.
 - `npm run smoke:mvp:http` passes against the same deployed stack with MVP flags enabled.
 - Fireflies live HTTP smoke passes only if live Fireflies launch proof is required and credentials are configured.
+- Granola live HTTP smoke passes only when a real Granola API key or managed secret reference is configured, the deployed API and worker can reach the migrated DB, folder listing succeeds, note backfill/incremental sync writes provider-neutral communication evidence, and no key material appears in responses/logs/audit/openTargets.
 - HTTP smoke reports must show `mode=http`, `proofLevel=http`, `status=passed`, `launchLoopProven=true`, `canBeUsedForLaunchProof=true`, non-zero executed HTTP requests, required created IDs, Socrates citations/openTargets, provider gating, and client/internal leak checks.
 - If preflight reports blockers, mark the release `environment-blocked`; do not describe dry-run/mock or preflight as launch proof.
 

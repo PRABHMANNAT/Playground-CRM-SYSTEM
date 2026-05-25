@@ -200,11 +200,10 @@ Unavailable or still-processing notes are recorded as sync warnings and skipped;
 ## Safe connect flow
 
 1. Manager calls `POST /v1/projects/:projectId/connectors/:provider/connect`.
-2. Orchestra creates signed one-time OAuth state where applicable.
-3. Provider redirects back to Orchestra callback.
-4. Orchestra verifies and consumes state.
-5. Credentials are written through `CredentialVault`; in production this must resolve to an external managed-secret reference, not a local encrypted file.
-6. Initial backfill sync is enqueued.
+2. OAuth providers create signed one-time state and complete provider callback verification. Granola does not use OAuth; it accepts either a submitted API key in non-production vault modes or a `managedSecretRef` in production managed-reference mode.
+3. Credentials are written through `CredentialVault`; in production this must resolve to an external managed-secret reference, not a local encrypted file.
+4. Connector config stores only safe selection/cursor/include fields.
+5. Initial backfill sync is enqueued where the provider supports it.
 
 ## Safe sync flow
 
@@ -219,6 +218,17 @@ Unavailable or still-processing notes are recorded as sync warnings and skipped;
 9. Dashboard refresh is enqueued.
 
 For Granola, webhook sync is unsupported; `manual`, `backfill`, and `incremental` are the supported sync types. Sync summaries may include counts such as notes listed/fetched, unavailable notes, skipped folders, normalized summaries, transcript segments, messages queued for chunking, rate-limit count, warnings, and partial failure codes. They must not include API keys, Authorization headers, full raw transcripts, or raw provider payloads.
+
+## Granola production rollout checklist
+
+- Create a Granola API key in a non-production Granola workspace from the desktop app under Settings -> Connectors -> API keys, with the intended Personal/Public note access scopes.
+- Set `GRANOLA_CONNECTOR_ENABLED=true`, keep `GRANOLA_API_BASE_URL=https://public-api.granola.ai/v1`, and keep `GRANOLA_WEBHOOKS_ENABLED=false`, `GRANOLA_WRITE_ACTIONS_ENABLED=false`, and `GRANOLA_ATTACHMENT_INGESTION_ENABLED=false`.
+- Deploy the API and worker with `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`; use `managedSecretRef` for production rather than submitting raw API keys.
+- Apply the additive Prisma migration that adds `granola` to `CommunicationProvider`; confirm `public._prisma_migrations` includes the repo migration and that `npx prisma migrate status` is clean against the target database.
+- Run local gates: `npm run prisma:generate`, `npx prisma validate`, `npm run typecheck`, `npm run build`, `npm test`, `npm run eval:all`, `npm run smoke:backend:mock`, and `npm run communications:release-gate:dry-run`.
+- Run deployed smoke with a real Granola key only after DB, worker, storage, and AI/mock config are live: connect Granola, list folders, select one folder/date range, run backfill, confirm timeline messages/chunks, confirm Socrates citations/openTargets, confirm review queue and dashboard pressure, and confirm no API key appears in responses, logs, audit, openTargets, MCP output, Agent Context Packs, or generated files.
+- Confirm weak Granola evidence remains insight-only, strong evidence creates only pending proposals, pending proposals do not update current truth, and accepted Granola-derived changes use the existing accepted-change flow.
+- Rollback by disabling `GRANOLA_CONNECTOR_ENABLED`, revoking/archiving affected connectors, pausing sync jobs, and rotating the Granola API key in Granola. Do not remove provider-neutral evidence rows unless a separate retention/deletion process is approved.
 
 ## Manual import fallback
 

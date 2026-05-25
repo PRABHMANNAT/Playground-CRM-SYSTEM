@@ -242,6 +242,7 @@ export async function evaluateCommunicationProviderReleaseGate(
     assertStep(step, sources.includes("isDeletedByProvider") || sources.includes("deletedProviderMessageIds"), "Deleted provider evidence has unavailable/deleted handling");
     assertStep(step, sources.includes("/notes") && sources.includes("/folders") && sources.includes("include: \"transcript\""), "Granola sync uses official notes, folders, and include=transcript endpoints");
     assertStep(step, sources.includes("granola_summary") && sources.includes("granola_transcript_segment"), "Granola summary and transcript evidence normalize to source subtypes");
+    assertStep(step, sources.includes("\"manual_import\", \"fireflies_ai\", \"slack\", \"clickup\", \"granola\""), "Agent Context, MCP, and Agent Files MVP fallback projections include Granola");
   });
 
   await addStep(report, "timeline retrieval Socrates dashboard docs and smoke", async (step) => {
@@ -325,7 +326,13 @@ async function readCommunicationSources() {
     "src/modules/communications/communication-proposals.service.ts",
     "src/modules/communications/timeline.service.ts",
     "src/modules/socrates/service.ts",
-    "src/modules/dashboard/service.ts"
+    "src/modules/dashboard/service.ts",
+    "src/modules/agent-context/service.ts",
+    "src/modules/agent-context/source-selection.ts",
+    "src/modules/agent-context/export-templates.ts",
+    "src/modules/agent-context/quality-drift.service.ts",
+    "src/modules/agent-files/service.ts",
+    "src/modules/mcp/service.ts"
   ];
   return (await Promise.all(files.map((file) => safeRead(file)))).join("\n");
 }

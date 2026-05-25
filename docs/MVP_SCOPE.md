@@ -9,7 +9,7 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 - Central MVP feature flags in `src/config/env.ts`.
 - Central policy helpers in `src/lib/mvp/policy.ts`.
 - Equal active-internal-member access for selected existing MVP-safe actions.
-- Provider gating that keeps `manual_import`, `fireflies_ai`, `slack`, and `clickup` visible while disabling Gmail, Outlook, Microsoft Teams, and WhatsApp providers in MVP mode by default.
+- Provider gating that keeps `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` visible while disabling Gmail, Outlook, Microsoft Teams, and WhatsApp providers in MVP mode by default.
 - Feature-visibility gates for finance, subscriptions, external calendar sync, client portal exposure, audio transcription, Calendly, and version history.
 - Documentation and tests for normal-mode compatibility and MVP behavior.
 
@@ -29,8 +29,8 @@ The remaining deferred items are full MVP launch smoke coverage and new external
 
 Part 9 makes the MVP runtime profile explicit:
 
-- `manual_import`, `fireflies_ai`, `slack`, and `clickup` are the default MVP communication provider profile.
-- Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled. Slack is intentionally allowed as conversation evidence; ClickUp is intentionally allowed as task/comment/work-status evidence with read-first OAuth, selected sync, and webhook verification when configured.
+- `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` are the default MVP communication provider profile.
+- Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled. Slack is intentionally allowed as conversation evidence; ClickUp is intentionally allowed as task/comment/work-status evidence with read-first OAuth, selected sync, and webhook verification when configured; Granola is intentionally allowed as read-first meeting evidence with API-key connection, folder scoping, polling sync, and no webhooks or write actions.
 - Manual transcripts, manual chat exports, and WhatsApp text exports remain manual evidence through communication import or project context; WhatsApp screenshots remain manual image context.
 - Fireflies manual transcript import is launch-ready. Fireflies live API sync and webhooks remain readiness-gated by `FIREFLIES_*` configuration and are not live-provider launch proof unless the dedicated live smoke proves them.
 - Simple manual calendar/meeting/deadline display remains available. External Google/Outlook calendar sync is disabled unless `MVP_ENABLE_CALENDAR_SYNC=true`.
@@ -41,7 +41,7 @@ Part 9 makes the MVP runtime profile explicit:
 
 Part 4 makes the canonical project dashboard route, `GET /v1/projects/:projectId/dashboard`, readiness-first in `mvp-v0`. The response uses `dashboardKind=fde_readiness`, keeps old MVP operational stats under `operationalSummary`, and exposes MVP-safe readiness sections for Mock vs Real, Integration Seams, Conflict Radar, Safe-to-Touch, Live Working Map, Rationale Trace/Decision Log, Duplicate Work, Branch & Deploy Truth, Agent Activity, TODO/FIXME, and Context Snapshot suggestions.
 
-This dashboard is read-first. It does not write GitHub, create PRs, comment, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, accept/reject proposals, create accepted decisions, or claim true IDE live presence. Context Snapshot is powered by Agent Context Packs and does not execute external agents. Slack and ClickUp are read-first evidence providers in MVP; Gmail/Outlook/Teams/WhatsApp evidence remains excluded by default.
+This dashboard is read-first. It does not write GitHub, create PRs, comment, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, accept/reject proposals, create accepted decisions, or claim true IDE live presence. Context Snapshot is powered by Agent Context Packs and does not execute external agents. Slack, ClickUp, and Granola are read-first evidence providers in MVP; Gmail/Outlook/Teams/WhatsApp evidence remains excluded by default.
 
 ## Included Through Part 8 On `mvp-v0`
 

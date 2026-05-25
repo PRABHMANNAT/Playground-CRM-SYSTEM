@@ -154,7 +154,7 @@ function filterAndRedactSources(
 ) {
   const includeDomains = new Set(request.includeEvidenceDomains ?? []);
   const excludeDomains = new Set(request.excludeEvidenceDomains ?? []);
-  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai", "slack", "clickup"]).map(normalizeProvider));
+  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]).map(normalizeProvider));
   const warnings: string[] = [];
   const allowed: PackSource[] = [];
   for (const source of [...sources].sort((a, b) => a.sortOrder - b.sortOrder)) {

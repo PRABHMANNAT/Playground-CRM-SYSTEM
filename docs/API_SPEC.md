@@ -1108,25 +1108,36 @@ Unauthenticated Slack Events API webhook.
 - does not perform heavy ingestion inline
 
 ## 8.4C.1 GET /v1/projects/:projectId/connectors/:connectorId/channels
-Lists provider channels for a connected connector when the provider supports channel discovery. Slack uses `conversations.list`, paginates cursors, honors the connector's `includePrivateChannels` config, and never returns OAuth tokens or signing secrets.
+Lists provider channels/scopes for a connected connector when the provider supports discovery. Slack uses `conversations.list`; Granola uses `GET /v1/folders` and returns folder scope records with `id`, `name`, and `parent_folder_id` where available. Responses never return OAuth tokens, API keys, signing secrets, vault refs, or Authorization headers.
 
 ### Auth
 Internal authenticated project member. Client-token users cannot access this internal provider surface.
 
-### Slack response shape
+### Response shape
 ```json
 {
   "data": {
-    "provider": "slack",
+    "provider": "granola",
     "connectorId": "uuid",
     "channels": [
-      { "id": "C123", "name": "client-delivery", "isPrivate": false, "isArchived": false }
+      { "id": "fol_123", "name": "Client calls", "isPrivate": false, "isArchived": false, "metadata": { "parentFolderId": null } }
     ]
   },
   "meta": null,
   "error": null
 }
 ```
+
+### Granola pilot UI contract
+
+Project Settings -> Integrations -> Granola uses:
+
+1. `GET /v1/projects/:projectId/connectors/readiness` to show Granola as disabled, readiness-gated, configured, connected, degraded, or error without exposing credentials.
+2. `POST /v1/projects/:projectId/connectors/granola/connect` with either `{ "apiKey": "fake-or-user-entered-key", "keyType": "personal", "config": { "includeTranscript": true } }` in non-production vault modes or `{ "managedSecretRef": "orchestra/...", "keyType": "enterprise", "config": { "workspaceScope": "team_space" } }` in production managed-reference mode.
+3. `GET /v1/projects/:projectId/connectors/:connectorId/channels` to list Granola folders.
+4. `PATCH /v1/projects/:projectId/connectors/:connectorId` with credential-safe config such as `selectedFolderIds`, `selectedFolderNames`, `syncSince`, `includeTranscript`, `includeSummary`, `includeCalendarEvent`, `includeAttendees`, `maxBackfillDays`, and `syncBatchSize`.
+5. `POST /v1/projects/:projectId/connectors/:connectorId/sync` for `manual`, `backfill`, or `incremental`, then `GET /v1/projects/:projectId/connectors/:connectorId/sync-runs`.
+6. Timeline/review/Socrates/dashboard reads use existing routes with provider/source subtype filtering; Granola evidence remains internal by default and client-token users are denied internal communication routes.
 
 ---
 

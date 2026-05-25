@@ -2032,7 +2032,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `provider` | enum | Optional. Filter by provider |
 | `status` | enum | Optional. Filter by status |
 
-**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"` | `"fireflies_ai"` | `"clickup"`
+**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"` | `"fireflies_ai"` | `"clickup"` | `"granola"`
 
 **Status enum:** `"pending_auth"` | `"connected"` | `"syncing"` | `"error"` | `"revoked"`
 
@@ -3211,7 +3211,7 @@ GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
 
 | Enum | Values |
 |---|---|
-| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` \| `"fireflies_ai"` \| `"clickup"` |
+| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` \| `"fireflies_ai"` \| `"clickup"` \| `"granola"` |
 | `connectorStatus` | `"pending_auth"` \| `"connected"` \| `"syncing"` \| `"error"` \| `"revoked"` |
 | `syncType` | `"manual"` \| `"webhook"` \| `"backfill"` \| `"incremental"` |
 | `syncStatus` | `"queued"` \| `"running"` \| `"completed"` \| `"partial"` \| `"failed"` |

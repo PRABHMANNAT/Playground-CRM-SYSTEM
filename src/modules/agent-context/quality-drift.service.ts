@@ -553,7 +553,7 @@ export class AgentQualityDriftService {
     const providers = (this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS;
     if (Array.isArray(providers)) return new Set(providers.map(normalizeProvider).filter(Boolean));
     if (typeof providers === "string") return new Set(providers.split(",").map(normalizeProvider).filter(Boolean));
-    return new Set(["manual_import", "fireflies_ai", "slack", "clickup"]);
+    return new Set(["manual_import", "fireflies_ai", "slack", "clickup", "granola"]);
   }
 
   private isMvpMode() {

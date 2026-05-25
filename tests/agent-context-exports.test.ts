@@ -196,6 +196,36 @@ describe("Agent Context export templates", () => {
     expect(result.warnings).toContain("Excluded disabled MVP provider evidence from slack.");
   });
 
+  it("keeps Granola evidence in the default MVP export profile without leaking disabled providers", () => {
+    const result = renderAgentContextExport(
+      pack({
+        sources: [
+          {
+            ...pack().sources[1],
+            id: "granola-source",
+            provider: "granola",
+            title: "Granola meeting summary",
+            excerpt: "Granola summary says onboarding scope changed.",
+            summary: "Granola onboarding evidence"
+          },
+          {
+            ...pack().sources[1],
+            id: "gmail-source",
+            provider: "gmail",
+            title: "Hidden Gmail source",
+            excerpt: "Gmail evidence should remain hidden in MVP."
+          }
+        ]
+      }),
+      agentContextExportRequestSchema.parse({ format: "markdown", budgetPreset: "detailed" }),
+      { mvpMode: true, enabledProviders: [], preview: false, generatedAt: now }
+    );
+
+    expect(result.content).toContain("Granola meeting summary");
+    expect(result.content).not.toContain("Hidden Gmail source");
+    expect(result.warnings).toContain("Excluded disabled MVP provider evidence from gmail.");
+  });
+
   it("applies compact, normal, and detailed evidence budgets without dropping limitations", () => {
     const manySources = Array.from({ length: 18 }, (_, index) => ({
       ...pack().sources[0],

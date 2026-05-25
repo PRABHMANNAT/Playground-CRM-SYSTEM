@@ -96,9 +96,9 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 
 ## Provider Rules
 
-- Product/display providers for MVP: manual transcript import and Fireflies.ai.
-- Provider enum values: `manual_import`, `fireflies_ai`.
-- Slack and ClickUp are intentionally allowed in the MVP provider profile. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business providers are disabled in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
+- Product/display providers for MVP: manual transcript import, Fireflies.ai, Slack, ClickUp, and Granola.
+- Provider enum values allowed by default: `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`.
+- Slack, ClickUp, and Granola are intentionally allowed in the MVP provider profile. Granola uses API-key polling/sync for read-first meeting evidence; OAuth, webhooks, write actions, and direct truth mutation are not supported. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business providers are disabled in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
 - Disabled provider connect/sync/update/webhook attempts return `communication_provider_disabled_in_mvp`.
 - WhatsApp screenshots and text exports are manual context/import evidence, not direct `whatsapp_business` provider ingestion in MVP mode.
 
@@ -130,19 +130,19 @@ MVP MCP is enabled in the MVP example/deployment profile for local/team/internal
 | `MCP_RATE_LIMIT_MAX` | `120` | Process-local MCP calls per token per window. |
 | `MCP_RATE_LIMIT_WINDOW_MS` | `60000` | Process-local MCP rate-limit window. |
 
-MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`: `manual_import`, `fireflies_ai`, `slack`, and `clickup` are allowed by default; Gmail/Outlook/Teams/WhatsApp are excluded unless explicitly enabled.
+MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`: `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` are allowed by default; Gmail/Outlook/Teams/WhatsApp are excluded unless explicitly enabled.
 
 ## Feature 12 Step 1 Agent File Provider Gating
 
-Product Brain Agent Files use the existing MVP provider gating. No new Feature 12 env flag is required. `MVP_ENABLED_COMMUNICATION_PROVIDERS` defaults to `manual_import`, `fireflies_ai`, `slack`, and `clickup`; Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded from generated file source selection, source refs, citations, openTargets, and Markdown content unless explicitly enabled.
+Product Brain Agent Files use the existing MVP provider gating. No new Feature 12 env flag is required. `MVP_ENABLED_COMMUNICATION_PROVIDERS` defaults to `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola`; Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded from generated file source selection, source refs, citations, openTargets, and Markdown content unless explicitly enabled.
 ## Agent Quality and Drift
 
 Step 5 runs inside the existing MVP profile. Hidden communication providers remain excluded unless their existing MVP flags explicitly enable them. Reviews flag Gmail/Outlook/Teams/WhatsApp exposure as possible MVP-mode violations when disabled. No new flag enables auto-fix, auto-merge, automatic PR diff analysis, Product Brain mutation, or Live Doc mutation.
 
 ## Communication-Led Live Doc Review Flow
 
-Communication-derived product changes are reviewable Live Doc markers, not automatic truth. When an MVP-enabled communication path (`manual_import` or `fireflies_ai`) produces a strong requirement or decision change, the backend creates or updates a `spec_change_proposal` linked to the exact PRD/SRS-backed `document_section`, affected brain nodes, and source message/thread/transcript evidence. `GET /v1/projects/:projectId/live-doc/current` exposes pending internal markers on the mapped `doc:<documentSectionId>` Live Doc section without changing `originalText`, `currentText`, or `effectiveText`.
+Communication-derived product changes are reviewable Live Doc markers, not automatic truth. When an MVP-enabled communication path (`manual_import`, `fireflies_ai`, `slack`, `clickup`, or `granola`) produces a strong requirement or decision change, the backend creates or updates a `spec_change_proposal` linked to the exact PRD/SRS-backed `document_section`, affected brain nodes, and source message/thread/transcript/task evidence. `GET /v1/projects/:projectId/live-doc/current` exposes pending internal markers on the mapped `doc:<documentSectionId>` Live Doc section without changing `originalText`, `currentText`, or `effectiveText`.
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack, ClickUp, and Granola are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
