@@ -343,6 +343,92 @@ describe("Communication layer C1 services", () => {
     );
   });
 
+  it("preserves Slack and ClickUp provenance in communication chunk metadata", async () => {
+    const runProviderIndex = async (provider: "slack" | "clickup", sourceSubType: string) => {
+      const create = vi.fn().mockResolvedValue({ id: `chunk-${provider}` });
+      const prisma = {
+        communicationMessage: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: `msg-${provider}`,
+            projectId: "project-1",
+            connectorId: `connector-${provider}`,
+            provider,
+            providerMessageId:
+              provider === "slack" ? "C123:1716140000.000100" : "task:cu-1:comment:c1",
+            providerPermalink:
+              provider === "slack"
+                ? "https://example.slack.com/archives/C123/p1716140000000100"
+                : "https://app.clickup.com/t/cu-1?comment=c1",
+            threadId: `thread-${provider}`,
+            senderLabel: provider === "slack" ? "Client" : "PM",
+            senderEmail: null,
+            sentAt: new Date("2026-05-19T10:02:00.000Z"),
+            bodyText: provider === "slack" ? "Slack says SSO is required." : "ClickUp confirms SSO acceptance.",
+            bodyHtml: null,
+            bodyHash: stableBodyHash(
+              provider === "slack" ? "Slack says SSO is required." : "ClickUp confirms SSO acceptance.",
+              null
+            ),
+            isDeletedByProvider: false,
+            rawMetadataJson: { sourceSubType, providerSourceId: provider === "slack" ? "C123" : "cu-1" },
+            thread: {
+              id: `thread-${provider}`,
+              subject: provider === "slack" ? "Slack auth thread" : "ClickUp auth task",
+              participantsJson: []
+            },
+            connector: { id: `connector-${provider}`, provider },
+            attachments: [],
+            project: { orgId: "org-1" }
+          }),
+          update: vi.fn().mockResolvedValue(undefined)
+        },
+        communicationMessageChunk: {
+          findMany: vi.fn().mockResolvedValue([]),
+          deleteMany: vi.fn().mockResolvedValue(undefined),
+          create
+        },
+        jobRun: {
+          upsert: vi.fn().mockResolvedValue(undefined),
+          update: vi.fn().mockResolvedValue(undefined)
+        },
+        $executeRawUnsafe: vi.fn().mockResolvedValue(1)
+      } as any;
+      const service = new MessageIndexingService(
+        prisma,
+        { embedText: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]) } as any,
+        { record: vi.fn().mockResolvedValue(undefined) } as any,
+        { enqueue: vi.fn().mockResolvedValue(undefined) } as any
+      );
+
+      await service.runIndexJob({ messageId: `msg-${provider}` });
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            provider,
+            metadataJson: expect.objectContaining({
+              provider,
+              connectorId: `connector-${provider}`,
+              threadId: `thread-${provider}`,
+              messageId: `msg-${provider}`,
+              sourceSubType,
+              providerMessageId:
+                provider === "slack" ? "C123:1716140000.000100" : "task:cu-1:comment:c1",
+              providerPermalink:
+                provider === "slack"
+                  ? "https://example.slack.com/archives/C123/p1716140000000100"
+                  : "https://app.clickup.com/t/cu-1?comment=c1",
+              unavailable: false
+            })
+          })
+        })
+      );
+    };
+
+    await runProviderIndex("slack", "slack_thread_reply");
+    await runProviderIndex("clickup", "clickup_task_comment");
+  });
+
   it("indexes Fireflies transcript messages as timestamped speaker-segment chunks", async () => {
     const prisma = {
       communicationMessage: {
@@ -482,5 +568,150 @@ describe("Communication layer C1 services", () => {
       })
     );
     expect(result.items.map((item) => item.threadId)).toEqual(["thread-4", "thread-5"]);
+  });
+
+  it("filters provider evidence timelines by connector, source subtype, insight status, and proposal status", async () => {
+    const threads = [
+      {
+        id: "thread-slack",
+        connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+        provider: "slack",
+        providerThreadId: "C123:1716140000.000100",
+        subject: "Slack auth thread",
+        participantsJson: [{ label: "Client" }],
+        threadUrl: "https://example.slack.com/archives/C123/p1716140000000100",
+        rawMetadataJson: { channelId: "C123", teamId: "T123", sourceSubType: "slack_channel_thread" },
+        startedAt: new Date("2026-05-19T10:00:00.000Z"),
+        lastMessageAt: new Date("2026-05-19T10:05:00.000Z"),
+        connector: { accountLabel: "Client Slack" },
+        messages: [
+          {
+            id: "message-slack",
+            providerMessageId: "C123:1716140000.000100",
+            providerPermalink: "https://example.slack.com/archives/C123/p1716140000000100",
+            senderLabel: "Client",
+            sentAt: new Date("2026-05-19T10:05:00.000Z"),
+            bodyText: "Slack says auth must support SSO.",
+            rawMetadataJson: {
+              sourceSubType: "slack_thread_reply",
+              channelId: "C123",
+              threadTs: "1716140000.000100",
+              messageTs: "1716140300.000200"
+            }
+          }
+        ]
+      },
+      {
+        id: "thread-clickup",
+        connectorId: "49c1df3a-6ad5-4b72-b0db-663b365b9c90",
+        provider: "clickup",
+        providerThreadId: "task:cu-1",
+        subject: "ClickUp dashboard task",
+        participantsJson: [],
+        threadUrl: "https://app.clickup.com/t/cu-1",
+        rawMetadataJson: { taskId: "cu-1", sourceSubType: "clickup_task" },
+        startedAt: new Date("2026-05-19T09:00:00.000Z"),
+        lastMessageAt: new Date("2026-05-19T09:01:00.000Z"),
+        connector: { accountLabel: "ClickUp" },
+        messages: [
+          {
+            id: "message-clickup",
+            providerMessageId: "task:cu-1:comment:c1",
+            providerPermalink: "https://app.clickup.com/t/cu-1?comment=c1",
+            senderLabel: "PM",
+            sentAt: new Date("2026-05-19T09:01:00.000Z"),
+            bodyText: "ClickUp comment for a different connector.",
+            rawMetadataJson: { sourceSubType: "clickup_task_comment", taskId: "cu-1", commentId: "c1" }
+          }
+        ]
+      }
+    ];
+
+    const prisma = {
+      communicationThread: {
+        findMany: vi.fn().mockResolvedValue(threads)
+      },
+      specChangeLink: {
+        groupBy: vi.fn().mockResolvedValue([{ linkRefId: "thread-slack", _count: { _all: 1 } }])
+      },
+      specChangeProposal: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "proposal-slack",
+            status: "needs_review",
+            links: [{ linkType: "thread", linkRefId: "thread-slack" }]
+          }
+        ])
+      },
+      messageInsight: {
+        groupBy: vi.fn(async (args) => {
+          if (args.where.status === "detected") {
+            return [{ threadId: "thread-slack", status: "detected", _count: { _all: 1 } }];
+          }
+          if (args.where.insightType === "requirement_change") {
+            return [{ threadId: "thread-slack", _count: { _all: 1 } }];
+          }
+          if (args.where.insightType === "blocker") {
+            return [];
+          }
+          return [];
+        })
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      }
+    } as any;
+    const service = new TimelineService(
+      prisma,
+      { ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    const result = await service.getTimeline("project-1", "manager-1", {
+      provider: "slack",
+      connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+      sourceSubType: "slack_thread_reply",
+      insightType: "requirement_change",
+      insightStatus: "detected",
+      proposalStatus: "needs_review",
+      limit: 10
+    } as any);
+
+    expect(prisma.communicationThread.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          provider: "slack",
+          connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+          messages: expect.objectContaining({
+            some: expect.objectContaining({
+              rawMetadataJson: expect.objectContaining({
+                path: ["sourceSubType"],
+                equals: "slack_thread_reply"
+              })
+            })
+          })
+        })
+      })
+    );
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toEqual(
+      expect.objectContaining({
+        threadId: "thread-slack",
+        connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+        provider: "slack",
+        sourceSubTypes: expect.arrayContaining(["slack_channel_thread", "slack_thread_reply"]),
+        proposalStatuses: ["needs_review"],
+        insightStatuses: ["detected"],
+        providerOpenTarget: expect.objectContaining({
+          provider: "slack",
+          connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+          threadId: "thread-slack",
+          messageId: "message-slack",
+          sourceSubType: "slack_thread_reply",
+          url: "https://example.slack.com/archives/C123/p1716140000000100",
+          unavailable: false
+        })
+      })
+    );
   });
 });

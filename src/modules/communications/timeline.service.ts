@@ -22,7 +22,11 @@ export class TimelineService {
     actorUserId: string,
     query: {
       provider?: string;
+      connectorId?: string;
+      sourceSubType?: string;
       insightType?: string;
+      insightStatus?: string;
+      proposalStatus?: string;
       hasChangeProposal?: boolean;
       hasOpenDecision?: boolean;
       hasBlocker?: boolean;
@@ -129,6 +133,7 @@ export class TimelineService {
         id: message.id,
         providerMessageId: message.providerMessageId,
         providerPermalink: message.providerPermalink,
+        sourceSubType: this.extractSourceSubType(message.rawMetadataJson),
         senderLabel: message.senderLabel,
         senderExternalRef: message.senderExternalRef,
         senderEmail: message.senderEmail,
@@ -138,7 +143,8 @@ export class TimelineService {
         messageType: message.messageType,
         isEdited: message.isEdited,
         replyToMessageId: message.replyToMessageId,
-        attachmentCount: message.attachments.length
+        attachmentCount: message.attachments.length,
+        providerOpenTarget: this.buildProviderOpenTarget(thread, message)
       })),
       insights: thread.threadInsights.map((insight) => ({
         id: insight.id,
@@ -153,6 +159,7 @@ export class TimelineService {
       linkedDecisions: decisions,
       openTargets: {
         thread: this.buildThreadOpenTarget(thread.id),
+        providerEvidence: this.buildProviderOpenTarget(thread, thread.messages[0] ?? null),
         documents: await this.loadDocumentTargets(projectId, proposals.map((proposal) => proposal.proposalId))
       },
       viewerState: {
@@ -234,6 +241,7 @@ export class TimelineService {
         bodyHtml: message.bodyHtml,
         bodyHash: message.bodyHash,
         messageType: message.messageType,
+        sourceSubType: this.extractSourceSubType(message.rawMetadataJson),
         isEdited: message.isEdited,
         isDeletedByProvider: message.isDeletedByProvider,
         replyToMessageId: message.replyToMessageId
@@ -277,6 +285,7 @@ export class TimelineService {
       openTargets: {
         thread: this.buildThreadOpenTarget(message.thread.id),
         message: this.buildMessageOpenTarget(message.id),
+        providerEvidence: this.buildProviderOpenTarget(message.thread, message),
         documents: documentTargets
       }
     };
@@ -286,7 +295,11 @@ export class TimelineService {
     projectId: string,
     query: {
       provider?: string;
+      connectorId?: string;
+      sourceSubType?: string;
       insightType?: string;
+      insightStatus?: string;
+      proposalStatus?: string;
       hasChangeProposal?: boolean;
       hasOpenDecision?: boolean;
       hasBlocker?: boolean;
@@ -304,6 +317,20 @@ export class TimelineService {
       where: {
         projectId,
         ...(query.provider ? { provider: query.provider as never } : {}),
+        ...(query.connectorId ? { connectorId: query.connectorId } : {}),
+        ...(query.sourceSubType
+          ? {
+              messages: {
+                some: {
+                  isDeletedByProvider: false,
+                  rawMetadataJson: {
+                    path: ["sourceSubType"],
+                    equals: query.sourceSubType
+                  }
+                }
+              }
+            }
+          : {}),
         ...(query.dateFrom || query.dateTo
           ? {
               lastMessageAt: {
@@ -349,13 +376,14 @@ export class TimelineService {
       }
     });
 
-    const [proposalCounts, decisionLinks, blockerCounts, insightTypeCounts] = await Promise.all([
+    const threadIds = threads.map((thread) => thread.id);
+    const [proposalCounts, decisionLinks, blockerCounts, insightTypeCounts, insightStatusCounts, linkedProposals] = await Promise.all([
       this.prisma.specChangeLink.groupBy({
       by: ["linkRefId"],
       where: {
         projectId,
         linkType: "thread",
-        linkRefId: { in: threads.map((thread) => thread.id) }
+        linkRefId: { in: threadIds }
       },
       _count: { _all: true }
       }).catch(() => []),
@@ -366,7 +394,7 @@ export class TimelineService {
           links: {
             some: {
               linkType: "thread",
-              linkRefId: { in: threads.map((thread) => thread.id) }
+              linkRefId: { in: threadIds }
             }
           }
         },
@@ -377,7 +405,7 @@ export class TimelineService {
         where: {
           projectId,
           insightType: "blocker",
-          threadId: { in: threads.map((thread) => thread.id) }
+          threadId: { in: threadIds }
         },
         _count: { _all: true }
       }).catch(() => []),
@@ -387,11 +415,33 @@ export class TimelineService {
             where: {
               projectId,
               insightType: query.insightType as never,
-              threadId: { in: threads.map((thread) => thread.id) }
+              threadId: { in: threadIds }
             },
             _count: { _all: true }
           }).catch(() => [])
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      this.prisma.messageInsight.groupBy({
+        by: ["threadId", "status"],
+        where: {
+          projectId,
+          threadId: { in: threadIds },
+          ...(query.insightStatus ? { status: query.insightStatus as never } : {})
+        },
+        _count: { _all: true }
+      }).catch(() => []),
+      this.prisma.specChangeProposal.findMany({
+        where: {
+          projectId,
+          ...(query.proposalStatus ? { status: query.proposalStatus as never } : {}),
+          links: {
+            some: {
+              linkType: "thread",
+              linkRefId: { in: threadIds }
+            }
+          }
+        },
+        include: { links: true }
+      }).catch(() => [])
     ]);
     const proposalCountByThreadId = new Map(proposalCounts.map((item) => [item.linkRefId, item._count._all]));
     const decisionThreadIds = new Set(
@@ -401,6 +451,22 @@ export class TimelineService {
     );
     const blockerCountByThreadId = new Map(blockerCounts.map((item) => [item.threadId, item._count._all]));
     const insightCountByThreadId = new Map(insightTypeCounts.map((item) => [item.threadId, item._count._all]));
+    const insightStatusesByThreadId = new Map<string, Set<string>>();
+    for (const item of insightStatusCounts) {
+      if (!insightStatusesByThreadId.has(item.threadId)) {
+        insightStatusesByThreadId.set(item.threadId, new Set());
+      }
+      insightStatusesByThreadId.get(item.threadId)!.add(item.status);
+    }
+    const proposalStatusesByThreadId = new Map<string, Set<string>>();
+    for (const proposal of linkedProposals) {
+      for (const link of proposal.links.filter((item) => item.linkType === "thread")) {
+        if (!proposalStatusesByThreadId.has(link.linkRefId)) {
+          proposalStatusesByThreadId.set(link.linkRefId, new Set());
+        }
+        proposalStatusesByThreadId.get(link.linkRefId)!.add(proposal.status);
+      }
+    }
 
     let filteredThreads = threads;
     if (query.hasChangeProposal !== undefined) {
@@ -422,6 +488,16 @@ export class TimelineService {
     }
     if (query.insightType) {
       filteredThreads = filteredThreads.filter((thread) => (insightCountByThreadId.get(thread.id) ?? 0) > 0);
+    }
+    if (query.insightStatus) {
+      filteredThreads = filteredThreads.filter((thread) =>
+        insightStatusesByThreadId.get(thread.id)?.has(query.insightStatus!) ?? false
+      );
+    }
+    if (query.proposalStatus) {
+      filteredThreads = filteredThreads.filter((thread) =>
+        proposalStatusesByThreadId.get(thread.id)?.has(query.proposalStatus!) ?? false
+      );
     }
 
     const hasMore = filteredThreads.length > query.limit || threads.length === candidateTake;
@@ -456,13 +532,18 @@ export class TimelineService {
               id: thread.messages[0].id,
               senderLabel: thread.messages[0].senderLabel,
               sentAt: thread.messages[0].sentAt.toISOString(),
-              excerpt: thread.messages[0].bodyText.slice(0, 220)
+              excerpt: thread.messages[0].bodyText.slice(0, 220),
+              sourceSubType: this.extractSourceSubType(thread.messages[0].rawMetadataJson)
             }
           : null,
+        sourceSubTypes: this.extractThreadSourceSubTypes(thread),
+        proposalStatuses: Array.from(proposalStatusesByThreadId.get(thread.id) ?? []),
+        insightStatuses: Array.from(insightStatusesByThreadId.get(thread.id) ?? []),
         changeProposalCount: proposalCountByThreadId.get(thread.id) ?? 0,
         blockerCount: blockerCountByThreadId.get(thread.id) ?? 0,
         hasOpenDecision: decisionThreadIds.has(thread.id),
         openTarget: this.buildThreadOpenTarget(thread.id),
+        providerOpenTarget: this.buildProviderOpenTarget(thread, thread.messages[0] ?? null),
         attention:
           includeAttention && (blockerCountByThreadId.get(thread.id) ?? 0) > 0
             ? { label: "attention", reason: "linked blocker insights" }
@@ -482,6 +563,8 @@ export class TimelineService {
 
   private resolveThreadCandidateTake(query: {
     insightType?: string;
+    insightStatus?: string;
+    proposalStatus?: string;
     hasChangeProposal?: boolean;
     hasOpenDecision?: boolean;
     hasBlocker?: boolean;
@@ -489,6 +572,8 @@ export class TimelineService {
   }) {
     const hasPostFetchFilter =
       query.insightType !== undefined ||
+      query.insightStatus !== undefined ||
+      query.proposalStatus !== undefined ||
       query.hasChangeProposal !== undefined ||
       query.hasOpenDecision !== undefined ||
       query.hasBlocker !== undefined;
@@ -497,6 +582,63 @@ export class TimelineService {
     }
 
     return Math.min(Math.max(query.limit * 20 + 1, query.limit + 1), 500);
+  }
+
+  private extractThreadSourceSubTypes(thread: {
+    rawMetadataJson?: unknown;
+    messages: Array<{ rawMetadataJson?: unknown }>;
+  }) {
+    const sourceSubTypes = new Set<string>();
+    const threadSubType = this.extractSourceSubType(thread.rawMetadataJson);
+    if (threadSubType) {
+      sourceSubTypes.add(threadSubType);
+    }
+    for (const message of thread.messages) {
+      const messageSubType = this.extractSourceSubType(message.rawMetadataJson);
+      if (messageSubType) {
+        sourceSubTypes.add(messageSubType);
+      }
+    }
+    return Array.from(sourceSubTypes);
+  }
+
+  private extractSourceSubType(rawMetadataJson: unknown) {
+    if (!rawMetadataJson || typeof rawMetadataJson !== "object" || Array.isArray(rawMetadataJson)) {
+      return null;
+    }
+    const value = (rawMetadataJson as Record<string, unknown>).sourceSubType;
+    return typeof value === "string" && value.length > 0 ? value : null;
+  }
+
+  private buildProviderOpenTarget(
+    thread: {
+      id: string;
+      connectorId: string;
+      provider: string;
+      providerThreadId: string;
+      threadUrl?: string | null;
+    },
+    message: {
+      id: string;
+      providerMessageId: string;
+      providerPermalink?: string | null;
+      rawMetadataJson?: unknown;
+      isDeletedByProvider?: boolean;
+    } | null
+  ) {
+    return {
+      targetType: "provider_evidence" as const,
+      provider: thread.provider,
+      connectorId: thread.connectorId,
+      threadId: thread.id,
+      messageId: message?.id ?? null,
+      providerThreadId: thread.providerThreadId,
+      providerMessageId: message?.providerMessageId ?? null,
+      sourceSubType: message ? this.extractSourceSubType(message.rawMetadataJson) : null,
+      url: message?.providerPermalink ?? thread.threadUrl ?? null,
+      unavailable: message?.isDeletedByProvider ?? false,
+      visibility: "project_internal" as const
+    };
   }
 
   private mapProposalLinks(

@@ -64,6 +64,7 @@ export const messageInsightStatusSchema = z.enum([
   "converted_to_decision",
   "superseded"
 ]);
+export const proposalStatusSchema = z.enum(["detected", "needs_review", "accepted", "rejected", "superseded"]);
 
 export const projectParamsSchema = z.object({
   projectId: z.string().uuid()
@@ -232,7 +233,11 @@ export const communicationImportBodySchema = z.union([
 
 export const timelineQuerySchema = z.object({
   provider: communicationProviderSchema.optional(),
+  connectorId: z.string().uuid().optional(),
+  sourceSubType: z.string().trim().min(1).max(80).optional(),
   insightType: messageInsightTypeSchema.optional(),
+  insightStatus: messageInsightStatusSchema.optional(),
+  proposalStatus: proposalStatusSchema.optional(),
   hasChangeProposal: z
     .enum(["true", "false"])
     .optional()

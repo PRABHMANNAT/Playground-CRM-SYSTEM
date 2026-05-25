@@ -447,6 +447,8 @@ Message-intelligence eval reports now gate on classifier model, model tier, toke
 
 Message-intelligence fallbacks are intentionally conservative: fallback classifiers may identify an insight type, but they must not blindly auto-hydrate affected document sections or Product Brain nodes from resolver candidates. Fallback-nominated refs require lexical grounding against the message/thread text, ignore generic product/action terms such as client/user/settings/update/change, and without backend-validated affected refs the truth policy blocks proposal/decision creation and records the blocked reason in telemetry.
 
+Slack and ClickUp communication-intelligence coverage is enforced by deterministic service tests and remains part of `npm test` until the Socrates fixture harness has first-class provider-evidence cases. Current runnable checks cover provider-aware timeline filters, connector/source-subtype/insight/proposal-status filters, safe provider open targets, Slack and ClickUp chunk provenance metadata, dashboard provider pressure, and secret redaction. Required future eval cases are provider-aware Socrates answer correctness, Slack/ClickUp pending proposal not truth, ClickUp status/assignee/due-date updates as evidence only, Live Doc pending-vs-accepted provider markers, hidden-provider leakage denial, prompt-injection isolation, and duplicate proposal suppression.
+
 ## Part 8 Socrates Action Eval Coverage
 
 Part 8 adds deterministic tests/eval expectations for:

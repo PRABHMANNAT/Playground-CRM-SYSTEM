@@ -162,6 +162,12 @@ See `docs/SLACK_CLICKUP_PROVIDER_SCOPE.md`. Slack is now the MVP conversation ev
 
 Slack Step 2 remains read-only. The MVP backend does not post messages, add reactions, create/archive/rename channels, upload files, send DMs, trigger Slack workflows, or auto-reply. Missing scopes return `slack_missing_scope` or partial sync summaries instead of fake evidence. Unsupported Events API callbacks are acknowledged and ignored safely.
 
+Step 4 communication intelligence uses the same provider-neutral read models for Slack and ClickUp. Timeline and review queue queries support provider, connector, source subtype, insight status, proposal status, search, and existing proposal/decision/blocker filters. Timeline message summaries include safe provider open targets with provider, connector, thread/message refs, source subtype, provider permalink/task URL when available, visibility, and unavailable/deleted state. They never expose OAuth tokens, signing secrets, webhook secrets, vault refs, or disabled-provider details.
+
+Message chunking now carries provider provenance into `communication_message_chunks.metadata_json`: provider, connector id, thread id, message id, provider message id, source subtype, provider permalink, timestamp, and unavailable state. Socrates and retrieval should use those fields to cite Slack messages/replies and ClickUp task comments/events while still distinguishing raw evidence, pending proposals, accepted changes, accepted decisions, Product Brain truth, and Live Doc current overlays. Provider-deleted or unavailable source rows must not be cited as active open targets.
+
+Dashboard communication summaries expose provider pressure per visible provider: connector count, connected count, sync error count, last sync time, insight count, needs-review count, blocker/action-item counts, generated pending-proposal count, and health. In MVP mode only `manual_import`, `fireflies_ai`, `slack`, and `clickup` provider evidence is visible by default; hidden provider evidence must be excluded without leaking names, thread titles, snippets, tokens, or credential error detail.
+
 ## Vault rules
 
 - Never store raw provider tokens in Prisma rows.

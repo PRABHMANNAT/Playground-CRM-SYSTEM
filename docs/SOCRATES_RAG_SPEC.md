@@ -179,6 +179,10 @@ Socrates retrieves from multiple evidence domains.
 
 Fireflies.ai evidence is stored in this domain as timestamped `communication_message_chunks`. Citation labels should use the pattern `Meeting Title - Speaker - 00:12:04-00:12:21` when those fields are available. Provider-deleted or locally soft-deleted transcript evidence must not be used for normal citations.
 
+Slack and ClickUp evidence also lives only in this domain. Slack is conversation evidence from channels, threads, messages, replies, edits, and deletes; ClickUp is task/comment/work-status evidence where tasks map to communication threads and descriptions, comments, and task history items map to provider-neutral messages/events. Communication chunks preserve provider, connector, thread/message ids, source subtype, provider message id, provider permalink/task URL, timestamp, and unavailable state in chunk metadata so Socrates can cite the exact source without reading provider-specific side tables.
+
+Socrates must distinguish accepted current truth from raw Slack/ClickUp evidence and pending Slack/ClickUp proposal candidates. A Slack decision, ClickUp acceptance comment, status update, blocker, or delivery-risk item can support an answer or a pending proposal, but it is not accepted Product Brain or Live Doc truth unless the existing accepted-change flow has accepted it. Client-safe and MVP-mode retrieval must exclude hidden provider evidence and return a generic limitation rather than leaking hidden provider titles, snippets, ids, or metadata.
+
 ### Domain D — current decisions and accepted changes
 - `decision_records`
 - `spec_change_proposals` in accepted status

@@ -808,6 +808,8 @@ Retrieval units for communication.
 - C1 builds contextual content from sender, thread subject, timestamp, and attachment names.
 - Fireflies.ai messages create one chunk per transcript segment when segment data is available. Segment metadata carries `speakerName`, `speakerEmail`, `startMs`, `endMs`, `segmentIndex`, `transcriptId`, and `meetingTitle`; Socrates and viewer provenance use those fields for internal timestamped citations/open targets.
 - Fireflies.ai summaries and action items remain `raw_metadata_json.fireflies.aiGenerated` metadata on messages, not current Product Brain truth.
+- Slack and ClickUp messages use the same `communication_message_chunks` table and do not create provider-specific retrieval tables. Chunk metadata carries provider provenance: `provider`, `connectorId`, `threadId`, `messageId`, `providerMessageId`, `sourceSubType`, `providerPermalink`, `sentAt`, and `unavailable`.
+- Slack source subtypes include channel messages, thread replies, changed messages, and deleted messages. ClickUp source subtypes include task descriptions, task comments, comment updates, status/assignee/due-date/priority/moved events, and deleted tasks. These source subtypes are evidence labels and filters, not accepted-truth states.
 
 ---
 
@@ -947,6 +949,8 @@ Structured candidate changes derived from communication and/or manual review.
 - A proposal can exist without being accepted.
 - Accepting a proposal creates or helps create a new current truth artifact.
 - Communication-generated proposals are created with `status = needs_review` so dashboard pressure and manager review queues can see them immediately.
+- Timeline/review read models can filter communication evidence by provider, connector, source subtype, insight status, and proposal status. Safe provider open targets expose only project-internal provider refs and public provider URLs/permalinks where available; they do not expose tokens, webhook secrets, OAuth secrets, or credential/vault refs.
+- Dashboard communication summaries include provider pressure by visible provider. The read model is derived from connectors and message insights; it is operational pressure only and cannot accept proposals or mutate Product Brain/Live Doc truth.
 
 ---
 

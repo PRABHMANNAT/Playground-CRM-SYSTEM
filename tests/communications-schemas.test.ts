@@ -98,12 +98,20 @@ describe("communication layer schemas", () => {
   it("parses timeline filters and cursor pagination inputs", () => {
     const parsed = timelineQuerySchema.parse({
       provider: "manual_import",
+      connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+      sourceSubType: "slack_thread_reply",
+      insightStatus: "detected",
+      proposalStatus: "needs_review",
       hasChangeProposal: "true",
       search: "reporting",
       limit: "10"
     });
 
     expect(parsed.provider).toBe("manual_import");
+    expect(parsed.connectorId).toBe("3322717f-2c10-4239-b525-6fbc9158f4fb");
+    expect(parsed.sourceSubType).toBe("slack_thread_reply");
+    expect(parsed.insightStatus).toBe("detected");
+    expect(parsed.proposalStatus).toBe("needs_review");
     expect(parsed.hasChangeProposal).toBe(true);
     expect(parsed.limit).toBe(10);
   });

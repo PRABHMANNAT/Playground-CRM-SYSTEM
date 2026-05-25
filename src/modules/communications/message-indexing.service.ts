@@ -141,6 +141,7 @@ export class MessageIndexingService {
             content: segment.text,
             tokenCount: Math.max(1, Math.ceil(segment.text.length / 4)),
             metadata: {
+              ...buildProviderChunkMetadata(message),
               ...segment,
               timestampLabel: formatFirefliesTimestampRange(segment.startMs, segment.endMs),
               contentSignature
@@ -157,6 +158,7 @@ export class MessageIndexingService {
           }).map((chunk) => ({
             ...chunk,
             metadata: {
+              ...buildProviderChunkMetadata(message),
               senderLabel: message.senderLabel,
               senderEmail: message.senderEmail,
               subject: message.thread.subject,
@@ -245,6 +247,38 @@ export class MessageIndexingService {
 
     return { indexed: true, chunkCount: indexedCount };
   }
+}
+
+function buildProviderChunkMetadata(message: {
+  id: string;
+  connectorId: string;
+  threadId: string;
+  provider: string;
+  providerMessageId?: string | null;
+  providerPermalink?: string | null;
+  sentAt: Date;
+  rawMetadataJson?: unknown;
+  isDeletedByProvider?: boolean;
+}) {
+  return {
+    provider: message.provider,
+    connectorId: message.connectorId,
+    threadId: message.threadId,
+    messageId: message.id,
+    providerMessageId: message.providerMessageId ?? null,
+    providerPermalink: message.providerPermalink ?? null,
+    sourceSubType: extractSourceSubType(message.rawMetadataJson),
+    sentAt: message.sentAt.toISOString(),
+    unavailable: message.isDeletedByProvider ?? false
+  };
+}
+
+function extractSourceSubType(rawMetadata: unknown) {
+  if (!rawMetadata || typeof rawMetadata !== "object" || Array.isArray(rawMetadata)) {
+    return null;
+  }
+  const value = (rawMetadata as Record<string, unknown>).sourceSubType;
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 type FirefliesSegmentMetadata = {

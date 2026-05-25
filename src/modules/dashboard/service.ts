@@ -343,6 +343,19 @@ type CommunicationSummary = {
     lastSyncedAt: string | null;
     lastError: string | null;
   }>;
+  providerPressure: Array<{
+    provider: string;
+    connectorCount: number;
+    connectedCount: number;
+    syncErrorCount: number;
+    lastSyncedAt: string | null;
+    insightCount: number;
+    needsReviewCount: number;
+    blockerCount: number;
+    actionItemCount: number;
+    pendingProposalCount: number;
+    health: "healthy" | "degraded" | "error";
+  }>;
 };
 
 type CalendarSummary = {
@@ -1028,7 +1041,7 @@ export class DashboardService {
             where: {
               status: { in: ["detected", "converted_to_proposal", "converted_to_decision"] }
             },
-            select: { id: true, insightType: true, status: true, generatedProposalId: true }
+            select: { id: true, provider: true, insightType: true, status: true, generatedProposalId: true }
           }
         }
       })
@@ -1206,7 +1219,7 @@ export class DashboardService {
           where: {
             status: { in: ["detected", "converted_to_proposal", "converted_to_decision"] }
           },
-          select: { id: true, insightType: true, status: true, generatedProposalId: true }
+          select: { id: true, provider: true, insightType: true, status: true, generatedProposalId: true }
         }
       }
     });
@@ -2343,9 +2356,10 @@ export class DashboardService {
 
   private buildCommunicationSummary(
     connectors: Array<{ id: string; provider: string; status: string; lastSyncedAt: Date | null; lastError: string | null }>,
-    insights: Array<{ id: string; insightType: string; status: string; generatedProposalId: string | null }>
+    insights: Array<{ id: string; provider?: string | null; insightType: string; status: string; generatedProposalId: string | null }>
   ): CommunicationSummary {
     const visibleConnectors = this.getDashboardVisibleCommunicationConnectors(connectors);
+    const visibleInsights = this.getDashboardVisibleMessageInsights(insights);
     const enabledProviders = this.getDashboardEnabledCommunicationProviders();
     const lastSyncedAt = visibleConnectors
       .map((connector) => connector.lastSyncedAt?.toISOString() ?? null)
@@ -2359,17 +2373,18 @@ export class DashboardService {
       manualImportAvailable: enabledProviders.includes("manual_import"),
       firefliesState: visibleConnectors.find((connector) => connector.provider === "fireflies_ai")?.status ?? "not_connected",
       lastSyncedAt,
-      insightCount: insights.length,
-      needsReviewCount: insights.filter((insight) => insight.status === "detected").length,
-      blockerCount: insights.filter((insight) => insight.insightType === "blocker").length,
-      contradictionCount: insights.filter((insight) => insight.insightType === "contradiction").length,
+      insightCount: visibleInsights.length,
+      needsReviewCount: visibleInsights.filter((insight) => insight.status === "detected").length,
+      blockerCount: visibleInsights.filter((insight) => insight.insightType === "blocker").length,
+      contradictionCount: visibleInsights.filter((insight) => insight.insightType === "contradiction").length,
       connectorStatuses: visibleConnectors.map((connector) => ({
         connectorId: connector.id,
         provider: connector.provider,
         status: connector.status,
         lastSyncedAt: connector.lastSyncedAt?.toISOString() ?? null,
         lastError: sanitizeProviderError(connector.lastError)
-      }))
+      })),
+      providerPressure: this.buildProviderPressure(visibleConnectors, visibleInsights)
     };
   }
 
@@ -2382,6 +2397,68 @@ export class DashboardService {
     return connectors.filter((connector) =>
       isProviderEnabledForMvp(this.env, connector.provider as CommunicationProvider)
     );
+  }
+
+  private getDashboardVisibleMessageInsights(
+    insights: Array<{ id: string; provider?: string | null; insightType: string; status: string; generatedProposalId: string | null }>
+  ) {
+    if (!isMvpMode(this.env)) {
+      return insights;
+    }
+    return insights.filter((insight) => {
+      if (!insight.provider) {
+        return true;
+      }
+      return isProviderEnabledForMvp(this.env, insight.provider as CommunicationProvider);
+    });
+  }
+
+  private buildProviderPressure(
+    connectors: Array<{ id: string; provider: string; status: string; lastSyncedAt: Date | null; lastError: string | null }>,
+    insights: Array<{ id: string; provider?: string | null; insightType: string; status: string; generatedProposalId: string | null }>
+  ) {
+    const providers = new Set<string>();
+    for (const connector of connectors) providers.add(connector.provider);
+    for (const insight of insights) providers.add(insight.provider ?? "unknown");
+
+    return Array.from(providers)
+      .sort()
+      .map((provider) => {
+        const providerConnectors = connectors.filter((connector) => connector.provider === provider);
+        const providerInsights = insights.filter((insight) => (insight.provider ?? "unknown") === provider);
+        const lastSyncedAt =
+          providerConnectors
+            .map((connector) => connector.lastSyncedAt?.toISOString() ?? null)
+            .filter((value): value is string => Boolean(value))
+            .sort((left, right) => right.localeCompare(left))[0] ?? null;
+        const syncErrorCount = providerConnectors.filter(
+          (connector) => connector.status === "error" || Boolean(connector.lastError)
+        ).length;
+        const connectedCount = providerConnectors.filter((connector) => connector.status === "connected").length;
+        const needsReviewCount = providerInsights.filter((insight) => insight.status === "detected").length;
+        const blockerCount = providerInsights.filter((insight) => insight.insightType === "blocker").length;
+        const actionItemCount = providerInsights.filter((insight) => insight.insightType === "action_needed").length;
+        const pendingProposalCount = providerInsights.filter((insight) => insight.generatedProposalId).length;
+
+        return {
+          provider,
+          connectorCount: providerConnectors.length,
+          connectedCount,
+          syncErrorCount,
+          lastSyncedAt,
+          insightCount: providerInsights.length,
+          needsReviewCount,
+          blockerCount,
+          actionItemCount,
+          pendingProposalCount,
+          health:
+            syncErrorCount > 0 && connectedCount === 0
+              ? "error" as const
+              : syncErrorCount > 0 || blockerCount > 0 || needsReviewCount > 0
+                ? "degraded" as const
+                : "healthy" as const
+        };
+      });
   }
 
   private getDashboardEnabledCommunicationProviders() {
@@ -2573,7 +2650,8 @@ function sanitizeProviderError(message: string | null) {
   return message
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
     .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]");
+    .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/\b(client secret|signing secret|webhook secret|token secret|access token|refresh token|credential)\b/gi, "[redacted]");
 }
 
 function countAgentQualityFindingPressure(rows: Array<{ findingsJson?: unknown }>) {

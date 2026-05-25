@@ -1097,13 +1097,21 @@ describe("DashboardService", () => {
               accountLabel: "Slack",
               lastSyncedAt: new Date("2026-04-21T00:00:00.000Z"),
               lastError: "Bearer dashboard.secret.token failed"
+            },
+            {
+              id: "connector-2",
+              provider: "clickup",
+              status: "error",
+              accountLabel: "ClickUp",
+              lastSyncedAt: new Date("2026-04-20T00:00:00.000Z"),
+              lastError: "ClickUp token secret failed"
             }
           ],
           // The DB query pre-filters to only active statuses — no ignored/superseded here
           messageInsights: [
-            { id: "insight-1", insightType: "blocker", status: "detected", generatedProposalId: null },
-            { id: "insight-2", insightType: "contradiction", status: "converted_to_proposal", generatedProposalId: "proposal-1" },
-            { id: "insight-3", insightType: "blocker", status: "converted_to_decision", generatedProposalId: null }
+            { id: "insight-1", provider: "slack", insightType: "blocker", status: "detected", generatedProposalId: null },
+            { id: "insight-2", provider: "slack", insightType: "contradiction", status: "converted_to_proposal", generatedProposalId: "proposal-1" },
+            { id: "insight-3", provider: "clickup", insightType: "blocker", status: "converted_to_decision", generatedProposalId: null }
           ]
         })
       },
@@ -1134,7 +1142,31 @@ describe("DashboardService", () => {
     expect(payload.communication.blockerCount).toBe(2);
     // One contradiction-type insight
     expect(payload.communication.contradictionCount).toBe(1);
+    expect(payload.communication.providerPressure).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          provider: "slack",
+          connectorCount: 1,
+          connectedCount: 1,
+          syncErrorCount: 1,
+          insightCount: 2,
+          needsReviewCount: 1,
+          pendingProposalCount: 1,
+          health: "degraded"
+        }),
+        expect.objectContaining({
+          provider: "clickup",
+          connectorCount: 1,
+          connectedCount: 0,
+          syncErrorCount: 1,
+          insightCount: 1,
+          blockerCount: 1,
+          health: "error"
+        })
+      ])
+    );
     expect(JSON.stringify(payload.communication)).not.toContain("dashboard.secret.token");
+    expect(JSON.stringify(payload.communication)).not.toContain("ClickUp token secret");
     expect(payload.communication.connectorStatuses[0]?.lastError).toBe("Bearer [redacted] failed");
   });
 
