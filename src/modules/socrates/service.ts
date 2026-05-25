@@ -1997,7 +1997,7 @@ export class SocratesService {
 
     return {
       answer_md:
-        "In MVP mode, the allowed communication provider profile is manual import, Fireflies.ai, Slack, and ClickUp. Slack is conversation evidence and requires Slack configuration to connect. ClickUp is task/comment/work-status evidence and is readiness-gated as a foundation until later OAuth, sync, and webhook steps. Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup stays disabled unless explicitly enabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
+        "In MVP mode, the allowed communication provider profile is manual import, Fireflies.ai, Slack, and ClickUp. Slack is conversation evidence and requires Slack configuration to connect. ClickUp is task/comment/work-status evidence with read-first OAuth, selected sync/backfill, webhook verification, and shared communication intelligence when configured. Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup stays disabled unless explicitly enabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
       citations,
       open_targets: openTargets,
       suggested_prompts: [],

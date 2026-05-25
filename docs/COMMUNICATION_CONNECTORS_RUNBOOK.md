@@ -21,7 +21,7 @@ This runbook covers the currently implemented production connector paths in Orch
 - Microsoft Teams
 - WhatsApp Business inbound
 - Fireflies.ai completed meeting transcripts
-- ClickUp task/comment/work-status evidence foundation
+- ClickUp read-first task/comment/work-status evidence
 - manual import
 
 It focuses on setup, callback/webhook routing, sync troubleshooting, revocation, and safe backfills.

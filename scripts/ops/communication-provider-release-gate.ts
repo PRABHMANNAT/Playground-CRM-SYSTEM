@@ -222,6 +222,7 @@ export async function evaluateCommunicationProviderReleaseGate(
     assertStep(step, slack.includes("x-slack-request-timestamp") && slack.includes("x-slack-signature"), "Slack webhook verifies official timestamp/signature headers");
     assertStep(step, clickup.includes("clickup_webhook_raw_body_missing"), "ClickUp webhook rejects missing raw body");
     assertStep(step, clickup.includes("webhookSecrets") && clickup.includes("x-signature"), "ClickUp webhook uses per-webhook secret material and signature header");
+    assertStep(step, clickup.includes("CLICKUP_WEBHOOK_SECRET_STORAGE_MODE") && clickup.includes("env_fallback"), "ClickUp env webhook-secret fallback is explicit and mode-gated");
     assertStep(step, connectors.includes("provider_webhook_events") || connectors.includes("providerWebhookEvent"), "Webhook events are persisted for dedupe/idempotency");
     assertStep(step, routes.includes("bodyLimit: 1024 * 1024"), "Provider webhook routes enforce a 1 MiB body limit");
     assertStep(step, tests.includes("slack_webhook_raw_body_missing") && tests.includes("clickup_webhook_raw_body_missing"), "Tests cover missing raw-body rejection");

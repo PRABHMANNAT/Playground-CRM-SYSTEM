@@ -469,6 +469,30 @@ describe("communication layer C3 providers", () => {
         credentialsByConnectorId: { "connector-1": { webhookSecrets: { "webhook-1": "stored-webhook-secret" } } }
       })
     ).rejects.toMatchObject({ code: "clickup_webhook_raw_body_missing" });
+
+    await expect(
+      provider.verifyWebhook?.({
+        headers: { "x-signature": signature },
+        rawBody,
+        body: JSON.parse(rawBody),
+        connectors: [{ id: "connector-1", configJson: { webhookIds: ["webhook-1"] } } as any],
+        credentialsByConnectorId: { "connector-1": null }
+      })
+    ).rejects.toMatchObject({ code: "clickup_webhook_secret_missing" });
+
+    const envFallbackProvider = new ClickUpProvider(createEnv({
+      CLICKUP_WEBHOOK_SECRET: "stored-webhook-secret",
+      CLICKUP_WEBHOOK_SECRET_STORAGE_MODE: "env_fallback"
+    }), fetchMock as any);
+    await expect(
+      envFallbackProvider.verifyWebhook?.({
+        headers: { "x-signature": signature },
+        rawBody,
+        body: JSON.parse(rawBody),
+        connectors: [{ id: "connector-1", configJson: { webhookIds: ["webhook-1"] } } as any],
+        credentialsByConnectorId: { "connector-1": null }
+      })
+    ).resolves.toMatchObject({ providerEventId: "webhook-1:hist-2" });
   });
 
   it("rejects disabled provider connect attempts in MVP mode", async () => {

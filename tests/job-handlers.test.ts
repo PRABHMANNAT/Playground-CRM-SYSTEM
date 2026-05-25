@@ -116,6 +116,37 @@ describe("createJobHandlers", () => {
     });
   });
 
+  it("routes ClickUp communication batch ingestion to the shared ingestion service", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+
+    await handlers[JobNames.ingestCommunicationBatch]?.({
+      connectorId: ids.connector,
+      projectId: ids.project,
+      syncRunId: ids.syncRun,
+      provider: "clickup",
+      threads: [{ providerThreadId: "task:cu-1", participants: [] }],
+      messages: [
+        {
+          providerThreadId: "task:cu-1",
+          providerMessageId: "task:cu-1:comment:c1",
+          senderLabel: "PM",
+          sentAt: "2026-04-19T10:00:00.000Z",
+          bodyText: "ClickUp confirms acceptance criteria.",
+          messageType: "user",
+          rawMetadata: { sourceSubType: "clickup_task_comment" }
+        }
+      ]
+    });
+
+    expect(context.services.communicationsService.ingestion.runIngestBatchJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "clickup",
+        threads: [{ providerThreadId: "task:cu-1", participants: [] }]
+      })
+    );
+  });
+
   it("routes project context indexing to the manual context service", async () => {
     const context = createContext();
     const handlers = createJobHandlers(context);

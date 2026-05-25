@@ -308,7 +308,9 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
       throw new AppError(404, "ClickUp webhook id is not recognized", "clickup_webhook_unknown");
     }
     const credential = input.credentialsByConnectorId?.[connector.id] as ClickUpCredential | null | undefined;
-    const secret = credential?.webhookSecrets?.[webhookId] ?? this.env.CLICKUP_WEBHOOK_SECRET;
+    const secret =
+      credential?.webhookSecrets?.[webhookId] ??
+      (this.env.CLICKUP_WEBHOOK_SECRET_STORAGE_MODE === "env_fallback" ? this.env.CLICKUP_WEBHOOK_SECRET : undefined);
     if (!secret) {
       throw new AppError(503, "ClickUp webhook secret is not configured", "clickup_webhook_secret_missing");
     }
