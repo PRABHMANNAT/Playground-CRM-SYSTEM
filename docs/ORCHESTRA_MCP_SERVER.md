@@ -37,10 +37,10 @@ Disabled provider evidence is excluded server-side unless `MVP_ENABLED_COMMUNICA
 
 ## Configuration
 
-MCP is disabled by default.
+MCP is enabled in the MVP example/deployment profile for local/team readiness checks. The application code default remains disabled unless `MCP_ENABLED=true` is set.
 
 ```
-MCP_ENABLED=false
+MCP_ENABLED=true
 MCP_MODE=local_dev
 MCP_ALLOW_CONTROLLED_WRITES=false
 MCP_RATE_LIMIT_MAX=120

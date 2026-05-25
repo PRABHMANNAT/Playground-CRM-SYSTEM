@@ -821,11 +821,11 @@ Audio files remain rejected in MVP mode even if a transcription provider is conf
 MVP mode is allowed in production, but it is a product profile, not launch proof. Live readiness still requires migrated Postgres, worker, storage, AI provider, provider credentials where applicable, and passing `smoke:http:preflight`, `smoke:backend:http`, and `smoke:mvp:http`.
 ## Feature 11 Step 4 MVP MCP Environment
 
-MVP MCP is disabled by default and is local/team/internal only.
+MVP MCP is enabled in `.env.mvp.example` for local/team/internal readiness checks. The application code default remains disabled unless `MCP_ENABLED=true` is set, and client-facing MCP remains rejected in MVP.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `MCP_ENABLED` | `false` | Enables MCP token creation and `POST /v1/mcp`. |
+| `MCP_ENABLED` | `true` in `.env.mvp.example`; code default `false` | Enables MCP token creation and `POST /v1/mcp` for MVP local/team readiness. |
 | `MCP_MODE` | `local_dev` | `local_dev` and `team_internal` are supported. `client_safe_future` is rejected in MVP. |
 | `MCP_ALLOW_CONTROLLED_WRITES` | `false` | Enables only `orchestra.record_agent_run` when the token also permits it. Does not enable truth mutation. |
 | `MCP_RATE_LIMIT_MAX` | `120` | Process-local requests per token per window. |

@@ -595,6 +595,27 @@ export class ProjectDiagramService {
   }
 
   private async ensureLiveDocSectionExists(projectId: string, sectionKey: string) {
+    if (sectionKey.startsWith("doc:")) {
+      const documentSectionId = sectionKey.slice(4);
+      const source = await this.prisma.projectLiveDocSource.findUnique({
+        where: { projectId },
+        include: { document: true, documentVersion: true }
+      });
+      const documentVersionId = source?.documentVersionId ?? source?.document?.currentVersionId;
+      if (source && documentVersionId && (source.documentVersion?.status === "ready" || source.documentVersion?.status === "partial")) {
+        const prdBackedSection = await this.prisma.documentSection.findFirst({
+          where: {
+            projectId,
+            id: documentSectionId,
+            documentVersionId,
+            parseRevision: source.documentVersion?.parseRevision ?? 1
+          },
+          select: { id: true }
+        });
+        if (prdBackedSection) return;
+      }
+    }
+
     const artifact = await this.prisma.artifactVersion.findFirst({
       where: { projectId, artifactType: "live_doc", status: "accepted" },
       orderBy: { versionNumber: "desc" }

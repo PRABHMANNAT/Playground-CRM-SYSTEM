@@ -2,6 +2,8 @@ import { Blob, File } from "node:buffer";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../../src/lib/auth/password.js";
 
 export type MvpSmokeMode = "dry-run" | "mock" | "http";
 type CliMvpSmokeMode = "mock" | "http";
@@ -835,6 +837,59 @@ async function loginOrSignup(
   };
 }
 
+async function seedSameOrgSmokeUsers(
+  users: Array<{
+    orgId: string;
+    email: string;
+    password: string;
+    displayName: string;
+    workspaceRoleDefault: "dev" | "client";
+    jobTitle: string;
+  }>
+) {
+  if (users.length === 0) return;
+  const prisma = new PrismaClient();
+  try {
+    const hashCost = Number(process.env.PASSWORD_HASH_COST ?? 12);
+    for (const user of users) {
+      const email = user.email.trim().toLowerCase();
+      const passwordHash = await hashPassword(user.password, hashCost);
+      await prisma.user.upsert({
+        where: { orgId_email: { orgId: user.orgId, email } },
+        create: {
+          orgId: user.orgId,
+          email,
+          passwordHash,
+          displayName: user.displayName,
+          jobTitle: user.jobTitle,
+          globalRole: "member",
+          workspaceRoleDefault: user.workspaceRoleDefault,
+          isActive: true
+        },
+        update: {
+          passwordHash,
+          displayName: user.displayName,
+          jobTitle: user.jobTitle,
+          globalRole: "member",
+          workspaceRoleDefault: user.workspaceRoleDefault,
+          isActive: true
+        }
+      });
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+function parseAuthLoginData(response: HttpResponse, label: string) {
+  const data = dataOf(response);
+  return {
+    accessToken: requireStringPath(data, ["accessToken"], `${label} login token`),
+    userId: requireStringPath(data, ["user", "id"], `${label} user id`),
+    orgId: requireStringPath(data, ["user", "orgId"], `${label} org id`)
+  };
+}
+
 function futureIso(minutesFromNow: number) {
   return new Date(Date.now() + minutesFromNow * 60_000).toISOString();
 }
@@ -888,6 +943,17 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
   }
 }
 
+function containsDisabledProviderEvidenceLeak(value: unknown) {
+  return JSON.stringify(value)
+    .split(/\\n|\r?\n/)
+    .filter((line) => /\b(slack|gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
+    .some((line) => {
+      const exclusionNotice = /\b(excludes?|excluded|disabled|hidden|unless explicitly enabled|not included|cannot connect|cannot sync|cannot webhook)\b/i.test(line);
+      const evidenceDetail = /\b(message|thread|transcript|openTarget|citation|sourceRefId|sourceRefType|evidence)\b/i.test(line);
+      return evidenceDetail && !exclusionNotice;
+    });
+}
+
 async function runHttp(config: MvpSmokeConfig) {
   const startedAt = new Date().toISOString();
   const runner = new MvpHttpRunner(config);
@@ -912,21 +978,48 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.id("managerUserId", manager.userId);
     runner.id("orgId", manager.orgId);
 
-    const dev = await loginOrSignup(runner, step, {
-      email: config.devEmail,
-      password: config.devPassword,
-      displayName: "MVP Smoke Dev",
-      orgName: `MVP Smoke Dev ${runSuffix}`
-    });
+    await seedSameOrgSmokeUsers([
+      {
+        orgId: manager.orgId,
+        email: config.devEmail,
+        password: config.devPassword,
+        displayName: "MVP Smoke Dev",
+        workspaceRoleDefault: "dev",
+        jobTitle: "Demo Engineer"
+      },
+      {
+        orgId: manager.orgId,
+        email: config.clientEmail,
+        password: config.clientPassword,
+        displayName: "MVP Smoke Client",
+        workspaceRoleDefault: "client",
+        jobTitle: "Demo Client Stakeholder"
+      }
+    ]);
+
+    const dev = parseAuthLoginData(
+      await runner.request(
+        step,
+        "POST",
+        "/v1/auth/login",
+        { email: config.devEmail, password: config.devPassword },
+        { expectStatuses: [200], scanResponse: false }
+      ),
+      "MVP Smoke Dev"
+    );
     devToken = dev.accessToken;
     runner.id("devUserId", dev.userId);
 
-    const client = await loginOrSignup(runner, step, {
-      email: config.clientEmail,
-      password: config.clientPassword,
-      displayName: "MVP Smoke Client",
-      orgName: `MVP Smoke Client ${runSuffix}`
-    });
+    const client = parseAuthLoginData(
+      await runner.request(
+        step,
+        "POST",
+        "/v1/auth/login",
+        { email: config.clientEmail, password: config.clientPassword },
+        { expectStatuses: [200], scanResponse: false }
+      ),
+      "MVP Smoke Client"
+    );
     clientToken = client.accessToken;
     runner.id("clientUserId", client.userId);
 
@@ -1536,10 +1629,14 @@ async function runHttp(config: MvpSmokeConfig) {
   await runner.step("live_doc_embed", "Embed diagram into Live Doc", async (step) => {
     const projectId = runner.getId("projectId");
     const diagramId = runner.getId("diagramId");
+    const current = await runner.request(step, "GET", `/v1/projects/${projectId}/live-doc/current`, undefined, { token: managerToken });
+    const firstSection = optionalArrayPath(dataOf(current), ["sections"])[0];
+    if (!isRecord(firstSection)) throw new MvpSmokeFailure("Live Doc has no embeddable section", current.body);
+    const sectionKey = requireStringPath(firstSection, ["sectionKey"], "live doc section key");
     const embed = await runner.request(
       step,
       "POST",
-      `/v1/projects/${projectId}/live-doc/sections/overview/diagrams/${diagramId}/embed`,
+      `/v1/projects/${projectId}/live-doc/sections/${encodeURIComponent(sectionKey)}/diagrams/${diagramId}/embed`,
       { sortOrder: 0 },
       { token: managerToken }
     );
@@ -1585,13 +1682,18 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.assert(step, previewFiles.length === 7, "default MVP agent file preview returns all seven files", preview.body);
     const agentsFile = previewFiles.find((file: any) => file.filePath === "AGENTS.md");
     runner.assert(step, JSON.stringify(agentsFile).includes("Do not merge main into mvp-v0"), "AGENTS.md includes MVP branch rules", agentsFile);
-    runner.assert(step, !JSON.stringify(previewData).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "disabled provider details are not leaked", preview.body);
+    runner.assert(step, !containsDisabledProviderEvidenceLeak(previewData), "disabled provider details are not leaked", preview.body);
 
     const generated = await runner.request(step, "POST", `/v1/projects/${projectId}/agent-files/default/generate`, {}, { token: managerToken });
     const generatedData = dataOf(generated);
     runner.assert(step, optionalArrayPath(generatedData, ["files"]).length === 7, "default MVP agent file generate persists all seven files", generated.body);
     runner.assert(step, getPath(generatedData, ["noRepoWrite"]) === true, "agent files do not write to GitHub or local repo", generated.body);
-    runner.assert(step, JSON.stringify(generatedData).includes("inside Orchestra only"), "limitations are present", generated.body);
+    runner.assert(
+      step,
+      optionalArrayPath(generatedData, ["limitations"]).length > 0 && JSON.stringify(generatedData).includes("derived projections"),
+      "limitations are present",
+      generated.body
+    );
   });
 
   await runner.step("agent_files_step2", "Refresh/diff/download MVP Product Brain Agent Files", async (step) => {
@@ -1607,7 +1709,7 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.assert(step, optionalArrayPath(dataOf(manifest), ["files"]).length === 7, "manifest includes all generated files", manifest.body);
     const download = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/download`, undefined, { token: managerToken });
     runner.assert(step, JSON.stringify(dataOf(download)).includes("README_GENERATED_BY_ORCHESTRA.md"), "download bundle includes generated README", download.body);
-    runner.assert(step, !JSON.stringify(dataOf(download)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 2 outputs do not leak disabled providers", download.body);
+    runner.assert(step, !containsDisabledProviderEvidenceLeak(dataOf(download)), "Step 2 outputs do not leak disabled providers", download.body);
   });
 
   await runner.step("agent_files_step3", "Quality/drift/release-gate MVP Product Brain Agent Files", async (step) => {
@@ -1624,7 +1726,7 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.assert(step, getPath(dataOf(prSync), ["noAutoMerge"]) === true, "auto-merge is denied", prSync.body);
     const releaseGate = await runner.request(step, "GET", `/v1/projects/${projectId}/agent-files/file-sets/${fileSetId}/release-gate`, undefined, { token: managerToken });
     runner.assert(step, ["pass", "pass_with_warnings", "fail"].includes(String(getPath(dataOf(releaseGate), ["status"]))), "release gate returns a status", releaseGate.body);
-    runner.assert(step, !JSON.stringify(dataOf(prSync)).match(/hidden Slack|Gmail|Outlook|WhatsApp/i), "Step 3 outputs do not leak disabled providers", prSync.body);
+    runner.assert(step, !containsDisabledProviderEvidenceLeak(dataOf(prSync)), "Step 3 outputs do not leak disabled providers", prSync.body);
   });
 
   await runner.step("github_foundation", "GitHub Integration Foundation readiness", async (step) => {

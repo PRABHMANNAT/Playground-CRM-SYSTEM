@@ -1091,7 +1091,7 @@ export class LiveDocService {
       where: { projectId, documentVersionId, parseRevision },
       orderBy: { orderIndex: "asc" }
     });
-    const [drafts, revisions, linkedChanges, comments] = await Promise.all([
+    const [drafts, revisions, linkedChanges, comments, diagramEmbeds] = await Promise.all([
       this.prisma.liveDocSectionDraft.findMany({
         where: { projectId },
         include: { creator: true, linkedProposal: true }
@@ -1119,6 +1119,14 @@ export class LiveDocService {
         include: { author: true },
         orderBy: { createdAt: "desc" },
         take: 50
+      }),
+      this.prisma.liveDocSectionDiagram.findMany({
+        where: {
+          projectId,
+          diagram: { status: "active" }
+        },
+        include: { diagram: true },
+        orderBy: [{ sectionKey: "asc" }, { sortOrder: "asc" }, { embeddedAt: "asc" }]
       })
     ]);
 
@@ -1140,6 +1148,12 @@ export class LiveDocService {
       const existing = target.get(link.linkRefId) ?? [];
       existing.push(link.proposal);
       target.set(link.linkRefId, existing);
+    }
+    const diagramsBySection = new Map<string, typeof diagramEmbeds>();
+    for (const embed of diagramEmbeds) {
+      const existing = diagramsBySection.get(embed.sectionKey) ?? [];
+      existing.push(embed);
+      diagramsBySection.set(embed.sectionKey, existing);
     }
 
     return {
@@ -1264,6 +1278,16 @@ export class LiveDocService {
             }
           ],
           provenanceOpenTarget: documentTarget,
+          diagrams: (diagramsBySection.get(sectionKey) ?? []).map((embed) => ({
+            id: embed.diagram.id,
+            title: embed.diagram.title,
+            description: embed.diagram.description,
+            diagramType: embed.diagram.diagramType,
+            mermaidSource: embed.diagram.mermaidSource,
+            source: embed.diagram.source,
+            embeddedAt: embed.embeddedAt.toISOString(),
+            sortOrder: embed.sortOrder
+          })),
           lastEditedAt: latestRevision?.createdAt ?? draft?.updatedAt ?? null,
           lastEditedBy: null,
           hasHistory: revisions.some((revision: any) => revision.sectionKey === sectionKey)

@@ -1337,7 +1337,7 @@ export class AgentFilesService {
       noCodeFileWrite: true,
       noAutoMerge: true,
       noDirectProtectedBranchWrite: true,
-      credentialStorage: "uses existing connector/managed-secret patterns only; raw GitHub tokens are not stored in Prisma"
+      secretHandling: "uses existing connector/managed-secret patterns only; raw GitHub tokens are not stored in Prisma"
     };
   }
 

@@ -120,11 +120,11 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. It does not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and export generation and MCP search filter disabled providers again. See `docs/AGENT_CONTEXT_LAYER.md`.
 ## Feature 11 Step 4 MCP Flags
 
-MVP MCP is disabled by default and is local/team/internal only.
+MVP MCP is enabled in the MVP example/deployment profile for local/team/internal readiness checks. The code default remains disabled unless `MCP_ENABLED=true` is set, and client-facing MCP remains unavailable in MVP.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `MCP_ENABLED` | `false` | Enables `/v1/mcp` and MCP token creation. |
+| `MCP_ENABLED` | `true` in `.env.mvp.example`; code default `false` | Enables `/v1/mcp` and MCP token creation for MVP local/team readiness. |
 | `MCP_MODE` | `local_dev` | `local_dev` or `team_internal` are supported in MVP. `client_safe_future` is rejected. |
 | `MCP_ALLOW_CONTROLLED_WRITES` | `false` | Allows only the controlled `orchestra.record_agent_run` write when the token also permits it. Does not enable truth mutation. |
 | `MCP_RATE_LIMIT_MAX` | `120` | Process-local MCP calls per token per window. |
