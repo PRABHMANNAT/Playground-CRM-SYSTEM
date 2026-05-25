@@ -411,18 +411,18 @@ SIGNUP_MODE=invite_only
 SIGNUP_ALLOWED_EMAIL_DOMAINS=orchestra.local
 PASSWORD_HASH_COST=12
 
-ANTHROPIC_API_KEY=...
+ANTHROPIC_API_KEY=<anthropic_api_key>
 ANTHROPIC_MODEL_REASONING=claude-sonnet-4
-OPENAI_API_KEY=...
+OPENAI_API_KEY=<openai_api_key>
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 OPENAI_TRANSCRIPTION_MODEL=gpt-4o-mini-transcribe
 
-SLACK_CLIENT_ID=...
-SLACK_CLIENT_SECRET=...
-SLACK_SIGNING_SECRET=...
+SLACK_CLIENT_ID=<slack_client_id>
+SLACK_CLIENT_SECRET=<slack_client_secret>
+SLACK_SIGNING_SECRET=<slack_signing_secret>
 SLACK_REDIRECT_URI=http://localhost:3000/v1/oauth/slack/callback
 
-GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_ID=<google_client_id>
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_REDIRECT_URI=http://localhost:3000/v1/oauth/google/callback
 GOOGLE_PUBSUB_TOPIC=

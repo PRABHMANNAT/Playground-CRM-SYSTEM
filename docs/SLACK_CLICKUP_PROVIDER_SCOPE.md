@@ -37,6 +37,7 @@ Step 1 locks provider scope and communication-model fit. Step 2 enables Slack as
 - Slack Events API requests must verify `X-Slack-Signature` against the raw body, reject stale timestamps, handle URL verification, and dedupe provider event IDs.
 - Slack provider IDs are channel-scoped (`channelId:ts`) to avoid cross-channel timestamp collisions.
 - Slack edits create communication message revisions through the existing ingestion layer; deletes mark evidence unavailable instead of deleting provenance.
+- Slack file attachments are metadata-only by default; Slack private file URLs are not persisted unless `SLACK_FILE_INGESTION_ENABLED=true` is explicitly enabled for a controlled environment.
 - Slack stays read-only: no posting, reactions, file uploads, channel mutations, workflow triggers, DMs, or auto-replies are exposed.
 
 ## MVP Profile

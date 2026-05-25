@@ -510,7 +510,8 @@ export class SlackProvider implements CommunicationProviderAdapter {
       filename: typeof file.name === "string" ? file.name : null,
       mimeType: typeof file.mimetype === "string" ? file.mimetype : null,
       fileSize: typeof file.size === "number" ? file.size : null,
-      providerUrl: typeof file.url_private === "string" ? file.url_private : null,
+      providerUrl:
+        this.env.SLACK_FILE_INGESTION_ENABLED && typeof file.url_private === "string" ? file.url_private : null,
       rawMetadata: {
         title: file.title ?? null
       }

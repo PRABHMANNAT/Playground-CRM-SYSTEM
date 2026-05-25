@@ -686,6 +686,75 @@ describe("communication layer C3 providers", () => {
     ).rejects.toMatchObject({ code: "slack_webhook_signature_invalid" });
   });
 
+  it("keeps Slack file attachment URLs out of evidence unless file ingestion is explicitly enabled", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          messages: [
+            {
+              ts: "1713600000.000100",
+              text: "Attached latest mockup",
+              user: "U123",
+              subtype: "file_share",
+              files: [
+                {
+                  id: "F123",
+                  name: "mockup.png",
+                  mimetype: "image/png",
+                  size: 1234,
+                  url_private: "https://files.slack.com/files-pri/T123-F123/mockup.png",
+                  title: "Mockup"
+                }
+              ]
+            }
+          ],
+          response_metadata: { next_cursor: "" }
+        }),
+        { status: 200 }
+      )
+    );
+    const connector = {
+      id: "connector-1",
+      projectId: "project-1",
+      provider: "slack",
+      accountLabel: "Slack",
+      status: "connected",
+      configJson: { channelIds: ["C123"], includeBotMessages: false, backfillDays: 30 },
+      providerCursorJson: { channels: {} }
+    } as any;
+    const credential = { accessToken: "xoxb-test", teamId: "T123", teamName: "Arrayah" };
+
+    const metadataOnly = await new SlackProvider(createEnv(), fetchMock as typeof fetch).sync({
+      projectId: "project-1",
+      connector,
+      credential,
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    });
+    expect(metadataOnly.batches?.[0]?.messages[0]?.attachments?.[0]).toMatchObject({
+      providerAttachmentId: "F123",
+      filename: "mockup.png",
+      providerUrl: null
+    });
+
+    const withFileUrls = await new SlackProvider(
+      createEnv({ SLACK_FILE_INGESTION_ENABLED: true }),
+      fetchMock as typeof fetch
+    ).sync({
+      projectId: "project-1",
+      connector,
+      credential,
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    });
+    expect(withFileUrls.batches?.[0]?.messages[0]?.attachments?.[0]?.providerUrl).toBe(
+      "https://files.slack.com/files-pri/T123-F123/mockup.png"
+    );
+  });
+
   it("syncs Gmail threads, cleans HTML, preserves attachment metadata, and refreshes expired tokens", async () => {
     const fetchMock = vi.fn(async (input: string | URL) => {
       const url = String(input);
