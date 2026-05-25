@@ -320,15 +320,24 @@ export class TimelineService {
         ...(query.connectorId ? { connectorId: query.connectorId } : {}),
         ...(query.sourceSubType
           ? {
-              messages: {
-                some: {
-                  isDeletedByProvider: false,
+              OR: [
+                {
                   rawMetadataJson: {
                     path: ["sourceSubType"],
                     equals: query.sourceSubType
                   }
+                },
+                {
+                  messages: {
+                    some: {
+                      rawMetadataJson: {
+                        path: ["sourceSubType"],
+                        equals: query.sourceSubType
+                      }
+                    }
+                  }
                 }
-              }
+              ]
             }
           : {}),
         ...(query.dateFrom || query.dateTo
@@ -369,7 +378,6 @@ export class TimelineService {
       include: {
         connector: true,
         messages: {
-          where: { isDeletedByProvider: false },
           orderBy: { sentAt: "desc" },
           take: 1
         }
@@ -532,8 +540,9 @@ export class TimelineService {
               id: thread.messages[0].id,
               senderLabel: thread.messages[0].senderLabel,
               sentAt: thread.messages[0].sentAt.toISOString(),
-              excerpt: thread.messages[0].bodyText.slice(0, 220),
-              sourceSubType: this.extractSourceSubType(thread.messages[0].rawMetadataJson)
+              excerpt: thread.messages[0].isDeletedByProvider ? null : thread.messages[0].bodyText.slice(0, 220),
+              sourceSubType: this.extractSourceSubType(thread.messages[0].rawMetadataJson),
+              unavailable: thread.messages[0].isDeletedByProvider
             }
           : null,
         sourceSubTypes: this.extractThreadSourceSubTypes(thread),

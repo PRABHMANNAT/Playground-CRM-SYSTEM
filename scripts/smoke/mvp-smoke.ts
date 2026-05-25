@@ -937,7 +937,6 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
   }
   runner.assert(step, optionalStringPath(byProvider.get("slack"), ["metadata", "evidenceKind"]) === "conversation_evidence", "Slack is conversation evidence", byProvider.get("slack"));
   runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["metadata", "evidenceKind"]) === "task_work_status_evidence", "ClickUp is task/work-status evidence", byProvider.get("clickup"));
-  runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["readiness", "state"]) === "readiness_gated", "ClickUp foundation is readiness-gated until later implementation steps", byProvider.get("clickup"));
   for (const provider of ["gmail", "outlook", "microsoft_teams", "whatsapp_business"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} disabled readiness is present`, readiness);
@@ -1853,8 +1852,13 @@ async function runHttp(config: MvpSmokeConfig) {
     } else {
       runner.assert(step, extractErrorCode(slackConnect) === "communication_provider_not_ready", "Slack missing env is readiness-gated instead of 500", slackConnect.body);
     }
-    const clickup = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/clickup/connect`, undefined, { token: managerToken, expectStatuses: [503] });
-    runner.assert(step, extractErrorCode(clickup) === "communication_provider_not_ready", "ClickUp foundation fails safely without fake OAuth", clickup.body);
+    const clickup = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/clickup/connect`, undefined, { token: managerToken, expectStatuses: [200, 503] });
+    if (clickup.statusCode === 200) {
+      runner.assert(step, optionalStringPath(dataOf(clickup), ["redirectUrl"])?.startsWith("https://app.clickup.com/api") === true, "ClickUp OAuth URL generation uses ClickUp authorization-code OAuth", clickup.body);
+      runner.assert(step, JSON.stringify(clickup.body).includes("pk_") === false, "ClickUp connect response does not expose personal tokens", clickup.body);
+    } else {
+      runner.assert(step, extractErrorCode(clickup) === "communication_provider_not_ready", "ClickUp missing env is readiness-gated instead of 500", clickup.body);
+    }
   });
 
   await runner.step("advanced_ops_gating", "Verify finance/subscriptions/cost disabled", async (step) => {

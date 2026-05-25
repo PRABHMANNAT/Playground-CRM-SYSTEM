@@ -250,6 +250,30 @@ export const MESSAGE_FIXTURES: Record<string, FixtureMessageDefinition> = {
     bodyText: "[00:20:04] Sarah Client: Need a redesign of the holiday microsite, not this notification system.",
     provider: "fireflies_ai"
   },
+  mi_clickup_acceptance_reporting: {
+    projectFixture: "project_alpha",
+    threadSubject: "ClickUp task: reporting launch acceptance",
+    senderLabel: "Client PM",
+    sentAt: "2026-05-13T11:00:00.000Z",
+    bodyText: "Approved: go ahead with weekly reporting for managers for launch.",
+    provider: "clickup"
+  },
+  mi_clickup_status_update_reporting: {
+    projectFixture: "project_alpha",
+    threadSubject: "ClickUp task: reporting implementation",
+    senderLabel: "Delivery Lead",
+    sentAt: "2026-05-13T11:05:00.000Z",
+    bodyText: "Status update: weekly reporting implementation moved to in progress.",
+    provider: "clickup"
+  },
+  mi_clickup_blocker_reporting: {
+    projectFixture: "project_alpha",
+    threadSubject: "ClickUp task: reporting blocker",
+    senderLabel: "Engineer",
+    sentAt: "2026-05-13T11:10:00.000Z",
+    bodyText: "Blocked until the weekly reporting export schema is confirmed.",
+    provider: "clickup"
+  },
   mi_req_remove_direct_assignment: {
     projectFixture: "project_alpha",
     threadSubject: "Assignment change",

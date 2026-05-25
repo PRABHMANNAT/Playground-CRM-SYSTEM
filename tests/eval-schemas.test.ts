@@ -31,6 +31,20 @@ describe("Part 4 eval schemas", () => {
     expect(result.success).toBe(false);
   });
 
+  it("accepts ClickUp provider evidence eval cases", () => {
+    const result = messageEvalCaseSchema.safeParse({
+      id: "clickup-case",
+      title: "ClickUp acceptance",
+      category: "proposal_generation",
+      provider: "clickup",
+      setup: { projectFixture: "project_alpha", messages: ["mi_clickup_acceptance_reporting"] },
+      messageIdRef: "mi_clickup_acceptance_reporting",
+      expectations: { allowedInsightTypes: ["approval"], mustCreateProposal: true, provider: "clickup" }
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it("loads the five golden customer fixtures", async () => {
     const fixtures = await loadGoldenProjectFixtures();
     expect(fixtures.map((fixture) => fixture.id).sort()).toEqual([

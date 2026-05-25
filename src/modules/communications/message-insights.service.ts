@@ -892,6 +892,29 @@ export class MessageInsightsService {
       };
     }
 
+    if (containsAny(text, ["status update", "moved to in progress", "moved to done", "marked complete", "changed status"])) {
+      return {
+        insightType: "info",
+        summary: "Message is a provider status update and should remain source evidence unless separately accepted through review.",
+        confidence: 0.66,
+        shouldCreateProposal: false,
+        shouldCreateDecision: false,
+        proposalType: null,
+        affectedDocumentSections: [],
+        affectedBrainNodes: [],
+        oldUnderstanding: null,
+        newUnderstanding: null,
+        decisionStatement: null,
+        impactSummary: {
+          scopeImpact: "low",
+          engineeringImpact: "medium",
+          clientExpectationImpact: "low",
+          summary: "Status updates are operational evidence and do not update accepted product truth by themselves."
+        },
+        uncertainty: ["Status-only evidence requires review before any product-truth change."]
+      };
+    }
+
     if (containsAny(text, ["approved", "go ahead", "looks good", "ship it"])) {
       return {
         insightType: "approval",

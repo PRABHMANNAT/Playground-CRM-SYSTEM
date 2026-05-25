@@ -123,7 +123,7 @@ export interface MessageEvalCase {
   category: MessageEvalCategory;
   title: string;
   projectFixtureId?: string;
-  provider?: "manual_import" | "slack" | "gmail" | "outlook" | "teams" | "whatsapp" | "clickup";
+  provider?: "manual_import" | "slack" | "gmail" | "outlook" | "teams" | "whatsapp" | "fireflies_ai" | "clickup";
   threadId?: string;
   messageId?: string;
   threadStateId?: string;

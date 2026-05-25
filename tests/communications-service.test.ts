@@ -592,6 +592,7 @@ describe("Communication layer C1 services", () => {
             senderLabel: "Client",
             sentAt: new Date("2026-05-19T10:05:00.000Z"),
             bodyText: "Slack says auth must support SSO.",
+            isDeletedByProvider: false,
             rawMetadataJson: {
               sourceSubType: "slack_thread_reply",
               channelId: "C123",
@@ -621,6 +622,7 @@ describe("Communication layer C1 services", () => {
             senderLabel: "PM",
             sentAt: new Date("2026-05-19T09:01:00.000Z"),
             bodyText: "ClickUp comment for a different connector.",
+            isDeletedByProvider: false,
             rawMetadataJson: { sourceSubType: "clickup_task_comment", taskId: "cu-1", commentId: "c1" }
           }
         ]
@@ -682,14 +684,24 @@ describe("Communication layer C1 services", () => {
         where: expect.objectContaining({
           provider: "slack",
           connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
-          messages: expect.objectContaining({
-            some: expect.objectContaining({
+          OR: expect.arrayContaining([
+            expect.objectContaining({
               rawMetadataJson: expect.objectContaining({
                 path: ["sourceSubType"],
                 equals: "slack_thread_reply"
               })
+            }),
+            expect.objectContaining({
+              messages: expect.objectContaining({
+                some: expect.objectContaining({
+                  rawMetadataJson: expect.objectContaining({
+                    path: ["sourceSubType"],
+                    equals: "slack_thread_reply"
+                  })
+                })
+              })
             })
-          })
+          ])
         })
       })
     );
@@ -710,6 +722,95 @@ describe("Communication layer C1 services", () => {
           sourceSubType: "slack_thread_reply",
           url: "https://example.slack.com/archives/C123/p1716140000000100",
           unavailable: false
+        })
+      })
+    );
+  });
+
+  it("matches thread-level provider source subtypes and represents deleted provider evidence as unavailable", async () => {
+    const prisma = {
+      communicationThread: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "thread-clickup",
+            connectorId: "49c1df3a-6ad5-4b72-b0db-663b365b9c90",
+            provider: "clickup",
+            providerThreadId: "task:cu-1",
+            subject: "ClickUp dashboard task",
+            participantsJson: [],
+            threadUrl: "https://app.clickup.com/t/cu-1",
+            rawMetadataJson: { taskId: "cu-1", sourceSubType: "clickup_task" },
+            startedAt: new Date("2026-05-19T09:00:00.000Z"),
+            lastMessageAt: new Date("2026-05-19T09:01:00.000Z"),
+            connector: { accountLabel: "ClickUp" },
+            messages: [
+              {
+                id: "message-clickup-deleted",
+                providerMessageId: "task:cu-1:comment:c1",
+                providerPermalink: "https://app.clickup.com/t/cu-1?comment=c1",
+                senderLabel: "PM",
+                sentAt: new Date("2026-05-19T09:01:00.000Z"),
+                bodyText: "Deleted provider evidence should not be previewed.",
+                isDeletedByProvider: true,
+                rawMetadataJson: { sourceSubType: "clickup_task_comment", taskId: "cu-1", commentId: "c1" }
+              }
+            ]
+          }
+        ])
+      },
+      specChangeLink: {
+        groupBy: vi.fn().mockResolvedValue([])
+      },
+      specChangeProposal: {
+        findMany: vi.fn().mockResolvedValue([])
+      },
+      messageInsight: {
+        groupBy: vi.fn().mockResolvedValue([])
+      },
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: "org-1" })
+      }
+    } as any;
+    const service = new TimelineService(
+      prisma,
+      { ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any
+    );
+
+    const result = await service.getTimeline("project-1", "manager-1", {
+      provider: "clickup",
+      sourceSubType: "clickup_task",
+      limit: 10
+    } as any);
+
+    expect(prisma.communicationThread.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          provider: "clickup",
+          OR: expect.arrayContaining([
+            expect.objectContaining({
+              rawMetadataJson: expect.objectContaining({
+                path: ["sourceSubType"],
+                equals: "clickup_task"
+              })
+            })
+          ])
+        })
+      })
+    );
+    expect(result.items[0]).toEqual(
+      expect.objectContaining({
+        provider: "clickup",
+        sourceSubTypes: expect.arrayContaining(["clickup_task", "clickup_task_comment"]),
+        latestMessage: expect.objectContaining({
+          id: "message-clickup-deleted",
+          excerpt: null,
+          unavailable: true
+        }),
+        providerOpenTarget: expect.objectContaining({
+          provider: "clickup",
+          unavailable: true,
+          visibility: "project_internal"
         })
       })
     );
