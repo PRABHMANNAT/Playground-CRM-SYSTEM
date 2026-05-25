@@ -126,7 +126,7 @@ async function retrieveDocumentChunks(
       d.visibility,
       d.title AS doc_title,
       ds.anchor_id,
-      (dc.embedding <=> $2::vector) AS vec_dist
+      (dc.embedding <=> $2::extensions.vector) AS vec_dist
     FROM document_chunks dc
     JOIN document_versions dv ON dv.id = dc.document_version_id
     JOIN documents d ON d.id = dv.document_id
@@ -139,7 +139,7 @@ async function retrieveDocumentChunks(
       AND dc.parse_revision = dv.parse_revision
       AND dc.embedding IS NOT NULL
       ${visibilityFilter}
-    ORDER BY dc.embedding <=> $2::vector
+    ORDER BY dc.embedding <=> $2::extensions.vector
     LIMIT $3
   `,
     projectId,
@@ -791,7 +791,7 @@ async function retrieveProjectContext(
           pca.original_filename AS attachment_original_filename,
           pca.caption AS attachment_caption,
           pca.description AS attachment_description,
-          (pcc.embedding <=> $2::vector) AS vec_dist
+          (pcc.embedding <=> $2::extensions.vector) AS vec_dist
         FROM project_context_chunks pcc
         JOIN project_context_entries pce ON pce.id = pcc.context_entry_id
         LEFT JOIN LATERAL (
@@ -804,7 +804,7 @@ async function retrieveProjectContext(
         WHERE pcc.project_id = $1
           AND pce.status = 'active'
           AND pcc.embedding IS NOT NULL
-        ORDER BY pcc.embedding <=> $2::vector
+        ORDER BY pcc.embedding <=> $2::extensions.vector
         LIMIT $3
       `,
         projectId,
@@ -1180,14 +1180,14 @@ async function retrieveMessages(
       cm.provider,
       cmc.metadata_json,
       ct.subject,
-      (cmc.embedding <=> $2::vector) AS vec_dist
+      (cmc.embedding <=> $2::extensions.vector) AS vec_dist
     FROM communication_message_chunks cmc
     JOIN communication_messages cm ON cm.id = cmc.message_id
     JOIN communication_threads ct ON ct.id = cmc.thread_id
     WHERE cmc.project_id = $1
       AND cmc.embedding IS NOT NULL
       AND cm.is_deleted_by_provider = false
-    ORDER BY cmc.embedding <=> $2::vector
+    ORDER BY cmc.embedding <=> $2::extensions.vector
     LIMIT $3
   `,
     projectId,

@@ -262,10 +262,22 @@ async function runConnectedDbChecks(report: AlignmentReport) {
       missingTables.length ? `missing: ${missingTables.join(", ")}` : "all required MVP/Product Brain/Agent/FDE tables exist"
     ]);
 
-    const [rls] = await prisma.$queryRaw<Array<{ table_count: bigint | number; rls_enabled: bigint | number; policy_count: bigint | number }>>`
+    const [rls] = await prisma.$queryRaw<
+      Array<{ table_count: bigint | number; rls_enabled: bigint | number; policy_count: bigint | number; backend_only_deny_policy_count: bigint | number }>
+    >`
       select count(*) as table_count,
              count(*) filter (where c.relrowsecurity) as rls_enabled,
-             (select count(*) from pg_policies where schemaname = 'public') as policy_count
+             (select count(*) from pg_policies where schemaname = 'public') as policy_count,
+             (
+               select count(*)
+               from pg_policies p
+               where p.schemaname = 'public'
+                 and p.policyname = 'backend_api_only_no_direct_client_access'
+                 and p.cmd = 'ALL'
+                 and p.permissive = 'RESTRICTIVE'
+                 and p.qual in ('false', '(false)')
+                 and p.with_check in ('false', '(false)')
+             ) as backend_only_deny_policy_count
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
       where c.relkind = 'r'
@@ -274,12 +286,13 @@ async function runConnectedDbChecks(report: AlignmentReport) {
     const authenticatedProjectCount = await roleProjectCount(prisma, "authenticated");
     const rlsHardDeny =
       Number(rls?.table_count ?? 0) === Number(rls?.rls_enabled ?? -1) &&
-      Number(rls?.policy_count ?? -1) === 0 &&
+      Number(rls?.table_count ?? 0) === Number(rls?.backend_only_deny_policy_count ?? -1) &&
       anonProjectCount === 0 &&
       authenticatedProjectCount === 0;
     addCheck(report, "RLS backend-only hard-deny posture", rlsHardDeny ? "passed" : "failed", [
       `${Number(rls?.rls_enabled ?? 0)}/${Number(rls?.table_count ?? 0)} public tables have RLS enabled`,
       `${Number(rls?.policy_count ?? 0)} public RLS policies`,
+      `${Number(rls?.backend_only_deny_policy_count ?? 0)} backend-only restrictive deny policies`,
       `anon visible project count: ${anonProjectCount}`,
       `authenticated visible project count: ${authenticatedProjectCount}`
     ]);
@@ -294,7 +307,7 @@ async function runConnectedDbChecks(report: AlignmentReport) {
     addCheck(report, "Extension placement", publicExtensions.length > 0 ? "warning" : "passed", [
       extensions.map((extension) => `${extension.name}@${extension.schema} ${extension.version}`).join(", "),
       publicExtensions.length
-        ? "vector/pg_trgm are in public; leave in place until staged rehearsal proves moving them is safe"
+        ? "vector/pg_trgm are in public; run the Supabase advisor hardening migration after staged rehearsal"
         : "vector/pg_trgm are not installed in public"
     ]);
 

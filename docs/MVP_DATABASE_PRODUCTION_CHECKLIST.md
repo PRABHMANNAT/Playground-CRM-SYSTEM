@@ -37,12 +37,13 @@ Stop and review if any check shows:
 - missing required tables/columns/enums
 - destructive migration SQL
 - raw token/secret/provider credential columns
+- missing `backend_api_only_no_direct_client_access` restrictive deny policies
 - RLS policies that expose internal data directly to `anon` or `authenticated`
 - direct frontend Supabase table access requirements
 
 ## RLS Safety
 
-The MVP frontend must use backend API routes, not direct Supabase table reads. RLS enabled with no public policies is acceptable only because direct table access is intentionally denied and backend scoping is enforced in the API.
+The MVP frontend must use backend API routes, not direct Supabase table reads. Every public table should have RLS enabled and an explicit `backend_api_only_no_direct_client_access` restrictive deny policy for `anon` and `authenticated`.
 
 Before launch, verify:
 
@@ -51,13 +52,13 @@ Before launch, verify:
 - client-token users cannot access internal data
 - wrong project/org is denied by API
 - `anon` and `authenticated` direct table reads expose no project rows unless a future scoped RLS design is intentionally implemented
+- `vector` and `pg_trgm` are installed in `extensions`, not `public`
 
 ## Accepted Warnings
 
 The following warnings are accepted only with documentation and follow-up plans:
 
-- `vector` and `pg_trgm` in `public`, until a branch/staging rehearsal proves extension movement is safe.
-- duplicate indexes, until a reviewed migration plan proves one can be dropped without query regressions.
+- unindexed foreign key or unused-index advisories, until query telemetry proves the exact index change is useful.
 
 ## Launch Proof
 

@@ -240,6 +240,9 @@ Required extensions found in migrations:
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "vector";
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE SCHEMA IF NOT EXISTS "extensions";
+ALTER EXTENSION "vector" SET SCHEMA "extensions";
+ALTER EXTENSION "pg_trgm" SET SCHEMA "extensions";
 ```
 
 Database recommendations:
@@ -252,7 +255,7 @@ Database recommendations:
 | SSL | Required in staging/prod. |
 | Pooling | API and worker both need DB access; tune max connections for both. |
 | Shadow DB | Needed only for local `prisma migrate dev`; production should use `prisma migrate deploy`. |
-| RLS | Repo does not define DB-level RLS. API/service layer enforces auth and project/org scoping. DB owner should not add ad hoc RLS unless backend signs off. |
+| RLS | Public tables use explicit restrictive deny policies for `anon` and `authenticated`. API/service layer enforces auth and project/org scoping. DB owner should not add permissive direct-client RLS unless backend signs off. |
 
 ## 7. Prisma Workflow
 
@@ -298,7 +301,7 @@ Repo scripts:
 | 1 | `0001_init` | Creates base enums/tables for orgs, users, refresh tokens, projects, project members, documents, document versions/sections/chunks, Product Brain artifacts/nodes/edges/links, spec proposals, decisions, communication threads/messages, audit events, job runs. Enables `pgcrypto` and `vector`. Adds document vector and lexical indexes. | First migration must run on an empty DB with extension privileges. Creates `document_chunks.embedding vector(1536)` and `document_chunks_embedding_idx`. |
 | 2 | `0002_socrates_and_dashboard` | Adds Socrates sessions/messages/citations/open targets/suggestions and dashboard snapshots. | Required for Socrates and dashboard smoke. |
 | 3 | `0003_socrates_perf_indexes` | Adds concurrent Socrates message session/created index. | Requires migration role that can create indexes concurrently. |
-| 4 | `0004_socrates_hardening` | Adds Socrates suggestion expiry and citation project/ref indexes. | Verify `socrates_suggestions_session_page_exp_idx` and `socrates_citations_project_ref_idx`. |
+| 4 | `0004_socrates_hardening` | Adds Socrates suggestion expiry and citation project/ref indexes. | Verify `socrates_suggestions_session_page_exp_idx`; `socrates_citations_project_ref_idx` is superseded by the canonical project/citation/ref index in the Supabase advisor hardening migration. |
 | 5 | `0005_communication_embeddings` | Adds `communication_message_chunks` with `embedding vector(1536)`, ivfflat vector index, lexical GIN index, and message/thread indexes. | Required for communication transcript retrieval. |
 | 6 | `0006_live_doc_viewer_read_model_indexes` | Enables `pg_trgm`; adds Live Doc/read model indexes for document versions, sections, chunks, communication threads/messages, citations, and trigram text search. | Required for Live Doc viewer/open-target performance. |
 | 7 | `0007_dashboard_snapshot_project_index` | Adds dashboard project/scope index. | Required for dashboard freshness lookups. |
@@ -540,7 +543,6 @@ Acceptance criteria: Fireflies/manual transcript evidence can be retrieved by pr
 Verify:
 
 - `dashboard_snapshots_org_scope_idx`
-- `dashboard_snapshots_project_idx`
 - `dashboard_snapshots_project_scope_idx`
 
 Acceptance criteria: latest org/project dashboard snapshot can be loaded quickly by `org_id`, `project_id`, `scope`, and `computed_at DESC`.

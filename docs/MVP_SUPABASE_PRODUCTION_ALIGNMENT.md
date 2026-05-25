@@ -69,36 +69,38 @@ The MVP architecture is backend-server-only for application data:
 - Direct Supabase JS table access from the frontend is not part of MVP.
 - Auth, org scoping, project scoping, internal/client filtering, MVP provider gating, and audit behavior live in the backend.
 
-The connected Supabase project currently has RLS enabled on public tables and no public RLS policies. An audit query using `set local role anon` and `set local role authenticated` returned zero visible projects for both roles. This is the intended hard-deny posture for direct Supabase table reads in MVP.
+The intended MVP posture is RLS enabled on every public table plus one explicit restrictive deny policy per table:
+
+```sql
+backend_api_only_no_direct_client_access
+FOR ALL TO anon, authenticated
+USING (false)
+WITH CHECK (false)
+```
+
+An audit query using `set local role anon` and `set local role authenticated` must return zero visible projects for both roles. This is the intended hard-deny posture for direct Supabase table reads in MVP.
 
 Do not silence RLS advisors by adding permissive policies such as `using (true)`. Add scoped RLS policies only if a future architecture intentionally supports direct Supabase client reads, and rehearse that change with explicit org/project/client-safe tests.
 
 ## Extensions
 
-The connected project currently has:
+After `0038_supabase_advisor_backend_only_hardening`, the connected project should have:
 
-- `vector` installed in `public`
-- `pg_trgm` installed in `public`
+- `vector` installed in `extensions`
+- `pg_trgm` installed in `extensions`
 
-Supabase advisors warn about extensions in the `public` schema. Do not move these extensions casually: existing vector columns, trigram/vector indexes, Prisma unsupported vector fields, and retrieval behavior may depend on current placement.
+Supabase advisors warn about extensions in the `public` schema. Do not move these extensions casually outside the migration: existing vector columns, trigram/vector indexes, Prisma unsupported vector fields, and retrieval behavior must be rehearsed with schema-qualified vector casts.
 
-Current MVP decision: leave `vector` and `pg_trgm` in `public` until a staging or branch database rehearsal proves the move is safe. A future hardening plan must include:
-
-- branch/dev database rehearsal
-- Prisma schema and migration review
-- index/function dependency inspection
-- retrieval tests
-- Socrates evals
-- rollback plan
+If a staging rehearsal shows pgvector or trigram resolution issues, stop and fix SQL qualification before applying to production.
 
 ## Duplicate Index Advisors
 
-Supabase advisors currently flag duplicate indexes on:
+`0038_supabase_advisor_backend_only_hardening` removes confirmed duplicate indexes by dropping:
 
-- `public.dashboard_snapshots`
-- `public.socrates_citations`
+- `dashboard_snapshots_project_idx`
+- `socrates_citations_project_ref_idx`
 
-These are performance warnings, not data-safety blockers. Dropping a production index still requires a reviewed, additive-safe migration plan and a staged rehearsal. Do not drop indexes directly from the production database during alignment checks.
+The retained indexes are `dashboard_snapshots_project_scope_idx` and `socrates_citations_project_id_citation_type_ref_id_idx`.
 
 ## Release Gate
 
@@ -113,7 +115,7 @@ When `DATABASE_URL` is set, the gate performs read-only connected-DB checks for:
 - Prisma migration rows vs repo migration directories
 - required MVP/Product Brain/Agent/MCP/Feature 13 table families
 - RLS hard-deny posture for `anon` and `authenticated`
-- extension placement warnings
+- extension placement
 - duplicate index warnings
 - secret-like columns restricted to hashes, prefixes, vault refs, storage keys, token counts, and password hashes
 
