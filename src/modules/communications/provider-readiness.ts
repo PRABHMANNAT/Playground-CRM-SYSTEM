@@ -230,11 +230,12 @@ function baseReadiness(
     const readiness = readinessFromMissing(hasAll(env, ["GRANOLA_API_BASE_URL"]), {
       enabledReason: connector ? "granola_connector_ready" : "granola_api_key_connection_available",
       gatedReason: "granola_configuration_incomplete",
-      canSync: connector != null && env.GRANOLA_BACKFILL_ENABLED !== false,
+      canSync: false,
       canWebhook: false,
       deferredFeatures: [
         "granola_webhooks_not_supported",
         "granola_write_actions_disabled",
+        "granola_sync_not_supported_until_step_2",
         "granola_deep_sync_deferred_to_step_2",
         "granola_transcript_normalization_deferred_to_step_2",
         ...(env.GRANOLA_BACKFILL_ENABLED === false ? ["granola_backfill_disabled_by_env"] : []),
@@ -246,7 +247,7 @@ function baseReadiness(
     return {
       ...readiness,
       reasons: connector == null ? [...readiness.reasons, "granola_connector_not_connected"] : readiness.reasons,
-      canSync: readiness.canSync && connector != null
+      canSync: false
     };
   }
 

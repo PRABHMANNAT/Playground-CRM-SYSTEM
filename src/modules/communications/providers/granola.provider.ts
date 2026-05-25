@@ -83,7 +83,7 @@ export class GranolaProvider implements CommunicationProviderAdapter {
     };
   }
 
-  async sync(input: {
+  async sync(_input: {
     projectId: string;
     connector: CommunicationConnector;
     credential: Record<string, unknown> | null;
@@ -91,17 +91,7 @@ export class GranolaProvider implements CommunicationProviderAdapter {
     batchSize: number;
     maxBackfillDays: number;
   }): Promise<ProviderSyncResult> {
-    return {
-      queued: false,
-      status: "completed",
-      summary: {
-        provider: "granola",
-        syncType: input.syncType,
-        step1Only: true,
-        reason: "granola_note_sync_deferred_to_step_2",
-        connectorId: input.connector.id
-      }
-    };
+    throw new AppError(501, "Granola note sync is deferred until Step 2", "granola_sync_not_supported_until_step_2");
   }
 
   async listChannels(input: { credential: Record<string, unknown> | null }) {

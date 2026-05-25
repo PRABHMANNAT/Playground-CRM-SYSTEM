@@ -277,8 +277,9 @@ describe("communication layer C3 providers", () => {
     expect(getProviderReadiness(createEnv(), "granola", { status: "connected" })).toMatchObject({
       state: "enabled",
       canConnect: true,
-      canSync: true,
-      canWebhook: false
+      canSync: false,
+      canWebhook: false,
+      deferredFeatures: expect.arrayContaining(["granola_sync_not_supported_until_step_2"])
     });
   });
 
@@ -1697,13 +1698,7 @@ describe("communication layer C3 providers", () => {
         batchSize: 10,
         maxBackfillDays: 30
       })
-    ).resolves.toMatchObject({
-      queued: false,
-      summary: {
-        provider: "granola",
-        reason: "granola_note_sync_deferred_to_step_2"
-      }
-    });
+    ).rejects.toMatchObject({ code: "granola_sync_not_supported_until_step_2" });
   });
 
   it("does not expose connector credential references after update or revoke", async () => {
