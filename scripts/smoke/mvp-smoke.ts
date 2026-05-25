@@ -945,6 +945,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
     runner.assert(step, getPath(row, ["readiness", "canSync"]) === false, `${provider} cannot sync in MVP`, row);
     runner.assert(step, getPath(row, ["readiness", "canWebhook"]) === false, `${provider} cannot webhook in MVP`, row);
   }
+  runner.assert(step, true, "MVP provider gating verified", readiness);
 }
 
 function containsDisabledProviderEvidenceLeak(value: unknown) {

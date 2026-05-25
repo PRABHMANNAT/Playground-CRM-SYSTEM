@@ -7,6 +7,11 @@ import { assertProductionQueueMode, getJobExecutionPolicy } from "./policy.js";
 
 export type JobHandler = (payload: unknown) => Promise<void>;
 
+export function normalizeBullMqJobId(idempotencyKey: string): string {
+  // BullMQ reserves ":" inside custom job ids. Keep deterministic idempotency while using a safe alphabet.
+  return idempotencyKey.replace(/:/g, "|");
+}
+
 export class InlineJobDispatcher implements JobDispatcher {
   constructor(
     public handlers: Partial<Record<JobName, JobHandler>>,
@@ -46,7 +51,7 @@ export class BullMqDispatcher implements JobDispatcher {
   async enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string) {
     const policy = getJobExecutionPolicy(name, this.env);
     await this.queue.add(name, payload, {
-      jobId: idempotencyKey,
+      jobId: normalizeBullMqJobId(idempotencyKey),
       attempts: policy.attempts,
       backoff: {
         type: "exponential",
