@@ -140,7 +140,8 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
         const foldersPayload = await this.clickupRequest(credential.accessToken, `/space/${encodeURIComponent(String(space.id))}/folder?archived=false`);
         for (const folder of Array.isArray(foldersPayload.folders) ? foldersPayload.folders : []) {
           channels.push({ id: `folder:${folder.id}`, name: this.asString(folder.name) ?? `Folder ${folder.id}`, isPrivate: false, isArchived: Boolean(folder.archived) });
-          const folderLists = Array.isArray(folder.lists) ? folder.lists : [];
+          const folderListsPayload = await this.clickupRequest(credential.accessToken, `/folder/${encodeURIComponent(String(folder.id))}/list?archived=false`);
+          const folderLists = Array.isArray(folderListsPayload.lists) ? folderListsPayload.lists : Array.isArray(folder.lists) ? folder.lists : [];
           for (const list of folderLists) {
             channels.push({ id: `list:${list.id}`, name: this.asString(list.name) ?? `List ${list.id}`, isPrivate: false, isArchived: Boolean(list.archived) });
           }
@@ -237,6 +238,16 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
     const teamId = config.teamId ?? credential.teams?.[0]?.id;
     if (!teamId) {
       throw new AppError(422, "ClickUp webhook registration requires a selected workspace/team", "clickup_team_required");
+    }
+    const existingWebhookId = config.webhookIds?.find((id) => credential.webhookSecrets?.[id] || this.env.CLICKUP_WEBHOOK_SECRET);
+    if (existingWebhookId) {
+      return {
+        webhookId: existingWebhookId,
+        configPatch: {
+          webhookIds: config.webhookIds ?? [existingWebhookId],
+          webhookEvents: Array.from(SUPPORTED_WEBHOOK_EVENTS)
+        }
+      };
     }
     const payload: Record<string, unknown> = {
       endpoint: input.endpointUrl,
@@ -475,14 +486,21 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
       if (normalized) messages.push(normalized);
     }
     if (payload.event === "taskDeleted") {
+      const firstHistoryItem = Array.isArray(payload.history_items) ? payload.history_items[0] : null;
+      const deletionEventId =
+        this.asString(firstHistoryItem?.id) ??
+        this.asString(webhookPayload?.providerEventId) ??
+        this.asString(payload.webhook_id) ??
+        `${payload.event}:${taskId}`;
+      const sentAt = this.fromClickUpDate(firstHistoryItem?.date) ?? new Date();
       messages.push({
         providerThreadId: `task:${taskId}`,
-        providerMessageId: `task:${taskId}:history:${payload.event}:${Date.now()}`,
+        providerMessageId: `task:${taskId}:history:${deletionEventId}`,
         senderLabel: "ClickUp",
-        sentAt: new Date(),
+        sentAt,
         bodyText: `Task ${taskId} was deleted or became unavailable in ClickUp.`,
         messageType: "system",
-        rawMetadata: { sourceSubType: "task_deleted", taskId, unavailable: true }
+        rawMetadata: { sourceSubType: "task_deleted", taskId, unavailable: true, deletionEventId }
       });
     }
     return { messages, threads, deletedProviderMessageIds };
@@ -517,12 +535,19 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
     if (response.status === 429) {
       const reset = Number(response.headers.get("x-ratelimit-reset"));
       const retryAfter = Number(response.headers.get("retry-after"));
+      const limit = Number(response.headers.get("x-ratelimit-limit"));
+      const remaining = Number(response.headers.get("x-ratelimit-remaining"));
       const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
         : Number.isFinite(reset) && reset > 0
           ? Math.max(1000, reset * 1000 - Date.now())
           : 1000;
-      throw new AppError(429, "ClickUp rate limit reached", "communication_provider_rate_limited", { retryAfterMs });
+      throw new AppError(429, "ClickUp rate limit reached", "communication_provider_rate_limited", {
+        retryAfterMs,
+        ...(Number.isFinite(limit) ? { limit } : {}),
+        ...(Number.isFinite(remaining) ? { remaining } : {}),
+        ...(Number.isFinite(reset) ? { reset } : {})
+      });
     }
     const payload = (await response.json().catch(() => ({}))) as Record<string, any>;
     if (!response.ok) {

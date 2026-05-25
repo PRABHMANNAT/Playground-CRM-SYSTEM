@@ -284,6 +284,18 @@ describe("communication layer C3 providers", () => {
       if (url.endsWith("/team")) {
         return new Response(JSON.stringify({ teams: [{ id: "team-1", name: "Delivery Team" }] }), { status: 200 });
       }
+      if (url.includes("/team/team-1/space")) {
+        return new Response(JSON.stringify({ spaces: [{ id: "space-1", name: "Client App" }] }), { status: 200 });
+      }
+      if (url.includes("/space/space-1/list")) {
+        return new Response(JSON.stringify({ lists: [{ id: "list-1", name: "Sprint" }] }), { status: 200 });
+      }
+      if (url.includes("/space/space-1/folder")) {
+        return new Response(JSON.stringify({ folders: [{ id: "folder-1", name: "Delivery" }] }), { status: 200 });
+      }
+      if (url.includes("/folder/folder-1/list")) {
+        return new Response(JSON.stringify({ lists: [{ id: "list-2", name: "QA" }] }), { status: 200 });
+      }
       if (url.includes("/task/task-1/comment")) {
         return new Response(
           JSON.stringify({
@@ -355,6 +367,9 @@ describe("communication layer C3 providers", () => {
     });
     expect(JSON.stringify(callback)).not.toContain("clickup-secret");
 
+    const channels = await provider.listChannels?.({ credential: { accessToken: "clickup-access-token" } });
+    expect(channels?.map((channel) => channel.id)).toEqual(expect.arrayContaining(["team:team-1", "space:space-1", "list:list-1", "folder:folder-1", "list:list-2"]));
+
     const sync = await provider.sync({
       projectId: "project-1",
       connector: {
@@ -400,6 +415,40 @@ describe("communication layer C3 providers", () => {
       eventType: "taskStatusUpdated",
       connectorIds: ["connector-1"]
     });
+
+    const deleteSync = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
+        projectId: "project-1",
+        provider: "clickup",
+        configJson: {}
+      } as any,
+      credential: { accessToken: "clickup-access-token" },
+      syncType: "webhook",
+      batchSize: 10,
+      maxBackfillDays: 30,
+      webhookPayload: {
+        providerEventId: "webhook-1:hist-delete",
+        clickupWebhookPayload: {
+          webhook_id: "webhook-1",
+          event: "taskDeleted",
+          task_id: "task-1",
+          history_items: [{ id: "hist-delete", date: "1713600400000" }]
+        }
+      }
+    });
+    expect(deleteSync.batches?.[0]?.messages.map((message) => message.providerMessageId)).toContain("task:task-1:history:hist-delete");
+
+    fetchMock.mockClear();
+    await expect(
+      provider.registerWebhook?.({
+        connector: { id: "connector-1", configJson: { teamId: "team-1", webhookIds: ["webhook-1"] } } as any,
+        credential: { accessToken: "clickup-access-token", webhookSecrets: { "webhook-1": "stored-webhook-secret" } },
+        endpointUrl: "https://api.example.test/v1/webhooks/clickup"
+      })
+    ).resolves.toMatchObject({ webhookId: "webhook-1" });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/webhook"))).toBe(false);
 
     await expect(
       provider.verifyWebhook?.({
