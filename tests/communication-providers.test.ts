@@ -1838,6 +1838,62 @@ describe("communication layer C3 providers", () => {
     expect(JSON.stringify(result)).not.toContain("fake-granola-test-key");
   });
 
+  it("does not advance Granola provider cursors when a sync is rate limited", async () => {
+    const calls: URL[] = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      calls.push(url);
+      if (url.pathname.endsWith("/notes")) {
+        expect(url.searchParams.get("cursor")).toBe("cursor-before");
+        expect(url.searchParams.get("updated_after")).toBe("2026-05-01T00:00:00Z");
+        return new Response(
+          JSON.stringify({
+            notes: [{ id: "not_rate_limited", title: "Rate limited", created_at: "2026-05-02T10:00:00Z", updated_at: "2026-05-02T10:30:00Z" }],
+            hasMore: true,
+            cursor: "cursor-after"
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.pathname.endsWith("/notes/not_rate_limited")) {
+        return new Response(JSON.stringify({ error: "rate_limit" }), { status: 429, headers: { "retry-after": "0" } });
+      }
+      return new Response(JSON.stringify({ error: "unexpected" }), { status: 500 });
+    });
+    const provider = new GranolaProvider(createEnv(), fetchMock as typeof fetch, async () => undefined);
+
+    const result = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
+        provider: "granola",
+        configJson: {},
+        providerCursorJson: {
+          lastGranolaCursor: "cursor-before",
+          lastGranolaUpdatedAfter: "2026-05-01T00:00:00Z"
+        },
+        lastSyncedAt: null
+      } as any,
+      credential: { apiKey: "fake-granola-test-key" },
+      syncType: "incremental",
+      batchSize: 30,
+      maxBackfillDays: 30
+    });
+
+    expect(result.status).toBe("partial");
+    expect(result.cursorAfter).toMatchObject({
+      lastGranolaCursor: "cursor-before",
+      lastGranolaUpdatedAfter: "2026-05-01T00:00:00Z",
+      lastGranolaCursorAdvanceBlocked: true
+    });
+    expect(result.summary).toMatchObject({
+      rateLimitCount: 1,
+      partialFailures: [{ noteId: "not_rate_limited", code: "granola_rate_limited" }]
+    });
+    expect(calls.filter((url) => url.pathname.endsWith("/notes/not_rate_limited")).length).toBe(3);
+    expect(JSON.stringify(result)).not.toContain("fake-granola-test-key");
+  });
+
   it("keeps Granola free of OAuth, webhook, write, and direct truth mutation behavior", async () => {
     const env = createEnv();
     const provider = new GranolaProvider(env);

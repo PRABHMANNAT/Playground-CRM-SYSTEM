@@ -235,13 +235,17 @@ export async function evaluateCommunicationProviderReleaseGate(
   });
 
   await addStep(report, "read-only truth-model guardrails", async (step) => {
-    const sources = await readCommunicationSources();
+    const [sources, jobHandlers] = await Promise.all([
+      readCommunicationSources(),
+      read("src/lib/jobs/handlers.ts")
+    ]);
     assertStep(step, !FORBIDDEN_WRITE_PATTERNS.some((pattern) => pattern.test(sources)), "Slack/ClickUp/Granola sources expose no provider writes or direct truth mutation");
     assertStep(step, sources.includes("writeActionsEnabled: false") || sources.includes("writesEnabled: false"), "Provider outputs declare writes disabled");
     assertStep(step, sources.includes("needs_review") || sources.includes("pending"), "Proposal candidates remain review-gated");
     assertStep(step, sources.includes("isDeletedByProvider") || sources.includes("deletedProviderMessageIds"), "Deleted provider evidence has unavailable/deleted handling");
     assertStep(step, sources.includes("/notes") && sources.includes("/folders") && sources.includes("include: \"transcript\""), "Granola sync uses official notes, folders, and include=transcript endpoints");
     assertStep(step, sources.includes("granola_summary") && sources.includes("granola_transcript_segment"), "Granola summary and transcript evidence normalize to source subtypes");
+    assertStep(step, jobHandlers.includes("provider: z.enum") && jobHandlers.includes("\"granola\""), "Worker communication ingestion payload schema accepts Granola");
     assertStep(step, sources.includes("\"manual_import\", \"fireflies_ai\", \"slack\", \"clickup\", \"granola\""), "Agent Context, MCP, and Agent Files MVP fallback projections include Granola");
   });
 

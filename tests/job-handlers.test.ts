@@ -147,6 +147,37 @@ describe("createJobHandlers", () => {
     );
   });
 
+  it("routes Granola communication batch ingestion to the shared ingestion service", async () => {
+    const context = createContext();
+    const handlers = createJobHandlers(context);
+
+    await handlers[JobNames.ingestCommunicationBatch]?.({
+      connectorId: ids.connector,
+      projectId: ids.project,
+      syncRunId: ids.syncRun,
+      provider: "granola",
+      threads: [{ providerThreadId: "granola_note:not_abc123DEF45678", participants: [] }],
+      messages: [
+        {
+          providerThreadId: "granola_note:not_abc123DEF45678",
+          providerMessageId: "granola_note:not_abc123DEF45678:summary",
+          senderLabel: "Granola",
+          sentAt: "2026-04-19T10:00:00.000Z",
+          bodyText: "Granola summary says the onboarding requirement changed.",
+          messageType: "note",
+          rawMetadata: { sourceSubType: "granola_summary" }
+        }
+      ]
+    });
+
+    expect(context.services.communicationsService.ingestion.runIngestBatchJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "granola",
+        threads: [{ providerThreadId: "granola_note:not_abc123DEF45678", participants: [] }]
+      })
+    );
+  });
+
   it("routes project context indexing to the manual context service", async () => {
     const context = createContext();
     const handlers = createJobHandlers(context);

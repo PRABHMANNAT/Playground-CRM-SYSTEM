@@ -264,13 +264,14 @@ export class GranolaProvider implements CommunicationProviderAdapter {
       : [];
 
     const cursorBefore = this.objectRecord(input.connector.providerCursorJson);
+    const previousGranolaCursor = this.asString(cursorBefore.lastGranolaCursor) ?? this.asString(config.lastGranolaCursor) ?? null;
     const cursorAfter = {
       ...cursorBefore,
-      lastGranolaCursor: nextCursor,
+      lastGranolaCursor: cursorCanAdvance ? nextCursor : previousGranolaCursor,
       lastGranolaSyncType: input.syncType,
       lastGranolaSyncCompletedAt: new Date().toISOString(),
       ...(cursorCanAdvance && latestUpdatedAt ? { lastGranolaUpdatedAfter: latestUpdatedAt } : {}),
-      ...(cursorCanAdvance ? {} : { lastGranolaCursorAdvanceBlocked: true })
+      lastGranolaCursorAdvanceBlocked: !cursorCanAdvance
     };
 
     return {
@@ -557,9 +558,9 @@ export class GranolaProvider implements CommunicationProviderAdapter {
     config: ReturnType<GranolaProvider["connectorConfig"]>,
     pageSize: number
   ): GranolaListNotesQuery {
-    const cursor = this.asString(config.lastGranolaCursor);
+    const cursorState = this.objectRecord(input.connector.providerCursorJson);
+    const cursor = this.asString(cursorState.lastGranolaCursor) ?? this.asString(config.lastGranolaCursor);
     if (input.syncType === "incremental") {
-      const cursorState = this.objectRecord(input.connector.providerCursorJson);
       const updatedAfter =
         this.asString(cursorState.lastGranolaUpdatedAfter) ??
         this.asString(config.lastGranolaUpdatedAfter) ??
