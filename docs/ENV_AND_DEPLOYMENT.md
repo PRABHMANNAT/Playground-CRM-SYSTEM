@@ -544,6 +544,20 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `SLACK_WEBHOOKS_ENABLED=true` for Events API ingestion
   - `SLACK_BACKFILL_ENABLED=true` for manual/incremental backfills
   - `SLACK_WRITE_ACTIONS_ENABLED=false`; Slack posting/reactions/files/workflows are not part of MVP Step 2
+- ClickUp read-first provider uses:
+  - `CLICKUP_CLIENT_ID`
+  - `CLICKUP_CLIENT_SECRET`
+  - `CLICKUP_REDIRECT_URI`
+  - `CLICKUP_WEBHOOK_SECRET`
+  - `CLICKUP_WEBHOOK_SECRET_STORAGE_MODE=connector_vault`
+  - `CLICKUP_API_BASE_URL=https://api.clickup.com/api/v2`
+  - `CLICKUP_WEBHOOK_BASE_URL`
+  - `CLICKUP_CONNECTOR_ENABLED=true`
+  - `CLICKUP_WEBHOOKS_ENABLED=true`
+  - `CLICKUP_BACKFILL_ENABLED=true`
+  - `CLICKUP_SYNC_BATCH_SIZE`, `CLICKUP_MAX_BACKFILL_DAYS`, and `CLICKUP_MAX_TASKS_PER_SYNC`
+  - `CLICKUP_ATTACHMENT_INGESTION_ENABLED=false` and `CLICKUP_WRITE_ACTIONS_ENABLED=false`
+  - OAuth, selected task/comment/event sync, and webhook verification are implemented as read-first evidence ingestion
 - Gmail OAuth requires:
   - `GOOGLE_CLIENT_ID`
   - `GOOGLE_CLIENT_SECRET`
@@ -575,6 +589,7 @@ The current repo stores provider credentials only through `CredentialVault`.
 - Gmail is currently implemented with robust polling/manual sync fallback; push/watch wiring is intentionally deferred
 - Outlook and Microsoft Teams use the shared `/v1/oauth/microsoft/callback` route and mocked/provider-ready Microsoft Graph webhook endpoints
 - connector sync uses connector-level runtime locking and retries provider rate limits with retry-after aware backoff
+- `npm run communications:release-gate:dry-run` is a diagnostic release gate for Slack and ClickUp provider hardening. It does not replace live Supabase drift checks or deployed HTTP provider smoke.
 
 ## 8.6 Signed file access
 If raw files need direct access:

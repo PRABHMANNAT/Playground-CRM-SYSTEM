@@ -48,12 +48,15 @@ npm run smoke:backend:mock
 npm run smoke:mvp:dry-run
 npm run smoke:mvp:mock
 npm run feature13:release-gate:dry-run
+npm run communications:release-gate:dry-run
 npm run ops:mvp:supabase-alignment
 ```
 
 CI runs MVP dry-run/mock smoke as diagnostics. These do not prove launch readiness.
 
 Feature 13 release hardening requires the dry-run release gate plus live Supabase compatibility verification. The dry-run gate checks the GitHub/FDE migrations for destructive operations, confirms the canonical dashboard payload is readiness-first, checks truth/no-write guardrails, validates Socrates/MCP/Agent Files readiness wiring, verifies smoke/eval/doc wiring, and confirms MVP hidden-provider redaction. The non-dry-run gate remains blocked until an operator sets `FEATURE13_LIVE_DB_VERIFIED=true` after live Supabase schema/drift verification. It is still not public launch proof unless real HTTP smoke has passed and `FEATURE13_HTTP_SMOKE_VERIFIED=true` is set.
+
+Slack and ClickUp production hardening requires `npm run communications:release-gate:dry-run` plus live Supabase schema/drift verification and deployed provider HTTP smoke before launch proof. The dry-run gate checks the MVP provider profile, env/examples, OAuth state, webhook raw-body/signature rejection, idempotency, read-only/no-truth-mutation guardrails, docs/evals/smoke wiring, and secret/overclaim protections. It remains diagnostic until `COMMUNICATION_PROVIDERS_LIVE_DB_VERIFIED=true` and `COMMUNICATION_PROVIDERS_HTTP_SMOKE_VERIFIED=true` are set by the release owner after real verification.
 
 MVP Socrates eval minimums are required before pilot: at least 85 total MVP cases across the 10 MVP categories listed in [EVALS.md](EVALS.md). Current materialized MVP Socrates cases: 85. Release floor: 85. `tests/mvp-eval-coverage.test.ts` enforces both the per-category minimums and the total 85-case floor. `npm run eval:socrates` and `npm run eval:all` must pass, and failing MVP evals, total case counts below 85, or category counts below minimum block the backend release.
 

@@ -292,6 +292,9 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
     connectors: CommunicationConnector[];
     credentialsByConnectorId?: Record<string, Record<string, unknown> | null>;
   }): Promise<ProviderWebhookVerificationResult> {
+    if (!input.rawBody) {
+      throw new AppError(401, "ClickUp webhook raw body is required for signature verification", "clickup_webhook_raw_body_missing");
+    }
     const body = this.objectBody(input.body);
     const webhookId = this.asString(body.webhook_id);
     if (!webhookId) {

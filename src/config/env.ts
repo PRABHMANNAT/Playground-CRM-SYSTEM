@@ -224,6 +224,7 @@ const envSchema = z.object({
   CLICKUP_API_BASE_URL: z.string().url().default("https://api.clickup.com/api/v2"),
   CLICKUP_CONNECTOR_ENABLED: booleanString("true"),
   CLICKUP_WEBHOOK_BASE_URL: optionalBlankString(z.string().url()),
+  CLICKUP_WEBHOOK_SECRET_STORAGE_MODE: z.enum(["connector_vault", "env_fallback"]).default("connector_vault"),
   CLICKUP_WEBHOOKS_ENABLED: booleanString("true"),
   CLICKUP_BACKFILL_ENABLED: booleanString("true"),
   CLICKUP_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(200).default(100),

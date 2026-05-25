@@ -96,6 +96,7 @@ ClickUp read-first provider:
 - `CLICKUP_CLIENT_SECRET`
 - `CLICKUP_REDIRECT_URI`
 - `CLICKUP_WEBHOOK_SECRET`
+- `CLICKUP_WEBHOOK_SECRET_STORAGE_MODE=connector_vault`
 - `CLICKUP_API_BASE_URL=https://api.clickup.com/api/v2`
 - `CLICKUP_WEBHOOK_BASE_URL`
 - `CLICKUP_CONNECTOR_ENABLED=true`
@@ -108,6 +109,10 @@ ClickUp read-first provider:
 - `CLICKUP_WRITE_ACTIONS_ENABLED=false`
 
 ClickUp OAuth, selected task/comment/event backfill, incremental sync hooks, webhook registration, and webhook verification are implemented as read-first evidence ingestion. Task writes, comment writes, attachment ingestion, Docs ingestion, and automations remain disabled/out of scope.
+
+Dry-run/mock Slack and ClickUp smoke is diagnostic only. It verifies local routing, readiness, signature rejection, provider gating, read-only behavior, communication ingestion, Socrates/review/dashboard wiring, and truth-model guardrails without proving a live provider installation. HTTP smoke is the only launch-proof class and requires deployed API, migrated database, worker/storage/AI infrastructure, real Slack app credentials, real ClickUp OAuth/webhook credentials, and passing reports that explicitly set launch-proof fields.
+
+Run `npm run communications:release-gate:dry-run` before deployment review. The non-dry release gate remains blocked until live Supabase schema/drift verification and deployed HTTP Slack/ClickUp smoke have passed; it must not be cited as launch proof by itself.
 
 ## Provider readiness model
 

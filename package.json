@@ -48,6 +48,10 @@
     "feature13:release-gate:dry-run": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp --allow-missing-live-db",
     "feature13:release-gate:mvp": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp",
     "feature13:release-gate:mvp:dry-run": "tsx scripts/ops/feature13-release-gate.ts --profile=mvp --allow-missing-live-db",
+    "communications:release-gate": "tsx scripts/ops/communication-provider-release-gate.ts --profile=mvp",
+    "communications:release-gate:dry-run": "tsx scripts/ops/communication-provider-release-gate.ts --profile=mvp --allow-missing-live-db --allow-missing-http-smoke",
+    "communications:release-gate:mvp": "tsx scripts/ops/communication-provider-release-gate.ts --profile=mvp",
+    "communications:release-gate:mvp:dry-run": "tsx scripts/ops/communication-provider-release-gate.ts --profile=mvp --allow-missing-live-db --allow-missing-http-smoke",
     "ops:github-secrets:check": "tsx scripts/ops/check-github-actions-secrets.ts",
     "security:scan:local": "tsx scripts/ops/security-scan-local.ts",
     "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts"

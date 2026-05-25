@@ -459,6 +459,16 @@ describe("communication layer C3 providers", () => {
         credentialsByConnectorId: { "connector-1": { webhookSecrets: { "webhook-1": "stored-webhook-secret" } } }
       })
     ).rejects.toMatchObject({ code: "clickup_webhook_signature_invalid" });
+
+    await expect(
+      provider.verifyWebhook?.({
+        headers: { "x-signature": signature },
+        rawBody: "",
+        body: JSON.parse(rawBody),
+        connectors: [{ id: "connector-1", configJson: { webhookIds: ["webhook-1"] } } as any],
+        credentialsByConnectorId: { "connector-1": { webhookSecrets: { "webhook-1": "stored-webhook-secret" } } }
+      })
+    ).rejects.toMatchObject({ code: "clickup_webhook_raw_body_missing" });
   });
 
   it("rejects disabled provider connect attempts in MVP mode", async () => {
@@ -864,6 +874,18 @@ describe("communication layer C3 providers", () => {
         connectors: []
       })
     ).rejects.toMatchObject({ code: "slack_webhook_signature_invalid" });
+
+    await expect(
+      provider.verifyWebhook({
+        headers: {
+          "x-slack-request-timestamp": timestamp,
+          "x-slack-signature": signature
+        },
+        rawBody: "",
+        body: JSON.parse(rawBody),
+        connectors: []
+      })
+    ).rejects.toMatchObject({ code: "slack_webhook_raw_body_missing" });
   });
 
   it("keeps Slack file attachment URLs out of evidence unless file ingestion is explicitly enabled", async () => {

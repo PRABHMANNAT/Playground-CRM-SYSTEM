@@ -267,6 +267,9 @@ export class SlackProvider implements CommunicationProviderAdapter {
     if (!this.env.SLACK_SIGNING_SECRET) {
       throw new AppError(503, "Slack webhook signing secret is not configured", "slack_webhook_not_configured");
     }
+    if (!input.rawBody) {
+      throw new AppError(401, "Slack webhook raw body is required for signature verification", "slack_webhook_raw_body_missing");
+    }
 
     const timestamp = String(input.headers["x-slack-request-timestamp"] ?? "");
     const signature = String(input.headers["x-slack-signature"] ?? "");
