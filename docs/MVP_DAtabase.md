@@ -146,7 +146,7 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 |---|---|---|---|---|---|
 | `MVP_MODE` | MVP profile | `true` | `true` for MVP staging | Backend | Simplifies product surface without deleting modules |
 | `MVP_EQUAL_PROJECT_ACCESS` | Internal manager/dev access | `true` | `true` for MVP profile | Backend | Lets active internal members share MVP-safe actions |
-| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | Provider gating | `manual_import,fireflies_ai,slack,clickup,granola` | MVP direct providers only | Backend | Gmail/Outlook/Teams/WhatsApp stay gated |
+| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | Provider gating | `manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams` | MVP direct providers only | Backend | Gmail/Outlook/WhatsApp stay gated |
 | `MVP_ENABLE_ADVANCED_CONNECTORS` | Advanced connector UI/API policy | `false` | `false` for MVP | Backend | Code remains present |
 | `MVP_ENABLE_CLIENT_PORTAL` | Client portal exposure | `false` | MVP default false | Backend/Frontend | Client portal model remains in schema |
 | `MVP_ENABLE_AUDIO_TRANSCRIPTION` | Audio transcription | `false` | MVP default false | Backend | Audio upload should be rejected/gated |
@@ -756,7 +756,7 @@ Rules:
 | Socrates action apply | `SocratesAction`, target model | No | No | Maybe | Must require explicit apply |
 | Simple calendar event | `ProjectEvent` | No | No | No | External calendar sync disabled in MVP |
 | Dashboard | `DashboardSnapshot`, project/source tables | Maybe refresh job | No | Maybe | Dashboard freshness proof |
-| Provider gating | Communication provider config/tables | No | No | No | Direct providers limited to manual import, Fireflies, Slack, ClickUp, and Granola |
+| Provider gating | Communication provider config/tables | No | No | No | Direct providers limited to manual import, Fireflies, Slack, ClickUp, Granola, and Microsoft Teams |
 | Client/internal leak check | Client share/auth/source tables | No | No | No | Backend filters API responses |
 
 ## 19. Backend HTTP Smoke Support

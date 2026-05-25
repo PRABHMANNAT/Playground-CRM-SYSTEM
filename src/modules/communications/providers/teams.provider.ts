@@ -24,6 +24,10 @@ import type {
 } from "./provider.interface.js";
 
 type FetchLike = typeof fetch;
+type MicrosoftGraphPage = {
+  value?: Record<string, any>[];
+  "@odata.nextLink"?: string;
+};
 
 const TEAMS_SCOPES = [
   "offline_access",
@@ -116,10 +120,10 @@ export class TeamsProvider implements CommunicationProviderAdapter {
 
     for (const teamEntry of config.teams) {
       for (const channelId of teamEntry.channelIds) {
-        const path = `/teams/${encodeURIComponent(teamEntry.teamId)}/channels/${encodeURIComponent(channelId)}/messages?$top=${Math.min(input.batchSize, 50)}`;
-        const page = await callMicrosoftGraph<{ value?: Record<string, any>[] }>(this.fetchImpl, credential, path);
+        const path = `/teams/${encodeURIComponent(teamEntry.teamId)}/channels/${encodeURIComponent(channelId)}/messages?$top=${this.pageSize(input.batchSize)}`;
+        const rootMessages = await this.listPagedGraphMessages(credential, path);
 
-        for (const rootMessage of page.value ?? []) {
+        for (const rootMessage of rootMessages) {
           if (!this.shouldIncludeMessage(rootMessage, config.includeBotMessages)) {
             continue;
           }
@@ -130,9 +134,8 @@ export class TeamsProvider implements CommunicationProviderAdapter {
               this.advanceChannelCursor(channelCursor, teamEntry.teamId, channelId, this.toIsoString(normalizedRoot.message.sentAt));
             }
 
-          const replyPath = `/teams/${encodeURIComponent(teamEntry.teamId)}/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(String(rootMessage.id))}/replies?$top=${Math.min(input.batchSize, 50)}`;
-          const replies = await callMicrosoftGraph<{ value?: Record<string, any>[] }>(this.fetchImpl, credential, replyPath);
-          for (const reply of replies.value ?? []) {
+          const replyPath = `/teams/${encodeURIComponent(teamEntry.teamId)}/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(String(rootMessage.id))}/replies?$top=${this.pageSize(input.batchSize)}`;
+          for (const reply of await this.listPagedGraphMessages(credential, replyPath)) {
             if (!this.shouldIncludeMessage(reply, config.includeBotMessages)) {
               continue;
             }
@@ -224,6 +227,26 @@ export class TeamsProvider implements CommunicationProviderAdapter {
       throw new AppError(409, "Microsoft Teams connector credential is missing", "teams_credential_missing");
     }
     return credential as MicrosoftCredential;
+  }
+
+  private async listPagedGraphMessages(credential: MicrosoftCredential, firstPath: string) {
+    const messages: Record<string, any>[] = [];
+    let nextPath: string | undefined = firstPath;
+    let pageCount = 0;
+    const maxPages = 10;
+
+    while (nextPath && pageCount < maxPages) {
+      const page: MicrosoftGraphPage = await callMicrosoftGraph<MicrosoftGraphPage>(this.fetchImpl, credential, nextPath);
+      messages.push(...(page.value ?? []));
+      nextPath = typeof page["@odata.nextLink"] === "string" ? page["@odata.nextLink"] : undefined;
+      pageCount += 1;
+    }
+
+    return messages;
+  }
+
+  private pageSize(batchSize: number) {
+    return Math.min(Math.max(1, batchSize), 50);
   }
 
   private parseConfig(configJson: unknown) {

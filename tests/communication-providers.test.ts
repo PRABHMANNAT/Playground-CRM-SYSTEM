@@ -140,9 +140,9 @@ function createEnv(overrides: Record<string, unknown> = {}) {
 }
 
 describe("communication layer C3 providers", () => {
-  it("declares Slack, ClickUp, and Granola as evidence-only communication providers", () => {
+  it("declares Slack, ClickUp, Granola, and Microsoft Teams as evidence-only communication providers", () => {
     expect(communicationProviders).toEqual(
-      expect.arrayContaining(["manual_import", "fireflies_ai", "slack", "clickup", "granola"])
+      expect.arrayContaining(["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"])
     );
     expect(getCommunicationProviderMetadata("slack")).toMatchObject({
       category: "conversation",
@@ -183,6 +183,17 @@ describe("communication layer C3 providers", () => {
         "granola_note_update",
         "granola_audio_sync"
       ])
+    });
+    expect(getCommunicationProviderMetadata("microsoft_teams")).toMatchObject({
+      displayName: "Microsoft Teams",
+      category: "conversation",
+      evidenceKind: "conversation_evidence",
+      normalizesTo: "communication_threads_messages",
+      readFirst: true,
+      truthGated: true,
+      mutatesProductBrain: false,
+      mutatesLiveDoc: false,
+      writeActionsEnabled: false
     });
   });
 
@@ -284,21 +295,28 @@ describe("communication layer C3 providers", () => {
     });
   });
 
-  it("keeps the MVP provider profile to manual import, Fireflies, Slack, ClickUp, and Granola", () => {
+  it("keeps the MVP provider profile to manual import, Fireflies, Slack, ClickUp, Granola, and Microsoft Teams", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
 
-    expect(getMvpEnabledCommunicationProviders(env)).toEqual(["manual_import", "fireflies_ai", "slack", "clickup", "granola"]);
+    expect(getMvpEnabledCommunicationProviders(env)).toEqual([
+      "manual_import",
+      "fireflies_ai",
+      "slack",
+      "clickup",
+      "granola",
+      "microsoft_teams"
+    ]);
     expect(shouldExposeAdvancedConnector(env, "slack")).toBe(true);
     expect(shouldExposeAdvancedConnector(env, "clickup")).toBe(true);
     expect(shouldExposeAdvancedConnector(env, "granola")).toBe(true);
+    expect(shouldExposeAdvancedConnector(env, "microsoft_teams")).toBe(true);
     expect(shouldExposeAdvancedConnector(env, "gmail")).toBe(false);
     expect(shouldExposeAdvancedConnector(env, "outlook")).toBe(false);
-    expect(shouldExposeAdvancedConnector(env, "microsoft_teams")).toBe(false);
     expect(shouldExposeAdvancedConnector(env, "whatsapp_business")).toBe(false);
     expect(getProviderReadiness(env, "manual_import")).toMatchObject({
       state: "enabled",
@@ -316,6 +334,13 @@ describe("communication layer C3 providers", () => {
       state: "readiness_gated",
       canConnect: false,
       reasons: expect.arrayContaining(["clickup_configuration_incomplete"])
+    });
+    expect(getProviderReadiness(env, "microsoft_teams")).toMatchObject({
+      state: "enabled",
+      canConnect: true,
+      canSync: false,
+      canWebhook: false,
+      reasons: expect.arrayContaining(["teams_channel_config_required_for_sync"])
     });
     expect(getProviderReadiness(env, "gmail")).toMatchObject({
       state: "disabled",
@@ -1281,9 +1306,25 @@ describe("communication layer C3 providers", () => {
           { status: 200 }
         );
       }
+      if (url.includes("$skiptoken=root-page-2")) {
+        return new Response(
+          JSON.stringify({
+            value: [
+              {
+                id: "root-2",
+                createdDateTime: "2026-04-20T10:10:00.000Z",
+                body: { contentType: "html", content: "<div>Second paged Teams root</div>" },
+                from: { user: { id: "user-1", displayName: "Client" } }
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/teams/team-1/channels/channel-1/messages?")) {
         return new Response(
           JSON.stringify({
+            "@odata.nextLink": "https://graph.microsoft.com/v1.0/teams/team-1/channels/channel-1/messages?$skiptoken=root-page-2",
             value: [
               {
                 id: "root-1",
@@ -1296,9 +1337,26 @@ describe("communication layer C3 providers", () => {
           { status: 200 }
         );
       }
+      if (url.includes("$skiptoken=reply-page-2")) {
+        return new Response(
+          JSON.stringify({
+            value: [
+              {
+                id: "reply-2",
+                replyToId: "root-1",
+                createdDateTime: "2026-04-20T10:06:00.000Z",
+                body: { contentType: "html", content: "<div>Follow-up from paged replies</div>" },
+                from: { user: { id: "user-3", displayName: "Engineer" } }
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/teams/team-1/channels/channel-1/messages/root-1/replies")) {
         return new Response(
           JSON.stringify({
+            "@odata.nextLink": "https://graph.microsoft.com/v1.0/teams/team-1/channels/channel-1/messages/root-1/replies?$skiptoken=reply-page-2",
             value: [
               {
                 id: "reply-1",
@@ -1311,6 +1369,9 @@ describe("communication layer C3 providers", () => {
           }),
           { status: 200 }
         );
+      }
+      if (url.includes("/teams/team-1/channels/channel-1/messages/root-2/replies")) {
+        return new Response(JSON.stringify({ value: [] }), { status: 200 });
       }
       throw new Error(`Unexpected Teams URL: ${url}`);
     });
@@ -1344,8 +1405,10 @@ describe("communication layer C3 providers", () => {
     });
 
     expect(result.batches?.[0]?.threads[0]?.providerThreadId).toBe("team-1:channel-1:root-1");
-    expect(result.batches?.[0]?.messages).toHaveLength(2);
+    expect(result.batches?.[0]?.messages).toHaveLength(4);
     expect(result.batches?.[0]?.messages[1]?.providerMessageId).toBe("team-1:channel-1:reply-1");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("$skiptoken=root-page-2"))).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("$skiptoken=reply-page-2"))).toBe(true);
     expect(result.updatedCredential).toEqual(
       expect.objectContaining({
         accessToken: "teams-access-refreshed"

@@ -60,7 +60,7 @@ The MVP communication provider profile is:
 - `slack`
 - `clickup`
 
-Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain hidden/disabled in MVP unless explicitly enabled by `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
+Gmail, Outlook, and WhatsApp Business remain hidden/disabled in MVP unless explicitly enabled by `MVP_ENABLED_COMMUNICATION_PROVIDERS`; Microsoft Teams is now intentionally MVP-visible as read-first conversation evidence.
 
 Slack and ClickUp appear in MVP readiness. Missing provider env returns `readiness_gated`/not configured, not a 500. When ClickUp OAuth env is present, the backend can generate a connect URL, handle callback, create/update a connector, list authorized Workspaces/Teams, sync selected tasks/comments/events, verify webhooks, and queue provider-neutral ingestion. No fake ClickUp data is returned.
 

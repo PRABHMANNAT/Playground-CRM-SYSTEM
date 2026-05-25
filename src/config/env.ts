@@ -121,7 +121,7 @@ const envSchema = z.object({
   UPTIME_CHECK_URLS: z.string().default(""),
   MVP_MODE: booleanString("false"),
   MVP_EQUAL_PROJECT_ACCESS: booleanString("false"),
-  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola"),
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams"),
   MVP_ENABLE_ADVANCED_CONNECTORS: booleanString("false"),
   MVP_ENABLE_CLIENT_PORTAL: booleanString("true"),
   MVP_ENABLE_AUDIO_TRANSCRIPTION: booleanString("false"),

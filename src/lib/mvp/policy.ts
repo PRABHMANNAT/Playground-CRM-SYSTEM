@@ -28,7 +28,14 @@ export type MvpMembershipLike =
   | null
   | undefined;
 
-const DEFAULT_MVP_PROVIDERS: CommunicationProvider[] = ["manual_import", "fireflies_ai", "slack", "clickup", "granola"];
+const DEFAULT_MVP_PROVIDERS: CommunicationProvider[] = [
+  "manual_import",
+  "fireflies_ai",
+  "slack",
+  "clickup",
+  "granola",
+  "microsoft_teams"
+];
 
 export function isMvpMode(env?: MvpPolicyEnv | null) {
   return env?.MVP_MODE === true;

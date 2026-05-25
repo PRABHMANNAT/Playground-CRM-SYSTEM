@@ -118,7 +118,7 @@ describe("MVP environment flags", () => {
     expect(getEnv()).toMatchObject({
       MVP_MODE: false,
       MVP_EQUAL_PROJECT_ACCESS: false,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false,
       MVP_ENABLE_CLIENT_PORTAL: true,
       MVP_ENABLE_PROJECT_FINANCE: false,
@@ -145,13 +145,13 @@ describe("MVP environment flags", () => {
     applyBaseTestEnv({
       MVP_MODE: "true",
       MVP_EQUAL_PROJECT_ACCESS: "true",
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import, fireflies_ai, slack, clickup, granola, manual_import"
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: "manual_import, fireflies_ai, slack, clickup, granola, microsoft_teams, manual_import"
     });
 
     expect(getEnv()).toMatchObject({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"]
     });
   });
 

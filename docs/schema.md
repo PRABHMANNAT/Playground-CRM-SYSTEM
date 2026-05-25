@@ -8982,7 +8982,7 @@ Source: `src/config/env.ts`.
 | UPTIME_CHECK_URLS | z.string().default("") | "" | no | no |
 | MVP_MODE | booleanString("false") | - | yes | no |
 | MVP_EQUAL_PROJECT_ACCESS | booleanString("false") | - | yes | no |
-| MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola") | - | yes | no |
+| MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams") | - | yes | no |
 | MVP_ENABLE_ADVANCED_CONNECTORS | booleanString("false") | - | yes | no |
 | MVP_ENABLE_CLIENT_PORTAL | booleanString("true") | - | yes | no |
 | MVP_ENABLE_AUDIO_TRANSCRIPTION | booleanString("false") | - | yes | no |

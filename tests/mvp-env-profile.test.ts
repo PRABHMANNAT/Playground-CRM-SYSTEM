@@ -43,7 +43,7 @@ describe("MVP environment profile examples", () => {
     expect(values.get("DEPLOYMENT_ENV")).toBe("production");
     expect(values.get("MVP_MODE")).toBe("true");
     expect(values.get("MVP_EQUAL_PROJECT_ACCESS")).toBe("true");
-    expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai,slack,clickup,granola");
+    expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams");
     expect(values.get("MVP_ENABLE_ADVANCED_CONNECTORS")).toBe("false");
     expect(values.get("MVP_ENABLE_CLIENT_PORTAL")).toBe("false");
     expect(values.get("MVP_ENABLE_AUDIO_TRANSCRIPTION")).toBe("false");
@@ -105,7 +105,7 @@ describe("MVP environment profile examples", () => {
     expect(values.get("SIGNUP_MODE")).toBe("invite_only");
     expect(values.get("MVP_MODE")).toBe("true");
     expect(values.get("MVP_EQUAL_PROJECT_ACCESS")).toBe("true");
-    expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai,slack,clickup,granola");
+    expect(values.get("MVP_ENABLED_COMMUNICATION_PROVIDERS")).toBe("manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams");
     expect(values.get("MVP_ENABLE_ADVANCED_CONNECTORS")).toBe("false");
     expect(values.get("MVP_ENABLE_CLIENT_PORTAL")).toBe("false");
     expect(values.get("MVP_ENABLE_PROJECT_FINANCE")).toBe("false");

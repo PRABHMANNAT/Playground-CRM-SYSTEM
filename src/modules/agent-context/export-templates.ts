@@ -92,7 +92,8 @@ const SOURCE_EVIDENCE_RULE =
 const TRUTH_MODEL_RULE =
   "Exports are derived outputs only: they do not mutate Product Brain, Live Doc current truth, source documents, proposals, or external agents.";
 
-const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const DEFAULT_MVP_COMMUNICATION_PROVIDERS = ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"];
+const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "whatsapp", "whatsapp_business"]);
 
 export function renderAgentContextExport(
   pack: ExportableAgentContextPack,
@@ -154,7 +155,7 @@ function filterAndRedactSources(
 ) {
   const includeDomains = new Set(request.includeEvidenceDomains ?? []);
   const excludeDomains = new Set(request.excludeEvidenceDomains ?? []);
-  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]).map(normalizeProvider));
+  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : DEFAULT_MVP_COMMUNICATION_PROVIDERS).map(normalizeProvider));
   const warnings: string[] = [];
   const allowed: PackSource[] = [];
   for (const source of [...sources].sort((a, b) => a.sortOrder - b.sortOrder)) {
@@ -565,7 +566,8 @@ function budgetSourceLimit(budget: string) {
 }
 
 function normalizeProvider(provider: string | null | undefined) {
-  return provider?.toLowerCase().trim() ?? "";
+  const normalized = provider?.toLowerCase().trim() ?? "";
+  return normalized === "teams" ? "microsoft_teams" : normalized;
 }
 
 function toStringArray(value: unknown) {

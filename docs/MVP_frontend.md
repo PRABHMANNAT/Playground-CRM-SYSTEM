@@ -77,7 +77,7 @@ MVP excludes or hides:
 - Admin/editor/viewer hierarchy.
 - Complex approval workflow UI.
 - Visible rollback/version restore.
-- Direct Gmail/Outlook/Teams/WhatsApp integrations. Slack and ClickUp are read-first MVP communication evidence providers.
+- Direct Gmail/Outlook/WhatsApp integrations. Slack, ClickUp, Granola, and Microsoft Teams are read-first MVP communication evidence providers.
 - Direct WhatsApp provider setup. WhatsApp screenshots/text exports are manual context/import only.
 - Raw audio transcription.
 - Finance, cost ledger, subscriptions, renewals, advanced project ops.
@@ -90,8 +90,8 @@ MVP excludes or hides:
 |---|---:|---|
 | `MVP_MODE` | `true` | Use this MVP contract and hide full-product UI. |
 | `MVP_EQUAL_PROJECT_ACCESS` | `true` | Active internal `manager` and `dev` project members share MVP-safe actions. Do not show a complex hierarchy. |
-| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | `manual_import,fireflies_ai,slack,clickup,granola` | Show Manual Import, Fireflies, Slack, ClickUp, and Granola. |
-| `MVP_ENABLE_ADVANCED_CONNECTORS` | `false` | Hide Gmail/Outlook/Teams/WhatsApp direct setup. |
+| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | `manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams` | Show Manual Import, Fireflies, Slack, ClickUp, Granola, and Microsoft Teams. |
+| `MVP_ENABLE_ADVANCED_CONNECTORS` | `false` | Hide Gmail/Outlook/WhatsApp direct setup. |
 | `MVP_ENABLE_CLIENT_PORTAL` | `false` | Hide client portal UI and tokenized client share surfaces. |
 | `MVP_ENABLE_AUDIO_TRANSCRIPTION` | `false` | Reject/hide audio transcript uploads before upload when possible; backend remains source of truth. |
 | `MVP_ENABLE_PROJECT_FINANCE` | `false` | Hide finance/cost ledger. |
@@ -595,8 +595,8 @@ Pages:
 
 MVP provider rules:
 
-- Enabled: `manual_import`, `fireflies_ai`
-- Hidden/disabled: `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`
+- Enabled: `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`, `microsoft_teams`
+- Hidden/disabled: `gmail`, `outlook`, `whatsapp_business`
 
 Core routes:
 
@@ -1424,4 +1424,4 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack, ClickUp, Granola, and Microsoft Teams are read-first MVP evidence providers; Gmail/Outlook/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.

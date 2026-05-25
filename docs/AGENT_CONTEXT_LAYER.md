@@ -66,7 +66,7 @@ In `mvp-v0`, communication evidence defaults to:
 - `slack`
 - `clickup`
 
-Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business evidence is excluded from context packs and exports in MVP mode unless MVP feature flags explicitly enable those providers. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
+Direct Gmail, Outlook, and WhatsApp Business evidence is excluded from context packs and exports in MVP mode unless MVP feature flags explicitly enable those providers. Microsoft Teams is MVP-visible read-first conversation evidence when the Teams provider is enabled and project access permits it. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
 
 ## Security And Redaction
 
@@ -135,7 +135,7 @@ Step 4 is intentionally limited:
 - It is read-only by default.
 - It uses hashed, revocable, project-scoped MCP tokens.
 - It exposes read-only resources/tools for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, pending changes read-only, accepted changes/decisions, dashboard summary, open-target metadata, and scoped context search.
-- It applies MVP communication provider gating: manual import, Fireflies, Slack, ClickUp, and Granola are allowed in the MVP provider profile; Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless explicit MVP flags enable them.
+- It applies MVP communication provider gating: manual import, Fireflies, Slack, ClickUp, Granola, and Microsoft Teams are allowed in the MVP provider profile; Gmail, Outlook, and WhatsApp Business are excluded unless explicit MVP flags enable them.
 - It exposes prompt templates that include evidence rules, conflict-reporting rules, no-secrets rules, and truth-model warnings.
 - It does not execute agents, expose client MCP, mutate Product Brain truth, mutate Live Doc truth, accept/reject proposals, create accepted decisions, expose connector credentials, ingest GitHub PRs, scan repos, or perform drift detection.
 

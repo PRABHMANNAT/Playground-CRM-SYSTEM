@@ -127,7 +127,7 @@ Connector list/detail/readiness payloads expose a derived readiness object:
 
 Provider rules:
 
-MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` as communication providers by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
+MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`, and `microsoft_teams` as communication providers by default. Gmail, Outlook, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
 
 | Provider | Pilot readiness |
 |---|---|
@@ -138,7 +138,7 @@ MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `grano
 | `granola` | MVP-enabled meeting-evidence provider; API-key or managed-secret connector setup, folder listing, and read-first note/summary/transcript sync use the provider-neutral communication pipeline. Current official Granola docs do not document OAuth or webhooks. |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
-| `microsoft_teams` | enabled with Microsoft OAuth env; sync still depends on connector config for teams/channels |
+| `microsoft_teams` | MVP-enabled conversation evidence provider; enabled with Microsoft OAuth env, may require tenant admin consent, and sync still depends on selected teams/channels |
 | `whatsapp_business` | disabled when `WHATSAPP_READINESS_MODE=disabled`; enabled for inbound webhook only when verify token is configured |
 
 Readiness responses intentionally do not include secret values, OAuth tokens, webhook secrets, vault references, or raw provider request payloads.
@@ -157,7 +157,7 @@ OAuth callbacks:
 Webhooks:
 - Slack: `/v1/webhooks/slack`
 - Outlook: `/v1/webhooks/outlook`
-- Teams: `/v1/webhooks/teams`
+- Teams: `/v1/webhooks/teams` exists for provider callbacks/change-notification handling, but MVP launch does not claim production webhook subscription lifecycle unless it is separately configured and smoke-tested.
 - WhatsApp verify: `GET /v1/webhooks/whatsapp-business`
 - WhatsApp inbound: `POST /v1/webhooks/whatsapp-business`
 - Fireflies.ai: `POST /v1/webhooks/fireflies`
@@ -174,7 +174,7 @@ Step 4 communication intelligence uses the same provider-neutral read models for
 
 Message chunking now carries provider provenance into `communication_message_chunks.metadata_json`: provider, connector id, thread id, message id, provider message id, source subtype, provider permalink, timestamp, and unavailable state. Socrates and retrieval should use those fields to cite Slack messages/replies and ClickUp task comments/events while still distinguishing raw evidence, pending proposals, accepted changes, accepted decisions, Product Brain truth, and Live Doc current overlays. Provider-deleted or unavailable source rows must not be cited as active open targets.
 
-Dashboard communication summaries expose provider pressure per visible provider: connector count, connected count, sync error count, last sync time, insight count, needs-review count, blocker/action-item counts, generated pending-proposal count, and health. In MVP mode only `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` provider evidence is visible by default; hidden provider evidence must be excluded without leaking names, thread titles, snippets, tokens, or credential error detail.
+Dashboard communication summaries expose provider pressure per visible provider: connector count, connected count, sync error count, last sync time, insight count, needs-review count, blocker/action-item counts, generated pending-proposal count, and health. In MVP mode only `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`, and `microsoft_teams` provider evidence is visible by default; hidden provider evidence must be excluded without leaking names, thread titles, snippets, tokens, or credential error detail.
 
 ## Granola provider contract
 
@@ -335,6 +335,9 @@ Live Fireflies integration is configured from server-side env only. Managers do 
 - Thread id uses `teamId:channelId:rootMessageId`.
 - Message id uses `teamId:channelId:messageId`.
 - Replies remain in the same normalized thread.
+- Microsoft Teams uses Microsoft Graph OAuth with secure signed state, `offline_access` for refresh-token behavior, and selected team/channel scope before sync.
+- Channel roots are read from `GET /teams/{team-id}/channels/{channel-id}/messages`; replies are read from the message replies endpoint; `$top` is capped at 50 and Graph pagination must follow `@odata.nextLink` where supported.
+- Teams is read-first in MVP: Orchestra does not send messages, edit messages, modify channels, mutate Product Brain, mutate Live Doc, accept/reject proposals, or create accepted decisions from Teams routes or sync.
 
 ### WhatsApp Business
 - Readiness-gated by `WHATSAPP_READINESS_MODE`.
@@ -357,4 +360,4 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack, ClickUp, Granola, and Microsoft Teams are read-first MVP evidence providers; Gmail/Outlook/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.

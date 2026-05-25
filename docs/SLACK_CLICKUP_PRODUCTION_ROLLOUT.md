@@ -6,7 +6,7 @@ Slack and ClickUp are read-first communication evidence connectors. Slack is hum
 
 | Branch/profile | Enabled communication providers | Hidden/disabled by default |
 | --- | --- | --- |
-| `mvp-v0` | `manual_import`, `fireflies_ai`, `slack`, `clickup` | `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, client portal if disabled, finance, subscriptions, advanced provider ops |
+| `mvp-v0` | `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`, `microsoft_teams` | `gmail`, `outlook`, `whatsapp_business`, client portal if disabled, finance, subscriptions, advanced provider ops |
 | `main` | Full-product provider set, including Slack and ClickUp where configured | Controlled by full-product provider readiness and authorization rules |
 
 MVP outputs must enforce the provider profile across readiness, connector lists, OAuth/connect, callbacks, webhook handling, sync/backfill, timeline, review queue, insights, proposals, Socrates retrieval/citations, Live Doc markers, dashboard summaries, Agent/FDE projections, eval fixtures, smoke, and docs. Hidden provider evidence must be excluded generically without leaking thread titles, snippets, channel/list ids, or message content.
@@ -63,8 +63,8 @@ npm run communications:release-gate:dry-run
 The communication release gate fails static checks if:
 
 - Slack or ClickUp is missing from the provider enum/metadata.
-- MVP provider profile is not exactly `manual_import,fireflies_ai,slack,clickup,granola` after the Granola rollout.
-- Gmail/Outlook/Teams/WhatsApp leak into MVP as enabled providers.
+- MVP provider profile is not exactly `manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams` after the Microsoft Teams MVP enablement.
+- Gmail/Outlook/WhatsApp leak into MVP as enabled providers.
 - Webhook verification no longer rejects missing raw bodies, invalid signatures, or unsupported ids.
 - Provider write actions or direct Product Brain/Live Doc/proposal mutation patterns appear in provider surfaces.
 - Env examples omit read-only flags or include high-confidence raw token patterns.
@@ -76,7 +76,7 @@ The gate is diagnostic unless live Supabase schema/drift and deployed HTTP smoke
 
 Before MVP rollout:
 
-- Confirm `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola`.
+- Confirm `MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams`.
 - Confirm `MVP_ENABLE_ADVANCED_CONNECTORS=false` unless a scoped staging test intentionally changes it.
 - Configure Slack app read scopes and redirect URL.
 - Configure Slack Events API URL and signing secret.

@@ -306,7 +306,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "action_apply", title: "Apply Socrates action", method: "POST", path: "/v1/projects/:projectId/socrates/actions/:actionId/apply", assertion: "action is applied and mutation visible", critical: true },
   { id: "calendar", title: "Create/list simple calendar event", method: "POST", path: "/v1/projects/:projectId/meetings", assertion: "calendarEventId exists and is listed", critical: true },
   { id: "dashboard", title: "Fetch dashboard summary", method: "GET", path: "/v1/projects/:projectId/dashboard", assertion: "MVP dashboard has bounded summaries and no disabled ops data", critical: true },
-  { id: "provider_gating", title: "Verify MVP provider profile", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "manual_import/fireflies_ai/slack/clickup/granola visible and Gmail/Outlook/Teams/WhatsApp disabled", critical: true },
+  { id: "provider_gating", title: "Verify MVP provider profile", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "manual_import/fireflies_ai/slack/clickup/granola/microsoft_teams visible and Gmail/Outlook/WhatsApp disabled", critical: true },
   { id: "advanced_ops_gating", title: "Verify finance/subscriptions/cost disabled", method: "GET", path: "/v1/projects/:projectId/financials", assertion: "advanced ops return feature_disabled", critical: true },
   { id: "client_internal_denied", title: "Verify client/internal leakage blocked", method: "GET", path: "/v1/projects/:projectId/communications/timeline", assertion: "client JWT denied from internal route", critical: true },
   { id: "project_scope", title: "Verify created IDs are project-scoped", method: "GET", path: "/v1/projects/:projectId", assertion: "created IDs resolve only under the project", critical: true },
@@ -928,7 +928,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
     const provider = row.provider;
     if (typeof provider === "string") byProvider.set(provider, row);
   }
-  for (const provider of ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]) {
+  for (const provider of ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} readiness is present`, readiness);
     runner.assert(step, optionalStringPath(row, ["readiness", "state"]) !== "disabled", `${provider} is enabled in MVP`, row);
@@ -938,7 +938,9 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
   runner.assert(step, optionalStringPath(byProvider.get("slack"), ["metadata", "evidenceKind"]) === "conversation_evidence", "Slack is conversation evidence", byProvider.get("slack"));
   runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["metadata", "evidenceKind"]) === "task_work_status_evidence", "ClickUp is task/work-status evidence", byProvider.get("clickup"));
   runner.assert(step, optionalStringPath(byProvider.get("granola"), ["metadata", "evidenceKind"]) === "meeting_evidence", "Granola is meeting evidence", byProvider.get("granola"));
-  for (const provider of ["gmail", "outlook", "microsoft_teams", "whatsapp_business"]) {
+  runner.assert(step, optionalStringPath(byProvider.get("microsoft_teams"), ["metadata", "evidenceKind"]) === "conversation_evidence", "Microsoft Teams is conversation evidence", byProvider.get("microsoft_teams"));
+  runner.assert(step, getPath(byProvider.get("microsoft_teams"), ["readiness", "canWebhook"]) === false, "Microsoft Teams webhooks are not production-enabled in MVP smoke", byProvider.get("microsoft_teams"));
+  for (const provider of ["gmail", "outlook", "whatsapp_business"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} disabled readiness is present`, readiness);
     runner.assert(step, optionalStringPath(row, ["readiness", "state"]) === "disabled", `${provider} disabled in MVP readiness`, row);
@@ -952,7 +954,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
 function containsDisabledProviderEvidenceLeak(value: unknown) {
   return JSON.stringify(value)
     .split(/\\n|\r?\n/)
-    .filter((line) => /\b(gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
+    .filter((line) => /\b(gmail|outlook|whatsapp)\b/i.test(line))
     .some((line) => {
       const exclusionNotice = /\b(excludes?|excluded|disabled|hidden|unless explicitly enabled|not included|cannot connect|cannot sync|cannot webhook)\b/i.test(line);
       const evidenceDetail = /\b(message|thread|transcript|openTarget|citation|sourceRefId|sourceRefType|evidence)\b/i.test(line);
@@ -1403,7 +1405,7 @@ async function runHttp(config: MvpSmokeConfig) {
         promptSource: "export",
         status: "completed",
         outputSummary:
-          "Codex claimed it preserved Product Brain truth, added weekly reporting, kept MCP read-only, avoided disabled Gmail/Outlook/Teams/WhatsApp evidence, and did not auto-merge. It noted no automatic PR diff analysis was performed.",
+          "Codex claimed it preserved Product Brain truth, added weekly reporting, kept MCP read-only, avoided disabled Gmail/Outlook/WhatsApp evidence, and did not auto-merge. It noted no automatic PR diff analysis was performed.",
         implementationNotes: "Manual manager-entered run evidence; this is not Product Brain truth.",
         branchName: `feature/mvp-smoke-${runSuffix}`,
         commitSha: "abcdef1234567890",

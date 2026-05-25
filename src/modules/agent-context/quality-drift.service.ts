@@ -62,7 +62,8 @@ type BuiltReview = {
   fallbackMetadata: Record<string, unknown>;
 };
 
-const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const DEFAULT_MVP_COMMUNICATION_PROVIDERS = ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"];
+const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "whatsapp", "whatsapp_business"]);
 const TRUTH_MODEL_WARNING =
   "Step 5 review reports are evidence and review aids, not accepted Product Brain truth. They do not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence.";
 
@@ -553,7 +554,7 @@ export class AgentQualityDriftService {
     const providers = (this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS;
     if (Array.isArray(providers)) return new Set(providers.map(normalizeProvider).filter(Boolean));
     if (typeof providers === "string") return new Set(providers.split(",").map(normalizeProvider).filter(Boolean));
-    return new Set(["manual_import", "fireflies_ai", "slack", "clickup", "granola"]);
+    return new Set(DEFAULT_MVP_COMMUNICATION_PROVIDERS);
   }
 
   private isMvpMode() {
@@ -790,7 +791,9 @@ function toStringArray(value: unknown) {
 }
 
 function normalizeProvider(value: unknown) {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (typeof value !== "string") return "";
+  const normalized = value.trim().toLowerCase();
+  return normalized === "teams" ? "microsoft_teams" : normalized;
 }
 
 function unique(values: string[]) {
