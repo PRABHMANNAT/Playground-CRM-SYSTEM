@@ -23,6 +23,7 @@ import { OutlookProvider } from "./providers/outlook.provider.js";
 import { TeamsProvider } from "./providers/teams.provider.js";
 import { WhatsAppBusinessProvider } from "./providers/whatsapp-business.provider.js";
 import { FirefliesProvider } from "./providers/fireflies.provider.js";
+import { ClickUpProvider } from "./providers/clickup.provider.js";
 import { SyncService } from "./sync.service.js";
 import { ThreadInsightsService } from "./thread-insights.service.js";
 import { TimelineService } from "./timeline.service.js";
@@ -63,7 +64,8 @@ export class CommunicationsService {
       ["outlook", new OutlookProvider(env)],
       ["microsoft_teams", new TeamsProvider(env)],
       ["whatsapp_business", new WhatsAppBusinessProvider(env)],
-      ["fireflies_ai", new FirefliesProvider(env)]
+      ["fireflies_ai", new FirefliesProvider(env)],
+      ["clickup", new ClickUpProvider(env)]
     ]);
 
     this.providers = providers;

@@ -15,16 +15,9 @@ import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { getProviderReadiness } from "./provider-readiness.js";
 import { sanitizeCommunicationErrorMessage } from "./redaction.js";
 import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
+import { communicationProviders, getCommunicationProviderMetadata } from "../../lib/communications/provider-types.js";
 
-const ALL_PROVIDERS: CommunicationProvider[] = [
-  "manual_import",
-  "slack",
-  "gmail",
-  "outlook",
-  "microsoft_teams",
-  "whatsapp_business",
-  "fireflies_ai"
-];
+const ALL_PROVIDERS = [...communicationProviders] as CommunicationProvider[];
 
 export class ConnectorsService {
   constructor(
@@ -140,6 +133,7 @@ export class ConnectorsService {
       const connector = connectors.find((item) => item.provider === provider);
       return {
         provider,
+        metadata: getCommunicationProviderMetadata(provider),
         connectorId: connector?.id ?? null,
         connectorStatus: connector?.status ?? null,
         readiness: getProviderReadiness(this.env, provider, connector)

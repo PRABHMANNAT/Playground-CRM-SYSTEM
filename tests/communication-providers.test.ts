@@ -9,12 +9,15 @@ import { GmailProvider } from "../src/modules/communications/providers/gmail.pro
 import { OutlookProvider } from "../src/modules/communications/providers/outlook.provider.js";
 import { TeamsProvider } from "../src/modules/communications/providers/teams.provider.js";
 import { WhatsAppBusinessProvider } from "../src/modules/communications/providers/whatsapp-business.provider.js";
+import { ClickUpProvider } from "../src/modules/communications/providers/clickup.provider.js";
 import { FirefliesProvider, verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
 import { ConnectorsService } from "../src/modules/communications/connectors.service.js";
 import { SyncService } from "../src/modules/communications/sync.service.js";
 import { MessageIngestionService } from "../src/modules/communications/message-ingestion.service.js";
 import { AppError } from "../src/app/errors.js";
 import { getProviderReadiness } from "../src/modules/communications/provider-readiness.js";
+import { communicationProviders, getCommunicationProviderMetadata } from "../src/lib/communications/provider-types.js";
+import { getMvpEnabledCommunicationProviders, shouldExposeAdvancedConnector } from "../src/lib/mvp/policy.js";
 import { getJobExecutionPolicy, assertProductionQueueMode } from "../src/lib/jobs/policy.js";
 import { JobNames } from "../src/lib/jobs/types.js";
 import { callMicrosoftGraph, signMicrosoftWebhookClientState } from "../src/lib/communications/microsoft-graph.js";
@@ -55,6 +58,11 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     SLACK_CLIENT_SECRET: "slack-client-secret",
     SLACK_SIGNING_SECRET: "slack-signing-secret",
     SLACK_REDIRECT_URI: "http://localhost:3000/v1/oauth/slack/callback",
+    CLICKUP_CLIENT_ID: undefined,
+    CLICKUP_CLIENT_SECRET: undefined,
+    CLICKUP_REDIRECT_URI: undefined,
+    CLICKUP_WEBHOOK_SECRET: undefined,
+    CLICKUP_API_BASE_URL: "https://api.clickup.com/api/v2",
     GOOGLE_CLIENT_ID: "google-client-id",
     GOOGLE_CLIENT_SECRET: "google-client-secret",
     GOOGLE_REDIRECT_URI: "http://localhost:3000/v1/oauth/google/callback",
@@ -100,6 +108,33 @@ function createEnv(overrides: Record<string, unknown> = {}) {
 }
 
 describe("communication layer C3 providers", () => {
+  it("declares Slack and ClickUp as evidence-only communication providers", () => {
+    expect(communicationProviders).toEqual(
+      expect.arrayContaining(["manual_import", "fireflies_ai", "slack", "clickup"])
+    );
+    expect(getCommunicationProviderMetadata("slack")).toMatchObject({
+      category: "conversation",
+      evidenceKind: "conversation_evidence",
+      normalizesTo: "communication_threads_messages",
+      readFirst: true,
+      truthGated: true,
+      mutatesProductBrain: false,
+      mutatesLiveDoc: false,
+      writeActionsEnabled: false
+    });
+    expect(getCommunicationProviderMetadata("clickup")).toMatchObject({
+      category: "task_work_status",
+      evidenceKind: "task_work_status_evidence",
+      step1Scope: "foundation_only",
+      normalizesTo: "communication_threads_messages",
+      readFirst: true,
+      truthGated: true,
+      mutatesProductBrain: false,
+      mutatesLiveDoc: false,
+      writeActionsEnabled: false
+    });
+  });
+
   beforeEach(() => {
     vi.useRealTimers();
   });
@@ -151,6 +186,14 @@ describe("communication layer C3 providers", () => {
       canSync: false,
       missingConfig: expect.arrayContaining(["FIREFLIES_API_KEY"])
     });
+    expect(getProviderReadiness(missingEnv, "clickup")).toMatchObject({
+      state: "readiness_gated",
+      canConnect: false,
+      canSync: false,
+      canWebhook: false,
+      missingConfig: expect.arrayContaining(["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI", "CLICKUP_WEBHOOK_SECRET"]),
+      deferredFeatures: expect.arrayContaining(["clickup_oauth_deferred_to_step_2"])
+    });
 
     const whatsappReady = getProviderReadiness(createEnv(), "whatsapp_business");
     expect(JSON.stringify(whatsappReady)).not.toContain("whatsapp-app-secret");
@@ -170,14 +213,21 @@ describe("communication layer C3 providers", () => {
     });
   });
 
-  it("marks advanced providers disabled in MVP mode while keeping manual import and Fireflies available", () => {
+  it("keeps the MVP provider profile to manual import, Fireflies, Slack, and ClickUp", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
 
+    expect(getMvpEnabledCommunicationProviders(env)).toEqual(["manual_import", "fireflies_ai", "slack", "clickup"]);
+    expect(shouldExposeAdvancedConnector(env, "slack")).toBe(true);
+    expect(shouldExposeAdvancedConnector(env, "clickup")).toBe(true);
+    expect(shouldExposeAdvancedConnector(env, "gmail")).toBe(false);
+    expect(shouldExposeAdvancedConnector(env, "outlook")).toBe(false);
+    expect(shouldExposeAdvancedConnector(env, "microsoft_teams")).toBe(false);
+    expect(shouldExposeAdvancedConnector(env, "whatsapp_business")).toBe(false);
     expect(getProviderReadiness(env, "manual_import")).toMatchObject({
       state: "enabled",
       canManualImport: true
@@ -187,9 +237,47 @@ describe("communication layer C3 providers", () => {
       canManualImport: true
     });
     expect(getProviderReadiness(env, "slack")).toMatchObject({
+      state: "enabled",
+      canConnect: true
+    });
+    expect(getProviderReadiness(env, "clickup")).toMatchObject({
+      state: "readiness_gated",
+      canConnect: false,
+      reasons: expect.arrayContaining(["clickup_configuration_incomplete"])
+    });
+    expect(getProviderReadiness(env, "gmail")).toMatchObject({
       state: "disabled",
       canConnect: false,
       reasons: ["disabled_in_mvp_mode"]
+    });
+  });
+
+  it("returns a safe unavailable ClickUp foundation instead of fake OAuth, sync, or webhooks", async () => {
+    const provider = new ClickUpProvider(createEnv());
+    await expect(provider.connect({ projectId: "project-1", actorUserId: "dev-1" })).rejects.toMatchObject({
+      code: "clickup_oauth_not_implemented",
+      statusCode: 501
+    });
+    await expect(
+      provider.sync({
+        projectId: "project-1",
+        connector: { id: "connector-1" } as any,
+        credential: null,
+        syncType: "backfill",
+        batchSize: 10,
+        maxBackfillDays: 30
+      })
+    ).rejects.toMatchObject({ code: "clickup_sync_not_implemented", statusCode: 501 });
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: "{}",
+        body: {},
+        connectors: []
+      })
+    ).rejects.toMatchObject({
+      code: "clickup_webhook_not_implemented",
+      statusCode: 501
     });
   });
 
@@ -197,7 +285,7 @@ describe("communication layer C3 providers", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
     const service = new ConnectorsService(
@@ -207,11 +295,11 @@ describe("communication layer C3 providers", () => {
       { record: vi.fn(async () => undefined) } as any,
       { enqueue: vi.fn(async () => undefined) } as any,
       {} as any,
-      new Map([["slack", new SlackProvider(env)]]),
+      new Map([["gmail", new GmailProvider(env)]]),
       { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
     );
 
-    await expect(service.connect("project-1", "slack", "dev-1")).rejects.toMatchObject({
+    await expect(service.connect("project-1", "gmail", "dev-1")).rejects.toMatchObject({
       code: "communication_provider_disabled_in_mvp"
     });
   });
@@ -220,7 +308,7 @@ describe("communication layer C3 providers", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
     const verifyWebhook = vi.fn();
@@ -231,12 +319,12 @@ describe("communication layer C3 providers", () => {
       { record: vi.fn(async () => undefined) } as any,
       { enqueue: vi.fn(async () => undefined) } as any,
       {} as any,
-      new Map([["slack", { provider: "slack", verifyWebhook } as any]]),
+      new Map([["gmail", { provider: "gmail", verifyWebhook } as any]]),
       { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
     );
 
     await expect(
-      service.handleWebhook("slack", {
+      service.handleWebhook("gmail", {
         headers: {},
         rawBody: "{}",
         body: {}
@@ -251,7 +339,7 @@ describe("communication layer C3 providers", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
     const sync = new SyncService(
@@ -260,7 +348,7 @@ describe("communication layer C3 providers", () => {
           findFirstOrThrow: vi.fn(async () => ({
             id: "connector-1",
             projectId: "project-1",
-            provider: "slack",
+            provider: "gmail",
             status: "connected",
             providerCursorJson: {}
           }))
@@ -271,7 +359,7 @@ describe("communication layer C3 providers", () => {
       { record: vi.fn(async () => undefined) } as any,
       { enqueue: vi.fn(async () => undefined) } as any,
       new CredentialVault(env),
-      new Map([["slack", { provider: "slack", sync: vi.fn() } as any]]),
+      new Map([["gmail", { provider: "gmail", sync: vi.fn() } as any]]),
       {} as MessageIngestionService,
       { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
     );

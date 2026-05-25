@@ -543,6 +543,7 @@ Project-scoped provider-agnostic communication connectors.
   - `microsoft_teams`
   - `whatsapp_business`
   - `fireflies_ai`
+  - `clickup`
 - `account_label` text
 - `status` enum:
   - `pending_auth`
@@ -569,6 +570,8 @@ Project-scoped provider-agnostic communication connectors.
 - connector list/detail/readiness DTOs strip `credentials_ref`, raw tokens, webhook secrets, and vault internals.
 - `manual_import` is the pilot fallback and requires no external credentials.
 - `fireflies_ai` is stored as the same provider-agnostic connector type. Manual transcript import works without live credentials; API/webhook modes require `FIREFLIES_*` env readiness and still keep API keys/webhook secrets out of connector rows and API DTOs.
+- `slack` is conversation evidence normalized into the shared communication connector/thread/message model.
+- `clickup` is task/comment/work-status evidence normalized into the same communication model. A ClickUp task maps to a communication thread; a ClickUp task comment maps to a communication message; task status/assignee/due-date/priority updates map to provider-neutral communication evidence messages/events. Step 1 does not implement live ClickUp OAuth, sync/backfill, or webhooks.
 
 ---
 
@@ -1555,7 +1558,7 @@ Design rules:
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 3 adds `agent_runs` plus lifecycle enums. Rows are org/project scoped, optionally link to `AgentContextPack`, optionally store stateless export metadata, and keep prompt hashes, agent/provider metadata, task type/status, output summaries, engineering links, tests/docs/risks/follow-ups, human review result, warnings, limitations, retrieval summary, and `agent_run` citation/open-target JSON. The table is append/audit friendly and uses soft lifecycle states (`archived`, `deleted`). It does not write Product Brain, Live Doc, source documents, proposals, or external repositories.
 ## Feature 11 Step 4: MVP MCP Tokens
@@ -1573,17 +1576,17 @@ Socrates citation/open-target enums include `agent_quality_review` so review rep
 
 ## Communication-Led Live Doc Review Flow
 
-Communication-derived product changes are reviewable Live Doc markers, not automatic truth. When an MVP-enabled communication path (`manual_import` or `fireflies_ai`) produces a strong requirement or decision change, the backend creates or updates a `spec_change_proposal` linked to the exact PRD/SRS-backed `document_section`, affected brain nodes, and source message/thread/transcript evidence. `GET /v1/projects/:projectId/live-doc/current` exposes pending internal markers on the mapped `doc:<documentSectionId>` Live Doc section without changing `originalText`, `currentText`, or `effectiveText`.
+Communication-derived product changes are reviewable Live Doc markers, not automatic truth. When an MVP-enabled communication path (`manual_import`, `fireflies_ai`, `slack`, or `clickup`) produces a strong requirement or decision change, the backend creates or updates a `spec_change_proposal` linked to the exact PRD/SRS-backed `document_section`, affected brain nodes, and source message/thread/transcript/task evidence. `GET /v1/projects/:projectId/live-doc/current` exposes pending internal markers on the mapped `doc:<documentSectionId>` Live Doc section without changing `originalText`, `currentText`, or `effectiveText`.
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
 
 ## Feature 12 Step 1: MVP Product Brain Agent Files
 
 `agent_markdown_file_sets` stores the configured MVP file set for a project/repo/branch profile. `agent_markdown_files` stores the seven default file definitions and any future custom file metadata. `agent_markdown_file_versions` stores generated Markdown content, content hash, Product Brain/Live Doc/document/artifact/context-pack/run/review cutoff metadata, citations/openTargets, limitations, warnings, and stale reasons. `agent_markdown_sync_runs` is a foundation/status table for preview/generate activity only; Step 1 does not perform repo sync.
 
-The migration is additive and does not alter Product Brain, Live Doc, documents, communications, Agent Context, MCP, auth, membership, or proposal tables. Agent files are derived projections and cannot mutate accepted truth. The tables store no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, raw secrets, or long-lived signed URLs. In MVP mode, default source selection includes manual import and Fireflies evidence and excludes hidden Slack/Gmail/Outlook/Teams/WhatsApp provider evidence unless MVP flags explicitly enable it.
+The migration is additive and does not alter Product Brain, Live Doc, documents, communications, Agent Context, MCP, auth, membership, or proposal tables. Agent files are derived projections and cannot mutate accepted truth. The tables store no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, raw secrets, or long-lived signed URLs. In MVP mode, default source selection includes manual import, Fireflies, Slack, and ClickUp evidence and excludes Gmail/Outlook/Teams/WhatsApp provider evidence unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1: GitHub Integration Foundation
 

@@ -146,6 +146,20 @@ function baseReadiness(
     return firefliesReadiness(env);
   }
 
+  if (provider === "clickup") {
+    const missing = hasAll(env, ["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI", "CLICKUP_WEBHOOK_SECRET"]);
+    return {
+      state: "readiness_gated",
+      canConnect: false,
+      canSync: false,
+      canManualImport: false,
+      canWebhook: false,
+      reasons: missing.length > 0 ? ["clickup_configuration_incomplete"] : ["clickup_foundation_ready_full_integration_deferred"],
+      missingConfig: missing,
+      deferredFeatures: ["clickup_oauth_deferred_to_step_2", "clickup_sync_deferred_to_step_3", "clickup_webhooks_deferred_to_step_4"]
+    };
+  }
+
   if (env.WHATSAPP_READINESS_MODE === "disabled") {
     return {
       state: "disabled",

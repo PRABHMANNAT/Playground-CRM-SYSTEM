@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   communicationImportBodySchema,
+  communicationProviderSchema,
   manualImportBodySchema,
   messageInsightListQuerySchema,
   timelineQuerySchema
 } from "../src/modules/communications/schemas.js";
 
 describe("communication layer schemas", () => {
+  it("accepts ClickUp as a communication provider enum value", () => {
+    expect(communicationProviderSchema.parse("slack")).toBe("slack");
+    expect(communicationProviderSchema.parse("clickup")).toBe("clickup");
+  });
+
   it("accepts the C1 manual import payload shape", () => {
     const parsed = manualImportBodySchema.parse({
       provider: "manual_import",

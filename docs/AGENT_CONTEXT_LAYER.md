@@ -133,7 +133,7 @@ Step 4 is intentionally limited:
 - It is read-only by default.
 - It uses hashed, revocable, project-scoped MCP tokens.
 - It exposes read-only resources/tools for accessible projects, Product Brain, Live Doc, document sections, coding requirements, diagrams, responsibilities/tasks, context packs, agent runs, pending changes read-only, accepted changes/decisions, dashboard summary, open-target metadata, and scoped context search.
-- It applies MVP communication provider gating: manual import and Fireflies are allowed by default; Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless explicit MVP flags enable them.
+- It applies MVP communication provider gating: manual import, Fireflies, Slack, and ClickUp are allowed in the MVP provider profile; Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless explicit MVP flags enable them.
 - It exposes prompt templates that include evidence rules, conflict-reporting rules, no-secrets rules, and truth-model warnings.
 - It does not execute agents, expose client MCP, mutate Product Brain truth, mutate Live Doc truth, accept/reject proposals, create accepted decisions, expose connector credentials, ingest GitHub PRs, scan repos, or perform drift detection.
 

@@ -17,7 +17,7 @@ Product Brain Agent Files Step 3 flags:
 - `MVP_ENABLE_AGENT_FILES_GITHUB_BRANCH_SYNC=false`
 - `MVP_ENABLE_AGENT_FILES_ADVANCED_SYNC=false`
 
-These keep GitHub PR/branch sync disabled or readiness-gated by default in `mvp-v0`. Quality/drift/release-gate checks still run inside Orchestra and must not expose disabled Slack/Gmail/Outlook/Teams/WhatsApp evidence.
+These keep GitHub PR/branch sync disabled or readiness-gated by default in `mvp-v0`. Quality/drift/release-gate checks still run inside Orchestra and must not expose disabled Gmail/Outlook/Teams/WhatsApp evidence.
 
 Feature 13 GitHub Integration Foundation flags:
 
@@ -53,7 +53,7 @@ Feature 13 Part 1 uses a GitHub App installation plus optional identity-only Git
 ```env
 MVP_MODE=false
 MVP_EQUAL_PROJECT_ACCESS=false
-MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai
+MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup
 MVP_ENABLE_ADVANCED_CONNECTORS=false
 MVP_ENABLE_CLIENT_PORTAL=true
 MVP_ENABLE_AUDIO_TRANSCRIPTION=false
@@ -77,7 +77,7 @@ MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlforma
 ```env
 MVP_MODE=true
 MVP_EQUAL_PROJECT_ACCESS=true
-MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai
+MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup
 MVP_ENABLE_ADVANCED_CONNECTORS=false
 MVP_ENABLE_CLIENT_PORTAL=false
 MVP_ENABLE_AUDIO_TRANSCRIPTION=false
@@ -98,7 +98,7 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 
 - Product/display providers for MVP: manual transcript import and Fireflies.ai.
 - Provider enum values: `manual_import`, `fireflies_ai`.
-- Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business providers are disabled in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
+- Slack and ClickUp are intentionally allowed in the MVP provider profile. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business providers are disabled in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
 - Disabled provider connect/sync/update/webhook attempts return `communication_provider_disabled_in_mvp`.
 - WhatsApp screenshots and text exports are manual context/import evidence, not direct `whatsapp_business` provider ingestion in MVP mode.
 
@@ -117,7 +117,7 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. It does not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and export generation and MCP search filter disabled providers again. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. It does not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; export generation and MCP search filter disabled providers again. See `docs/AGENT_CONTEXT_LAYER.md`.
 ## Feature 11 Step 4 MCP Flags
 
 MVP MCP is enabled in the MVP example/deployment profile for local/team/internal readiness checks. The code default remains disabled unless `MCP_ENABLED=true` is set, and client-facing MCP remains unavailable in MVP.
@@ -130,14 +130,14 @@ MVP MCP is enabled in the MVP example/deployment profile for local/team/internal
 | `MCP_RATE_LIMIT_MAX` | `120` | Process-local MCP calls per token per window. |
 | `MCP_RATE_LIMIT_WINDOW_MS` | `60000` | Process-local MCP rate-limit window. |
 
-MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`: `manual_import` and `fireflies_ai` are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp are excluded unless explicitly enabled.
+MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`: `manual_import`, `fireflies_ai`, `slack`, and `clickup` are allowed by default; Gmail/Outlook/Teams/WhatsApp are excluded unless explicitly enabled.
 
 ## Feature 12 Step 1 Agent File Provider Gating
 
 Product Brain Agent Files use the existing MVP provider gating. No new Feature 12 env flag is required. `MVP_ENABLED_COMMUNICATION_PROVIDERS` defaults to `manual_import` and `fireflies_ai`; Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded from generated file source selection, source refs, citations, openTargets, and Markdown content unless explicitly enabled.
 ## Agent Quality and Drift
 
-Step 5 runs inside the existing MVP profile. Hidden communication providers remain excluded unless their existing MVP flags explicitly enable them. Reviews flag Slack/Gmail/Outlook/Teams/WhatsApp exposure as possible MVP-mode violations when disabled. No new flag enables auto-fix, auto-merge, automatic PR diff analysis, Product Brain mutation, or Live Doc mutation.
+Step 5 runs inside the existing MVP profile. Hidden communication providers remain excluded unless their existing MVP flags explicitly enable them. Reviews flag Gmail/Outlook/Teams/WhatsApp exposure as possible MVP-mode violations when disabled. No new flag enables auto-fix, auto-merge, automatic PR diff analysis, Product Brain mutation, or Live Doc mutation.
 
 ## Communication-Led Live Doc Review Flow
 
@@ -145,4 +145,4 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.

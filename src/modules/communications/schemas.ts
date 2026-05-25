@@ -37,7 +37,8 @@ export const communicationProviderSchema = z.enum([
   "outlook",
   "microsoft_teams",
   "whatsapp_business",
-  "fireflies_ai"
+  "fireflies_ai",
+  "clickup"
 ]);
 
 export const connectorStatusSchema = z.enum(["pending_auth", "connected", "syncing", "error", "revoked"]);

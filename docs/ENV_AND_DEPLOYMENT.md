@@ -330,6 +330,7 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 
 ## 5.8 Connector credentials / OAuth
 - Slack client id/secret + signing secret
+- ClickUp client id/secret + webhook secret are Step 1 readiness placeholders; full ClickUp OAuth/sync/webhooks are deferred.
 - Google OAuth client id/secret
 - Microsoft OAuth client id/secret + tenant + redirect URI
 - connector vault mode
@@ -802,7 +803,7 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP production, copy `.env.mvp.example` to `.env`, keep `NODE_ENV=production` and `DEPLOYMENT_ENV=production`, then fill real `DATABASE_URL`, Redis, storage, AI, observability, cost, vault, and provider secrets privately. For MVP staging HTTP proof, use `.env.mvp.staging.example` with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`; this keeps production-like Node runtime behavior while applying staging validation. Do not commit `.env`.
 
-`.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling only `manual_import,fireflies_ai`.
+`.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps broad advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling `manual_import,fireflies_ai,slack,clickup`.
 
 Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. Run `npm run smoke:http:preflight` before HTTP smoke. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock/preflight smoke does not prove launch readiness.
 
@@ -840,7 +841,7 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
 
 ## Feature 13 GitHub Configuration
 

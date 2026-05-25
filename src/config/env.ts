@@ -45,6 +45,7 @@ function booleanString(defaultValue: "true" | "false") {
 const communicationProviderValues = [
   "manual_import",
   "slack",
+  "clickup",
   "gmail",
   "outlook",
   "microsoft_teams",
@@ -119,7 +120,7 @@ const envSchema = z.object({
   UPTIME_CHECK_URLS: z.string().default(""),
   MVP_MODE: booleanString("false"),
   MVP_EQUAL_PROJECT_ACCESS: booleanString("false"),
-  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai"),
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup"),
   MVP_ENABLE_ADVANCED_CONNECTORS: booleanString("false"),
   MVP_ENABLE_CLIENT_PORTAL: booleanString("true"),
   MVP_ENABLE_AUDIO_TRANSCRIPTION: booleanString("false"),
@@ -204,6 +205,11 @@ const envSchema = z.object({
   SLACK_CLIENT_SECRET: z.string().optional(),
   SLACK_SIGNING_SECRET: z.string().optional(),
   SLACK_REDIRECT_URI: z.string().url().optional(),
+  CLICKUP_CLIENT_ID: z.string().optional(),
+  CLICKUP_CLIENT_SECRET: z.string().optional(),
+  CLICKUP_REDIRECT_URI: z.string().url().optional(),
+  CLICKUP_WEBHOOK_SECRET: z.string().optional(),
+  CLICKUP_API_BASE_URL: z.string().url().default("https://api.clickup.com/api/v2"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
@@ -475,6 +481,10 @@ const envSchema = z.object({
     {
       name: "Slack",
       fields: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_REDIRECT_URI"] as const
+    },
+    {
+      name: "ClickUp",
+      fields: ["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI"] as const
     },
     {
       name: "Google",

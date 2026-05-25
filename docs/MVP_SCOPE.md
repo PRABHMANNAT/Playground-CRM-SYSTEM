@@ -9,7 +9,7 @@ MVP behavior is opt-in through runtime flags. With `MVP_MODE=true` and `MVP_EQUA
 - Central MVP feature flags in `src/config/env.ts`.
 - Central policy helpers in `src/lib/mvp/policy.ts`.
 - Equal active-internal-member access for selected existing MVP-safe actions.
-- Provider gating that keeps `manual_import` and `fireflies_ai` visible while disabling direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp providers in MVP mode by default.
+- Provider gating that keeps `manual_import`, `fireflies_ai`, `slack`, and `clickup` visible while disabling Gmail, Outlook, Microsoft Teams, and WhatsApp providers in MVP mode by default.
 - Feature-visibility gates for finance, subscriptions, external calendar sync, client portal exposure, audio transcription, Calendly, and version history.
 - Documentation and tests for normal-mode compatibility and MVP behavior.
 
@@ -30,7 +30,7 @@ The remaining deferred items are full MVP launch smoke coverage and new external
 Part 9 makes the MVP runtime profile explicit:
 
 - `manual_import` and `fireflies_ai` are the only MVP communication providers.
-- Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled.
+- Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled. Slack is intentionally allowed as conversation evidence; ClickUp is intentionally allowed as task/comment/work-status evidence foundation.
 - Manual transcripts, manual chat exports, and WhatsApp text exports remain manual evidence through communication import or project context; WhatsApp screenshots remain manual image context.
 - Fireflies manual transcript import is launch-ready. Fireflies live API sync and webhooks remain readiness-gated by `FIREFLIES_*` configuration and are not live-provider launch proof unless the dedicated live smoke proves them.
 - Simple manual calendar/meeting/deadline display remains available. External Google/Outlook calendar sync is disabled unless `MVP_ENABLE_CALENDAR_SYNC=true`.
@@ -41,7 +41,7 @@ Part 9 makes the MVP runtime profile explicit:
 
 Part 4 makes the canonical project dashboard route, `GET /v1/projects/:projectId/dashboard`, readiness-first in `mvp-v0`. The response uses `dashboardKind=fde_readiness`, keeps old MVP operational stats under `operationalSummary`, and exposes MVP-safe readiness sections for Mock vs Real, Integration Seams, Conflict Radar, Safe-to-Touch, Live Working Map, Rationale Trace/Decision Log, Duplicate Work, Branch & Deploy Truth, Agent Activity, TODO/FIXME, and Context Snapshot suggestions.
 
-This dashboard is read-first. It does not write GitHub, create PRs, comment, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, accept/reject proposals, create accepted decisions, or claim true IDE live presence. Context Snapshot is powered by Agent Context Packs and does not execute external agents. Hidden Slack/Gmail/Outlook/Teams/WhatsApp evidence remains excluded by default.
+This dashboard is read-first. It does not write GitHub, create PRs, comment, auto-merge, trigger deploys, mutate Product Brain, mutate Live Doc, accept/reject proposals, create accepted decisions, or claim true IDE live presence. Context Snapshot is powered by Agent Context Packs and does not execute external agents. Slack and ClickUp are read-first evidence providers in MVP; Gmail/Outlook/Teams/WhatsApp evidence remains excluded by default.
 
 ## Included Through Part 8 On `mvp-v0`
 
@@ -116,7 +116,7 @@ Supported types are `flowchart`, `coding_flow`, `requirement_flow`, `system_proc
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 3 adds manual Agent Run Memory in MVP mode. Active internal project members can record what an external agent did with a context pack/export, link branch/commit/PR metadata, files/modules touched, tests/docs/risks/follow-ups, and mark the run reviewed, accepted, rejected, needs follow-up, or failed. It remains manual: no Claude/Codex/Cursor execution, no GitHub PR ingestion, no repo scanning, no MCP, no drift detection, and no Product Brain or Live Doc truth mutation.
 ## Feature 11 Step 5 Scope
@@ -131,13 +131,13 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
 
 ## Feature 12 Step 1 Scope
 
 MVP includes Product Brain Agent Files foundation: project-scoped default file sets, deterministic Markdown preview, generated file-version persistence inside Orchestra, citations/openTargets, limitations, warnings, content hashes, branch/profile metadata, and additive database tables.
 
-MVP does not write generated files to GitHub or the local repo, open PRs, create commits, create a CLI, auto-sync, expose agent files through MCP, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import and Fireflies are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+MVP does not write generated files to GitHub or the local repo, open PRs, create commits, create a CLI, auto-sync, expose agent files through MCP, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, and ClickUp are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1 Scope
 

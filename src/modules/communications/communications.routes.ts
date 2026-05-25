@@ -134,6 +134,19 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return result.body;
   });
 
+  app.post("/webhooks/clickup", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
+    const result = await request.appContext.services.communicationsService.connectors.handleWebhook("clickup", {
+      headers: request.headers,
+      rawBody: request.rawBody ?? JSON.stringify(request.body ?? {}),
+      body: request.body,
+      query: request.query as Record<string, string | string[] | undefined>
+    });
+    if (result.statusCode) {
+      reply.code(result.statusCode);
+    }
+    return result.body;
+  });
+
   app.get(
     "/projects/:projectId/connectors",
     authGuard(async (request) => {

@@ -27,13 +27,13 @@ import {
 const fullMode = {
   MVP_MODE: false,
   MVP_EQUAL_PROJECT_ACCESS: false,
-  MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"]
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"]
 } as const;
 
 const mvpMode = {
   MVP_MODE: true,
   MVP_EQUAL_PROJECT_ACCESS: true,
-  MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"],
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
   MVP_ENABLE_ADVANCED_CONNECTORS: false,
   MVP_ENABLE_CLIENT_PORTAL: false,
   MVP_ENABLE_AUDIO_TRANSCRIPTION: false,
@@ -82,12 +82,18 @@ describe("MVP policy", () => {
   });
 
   it("gates communication providers for MVP mode", () => {
-    expect(getMvpEnabledCommunicationProviders(mvpMode)).toEqual(["manual_import", "fireflies_ai"]);
+    expect(getMvpEnabledCommunicationProviders(mvpMode)).toEqual(["manual_import", "fireflies_ai", "slack", "clickup"]);
     expect(getMvpEnabledCommunicationProviders({ ...mvpMode, MVP_ENABLED_COMMUNICATION_PROVIDERS: [] })).toEqual([]);
     expect(isProviderEnabledForMvp(mvpMode, "manual_import")).toBe(true);
     expect(isProviderEnabledForMvp(mvpMode, "fireflies_ai")).toBe(true);
-    expect(isProviderEnabledForMvp(mvpMode, "slack")).toBe(false);
+    expect(isProviderEnabledForMvp(mvpMode, "slack")).toBe(true);
+    expect(isProviderEnabledForMvp(mvpMode, "clickup")).toBe(true);
     expect(shouldExposeAdvancedConnector(mvpMode, "gmail")).toBe(false);
+    expect(shouldExposeAdvancedConnector(mvpMode, "outlook")).toBe(false);
+    expect(shouldExposeAdvancedConnector(mvpMode, "microsoft_teams")).toBe(false);
+    expect(shouldExposeAdvancedConnector(mvpMode, "whatsapp_business")).toBe(false);
+    expect(shouldExposeAdvancedConnector(mvpMode, "slack")).toBe(true);
+    expect(shouldExposeAdvancedConnector(mvpMode, "clickup")).toBe(true);
     expect(shouldExposeAdvancedConnector(fullMode, "gmail")).toBe(true);
   });
 

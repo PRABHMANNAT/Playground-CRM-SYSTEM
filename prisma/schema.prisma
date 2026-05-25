@@ -250,6 +250,7 @@ enum CommunicationProvider {
   microsoft_teams
   whatsapp_business
   fireflies_ai
+  clickup
 }
 
 enum CommunicationConnectorStatus {

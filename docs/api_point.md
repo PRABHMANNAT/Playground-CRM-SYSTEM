@@ -2032,7 +2032,7 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 | `provider` | enum | Optional. Filter by provider |
 | `status` | enum | Optional. Filter by status |
 
-**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"` | `"fireflies_ai"`
+**Provider enum:** `"manual_import"` | `"slack"` | `"gmail"` | `"outlook"` | `"microsoft_teams"` | `"whatsapp_business"` | `"fireflies_ai"` | `"clickup"`
 
 **Status enum:** `"pending_auth"` | `"connected"` | `"syncing"` | `"error"` | `"revoked"`
 
@@ -3185,7 +3185,7 @@ GET /v1/client/:token/documents/:documentId/anchors/:anchorId/provenance
 
 | Enum | Values |
 |---|---|
-| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` \| `"fireflies_ai"` |
+| `provider` | `"manual_import"` \| `"slack"` \| `"gmail"` \| `"outlook"` \| `"microsoft_teams"` \| `"whatsapp_business"` \| `"fireflies_ai"` \| `"clickup"` |
 | `connectorStatus` | `"pending_auth"` \| `"connected"` \| `"syncing"` \| `"error"` \| `"revoked"` |
 | `syncType` | `"manual"` \| `"webhook"` \| `"backfill"` \| `"incremental"` |
 | `syncStatus` | `"queued"` \| `"running"` \| `"completed"` \| `"partial"` \| `"failed"` |
@@ -3289,6 +3289,7 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 | `manual_import` | Full | Fully live |
 | `fireflies_ai` | Manual import + gated live API/webhook | Completed transcript import is live; GraphQL sync/webhook require `FIREFLIES_*` env readiness |
 | `slack` | Full | OAuth + sync + webhooks |
+| `clickup` | Step 1 foundation | Task/comment/work-status evidence provider; OAuth, sync/backfill, and webhooks are deferred and must not return fake data |
 | `gmail` | Polling only | Push/watch webhook delivery deferred |
 | `outlook` | Full | OAuth + sync + webhooks |
 | `microsoft_teams` | Full | OAuth + channel/reply sync + webhooks |
@@ -3634,7 +3635,7 @@ The backend now enforces Socrates-specific prompt/evidence budgets through `SOCR
 
 For `mvp-v0`, endpoint paths remain the same. Runtime flags control whether selected manager-only MVP actions can be performed by active internal project members and whether advanced provider/finance/subscription/calendar/version-history surfaces are visible.
 
-Default MVP providers are `manual_import` and `fireflies_ai`. Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
+Default MVP providers are `manual_import`, `fireflies_ai`, `slack`, and `clickup`. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Slack is conversation evidence. ClickUp is task/comment/work-status evidence foundation and remains readiness-gated until later OAuth/sync/webhook steps. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
 
 ### MVP Part 2 responsibility endpoints
 
@@ -3879,7 +3880,7 @@ Apply calls existing domain services: document generation, manual context, persi
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 4 adds read-first MVP MCP routes at `/v1/mcp/readiness`, `/v1/mcp/tokens`, `/v1/mcp/tokens/:tokenId/revoke`, and `/v1/mcp`. MCP is disabled unless `MCP_ENABLED=true`, uses hashed/revocable project-scoped tokens, is read-only by default, is local/team/internal only in MVP, applies MVP provider gating, and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, source evidence, GitHub, or repository files. See `docs/ORCHESTRA_MCP_SERVER.md`.
 
@@ -3889,7 +3890,7 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
 
 ## MVP Product Brain Agent Files
 
@@ -3902,7 +3903,7 @@ Typical flow:
 3. `POST /v1/projects/:projectId/agent-files/default/generate` persists generated file versions inside Orchestra and returns `noRepoWrite: true`.
 4. `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions` lists generated versions for one file.
 
-Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import and Fireflies evidence are allowed by default; Slack/Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, and ClickUp evidence are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1 GitHub Integration Foundation
 

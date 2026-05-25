@@ -306,7 +306,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "action_apply", title: "Apply Socrates action", method: "POST", path: "/v1/projects/:projectId/socrates/actions/:actionId/apply", assertion: "action is applied and mutation visible", critical: true },
   { id: "calendar", title: "Create/list simple calendar event", method: "POST", path: "/v1/projects/:projectId/meetings", assertion: "calendarEventId exists and is listed", critical: true },
   { id: "dashboard", title: "Fetch dashboard summary", method: "GET", path: "/v1/projects/:projectId/dashboard", assertion: "MVP dashboard has bounded summaries and no disabled ops data", critical: true },
-  { id: "provider_gating", title: "Verify advanced providers disabled", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "Slack/Gmail/Outlook/Teams/WhatsApp disabled", critical: true },
+  { id: "provider_gating", title: "Verify MVP provider profile", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "manual_import/fireflies_ai/slack/clickup visible and Gmail/Outlook/Teams/WhatsApp disabled", critical: true },
   { id: "advanced_ops_gating", title: "Verify finance/subscriptions/cost disabled", method: "GET", path: "/v1/projects/:projectId/financials", assertion: "advanced ops return feature_disabled", critical: true },
   { id: "client_internal_denied", title: "Verify client/internal leakage blocked", method: "GET", path: "/v1/projects/:projectId/communications/timeline", assertion: "client JWT denied from internal route", critical: true },
   { id: "project_scope", title: "Verify created IDs are project-scoped", method: "GET", path: "/v1/projects/:projectId", assertion: "created IDs resolve only under the project", critical: true },
@@ -928,12 +928,17 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
     const provider = row.provider;
     if (typeof provider === "string") byProvider.set(provider, row);
   }
-  for (const provider of ["manual_import", "fireflies_ai"]) {
+  for (const provider of ["manual_import", "fireflies_ai", "slack", "clickup"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} readiness is present`, readiness);
     runner.assert(step, optionalStringPath(row, ["readiness", "state"]) !== "disabled", `${provider} is enabled in MVP`, row);
+    runner.assert(step, getPath(row, ["metadata", "truthGated"]) === true, `${provider} metadata is truth-gated`, row);
+    runner.assert(step, getPath(row, ["metadata", "writeActionsEnabled"]) === false, `${provider} has no provider write actions`, row);
   }
-  for (const provider of ["slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business"]) {
+  runner.assert(step, optionalStringPath(byProvider.get("slack"), ["metadata", "evidenceKind"]) === "conversation_evidence", "Slack is conversation evidence", byProvider.get("slack"));
+  runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["metadata", "evidenceKind"]) === "task_work_status_evidence", "ClickUp is task/work-status evidence", byProvider.get("clickup"));
+  runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["readiness", "state"]) === "readiness_gated", "ClickUp foundation is readiness-gated until later implementation steps", byProvider.get("clickup"));
+  for (const provider of ["gmail", "outlook", "microsoft_teams", "whatsapp_business"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} disabled readiness is present`, readiness);
     runner.assert(step, optionalStringPath(row, ["readiness", "state"]) === "disabled", `${provider} disabled in MVP readiness`, row);
@@ -1397,7 +1402,7 @@ async function runHttp(config: MvpSmokeConfig) {
         promptSource: "export",
         status: "completed",
         outputSummary:
-          "Codex claimed it preserved Product Brain truth, added weekly reporting, kept MCP read-only, avoided Slack/Gmail/Outlook/Teams/WhatsApp, and did not auto-merge. It noted no automatic PR diff analysis was performed.",
+          "Codex claimed it preserved Product Brain truth, added weekly reporting, kept MCP read-only, avoided disabled Gmail/Outlook/Teams/WhatsApp evidence, and did not auto-merge. It noted no automatic PR diff analysis was performed.",
         implementationNotes: "Manual manager-entered run evidence; this is not Product Brain truth.",
         branchName: `feature/mvp-smoke-${runSuffix}`,
         commitSha: "abcdef1234567890",
@@ -1835,12 +1840,14 @@ async function runHttp(config: MvpSmokeConfig) {
     runner.assert(step, getPath(data, ["financials"]) === undefined && getPath(data, ["subscriptions"]) === undefined, "MVP dashboard omits disabled finance/subscription data", data);
   });
 
-  await runner.step("provider_gating", "Verify advanced providers disabled", async (step) => {
+  await runner.step("provider_gating", "Verify MVP provider profile", async (step) => {
     const projectId = runner.getId("projectId");
     const readiness = await runner.request(step, "GET", `/v1/projects/${projectId}/connectors/readiness`, undefined, { token: managerToken });
     assertProviderReadiness(step, runner, dataOf(readiness));
-    const denied = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/slack/connect`, undefined, { token: managerToken, expectStatuses: [403] });
-    runner.assert(step, extractErrorCode(denied) === "communication_provider_disabled_in_mvp", "MVP provider gating verified", denied.body);
+    const disabledProvider = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/gmail/connect`, undefined, { token: managerToken, expectStatuses: [403] });
+    runner.assert(step, extractErrorCode(disabledProvider) === "communication_provider_disabled_in_mvp", "disabled advanced provider gating verified", disabledProvider.body);
+    const clickup = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/clickup/connect`, undefined, { token: managerToken, expectStatuses: [503] });
+    runner.assert(step, extractErrorCode(clickup) === "communication_provider_not_ready", "ClickUp foundation fails safely without fake OAuth", clickup.body);
   });
 
   await runner.step("advanced_ops_gating", "Verify finance/subscriptions/cost disabled", async (step) => {

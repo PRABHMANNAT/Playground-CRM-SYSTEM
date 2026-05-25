@@ -21,6 +21,7 @@ This runbook covers the currently implemented production connector paths in Orch
 - Microsoft Teams
 - WhatsApp Business inbound
 - Fireflies.ai completed meeting transcripts
+- ClickUp task/comment/work-status evidence foundation
 - manual import
 
 It focuses on setup, callback/webhook routing, sync troubleshooting, revocation, and safe backfills.
@@ -79,6 +80,15 @@ Fireflies.ai:
 - `FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS=false`
 - `FIREFLIES_SMOKE_*` variables only for optional provider-specific HTTP smoke
 
+ClickUp Step 1 foundation:
+- `CLICKUP_CLIENT_ID`
+- `CLICKUP_CLIENT_SECRET`
+- `CLICKUP_REDIRECT_URI`
+- `CLICKUP_WEBHOOK_SECRET`
+- `CLICKUP_API_BASE_URL=https://api.clickup.com/api/v2`
+
+ClickUp OAuth, task/comment sync, and webhooks are intentionally deferred after Step 1. These variables are readiness inputs only until the later implementation steps add live behavior.
+
 ## Provider readiness model
 
 Connector list/detail/readiness payloads expose a derived readiness object:
@@ -92,13 +102,14 @@ Connector list/detail/readiness payloads expose a derived readiness object:
 
 Provider rules:
 
-MVP mode exposes only `manual_import` and `fireflies_ai` as direct communication providers by default. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
+MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, and `clickup` as communication providers by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
 
 | Provider | Pilot readiness |
 |---|---|
 | `manual_import` | enabled whenever the backend is running; no external credentials required |
 | `fireflies_ai` | `manual_only` allows manager transcript import without live credentials; API/webhook modes require the matching `FIREFLIES_*` secrets and still return no secret values |
 | `slack` | enabled only with Slack client id, client secret, redirect URI, and signing secret |
+| `clickup` | Step 1 foundation only; readiness-gated and evidence-only until OAuth, sync/backfill, and webhooks are implemented |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
 | `microsoft_teams` | enabled with Microsoft OAuth env; sync still depends on connector config for teams/channels |
@@ -122,6 +133,11 @@ Webhooks:
 - WhatsApp verify: `GET /v1/webhooks/whatsapp-business`
 - WhatsApp inbound: `POST /v1/webhooks/whatsapp-business`
 - Fireflies.ai: `POST /v1/webhooks/fireflies`
+- ClickUp: `POST /v1/webhooks/clickup` is registered as a safe Step 1 foundation and returns an explicit not-implemented/readiness-gated response until the webhook step is implemented.
+
+## Slack + ClickUp provider contract
+
+See `docs/SLACK_CLICKUP_PROVIDER_SCOPE.md`. Slack is conversation evidence. ClickUp is task/comment/work-status evidence normalized into the shared communication model. ClickUp tasks become communication threads; task comments and task update/status events become communication messages/events. Neither provider creates a side task-management system, mutates Product Brain, mutates Live Doc, accepts/rejects proposals, creates accepted decisions, or writes back to the provider in Step 1.
 
 ## Vault rules
 
@@ -283,4 +299,4 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.

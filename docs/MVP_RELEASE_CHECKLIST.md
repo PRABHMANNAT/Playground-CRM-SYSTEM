@@ -18,13 +18,13 @@ Branch strategy: `main` remains the full-product/future backend branch, while `m
 - Persisted Socrates action suggestions with explicit Apply/Reject.
 - Simple manual calendar/events display.
 - MVP FDE Readiness Dashboard at `GET /v1/projects/:projectId/dashboard`, with `dashboardKind=fde_readiness`, readiness top cards/sections, Context Snapshot support through Agent Context Packs, and legacy bounded dashboard stats under `operationalSummary`.
-- MVP provider gating: `manual_import` and `fireflies_ai` enabled; Slack, Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled.
+- MVP provider gating: `manual_import`, `fireflies_ai`, `slack`, and `clickup` enabled/visible; Gmail, Outlook, Teams, and WhatsApp Business direct providers disabled by default.
 - Readiness dashboard, Socrates readiness answers, MCP readiness reads, and Product Brain Agent Files readiness projections remain evidence/warnings only and do not mutate Product Brain, Live Doc, proposals, accepted decisions, GitHub, or deployments.
 
 ## Deferred Or Out Of MVP
 
 - Complex role hierarchy in MVP UI behavior.
-- Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations in MVP mode.
+- Direct Gmail/Outlook/Teams/WhatsApp integrations in MVP mode. Slack and ClickUp are intentionally allowed as read-first communication evidence providers.
 - Direct WhatsApp provider integration; screenshots/text exports are manual context/import only.
 - Raw audio transcription.
 - Advanced finance, costs, subscriptions, renewals, Calendly, and external calendar sync unless explicitly flag-enabled.
@@ -109,7 +109,7 @@ MVP Socrates eval minimums are required before pilot: at least 85 total MVP case
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import and Fireflies only unless MVP flags explicitly enable more providers, and disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 12 Step 3 release checklist:
 
@@ -143,7 +143,7 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
-Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Slack and ClickUp are read-first MVP evidence providers; Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
 
 ## Feature 13 GitHub Foundation Checks
 
