@@ -6,6 +6,7 @@ describe("classifyIntent", () => {
     expect(classifyIntent("Where was this feature first mentioned?")).toBe("original_source");
     expect(classifyIntent("What did the original PRD say about reporting?")).toBe("original_source");
     expect(classifyIntent("Which Slack message introduced this requirement?")).toBe("original_source");
+    expect(classifyIntent("Which ClickUp task introduced the dashboard change?")).toBe("original_source");
   });
 
   it("classifies change queries as change_history", () => {
@@ -66,6 +67,8 @@ describe("classifyIntent", () => {
 
   it("classifies communication queries as communication_lookup", () => {
     expect(classifyIntent("Find the Slack message from last week")).toBe("communication_lookup");
+    expect(classifyIntent("Which ClickUp comments mention this blocker?")).toBe("communication_lookup");
+    expect(classifyIntent("What task status update mentioned auth?")).toBe("communication_lookup");
     expect(classifyIntent("What did someone say in the Gmail thread?")).toBe("communication_lookup");
   });
 
