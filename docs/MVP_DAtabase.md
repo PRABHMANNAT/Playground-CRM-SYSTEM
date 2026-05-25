@@ -146,7 +146,7 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 |---|---|---|---|---|---|
 | `MVP_MODE` | MVP profile | `true` | `true` for MVP staging | Backend | Simplifies product surface without deleting modules |
 | `MVP_EQUAL_PROJECT_ACCESS` | Internal manager/dev access | `true` | `true` for MVP profile | Backend | Lets active internal members share MVP-safe actions |
-| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | Provider gating | `manual_import,fireflies_ai,slack,clickup` | MVP direct providers only | Backend | Gmail/Outlook/Teams/WhatsApp stay gated |
+| `MVP_ENABLED_COMMUNICATION_PROVIDERS` | Provider gating | `manual_import,fireflies_ai,slack,clickup,granola` | MVP direct providers only | Backend | Gmail/Outlook/Teams/WhatsApp stay gated |
 | `MVP_ENABLE_ADVANCED_CONNECTORS` | Advanced connector UI/API policy | `false` | `false` for MVP | Backend | Code remains present |
 | `MVP_ENABLE_CLIENT_PORTAL` | Client portal exposure | `false` | MVP default false | Backend/Frontend | Client portal model remains in schema |
 | `MVP_ENABLE_AUDIO_TRANSCRIPTION` | Audio transcription | `false` | MVP default false | Backend | Audio upload should be rejected/gated |
@@ -402,7 +402,7 @@ If the DB team does not run `npm run seed`, it must create equivalent users/proj
 | Image/chart/screenshot context | Captioned images and metadata | `ProjectContextEntry`, `ProjectContextAttachment`, `ProjectContextChunk` | Attachment metadata links to context entry | Caption-only by default; no OCR/vision unless enabled |
 | Diagrams/Live Doc embedding | Persisted Mermaid diagrams and section embedding | `ProjectDiagram`, `LiveDocSectionDiagram` | Section diagram links project/section/diagram | Supports Mermaid safety and Live Doc open targets |
 | Coding requirements | Engineering requirements artifacts | `ProjectCodingRequirements`, `ArtifactVersion`, `ProjectDiagram` | May link to source artifact and diagram | Supports current/history/flowchart |
-| Communication connectors/messages | Provider evidence and imports | `CommunicationConnector`, `CommunicationSyncRun`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight` | Messages/chunks connect to threads/connectors/projects | Manual import, Fireflies, Slack, and ClickUp direct providers in MVP |
+| Communication connectors/messages | Provider evidence and imports | `CommunicationConnector`, `CommunicationSyncRun`, `CommunicationThread`, `CommunicationMessage`, `CommunicationMessageRevision`, `CommunicationAttachment`, `CommunicationMessageChunk`, `MessageInsight`, `ThreadInsight` | Messages/chunks connect to threads/connectors/projects | Manual import, Fireflies, Slack, ClickUp, and Granola direct providers in MVP |
 | Fireflies provider data | Fireflies transcript evidence | Communication models plus provider enum `fireflies_ai` | No Fireflies-specific primary table found | Provider URLs gated by env flags |
 | Dashboard snapshots | Dashboard read model | `DashboardSnapshot` | Optional project scope | Dashboard smoke and project summary |
 | Live Doc/viewer/provenance | Editable/viewable living doc sections | `LiveDocSectionDraft`, `LiveDocComment`, `LiveDocSectionRevision` plus document/artifact models | Drafts and revisions link to projects/artifacts/proposals | Frontend consumes API; DB verifies indexes |
@@ -756,7 +756,7 @@ Rules:
 | Socrates action apply | `SocratesAction`, target model | No | No | Maybe | Must require explicit apply |
 | Simple calendar event | `ProjectEvent` | No | No | No | External calendar sync disabled in MVP |
 | Dashboard | `DashboardSnapshot`, project/source tables | Maybe refresh job | No | Maybe | Dashboard freshness proof |
-| Provider gating | Communication provider config/tables | No | No | No | Direct providers limited to manual import, Fireflies, Slack, and ClickUp |
+| Provider gating | Communication provider config/tables | No | No | No | Direct providers limited to manual import, Fireflies, Slack, ClickUp, and Granola |
 | Client/internal leak check | Client share/auth/source tables | No | No | No | Backend filters API responses |
 
 ## 19. Backend HTTP Smoke Support

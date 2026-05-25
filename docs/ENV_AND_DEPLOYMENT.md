@@ -454,6 +454,21 @@ FIREFLIES_SMOKE_EXPECT_LIVE_API=false
 FIREFLIES_SMOKE_EXPECT_WEBHOOK=false
 FIREFLIES_SMOKE_KEEP_DATA=false
 
+GRANOLA_CONNECTOR_ENABLED=true
+GRANOLA_API_BASE_URL=https://public-api.granola.ai/v1
+GRANOLA_BACKFILL_ENABLED=true
+GRANOLA_INCREMENTAL_SYNC_ENABLED=true
+GRANOLA_WEBHOOKS_ENABLED=false
+GRANOLA_SYNC_BATCH_SIZE=10
+GRANOLA_MAX_BACKFILL_DAYS=30
+GRANOLA_MAX_NOTES_PER_SYNC=100
+GRANOLA_INCLUDE_TRANSCRIPT_DEFAULT=true
+GRANOLA_INCLUDE_SUMMARY_DEFAULT=true
+GRANOLA_INCLUDE_CALENDAR_EVENT_DEFAULT=true
+GRANOLA_INCLUDE_ATTENDEES_DEFAULT=true
+GRANOLA_WRITE_ACTIONS_ENABLED=false
+GRANOLA_ATTACHMENT_INGESTION_ENABLED=false
+
 CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference
 CONNECTOR_MANAGED_SECRET_PROVIDER=external_reference
 CONNECTOR_MANAGED_SECRET_PREFIX=orchestra/prod/
@@ -822,7 +837,9 @@ Raw prompts are not persisted by default. Redis-backed rate/concurrency limits a
 
 The MVP profile is controlled by `MVP_*` variables. `.env.example` is the local/full-backend example and is not the MVP deployment authority. For MVP production, copy `.env.mvp.example` to `.env`, keep `NODE_ENV=production` and `DEPLOYMENT_ENV=production`, then fill real `DATABASE_URL`, Redis, storage, AI, observability, cost, vault, and provider secrets privately. For MVP staging HTTP proof, use `.env.mvp.staging.example` with `NODE_ENV=production` and `DEPLOYMENT_ENV=staging`; this keeps production-like Node runtime behavior while applying staging validation. Do not commit `.env`.
 
-`.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps broad advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling `manual_import,fireflies_ai,slack,clickup`.
+`.env.mvp.example` sets `MVP_MODE=true`, `MVP_EQUAL_PROJECT_ACCESS=true`, `MVP_ENABLE_CLIENT_PORTAL=false`, `MVP_SIMPLE_CHANGE_APPLY=true`, `MVP_REQUIRE_MANAGER_APPROVAL=false`, `MVP_SHOW_VERSION_HISTORY=false`, and keeps broad advanced providers, finance, subscriptions, external calendar sync, and Calendly disabled while enabling `manual_import,fireflies_ai,slack,clickup,granola`.
+
+Granola uses API keys, not OAuth, in the current official docs. Personal and Enterprise API keys are created in the Granola desktop app under Settings -> Connectors -> API keys. Production managed-reference vault deployments must pass a `managedSecretRef`; raw Granola API keys must never be committed, logged, stored in connector config, or returned by APIs.
 
 Part 10 adds MVP smoke variables in `.env.example`: `MVP_SMOKE_BASE_URL`, manager/dev/client smoke credentials, `MVP_SMOKE_EXPECT_AI`, `MVP_SMOKE_EXPECT_WORKER`, `MVP_SMOKE_EXPECT_FIREFLIES_LIVE`, `MVP_SMOKE_KEEP_DATA`, `MVP_SMOKE_TIMEOUT_MS`, and `MVP_SMOKE_POLL_INTERVAL_MS`. Run `npm run smoke:http:preflight` before HTTP smoke. `smoke:mvp:http` should run against smoke-only users that are pre-seeded into the same staging org/project profile; dry-run/mock/preflight smoke does not prove launch readiness.
 

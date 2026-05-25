@@ -60,6 +60,7 @@ export interface CommunicationProviderAdapter {
     projectId: string;
     actorUserId: string;
     oauthState?: string;
+    body?: unknown;
   }): Promise<ProviderConnectResult>;
   handleOAuthCallback?(input: {
     code: string;

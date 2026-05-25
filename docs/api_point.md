@@ -3661,7 +3661,7 @@ The backend now enforces Socrates-specific prompt/evidence budgets through `SOCR
 
 For `mvp-v0`, endpoint paths remain the same. Runtime flags control whether selected manager-only MVP actions can be performed by active internal project members and whether advanced provider/finance/subscription/calendar/version-history surfaces are visible.
 
-Default MVP providers are `manual_import`, `fireflies_ai`, `slack`, and `clickup`. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Slack is conversation evidence. ClickUp is task/comment/work-status evidence with read-first OAuth, selected task/comment/event sync, and webhook verification when configured. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
+Default MVP providers are `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola`. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Slack is conversation evidence. ClickUp is task/comment/work-status evidence with read-first OAuth, selected task/comment/event sync, and webhook verification when configured. Granola is read-first meeting evidence with Step 1 API-key connection/readiness only; note sync, transcript normalization, webhooks, and writes are deferred. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
 
 ### MVP Part 2 responsibility endpoints
 
@@ -3906,7 +3906,7 @@ Apply calls existing domain services: document generation, manual context, persi
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, ClickUp, and Granola; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 4 adds read-first MVP MCP routes at `/v1/mcp/readiness`, `/v1/mcp/tokens`, `/v1/mcp/tokens/:tokenId/revoke`, and `/v1/mcp`. MCP is disabled unless `MCP_ENABLED=true`, uses hashed/revocable project-scoped tokens, is read-only by default, is local/team/internal only in MVP, applies MVP provider gating, and cannot mutate Product Brain, Live Doc, proposals, accepted decisions, source evidence, GitHub, or repository files. See `docs/ORCHESTRA_MCP_SERVER.md`.
 
@@ -3929,7 +3929,7 @@ Typical flow:
 3. `POST /v1/projects/:projectId/agent-files/default/generate` persists generated file versions inside Orchestra and returns `noRepoWrite: true`.
 4. `GET /v1/projects/:projectId/agent-files/file-sets/:fileSetId/files/:fileId/versions` lists generated versions for one file.
 
-Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, and ClickUp evidence are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+Step 1 does not write to GitHub, open PRs, commit files, create a CLI, auto-sync, expose MCP agent-file resources, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, ClickUp, and Granola evidence are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1 GitHub Integration Foundation
 

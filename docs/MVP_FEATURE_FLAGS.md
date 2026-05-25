@@ -53,7 +53,7 @@ Feature 13 Part 1 uses a GitHub App installation plus optional identity-only Git
 ```env
 MVP_MODE=false
 MVP_EQUAL_PROJECT_ACCESS=false
-MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup
+MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola
 MVP_ENABLE_ADVANCED_CONNECTORS=false
 MVP_ENABLE_CLIENT_PORTAL=true
 MVP_ENABLE_AUDIO_TRANSCRIPTION=false
@@ -77,7 +77,7 @@ MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES=application/pdf,application/vnd.openxmlforma
 ```env
 MVP_MODE=true
 MVP_EQUAL_PROJECT_ACCESS=true
-MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup
+MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola
 MVP_ENABLE_ADVANCED_CONNECTORS=false
 MVP_ENABLE_CLIENT_PORTAL=false
 MVP_ENABLE_AUDIO_TRANSCRIPTION=false
@@ -117,7 +117,7 @@ Use `.env.mvp.example` for production and `.env.mvp.staging.example` for staging
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. It does not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; export generation and MCP search filter disabled providers again. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. It does not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, ClickUp, and Granola; export generation and MCP search filter disabled providers again. See `docs/AGENT_CONTEXT_LAYER.md`.
 ## Feature 11 Step 4 MCP Flags
 
 MVP MCP is enabled in the MVP example/deployment profile for local/team/internal readiness checks. The code default remains disabled unless `MCP_ENABLED=true` is set, and client-facing MCP remains unavailable in MVP.

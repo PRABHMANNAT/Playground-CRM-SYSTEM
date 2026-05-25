@@ -141,7 +141,7 @@ export class ConnectorsService {
     });
   }
 
-  async connect(projectId: string, provider: string, actorUserId: string) {
+  async connect(projectId: string, provider: string, actorUserId: string, body?: unknown) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     this.assertProviderEnabledForMvp(provider as CommunicationProvider);
     const adapter = this.adapters.get(provider);
@@ -169,7 +169,7 @@ export class ConnectorsService {
         ? await this.createOAuthState(project.orgId, projectId, provider as CommunicationProvider, actorUserId)
         : undefined;
 
-    const adapterResult = await adapter.connect({ projectId, actorUserId, oauthState: stateToken });
+    const adapterResult = await adapter.connect({ projectId, actorUserId, oauthState: stateToken, body });
     assertConnectorConfigIsCredentialSafe(adapterResult.config ?? {});
 
     const connector = existing

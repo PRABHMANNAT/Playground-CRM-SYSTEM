@@ -251,6 +251,7 @@ enum CommunicationProvider {
   whatsapp_business
   fireflies_ai
   clickup
+  granola
 }
 
 enum CommunicationConnectorStatus {

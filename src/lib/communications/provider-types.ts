@@ -6,7 +6,8 @@ export const communicationProviders = [
   "microsoft_teams",
   "whatsapp_business",
   "fireflies_ai",
-  "clickup"
+  "clickup",
+  "granola"
 ] as const;
 
 export type CommunicationProviderName = (typeof communicationProviders)[number];
@@ -134,6 +135,28 @@ export const communicationProviderMetadata: Record<CommunicationProviderName, Co
     writeActionsEnabled: false,
     step1Scope: "implemented",
     deferredFeatures: ["clickup_write_actions", "clickup_attachment_ingestion", "clickup_docs_ingestion"]
+  },
+  granola: {
+    provider: "granola",
+    displayName: "Granola",
+    category: "meeting",
+    evidenceKind: "meeting_evidence",
+    description: "Granola meeting notes, summaries, and transcript evidence.",
+    normalizesTo: "communication_threads_messages",
+    readFirst: true,
+    truthGated: true,
+    mutatesProductBrain: false,
+    mutatesLiveDoc: false,
+    writeActionsEnabled: false,
+    step1Scope: "foundation_only",
+    deferredFeatures: [
+      "granola_webhooks",
+      "granola_write_actions",
+      "granola_note_creation",
+      "granola_note_update",
+      "granola_deep_sync_intelligence",
+      "granola_transcript_normalization"
+    ]
   }
 };
 
@@ -145,7 +168,8 @@ export const implementedCommunicationProviders = [
   "microsoft_teams",
   "whatsapp_business",
   "fireflies_ai",
-  "clickup"
+  "clickup",
+  "granola"
 ] as const;
 
 export function isImplementedCommunicationProvider(provider: CommunicationProviderName) {

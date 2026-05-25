@@ -6347,7 +6347,7 @@ enum DecisionStatus {
 
 ### CommunicationProvider
 
-Values: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, `fireflies_ai`, `clickup`
+Values: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, `fireflies_ai`, `clickup`, `granola`
 
 ```prisma
 enum CommunicationProvider {
@@ -6359,6 +6359,7 @@ enum CommunicationProvider {
   whatsapp_business
   fireflies_ai
   clickup
+  granola
 }
 ```
 
@@ -8612,7 +8613,7 @@ Communication validation schemas:
 
 Runtime facts:
 
-- Providers are defined by the Prisma `CommunicationProvider` enum and module Zod schemas: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, `fireflies_ai`, and `clickup`.
+- Providers are defined by the Prisma `CommunicationProvider` enum and module Zod schemas: `manual_import`, `slack`, `gmail`, `outlook`, `microsoft_teams`, `whatsapp_business`, `fireflies_ai`, `clickup`, and `granola`.
 - Connector statuses are `pending_auth`, `connected`, `syncing`, `error`, and `revoked`.
 - Provider readiness DTOs expose state, missing configuration names, and deferred capabilities only; they must not expose secret values.
 - Raw OAuth tokens are credential-vault material. Prisma connector rows store internal vault references only, and API DTOs strip those references.
@@ -8981,7 +8982,7 @@ Source: `src/config/env.ts`.
 | UPTIME_CHECK_URLS | z.string().default("") | "" | no | no |
 | MVP_MODE | booleanString("false") | - | yes | no |
 | MVP_EQUAL_PROJECT_ACCESS | booleanString("false") | - | yes | no |
-| MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai,slack,clickup") | - | yes | no |
+| MVP_ENABLED_COMMUNICATION_PROVIDERS | communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola") | - | yes | no |
 | MVP_ENABLE_ADVANCED_CONNECTORS | booleanString("false") | - | yes | no |
 | MVP_ENABLE_CLIENT_PORTAL | booleanString("true") | - | yes | no |
 | MVP_ENABLE_AUDIO_TRANSCRIPTION | booleanString("false") | - | yes | no |

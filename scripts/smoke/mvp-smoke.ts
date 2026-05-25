@@ -306,7 +306,7 @@ export const MVP_SMOKE_STEP_PLAN: MvpSmokeStep[] = [
   { id: "action_apply", title: "Apply Socrates action", method: "POST", path: "/v1/projects/:projectId/socrates/actions/:actionId/apply", assertion: "action is applied and mutation visible", critical: true },
   { id: "calendar", title: "Create/list simple calendar event", method: "POST", path: "/v1/projects/:projectId/meetings", assertion: "calendarEventId exists and is listed", critical: true },
   { id: "dashboard", title: "Fetch dashboard summary", method: "GET", path: "/v1/projects/:projectId/dashboard", assertion: "MVP dashboard has bounded summaries and no disabled ops data", critical: true },
-  { id: "provider_gating", title: "Verify MVP provider profile", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "manual_import/fireflies_ai/slack/clickup visible and Gmail/Outlook/Teams/WhatsApp disabled", critical: true },
+  { id: "provider_gating", title: "Verify MVP provider profile", method: "GET", path: "/v1/projects/:projectId/connectors/readiness", assertion: "manual_import/fireflies_ai/slack/clickup/granola visible and Gmail/Outlook/Teams/WhatsApp disabled", critical: true },
   { id: "advanced_ops_gating", title: "Verify finance/subscriptions/cost disabled", method: "GET", path: "/v1/projects/:projectId/financials", assertion: "advanced ops return feature_disabled", critical: true },
   { id: "client_internal_denied", title: "Verify client/internal leakage blocked", method: "GET", path: "/v1/projects/:projectId/communications/timeline", assertion: "client JWT denied from internal route", critical: true },
   { id: "project_scope", title: "Verify created IDs are project-scoped", method: "GET", path: "/v1/projects/:projectId", assertion: "created IDs resolve only under the project", critical: true },
@@ -928,7 +928,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
     const provider = row.provider;
     if (typeof provider === "string") byProvider.set(provider, row);
   }
-  for (const provider of ["manual_import", "fireflies_ai", "slack", "clickup"]) {
+  for (const provider of ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} readiness is present`, readiness);
     runner.assert(step, optionalStringPath(row, ["readiness", "state"]) !== "disabled", `${provider} is enabled in MVP`, row);
@@ -937,6 +937,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
   }
   runner.assert(step, optionalStringPath(byProvider.get("slack"), ["metadata", "evidenceKind"]) === "conversation_evidence", "Slack is conversation evidence", byProvider.get("slack"));
   runner.assert(step, optionalStringPath(byProvider.get("clickup"), ["metadata", "evidenceKind"]) === "task_work_status_evidence", "ClickUp is task/work-status evidence", byProvider.get("clickup"));
+  runner.assert(step, optionalStringPath(byProvider.get("granola"), ["metadata", "evidenceKind"]) === "meeting_evidence", "Granola is meeting evidence", byProvider.get("granola"));
   for (const provider of ["gmail", "outlook", "microsoft_teams", "whatsapp_business"]) {
     const row = byProvider.get(provider);
     runner.assert(step, Boolean(row), `${provider} disabled readiness is present`, readiness);
@@ -1859,6 +1860,19 @@ async function runHttp(config: MvpSmokeConfig) {
       runner.assert(step, JSON.stringify(clickup.body).includes("pk_") === false, "ClickUp connect response does not expose personal tokens", clickup.body);
     } else {
       runner.assert(step, extractErrorCode(clickup) === "communication_provider_not_ready", "ClickUp missing env is readiness-gated instead of 500", clickup.body);
+    }
+    const granola = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/connectors/granola/connect`,
+      { managedSecretRef: "orchestra/smoke/granola", keyType: "personal", config: { includeTranscript: true } },
+      { token: managerToken, expectStatuses: [200, 503] }
+    );
+    if (granola.statusCode === 200) {
+      runner.assert(step, optionalStringPath(dataOf(granola), ["status"]) === "connected", "Granola API-key connect returns connected status", granola.body);
+      runner.assert(step, !/grn_|apiKey|Bearer|credentialsRef/i.test(JSON.stringify(granola.body)), "Granola connect response does not expose API key material", granola.body);
+    } else {
+      runner.assert(step, extractErrorCode(granola) === "communication_provider_not_ready", "Granola missing env is readiness-gated instead of 500", granola.body);
     }
   });
 

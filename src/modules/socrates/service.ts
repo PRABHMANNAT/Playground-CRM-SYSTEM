@@ -1026,7 +1026,7 @@ export class SocratesService {
       latestDrift ? `Drift status: ${latestDrift.status}; highest severity ${latestDrift.highestSeverity}; critical findings ${latestDrift.criticalFindingCount}.` : "Drift status: not checked yet.",
       lastSync ? `Last sync run: ${lastSync.mode} (${lastSync.status}).` : "Last sync run: none recorded.",
       "",
-      "MVP mode includes manual_import, Fireflies, Slack, and ClickUp evidence by default; disabled provider evidence remains excluded. Agent-file metadata does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence."
+      "MVP mode includes manual_import, Fireflies, Slack, ClickUp, and Granola evidence by default; disabled provider evidence remains excluded. Agent-file metadata does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence."
     ].join("\n");
 
     return {
@@ -1997,7 +1997,7 @@ export class SocratesService {
 
     return {
       answer_md:
-        "In MVP mode, the allowed communication provider profile is manual import, Fireflies.ai, Slack, and ClickUp. Slack is conversation evidence and requires Slack configuration to connect. ClickUp is task/comment/work-status evidence with read-first OAuth, selected sync/backfill, webhook verification, and shared communication intelligence when configured. Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup stays disabled unless explicitly enabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
+        "In MVP mode, the allowed communication provider profile is manual import, Fireflies.ai, Slack, ClickUp, and Granola. Slack is conversation evidence and requires Slack configuration to connect. ClickUp is task/comment/work-status evidence with read-first OAuth, selected sync/backfill, webhook verification, and shared communication intelligence when configured. Granola is read-first meeting evidence with API-key connection only in Step 1; note sync, transcript normalization, webhooks, and writes are deferred. Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup stays disabled unless explicitly enabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
       citations,
       open_targets: openTargets,
       suggested_prompts: [],

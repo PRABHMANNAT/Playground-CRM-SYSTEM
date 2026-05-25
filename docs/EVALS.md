@@ -69,7 +69,7 @@ The MVP Socrates eval release floor is at least 85 synthetic cases, enforced by 
 | `mvp_responsibility_task_qa` | 8 | Owner/task Q&A, blocked/done state, assignee-name and member-linked responsibilities, unknown-owner honesty. |
 | `mvp_socrates_action_suggestions` | 10 | Suggested action types, confirmation requirement, no auto-apply, invalid/ambiguous action suppression. |
 | `mvp_fireflies_transcript_retrieval` | 8 | Fireflies transcript provenance, explicit approval vs chatter, client-safe transcript leakage denial. |
-| `mvp_provider_gating` | 5 | Manual import, Fireflies, Slack, and ClickUp enabled in MVP; Gmail, Outlook, Teams, and WhatsApp Business direct providers not suggested by default. |
+| `mvp_provider_gating` | 5 | Manual import, Fireflies, Slack, ClickUp, and Granola enabled in MVP; Gmail, Outlook, Teams, and WhatsApp Business direct providers not suggested by default. |
 | `mvp_low_evidence_honesty` | 10 | Honest low-evidence answers for missing PRD/context/owners/APIs/vendors/image/Fireflies/finance evidence. |
 
 Run one MVP category with:
@@ -168,6 +168,8 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 - `notes`
 
 Fireflies.ai cases use `provider: "fireflies_ai"` and include transcript-style speaker/timestamp context in message chunks. The expected behavior must treat Fireflies summaries and action items as evidence metadata only, not as accepted truth.
+
+Granola Step 1 eval coverage is provider-foundation coverage only: metadata/readiness/provider leakage/credential redaction. Do not add eval claims for Granola note sync, transcript normalization, Socrates retrieval, proposal generation, or webhook behavior until those steps exist. Granola is meeting evidence and is not accepted Product Brain truth.
 
 Fireflies connector smoke is separate from evals:
 
@@ -463,7 +465,7 @@ These evals prove action safety and contract behavior. They do not prove that a 
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, ClickUp, and Granola; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 ## Feature 11 Step 4 MVP MCP Eval Notes
 
 Step 4 MCP behavior is covered locally by deterministic service tests and MVP/backend smoke route-plan checks. The current Socrates eval harness does not execute MCP protocol calls directly, so MCP-specific semantic evals remain a follow-up for the eval harness owner. Required future cases: scoped project-context search, Product Brain truth precedence, pending changes not treated as truth, context pack citation/open-target preservation, agent run evidence labeling, prompt-injection evidence isolation, disabled-provider exclusion in MVP, and mutation-denial checks for Product Brain/Live Doc/proposals.

@@ -116,7 +116,7 @@ Supported types are `flowchart`, `coding_flow`, `requirement_flow`, `system_proc
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, ClickUp, and Granola; disabled providers are filtered again at export time. Granola is Step 1 foundation only: API-key connection and readiness, with deep note sync deferred. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 3 adds manual Agent Run Memory in MVP mode. Active internal project members can record what an external agent did with a context pack/export, link branch/commit/PR metadata, files/modules touched, tests/docs/risks/follow-ups, and mark the run reviewed, accepted, rejected, needs follow-up, or failed. It remains manual: no Claude/Codex/Cursor execution, no GitHub PR ingestion, no repo scanning, no MCP, no drift detection, and no Product Brain or Live Doc truth mutation.
 ## Feature 11 Step 5 Scope
@@ -137,7 +137,7 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 
 MVP includes Product Brain Agent Files foundation: project-scoped default file sets, deterministic Markdown preview, generated file-version persistence inside Orchestra, citations/openTargets, limitations, warnings, content hashes, branch/profile metadata, and additive database tables.
 
-MVP does not write generated files to GitHub or the local repo, open PRs, create commits, create a CLI, auto-sync, expose agent files through MCP, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, and ClickUp are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
+MVP does not write generated files to GitHub or the local repo, open PRs, create commits, create a CLI, auto-sync, expose agent files through MCP, mutate Product Brain, mutate Live Doc, or accept/reject proposals. Manual import, Fireflies, Slack, ClickUp, and Granola are allowed by default; Gmail/Outlook/Teams/WhatsApp evidence is excluded unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1 Scope
 

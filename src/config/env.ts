@@ -50,7 +50,8 @@ const communicationProviderValues = [
   "outlook",
   "microsoft_teams",
   "whatsapp_business",
-  "fireflies_ai"
+  "fireflies_ai",
+  "granola"
 ] as const;
 
 function communicationProviderList(defaultValue: string) {
@@ -120,7 +121,7 @@ const envSchema = z.object({
   UPTIME_CHECK_URLS: z.string().default(""),
   MVP_MODE: booleanString("false"),
   MVP_EQUAL_PROJECT_ACCESS: booleanString("false"),
-  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup"),
+  MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola"),
   MVP_ENABLE_ADVANCED_CONNECTORS: booleanString("false"),
   MVP_ENABLE_CLIENT_PORTAL: booleanString("true"),
   MVP_ENABLE_AUDIO_TRANSCRIPTION: booleanString("false"),
@@ -241,6 +242,20 @@ const envSchema = z.object({
   CLICKUP_ATTACHMENT_INGESTION_ENABLED: booleanString("false"),
   CLICKUP_WRITE_ACTIONS_ENABLED: booleanString("false"),
   CLICKUP_PERSONAL_TOKEN_DIAGNOSTIC_ENABLED: booleanString("false"),
+  GRANOLA_CONNECTOR_ENABLED: booleanString("true"),
+  GRANOLA_API_BASE_URL: z.string().url().default("https://public-api.granola.ai/v1"),
+  GRANOLA_BACKFILL_ENABLED: booleanString("true"),
+  GRANOLA_INCREMENTAL_SYNC_ENABLED: booleanString("true"),
+  GRANOLA_WEBHOOKS_ENABLED: booleanString("false"),
+  GRANOLA_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(30).default(10),
+  GRANOLA_MAX_BACKFILL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  GRANOLA_MAX_NOTES_PER_SYNC: z.coerce.number().int().min(1).max(500).default(100),
+  GRANOLA_INCLUDE_TRANSCRIPT_DEFAULT: booleanString("true"),
+  GRANOLA_INCLUDE_SUMMARY_DEFAULT: booleanString("true"),
+  GRANOLA_INCLUDE_CALENDAR_EVENT_DEFAULT: booleanString("true"),
+  GRANOLA_INCLUDE_ATTENDEES_DEFAULT: booleanString("true"),
+  GRANOLA_WRITE_ACTIONS_ENABLED: booleanString("false"),
+  GRANOLA_ATTACHMENT_INGESTION_ENABLED: booleanString("false"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),

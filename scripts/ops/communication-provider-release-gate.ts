@@ -21,7 +21,7 @@ export interface CommunicationProviderGateStep {
 }
 
 export interface CommunicationProviderReleaseGateReport {
-  feature: "slack_clickup_communication_providers";
+  feature: "slack_clickup_granola_communication_providers";
   profile: Profile;
   status: GateStatus;
   canBeUsedForLaunchProof: boolean;
@@ -40,7 +40,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "../..");
 
-const MVP_ALLOWED_PROVIDERS = ["manual_import", "fireflies_ai", "slack", "clickup"];
+const MVP_ALLOWED_PROVIDERS = ["manual_import", "fireflies_ai", "slack", "clickup", "granola"];
 const MVP_HIDDEN_PROVIDERS = ["gmail", "outlook", "microsoft_teams", "whatsapp_business"];
 const REQUIRED_MODELS = [
   "CommunicationConnector",
@@ -60,7 +60,7 @@ const REQUIRED_MODELS = [
 ];
 
 const SECRET_PATTERN =
-  /\b(xox[abprs]-[A-Za-z0-9-]{12,}|pk_[A-Za-z0-9_=-]{20,}|sk-[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
+  /\b(xox[abprs]-[A-Za-z0-9-]{12,}|pk_[A-Za-z0-9_=-]{20,}|grn_[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._~+/=-]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)/i;
 
 const FORBIDDEN_WRITE_PATTERNS = [
   /chat\.postMessage/i,
@@ -126,7 +126,7 @@ export async function evaluateCommunicationProviderReleaseGate(
   const profile = options.profile ?? "main";
   const stem = `communication-provider-release-gate-${profile}`;
   const report: CommunicationProviderReleaseGateReport = {
-    feature: "slack_clickup_communication_providers",
+    feature: "slack_clickup_granola_communication_providers",
     profile,
     status: "failed",
     canBeUsedForLaunchProof: false,
@@ -137,8 +137,8 @@ export async function evaluateCommunicationProviderReleaseGate(
     blockers: [],
     warnings: [
       "Dry-run/mock smoke is diagnostic only and is not HTTP launch proof.",
-      "Slack and ClickUp provider evidence is source evidence, not accepted Product Brain or Live Doc truth.",
-      "Live launch proof requires deployed HTTP smoke with real Slack and ClickUp credentials."
+      "Slack, ClickUp, and Granola provider evidence is source evidence, not accepted Product Brain or Live Doc truth.",
+      "Live launch proof requires deployed HTTP smoke with real Slack, ClickUp, and Granola credentials where live provider proof is claimed."
     ],
     proof: {},
     reportJsonPath: path.resolve(repoRoot, "artifacts", "ops", `${stem}.json`),
@@ -150,14 +150,14 @@ export async function evaluateCommunicationProviderReleaseGate(
     for (const model of REQUIRED_MODELS) {
       assertStep(step, schema.includes(`model ${model}`), `Prisma schema includes ${model}`);
     }
-    assertStep(step, /enum CommunicationProvider[\s\S]*slack[\s\S]*clickup/i.test(schema), "CommunicationProvider enum includes Slack and ClickUp");
-    assertStep(step, !/model\s+(Slack|ClickUp)(Message|Thread|Task|Comment)/i.test(schema), "No provider-specific Slack/ClickUp message subsystem tables");
+    assertStep(step, /enum CommunicationProvider[\s\S]*slack[\s\S]*clickup[\s\S]*granola/i.test(schema), "CommunicationProvider enum includes Slack, ClickUp, and Granola");
+    assertStep(step, !/model\s+(Slack|ClickUp|Granola)(Message|Thread|Task|Comment|Note|Transcript|Segment|Summary)/i.test(schema), "No provider-specific Slack/ClickUp/Granola message subsystem tables");
     const migrations = await readAllMigrations();
     assertStep(step, !/\bDROP\s+(TABLE|COLUMN|TYPE)\b/i.test(migrations), "Migrations do not drop tables, columns, or types");
     assertStep(step, !/\bTRUNCATE\b|\bDELETE\s+FROM\b/i.test(migrations), "Migrations do not truncate or delete data");
     assertStep(
       step,
-      !/ADD\s+COLUMN[\s\S]{0,120}(slack|clickup)[\s\S]{0,80}(token|secret|credential)|"(?:slack|clickup)[^"]*(?:token|secret|credential)"/i.test(migrations),
+      !/ADD\s+COLUMN[\s\S]{0,120}(slack|clickup|granola)[\s\S]{0,80}(token|secret|credential)|"(?:slack|clickup|granola)[^"]*(?:token|secret|credential)"/i.test(migrations),
       "Migrations do not add raw provider credential columns"
     );
   });
@@ -183,17 +183,22 @@ export async function evaluateCommunicationProviderReleaseGate(
       "CLICKUP_REDIRECT_URI",
       "CLICKUP_WEBHOOK_SECRET_STORAGE_MODE",
       "CLICKUP_WRITE_ACTIONS_ENABLED",
-      "CLICKUP_ATTACHMENT_INGESTION_ENABLED"
+      "CLICKUP_ATTACHMENT_INGESTION_ENABLED",
+      "GRANOLA_CONNECTOR_ENABLED",
+      "GRANOLA_API_BASE_URL",
+      "GRANOLA_WRITE_ACTIONS_ENABLED",
+      "GRANOLA_ATTACHMENT_INGESTION_ENABLED"
     ]) {
       assertStep(step, envSource.includes(key) && envExample.includes(key), `${key} is validated and documented in env example`);
     }
-    assertStep(step, providerTypes.includes("slack") && providerTypes.includes("clickup"), "Provider metadata registers Slack and ClickUp");
-    assertStep(step, readiness.includes("SLACK_SIGNING_SECRET") && readiness.includes("CLICKUP_WEBHOOK_SECRET"), "Readiness gates signing/webhook secrets without exposing values");
+    assertStep(step, providerTypes.includes("slack") && providerTypes.includes("clickup") && providerTypes.includes("granola"), "Provider metadata registers Slack, ClickUp, and Granola");
+    assertStep(step, readiness.includes("SLACK_SIGNING_SECRET") && readiness.includes("CLICKUP_WEBHOOK_SECRET") && readiness.includes("GRANOLA_API_BASE_URL"), "Readiness gates provider configuration without exposing values");
     assertStep(step, envSource.includes("SLACK_WRITE_ACTIONS_ENABLED") && envSource.includes("must remain disabled"), "Env validation blocks Slack write actions");
     assertStep(step, envSource.includes("CLICKUP_WRITE_ACTIONS_ENABLED") && envSource.includes("write actions must remain disabled"), "Env validation blocks ClickUp write actions");
+    assertStep(step, envSource.includes("GRANOLA_WRITE_ACTIONS_ENABLED") && readiness.includes("granola_write_actions_must_remain_disabled"), "Readiness flags Granola write actions as disabled");
     if (profile === "mvp") {
       for (const provider of MVP_ALLOWED_PROVIDERS) {
-        assertStep(step, envMvpExample.includes("MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup"), `MVP env allows ${provider}`);
+        assertStep(step, envMvpExample.includes("MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola"), `MVP env allows ${provider}`);
       }
       const mvpProviderEnvLine = envMvpExample
         .split(/\r?\n/)
@@ -230,7 +235,7 @@ export async function evaluateCommunicationProviderReleaseGate(
 
   await addStep(report, "read-only truth-model guardrails", async (step) => {
     const sources = await readCommunicationSources();
-    assertStep(step, !FORBIDDEN_WRITE_PATTERNS.some((pattern) => pattern.test(sources)), "Slack/ClickUp sources expose no provider writes or direct truth mutation");
+    assertStep(step, !FORBIDDEN_WRITE_PATTERNS.some((pattern) => pattern.test(sources)), "Slack/ClickUp/Granola sources expose no provider writes or direct truth mutation");
     assertStep(step, sources.includes("writeActionsEnabled: false") || sources.includes("writesEnabled: false"), "Provider outputs declare writes disabled");
     assertStep(step, sources.includes("needs_review") || sources.includes("pending"), "Proposal candidates remain review-gated");
     assertStep(step, sources.includes("isDeletedByProvider") || sources.includes("deletedProviderMessageIds"), "Deleted provider evidence has unavailable/deleted handling");
@@ -253,19 +258,19 @@ export async function evaluateCommunicationProviderReleaseGate(
     }
     assertStep(step, timeline.includes("sourceSubType") && timeline.includes("providerOpenTarget"), "Timeline exposes provider/source subtype filters and safe openTargets");
     assertStep(step, dashboard.includes("providerBreakdown") || dashboard.includes("communication"), "Dashboard includes communication provider pressure/read models");
-    assertStep(step, socratesDocs.includes("Slack") && socratesDocs.includes("ClickUp") && socratesDocs.includes("pending"), "Socrates docs distinguish Slack/ClickUp evidence from pending truth");
+    assertStep(step, socratesDocs.includes("Slack") && socratesDocs.includes("ClickUp") && socratesDocs.includes("Granola") && socratesDocs.includes("pending"), "Socrates docs distinguish Slack/ClickUp/Granola evidence from pending truth");
     assertStep(step, /dry-run\/mock/i.test(connectorsDocs) && /HTTP smoke/i.test(connectorsDocs), "Runbook distinguishes diagnostic smoke from HTTP launch proof");
-    assertStep(step, evalDocs.includes("ClickUp") && evalDocs.includes("Slack"), "Eval docs cover Slack and ClickUp provider cases");
+    assertStep(step, evalDocs.includes("ClickUp") && evalDocs.includes("Slack") && evalDocs.includes("Granola"), "Eval docs cover Slack, ClickUp, and Granola provider cases");
     assertStep(step, smoke.includes("communications") || smoke.includes("Communication"), "Backend smoke covers communication loop");
     if (profile === "mvp") {
-      assertStep(step, mvpSmoke.includes("manual_import") && mvpSmoke.includes("fireflies_ai") && mvpSmoke.includes("slack") && mvpSmoke.includes("clickup"), "MVP smoke checks the exact MVP provider list");
+      assertStep(step, mvpSmoke.includes("manual_import") && mvpSmoke.includes("fireflies_ai") && mvpSmoke.includes("slack") && mvpSmoke.includes("clickup") && mvpSmoke.includes("granola"), "MVP smoke checks the exact MVP provider list");
       assertStep(step, mvpSmoke.includes("gmail") && mvpSmoke.includes("communication_provider_disabled_in_mvp"), "MVP smoke checks hidden provider gating");
     }
   });
 
   await addStep(report, "secret and overclaim guardrails", async (step) => {
     const docsAndExamples = await readDocsAndExamples();
-    assertStep(step, !SECRET_PATTERN.test(docsAndExamples), "Docs/examples contain no high-confidence Slack/ClickUp token pattern");
+    assertStep(step, !SECRET_PATTERN.test(docsAndExamples), "Docs/examples contain no high-confidence Slack/ClickUp/Granola token pattern");
     assertStep(step, docsAndExamples.includes("Dry-run/mock smoke") && docsAndExamples.includes("not") && docsAndExamples.includes("launch proof"), "Docs do not overclaim dry-run/mock as launch proof");
     assertStep(step, docsAndExamples.includes("No raw") || docsAndExamples.includes("Never store raw"), "Docs warn against raw provider tokens/secrets");
   });
@@ -276,10 +281,10 @@ export async function evaluateCommunicationProviderReleaseGate(
     report.blockers.push(...failedSteps.flatMap((step) => step.failures));
   } else if (!options.allowMissingLiveDb && process.env.COMMUNICATION_PROVIDERS_LIVE_DB_VERIFIED !== "true") {
     report.status = "blocked";
-    report.blockers.push("Live Supabase schema/drift verification is required before Slack/ClickUp rollout.");
+    report.blockers.push("Live Supabase schema/drift verification is required before Slack/ClickUp/Granola rollout.");
   } else if (!options.allowMissingHttpSmoke && process.env.COMMUNICATION_PROVIDERS_HTTP_SMOKE_VERIFIED !== "true") {
     report.status = "blocked";
-    report.blockers.push("Deployed HTTP smoke with real Slack and ClickUp credentials is required for launch proof.");
+    report.blockers.push("Deployed HTTP smoke with real Slack, ClickUp, and Granola credentials is required for launch proof when live provider proof is claimed.");
   } else if (options.allowMissingLiveDb || options.allowMissingHttpSmoke) {
     report.status = "diagnostic_passed";
   } else {
@@ -308,6 +313,7 @@ async function readCommunicationSources() {
   const files = [
     "src/modules/communications/providers/slack.provider.ts",
     "src/modules/communications/providers/clickup.provider.ts",
+    "src/modules/communications/providers/granola.provider.ts",
     "src/modules/communications/connectors.service.ts",
     "src/modules/communications/sync.service.ts",
     "src/modules/communications/message-ingestion.service.ts",
@@ -342,7 +348,7 @@ async function persistReport(report: CommunicationProviderReleaseGateReport) {
   await writeFile(
     report.reportMarkdownPath,
     [
-      "# Slack + ClickUp Communication Provider Release Gate",
+      "# Slack + ClickUp + Granola Communication Provider Release Gate",
       "",
       `Generated at: ${report.generatedAt}`,
       `Profile: ${report.profile}`,

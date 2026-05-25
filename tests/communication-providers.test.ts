@@ -10,6 +10,7 @@ import { OutlookProvider } from "../src/modules/communications/providers/outlook
 import { TeamsProvider } from "../src/modules/communications/providers/teams.provider.js";
 import { WhatsAppBusinessProvider } from "../src/modules/communications/providers/whatsapp-business.provider.js";
 import { ClickUpProvider } from "../src/modules/communications/providers/clickup.provider.js";
+import { GranolaProvider } from "../src/modules/communications/providers/granola.provider.js";
 import { FirefliesProvider, verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
 import { ConnectorsService } from "../src/modules/communications/connectors.service.js";
 import { SyncService } from "../src/modules/communications/sync.service.js";
@@ -80,6 +81,20 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     CLICKUP_ATTACHMENT_INGESTION_ENABLED: false,
     CLICKUP_WRITE_ACTIONS_ENABLED: false,
     CLICKUP_PERSONAL_TOKEN_DIAGNOSTIC_ENABLED: false,
+    GRANOLA_CONNECTOR_ENABLED: true,
+    GRANOLA_API_BASE_URL: "https://public-api.granola.ai/v1",
+    GRANOLA_BACKFILL_ENABLED: true,
+    GRANOLA_INCREMENTAL_SYNC_ENABLED: true,
+    GRANOLA_WEBHOOKS_ENABLED: false,
+    GRANOLA_SYNC_BATCH_SIZE: 10,
+    GRANOLA_MAX_BACKFILL_DAYS: 30,
+    GRANOLA_MAX_NOTES_PER_SYNC: 100,
+    GRANOLA_INCLUDE_TRANSCRIPT_DEFAULT: true,
+    GRANOLA_INCLUDE_SUMMARY_DEFAULT: true,
+    GRANOLA_INCLUDE_CALENDAR_EVENT_DEFAULT: true,
+    GRANOLA_INCLUDE_ATTENDEES_DEFAULT: true,
+    GRANOLA_WRITE_ACTIONS_ENABLED: false,
+    GRANOLA_ATTACHMENT_INGESTION_ENABLED: false,
     GOOGLE_CLIENT_ID: "google-client-id",
     GOOGLE_CLIENT_SECRET: "google-client-secret",
     GOOGLE_REDIRECT_URI: "http://localhost:3000/v1/oauth/google/callback",
@@ -125,9 +140,9 @@ function createEnv(overrides: Record<string, unknown> = {}) {
 }
 
 describe("communication layer C3 providers", () => {
-  it("declares Slack and ClickUp as evidence-only communication providers", () => {
+  it("declares Slack, ClickUp, and Granola as evidence-only communication providers", () => {
     expect(communicationProviders).toEqual(
-      expect.arrayContaining(["manual_import", "fireflies_ai", "slack", "clickup"])
+      expect.arrayContaining(["manual_import", "fireflies_ai", "slack", "clickup", "granola"])
     );
     expect(getCommunicationProviderMetadata("slack")).toMatchObject({
       category: "conversation",
@@ -150,6 +165,24 @@ describe("communication layer C3 providers", () => {
       mutatesLiveDoc: false,
       writeActionsEnabled: false
     });
+    expect(getCommunicationProviderMetadata("granola")).toMatchObject({
+      displayName: "Granola",
+      category: "meeting",
+      evidenceKind: "meeting_evidence",
+      step1Scope: "foundation_only",
+      normalizesTo: "communication_threads_messages",
+      readFirst: true,
+      truthGated: true,
+      mutatesProductBrain: false,
+      mutatesLiveDoc: false,
+      writeActionsEnabled: false,
+      deferredFeatures: expect.arrayContaining([
+        "granola_webhooks",
+        "granola_write_actions",
+        "granola_deep_sync_intelligence",
+        "granola_transcript_normalization"
+      ])
+    });
   });
 
   beforeEach(() => {
@@ -171,7 +204,8 @@ describe("communication layer C3 providers", () => {
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: undefined,
       WHATSAPP_READINESS_MODE: "disabled",
       FIREFLIES_READINESS_MODE: "api",
-      FIREFLIES_API_KEY: undefined
+      FIREFLIES_API_KEY: undefined,
+      GRANOLA_API_BASE_URL: undefined
     });
 
     expect(getProviderReadiness(missingEnv, "manual_import")).toMatchObject({
@@ -228,19 +262,38 @@ describe("communication layer C3 providers", () => {
       canManualImport: true,
       canSync: false
     });
+    expect(getProviderReadiness(missingEnv, "granola")).toMatchObject({
+      state: "readiness_gated",
+      missingConfig: expect.arrayContaining(["GRANOLA_API_BASE_URL"]),
+      canConnect: false
+    });
+    expect(getProviderReadiness(createEnv(), "granola")).toMatchObject({
+      state: "enabled",
+      canConnect: true,
+      canSync: false,
+      canWebhook: false,
+      reasons: expect.arrayContaining(["granola_connector_not_connected"])
+    });
+    expect(getProviderReadiness(createEnv(), "granola", { status: "connected" })).toMatchObject({
+      state: "enabled",
+      canConnect: true,
+      canSync: true,
+      canWebhook: false
+    });
   });
 
-  it("keeps the MVP provider profile to manual import, Fireflies, Slack, and ClickUp", () => {
+  it("keeps the MVP provider profile to manual import, Fireflies, Slack, ClickUp, and Granola", () => {
     const env = createEnv({
       MVP_MODE: true,
       MVP_EQUAL_PROJECT_ACCESS: true,
-      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
+      MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola"],
       MVP_ENABLE_ADVANCED_CONNECTORS: false
     });
 
-    expect(getMvpEnabledCommunicationProviders(env)).toEqual(["manual_import", "fireflies_ai", "slack", "clickup"]);
+    expect(getMvpEnabledCommunicationProviders(env)).toEqual(["manual_import", "fireflies_ai", "slack", "clickup", "granola"]);
     expect(shouldExposeAdvancedConnector(env, "slack")).toBe(true);
     expect(shouldExposeAdvancedConnector(env, "clickup")).toBe(true);
+    expect(shouldExposeAdvancedConnector(env, "granola")).toBe(true);
     expect(shouldExposeAdvancedConnector(env, "gmail")).toBe(false);
     expect(shouldExposeAdvancedConnector(env, "outlook")).toBe(false);
     expect(shouldExposeAdvancedConnector(env, "microsoft_teams")).toBe(false);
@@ -1501,6 +1554,156 @@ describe("communication layer C3 providers", () => {
     expect(putCredential).not.toHaveBeenCalled();
     expect(prisma.communicationConnector.update).not.toHaveBeenCalled();
     expect(JSON.stringify(prisma.communicationConnector.create.mock.calls)).not.toContain("apiKey");
+  });
+
+  it("connects Granola with vault-only API-key storage and safe connector config", async () => {
+    const env = createEnv({ CONNECTOR_CREDENTIAL_VAULT_MODE: "memory" });
+    const putCredential = vi.fn(async () => ({ ref: "vault:granola:connector-1" }));
+    const prisma = {
+      project: {
+        findUnique: vi.fn(async () => ({ id: "project-1", orgId: "org-1" })),
+        findUniqueOrThrow: vi.fn(async () => ({ orgId: "org-1" }))
+      },
+      communicationConnector: {
+        findFirst: vi.fn(async () => null),
+        create: vi.fn(async (args) => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "granola",
+          accountLabel: args.data.accountLabel,
+          status: args.data.status,
+          configJson: args.data.configJson
+        })),
+        update: vi.fn(async (args) => ({
+          id: "connector-1",
+          projectId: "project-1",
+          provider: "granola",
+          accountLabel: "Granola Personal",
+          status: "connected",
+          configJson: {},
+          ...args.data
+        }))
+      },
+      jobRun: {
+        upsert: vi.fn(async () => undefined)
+      }
+    } as any;
+    const audit = { record: vi.fn(async () => undefined) };
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager", isActive: true })) } as any,
+      audit as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      { putCredential } as any,
+      new Map([["granola", new GranolaProvider(env)]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+
+    const result = await service.connect("project-1", "granola", "manager-1", {
+      apiKey: "grn_testapikey123456",
+      keyType: "personal",
+      config: {
+        selectedFolderIds: ["fol_123"],
+        includeTranscript: true,
+        includeSummary: true,
+        syncBatchSize: 30
+      }
+    });
+
+    expect(result).toMatchObject({
+      connectorId: "connector-1",
+      provider: "granola",
+      status: "connected",
+      redirectUrl: null
+    });
+    expect(putCredential).toHaveBeenCalledWith({
+      provider: "granola",
+      connectorId: "connector-1",
+      credential: expect.objectContaining({
+        mode: "api_key",
+        apiKey: "grn_testapikey123456",
+        keyType: "personal"
+      })
+    });
+    expect(prisma.communicationConnector.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "connector-1" },
+        data: { credentialsRef: "vault:granola:connector-1" }
+      })
+    );
+    const persistedConnectorPayload = JSON.stringify(prisma.communicationConnector.create.mock.calls);
+    expect(persistedConnectorPayload).not.toContain("grn_testapikey123456");
+    expect(persistedConnectorPayload).not.toContain("apiKey");
+    expect(persistedConnectorPayload).not.toContain("Authorization");
+    expect(JSON.stringify(result)).not.toContain("grn_testapikey123456");
+    expect(JSON.stringify(audit.record.mock.calls)).not.toContain("grn_testapikey123456");
+  });
+
+  it("requires managed Granola secret references in managed-reference vault mode", async () => {
+    const env = createEnv({ CONNECTOR_CREDENTIAL_VAULT_MODE: "managed_reference" });
+    const provider = new GranolaProvider(env);
+
+    await expect(
+      provider.connect({
+        projectId: "project-1",
+        actorUserId: "manager-1",
+        body: { apiKey: "grn_testapikey123456", keyType: "personal" }
+      })
+    ).rejects.toMatchObject({ code: "granola_managed_secret_ref_required" });
+
+    await expect(
+      provider.connect({
+        projectId: "project-1",
+        actorUserId: "manager-1",
+        body: {
+          managedSecretRef: "orchestra/granola/connector-1",
+          keyType: "enterprise",
+          config: { workspaceScope: "team_space" }
+        }
+      })
+    ).resolves.toMatchObject({
+      mode: "connected",
+      status: "connected",
+      config: expect.objectContaining({
+        keyType: "enterprise",
+        workspaceScope: "team_space"
+      }),
+      credential: {
+        mode: "managed_reference",
+        managedSecretRef: "orchestra/granola/connector-1",
+        keyType: "enterprise",
+        createdAt: expect.any(String)
+      }
+    });
+  });
+
+  it("keeps Granola Step 1 free of OAuth, webhook, write, and deep sync behavior", async () => {
+    const env = createEnv();
+    const provider = new GranolaProvider(env);
+
+    await expect(provider.registerWebhook?.({ connector: {} as any, credential: null, endpointUrl: "https://api.example.test/v1/webhooks/granola" })).rejects.toMatchObject({
+      code: "granola_webhooks_not_supported"
+    });
+    await expect(provider.verifyWebhook?.({ headers: {}, rawBody: "{}", body: {}, connectors: [] })).rejects.toMatchObject({
+      code: "granola_webhooks_not_supported"
+    });
+    await expect(
+      provider.sync({
+        projectId: "project-1",
+        connector: { id: "connector-1" } as any,
+        credential: null,
+        syncType: "manual",
+        batchSize: 10,
+        maxBackfillDays: 30
+      })
+    ).resolves.toMatchObject({
+      queued: false,
+      summary: {
+        provider: "granola",
+        reason: "granola_note_sync_deferred_to_step_2"
+      }
+    });
   });
 
   it("does not expose connector credential references after update or revoke", async () => {

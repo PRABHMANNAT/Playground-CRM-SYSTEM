@@ -238,6 +238,8 @@ export class SyncService {
               ? this.env.SLACK_SYNC_BATCH_SIZE
               : connector.provider === "clickup"
                 ? this.env.CLICKUP_SYNC_BATCH_SIZE
+                : connector.provider === "granola"
+                  ? this.env.GRANOLA_SYNC_BATCH_SIZE
                 : this.env.CONNECTOR_SYNC_BATCH_SIZE,
         maxBackfillDays:
           connector.provider === "fireflies_ai"
@@ -246,6 +248,8 @@ export class SyncService {
               ? this.env.SLACK_MAX_BACKFILL_DAYS
               : connector.provider === "clickup"
                 ? this.env.CLICKUP_MAX_BACKFILL_DAYS
+                : connector.provider === "granola"
+                  ? this.env.GRANOLA_MAX_BACKFILL_DAYS
                 : this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS
       });
 

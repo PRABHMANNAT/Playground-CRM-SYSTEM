@@ -544,6 +544,7 @@ Project-scoped provider-agnostic communication connectors.
   - `whatsapp_business`
   - `fireflies_ai`
   - `clickup`
+  - `granola`
 - `account_label` text
 - `status` enum:
   - `pending_auth`
@@ -572,6 +573,7 @@ Project-scoped provider-agnostic communication connectors.
 - `fireflies_ai` is stored as the same provider-agnostic connector type. Manual transcript import works without live credentials; API/webhook modes require `FIREFLIES_*` env readiness and still keep API keys/webhook secrets out of connector rows and API DTOs.
 - `slack` is conversation evidence normalized into the shared communication connector/thread/message model.
 - `clickup` is task/comment/work-status evidence normalized into the same communication model. A ClickUp task maps to a communication thread; a ClickUp task comment maps to a communication message; task status/assignee/due-date/priority updates map to provider-neutral communication evidence messages/events. Step 3 implements read-first ClickUp OAuth, selected task/comment/event sync, webhook registration/verification, and ingestion without provider-specific task/message tables or write actions.
+- `granola` is meeting evidence stored as the same provider-agnostic connector type. Step 1 stores only connector metadata plus a credential-vault reference for a Granola API key or managed secret. There are no `granola_notes`, `granola_transcripts`, or provider-specific message tables.
 
 ---
 
@@ -1562,7 +1564,7 @@ Design rules:
 
 ## Agent Context Pack Step 1
 
-Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief, and GitHub PR brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, and ClickUp; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
+Feature 11 Step 1 adds project-scoped Agent Context Packs. Packs are derived, citation-backed, token-estimated artifacts available through `/v1/projects/:projectId/agent-context-packs`; they can be created, listed, viewed, refreshed, archived, and soft-deleted. Feature 11 Step 2 exports existing packs as copy-friendly Markdown, Claude, Codex, Cursor, AGENTS.md, JSON, GitHub issue brief content. Exports do not execute agents, create MCP tools, store agent runs, call GitHub APIs, mutate Product Brain or Live Doc truth, accept/reject proposals, or rewrite original PRD/SRS bytes. In `mvp-v0`, communication evidence defaults to manual import, Fireflies, Slack, ClickUp, and Granola; disabled providers are filtered again at export time. See `docs/AGENT_CONTEXT_LAYER.md`.
 
 Feature 11 Step 3 adds `agent_runs` plus lifecycle enums. Rows are org/project scoped, optionally link to `AgentContextPack`, optionally store stateless export metadata, and keep prompt hashes, agent/provider metadata, task type/status, output summaries, engineering links, tests/docs/risks/follow-ups, human review result, warnings, limitations, retrieval summary, and `agent_run` citation/open-target JSON. The table is append/audit friendly and uses soft lifecycle states (`archived`, `deleted`). It does not write Product Brain, Live Doc, source documents, proposals, or external repositories.
 ## Feature 11 Step 4: MVP MCP Tokens
@@ -1590,7 +1592,7 @@ Accepted proposals update Product Brain/current truth through the accepted-chang
 
 `agent_markdown_file_sets` stores the configured MVP file set for a project/repo/branch profile. `agent_markdown_files` stores the seven default file definitions and any future custom file metadata. `agent_markdown_file_versions` stores generated Markdown content, content hash, Product Brain/Live Doc/document/artifact/context-pack/run/review cutoff metadata, citations/openTargets, limitations, warnings, and stale reasons. `agent_markdown_sync_runs` is a foundation/status table for preview/generate activity only; Step 1 does not perform repo sync.
 
-The migration is additive and does not alter Product Brain, Live Doc, documents, communications, Agent Context, MCP, auth, membership, or proposal tables. Agent files are derived projections and cannot mutate accepted truth. The tables store no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, raw secrets, or long-lived signed URLs. In MVP mode, default source selection includes manual import, Fireflies, Slack, and ClickUp evidence and excludes Gmail/Outlook/Teams/WhatsApp provider evidence unless MVP flags explicitly enable it.
+The migration is additive and does not alter Product Brain, Live Doc, documents, communications, Agent Context, MCP, auth, membership, or proposal tables. Agent files are derived projections and cannot mutate accepted truth. The tables store no GitHub tokens, provider credentials, OAuth tokens, raw MCP tokens, raw secrets, or long-lived signed URLs. In MVP mode, default source selection includes manual import, Fireflies, Slack, ClickUp, and Granola evidence and excludes Gmail/Outlook/Teams/WhatsApp provider evidence unless MVP flags explicitly enable it.
 
 ## Feature 13 Part 1: GitHub Integration Foundation
 

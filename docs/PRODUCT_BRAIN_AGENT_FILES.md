@@ -33,7 +33,7 @@ Future local tools must update only the generated zone and preserve manual notes
 
 ## MVP Provider Gating
 
-MVP agent files include only MVP-safe communication evidence. Manual import, Fireflies, Slack, and ClickUp are allowed by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless MVP flags explicitly enable them. Excluded evidence produces generic limitations/warnings and must not leak hidden provider thread names, message IDs, raw transcript bodies, or provider metadata.
+MVP agent files include only MVP-safe communication evidence. Manual import, Fireflies, Slack, ClickUp, and Granola are allowed by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded unless MVP flags explicitly enable them. Excluded evidence produces generic limitations/warnings and must not leak hidden provider thread names, message IDs, raw transcript bodies, or provider metadata.
 
 ## API
 

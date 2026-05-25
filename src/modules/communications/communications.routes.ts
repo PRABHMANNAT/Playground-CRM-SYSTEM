@@ -14,6 +14,7 @@ import {
   messageInsightParamsSchema,
   messageParamsSchema,
   oauthCallbackQuerySchema,
+  providerConnectBodySchema,
   projectParamsSchema,
   providerConnectParamsSchema,
   syncQuerySchema,
@@ -226,10 +227,12 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     authGuard(async (request) => {
       requireCommunicationMutationAccess(request);
       const params = providerConnectParamsSchema.parse(request.params);
+      const body = providerConnectBodySchema.parse(request.body ?? {});
       const data = await request.appContext.services.communicationsService.connectors.connect(
         params.projectId,
         params.provider,
-        request.authUser!.userId
+        request.authUser!.userId,
+        body
       );
       return { data, meta: null, error: null };
     })

@@ -38,7 +38,8 @@ export const communicationProviderSchema = z.enum([
   "microsoft_teams",
   "whatsapp_business",
   "fireflies_ai",
-  "clickup"
+  "clickup",
+  "granola"
 ]);
 
 export const connectorStatusSchema = z.enum(["pending_auth", "connected", "syncing", "error", "revoked"]);
@@ -79,6 +80,8 @@ export const providerConnectParamsSchema = z.object({
   projectId: z.string().uuid(),
   provider: communicationProviderSchema
 });
+
+export const providerConnectBodySchema = z.record(z.string(), z.unknown()).default({});
 
 export const oauthCallbackQuerySchema = z.object({
   code: z.string().optional(),

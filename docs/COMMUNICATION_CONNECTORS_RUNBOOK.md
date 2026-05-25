@@ -127,7 +127,7 @@ Connector list/detail/readiness payloads expose a derived readiness object:
 
 Provider rules:
 
-MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, and `clickup` as communication providers by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
+MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` as communication providers by default. Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain implemented for normal/full-product mode but connect/sync/webhook ingestion returns `communication_provider_disabled_in_mvp` in MVP mode unless explicitly listed in `MVP_ENABLED_COMMUNICATION_PROVIDERS`. WhatsApp screenshots and text exports are manual context/import evidence in MVP mode, not direct `whatsapp_business` ingestion.
 
 | Provider | Pilot readiness |
 |---|---|
@@ -135,6 +135,7 @@ MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, and `clickup` as comm
 | `fireflies_ai` | `manual_only` allows manager transcript import without live credentials; API/webhook modes require the matching `FIREFLIES_*` secrets and still return no secret values |
 | `slack` | MVP-enabled conversation evidence provider; enabled only with Slack client id, client secret, redirect URI, signing secret, and `SLACK_CONNECTOR_ENABLED=true` |
 | `clickup` | MVP-enabled task/comment/work-status evidence provider; enabled with ClickUp client id, client secret, redirect URI, and webhook secret; sync/webhooks remain read-only |
+| `granola` | MVP-enabled meeting-evidence provider; Step 1 supports API-key or managed-secret connector setup only. Current official Granola docs do not document OAuth or webhooks. |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
 | `microsoft_teams` | enabled with Microsoft OAuth env; sync still depends on connector config for teams/channels |
@@ -149,6 +150,7 @@ Use environment-specific HTTPS URLs in staging/production.
 OAuth callbacks:
 - Slack: `/v1/oauth/slack/callback`
 - ClickUp: `/v1/oauth/clickup/callback`
+- Granola: no OAuth callback. API keys are created in the Granola desktop app under Settings -> Connectors -> API keys.
 - Gmail: `/v1/oauth/google/callback`
 - Microsoft: `/v1/oauth/microsoft/callback`
 
@@ -160,6 +162,7 @@ Webhooks:
 - WhatsApp inbound: `POST /v1/webhooks/whatsapp-business`
 - Fireflies.ai: `POST /v1/webhooks/fireflies`
 - ClickUp: `POST /v1/webhooks/clickup` verifies the webhook-specific shared secret, dedupes by webhook/history id where available, and queues provider-neutral communication ingestion.
+- Granola: no webhook route is implemented because current official Granola docs do not document webhook support.
 
 ## Slack + ClickUp provider contract
 
@@ -171,13 +174,18 @@ Step 4 communication intelligence uses the same provider-neutral read models for
 
 Message chunking now carries provider provenance into `communication_message_chunks.metadata_json`: provider, connector id, thread id, message id, provider message id, source subtype, provider permalink, timestamp, and unavailable state. Socrates and retrieval should use those fields to cite Slack messages/replies and ClickUp task comments/events while still distinguishing raw evidence, pending proposals, accepted changes, accepted decisions, Product Brain truth, and Live Doc current overlays. Provider-deleted or unavailable source rows must not be cited as active open targets.
 
-Dashboard communication summaries expose provider pressure per visible provider: connector count, connected count, sync error count, last sync time, insight count, needs-review count, blocker/action-item counts, generated pending-proposal count, and health. In MVP mode only `manual_import`, `fireflies_ai`, `slack`, and `clickup` provider evidence is visible by default; hidden provider evidence must be excluded without leaking names, thread titles, snippets, tokens, or credential error detail.
+Dashboard communication summaries expose provider pressure per visible provider: connector count, connected count, sync error count, last sync time, insight count, needs-review count, blocker/action-item counts, generated pending-proposal count, and health. In MVP mode only `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `granola` provider evidence is visible by default; hidden provider evidence must be excluded without leaking names, thread titles, snippets, tokens, or credential error detail.
+
+## Granola provider contract
+
+Granola is read-first meeting evidence beside Fireflies. Official docs state the public API uses `Authorization: Bearer <token>` against `https://public-api.granola.ai/v1`, with `GET /notes`, `GET /notes/{note_id}`, and `GET /folders`. List endpoints cap `page_size` at 30 and rate limits are 25 burst requests per 5-second window with sustained 5 requests/second. Step 1 does not call live note sync by default, normalize transcripts, create proposals, mutate Product Brain, mutate Live Doc, implement webhooks, or support writes.
 
 ## Vault rules
 
 - Never store raw provider tokens in Prisma rows.
 - `communication_connectors.credentials_ref` is a vault pointer only.
 - Connector API responses must never expose `credentialsRef`; list/detail/update/revoke routes return DTO-sanitized connector payloads.
+- Granola API keys must enter only through the connector API-key connection body and be stored through `CredentialVault`. In `managed_reference` mode the request must provide `managedSecretRef`; raw `apiKey` is rejected. Granola connector `configJson` may contain only safe selection/cursor/include fields, never `apiKey`, `Authorization`, raw notes, raw summaries, raw transcripts, attendees, or calendar payloads.
 - Connector config patches are metadata-only; token/secret/credential/password/API-key/authorization/private-key/signing-key fields and obvious OAuth/Bearer token values are rejected before Prisma persistence.
 - Provider sync failure text is redacted before persistence to `communication_sync_runs.error_message`, `communication_connectors.last_error`, `job_runs.last_error`, and sync-failure audit payloads.
 - Production must use `CONNECTOR_CREDENTIAL_VAULT_MODE=managed_reference`.

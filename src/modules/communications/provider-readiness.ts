@@ -214,6 +214,42 @@ function baseReadiness(
     };
   }
 
+  if (provider === "granola") {
+    if (env.GRANOLA_CONNECTOR_ENABLED === false) {
+      return {
+        state: "disabled",
+        canConnect: false,
+        canSync: false,
+        canManualImport: false,
+        canWebhook: false,
+        reasons: ["granola_connector_disabled"],
+        missingConfig: [],
+        deferredFeatures: ["granola_connector_disabled_by_env"]
+      };
+    }
+    const readiness = readinessFromMissing(hasAll(env, ["GRANOLA_API_BASE_URL"]), {
+      enabledReason: connector ? "granola_connector_ready" : "granola_api_key_connection_available",
+      gatedReason: "granola_configuration_incomplete",
+      canSync: connector != null && env.GRANOLA_BACKFILL_ENABLED !== false,
+      canWebhook: false,
+      deferredFeatures: [
+        "granola_webhooks_not_supported",
+        "granola_write_actions_disabled",
+        "granola_deep_sync_deferred_to_step_2",
+        "granola_transcript_normalization_deferred_to_step_2",
+        ...(env.GRANOLA_BACKFILL_ENABLED === false ? ["granola_backfill_disabled_by_env"] : []),
+        ...(env.GRANOLA_INCREMENTAL_SYNC_ENABLED === false ? ["granola_incremental_sync_disabled_by_env"] : []),
+        ...(env.GRANOLA_WRITE_ACTIONS_ENABLED ? ["granola_write_actions_must_remain_disabled"] : []),
+        ...(env.GRANOLA_ATTACHMENT_INGESTION_ENABLED ? ["granola_attachment_ingestion_must_remain_disabled"] : [])
+      ]
+    });
+    return {
+      ...readiness,
+      reasons: connector == null ? [...readiness.reasons, "granola_connector_not_connected"] : readiness.reasons,
+      canSync: readiness.canSync && connector != null
+    };
+  }
+
   if (env.WHATSAPP_READINESS_MODE === "disabled") {
     return {
       state: "disabled",
