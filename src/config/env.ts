@@ -205,6 +205,18 @@ const envSchema = z.object({
   SLACK_CLIENT_SECRET: z.string().optional(),
   SLACK_SIGNING_SECRET: z.string().optional(),
   SLACK_REDIRECT_URI: z.string().url().optional(),
+  SLACK_CONNECTOR_ENABLED: booleanString("true"),
+  SLACK_WEBHOOKS_ENABLED: booleanString("true"),
+  SLACK_BACKFILL_ENABLED: booleanString("true"),
+  SLACK_SCOPES: csvList("channels:read,channels:history,groups:read,groups:history"),
+  SLACK_OPTIONAL_SCOPES: csvList(""),
+  SLACK_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(200).default(100),
+  SLACK_MAX_BACKFILL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  SLACK_INCLUDE_PRIVATE_CHANNELS_DEFAULT: booleanString("false"),
+  SLACK_INCLUDE_DMS_DEFAULT: booleanString("false"),
+  SLACK_INCLUDE_BOT_MESSAGES_DEFAULT: booleanString("false"),
+  SLACK_FILE_INGESTION_ENABLED: booleanString("false"),
+  SLACK_WRITE_ACTIONS_ENABLED: booleanString("false"),
   CLICKUP_CLIENT_ID: z.string().optional(),
   CLICKUP_CLIENT_SECRET: z.string().optional(),
   CLICKUP_REDIRECT_URI: z.string().url().optional(),
@@ -604,6 +616,14 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["FIREFLIES_API_BASE_URL"],
         message: "Production Fireflies API base URL must be https://api.fireflies.ai/graphql"
+      });
+    }
+
+    if (value.SLACK_WRITE_ACTIONS_ENABLED) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SLACK_WRITE_ACTIONS_ENABLED"],
+        message: "Slack write actions are out of scope for the MVP communication provider and must remain disabled"
       });
     }
 

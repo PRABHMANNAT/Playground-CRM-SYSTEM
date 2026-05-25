@@ -1,12 +1,14 @@
 # Slack + ClickUp Communication Provider Scope Foundation
 
-Step 1 locks provider scope and communication-model fit. It does not implement full ClickUp OAuth, ClickUp backfill/sync, ClickUp webhooks, or any new task-management subsystem.
+Step 1 locks provider scope and communication-model fit. Step 2 enables Slack as a read-only MVP communication provider. It does not implement full ClickUp OAuth, ClickUp backfill/sync, ClickUp webhooks, or any new task-management subsystem.
 
 ## Official Docs Consulted
 
 - Slack OAuth install: `https://docs.slack.dev/authentication/installing-with-oauth/`
 - Slack request verification: `https://docs.slack.dev/authentication/verifying-requests-from-slack/`
 - Slack `conversations.history`: `https://docs.slack.dev/reference/methods/conversations.history/`
+- Slack `conversations.replies`: `https://docs.slack.dev/reference/methods/conversations.replies/`
+- Slack `conversations.list`: `https://docs.slack.dev/reference/methods/conversations.list/`
 - Slack Events API: `https://docs.slack.dev/apis/events-api/`
 - ClickUp authentication: `https://developer.clickup.com/docs/authentication`
 - ClickUp webhooks: `https://developer.clickup.com/docs/webhooks`
@@ -25,6 +27,17 @@ Step 1 locks provider scope and communication-model fit. It does not implement f
 - Neither provider writes provider data back to Slack or ClickUp in Step 1.
 - Neither provider mutates Product Brain, Live Doc, proposals, accepted decisions, source documents, or accepted truth.
 - Provider evidence may create insights or proposal candidates only through existing review and truth gates.
+
+## Slack Step 2 Runtime Contract
+
+- Slack OAuth uses Slack OAuth v2 with signed one-time state and the same redirect URI in authorize and token exchange.
+- Slack tokens are stored only through the connector credential vault/managed-secret reference path, never in connector config or API responses.
+- Slack backfill and incremental sync use `conversations.history` for roots and `conversations.replies` for thread replies.
+- Slack channel selection uses `conversations.list`; private channels are included only when config and scopes allow it.
+- Slack Events API requests must verify `X-Slack-Signature` against the raw body, reject stale timestamps, handle URL verification, and dedupe provider event IDs.
+- Slack provider IDs are channel-scoped (`channelId:ts`) to avoid cross-channel timestamp collisions.
+- Slack edits create communication message revisions through the existing ingestion layer; deletes mark evidence unavailable instead of deleting provenance.
+- Slack stays read-only: no posting, reactions, file uploads, channel mutations, workflow triggers, DMs, or auto-replies are exposed.
 
 ## MVP Profile
 

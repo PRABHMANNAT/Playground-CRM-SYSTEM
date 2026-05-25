@@ -2095,6 +2095,30 @@ Socrates routes use session-based context. Create a session per page mount. Upda
 
 ---
 
+#### `GET /v1/projects/:projectId/connectors/:connectorId/channels`
+
+**Purpose:** List provider channels for a connected connector when the provider supports channel discovery. Slack uses `conversations.list`, paginates cursors, respects selected public/private-channel config, and returns only non-secret channel metadata.
+
+**Auth:** Bearer token, internal project member. Client share tokens cannot access connector/channel data.
+
+**Response:**
+
+```json
+{
+  "data": {
+    "provider": "slack",
+    "connectorId": "uuid",
+    "channels": [
+      { "id": "C123", "name": "client-delivery", "isPrivate": false, "isArchived": false }
+    ]
+  },
+  "meta": null,
+  "error": null
+}
+```
+
+---
+
 #### `POST /v1/projects/:projectId/connectors/:provider/connect`
 
 **Purpose:** Initiate OAuth connection for a provider. Returns an OAuth URL to redirect the user to.
@@ -2729,6 +2753,8 @@ Body size limit: **1 MB** for all webhook endpoints.
 #### `POST /v1/webhooks/slack`
 
 **Purpose:** Receive Slack event payloads (signature verified via `X-Slack-Signature` header).
+
+Slack Events API handling verifies the raw request body, rejects missing/invalid/stale signatures, returns `url_verification` challenges, dedupes provider event IDs, ignores unsupported event types safely, and enqueues read-only communication ingestion for configured channels. Slack message IDs are stored as `channelId:ts` to avoid cross-channel collisions. Slack write actions are not exposed.
 
 ---
 

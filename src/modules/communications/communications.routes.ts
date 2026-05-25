@@ -202,6 +202,19 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
+  app.get(
+    "/projects/:projectId/connectors/:connectorId/channels",
+    authGuard(async (request) => {
+      const params = connectorParamsSchema.parse(request.params);
+      const data = await request.appContext.services.communicationsService.connectors.listProviderChannels(
+        params.projectId,
+        params.connectorId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
   app.post(
     "/projects/:projectId/connectors/:provider/connect",
     authGuard(async (request) => {

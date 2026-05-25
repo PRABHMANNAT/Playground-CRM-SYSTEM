@@ -1103,7 +1103,29 @@ Unauthenticated Slack Events API webhook.
 - responds immediately to `url_verification`
 - dedupes webhook events by `event_id`
 - enqueues webhook sync work for matching Slack connectors
+- acknowledges unsupported Slack event types without ingesting fake evidence
 - does not perform heavy ingestion inline
+
+## 8.4C.1 GET /v1/projects/:projectId/connectors/:connectorId/channels
+Lists provider channels for a connected connector when the provider supports channel discovery. Slack uses `conversations.list`, paginates cursors, honors the connector's `includePrivateChannels` config, and never returns OAuth tokens or signing secrets.
+
+### Auth
+Internal authenticated project member. Client-token users cannot access this internal provider surface.
+
+### Slack response shape
+```json
+{
+  "data": {
+    "provider": "slack",
+    "connectorId": "uuid",
+    "channels": [
+      { "id": "C123", "name": "client-delivery", "isPrivate": false, "isArchived": false }
+    ]
+  },
+  "meta": null,
+  "error": null
+}
+```
 
 ---
 
@@ -1208,7 +1230,13 @@ Manager-only sync trigger.
 - `slack` supports:
   - OAuth-based connect
   - manual/incremental backfill sync
+  - channel listing and selected-channel config
+  - thread reply sync through Slack `conversations.replies`
+  - channel-scoped deterministic provider ids (`channelId:ts`) to avoid cross-channel collisions
+  - edit revision preservation through communication message revisions
+  - delete events marked unavailable rather than source deletion
   - verified webhook-triggered sync
+  - read-only behavior; no Slack write scopes or write actions are exposed by default
 - `gmail` supports:
   - OAuth-based connect
   - manual/incremental polling sync

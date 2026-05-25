@@ -1846,6 +1846,13 @@ async function runHttp(config: MvpSmokeConfig) {
     assertProviderReadiness(step, runner, dataOf(readiness));
     const disabledProvider = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/gmail/connect`, undefined, { token: managerToken, expectStatuses: [403] });
     runner.assert(step, extractErrorCode(disabledProvider) === "communication_provider_disabled_in_mvp", "disabled advanced provider gating verified", disabledProvider.body);
+    const slackConnect = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/slack/connect`, undefined, { token: managerToken, expectStatuses: [200, 503] });
+    if (slackConnect.statusCode === 200) {
+      runner.assert(step, optionalStringPath(dataOf(slackConnect), ["redirectUrl"])?.startsWith("https://slack.com/oauth/v2/authorize") === true, "Slack OAuth URL generation uses Slack OAuth v2", slackConnect.body);
+      runner.assert(step, JSON.stringify(slackConnect.body).includes("xox") === false, "Slack connect response does not expose tokens", slackConnect.body);
+    } else {
+      runner.assert(step, extractErrorCode(slackConnect) === "communication_provider_not_ready", "Slack missing env is readiness-gated instead of 500", slackConnect.body);
+    }
     const clickup = await runner.request(step, "POST", `/v1/projects/${projectId}/connectors/clickup/connect`, undefined, { token: managerToken, expectStatuses: [503] });
     runner.assert(step, extractErrorCode(clickup) === "communication_provider_not_ready", "ClickUp foundation fails safely without fake OAuth", clickup.body);
   });

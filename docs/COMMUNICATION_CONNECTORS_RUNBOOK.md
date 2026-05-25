@@ -33,6 +33,17 @@ Slack:
 - `SLACK_CLIENT_SECRET`
 - `SLACK_SIGNING_SECRET`
 - `SLACK_REDIRECT_URI`
+- `SLACK_CONNECTOR_ENABLED=true`
+- `SLACK_WEBHOOKS_ENABLED=true`
+- `SLACK_BACKFILL_ENABLED=true`
+- `SLACK_SCOPES=channels:read,channels:history,groups:read,groups:history`
+- `SLACK_SYNC_BATCH_SIZE`
+- `SLACK_MAX_BACKFILL_DAYS`
+- `SLACK_INCLUDE_PRIVATE_CHANNELS_DEFAULT=false`
+- `SLACK_INCLUDE_DMS_DEFAULT=false`
+- `SLACK_INCLUDE_BOT_MESSAGES_DEFAULT=false`
+- `SLACK_FILE_INGESTION_ENABLED=false`
+- `SLACK_WRITE_ACTIONS_ENABLED=false`
 
 Google:
 - `GOOGLE_CLIENT_ID`
@@ -108,7 +119,7 @@ MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, and `clickup` as comm
 |---|---|
 | `manual_import` | enabled whenever the backend is running; no external credentials required |
 | `fireflies_ai` | `manual_only` allows manager transcript import without live credentials; API/webhook modes require the matching `FIREFLIES_*` secrets and still return no secret values |
-| `slack` | enabled only with Slack client id, client secret, redirect URI, and signing secret |
+| `slack` | MVP-enabled conversation evidence provider; enabled only with Slack client id, client secret, redirect URI, signing secret, and `SLACK_CONNECTOR_ENABLED=true` |
 | `clickup` | Step 1 foundation only; readiness-gated and evidence-only until OAuth, sync/backfill, and webhooks are implemented |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
@@ -137,7 +148,9 @@ Webhooks:
 
 ## Slack + ClickUp provider contract
 
-See `docs/SLACK_CLICKUP_PROVIDER_SCOPE.md`. Slack is conversation evidence. ClickUp is task/comment/work-status evidence normalized into the shared communication model. ClickUp tasks become communication threads; task comments and task update/status events become communication messages/events. Neither provider creates a side task-management system, mutates Product Brain, mutates Live Doc, accepts/rejects proposals, creates accepted decisions, or writes back to the provider in Step 1.
+See `docs/SLACK_CLICKUP_PROVIDER_SCOPE.md`. Slack is now the MVP conversation evidence provider: OAuth uses Slack OAuth v2, backfill uses `conversations.history` plus `conversations.replies`, channel selection uses `conversations.list`, and Events API requests require Slack signing-secret verification over the raw body. Slack messages normalize into `CommunicationThread`, `CommunicationMessage`, chunks, insights, pending proposals, Socrates citations, and dashboard/review pressure through the existing communication pipeline. ClickUp is task/comment/work-status evidence normalized into the shared communication model; full ClickUp OAuth/sync/webhooks remain deferred. Neither provider creates a side task-management system, mutates Product Brain, mutates Live Doc, accepts/rejects proposals, creates accepted decisions, or writes back to the provider.
+
+Slack Step 2 remains read-only. The MVP backend does not post messages, add reactions, create/archive/rename channels, upload files, send DMs, trigger Slack workflows, or auto-reply. Missing scopes return `slack_missing_scope` or partial sync summaries instead of fake evidence. Unsupported Events API callbacks are acknowledged and ignored safely.
 
 ## Vault rules
 

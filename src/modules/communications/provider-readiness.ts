@@ -85,13 +85,29 @@ function baseReadiness(
   }
 
   if (provider === "slack") {
+    if (env.SLACK_CONNECTOR_ENABLED === false) {
+      return {
+        state: "disabled",
+        canConnect: false,
+        canSync: false,
+        canManualImport: false,
+        canWebhook: false,
+        reasons: ["slack_connector_disabled"],
+        missingConfig: [],
+        deferredFeatures: ["slack_connector_disabled_by_env"]
+      };
+    }
     const missing = hasAll(env, ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_REDIRECT_URI", "SLACK_SIGNING_SECRET"]);
     return readinessFromMissing(missing, {
       enabledReason: "slack_oauth_and_webhooks_configured",
       gatedReason: "slack_configuration_incomplete",
-      canSync: true,
-      canWebhook: true,
-      deferredFeatures: []
+      canSync: env.SLACK_BACKFILL_ENABLED !== false,
+      canWebhook: env.SLACK_WEBHOOKS_ENABLED !== false,
+      deferredFeatures: [
+        ...(env.SLACK_BACKFILL_ENABLED === false ? ["slack_backfill_disabled_by_env"] : []),
+        ...(env.SLACK_WEBHOOKS_ENABLED === false ? ["slack_webhooks_disabled_by_env"] : []),
+        ...(env.SLACK_WRITE_ACTIONS_ENABLED ? ["slack_write_actions_must_remain_disabled_for_mvp"] : [])
+      ]
     });
   }
 

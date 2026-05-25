@@ -835,6 +835,11 @@ function createContext() {
         }
       ]),
       update: vi.fn(async () => ({ id: "connector-1", accountLabel: "Renamed", status: "connected" })),
+      listProviderChannels: vi.fn(async () => ({
+        provider: "slack",
+        connectorId: "3322717f-2c10-4239-b525-6fbc9158f4fb",
+        channels: [{ id: "C123", name: "client-delivery", isPrivate: false, isArchived: false }]
+      })),
       connect: vi.fn(async () => ({ connectorId: "connector-1", provider: "manual_import", status: "connected", redirectUrl: null })),
       handleOAuthCallback: vi.fn(async () => ({ connectorId: "connector-1", provider: "slack", status: "connected", syncRunId: "sync-1", redirectAfter: null })),
       handleOAuthCallbackFromState: vi.fn(async () => ({ connectorId: "connector-2", provider: "outlook", status: "connected", syncRunId: "sync-2", redirectAfter: null })),
@@ -3184,6 +3189,21 @@ describe("route contracts", () => {
 
     expect(syncRunsResponse.statusCode).toBe(200);
     expect(context.services.communicationsService.connectors.listSyncRuns).toHaveBeenCalled();
+
+    const channelListResponse = await app.inject({
+      method: "GET",
+      url: "/v1/projects/37e6d602-cc1b-4cc9-bc6c-5547241fbf90/connectors/3322717f-2c10-4239-b525-6fbc9158f4fb/channels",
+      headers: {
+        authorization: `Bearer ${createToken("manager")}`
+      }
+    });
+
+    expect(channelListResponse.statusCode).toBe(200);
+    expect(context.services.communicationsService.connectors.listProviderChannels).toHaveBeenCalledWith(
+      "37e6d602-cc1b-4cc9-bc6c-5547241fbf90",
+      "3322717f-2c10-4239-b525-6fbc9158f4fb",
+      "user-1"
+    );
 
     const jobRunsResponse = await app.inject({
       method: "GET",

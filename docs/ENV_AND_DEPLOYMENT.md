@@ -540,6 +540,10 @@ The current repo stores provider credentials only through `CredentialVault`.
   - `SLACK_CLIENT_SECRET`
   - `SLACK_REDIRECT_URI`
   - `SLACK_SIGNING_SECRET`
+  - `SLACK_SCOPES=channels:read,channels:history,groups:read,groups:history`
+  - `SLACK_WEBHOOKS_ENABLED=true` for Events API ingestion
+  - `SLACK_BACKFILL_ENABLED=true` for manual/incremental backfills
+  - `SLACK_WRITE_ACTIONS_ENABLED=false`; Slack posting/reactions/files/workflows are not part of MVP Step 2
 - Gmail OAuth requires:
   - `GOOGLE_CLIENT_ID`
   - `GOOGLE_CLIENT_SECRET`

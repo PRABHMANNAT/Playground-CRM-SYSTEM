@@ -69,7 +69,7 @@ The MVP Socrates eval release floor is at least 85 synthetic cases, enforced by 
 | `mvp_responsibility_task_qa` | 8 | Owner/task Q&A, blocked/done state, assignee-name and member-linked responsibilities, unknown-owner honesty. |
 | `mvp_socrates_action_suggestions` | 10 | Suggested action types, confirmation requirement, no auto-apply, invalid/ambiguous action suppression. |
 | `mvp_fireflies_transcript_retrieval` | 8 | Fireflies transcript provenance, explicit approval vs chatter, client-safe transcript leakage denial. |
-| `mvp_provider_gating` | 5 | Manual import and Fireflies enabled; Slack, Gmail, and WhatsApp Business direct providers not suggested in MVP. |
+| `mvp_provider_gating` | 5 | Manual import, Fireflies, Slack, and ClickUp enabled in MVP; Gmail, Outlook, Teams, and WhatsApp Business direct providers not suggested by default. |
 | `mvp_low_evidence_honesty` | 10 | Honest low-evidence answers for missing PRD/context/owners/APIs/vendors/image/Fireflies/finance evidence. |
 
 Run one MVP category with:

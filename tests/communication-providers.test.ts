@@ -638,6 +638,19 @@ describe("communication layer C3 providers", () => {
 
     expect(result.batches?.[0]?.messages).toHaveLength(2);
     expect(result.batches?.[0]?.threads).toHaveLength(1);
+    expect(result.batches?.[0]?.threads[0]).toMatchObject({
+      providerThreadId: "C123:1713600000.000100",
+      threadUrl: "https://app.slack.com/client/T123/C123/p1713600000000100"
+    });
+    expect(result.batches?.[0]?.messages.map((message) => message.providerMessageId)).toEqual([
+      "C123:1713600000.000100",
+      "C123:1713600060.000200"
+    ]);
+    expect(result.batches?.[0]?.messages[1]).toMatchObject({
+      providerThreadId: "C123:1713600000.000100",
+      replyToProviderMessageId: "C123:1713600000.000100",
+      providerPermalink: "https://app.slack.com/client/T123/C123/p1713600060000200"
+    });
 
     const rawBody = JSON.stringify({
       type: "url_verification",
@@ -1639,6 +1652,176 @@ describe("communication layer C3 providers", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]?.bodyText).toBe("User message from human");
     expect(messages.every((m) => m.messageType !== "bot")).toBe(true);
+  });
+
+  it("lists Slack channels with pagination and handles missing scopes safely", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            channels: [
+              { id: "C123", name: "client-delivery", is_private: false, is_archived: false },
+              { id: "G123", name: "leadership-private", is_private: true, is_archived: false }
+            ],
+            response_metadata: { next_cursor: "next-page" }
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            channels: [{ id: "C999", name: "archived", is_private: false, is_archived: true }],
+            response_metadata: { next_cursor: "" }
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: false, error: "missing_scope", needed: "channels:read" }), {
+          status: 200
+        })
+      );
+    const provider = new SlackProvider(createEnv(), fetchMock as typeof fetch);
+
+    await expect(provider.listChannels?.({ credential: { accessToken: "xoxb-test" }, includePrivateChannels: true })).resolves.toEqual([
+      { id: "C123", name: "client-delivery", isPrivate: false, isArchived: false },
+      { id: "G123", name: "leadership-private", isPrivate: true, isArchived: false },
+      { id: "C999", name: "archived", isPrivate: false, isArchived: true }
+    ]);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("conversations.list");
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("types=public_channel%2Cprivate_channel");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("cursor=next-page");
+
+    await expect(provider.listChannels?.({ credential: { accessToken: "xoxb-test" } })).rejects.toMatchObject({
+      code: "slack_missing_scope",
+      statusCode: 403,
+      details: expect.objectContaining({ method: "conversations.list" })
+    });
+  });
+
+  it("marks Slack sync partial when thread replies are blocked by missing scope", async () => {
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes("conversations.history")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            messages: [
+              {
+                ts: "1713600000.000100",
+                thread_ts: "1713600000.000100",
+                text: "Need weekly reporting",
+                user: "U123",
+                reply_count: 1
+              }
+            ],
+            response_metadata: { next_cursor: "" }
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("conversations.replies")) {
+        return new Response(JSON.stringify({ ok: false, error: "missing_scope", needed: "channels:history" }), {
+          status: 200
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    const provider = new SlackProvider(createEnv(), fetchMock as typeof fetch);
+
+    const result = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
+        projectId: "project-1",
+        provider: "slack",
+        accountLabel: "Slack",
+        status: "connected",
+        configJson: { channelIds: ["C123"], includeBotMessages: false, backfillDays: 30 },
+        providerCursorJson: { channels: {} }
+      } as any,
+      credential: { accessToken: "xoxb-test", teamId: "T123" },
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    });
+
+    expect(result.status).toBe("partial");
+    expect(result.batches?.[0]?.messages.map((message) => message.providerMessageId)).toEqual([
+      "C123:1713600000.000100"
+    ]);
+    expect(result.summary).toMatchObject({
+      provider: "slack",
+      partial: true,
+      warnings: expect.arrayContaining([
+        expect.objectContaining({
+          code: "slack_missing_scope",
+          method: "conversations.replies",
+          channelId: "C123"
+        })
+      ])
+    });
+  });
+
+  it("maps Slack delete events to channel-scoped message ids and ignores unsupported event callbacks", async () => {
+    const provider = new SlackProvider(createEnv());
+    const deleteResult = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
+        projectId: "project-1",
+        provider: "slack",
+        accountLabel: "Slack",
+        status: "connected",
+        configJson: { channelIds: ["C123"], includeBotMessages: false, backfillDays: 30 },
+        providerCursorJson: { channels: {} }
+      } as any,
+      credential: { accessToken: "xoxb-test", teamId: "T123" },
+      syncType: "webhook",
+      webhookPayload: {
+        event: {
+          type: "message",
+          channel: "C123",
+          subtype: "message_deleted",
+          deleted_ts: "1713600000.000100"
+        }
+      },
+      batchSize: 50,
+      maxBackfillDays: 30
+    });
+
+    expect(deleteResult.deletedProviderMessageIds).toEqual(["C123:1713600000.000100"]);
+
+    const rawBody = JSON.stringify({
+      type: "event_callback",
+      event_id: "EvUnsupported",
+      event: { type: "reaction_added", event_ts: "1713600001.000200" }
+    });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = `v0=${createHmac("sha256", "slack-signing-secret")
+      .update(`v0:${timestamp}:${rawBody}`)
+      .digest("hex")}`;
+
+    await expect(
+      provider.verifyWebhook({
+        headers: {
+          "x-slack-request-timestamp": timestamp,
+          "x-slack-signature": signature
+        },
+        rawBody,
+        body: JSON.parse(rawBody),
+        connectors: []
+      })
+    ).resolves.toMatchObject({
+      handledImmediately: {
+        statusCode: 202,
+        body: { ok: true, ignored: true, reason: "slack_event_type_unsupported" }
+      }
+    });
   });
 
   it("retries provider sync on rate limits before succeeding", async () => {

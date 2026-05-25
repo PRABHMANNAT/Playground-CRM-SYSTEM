@@ -355,6 +355,37 @@ export class ConnectorsService {
     return this.toConnectorDetail(updated);
   }
 
+  async listProviderChannels(projectId: string, connectorId: string, actorUserId: string) {
+    await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    const connector = await this.prisma.communicationConnector.findFirstOrThrow({
+      where: { id: connectorId, projectId }
+    });
+    this.assertProviderEnabledForMvp(connector.provider);
+    const adapter = this.adapters.get(connector.provider);
+    if (!adapter?.listChannels) {
+      throw new AppError(501, "Provider channel listing is not supported", "provider_channel_listing_not_supported", {
+        provider: connector.provider
+      });
+    }
+
+    const credential = await this.credentialVault.getCredential(
+      connector.provider,
+      connector.id,
+      connector.credentialsRef
+    );
+    const config = (connector.configJson ?? {}) as Record<string, unknown>;
+    const channels = await adapter.listChannels({
+      credential,
+      includePrivateChannels: config.includePrivateChannels === true
+    });
+
+    return {
+      provider: connector.provider,
+      connectorId: connector.id,
+      channels
+    };
+  }
+
   async revoke(projectId: string, connectorId: string, actorUserId: string) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     const project = await this.prisma.project.findUniqueOrThrow({

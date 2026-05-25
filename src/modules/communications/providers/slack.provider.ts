@@ -11,6 +11,7 @@ import type {
 } from "../../../lib/communications/provider-normalized-types.js";
 import type {
   CommunicationProviderAdapter,
+  ProviderChannel,
   ProviderCallbackResult,
   ProviderSyncResult,
   ProviderWebhookVerificationResult
@@ -30,6 +31,7 @@ type SlackCredential = {
 type SlackMessage = Record<string, any>;
 
 const SLACK_SCOPES = ["channels:read", "channels:history", "groups:read", "groups:history"];
+const SLACK_RATE_LIMIT_STATUS = 429;
 
 export class SlackProvider implements CommunicationProviderAdapter {
   readonly provider = "slack" as const;
@@ -49,7 +51,7 @@ export class SlackProvider implements CommunicationProviderAdapter {
 
     const url = new URL("https://slack.com/oauth/v2/authorize");
     url.searchParams.set("client_id", this.env.SLACK_CLIENT_ID);
-    url.searchParams.set("scope", SLACK_SCOPES.join(","));
+    url.searchParams.set("scope", this.resolveScopes().join(","));
     url.searchParams.set("redirect_uri", this.env.SLACK_REDIRECT_URI);
     url.searchParams.set("state", input.oauthState);
 
@@ -60,8 +62,14 @@ export class SlackProvider implements CommunicationProviderAdapter {
       accountLabel: "Slack",
       config: {
         channelIds: [],
-        includeBotMessages: false,
-        backfillDays: Math.min(30, this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS)
+        includePrivateChannels: this.env.SLACK_INCLUDE_PRIVATE_CHANNELS_DEFAULT,
+        includeDms: this.env.SLACK_INCLUDE_DMS_DEFAULT,
+        includeBotMessages: this.env.SLACK_INCLUDE_BOT_MESSAGES_DEFAULT,
+        includeDeletedMessages: false,
+        includeThreads: true,
+        backfillDays: Math.min(this.env.SLACK_MAX_BACKFILL_DAYS, this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS),
+        syncBatchSize: this.env.SLACK_SYNC_BATCH_SIZE,
+        writeActionsEnabled: false
       }
     };
   }
@@ -137,6 +145,7 @@ export class SlackProvider implements CommunicationProviderAdapter {
     const dedupedThreads = new Map<string, NormalizedThread>();
     const dedupedMessages = new Map<string, NormalizedMessage>();
     const channelCursors = this.parseCursor(input.connector.providerCursorJson).channels;
+    const warnings: Array<Record<string, unknown>> = [];
 
     for (const channelId of config.channelIds) {
       const oldest = this.resolveOldestTimestamp({
@@ -148,40 +157,62 @@ export class SlackProvider implements CommunicationProviderAdapter {
 
       let cursor: string | undefined;
       do {
-        const page = await this.callSlackApi<{
+        let page: {
           messages: SlackMessage[];
           has_more?: boolean;
           response_metadata?: { next_cursor?: string };
-        }>(credential.accessToken, "conversations.history", {
-          channel: channelId,
-          limit: String(Math.min(input.batchSize, 200)),
-          ...(oldest ? { oldest } : {}),
-          ...(cursor ? { cursor } : {})
-        });
+        };
+        try {
+          page = await this.callSlackApi(credential.accessToken, "conversations.history", {
+            channel: channelId,
+            limit: String(Math.min(input.batchSize, 200)),
+            ...(oldest ? { oldest } : {}),
+            ...(cursor ? { cursor } : {})
+          });
+        } catch (error) {
+          if (this.isSlackMissingScope(error)) {
+            warnings.push(this.warningFromSlackError(error, "conversations.history", channelId));
+            break;
+          }
+          throw error;
+        }
 
         for (const message of page.messages ?? []) {
           if (!this.shouldIncludeMessage(message, config.includeBotMessages)) {
             continue;
           }
 
-          this.addSlackMessageToBatch(channelId, message, dedupedThreads, dedupedMessages);
+          this.addSlackMessageToBatch(channelId, message, dedupedThreads, dedupedMessages, credential);
 
           if (message.thread_ts && message.thread_ts === message.ts && Number(message.reply_count ?? 0) > 0) {
-            const replies = await this.callSlackApi<{ messages: SlackMessage[] }>(
-              credential.accessToken,
-              "conversations.replies",
-              {
-                channel: channelId,
-                ts: message.thread_ts,
-                limit: String(Math.min(input.batchSize, 200))
+            let repliesCursor: string | undefined;
+            do {
+              let replies: { messages: SlackMessage[]; response_metadata?: { next_cursor?: string } };
+              try {
+                replies = await this.callSlackApi(credential.accessToken, "conversations.replies", {
+                  channel: channelId,
+                  ts: message.thread_ts,
+                  limit: String(Math.min(input.batchSize, 200)),
+                  ...(repliesCursor ? { cursor: repliesCursor } : {})
+                });
+              } catch (error) {
+                if (this.isSlackMissingScope(error)) {
+                  warnings.push(this.warningFromSlackError(error, "conversations.replies", channelId));
+                  break;
+                }
+                throw error;
               }
-            );
 
-            for (const reply of replies.messages ?? []) {
-              if (!this.shouldIncludeMessage(reply, config.includeBotMessages)) {
-                continue;
+              for (const reply of replies.messages ?? []) {
+                if (!this.shouldIncludeMessage(reply, config.includeBotMessages)) {
+                  continue;
+                }
+                this.addSlackMessageToBatch(channelId, reply, dedupedThreads, dedupedMessages, credential);
               }
-              this.addSlackMessageToBatch(channelId, reply, dedupedThreads, dedupedMessages);
+              repliesCursor = replies.response_metadata?.next_cursor || undefined;
+            } while (repliesCursor);
+            if (warnings.some((warning) => warning.method === "conversations.replies" && warning.channelId === channelId)) {
+              continue;
             }
           }
         }
@@ -220,8 +251,10 @@ export class SlackProvider implements CommunicationProviderAdapter {
         provider: "slack",
         channelCount: config.channelIds.length,
         threadCount: dedupedThreads.size,
-        messageCount: dedupedMessages.size
-      }
+        messageCount: dedupedMessages.size,
+        ...(warnings.length > 0 ? { partial: true, warnings } : {})
+      },
+      status: warnings.length > 0 ? "partial" : undefined
     };
   }
 
@@ -269,6 +302,14 @@ export class SlackProvider implements CommunicationProviderAdapter {
 
     const event = body.event as Record<string, any> | undefined;
     const teamId = body.team_id as string | undefined;
+    if (body.type === "event_callback" && event?.type !== "message") {
+      return {
+        handledImmediately: {
+          statusCode: 202,
+          body: { ok: true, ignored: true, reason: "slack_event_type_unsupported" }
+        }
+      };
+    }
     const connectorIds = input.connectors
       .filter((connector) => {
         const config = this.parseConfig(connector.configJson);
@@ -296,6 +337,40 @@ export class SlackProvider implements CommunicationProviderAdapter {
 
   async revoke() {
     return;
+  }
+
+  async listChannels(input: {
+    credential: Record<string, unknown> | null;
+    includePrivateChannels?: boolean;
+  }): Promise<ProviderChannel[]> {
+    const credential = this.requireCredential(input.credential);
+    const channels: ProviderChannel[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.callSlackApi<{
+        channels?: Array<Record<string, unknown>>;
+        response_metadata?: { next_cursor?: string };
+      }>(credential.accessToken, "conversations.list", {
+        limit: "200",
+        exclude_archived: "false",
+        types: input.includePrivateChannels ? "public_channel,private_channel" : "public_channel",
+        ...(cursor ? { cursor } : {})
+      });
+      for (const channel of page.channels ?? []) {
+        if (typeof channel.id !== "string" || typeof channel.name !== "string") {
+          continue;
+        }
+        channels.push({
+          id: channel.id,
+          name: channel.name,
+          isPrivate: channel.is_private === true,
+          isArchived: channel.is_archived === true
+        });
+      }
+      cursor = page.response_metadata?.next_cursor || undefined;
+    } while (cursor);
+
+    return channels;
   }
 
   private requireCredential(credential: Record<string, unknown> | null): SlackCredential {
@@ -360,43 +435,52 @@ export class SlackProvider implements CommunicationProviderAdapter {
     channelId: string,
     source: SlackMessage,
     threads: Map<string, NormalizedThread>,
-    messages: Map<string, NormalizedMessage>
+    messages: Map<string, NormalizedMessage>,
+    credential: SlackCredential
   ) {
-    const normalized = this.normalizeSlackMessage(channelId, source);
-    const threadId = normalized.rawMetadata?.providerThreadId as string;
+    const normalized = this.normalizeSlackMessage(channelId, source, credential);
+    const threadId = normalized.providerThreadId as string;
 
     if (!threads.has(threadId)) {
-      threads.set(threadId, this.normalizeSlackThread(channelId, source));
+      threads.set(threadId, this.normalizeSlackThread(channelId, source, credential));
     }
 
     messages.set(normalized.providerMessageId, normalized);
   }
 
-  private normalizeSlackThread(channelId: string, message: SlackMessage): NormalizedThread {
-    const threadTs = message.thread_ts ?? message.ts;
+  private normalizeSlackThread(channelId: string, message: SlackMessage, credential: SlackCredential): NormalizedThread {
+    const actualMessage = message.subtype === "message_changed" && message.message ? message.message : message;
+    const threadTs = actualMessage.thread_ts ?? actualMessage.ts;
+    const providerThreadId = this.providerThreadId(channelId, threadTs);
     return {
-      providerThreadId: threadTs,
+      providerThreadId,
       subject: `Slack ${channelId} thread`,
       participants: [],
-      startedAt: this.toIsoString(message.ts),
-      lastMessageAt: this.toIsoString(message.latest_reply ?? message.ts),
+      startedAt: this.toIsoString(actualMessage.ts),
+      lastMessageAt: this.toIsoString(actualMessage.latest_reply ?? actualMessage.ts),
+      threadUrl: this.buildSlackPermalink(credential.teamId, channelId, threadTs),
       rawMetadata: {
+        teamId: credential.teamId ?? null,
+        teamName: credential.teamName ?? null,
         channelId,
-        providerThreadId: threadTs,
+        providerThreadId,
         providerRootTs: threadTs
       }
     };
   }
 
-  private normalizeSlackMessage(channelId: string, source: SlackMessage): NormalizedMessage {
+  private normalizeSlackMessage(channelId: string, source: SlackMessage, credential: SlackCredential): NormalizedMessage {
     const message = source.subtype === "message_changed" && source.message ? source.message : source;
     const senderLabel = message.user_profile?.display_name || message.username || message.user || message.bot_id || "Slack user";
     const senderExternalRef = message.user || message.bot_id || null;
     const threadTs = message.thread_ts ?? message.ts;
     const attachments = this.normalizeAttachments(message.files);
+    const providerThreadId = this.providerThreadId(channelId, threadTs);
+    const providerMessageId = this.providerMessageId(channelId, message.ts);
 
     return {
-      providerMessageId: String(message.ts),
+      providerThreadId,
+      providerMessageId,
       senderLabel,
       senderExternalRef,
       senderEmail: null,
@@ -404,12 +488,15 @@ export class SlackProvider implements CommunicationProviderAdapter {
       bodyText: message.text ?? source.previous_message?.text ?? "[empty slack message]",
       bodyHtml: null,
       messageType: this.mapMessageType(message),
-      providerPermalink: null,
-      replyToProviderMessageId: message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null,
+      providerPermalink: this.buildSlackPermalink(credential.teamId, channelId, message.ts),
+      replyToProviderMessageId:
+        message.thread_ts && message.thread_ts !== message.ts ? this.providerMessageId(channelId, message.thread_ts) : null,
       rawMetadata: {
+        teamId: credential.teamId ?? null,
+        teamName: credential.teamName ?? null,
         channelId,
         providerTs: String(message.ts),
-        providerThreadId: String(threadTs),
+        providerThreadId,
         subtype: message.subtype ?? null,
         editedAt: message.edited?.ts ?? null
       },
@@ -460,7 +547,7 @@ export class SlackProvider implements CommunicationProviderAdapter {
     if (event.subtype === "message_deleted") {
       return {
         queued: false,
-        deletedProviderMessageIds: [String(event.deleted_ts)],
+        deletedProviderMessageIds: [this.providerMessageId(channelId, String(event.deleted_ts))],
         summary: { provider: "slack", deletedMessageCount: 1, messageCount: 0, threadCount: 0 }
       };
     }
@@ -469,8 +556,8 @@ export class SlackProvider implements CommunicationProviderAdapter {
       return { queued: false, summary: { provider: "slack", ignored: true, reason: "filtered_event" } };
     }
 
-    const thread = this.normalizeSlackThread(channelId, event);
-    const message = this.normalizeSlackMessage(channelId, event);
+    const thread = this.normalizeSlackThread(channelId, event, credential);
+    const message = this.normalizeSlackMessage(channelId, event, credential);
     return {
       queued: false,
       batches: [
@@ -509,11 +596,73 @@ export class SlackProvider implements CommunicationProviderAdapter {
       }
     });
     const payload = (await response.json()) as Record<string, any>;
+    if (response.status === SLACK_RATE_LIMIT_STATUS) {
+      const retryAfterHeader = response.headers.get("retry-after");
+      const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : 1;
+      throw new AppError(429, "Slack API rate limited", "communication_provider_rate_limited", {
+        provider: "slack",
+        method,
+        retryAfterMs: Number.isFinite(retryAfterSeconds) ? Math.max(1, retryAfterSeconds) * 1000 : 1000
+      });
+    }
     if (!response.ok || payload.ok !== true) {
-      throw new AppError(502, payload.error ?? `Slack API ${method} failed`, "slack_api_error");
+      if (payload.error === "missing_scope") {
+        throw new AppError(403, "Slack API missing required scope", "slack_missing_scope", {
+          provider: "slack",
+          method,
+          needed: typeof payload.needed === "string" ? payload.needed : undefined,
+          provided: typeof payload.provided === "string" ? payload.provided : undefined
+        });
+      }
+      throw new AppError(502, payload.error ?? `Slack API ${method} failed`, "slack_api_error", {
+        provider: "slack",
+        method
+      });
     }
 
     return payload as TPayload;
+  }
+
+  private resolveScopes() {
+    const configured = (this.env as AppEnv & { SLACK_SCOPES?: string[] | string }).SLACK_SCOPES;
+    if (Array.isArray(configured) && configured.length > 0) {
+      return configured;
+    }
+    if (typeof configured === "string" && configured.trim().length > 0) {
+      return configured.split(",").map((scope) => scope.trim()).filter(Boolean);
+    }
+    return SLACK_SCOPES;
+  }
+
+  private isSlackMissingScope(error: unknown) {
+    return error instanceof AppError && error.code === "slack_missing_scope";
+  }
+
+  private warningFromSlackError(error: unknown, method: string, channelId: string) {
+    const details = error instanceof AppError && error.details && typeof error.details === "object" ? error.details as Record<string, unknown> : {};
+    return {
+      code: "slack_missing_scope",
+      method,
+      channelId,
+      needed: details.needed,
+      provided: details.provided
+    };
+  }
+
+  private providerThreadId(channelId: string, threadTs: unknown) {
+    return `${channelId}:${String(threadTs)}`;
+  }
+
+  private providerMessageId(channelId: string, messageTs: unknown) {
+    return `${channelId}:${String(messageTs)}`;
+  }
+
+  private buildSlackPermalink(teamId: string | undefined, channelId: string, ts: unknown) {
+    if (!teamId || !ts) {
+      return null;
+    }
+    const normalizedTs = String(ts).replace(/\D/g, "");
+    return `https://app.slack.com/client/${encodeURIComponent(teamId)}/${encodeURIComponent(channelId)}/p${normalizedTs}`;
   }
 
   private toIsoString(value: string | undefined) {

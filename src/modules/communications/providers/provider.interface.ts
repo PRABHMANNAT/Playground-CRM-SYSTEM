@@ -40,6 +40,13 @@ export interface ProviderWebhookVerificationResult {
   projectIdHints?: string[];
 }
 
+export interface ProviderChannel {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+}
+
 export interface CommunicationProviderAdapter {
   readonly provider: CommunicationProvider;
   connect(input: {
@@ -67,6 +74,10 @@ export interface CommunicationProviderAdapter {
     query?: Record<string, string | string[] | undefined>;
     connectors: CommunicationConnector[];
   }): Promise<ProviderWebhookVerificationResult>;
+  listChannels?(input: {
+    credential: Record<string, unknown> | null;
+    includePrivateChannels?: boolean;
+  }): Promise<ProviderChannel[]>;
   revoke?(input: {
     connector: CommunicationConnector;
     credential: Record<string, unknown> | null;
