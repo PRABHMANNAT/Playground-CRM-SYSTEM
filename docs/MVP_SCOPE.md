@@ -30,7 +30,7 @@ The remaining deferred items are full MVP launch smoke coverage and new external
 Part 9 makes the MVP runtime profile explicit:
 
 - `manual_import`, `fireflies_ai`, `slack`, and `clickup` are the default MVP communication provider profile.
-- Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled. Slack is intentionally allowed as conversation evidence; ClickUp is intentionally allowed as task/comment/work-status evidence foundation.
+- Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business connect/sync/webhook ingestion return `communication_provider_disabled_in_mvp` in MVP mode unless explicitly enabled. Slack is intentionally allowed as conversation evidence; ClickUp is intentionally allowed as task/comment/work-status evidence with read-first OAuth, selected sync, and webhook verification when configured.
 - Manual transcripts, manual chat exports, and WhatsApp text exports remain manual evidence through communication import or project context; WhatsApp screenshots remain manual image context.
 - Fireflies manual transcript import is launch-ready. Fireflies live API sync and webhooks remain readiness-gated by `FIREFLIES_*` configuration and are not live-provider launch proof unless the dedicated live smoke proves them.
 - Simple manual calendar/meeting/deadline display remains available. External Google/Outlook calendar sync is disabled unless `MVP_ENABLE_CALENDAR_SYNC=true`.

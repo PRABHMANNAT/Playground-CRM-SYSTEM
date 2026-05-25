@@ -236,13 +236,17 @@ export class SyncService {
             ? this.env.FIREFLIES_SYNC_BATCH_SIZE
             : connector.provider === "slack"
               ? this.env.SLACK_SYNC_BATCH_SIZE
-            : this.env.CONNECTOR_SYNC_BATCH_SIZE,
+              : connector.provider === "clickup"
+                ? this.env.CLICKUP_SYNC_BATCH_SIZE
+                : this.env.CONNECTOR_SYNC_BATCH_SIZE,
         maxBackfillDays:
           connector.provider === "fireflies_ai"
             ? this.env.FIREFLIES_SYNC_MAX_BACKFILL_DAYS
             : connector.provider === "slack"
               ? this.env.SLACK_MAX_BACKFILL_DAYS
-            : this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS
+              : connector.provider === "clickup"
+                ? this.env.CLICKUP_MAX_BACKFILL_DAYS
+                : this.env.CONNECTOR_SYNC_MAX_BACKFILL_DAYS
       });
 
       let createdMessageCount = 0;

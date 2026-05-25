@@ -63,6 +63,23 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     CLICKUP_REDIRECT_URI: undefined,
     CLICKUP_WEBHOOK_SECRET: undefined,
     CLICKUP_API_BASE_URL: "https://api.clickup.com/api/v2",
+    CLICKUP_CONNECTOR_ENABLED: true,
+    CLICKUP_WEBHOOKS_ENABLED: true,
+    CLICKUP_BACKFILL_ENABLED: true,
+    CLICKUP_SYNC_BATCH_SIZE: 100,
+    CLICKUP_MAX_BACKFILL_DAYS: 30,
+    CLICKUP_MAX_TASKS_PER_SYNC: 50,
+    CLICKUP_INCLUDE_CLOSED_TASKS_DEFAULT: false,
+    CLICKUP_SYNC_TASK_DESCRIPTIONS_DEFAULT: true,
+    CLICKUP_SYNC_TASK_COMMENTS_DEFAULT: true,
+    CLICKUP_SYNC_STATUS_CHANGES_DEFAULT: true,
+    CLICKUP_SYNC_ASSIGNEE_CHANGES_DEFAULT: true,
+    CLICKUP_SYNC_DUE_DATE_CHANGES_DEFAULT: true,
+    CLICKUP_SYNC_PRIORITY_CHANGES_DEFAULT: true,
+    CLICKUP_SYNC_MOVED_EVENTS_DEFAULT: true,
+    CLICKUP_ATTACHMENT_INGESTION_ENABLED: false,
+    CLICKUP_WRITE_ACTIONS_ENABLED: false,
+    CLICKUP_PERSONAL_TOKEN_DIAGNOSTIC_ENABLED: false,
     GOOGLE_CLIENT_ID: "google-client-id",
     GOOGLE_CLIENT_SECRET: "google-client-secret",
     GOOGLE_REDIRECT_URI: "http://localhost:3000/v1/oauth/google/callback",
@@ -125,7 +142,7 @@ describe("communication layer C3 providers", () => {
     expect(getCommunicationProviderMetadata("clickup")).toMatchObject({
       category: "task_work_status",
       evidenceKind: "task_work_status_evidence",
-      step1Scope: "foundation_only",
+      step1Scope: "implemented",
       normalizesTo: "communication_threads_messages",
       readFirst: true,
       truthGated: true,
@@ -192,7 +209,7 @@ describe("communication layer C3 providers", () => {
       canSync: false,
       canWebhook: false,
       missingConfig: expect.arrayContaining(["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI", "CLICKUP_WEBHOOK_SECRET"]),
-      deferredFeatures: expect.arrayContaining(["clickup_oauth_deferred_to_step_2"])
+      deferredFeatures: expect.not.arrayContaining(["clickup_oauth_deferred_to_step_2"])
     });
 
     const whatsappReady = getProviderReadiness(createEnv(), "whatsapp_business");
@@ -252,33 +269,147 @@ describe("communication layer C3 providers", () => {
     });
   });
 
-  it("returns a safe unavailable ClickUp foundation instead of fake OAuth, sync, or webhooks", async () => {
-    const provider = new ClickUpProvider(createEnv());
-    await expect(provider.connect({ projectId: "project-1", actorUserId: "dev-1" })).rejects.toMatchObject({
-      code: "clickup_oauth_not_implemented",
-      statusCode: 501
+  it("implements ClickUp OAuth, task/comment normalization, and webhook verification as read-only evidence", async () => {
+    const env = createEnv({
+      CLICKUP_CLIENT_ID: "clickup-client",
+      CLICKUP_CLIENT_SECRET: "clickup-secret",
+      CLICKUP_REDIRECT_URI: "http://localhost:3000/v1/oauth/clickup/callback",
+      CLICKUP_WEBHOOK_SECRET: "clickup-env-webhook-secret"
     });
-    await expect(
-      provider.sync({
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith("/oauth/token")) {
+        return new Response(JSON.stringify({ access_token: "clickup-access-token" }), { status: 200 });
+      }
+      if (url.endsWith("/team")) {
+        return new Response(JSON.stringify({ teams: [{ id: "team-1", name: "Delivery Team" }] }), { status: 200 });
+      }
+      if (url.includes("/task/task-1/comment")) {
+        return new Response(
+          JSON.stringify({
+            comments: [
+              {
+                id: "comment-1",
+                comment_text: "Client confirmed the acceptance criteria.",
+                date: "1713600100000",
+                user: { id: 44, username: "Priya PM", email: "priya@example.test" }
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/task/task-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "task-1",
+            custom_id: "ORCH-1",
+            name: "Billing settings MVP",
+            text_content: "Implement account-level billing settings with audit trail.",
+            markdown_description: "Implement account-level billing settings with audit trail.",
+            url: "https://app.clickup.com/t/task-1",
+            date_created: "1713600000000",
+            date_updated: "1713600200000",
+            status: { status: "in progress" },
+            priority: { priority: "high" },
+            due_date: "1714200000000",
+            creator: { id: 33, username: "Manager" },
+            assignees: [{ id: 55, username: "Dev" }],
+            list: { id: "list-1", name: "Sprint" },
+            folder: { id: "folder-1", name: "Delivery" },
+            space: { id: "space-1", name: "Client App" },
+            team_id: "team-1",
+            history_items: [
+              {
+                id: "hist-1",
+                date: "1713600150000",
+                type: 1,
+                field: "status",
+                before: "open",
+                after: "in progress",
+                user: { id: 44, username: "Priya PM" }
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    const provider = new ClickUpProvider(env, fetchMock as typeof fetch);
+    const connect = await provider.connect({ projectId: "project-1", actorUserId: "dev-1", oauthState: "state-1" });
+    expect(connect.redirectUrl).toContain("https://app.clickup.com/api");
+    expect(connect.redirectUrl).toContain("client_id=clickup-client");
+    expect(connect.redirectUrl).toContain("state=state-1");
+    expect(connect.config).toMatchObject({ writeActionsEnabled: false, syncAllWorkspace: false });
+
+    const callback = await provider.handleOAuthCallback?.({
+      code: "code-1",
+      redirectUri: "http://localhost:3000/v1/oauth/clickup/callback"
+    });
+    expect(callback).toMatchObject({
+      accountLabel: "ClickUp: Delivery Team",
+      credential: { accessToken: "clickup-access-token" },
+      configPatch: { teamId: "team-1", workspaceId: "team-1" }
+    });
+    expect(JSON.stringify(callback)).not.toContain("clickup-secret");
+
+    const sync = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
         projectId: "project-1",
-        connector: { id: "connector-1" } as any,
-        credential: null,
-        syncType: "backfill",
-        batchSize: 10,
-        maxBackfillDays: 30
-      })
-    ).rejects.toMatchObject({ code: "clickup_sync_not_implemented", statusCode: 501 });
-    await expect(
-      provider.verifyWebhook({
-        headers: {},
-        rawBody: "{}",
-        body: {},
-        connectors: []
-      })
-    ).rejects.toMatchObject({
-      code: "clickup_webhook_not_implemented",
-      statusCode: 501
+        provider: "clickup",
+        configJson: { taskIds: ["task-1"], syncTaskDescriptions: true, syncTaskComments: true }
+      } as any,
+      credential: { accessToken: "clickup-access-token", teams: [{ id: "team-1", name: "Delivery Team" }] },
+      syncType: "backfill",
+      batchSize: 10,
+      maxBackfillDays: 30
     });
+    expect(sync.batches?.[0]?.threads[0]).toMatchObject({
+      providerThreadId: "task:task-1",
+      subject: "Billing settings MVP",
+      threadUrl: "https://app.clickup.com/t/task-1"
+    });
+    expect(sync.batches?.[0]?.messages.map((message) => message.providerMessageId)).toEqual(
+      expect.arrayContaining(["task:task-1:description", "task:task-1:comment:comment-1", "task:task-1:history:hist-1"])
+    );
+    expect(sync.batches?.[0]?.messages.find((message) => message.providerMessageId.endsWith("history:hist-1"))?.bodyText).toContain(
+      "Status changed from open to in progress"
+    );
+
+    const rawBody = JSON.stringify({
+      webhook_id: "webhook-1",
+      event: "taskStatusUpdated",
+      task_id: "task-1",
+      history_items: [{ id: "hist-2", date: "1713600300000", field: "status", before: "in progress", after: "blocked" }]
+    });
+    const signature = createHmac("sha256", "stored-webhook-secret").update(rawBody).digest("hex");
+    await expect(
+      provider.verifyWebhook?.({
+        headers: { "x-signature": signature },
+        rawBody,
+        body: JSON.parse(rawBody),
+        connectors: [{ id: "connector-1", configJson: { webhookIds: ["webhook-1"] } } as any],
+        credentialsByConnectorId: { "connector-1": { webhookSecrets: { "webhook-1": "stored-webhook-secret" } } }
+      })
+    ).resolves.toMatchObject({
+      providerEventId: "webhook-1:hist-2",
+      eventType: "taskStatusUpdated",
+      connectorIds: ["connector-1"]
+    });
+
+    await expect(
+      provider.verifyWebhook?.({
+        headers: { "x-signature": "bad" },
+        rawBody,
+        body: JSON.parse(rawBody),
+        connectors: [{ id: "connector-1", configJson: { webhookIds: ["webhook-1"] } } as any],
+        credentialsByConnectorId: { "connector-1": { webhookSecrets: { "webhook-1": "stored-webhook-secret" } } }
+      })
+    ).rejects.toMatchObject({ code: "clickup_webhook_signature_invalid" });
   });
 
   it("rejects disabled provider connect attempts in MVP mode", async () => {

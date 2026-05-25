@@ -165,7 +165,7 @@ export class ConnectorsService {
     });
 
     const stateToken =
-      provider === "slack" || provider === "gmail" || provider === "outlook" || provider === "microsoft_teams"
+      provider === "slack" || provider === "gmail" || provider === "outlook" || provider === "microsoft_teams" || provider === "clickup"
         ? await this.createOAuthState(project.orgId, projectId, provider as CommunicationProvider, actorUserId)
         : undefined;
 
@@ -422,6 +422,62 @@ export class ConnectorsService {
     return this.toConnectorDetail(revoked);
   }
 
+  async registerWebhook(projectId: string, connectorId: string, actorUserId: string) {
+    await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { orgId: true }
+    });
+    const connector = await this.prisma.communicationConnector.findFirstOrThrow({
+      where: { id: connectorId, projectId }
+    });
+    this.assertProviderEnabledForMvp(connector.provider);
+    const adapter = this.adapters.get(connector.provider);
+    if (!adapter?.registerWebhook) {
+      throw new AppError(501, "Provider webhook registration is not supported", "provider_webhook_registration_not_supported", {
+        provider: connector.provider
+      });
+    }
+    const credential = await this.credentialVault.getCredential(connector.provider, connector.id, connector.credentialsRef);
+    const webhookBaseUrl = connector.provider === "clickup" ? this.env.CLICKUP_WEBHOOK_BASE_URL ?? this.env.APP_BASE_URL : this.env.APP_BASE_URL;
+    const endpointUrl = `${webhookBaseUrl.replace(/\/$/, "")}/v1/webhooks/${connector.provider === "clickup" ? "clickup" : connector.provider}`;
+    const result = await adapter.registerWebhook({ connector, credential, endpointUrl });
+    assertConnectorConfigIsCredentialSafe(result.configPatch ?? {});
+    let credentialsRef = connector.credentialsRef;
+    if (result.updatedCredential !== undefined) {
+      const credentialResult = await this.credentialVault.putCredential({
+        provider: connector.provider,
+        connectorId: connector.id,
+        credential: result.updatedCredential
+      });
+      credentialsRef = credentialResult.ref;
+    }
+    const updated = await this.prisma.communicationConnector.update({
+      where: { id: connector.id },
+      data: {
+        credentialsRef,
+        configJson: mergeCredentialSafeConnectorConfig(connector.configJson, result.configPatch ?? {}) as Prisma.InputJsonValue
+      }
+    });
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "communication_connector_webhook_registered",
+      entityType: "communication_connector",
+      entityId: connector.id,
+      payload: { provider: connector.provider, webhookId: result.webhookId }
+    });
+
+    return {
+      connectorId: updated.id,
+      provider: updated.provider,
+      webhookId: result.webhookId,
+      config: sanitizeConnectorConfig(updated.configJson)
+    };
+  }
+
   async listSyncRuns(projectId: string, connectorId: string, actorUserId: string, query: { limit: number }) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     return this.prisma.communicationSyncRun.findMany({
@@ -487,13 +543,20 @@ export class ConnectorsService {
         }
       }
     });
+    const credentialsByConnectorId: Record<string, Record<string, unknown> | null> = {};
+    for (const connector of connectors) {
+      credentialsByConnectorId[connector.id] = await this.credentialVault
+        .getCredential(connector.provider, connector.id, connector.credentialsRef)
+        .catch(() => null);
+    }
 
     const verification = await adapter.verifyWebhook({
       headers: input.headers,
       rawBody: input.rawBody,
       body: input.body,
       query: input.query,
-      connectors
+      connectors,
+      credentialsByConnectorId
     });
 
     if (verification.handledImmediately) {
@@ -626,6 +689,9 @@ export class ConnectorsService {
     }
     if (provider === "outlook" || provider === "microsoft_teams") {
       return this.env.MICROSOFT_REDIRECT_URI ?? `${this.env.APP_BASE_URL}/v1/oauth/microsoft/callback`;
+    }
+    if (provider === "clickup") {
+      return this.env.CLICKUP_REDIRECT_URI ?? `${this.env.APP_BASE_URL}/v1/oauth/clickup/callback`;
     }
     throw new AppError(400, "Unsupported OAuth provider", "oauth_provider_not_supported");
   }

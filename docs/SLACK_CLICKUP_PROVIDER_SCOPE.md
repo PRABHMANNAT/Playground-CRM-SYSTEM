@@ -1,6 +1,6 @@
 # Slack + ClickUp Communication Provider Scope Foundation
 
-Step 1 locks provider scope and communication-model fit. Step 2 enables Slack as a read-only MVP communication provider. It does not implement full ClickUp OAuth, ClickUp backfill/sync, ClickUp webhooks, or any new task-management subsystem.
+Step 1 locked provider scope and communication-model fit. Step 2 enabled Slack as a read-only MVP communication provider. Step 3 implements ClickUp as a read-first communication/project-work evidence provider: OAuth, task/comment backfill, incremental sync hooks, webhook registration/verification, and task event normalization are available through the existing connector pipeline. It still does not implement ClickUp write actions, task creation/update, attachments/docs ingestion, automations, or a new task-management subsystem.
 
 ## Official Docs Consulted
 
@@ -24,7 +24,7 @@ Step 1 locks provider scope and communication-model fit. Step 2 enables Slack as
 - ClickUp task comment maps to `CommunicationMessage`.
 - ClickUp task update/status/assignee/due-date/priority event maps to communication evidence as a provider-neutral message/event.
 - Slack and ClickUp both feed the existing connector/thread/message/chunk/insight/proposal pipeline.
-- Neither provider writes provider data back to Slack or ClickUp in Step 1.
+- Neither provider writes provider data back to Slack or ClickUp.
 - Neither provider mutates Product Brain, Live Doc, proposals, accepted decisions, source documents, or accepted truth.
 - Provider evidence may create insights or proposal candidates only through existing review and truth gates.
 
@@ -40,6 +40,17 @@ Step 1 locks provider scope and communication-model fit. Step 2 enables Slack as
 - Slack file attachments are metadata-only by default; Slack private file URLs are not persisted unless `SLACK_FILE_INGESTION_ENABLED=true` is explicitly enabled for a controlled environment.
 - Slack stays read-only: no posting, reactions, file uploads, channel mutations, workflow triggers, DMs, or auto-replies are exposed.
 
+## ClickUp Step 3 Runtime Contract
+
+- ClickUp OAuth uses the official authorization-code flow: `https://app.clickup.com/api` for authorization and `https://api.clickup.com/api/v2/oauth/token` for token exchange.
+- ClickUp access tokens and webhook shared secrets are stored only through the connector credential vault/managed-secret path, never in connector config, openTargets, logs, docs, or API responses.
+- Authorized Workspaces/Teams are discovered through the ClickUp API and stored as bounded connector metadata.
+- ClickUp task descriptions use `GET /task/{task_id}?include_markdown_description=true`; task comments use `GET /task/{task_id}/comment` with `start` and `start_id` pagination.
+- ClickUp tasks normalize to `CommunicationThread`; task descriptions/comments/status/assignee/due-date/priority/move updates normalize to provider-neutral `CommunicationMessage` evidence.
+- ClickUp webhook registration is explicit and audited. Webhook events are verified with the webhook-specific shared secret returned by ClickUp, and `webhook_id:history_item_id` is used for idempotency when available.
+- ClickUp 429 responses are surfaced as retryable provider rate limits using ClickUp rate-limit headers where available.
+- ClickUp stays read-only: no task creation, task update, comment creation/update, status changes, assignment changes, list moves, attachment upload, Docs ingestion, automations, or outbound writes are exposed.
+
 ## MVP Profile
 
 The MVP communication provider profile is:
@@ -51,8 +62,8 @@ The MVP communication provider profile is:
 
 Gmail, Outlook, Microsoft Teams, and WhatsApp Business remain hidden/disabled in MVP unless explicitly enabled by `MVP_ENABLED_COMMUNICATION_PROVIDERS`.
 
-Slack appears in MVP readiness but is `readiness_gated` when Slack env is missing. ClickUp appears in MVP readiness as a Step 1 foundation provider and remains `readiness_gated`; OAuth, sync/backfill, and webhooks are deferred to later steps and must not return fake data.
+Slack and ClickUp appear in MVP readiness. Missing provider env returns `readiness_gated`/not configured, not a 500. When ClickUp OAuth env is present, the backend can generate a connect URL, handle callback, create/update a connector, list authorized Workspaces/Teams, sync selected tasks/comments/events, verify webhooks, and queue provider-neutral ingestion. No fake ClickUp data is returned.
 
 ## Database Safety
 
-The Step 1 schema change is additive: `clickup` is added to the existing `CommunicationProvider` enum. No provider-specific tables are introduced, and no credential fields are added. Raw Slack tokens, ClickUp tokens, OAuth client secrets, webhook secrets, and provider credentials must remain outside Prisma rows and use the existing vault/managed-secret pattern when later steps implement live connectivity.
+The schema posture remains additive: `clickup` is part of the existing `CommunicationProvider` enum. No provider-specific task/message tables are introduced, and no credential fields are added. Raw Slack tokens, ClickUp tokens, OAuth client secrets, webhook secrets, and provider credentials remain outside Prisma rows and use the existing vault/managed-secret pattern.

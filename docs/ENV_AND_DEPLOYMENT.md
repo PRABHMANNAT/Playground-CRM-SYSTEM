@@ -330,7 +330,7 @@ The backend records Socrates answer telemetry in audit payloads, including inten
 
 ## 5.8 Connector credentials / OAuth
 - Slack client id/secret + signing secret
-- ClickUp client id/secret + webhook secret are Step 1 readiness placeholders; full ClickUp OAuth/sync/webhooks are deferred.
+- ClickUp client id/secret, redirect URI, webhook secret/base URL, sync limits, and read-only flags; OAuth, selected task/comment/event sync, and webhook verification are implemented as read-first evidence ingestion.
 - Google OAuth client id/secret
 - Microsoft OAuth client id/secret + tenant + redirect URI
 - connector vault mode

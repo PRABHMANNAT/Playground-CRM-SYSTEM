@@ -40,6 +40,13 @@ export interface ProviderWebhookVerificationResult {
   projectIdHints?: string[];
 }
 
+export interface ProviderWebhookRegistrationResult {
+  webhookId: string;
+  webhookSecret?: string | null;
+  configPatch?: Record<string, unknown>;
+  updatedCredential?: Record<string, unknown> | null;
+}
+
 export interface ProviderChannel {
   id: string;
   name: string;
@@ -73,7 +80,13 @@ export interface CommunicationProviderAdapter {
     body: unknown;
     query?: Record<string, string | string[] | undefined>;
     connectors: CommunicationConnector[];
+    credentialsByConnectorId?: Record<string, Record<string, unknown> | null>;
   }): Promise<ProviderWebhookVerificationResult>;
+  registerWebhook?(input: {
+    connector: CommunicationConnector;
+    credential: Record<string, unknown> | null;
+    endpointUrl: string;
+  }): Promise<ProviderWebhookRegistrationResult>;
   listChannels?(input: {
     credential: Record<string, unknown> | null;
     includePrivateChannels?: boolean;

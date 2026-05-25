@@ -571,7 +571,7 @@ Project-scoped provider-agnostic communication connectors.
 - `manual_import` is the pilot fallback and requires no external credentials.
 - `fireflies_ai` is stored as the same provider-agnostic connector type. Manual transcript import works without live credentials; API/webhook modes require `FIREFLIES_*` env readiness and still keep API keys/webhook secrets out of connector rows and API DTOs.
 - `slack` is conversation evidence normalized into the shared communication connector/thread/message model.
-- `clickup` is task/comment/work-status evidence normalized into the same communication model. A ClickUp task maps to a communication thread; a ClickUp task comment maps to a communication message; task status/assignee/due-date/priority updates map to provider-neutral communication evidence messages/events. Step 1 does not implement live ClickUp OAuth, sync/backfill, or webhooks.
+- `clickup` is task/comment/work-status evidence normalized into the same communication model. A ClickUp task maps to a communication thread; a ClickUp task comment maps to a communication message; task status/assignee/due-date/priority updates map to provider-neutral communication evidence messages/events. Step 3 implements read-first ClickUp OAuth, selected task/comment/event sync, webhook registration/verification, and ingestion without provider-specific task/message tables or write actions.
 
 ---
 

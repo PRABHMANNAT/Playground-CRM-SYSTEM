@@ -35,7 +35,7 @@ The canonical MVP proof is `npm run smoke:mvp:http` with `MVP_MODE=true`. Diagno
 
 The MVP smoke route plan covers auth, projects/team, uploaded and generated documents, manual context, image context, audio rejection, manual transcript import, Fireflies transcript readiness/import, Product Brain path, Socrates sessions/stream/actions, Mermaid diagrams, Live Doc embedding, coding requirements, responsibilities, simple calendar/events, dashboard, disabled communication providers, disabled advanced ops, client/internal denial, project scoping, and secret-free responses. See [MVP_frontend.md](MVP_frontend.md), [MVP_SMOKE.md](MVP_SMOKE.md), and [MVP_RELEASE_CHECKLIST.md](MVP_RELEASE_CHECKLIST.md).
 
-In MVP mode the frontend should expose manual import, Fireflies, Slack, and ClickUp as the communication provider profile. Slack is conversation evidence. ClickUp is Step 1 task/comment/work-status evidence foundation only; full OAuth, sync/backfill, and webhooks are deferred. Gmail/Outlook/Teams/WhatsApp direct providers and finance/subscription/cost/advanced calendar sync surfaces return disabled-feature errors unless their explicit MVP flags are enabled.
+In MVP mode the frontend should expose manual import, Fireflies, Slack, and ClickUp as the communication provider profile. Slack is conversation evidence. ClickUp is task/comment/work-status evidence: OAuth, selected task/comment/event sync, and webhook verification are implemented as read-first ingestion. Gmail/Outlook/Teams/WhatsApp direct providers and finance/subscription/cost/advanced calendar sync surfaces return disabled-feature errors unless their explicit MVP flags are enabled.
 ## 1. Purpose
 
 This document defines the **backend API contract** for the current Orchestra product.
@@ -1020,7 +1020,7 @@ Manager-only provider readiness matrix.
 
 ### Notes
 - `manual_import` is enabled without external provider credentials.
-- Slack/Gmail/Microsoft/WhatsApp/Fireflies readiness depends on their documented env vars. ClickUp readiness is present as a Step 1 foundation and remains `readiness_gated` until later OAuth/sync/webhook steps are implemented.
+- Slack/Gmail/Microsoft/WhatsApp/Fireflies readiness depends on their documented env vars. ClickUp readiness depends on ClickUp OAuth/webhook env; missing env returns `readiness_gated`, while configured env enables read-first OAuth, sync, and webhook ingestion.
 - Missing provider credentials do not break the rest of the product; the provider is reported as readiness-gated or disabled.
 - No secret values are returned.
 - In MVP mode, `manual_import`, `fireflies_ai`, `slack`, and `clickup` are the default communication provider profile. Gmail, Outlook, Microsoft Teams, and WhatsApp Business return `state=disabled`, `canConnect=false`, and `reasons=["disabled_in_mvp_mode"]`.
@@ -1059,7 +1059,7 @@ Manager-only provider connect/init route.
 - `microsoft_teams` → starts Microsoft OAuth and returns a Microsoft OAuth URL
 - `whatsapp_business` → readiness-gated inbound webhook setup flow
 - `fireflies_ai` → connects an env-provisioned Fireflies API-key connector when live API mode is enabled, or a manual transcript-import connector when `FIREFLIES_READINESS_MODE=manual_only`
-- `clickup` → Step 1 foundation only; returns not ready/planned until ClickUp OAuth, sync/backfill, and webhooks are implemented. It must not return fake task/comment data.
+- `clickup` → starts ClickUp OAuth and returns a ClickUp authorization URL when configured. It syncs selected task descriptions, comments, and task update events as communication evidence; it must not return fake task/comment data or expose write actions.
 
 ### Behavior
 - `manual_import` returns a connected connector immediately

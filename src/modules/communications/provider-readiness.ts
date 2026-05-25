@@ -163,16 +163,54 @@ function baseReadiness(
   }
 
   if (provider === "clickup") {
-    const missing = hasAll(env, ["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI", "CLICKUP_WEBHOOK_SECRET"]);
+    if (env.CLICKUP_CONNECTOR_ENABLED === false) {
+      return {
+        state: "disabled",
+        canConnect: false,
+        canSync: false,
+        canManualImport: false,
+        canWebhook: false,
+        reasons: ["clickup_connector_disabled"],
+        missingConfig: [],
+        deferredFeatures: ["clickup_connector_disabled_by_env"]
+      };
+    }
+    const oauthMissing = hasAll(env, ["CLICKUP_CLIENT_ID", "CLICKUP_CLIENT_SECRET", "CLICKUP_REDIRECT_URI"]);
+    const webhookMissing = env.CLICKUP_WEBHOOKS_ENABLED === false ? [] : hasAll(env, ["CLICKUP_WEBHOOK_SECRET"]);
+    const missing = [...oauthMissing, ...webhookMissing];
+    if (oauthMissing.length > 0) {
+      return {
+        state: "readiness_gated",
+        canConnect: false,
+        canSync: false,
+        canManualImport: false,
+        canWebhook: false,
+        reasons: ["clickup_configuration_incomplete"],
+        missingConfig: missing,
+        deferredFeatures: [
+          ...(env.CLICKUP_BACKFILL_ENABLED === false ? ["clickup_backfill_disabled_by_env"] : []),
+          ...(env.CLICKUP_WEBHOOKS_ENABLED === false ? ["clickup_webhooks_disabled_by_env"] : []),
+          ...(env.CLICKUP_WRITE_ACTIONS_ENABLED ? ["clickup_write_actions_must_remain_disabled"] : [])
+        ]
+      };
+    }
     return {
-      state: "readiness_gated",
-      canConnect: false,
-      canSync: false,
+      state: "enabled",
+      canConnect: true,
+      canSync: env.CLICKUP_BACKFILL_ENABLED !== false,
       canManualImport: false,
-      canWebhook: false,
-      reasons: missing.length > 0 ? ["clickup_configuration_incomplete"] : ["clickup_foundation_ready_full_integration_deferred"],
+      canWebhook: env.CLICKUP_WEBHOOKS_ENABLED !== false && webhookMissing.length === 0,
+      reasons: [
+        "clickup_oauth_configured",
+        ...(webhookMissing.length > 0 ? ["clickup_webhook_secret_missing_until_webhooks_registered"] : ["clickup_webhook_secret_configured"])
+      ],
       missingConfig: missing,
-      deferredFeatures: ["clickup_oauth_deferred_to_step_2", "clickup_sync_deferred_to_step_3", "clickup_webhooks_deferred_to_step_4"]
+      deferredFeatures: [
+        "clickup_write_actions_disabled",
+        "clickup_attachment_ingestion_disabled",
+        ...(env.CLICKUP_BACKFILL_ENABLED === false ? ["clickup_backfill_disabled_by_env"] : []),
+        ...(env.CLICKUP_WEBHOOKS_ENABLED === false ? ["clickup_webhooks_disabled_by_env"] : [])
+      ]
     };
   }
 

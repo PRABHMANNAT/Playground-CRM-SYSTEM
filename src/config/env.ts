@@ -222,6 +222,24 @@ const envSchema = z.object({
   CLICKUP_REDIRECT_URI: z.string().url().optional(),
   CLICKUP_WEBHOOK_SECRET: z.string().optional(),
   CLICKUP_API_BASE_URL: z.string().url().default("https://api.clickup.com/api/v2"),
+  CLICKUP_CONNECTOR_ENABLED: booleanString("true"),
+  CLICKUP_WEBHOOK_BASE_URL: optionalBlankString(z.string().url()),
+  CLICKUP_WEBHOOKS_ENABLED: booleanString("true"),
+  CLICKUP_BACKFILL_ENABLED: booleanString("true"),
+  CLICKUP_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(200).default(100),
+  CLICKUP_MAX_BACKFILL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  CLICKUP_MAX_TASKS_PER_SYNC: z.coerce.number().int().min(1).max(500).default(100),
+  CLICKUP_INCLUDE_CLOSED_TASKS_DEFAULT: booleanString("false"),
+  CLICKUP_SYNC_TASK_DESCRIPTIONS_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_TASK_COMMENTS_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_STATUS_CHANGES_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_ASSIGNEE_CHANGES_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_DUE_DATE_CHANGES_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_PRIORITY_CHANGES_DEFAULT: booleanString("true"),
+  CLICKUP_SYNC_MOVED_EVENTS_DEFAULT: booleanString("true"),
+  CLICKUP_ATTACHMENT_INGESTION_ENABLED: booleanString("false"),
+  CLICKUP_WRITE_ACTIONS_ENABLED: booleanString("false"),
+  CLICKUP_PERSONAL_TOKEN_DIAGNOSTIC_ENABLED: booleanString("false"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
@@ -426,6 +444,14 @@ const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["GITHUB_WRITE_ACTIONS_ENABLED"],
       message: "Feature 13 Part 1 is read-only; GitHub write actions must remain disabled"
+    });
+  }
+
+  if (value.CLICKUP_WRITE_ACTIONS_ENABLED) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["CLICKUP_WRITE_ACTIONS_ENABLED"],
+      message: "ClickUp starts read-only; write actions must remain disabled"
     });
   }
 

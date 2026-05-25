@@ -3315,7 +3315,7 @@ Webhooks return provider-specific responses (e.g., `{ "challenge": "..." }` for 
 | `manual_import` | Full | Fully live |
 | `fireflies_ai` | Manual import + gated live API/webhook | Completed transcript import is live; GraphQL sync/webhook require `FIREFLIES_*` env readiness |
 | `slack` | Full | OAuth + sync + webhooks |
-| `clickup` | Step 1 foundation | Task/comment/work-status evidence provider; OAuth, sync/backfill, and webhooks are deferred and must not return fake data |
+| `clickup` | Read-first evidence | OAuth + selected task/comment/event sync + webhook registration/verification; write actions disabled and fake task/comment data is forbidden |
 | `gmail` | Polling only | Push/watch webhook delivery deferred |
 | `outlook` | Full | OAuth + sync + webhooks |
 | `microsoft_teams` | Full | OAuth + channel/reply sync + webhooks |
@@ -3661,7 +3661,7 @@ The backend now enforces Socrates-specific prompt/evidence budgets through `SOCR
 
 For `mvp-v0`, endpoint paths remain the same. Runtime flags control whether selected manager-only MVP actions can be performed by active internal project members and whether advanced provider/finance/subscription/calendar/version-history surfaces are visible.
 
-Default MVP providers are `manual_import`, `fireflies_ai`, `slack`, and `clickup`. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Slack is conversation evidence. ClickUp is task/comment/work-status evidence foundation and remains readiness-gated until later OAuth/sync/webhook steps. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
+Default MVP providers are `manual_import`, `fireflies_ai`, `slack`, and `clickup`. Direct Gmail, Outlook, Microsoft Teams, and WhatsApp provider connect/sync/webhook actions return `communication_provider_disabled_in_mvp` unless explicitly enabled. Slack is conversation evidence. ClickUp is task/comment/work-status evidence with read-first OAuth, selected task/comment/event sync, and webhook verification when configured. WhatsApp screenshots/text exports are manual context/import evidence, not direct provider ingestion. Finance/subscription/cost/renewal/external-calendar/recurring-ops/version-history routes can return `feature_disabled` when their MVP flags are off, while simple manual calendar/meeting/deadline display remains available.
 
 ### MVP Part 2 responsibility endpoints
 

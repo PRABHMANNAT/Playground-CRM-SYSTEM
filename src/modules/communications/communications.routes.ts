@@ -53,6 +53,12 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     return { data, meta: null, error: null };
   });
 
+  app.get("/oauth/clickup/callback", async (request) => {
+    const query = oauthCallbackQuerySchema.parse(request.query);
+    const data = await request.appContext.services.communicationsService.connectors.handleOAuthCallback("clickup", query);
+    return { data, meta: null, error: null };
+  });
+
   app.post("/webhooks/slack", webhookRateLimit({ bodyLimit: 1024 * 1024 }), async (request, reply) => {
     const result = await request.appContext.services.communicationsService.connectors.handleWebhook("slack", {
       headers: request.headers,
@@ -251,6 +257,20 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
       requireCommunicationMutationAccess(request);
       const params = connectorParamsSchema.parse(request.params);
       const data = await request.appContext.services.communicationsService.connectors.revoke(
+        params.projectId,
+        params.connectorId,
+        request.authUser!.userId
+      );
+      return { data, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/connectors/:connectorId/webhooks/register",
+    authGuard(async (request) => {
+      requireCommunicationMutationAccess(request);
+      const params = connectorParamsSchema.parse(request.params);
+      const data = await request.appContext.services.communicationsService.connectors.registerWebhook(
         params.projectId,
         params.connectorId,
         request.authUser!.userId

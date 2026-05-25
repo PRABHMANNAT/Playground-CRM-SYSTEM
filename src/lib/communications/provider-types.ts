@@ -24,7 +24,7 @@ export interface CommunicationProviderMetadata {
   mutatesProductBrain: false;
   mutatesLiveDoc: false;
   writeActionsEnabled: false;
-  step1Scope?: "foundation_only";
+  step1Scope?: "foundation_only" | "implemented";
   deferredFeatures?: string[];
 }
 
@@ -132,8 +132,8 @@ export const communicationProviderMetadata: Record<CommunicationProviderName, Co
     mutatesProductBrain: false,
     mutatesLiveDoc: false,
     writeActionsEnabled: false,
-    step1Scope: "foundation_only",
-    deferredFeatures: ["clickup_oauth", "clickup_backfill_sync", "clickup_webhooks"]
+    step1Scope: "implemented",
+    deferredFeatures: ["clickup_write_actions", "clickup_attachment_ingestion", "clickup_docs_ingestion"]
   }
 };
 
@@ -144,7 +144,8 @@ export const implementedCommunicationProviders = [
   "outlook",
   "microsoft_teams",
   "whatsapp_business",
-  "fireflies_ai"
+  "fireflies_ai",
+  "clickup"
 ] as const;
 
 export function isImplementedCommunicationProvider(provider: CommunicationProviderName) {
