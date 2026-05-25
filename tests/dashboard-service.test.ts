@@ -1426,6 +1426,29 @@ describe("DashboardService", () => {
     expect(serialized).not.toContain("microsoft teams");
     expect(serialized).not.toContain("client-payment-change");
     expect(JSON.stringify(payload)).toContain("Some communication providers are disabled in MVP mode");
+
+    const slackEnabledService = new DashboardService(
+      prisma,
+      {
+        ensureProjectAccess: vi.fn().mockResolvedValue({ projectRole: "manager" }),
+        ensureProjectManager: vi.fn().mockResolvedValue({ projectRole: "manager" })
+      } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"] } as any
+    );
+    const slackEnabledPayload = await slackEnabledService.getProjectDashboard("project-1", "manager-1", { forceRefresh: true });
+    const slackEnabledSerialized = JSON.stringify(slackEnabledPayload).toLowerCase();
+
+    expect(slackEnabledSerialized).toContain("slack");
+    expect(slackEnabledSerialized).toContain("client-payment-change");
+    expect(slackEnabledSerialized).not.toContain("gmail");
+    expect(slackEnabledSerialized).not.toContain("microsoft teams");
   });
 
   it("creates MVP dashboard context snapshots through Agent Context Packs without truth mutation", async () => {

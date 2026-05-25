@@ -92,7 +92,7 @@ const SOURCE_EVIDENCE_RULE =
 const TRUTH_MODEL_RULE =
   "Exports are derived outputs only: they do not mutate Product Brain, Live Doc current truth, source documents, proposals, or external agents.";
 
-const HIDDEN_MVP_PROVIDERS = new Set(["slack", "gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
 
 export function renderAgentContextExport(
   pack: ExportableAgentContextPack,
@@ -154,7 +154,7 @@ function filterAndRedactSources(
 ) {
   const includeDomains = new Set(request.includeEvidenceDomains ?? []);
   const excludeDomains = new Set(request.excludeEvidenceDomains ?? []);
-  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai"]).map(normalizeProvider));
+  const enabledProviders = new Set((options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai", "slack", "clickup"]).map(normalizeProvider));
   const warnings: string[] = [];
   const allowed: PackSource[] = [];
   for (const source of [...sources].sort((a, b) => a.sortOrder - b.sortOrder)) {

@@ -951,7 +951,7 @@ function assertProviderReadiness(step: StepResult, runner: MvpHttpRunner, readin
 function containsDisabledProviderEvidenceLeak(value: unknown) {
   return JSON.stringify(value)
     .split(/\\n|\r?\n/)
-    .filter((line) => /\b(slack|gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
+    .filter((line) => /\b(gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
     .some((line) => {
       const exclusionNotice = /\b(excludes?|excluded|disabled|hidden|unless explicitly enabled|not included|cannot connect|cannot sync|cannot webhook)\b/i.test(line);
       const evidenceDetail = /\b(message|thread|transcript|openTarget|citation|sourceRefId|sourceRefType|evidence)\b/i.test(line);

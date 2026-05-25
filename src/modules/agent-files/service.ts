@@ -80,7 +80,7 @@ type StaleReason = {
   explanation: string;
 };
 
-const HIDDEN_MVP_PROVIDERS = new Set(["slack", "gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
 const GENERATED_PR_ALLOWED_PATHS = new Set([
   "AGENTS.md",
   "ORCHESTRA_CONTEXT.md",
@@ -1616,7 +1616,7 @@ export class AgentFilesService {
       take: 20
     });
     if (branchProfile !== "mvp-v0") return rows.slice(0, 10);
-    const allowed = new Set(((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS ?? ["manual_import", "fireflies_ai"]).map(String));
+    const allowed = new Set(((this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS ?? ["manual_import", "fireflies_ai", "slack", "clickup"]).map(String));
     const visible = rows.filter((row: any) => allowed.has(String(row.provider)) && !HIDDEN_MVP_PROVIDERS.has(String(row.provider)));
     if (rows.length !== visible.length) {
       const project = await this.loadProject(projectId);
@@ -1957,7 +1957,7 @@ function sharedConstraints(branchProfile: AgentMarkdownBranchProfileApi) {
     "Pending proposals and rejected proposals are not current truth.",
     "Agent runs are implementation evidence.",
     "Quality/drift reviews are review aids.",
-    ...(branchProfile === "mvp-v0" ? ["MVP profile allows manual_import and fireflies_ai evidence by default; hidden providers are excluded."] : [])
+    ...(branchProfile === "mvp-v0" ? ["MVP profile allows manual_import, fireflies_ai, slack, and clickup evidence by default; hidden providers are excluded."] : [])
   ];
 }
 
@@ -2120,7 +2120,7 @@ function containsDisabledProviderLeak(content: string, branchProfile: AgentMarkd
   if (branchProfile !== "mvp-v0") return false;
   return content
     .split(/\r?\n/)
-    .filter((line) => /\b(slack|gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
+    .filter((line) => /\b(gmail|outlook|microsoft teams|teams|whatsapp)\b/i.test(line))
     .some((line) => {
       const exclusionNotice = /\b(excludes?|excluded|disabled|hidden|unless explicitly enabled|not included)\b/i.test(line);
       const evidenceDetail = /\b(included|evidence|message|thread|transcript|source|openTarget|citation|supported by current MVP)\b/i.test(line);

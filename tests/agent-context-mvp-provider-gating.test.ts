@@ -45,12 +45,12 @@ describe("MVP Agent Context provider gating", () => {
           visibility: "internal"
         },
         {
-          id: "slack-msg",
+          id: "gmail-msg",
           sourceType: "communication_message",
           sourceRefType: "communication_message",
-          sourceRefId: "slack-msg",
+          sourceRefId: "gmail-msg",
           relationship: "communication_evidence",
-          title: "Slack message",
+          title: "Gmail message",
           excerpt: "Hidden provider evidence",
           summary: null,
           whyItMatters: "Disabled provider",
@@ -60,7 +60,7 @@ describe("MVP Agent Context provider gating", () => {
           openTarget: null,
           confidence: 0.5,
           sortOrder: 0,
-          provider: "slack",
+          provider: "gmail",
           sourceDomain: "communication_messages",
           isCurrentTruth: false,
           isPending: false,
@@ -79,6 +79,6 @@ describe("MVP Agent Context provider gating", () => {
 
     expect(built.sources.map((source: any) => source.provider)).toEqual(["manual_import"]);
     expect(JSON.stringify(built)).not.toContain("Hidden provider evidence");
-    expect(built.warnings).toContain("Excluded disabled provider evidence from slack.");
+    expect(built.warnings).toContain("Excluded disabled provider evidence from gmail.");
   });
 });

@@ -7,7 +7,7 @@ const orgId = "11111111-1111-4111-8111-111111111111";
 const actorUserId = "22222222-2222-4222-8222-222222222222";
 const fileSetId = "33333333-3333-4333-8333-333333333333";
 
-function createHarness() {
+function createHarness(env: any = { MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"] }) {
   const fileSets: any[] = [];
   const files: any[] = [];
   const versions: any[] = [];
@@ -135,7 +135,7 @@ function createHarness() {
   const auditService = { record: vi.fn(async () => undefined) };
   const service = new AgentFilesService(
     prisma as any,
-    { MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai"] } as any,
+    env,
     projectService as any,
     auditService as any
   );
@@ -187,6 +187,14 @@ describe("Product Brain Agent Files foundation", () => {
     expect(prisma.agentMarkdownSyncRun.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ mode: "preview" }) }));
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.secret_like_content_redacted_or_blocked" }));
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "agent_file.previewed" }));
+  });
+
+  it("includes Slack evidence in MVP agent files when Slack is explicitly allowed", async () => {
+    const { service } = createHarness({ MVP_MODE: true, MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"] });
+    const fileSet = await service.createDefaultFileSet(projectId, actorUserId, {});
+    const preview = await service.previewFileSet(projectId, fileSet.id, actorUserId, { includeContent: true });
+
+    expect(JSON.stringify(preview)).toContain("hidden Slack text should not leak");
   });
 
   it("generates and persists one version for every default file with content hashes and truth warnings", async () => {

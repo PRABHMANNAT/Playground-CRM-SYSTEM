@@ -63,8 +63,10 @@ In `mvp-v0`, communication evidence defaults to:
 
 - `manual_import`
 - `fireflies_ai`
+- `slack`
+- `clickup`
 
-Direct Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business evidence is excluded from context packs and exports in MVP mode unless MVP feature flags explicitly enable those providers. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
+Direct Gmail, Outlook, Microsoft Teams, and WhatsApp Business evidence is excluded from context packs and exports in MVP mode unless MVP feature flags explicitly enable those providers. Excluded provider evidence is reported as a warning or limitation without leaking hidden provider content.
 
 ## Security And Redaction
 

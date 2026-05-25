@@ -19,7 +19,7 @@ import type {
 
 type PackWithSources = Prisma.AgentContextPackGetPayload<{ include: { sources: { orderBy: { sortOrder: "asc" } } } }>;
 
-const defaultMvpProviders = ["manual_import", "fireflies_ai"];
+const defaultMvpProviders = ["manual_import", "fireflies_ai", "slack", "clickup"];
 const unsupportedStoredOnlyStatuses = new Set(["pending", "processing", "failed"]);
 
 export class AgentContextPackService {

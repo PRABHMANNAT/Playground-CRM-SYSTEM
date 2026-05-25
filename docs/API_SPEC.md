@@ -2580,7 +2580,7 @@ MVP Feature 13 Part 3 adds read-first internal APIs:
 
 Responses include `projectId`, generated/refreshed timestamps, items, status, severity/confidence, evidence counts, citations/openTargets, limitations, warnings, and the read-only/no-truth-mutation notice. Conflict findings cover overlap, route collision, drift/TODO, branch/deploy mismatch, and agent overlap when backed by engineering evidence. Safe-to-Touch returns `green`, `yellow`, `red`, or `unknown`; `unknown` is required when evidence is insufficient. Rationale traces preserve hop confidence labels and may return partial/low-confidence traces rather than overclaiming.
 
-These routes are internal project routes and block client-token users. In `mvp-v0`, hidden providers such as Slack, Gmail, Outlook, Teams, and WhatsApp are excluded unless a future MVP flag explicitly enables them. Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, true IDE presence, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation.
+These routes are internal project routes and block client-token users. In `mvp-v0`, Slack and ClickUp are allowed evidence providers by default; Gmail, Outlook, Teams, and WhatsApp are excluded unless a future MVP flag explicitly enables them. Part 3 does not implement the final full dashboard replacement, Context Snapshot Button, GitHub writes, PR creation, comments, auto-merge, deploy actions, true IDE presence, Product Brain mutation, Live Doc mutation, proposal acceptance/rejection, or accepted decision creation.
 
 ## Feature 13 Part 4 Main FDE Readiness Dashboard
 

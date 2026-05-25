@@ -147,7 +147,10 @@ describe("buildSuggestionPrompt", () => {
     const prompt = buildSuggestionPrompt("dashboard_project", "Project");
     expect(prompt).toContain("manual import");
     expect(prompt).toContain("Fireflies");
-    expect(prompt).toContain("do not suggest direct Slack");
+    expect(prompt).toContain("Slack readiness");
+    expect(prompt).toContain("ClickUp readiness");
+    expect(prompt).toContain("do not suggest direct Gmail");
+    expect(prompt).toContain("do not claim ClickUp sync is implemented");
     expect(prompt).toContain("WhatsApp exports/screenshots as manual context");
   });
 });

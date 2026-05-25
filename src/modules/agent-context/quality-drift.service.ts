@@ -62,7 +62,7 @@ type BuiltReview = {
   fallbackMetadata: Record<string, unknown>;
 };
 
-const HIDDEN_MVP_PROVIDERS = new Set(["slack", "gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
+const HIDDEN_MVP_PROVIDERS = new Set(["gmail", "google_gmail", "outlook", "microsoft_teams", "teams", "whatsapp", "whatsapp_business"]);
 const TRUTH_MODEL_WARNING =
   "Step 5 review reports are evidence and review aids, not accepted Product Brain truth. They do not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence.";
 
@@ -377,7 +377,7 @@ export class AgentQualityDriftService {
     if (/assum(ed|es|ption)|i assumed|assuming /i.test(output)) {
       findings.push(finding("hallucinated_assumption", "medium", "medium", "Agent introduced an assumption that needs human validation.", "assumptions", "Unverified agent assumptions are not Product Brain truth.", "Confirm or reject the assumption through normal review."));
     }
-    if (/slack|gmail|outlook|teams|whatsapp|client mcp|rollback|finance|subscription|auto-merge|autonomous|proposal acceptance|live doc mutation/i.test(output) && this.isMvpMode()) {
+    if (/gmail|outlook|teams|whatsapp|client mcp|rollback|finance|subscription|auto-merge|autonomous|proposal acceptance|live doc mutation/i.test(output) && this.isMvpMode()) {
       findings.push(finding("mvp_mode_violation", "critical", "high", "Agent output mentions behavior outside MVP defaults or hidden provider boundaries.", "mvp_scope", "MVP mode must not expose hidden providers or future autonomous surfaces by default.", "Check MVP feature flags and remove or gate the behavior."));
     }
     if (filesChanged.length === 0) {
@@ -553,7 +553,7 @@ export class AgentQualityDriftService {
     const providers = (this.env as any).MVP_ENABLED_COMMUNICATION_PROVIDERS;
     if (Array.isArray(providers)) return new Set(providers.map(normalizeProvider).filter(Boolean));
     if (typeof providers === "string") return new Set(providers.split(",").map(normalizeProvider).filter(Boolean));
-    return new Set(["manual_import", "fireflies_ai"]);
+    return new Set(["manual_import", "fireflies_ai", "slack", "clickup"]);
   }
 
   private isMvpMode() {

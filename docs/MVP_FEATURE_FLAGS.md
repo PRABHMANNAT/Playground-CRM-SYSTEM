@@ -134,7 +134,7 @@ MCP reads apply `MVP_ENABLED_COMMUNICATION_PROVIDERS`: `manual_import`, `firefli
 
 ## Feature 12 Step 1 Agent File Provider Gating
 
-Product Brain Agent Files use the existing MVP provider gating. No new Feature 12 env flag is required. `MVP_ENABLED_COMMUNICATION_PROVIDERS` defaults to `manual_import` and `fireflies_ai`; Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded from generated file source selection, source refs, citations, openTargets, and Markdown content unless explicitly enabled.
+Product Brain Agent Files use the existing MVP provider gating. No new Feature 12 env flag is required. `MVP_ENABLED_COMMUNICATION_PROVIDERS` defaults to `manual_import`, `fireflies_ai`, `slack`, and `clickup`; Gmail, Outlook, Microsoft Teams, and WhatsApp Business are excluded from generated file source selection, source refs, citations, openTargets, and Markdown content unless explicitly enabled.
 ## Agent Quality and Drift
 
 Step 5 runs inside the existing MVP profile. Hidden communication providers remain excluded unless their existing MVP flags explicitly enable them. Reviews flag Gmail/Outlook/Teams/WhatsApp exposure as possible MVP-mode violations when disabled. No new flag enables auto-fix, auto-merge, automatic PR diff analysis, Product Brain mutation, or Live Doc mutation.

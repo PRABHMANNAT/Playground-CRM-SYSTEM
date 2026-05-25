@@ -114,7 +114,7 @@ const normalizedMessagePayloadSchema = z.object({
 const ingestBatchPayloadSchema = z.object({
   projectId: uuidSchema,
   connectorId: uuidSchema,
-  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business", "fireflies_ai"]),
+  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "whatsapp_business", "fireflies_ai", "clickup"]),
   syncRunId: uuidSchema.optional().nullable(),
   threads: z.array(normalizedThreadPayloadSchema).min(1),
   messages: z.array(normalizedMessagePayloadSchema)

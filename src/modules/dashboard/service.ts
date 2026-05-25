@@ -81,7 +81,14 @@ const SNAPSHOT_STALE_MS = 5 * 60 * 1000;
 const BRAIN_STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 const READ_ONLY_WARNING = "MVP FDE readiness dashboard is read-first: no GitHub writes, deploy actions, auto-merge, Product Brain mutation, Live Doc mutation, or proposal accept/reject.";
 const MVP_HIDDEN_PROVIDER_LIMITATION = "Some communication providers are disabled in MVP mode, so their evidence was not included.";
-const MVP_HIDDEN_PROVIDER_TERMS = ["slack", "gmail", "outlook", "microsoft_teams", "microsoft teams", "teams", "whatsapp", "whatsapp_business"];
+const MVP_PROVIDER_TERMS: Record<string, string[]> = {
+  slack: ["slack"],
+  gmail: ["gmail"],
+  outlook: ["outlook"],
+  microsoft_teams: ["microsoft_teams", "microsoft teams", "teams"],
+  whatsapp_business: ["whatsapp", "whatsapp_business"],
+  clickup: ["clickup"]
+};
 
 type TeamMember = {
   membershipId: string;
@@ -1522,16 +1529,17 @@ export class DashboardService {
 
   private sanitizeMvpDashboardItems<T extends unknown>(items: T[]): T[] {
     if (!isMvpMode(this.env)) return items;
+    const hiddenProviderTerms = this.getMvpHiddenProviderTerms();
     return items.map((item) => {
-      const hadHiddenProvider = containsMvpHiddenProviderValue(item);
-      const sanitized = sanitizeMvpHiddenProviderValue(item);
+      const hadHiddenProvider = containsMvpHiddenProviderValue(item, hiddenProviderTerms);
+      const sanitized = sanitizeMvpHiddenProviderValue(item, hiddenProviderTerms);
       const normalized = sanitized && typeof sanitized === "object" ? sanitized as Record<string, unknown> : item as Record<string, unknown>;
       if (hadHiddenProvider) {
         normalized.limitations = uniqueStrings([...asArray(normalized.limitations).map(String), MVP_HIDDEN_PROVIDER_LIMITATION]);
         normalized.warnings = uniqueStrings([...asArray(normalized.warnings).map(String), MVP_HIDDEN_PROVIDER_LIMITATION]);
-        normalized.citations = asArray(normalized.citations).filter((citation) => !containsMvpHiddenProviderValue(citation));
-        normalized.openTargets = asArray(normalized.openTargets).filter((target) => !containsMvpHiddenProviderValue(target));
-        normalized.sourceDomains = asArray(normalized.sourceDomains).filter((source) => !containsMvpHiddenProviderValue(source));
+        normalized.citations = asArray(normalized.citations).filter((citation) => !containsMvpHiddenProviderValue(citation, hiddenProviderTerms));
+        normalized.openTargets = asArray(normalized.openTargets).filter((target) => !containsMvpHiddenProviderValue(target, hiddenProviderTerms));
+        normalized.sourceDomains = asArray(normalized.sourceDomains).filter((source) => !containsMvpHiddenProviderValue(source, hiddenProviderTerms));
       }
       return normalized as T;
     });
@@ -2380,6 +2388,13 @@ export class DashboardService {
     return isMvpMode(this.env) ? getMvpEnabledCommunicationProviders(this.env) : [];
   }
 
+  private getMvpHiddenProviderTerms() {
+    const enabled = new Set(this.getDashboardEnabledCommunicationProviders().map(String));
+    return Object.entries(MVP_PROVIDER_TERMS)
+      .filter(([provider]) => !enabled.has(provider))
+      .flatMap(([, terms]) => terms);
+  }
+
   private buildGeneralCalendarSummary(meetings: {
     upcomingCount: number;
     todayCount: number;
@@ -2579,37 +2594,38 @@ function uniqueStrings(items: string[]) {
   return Array.from(new Set(items.filter(Boolean)));
 }
 
-function containsMvpHiddenProviderValue(value: unknown): boolean {
+function containsMvpHiddenProviderValue(value: unknown, hiddenProviderTerms: string[]): boolean {
+  if (!hiddenProviderTerms.length) return false;
   const serialized = safeStringify(value).toLowerCase();
-  return MVP_HIDDEN_PROVIDER_TERMS.some((term) => serialized.includes(term));
+  return hiddenProviderTerms.some((term) => serialized.includes(term));
 }
 
-function sanitizeMvpHiddenProviderValue(value: unknown): unknown {
+function sanitizeMvpHiddenProviderValue(value: unknown, hiddenProviderTerms: string[]): unknown {
   if (Array.isArray(value)) {
     return value
-      .map((item) => sanitizeMvpHiddenProviderValue(item))
+      .map((item) => sanitizeMvpHiddenProviderValue(item, hiddenProviderTerms))
       .filter((item) => item !== null);
   }
   if (value && typeof value === "object") {
     const source = value as Record<string, unknown>;
-    if (isMvpHiddenProviderObject(source)) return null;
+    if (isMvpHiddenProviderObject(source, hiddenProviderTerms)) return null;
     return Object.entries(source).reduce<Record<string, unknown>>((acc, [key, entry]) => {
-      const sanitized = sanitizeMvpHiddenProviderValue(entry);
+      const sanitized = sanitizeMvpHiddenProviderValue(entry, hiddenProviderTerms);
       if (sanitized !== null) acc[key] = sanitized;
       return acc;
     }, {});
   }
-  if (typeof value === "string" && containsMvpHiddenProviderValue(value)) {
+  if (typeof value === "string" && containsMvpHiddenProviderValue(value, hiddenProviderTerms)) {
     return "[mvp-hidden-provider-evidence]";
   }
   return value;
 }
 
-function isMvpHiddenProviderObject(value: Record<string, unknown>) {
+function isMvpHiddenProviderObject(value: Record<string, unknown>, hiddenProviderTerms: string[]) {
   const providerKeys = ["provider", "providerName", "sourceProvider", "sourceType", "sourceDomain", "targetType", "type"];
   return providerKeys.some((key) => {
     const entry = value[key];
-    return typeof entry === "string" && MVP_HIDDEN_PROVIDER_TERMS.some((term) => entry.toLowerCase().includes(term));
+    return typeof entry === "string" && hiddenProviderTerms.some((term) => entry.toLowerCase().includes(term));
   });
 }
 

@@ -30,8 +30,8 @@ MVP limits:
 
 MVP MCP search applies the same provider profile as Agent Context:
 
-- Allowed by default: `manual_import`, `fireflies_ai`
-- Disabled by default: Slack, Gmail, Outlook, Microsoft Teams, WhatsApp Business
+- Allowed by default: `manual_import`, `fireflies_ai`, `slack`, `clickup`
+- Disabled by default: Gmail, Outlook, Microsoft Teams, WhatsApp Business
 
 Disabled provider evidence is excluded server-side unless `MVP_ENABLED_COMMUNICATION_PROVIDERS` explicitly enables it. MCP never returns provider credentials, OAuth tokens, raw secrets, or long-lived signed URLs.
 

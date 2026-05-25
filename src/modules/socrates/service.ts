@@ -20,7 +20,7 @@ import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import { buildEvidenceOnlyDegradedAnswer, cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type AiDegradationReason, type AiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
-import { isMvpMode } from "../../lib/mvp/policy.js";
+import { getMvpEnabledCommunicationProviders, isMvpMode } from "../../lib/mvp/policy.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
 import { hybridRetrieveDetailed } from "../../lib/retrieval/hybrid.js";
@@ -276,7 +276,16 @@ export class SocratesService {
     if (!isMvpMode(this.env)) {
       return suggestions;
     }
-    const disabledDirectProviderPattern = /\b(slack|gmail|outlook|teams|microsoft teams|whatsapp(?: business)?)\b/i;
+    const enabledProviders = new Set(getMvpEnabledCommunicationProviders(this.env as any).map((provider) => String(provider)));
+    const explicitlyDisabledProviders = ["gmail", "outlook", "teams", "microsoft teams", "whatsapp", "whatsapp business"];
+    const profileDisabledProviders = ["slack", "clickup", "fireflies"].filter((provider) => {
+      if (provider === "fireflies") return !enabledProviders.has("fireflies_ai");
+      return !enabledProviders.has(provider);
+    });
+    const disabledDirectProviderPattern = new RegExp(
+      `\\b(${[...explicitlyDisabledProviders, ...profileDisabledProviders].map((provider) => provider.replace(/ /g, "\\s+")).join("|")})\\b`,
+      "i"
+    );
     const allowedManualWhatsappPattern = /\bwhatsapp\b.*\b(manual|context|export|screenshot)\b/i;
     const filtered = suggestions.filter((suggestion) => {
       if (!disabledDirectProviderPattern.test(suggestion)) {
@@ -1017,7 +1026,7 @@ export class SocratesService {
       latestDrift ? `Drift status: ${latestDrift.status}; highest severity ${latestDrift.highestSeverity}; critical findings ${latestDrift.criticalFindingCount}.` : "Drift status: not checked yet.",
       lastSync ? `Last sync run: ${lastSync.mode} (${lastSync.status}).` : "Last sync run: none recorded.",
       "",
-      "MVP mode includes manual_import and Fireflies evidence by default; disabled provider evidence remains excluded. Agent-file metadata does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence."
+      "MVP mode includes manual_import, Fireflies, Slack, and ClickUp evidence by default; disabled provider evidence remains excluded. Agent-file metadata does not mutate Product Brain, Live Doc, proposals, accepted decisions, or source evidence."
     ].join("\n");
 
     return {
@@ -1949,17 +1958,17 @@ export class SocratesService {
       /\b(providers?|communication paths?)\b.*\b(enabled|allowed|available|mvp)\b/i.test(normalizedQuery) ||
       /\b(enabled|allowed|available)\b.*\b(providers?|communication paths?)\b/i.test(normalizedQuery);
     const asksDisabledDirectProvider =
-      /\b(connect|connecting|direct|sync|setup|integration)\b.*\b(slack|gmail|whatsapp|outlook|teams)\b/i.test(
+      /\b(connect|connecting|direct|sync|setup|integration)\b.*\b(gmail|whatsapp|outlook|teams)\b/i.test(
         normalizedQuery
       ) ||
-      /\b(slack|gmail|whatsapp|outlook|teams)\b.*\b(connect|connecting|direct|sync|setup|integration)\b/i.test(
+      /\b(gmail|whatsapp|outlook|teams)\b.*\b(connect|connecting|direct|sync|setup|integration)\b/i.test(
         normalizedQuery
       );
-    const asksManualOrFirefliesPath =
-      /\b(manual import|fireflies)\b.*\b(mvp|allowed|available|path|evidence)\b/i.test(normalizedQuery);
+    const asksAllowedMvpPath =
+      /\b(manual import|fireflies|slack|clickup)\b.*\b(mvp|allowed|available|path|evidence)\b/i.test(normalizedQuery);
     const asksWhatsappManualPath = /\bwhatsapp\b.*\b(evidence|enter|manual|mvp)\b/i.test(normalizedQuery);
     const asksProviderPolicy =
-      (asksAvailability || asksDisabledDirectProvider || asksManualOrFirefliesPath || asksWhatsappManualPath) &&
+      (asksAvailability || asksDisabledDirectProvider || asksAllowedMvpPath || asksWhatsappManualPath) &&
       !/\b(transcript|meeting segment|explicit .*approval|action item|chatter|provider-deleted|what did|what does|caption|context say|summarize .*context)\b/i.test(
         normalizedQuery
       );
@@ -1988,7 +1997,7 @@ export class SocratesService {
 
     return {
       answer_md:
-        "In MVP mode, the direct communication paths are manual import and Fireflies.ai. Slack, Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup are disabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
+        "In MVP mode, the allowed communication provider profile is manual import, Fireflies.ai, Slack, and ClickUp. Slack is conversation evidence and requires Slack configuration to connect. ClickUp is task/comment/work-status evidence and is readiness-gated as a foundation until later OAuth, sync, and webhook steps. Gmail, Outlook, Microsoft Teams, and WhatsApp Business direct provider setup stays disabled unless explicitly enabled; WhatsApp screenshots and text exports should enter manually as context or import evidence.",
       citations,
       open_targets: openTargets,
       suggested_prompts: [],
