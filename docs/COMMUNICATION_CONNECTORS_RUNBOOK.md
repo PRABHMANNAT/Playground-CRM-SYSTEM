@@ -135,7 +135,7 @@ MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, and `grano
 | `fireflies_ai` | `manual_only` allows manager transcript import without live credentials; API/webhook modes require the matching `FIREFLIES_*` secrets and still return no secret values |
 | `slack` | MVP-enabled conversation evidence provider; enabled only with Slack client id, client secret, redirect URI, signing secret, and `SLACK_CONNECTOR_ENABLED=true` |
 | `clickup` | MVP-enabled task/comment/work-status evidence provider; enabled with ClickUp client id, client secret, redirect URI, and webhook secret; sync/webhooks remain read-only |
-| `granola` | MVP-enabled meeting-evidence provider; Step 1 supports API-key or managed-secret connector setup only. Current official Granola docs do not document OAuth or webhooks. |
+| `granola` | MVP-enabled meeting-evidence provider; API-key or managed-secret connector setup, folder listing, and read-first note/summary/transcript sync use the provider-neutral communication pipeline. Current official Granola docs do not document OAuth or webhooks. |
 | `gmail` | enabled only with Google client id, client secret, and redirect URI; push/watch remains deferred unless configured later |
 | `outlook` | enabled only with Microsoft client id, client secret, redirect URI, and tenant id |
 | `microsoft_teams` | enabled with Microsoft OAuth env; sync still depends on connector config for teams/channels |
@@ -178,7 +178,11 @@ Dashboard communication summaries expose provider pressure per visible provider:
 
 ## Granola provider contract
 
-Granola is read-first meeting evidence beside Fireflies. Official docs state the public API uses `Authorization: Bearer <token>` against `https://public-api.granola.ai/v1`, with `GET /notes`, `GET /notes/{note_id}`, and `GET /folders`. List endpoints cap `page_size` at 30 and rate limits are 25 burst requests per 5-second window with sustained 5 requests/second. Step 1 does not call live note sync by default, normalize transcripts, create proposals, mutate Product Brain, mutate Live Doc, implement webhooks, or support writes.
+Granola is read-first meeting evidence beside Fireflies. Official docs state the public API uses `Authorization: Bearer <token>` against `https://public-api.granola.ai/v1`, with `GET /notes`, `GET /notes/{note_id}?include=transcript`, and `GET /folders`. List endpoints support cursor/date filters, cap `page_size` at 30, and rate limits are 25 burst requests per 5-second window with sustained 5 requests/second.
+
+Granola sync now uses the existing connector sync path: folders are listed as selectable provider scopes, backfill uses `created_after`, incremental sync uses `updated_after`, each note detail is fetched with `include=transcript`, and summaries/transcript segments normalize into `communication_threads`, `communication_messages`, `communication_message_chunks`, insights, review pressure, Socrates retrieval, and dashboard summaries through existing services. Granola note ids become `granola_note:{noteId}` threads; summaries use `granola_summary`; transcript segments use `granola_transcript_segment`. Speaker diarization labels such as `Speaker A` are preserved as labels only and are never converted into real attendee identity.
+
+Unavailable or still-processing notes are recorded as sync warnings and skipped; the backend does not hallucinate messages for them. Granola does not provide official webhook or write APIs, and Orchestra does not sync raw audio. Granola evidence can inform insights or pending proposals only through the existing communication truth policy. It cannot mutate Product Brain, mutate Live Doc, accept/reject proposals, or create accepted decisions directly.
 
 ## Vault rules
 
@@ -204,7 +208,7 @@ Granola is read-first meeting evidence beside Fireflies. Official docs state the
 
 ## Safe sync flow
 
-1. Manager triggers manual sync or webhook enqueue occurs.
+1. Manager triggers manual/backfill/incremental sync or a supported provider webhook enqueue occurs.
 2. `sync_communication_connector` checks for revoked connector.
 3. Runtime lock rejects concurrent active sync for the same connector.
 4. Provider credentials load from `CredentialVault`.
@@ -213,6 +217,8 @@ Granola is read-first meeting evidence beside Fireflies. Official docs state the
 7. Indexing and classification continue through existing jobs.
 8. Cursor advances only after persistence succeeds.
 9. Dashboard refresh is enqueued.
+
+For Granola, webhook sync is unsupported; `manual`, `backfill`, and `incremental` are the supported sync types. Sync summaries may include counts such as notes listed/fetched, unavailable notes, skipped folders, normalized summaries, transcript segments, messages queued for chunking, rate-limit count, warnings, and partial failure codes. They must not include API keys, Authorization headers, full raw transcripts, or raw provider payloads.
 
 ## Manual import fallback
 

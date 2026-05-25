@@ -148,14 +148,13 @@ export const communicationProviderMetadata: Record<CommunicationProviderName, Co
     mutatesProductBrain: false,
     mutatesLiveDoc: false,
     writeActionsEnabled: false,
-    step1Scope: "foundation_only",
+    step1Scope: "implemented",
     deferredFeatures: [
       "granola_webhooks",
       "granola_write_actions",
       "granola_note_creation",
       "granola_note_update",
-      "granola_deep_sync_intelligence",
-      "granola_transcript_normalization"
+      "granola_audio_sync"
     ]
   }
 };

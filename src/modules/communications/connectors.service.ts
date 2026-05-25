@@ -792,6 +792,7 @@ const SECRET_CONFIG_KEY_PATTERNS = [
 ];
 const SECRET_CONFIG_VALUE_PATTERNS = [
   /xox[baprs]-[A-Za-z0-9-]+/i,
+  /\bgrn_[A-Za-z0-9._-]{16,}\b/i,
   /\b(access_token|refresh_token|client_secret|webhook_secret)=/i,
   /^Bearer\s+\S+/i
 ];

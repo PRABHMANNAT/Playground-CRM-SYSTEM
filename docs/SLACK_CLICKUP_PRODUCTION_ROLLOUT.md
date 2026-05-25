@@ -63,7 +63,7 @@ npm run communications:release-gate:dry-run
 The communication release gate fails static checks if:
 
 - Slack or ClickUp is missing from the provider enum/metadata.
-- MVP provider profile is not exactly `manual_import,fireflies_ai,slack,clickup,granola` after the Granola Step 1 rollout.
+- MVP provider profile is not exactly `manual_import,fireflies_ai,slack,clickup,granola` after the Granola rollout.
 - Gmail/Outlook/Teams/WhatsApp leak into MVP as enabled providers.
 - Webhook verification no longer rejects missing raw bodies, invalid signatures, or unsupported ids.
 - Provider write actions or direct Product Brain/Live Doc/proposal mutation patterns appear in provider surfaces.

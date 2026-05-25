@@ -5,6 +5,7 @@ export function sanitizeCommunicationErrorMessage(message: string | null | undef
 
   return message
     .replace(/(xox[baprs]-)[A-Za-z0-9-]+/g, "$1[redacted]")
+    .replace(/\bgrn_[A-Za-z0-9._-]+/g, "grn_[redacted]")
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
     .replace(/(access_token=)[^&\s]+/gi, "$1[redacted]")
     .replace(/(refresh_token=)[^&\s]+/gi, "$1[redacted]")

@@ -142,6 +142,7 @@ export class MessageIndexingService {
             tokenCount: Math.max(1, Math.ceil(segment.text.length / 4)),
             metadata: {
               ...buildProviderChunkMetadata(message),
+              ...extractSafeProviderEvidenceMetadata(message.rawMetadataJson),
               ...segment,
               timestampLabel: formatFirefliesTimestampRange(segment.startMs, segment.endMs),
               contentSignature
@@ -159,6 +160,7 @@ export class MessageIndexingService {
             ...chunk,
             metadata: {
               ...buildProviderChunkMetadata(message),
+              ...extractSafeProviderEvidenceMetadata(message.rawMetadataJson),
               senderLabel: message.senderLabel,
               senderEmail: message.senderEmail,
               subject: message.thread.subject,
@@ -279,6 +281,36 @@ function extractSourceSubType(rawMetadata: unknown) {
   }
   const value = (rawMetadata as Record<string, unknown>).sourceSubType;
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function extractSafeProviderEvidenceMetadata(rawMetadata: unknown) {
+  if (!rawMetadata || typeof rawMetadata !== "object" || Array.isArray(rawMetadata)) {
+    return {};
+  }
+  const raw = rawMetadata as Record<string, unknown>;
+  const metadata: Record<string, unknown> = {};
+  for (const key of ["noteId", "segmentIndex", "startTime", "endTime", "transcriptSource", "sourceKind", "platformShape", "notTruth"]) {
+    const value = raw[key];
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null) {
+      metadata[key] = value;
+    }
+  }
+  const speaker = raw.speaker;
+  if (speaker && typeof speaker === "object" && !Array.isArray(speaker)) {
+    const source = (speaker as Record<string, unknown>).source;
+    const diarizationLabel = (speaker as Record<string, unknown>).diarizationLabel;
+    metadata.speaker = {
+      source: typeof source === "string" ? source : "unknown",
+      diarizationLabel: typeof diarizationLabel === "string" ? diarizationLabel : null
+    };
+  }
+  const folders = raw.folderMembership;
+  if (Array.isArray(folders)) {
+    metadata.folderIds = folders
+      .map((folder) => (folder && typeof folder === "object" ? (folder as Record<string, unknown>).id : null))
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+  }
+  return metadata;
 }
 
 type FirefliesSegmentMetadata = {

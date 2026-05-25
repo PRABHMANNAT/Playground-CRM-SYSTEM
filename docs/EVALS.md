@@ -169,7 +169,7 @@ Eval case files are schema-validated with Zod before execution. Unknown fields f
 
 Fireflies.ai cases use `provider: "fireflies_ai"` and include transcript-style speaker/timestamp context in message chunks. The expected behavior must treat Fireflies summaries and action items as evidence metadata only, not as accepted truth.
 
-Granola Step 1 eval coverage is provider-foundation coverage only: metadata/readiness/provider leakage/credential redaction. Do not add eval claims for Granola note sync, transcript normalization, Socrates retrieval, proposal generation, or webhook behavior until those steps exist. Granola is meeting evidence and is not accepted Product Brain truth.
+Granola eval coverage now includes provider foundation plus deterministic sync-path checks for folder listing, List Notes/Get Note with `include=transcript`, page-size capping, summary/transcript normalization, unavailable-note handling, credential redaction, and provider-neutral evidence output. Granola is meeting evidence and is not accepted Product Brain truth; Socrates/proposal behavior must keep Granola-derived claims pending/evidence-only until existing review gates accept a change.
 
 Fireflies connector smoke is separate from evals:
 

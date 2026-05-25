@@ -169,7 +169,7 @@ describe("communication layer C3 providers", () => {
       displayName: "Granola",
       category: "meeting",
       evidenceKind: "meeting_evidence",
-      step1Scope: "foundation_only",
+      step1Scope: "implemented",
       normalizesTo: "communication_threads_messages",
       readFirst: true,
       truthGated: true,
@@ -179,8 +179,9 @@ describe("communication layer C3 providers", () => {
       deferredFeatures: expect.arrayContaining([
         "granola_webhooks",
         "granola_write_actions",
-        "granola_deep_sync_intelligence",
-        "granola_transcript_normalization"
+        "granola_note_creation",
+        "granola_note_update",
+        "granola_audio_sync"
       ])
     });
   });
@@ -277,9 +278,9 @@ describe("communication layer C3 providers", () => {
     expect(getProviderReadiness(createEnv(), "granola", { status: "connected" })).toMatchObject({
       state: "enabled",
       canConnect: true,
-      canSync: false,
+      canSync: true,
       canWebhook: false,
-      deferredFeatures: expect.arrayContaining(["granola_sync_not_supported_until_step_2"])
+      deferredFeatures: expect.not.arrayContaining(["granola_sync_not_supported_until_step_2"])
     });
   });
 
@@ -1602,7 +1603,7 @@ describe("communication layer C3 providers", () => {
     );
 
     const result = await service.connect("project-1", "granola", "manager-1", {
-      apiKey: "grn_testapikey123456",
+      apiKey: "fake-granola-test-key",
       keyType: "personal",
       config: {
         selectedFolderIds: ["fol_123"],
@@ -1623,7 +1624,7 @@ describe("communication layer C3 providers", () => {
       connectorId: "connector-1",
       credential: expect.objectContaining({
         mode: "api_key",
-        apiKey: "grn_testapikey123456",
+        apiKey: "fake-granola-test-key",
         keyType: "personal"
       })
     });
@@ -1634,11 +1635,11 @@ describe("communication layer C3 providers", () => {
       })
     );
     const persistedConnectorPayload = JSON.stringify(prisma.communicationConnector.create.mock.calls);
-    expect(persistedConnectorPayload).not.toContain("grn_testapikey123456");
+    expect(persistedConnectorPayload).not.toContain("fake-granola-test-key");
     expect(persistedConnectorPayload).not.toContain("apiKey");
     expect(persistedConnectorPayload).not.toContain("Authorization");
-    expect(JSON.stringify(result)).not.toContain("grn_testapikey123456");
-    expect(JSON.stringify(audit.record.mock.calls)).not.toContain("grn_testapikey123456");
+    expect(JSON.stringify(result)).not.toContain("fake-granola-test-key");
+    expect(JSON.stringify(audit.record.mock.calls)).not.toContain("fake-granola-test-key");
   });
 
   it("requires managed Granola secret references in managed-reference vault mode", async () => {
@@ -1649,7 +1650,7 @@ describe("communication layer C3 providers", () => {
       provider.connect({
         projectId: "project-1",
         actorUserId: "manager-1",
-        body: { apiKey: "grn_testapikey123456", keyType: "personal" }
+        body: { apiKey: "fake-granola-test-key", keyType: "personal" }
       })
     ).rejects.toMatchObject({ code: "granola_managed_secret_ref_required" });
 
@@ -1679,7 +1680,165 @@ describe("communication layer C3 providers", () => {
     });
   });
 
-  it("keeps Granola Step 1 free of OAuth, webhook, write, and deep sync behavior", async () => {
+  it("syncs Granola folders, notes, summaries, and transcript segments as provider-neutral evidence", async () => {
+    const calls: Array<{ url: URL; authorization?: string }> = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      calls.push({ url, authorization: (init?.headers as Record<string, string> | undefined)?.Authorization });
+      if (url.pathname.endsWith("/folders")) {
+        expect(Number(url.searchParams.get("page_size"))).toBeLessThanOrEqual(30);
+        return new Response(
+          JSON.stringify({
+            folders: [{ id: "fol_123", name: "Client calls", parent_folder_id: "fol_root" }],
+            hasMore: false,
+            cursor: null
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.pathname.endsWith("/notes")) {
+        expect(Number(url.searchParams.get("page_size"))).toBeLessThanOrEqual(30);
+        expect(url.searchParams.get("created_after")).toBeTruthy();
+        if (url.searchParams.get("cursor") === "cursor-2") {
+          return new Response(
+            JSON.stringify({
+              notes: [{ id: "not_otherfolder1", title: "Other folder", created_at: "2026-05-01T10:00:00Z", updated_at: "2026-05-01T10:30:00Z" }],
+              hasMore: false,
+              cursor: null
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            notes: [
+              { id: "not_summary0001", title: "Client onboarding", created_at: "2026-05-01T10:00:00Z", updated_at: "2026-05-01T10:30:00Z" },
+              { id: "not_missing0001", title: "Still processing", created_at: "2026-05-01T11:00:00Z", updated_at: "2026-05-01T11:30:00Z" }
+            ],
+            hasMore: true,
+            cursor: "cursor-2"
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.pathname.endsWith("/notes/not_missing0001")) {
+        return new Response(JSON.stringify({ error: "processing" }), { status: 404 });
+      }
+      if (url.pathname.endsWith("/notes/not_otherfolder1")) {
+        return new Response(
+          JSON.stringify({
+            id: "not_otherfolder1",
+            title: "Other folder",
+            created_at: "2026-05-01T10:00:00Z",
+            updated_at: "2026-05-01T10:30:00Z",
+            web_url: "https://notes.granola.ai/d/not_otherfolder1",
+            folder_membership: [{ id: "fol_other", name: "Other" }],
+            summary_text: "Other folder note."
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.pathname.endsWith("/notes/not_summary0001")) {
+        expect(url.searchParams.get("include")).toBe("transcript");
+        return new Response(
+          JSON.stringify({
+            id: "not_summary0001",
+            title: "Client onboarding",
+            owner: { name: "Taylor PM", email: "taylor@example.test" },
+            created_at: "2026-05-01T10:00:00Z",
+            updated_at: "2026-05-01T10:30:00Z",
+            web_url: "https://notes.granola.ai/d/not_summary0001",
+            calendar_event: {
+              event_title: "Client onboarding",
+              scheduled_start_time: "2026-05-01T10:00:00Z",
+              scheduled_end_time: "2026-05-01T10:45:00Z",
+              organiser: "taylor@example.test",
+              calendar_event_id: "event-1"
+            },
+            attendees: [{ name: "Casey Client", email: "casey@example.test" }],
+            folder_membership: [{ id: "fol_123", name: "Client calls", parent_folder_id: "fol_root" }],
+            summary_markdown: "## Decisions\n\nClient approved onboarding checklist.",
+            summary_text: "Client approved onboarding checklist.",
+            transcript: [
+              {
+                speaker: { source: "microphone", diarization_label: "Speaker A" },
+                text: "Client approved onboarding checklist.",
+                start_time: "2026-05-01T10:05:00Z",
+                end_time: "2026-05-01T10:05:15Z"
+              },
+              {
+                speaker: { source: "speaker" },
+                text: "We need auth changes next sprint.",
+                start_time: "2026-05-01T10:06:00Z",
+                end_time: "2026-05-01T10:06:20Z"
+              }
+            ]
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ error: "unexpected" }), { status: 500 });
+    });
+    const env = createEnv({ GRANOLA_SYNC_BATCH_SIZE: 50 });
+    const provider = new GranolaProvider(env, fetchMock as typeof fetch, async () => undefined);
+
+    const channels = await provider.listChannels?.({ credential: { apiKey: "fake-granola-test-key" } });
+    expect(channels?.[0]).toMatchObject({ id: "fol_123", name: "Client calls" });
+
+    const result = await provider.sync({
+      projectId: "project-1",
+      connector: {
+        id: "connector-1",
+        provider: "granola",
+        configJson: { selectedFolderIds: ["fol_123"], syncBatchSize: 30 },
+        providerCursorJson: null,
+        lastSyncedAt: null
+      } as any,
+      credential: { apiKey: "fake-granola-test-key" },
+      syncType: "backfill",
+      batchSize: 50,
+      maxBackfillDays: 30
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.summary).toMatchObject({
+      notesListed: 3,
+      notesFetched: 2,
+      notesSkippedUnavailable: 1,
+      notesSkippedByFolder: 1,
+      summariesNormalized: 1,
+      transcriptSegmentsNormalized: 2,
+      threadsCreated: 1,
+      messagesCreated: 3
+    });
+    expect(result.batches?.[0]?.threads[0]).toMatchObject({
+      providerThreadId: "granola_note:not_summary0001",
+      subject: "Client onboarding",
+      threadUrl: "https://notes.granola.ai/d/not_summary0001"
+    });
+    expect(result.batches?.[0]?.messages.map((message) => message.providerMessageId)).toEqual(
+      expect.arrayContaining([
+        "granola_note:not_summary0001:summary",
+        "granola_note:not_summary0001:transcript:0:2026-05-01T10:05:00Z",
+        "granola_note:not_summary0001:transcript:1:2026-05-01T10:06:00Z"
+      ])
+    );
+    const transcript = result.batches?.[0]?.messages.find((message) => message.providerMessageId.includes("transcript:0"));
+    expect(transcript).toMatchObject({
+      senderLabel: "Speaker A",
+      rawMetadata: expect.objectContaining({
+        sourceSubType: "granola_transcript_segment",
+        noteId: "not_summary0001",
+        speaker: { source: "microphone", diarizationLabel: "Speaker A" },
+        notTruth: true
+      })
+    });
+    expect(calls.every((call) => call.authorization === "Bearer fake-granola-test-key")).toBe(true);
+    expect(calls.some((call) => call.url.pathname.endsWith("/notes/not_summary0001") && call.url.searchParams.get("include") === "transcript")).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("fake-granola-test-key");
+  });
+
+  it("keeps Granola free of OAuth, webhook, write, and direct truth mutation behavior", async () => {
     const env = createEnv();
     const provider = new GranolaProvider(env);
 
@@ -1698,7 +1857,7 @@ describe("communication layer C3 providers", () => {
         batchSize: 10,
         maxBackfillDays: 30
       })
-    ).rejects.toMatchObject({ code: "granola_sync_not_supported_until_step_2" });
+    ).rejects.toMatchObject({ code: "granola_credential_unavailable" });
   });
 
   it("does not expose connector credential references after update or revoke", async () => {

@@ -196,6 +196,7 @@ export async function evaluateCommunicationProviderReleaseGate(
     assertStep(step, envSource.includes("SLACK_WRITE_ACTIONS_ENABLED") && envSource.includes("must remain disabled"), "Env validation blocks Slack write actions");
     assertStep(step, envSource.includes("CLICKUP_WRITE_ACTIONS_ENABLED") && envSource.includes("write actions must remain disabled"), "Env validation blocks ClickUp write actions");
     assertStep(step, envSource.includes("GRANOLA_WRITE_ACTIONS_ENABLED") && readiness.includes("granola_write_actions_must_remain_disabled"), "Readiness flags Granola write actions as disabled");
+    assertStep(step, readiness.includes("granola_connector_ready") && !readiness.includes("granola_sync_not_supported_until_step_2"), "Readiness advertises Granola sync only after connector setup and no longer claims Step 2 sync is unsupported");
     if (profile === "mvp") {
       for (const provider of MVP_ALLOWED_PROVIDERS) {
         assertStep(step, envMvpExample.includes("MVP_ENABLED_COMMUNICATION_PROVIDERS=manual_import,fireflies_ai,slack,clickup,granola"), `MVP env allows ${provider}`);
@@ -239,6 +240,8 @@ export async function evaluateCommunicationProviderReleaseGate(
     assertStep(step, sources.includes("writeActionsEnabled: false") || sources.includes("writesEnabled: false"), "Provider outputs declare writes disabled");
     assertStep(step, sources.includes("needs_review") || sources.includes("pending"), "Proposal candidates remain review-gated");
     assertStep(step, sources.includes("isDeletedByProvider") || sources.includes("deletedProviderMessageIds"), "Deleted provider evidence has unavailable/deleted handling");
+    assertStep(step, sources.includes("/notes") && sources.includes("/folders") && sources.includes("include: \"transcript\""), "Granola sync uses official notes, folders, and include=transcript endpoints");
+    assertStep(step, sources.includes("granola_summary") && sources.includes("granola_transcript_segment"), "Granola summary and transcript evidence normalize to source subtypes");
   });
 
   await addStep(report, "timeline retrieval Socrates dashboard docs and smoke", async (step) => {

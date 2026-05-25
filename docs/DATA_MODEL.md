@@ -573,7 +573,7 @@ Project-scoped provider-agnostic communication connectors.
 - `fireflies_ai` is stored as the same provider-agnostic connector type. Manual transcript import works without live credentials; API/webhook modes require `FIREFLIES_*` env readiness and still keep API keys/webhook secrets out of connector rows and API DTOs.
 - `slack` is conversation evidence normalized into the shared communication connector/thread/message model.
 - `clickup` is task/comment/work-status evidence normalized into the same communication model. A ClickUp task maps to a communication thread; a ClickUp task comment maps to a communication message; task status/assignee/due-date/priority updates map to provider-neutral communication evidence messages/events. Step 3 implements read-first ClickUp OAuth, selected task/comment/event sync, webhook registration/verification, and ingestion without provider-specific task/message tables or write actions.
-- `granola` is meeting evidence stored as the same provider-agnostic connector type. Step 1 stores only connector metadata plus a credential-vault reference for a Granola API key or managed secret. There are no `granola_notes`, `granola_transcripts`, or provider-specific message tables.
+- `granola` is meeting evidence stored as the same provider-agnostic connector type. It stores connector metadata plus a credential-vault reference for a Granola API key or managed secret, then syncs notes/summaries/transcript segments into provider-neutral communication threads and messages. There are no `granola_notes`, `granola_transcripts`, or provider-specific message tables.
 
 ---
 
