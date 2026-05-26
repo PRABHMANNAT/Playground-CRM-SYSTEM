@@ -56,11 +56,11 @@ Staging still enforces security basics: no open signup, explicit CORS, security 
 
 ## Socrates CHR-RAG Part 2 environment
 
-Socrates defaults to deterministic reranking. Part 5 configuration uses `SOCRATES_RERANK_*`; legacy `RERANK_*` values remain compatibility fallbacks only when the Socrates-specific provider is not set.
+Socrates uses Cohere as the intended production reranker. Part 5 configuration uses `SOCRATES_RERANK_*`; legacy `RERANK_*` values remain compatibility fallbacks only when the Socrates-specific provider is not set.
 
 - `SOCRATES_ENABLE_RERANKER=auto|true|false`
-- `SOCRATES_RERANK_PROVIDER=none|cohere|llm`
-- `SOCRATES_RERANK_MODEL` and `COHERE_API_KEY` for Cohere rerank
+- `SOCRATES_RERANK_PROVIDER=cohere`
+- `SOCRATES_RERANK_MODEL=rerank-v3.5`, `COHERE_API_KEY`, and nonzero `SOCRATES_RERANK_COST_PER_1K` for Cohere rerank
 - `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`
 - `LLM_RERANK_MAX_CANDIDATES` and `LLM_RERANK_ENABLED_FOR_INTENTS`
 - `RERANK_FAIL_OPEN_TO_DETERMINISTIC=true|false`
@@ -303,7 +303,8 @@ Staging and production reject `SIGNUP_MODE=open`. Use `SIGNUP_MODE=invite_only` 
 
 ## 5.6 AI
 - `ANTHROPIC_API_KEY`
-- `ANTHROPIC_MODEL_REASONING` default `claude-3-7-sonnet` or current chosen Sonnet 4 identifier
+- `ANTHROPIC_MODEL_REASONING` default `claude-3-7-sonnet-latest`
+- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` must all use Claude Sonnet model IDs in staging/production.
 - `OPENAI_API_KEY`
 - `OPENAI_EMBEDDING_MODEL` default `text-embedding-3-small`
 - `OPENAI_TRANSCRIPTION_MODEL` optional
@@ -412,7 +413,7 @@ SIGNUP_ALLOWED_EMAIL_DOMAINS=orchestra.local
 PASSWORD_HASH_COST=12
 
 ANTHROPIC_API_KEY=<anthropic_api_key>
-ANTHROPIC_MODEL_REASONING=claude-sonnet-4
+ANTHROPIC_MODEL_REASONING=claude-3-7-sonnet-latest
 OPENAI_API_KEY=<openai_api_key>
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 OPENAI_TRANSCRIPTION_MODEL=gpt-4o-mini-transcribe
@@ -823,12 +824,12 @@ Socrates and communication intelligence now use explicit model-tier, pricing, ti
 
 Required production AI ops defaults:
 
-- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` identify the configured model tiers.
+- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` identify the configured model tiers and must be Claude Sonnet models.
 - `SOCRATES_ENABLE_MODEL_FALLBACK=true` and `SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true` are required in production.
 - `SOCRATES_MODEL_*_INPUT_COST_PER_1M`, `SOCRATES_MODEL_*_OUTPUT_COST_PER_1M`, `SOCRATES_EMBEDDING_COST_PER_1M`, and `SOCRATES_RERANK_COST_PER_1K` drive estimated-cost telemetry.
 - `SOCRATES_MAX_*`, `SOCRATES_GENERATION_TIMEOUT_MS`, `SOCRATES_RETRIEVAL_TIMEOUT_MS`, and `SOCRATES_RERANK_TIMEOUT_MS` enforce context, retrieval, evidence, output, citation, open-target, repair, and timeout budgets.
 - `SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW`, `SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT`, `SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT`, and optional daily cost budgets protect production usage.
-- Production config validation rejects placeholder Socrates model names and zero model/embedding prices. If a paid Socrates reranker is enabled, `SOCRATES_RERANK_COST_PER_1K` must also be non-zero.
+- Staging/production config validation rejects placeholder or non-Sonnet Anthropic model names. Production also rejects zero model/embedding prices and requires `COHERE_API_KEY` plus nonzero `SOCRATES_RERANK_COST_PER_1K` when Cohere reranking is enabled.
 - Missing generation credentials do not short-circuit Socrates retrieval. Retrieval runs first, and if safe evidence exists the stream returns a schema-valid degraded evidence-only `done` payload with validated citations/open targets.
 
 Raw prompts are not persisted by default. Redis-backed rate/concurrency limits are required for multi-instance production; the in-memory limiter is for tests and local development.

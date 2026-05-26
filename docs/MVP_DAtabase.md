@@ -207,11 +207,11 @@ Do not commit real secrets. Values shown here are placeholders or local examples
 | `OPENAI_API_KEY` | Embeddings/transcription | blank | Required for embeddings | Backend/Security | Secret |
 | `OPENAI_EMBEDDING_MODEL` | Embeddings | `text-embedding-3-small` | Must match vector dimension expectations | Backend | Current vector columns are 1536-dimensional |
 | `OPENAI_TRANSCRIPTION_MODEL` | Audio transcription | `gpt-4o-mini-transcribe` | MVP audio is disabled by default | Backend | Do not enable for MVP unless approved |
-| `SOCRATES_MODEL_FAST` | Socrates fast model | `claude-3-5-haiku-latest` | Non-placeholder production model | Backend | Production rejects placeholder/mock |
+| `SOCRATES_MODEL_FAST` | Socrates fast model | `claude-3-7-sonnet-latest` | Claude Sonnet production model | Backend | Staging/production reject non-Sonnet |
 | `SOCRATES_MODEL_HIGH_QUALITY` | Socrates high-quality model | `claude-3-7-sonnet-latest` | Non-placeholder production model | Backend | Production rejects placeholder/mock |
-| `SOCRATES_MODEL_FALLBACK` | Socrates fallback | `claude-3-5-haiku-latest` | Non-placeholder production model | Backend | Fallback enabled in production |
-| `SOCRATES_CLASSIFIER_MODEL` | Socrates classification | `claude-3-5-haiku-latest` | Non-placeholder production model | Backend | Production rejects placeholder/mock |
-| `SOCRATES_SUMMARY_MODEL` | Summaries | `claude-3-5-haiku-latest` | Non-placeholder production model | Backend | Production rejects placeholder/mock |
+| `SOCRATES_MODEL_FALLBACK` | Socrates fallback | `claude-3-7-sonnet-latest` | Claude Sonnet production model | Backend | Fallback enabled in production |
+| `SOCRATES_CLASSIFIER_MODEL` | Socrates classification | `claude-3-7-sonnet-latest` | Claude Sonnet production model | Backend | Staging/production reject non-Sonnet |
+| `SOCRATES_SUMMARY_MODEL` | Summaries | `claude-3-7-sonnet-latest` | Claude Sonnet production model | Backend | Staging/production reject non-Sonnet |
 
 ### 5.8 Connector / Fireflies
 

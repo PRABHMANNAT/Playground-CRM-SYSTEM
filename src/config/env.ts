@@ -30,6 +30,10 @@ function isUnsafeProductionModel(value: string | undefined) {
   return normalized === "mock" || normalized.includes("placeholder") || normalized.includes("test-model");
 }
 
+function isAnthropicSonnetModel(value: string | undefined) {
+  return Boolean(value?.toLowerCase().includes("sonnet"));
+}
+
 function blankToUndefined(value: unknown) {
   return value === "" ? undefined : value;
 }
@@ -179,11 +183,11 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
-  SOCRATES_MODEL_FAST: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_MODEL_FAST: z.string().default("claude-3-7-sonnet-latest"),
   SOCRATES_MODEL_HIGH_QUALITY: z.string().default("claude-3-7-sonnet-latest"),
-  SOCRATES_MODEL_FALLBACK: z.string().default("claude-3-5-haiku-latest"),
-  SOCRATES_CLASSIFIER_MODEL: z.string().default("claude-3-5-haiku-latest"),
-  SOCRATES_SUMMARY_MODEL: z.string().default("claude-3-5-haiku-latest"),
+  SOCRATES_MODEL_FALLBACK: z.string().default("claude-3-7-sonnet-latest"),
+  SOCRATES_CLASSIFIER_MODEL: z.string().default("claude-3-7-sonnet-latest"),
+  SOCRATES_SUMMARY_MODEL: z.string().default("claude-3-7-sonnet-latest"),
   SOCRATES_MODEL_STRATEGY: z.enum(["auto", "fast", "high_quality"]).default("auto"),
   SOCRATES_ENABLE_RERANKER: z.enum(["auto", "true", "false"]).default("auto"),
   SOCRATES_ENABLE_MODEL_FALLBACK: z
@@ -329,7 +333,7 @@ const envSchema = z.object({
     .string()
     .default("true")
     .transform((value) => value === "true"),
-  SOCRATES_RERANK_PROVIDER: z.enum(["none", "cohere", "llm"]).default("none"),
+  SOCRATES_RERANK_PROVIDER: z.enum(["none", "cohere", "llm"]).default("cohere"),
   SOCRATES_RERANK_MODEL: z.string().default("rerank-v3.5"),
   SOCRATES_RERANK_MIN_CANDIDATES: z.coerce.number().int().min(1).max(100).default(4),
   SOCRATES_RERANK_MAX_CANDIDATES: z.coerce.number().int().min(1).max(100).default(32),
@@ -717,7 +721,7 @@ const envSchema = z.object({
       });
     }
 
-    for (const field of ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
+    for (const field of ["ANTHROPIC_MODEL_REASONING", "SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
       if (isUnsafeProductionModel(value[field])) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
@@ -725,6 +729,22 @@ const envSchema = z.object({
           message: `${field} must be explicitly configured to a non-placeholder production model`
         });
       }
+
+      if (!isAnthropicSonnetModel(value[field])) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must use a Claude Sonnet model in staging/production`
+        });
+      }
+    }
+
+    if (value.SOCRATES_RERANK_PROVIDER === "cohere" && !value.COHERE_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["COHERE_API_KEY"],
+        message: "COHERE_API_KEY is required when SOCRATES_RERANK_PROVIDER=cohere"
+      });
     }
 
   }

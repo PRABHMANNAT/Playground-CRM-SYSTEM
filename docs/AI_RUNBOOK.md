@@ -32,10 +32,12 @@ Part 5 makes Socrates and communication intelligence observable, cost-aware, and
 
 ## Model Strategy
 - Configure tiers with `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, and `SOCRATES_MODEL_FALLBACK`.
+- All Anthropic runtime model variables must use Claude Sonnet model IDs in staging/production: `ANTHROPIC_MODEL_REASONING`, `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL`.
 - `socrates_answer` uses high quality for hard/current/provenance/selected-object work and fast for low-risk work.
 - Message and thread classification use `SOCRATES_CLASSIFIER_MODEL`.
 - Production requires fallback and evidence-only degraded mode to remain enabled.
-- Configure Socrates reranking with `SOCRATES_ENABLE_RERANKER`, `SOCRATES_RERANK_PROVIDER`, `SOCRATES_RERANK_MODEL`, `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`. Legacy `RERANK_*` values are fallback compatibility only.
+- Configure Socrates reranking with `SOCRATES_ENABLE_RERANKER`, `SOCRATES_RERANK_PROVIDER`, `SOCRATES_RERANK_MODEL`, `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`. The intended production reranker is Cohere (`SOCRATES_RERANK_PROVIDER=cohere`) with `COHERE_API_KEY`; Cohere only sorts retrieved evidence and does not generate Socrates answers. Legacy `RERANK_*` values are fallback compatibility only.
+- OpenAI remains required for embeddings unless a future embedding-provider migration changes the `vector(1536)` retrieval contract.
 
 ## Limits And Budgets
 - Request, project, concurrent-stream, classification-job, and daily cost budgets are enforced through the AI limiter.

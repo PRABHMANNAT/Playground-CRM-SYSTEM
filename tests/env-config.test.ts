@@ -44,6 +44,8 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: "0.25",
     SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: "1.25",
     SOCRATES_EMBEDDING_COST_PER_1M: "0.02",
+    SOCRATES_RERANK_COST_PER_1K: "0.002",
+    COHERE_API_KEY: "fake-cohere-key-for-tests",
     ...overrides
   };
 }
@@ -82,6 +84,7 @@ function applyBaseStagingEnv(overrides: NodeJS.ProcessEnv = {}) {
     SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: "0",
     SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: "0",
     SOCRATES_EMBEDDING_COST_PER_1M: "0",
+    COHERE_API_KEY: "fake-cohere-key-for-tests",
     ...overrides
   };
 }
@@ -132,6 +135,12 @@ describe("MVP environment flags", () => {
       MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES: 10485760,
       MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: 26214400,
       MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/jpeg", "image/webp"],
+      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FALLBACK: "claude-3-7-sonnet-latest",
+      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest",
+      SOCRATES_SUMMARY_MODEL: "claude-3-7-sonnet-latest",
+      SOCRATES_RERANK_PROVIDER: "cohere",
       MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -253,6 +262,46 @@ describe("production environment safety", () => {
 
     applyBaseStagingEnv({ SOCRATES_MODEL_FAST: "test-model" });
     expectEnvIssue("SOCRATES_MODEL_FAST");
+  });
+
+  it("requires Sonnet-only Anthropic runtime models in staging and production", () => {
+    for (const field of [
+      "ANTHROPIC_MODEL_REASONING",
+      "SOCRATES_MODEL_FAST",
+      "SOCRATES_MODEL_HIGH_QUALITY",
+      "SOCRATES_MODEL_FALLBACK",
+      "SOCRATES_CLASSIFIER_MODEL",
+      "SOCRATES_SUMMARY_MODEL"
+    ] as const) {
+      applyBaseStagingEnv({ [field]: "claude-3-5-haiku-latest" });
+      expectEnvIssue(field);
+
+      applyBaseProductionEnv({ [field]: "claude-opus-4-20250514" });
+      expectEnvIssue(field);
+    }
+
+    applyBaseProductionEnv({
+      ANTHROPIC_MODEL_REASONING: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FALLBACK: "claude-3-7-sonnet-latest",
+      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest",
+      SOCRATES_SUMMARY_MODEL: "claude-3-7-sonnet-latest"
+    });
+
+    expect(getEnv()).toMatchObject({
+      ANTHROPIC_MODEL_REASONING: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
+      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest"
+    });
+  });
+
+  it("requires a Cohere API key when Cohere reranking is enabled", () => {
+    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "cohere", COHERE_API_KEY: "" });
+    expectEnvIssue("COHERE_API_KEY");
+
+    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "cohere", SOCRATES_RERANK_COST_PER_1K: "0" });
+    expectEnvIssue("SOCRATES_RERANK_COST_PER_1K");
   });
 
   it("rejects local storage in production", () => {

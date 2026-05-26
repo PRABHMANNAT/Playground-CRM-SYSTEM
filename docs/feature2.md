@@ -85,7 +85,7 @@ Part 2 upgrades retrieval quality and prompt efficiency without changing public 
 Implemented Part 2 behavior:
 - Hybrid retrieval records dense/vector, independent lexical, graph traversal, linked-evidence, merged, and client/forbidden-drop counts.
 - Document and message chunks use compact contextual retrieval text for embeddings and lexical scoring while preserving raw chunk/message text for viewer/source rendering.
-- The default reranker is deterministic and provider-independent. Optional `SOCRATES_RERANK_PROVIDER=cohere` calls Cohere Rerank with native `fetch`; optional `SOCRATES_RERANK_PROVIDER=llm` uses the existing `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
+- The intended production reranker is Cohere (`SOCRATES_RERANK_PROVIDER=cohere`) with deterministic fail-open fallback. Optional `SOCRATES_RERANK_PROVIDER=llm` uses the existing `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
 - Every reranked candidate carries component score metadata where available: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, retrieval stage, and why-selected rationale.
 - Socrates compresses final candidates into evidence cards with capped excerpts, human-readable titles, why-selected reasons, confidence, citation refs, open targets, and trace IDs.
 - Intent-aware token budgets cap final evidence counts and enforce source diversity while preserving selected section/node evidence.

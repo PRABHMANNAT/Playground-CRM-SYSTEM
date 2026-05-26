@@ -9028,11 +9028,11 @@ Source: `src/config/env.ts`.
 | OPENAI_API_KEY | z.string().optional() | - | no | yes |
 | OPENAI_EMBEDDING_MODEL | z.string().default("text-embedding-3-small") | "text-embedding-3-small" | no | yes |
 | OPENAI_TRANSCRIPTION_MODEL | z.string().default("gpt-4o-mini-transcribe") | "gpt-4o-mini-transcribe" | no | yes |
-| SOCRATES_MODEL_FAST | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_MODEL_FAST | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
 | SOCRATES_MODEL_HIGH_QUALITY | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
-| SOCRATES_MODEL_FALLBACK | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
-| SOCRATES_CLASSIFIER_MODEL | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
-| SOCRATES_SUMMARY_MODEL | z.string().default("claude-3-5-haiku-latest") | "claude-3-5-haiku-latest" | no | no |
+| SOCRATES_MODEL_FALLBACK | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
+| SOCRATES_CLASSIFIER_MODEL | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
+| SOCRATES_SUMMARY_MODEL | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
 | SOCRATES_MODEL_STRATEGY | z.enum(["auto", "fast", "high_quality"]).default("auto") | "auto" | no | no |
 | SOCRATES_ENABLE_RERANKER | z.enum(["auto", "true", "false"]).default("auto") | "auto" | no | no |
 | SOCRATES_ENABLE_MODEL_FALLBACK | z | - | yes | no |
@@ -9099,7 +9099,7 @@ Source: `src/config/env.ts`.
 | LLM_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(50).default(12) | 12 | no | no |
 | LLM_RERANK_ENABLED_FOR_INTENTS | z.string().default("no_evidence_or_ambiguous,comparison_or_diff,explain_for_role") | "no_evidence_or_ambiguous,comparison_or_diff,explain_for_role" | no | no |
 | RERANK_FAIL_OPEN_TO_DETERMINISTIC | z | - | yes | no |
-| SOCRATES_RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("none") | "none" | no | no |
+| SOCRATES_RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("cohere") | "cohere" | no | no |
 | SOCRATES_RERANK_MODEL | z.string().default("rerank-v3.5") | "rerank-v3.5" | no | no |
 | SOCRATES_RERANK_MIN_CANDIDATES | z.coerce.number().int().min(1).max(100).default(4) | 4 | no | no |
 | SOCRATES_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
