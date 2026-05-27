@@ -57,7 +57,7 @@ function isExcluded(file: string) {
 }
 
 function isAllowedMatch(file: string, text: string) {
-  if (file === ".env.example" || file === ".env.beta.example") return true;
+  if (/^\.env(?:\.[A-Za-z0-9_-]+)*\.example$/.test(file)) return true;
   if (file.startsWith("docs/")) return true;
   if (file.startsWith("tests/")) return true;
   if (file.startsWith("scripts/smoke/") && /mock|placeholder|secret marker|Bearer mock/i.test(text)) return true;

@@ -181,7 +181,11 @@ function isAllowedBetaRoute(method: string, rawUrl: string) {
   if (path.startsWith("/v1/auth")) return true;
   if (path.startsWith("/v1/editor-connectors/vscode")) return true;
   if (path.match(/^\/v1\/projects\/[^/]+\/editor-connectors\/vscode(?:\/.*)?$/)) return true;
-  if (path.match(/^\/v1\/projects\/[^/]+\/socrates(?:\/.*)?$/) && !path.includes("/socrates/actions")) {
+  if (
+    path.match(/^\/v1\/projects\/[^/]+\/socrates(?:\/.*)?$/) &&
+    !path.includes("/socrates/actions") &&
+    !path.includes("/actions")
+  ) {
     return true;
   }
   if (path.match(/^\/v1\/projects\/[^/]+\/documents(?:\/.*)?$/)) {

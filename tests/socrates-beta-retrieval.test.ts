@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, type Mock, vi } from "vitest";
 import { SocratesService } from "../src/modules/socrates/service.js";
 
 function serviceWithChunks(chunks: any[]) {
@@ -64,6 +64,47 @@ function serviceWithHybridEvidence(chunks: any[]) {
     {} as any
   );
   return { service: service as any, prisma, embeddings };
+}
+
+function serviceForBetaAnswer(chunks: any[]) {
+  const tx = {
+    socratesMessage: { update: vi.fn(async () => undefined) },
+    socratesCitation: { create: vi.fn(async () => undefined) },
+    socratesOpenTarget: { create: vi.fn(async () => undefined) }
+  };
+  const prisma: any = {
+    project: {
+      findUniqueOrThrow: vi.fn(async () => ({ id: "project-1", orgId: "org-1" }))
+    },
+    documentChunk: {
+      findMany: vi.fn(async () => chunks)
+    },
+    $transaction: vi.fn(async (work: any) => work(tx))
+  };
+  const generationProvider = {
+    generateObject: vi.fn(async () => ({
+      answer_md: "The uploaded PRD says onboarding requires email verification.",
+      confidence: "medium",
+      limitations: []
+    }))
+  };
+  const service = new SocratesService(
+    prisma,
+    {
+      SOCRATES_RETRIEVAL_TOP_K: 6,
+      SOCRATES_MAX_CITATIONS: 6,
+      SOCRATES_MAX_OPEN_TARGETS: 3,
+      SOCRATES_MAX_ANSWER_CHARS: 4000,
+      SOCRATES_MODEL_FAST: "test-model",
+      SOCRATES_GENERATION_TIMEOUT_MS: 5000,
+      SOCRATES_RETRIEVAL_TIMEOUT_MS: 5000
+    } as any,
+    generationProvider as any,
+    {} as any,
+    {} as any,
+    { record: vi.fn(async () => undefined) } as any
+  );
+  return { service: service as any, prisma, tx, generationProvider };
 }
 
 function chunk(input: { content: string; title?: string; heading?: string; chunkIndex?: number }) {
@@ -139,5 +180,61 @@ describe("Socrates beta document retrieval", () => {
     expect(embeddings.embedText).toHaveBeenCalledWith("How do forgotten login details get restored?");
     expect(prisma.$queryRawUnsafe).toHaveBeenCalled();
     expect(result).toEqual([semantic]);
+  });
+
+  it("builds beta Socrates answers only from uploaded document evidence", async () => {
+    const evidence = chunk({
+      content: "Onboarding requires email verification before workspace access.",
+      title: "External Beta PRD",
+      heading: "Onboarding"
+    });
+    const { service, generationProvider, tx } = serviceForBetaAnswer([evidence]);
+
+    const answer = await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "What does the PRD say about onboarding?",
+      assistantMessageId: "message-1"
+    });
+
+    expect(generationProvider.generateObject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prompt: expect.stringContaining("Onboarding requires email verification before workspace access.")
+      })
+    );
+    const generationRequest = (generationProvider.generateObject as Mock).mock.calls[0]?.[0] as { prompt: string; systemPrompt: string };
+    expect(generationRequest.prompt).not.toContain("Slack");
+    expect(generationRequest.systemPrompt).toContain("Answer only from the provided uploaded document evidence");
+    expect(answer.citations).toEqual([
+      expect.objectContaining({ type: "document_chunk", refId: evidence.id, label: "External Beta PRD - Onboarding" })
+    ]);
+    expect(answer.open_targets).toEqual([
+      expect.objectContaining({ targetType: "document_section", targetRef: expect.objectContaining({ documentId: "document-1", anchorId: "anchor-1" }) })
+    ]);
+    expect(tx.socratesCitation.create).toHaveBeenCalled();
+    expect(tx.socratesOpenTarget.create).toHaveBeenCalled();
+  });
+
+  it("returns the beta no-evidence fallback when uploaded docs do not support the question", async () => {
+    const { service, generationProvider, tx } = serviceForBetaAnswer([]);
+
+    const answer = await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "What did they say?",
+      assistantMessageId: "message-1"
+    });
+
+    expect(answer).toMatchObject({
+      answer_md: "I don't have enough project memory to answer that yet. Upload the relevant PDF or DOCX docs, then ask again.",
+      citations: [],
+      open_targets: [],
+      confidence: "low"
+    });
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(tx.socratesCitation.create).not.toHaveBeenCalled();
+    expect(tx.socratesOpenTarget.create).not.toHaveBeenCalled();
   });
 });

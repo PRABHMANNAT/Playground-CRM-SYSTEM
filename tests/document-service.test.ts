@@ -1326,6 +1326,98 @@ describe("DocumentService", () => {
     );
   });
 
+  it("moves document status from processing during parse to ready after embeddings", async () => {
+    const parsePrisma = {
+      project: { findUnique: vi.fn().mockResolvedValue(null) },
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-status",
+          projectId: "project-1",
+          parseRevision: 1,
+          fileKey: "storage-key",
+          mimeType: "text/plain",
+          document: { title: "Status PRD", kind: "prd" }
+        }),
+        update: vi.fn().mockResolvedValue(undefined),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      documentChunk: { deleteMany: vi.fn().mockResolvedValue(undefined) },
+      documentSection: {
+        deleteMany: vi.fn().mockResolvedValue(undefined),
+        create: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: { upsert: vi.fn().mockResolvedValue(undefined) }
+    } as any;
+    const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const service = new DocumentService(
+      parsePrisma,
+      { getObject: vi.fn().mockResolvedValue(Buffer.from("The beta document moves through parse status.")) } as any,
+      jobs as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await service.processDocumentVersion("ver-status", 1);
+
+    expect(parsePrisma.documentVersion.update).toHaveBeenCalledWith({
+      where: { id: "ver-status" },
+      data: { status: "processing" }
+    });
+    expect(parsePrisma.documentVersion.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "ver-status", parseRevision: 1 },
+        data: expect.objectContaining({ status: "processing" })
+      })
+    );
+
+    const embedPrisma = {
+      project: { findUnique: vi.fn().mockResolvedValue(null) },
+      document: {
+        findMany: vi.fn().mockResolvedValue([{ id: "doc-status", currentVersionId: "ver-status" }])
+      },
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "ver-status", projectId: "project-1", parseRevision: 1 }),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "ver-status",
+            checksumSha256: "checksum",
+            parseRevision: 1,
+            processedAt: new Date("2026-05-01T00:00:00.000Z"),
+            status: "processing",
+            createdAt: new Date("2026-05-01T00:00:00.000Z")
+          }
+        ]),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      documentChunk: {
+        findMany: vi.fn().mockResolvedValue([{ id: "chunk-status", content: "Ready text", contextualContent: "Status PRD\nReady text" }])
+      },
+      socratesSuggestion: { deleteMany: vi.fn().mockResolvedValue(undefined) },
+      jobRun: { upsert: vi.fn().mockResolvedValue(undefined) },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(undefined)
+    } as any;
+    const embedService = new DocumentService(
+      embedPrisma,
+      {} as any,
+      jobs as any,
+      { embedText: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]) } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await embedService.embedDocumentChunks("ver-status", 1);
+
+    expect(embedPrisma.documentVersion.updateMany).toHaveBeenCalledWith({
+      where: { id: "ver-status", parseRevision: 1 },
+      data: { status: "ready" }
+    });
+  });
+
   it("returns message evidence with linked documents, changes, and decisions", async () => {
     const prisma = {
       communicationMessage: {

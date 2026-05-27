@@ -6,6 +6,7 @@ import { AppError } from "../src/app/errors.js";
 import type { AppContext } from "../src/types/index.js";
 
 const VALID_CLIENT_SHARE_TOKEN = `cs_${"a".repeat(43)}`;
+const PROJECT_ID = "37e6d602-cc1b-4cc9-bc6c-5547241fbf90";
 
 function createToken(role: "manager" | "dev" | "client") {
   const userIdByRole = {
@@ -550,8 +551,46 @@ function createContext() {
     })),
     getSuggestions: vi.fn(async () => ({ suggestions: [], cached: false })),
     streamAnswer: vi.fn(async () => undefined),
+    askBetaProjectMemory: vi.fn(async () => ({
+      sessionId: "session-beta-1",
+      assistantMessageId: "message-beta-1",
+      answer_md: "Answer from uploaded docs.",
+      citations: [{ type: "document_chunk", refId: "chunk-1", label: "Core PRD", confidence: 0.9 }],
+      open_targets: [{ targetType: "document_section", targetRef: { documentId: "doc-1", anchorId: "overview-1" } }],
+      suggested_prompts: [],
+      suggested_actions: [],
+      confidence: "medium",
+      limitations: ["Uses uploaded project documents only."]
+    })),
     getMessages: vi.fn(async () => []),
     precomputeSuggestions: vi.fn(async () => undefined)
+  };
+
+  const editorConnectorService = {
+    createVsCodePairing: vi.fn(async () => ({
+      id: "connector-1",
+      pairingCode: "ORCH-ABC123-DEF456",
+      expiresAt: "2026-05-28T00:10:00.000Z",
+      status: "pairing_pending"
+    })),
+    getVsCodeStatus: vi.fn(async () => ({ connectors: [], scopes: ["project_memory:read", "socrates:ask"] })),
+    revokeVsCodeConnector: vi.fn(async () => ({ revoked: 1 })),
+    exchangeVsCodePairing: vi.fn(async () => ({
+      token: "orch_vscode_test_token",
+      project: { id: PROJECT_ID, name: "Beta" },
+      scopes: ["project_memory:read", "socrates:ask"],
+      webAppBaseUrl: "https://beta.example.com"
+    })),
+    askSocratesWithVsCodeToken: vi.fn(async () => ({
+      answer_md: "Answer from VS Code token.",
+      citations: [{ type: "document_chunk", refId: "chunk-1", label: "Core PRD", confidence: 0.9 }],
+      open_targets: [{ targetType: "document_section", targetRef: { documentId: "doc-1", anchorId: "overview-1" } }],
+      suggested_prompts: [],
+      suggested_actions: [],
+      confidence: "medium",
+      limitations: []
+    })),
+    revokeVsCodeConnectorToken: vi.fn(async () => ({ revoked: 1 }))
   };
 
   const socratesAction = {
@@ -1345,6 +1384,7 @@ function createContext() {
       changeProposalService,
       auditService,
       socratesService,
+      editorConnectorService,
       socratesActionService,
       dashboardService,
       liveDocService,
@@ -3839,6 +3879,135 @@ describe("MVP route policy", () => {
       expect(response.statusCode).toBe(401);
       expect(JSON.parse(response.body).error.code).toBe("auth_invalid_token_type");
       expect(context.services.projectService.listProjects).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("MVP beta backend route policy", () => {
+  function betaContext() {
+    const context = createContext();
+    context.env.ORCHESTRA_PROFILE = "mvp_beta";
+    context.env.MVP_BETA_MODE = true;
+    context.env.MVP_EQUAL_PROJECT_ACCESS = false;
+    return context;
+  }
+
+  function multipartUpload(input: { fileName: string; contentType: string; body: Buffer }) {
+    const boundary = `----orchestra-beta-test-${Math.random().toString(16).slice(2)}`;
+    const parts = [
+      `--${boundary}\r\nContent-Disposition: form-data; name="kind"\r\n\r\nprd\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\nBeta Upload\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="visibility"\r\n\r\nshared_with_client\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${input.fileName}"\r\nContent-Type: ${input.contentType}\r\n\r\n`
+    ];
+    return {
+      headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(parts.join(""), "utf8"),
+        input.body,
+        Buffer.from(`\r\n--${boundary}--\r\n`, "utf8")
+      ])
+    };
+  }
+
+  it("accepts beta PDF and DOCX uploads as internal reference docs", async () => {
+    const context = betaContext();
+    const app = await buildApp(context);
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    try {
+      for (const file of [
+        { fileName: "requirements.pdf", contentType: "application/pdf", body: Buffer.from("%PDF-1.4\n") },
+        {
+          fileName: "requirements.docx",
+          contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          body: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00])
+        }
+      ]) {
+        const multipart = multipartUpload(file);
+        const response = await app.inject({
+          method: "POST",
+          url: `/v1/projects/${PROJECT_ID}/documents/upload`,
+          headers: { ...headers, ...multipart.headers },
+          payload: multipart.payload
+        });
+        expect(response.statusCode).toBe(200);
+      }
+
+      expect(context.services.documentService.uploadFile).toHaveBeenCalledTimes(2);
+      for (const call of vi.mocked(context.services.documentService.uploadFile).mock.calls) {
+        expect(call[0]).toMatchObject({
+          projectId: PROJECT_ID,
+          actorUserId: "user-1",
+          kind: "reference",
+          visibility: "internal",
+          makePrimaryLiveDoc: false
+        });
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects beta TXT, Markdown, and image uploads before document service writes", async () => {
+    const context = betaContext();
+    const app = await buildApp(context);
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    try {
+      for (const file of [
+        { fileName: "notes.txt", contentType: "text/plain", body: Buffer.from("notes") },
+        { fileName: "notes.md", contentType: "text/markdown", body: Buffer.from("# notes") },
+        { fileName: "wireframe.png", contentType: "image/png", body: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }
+      ]) {
+        const multipart = multipartUpload(file);
+        const response = await app.inject({
+          method: "POST",
+          url: `/v1/projects/${PROJECT_ID}/documents/upload`,
+          headers: { ...headers, ...multipart.headers },
+          payload: multipart.payload
+        });
+        expect(response.statusCode).toBe(415);
+        expect(response.json().error.code).toBe("unsupported_document_file_type");
+      }
+
+      expect(context.services.documentService.uploadFile).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("keeps beta Socrates on the document-only route and disables hidden routes", async () => {
+    const context = betaContext();
+    const app = await buildApp(context);
+    const headers = { authorization: `Bearer ${createToken("manager")}` };
+
+    try {
+      const answer = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${PROJECT_ID}/socrates/beta/ask`,
+        headers,
+        payload: { content: "What does the uploaded PRD say about onboarding?" }
+      });
+      expect(answer.statusCode).toBe(200);
+      expect(context.services.socratesService.askBetaProjectMemory).toHaveBeenCalledWith({
+        projectId: PROJECT_ID,
+        actorUserId: "user-1",
+        content: "What does the uploaded PRD say about onboarding?",
+        source: "web"
+      });
+
+      for (const request of [
+        { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/documents/generate`, payload: { kind: "prd", template: "basic_mvp", prompt: "x" } },
+        { method: "GET" as const, url: `/v1/projects/${PROJECT_ID}/communications/timeline` },
+        { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/socrates/sessions/session-1/actions`, payload: { actionType: "assign_task", label: "x", payload: {} } }
+      ]) {
+        const response = await app.inject({ ...request, headers });
+        expect(response.statusCode).toBe(404);
+        expect(response.json().error.code).toBe("feature_disabled_in_beta");
+      }
     } finally {
       await app.close();
     }
