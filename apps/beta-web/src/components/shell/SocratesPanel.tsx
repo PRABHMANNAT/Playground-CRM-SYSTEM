@@ -61,7 +61,13 @@ function StreamingDots() {
   );
 }
 
-function AssistantMessage({ message, onOpenCitation }: { message: Message; onOpenCitation: (anchor: string) => void }) {
+function AssistantMessage({
+  message,
+  onOpenCitation
+}: {
+  message: Message;
+  onOpenCitation: (citation: NonNullable<Message["citations"]>[number]) => void;
+}) {
   return (
     <div className="max-w-[100%]">
       <div className="rounded-2xl rounded-bl-sm border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] px-[14px] py-3 font-sans text-[13px] leading-[1.6] text-[#1A1612]">
@@ -77,7 +83,7 @@ function AssistantMessage({ message, onOpenCitation }: { message: Message; onOpe
 
           <p className="mt-1 line-clamp-2 font-sans text-[11px] italic text-[#5A5450]">{citation.excerpt}</p>
 
-          <button type="button" onClick={() => onOpenCitation(citation.anchor)} className="mt-1 font-sans text-[10px] text-[#B8543D]">
+          <button type="button" onClick={() => onOpenCitation(citation)} className="mt-1 font-sans text-[10px] text-[#B8543D]">
             OPEN →
           </button>
         </div>
@@ -93,7 +99,7 @@ function MessageRow({
 }: {
   message: Message;
   isStreamingPlaceholder: boolean;
-  onOpenCitation: (anchor: string) => void;
+  onOpenCitation: (citation: NonNullable<Message["citations"]>[number]) => void;
 }) {
   if (isStreamingPlaceholder) {
     return null;
@@ -242,12 +248,12 @@ function SocratesPanelContent({ onClose }: { onClose?: () => void }) {
     setQuery("");
   };
 
-  const handleOpenCitation = (anchor: string) => {
-    if (!projectId) {
+  const handleOpenCitation = (citation: NonNullable<Message["citations"]>[number]) => {
+    if (!projectId || !citation.documentId) {
       return;
     }
 
-    void navigate(`/memory/docs/1/view#${anchor}`);
+    void navigate(`/memory/docs/${citation.documentId}/view#${citation.anchor}`);
   };
 
   return (

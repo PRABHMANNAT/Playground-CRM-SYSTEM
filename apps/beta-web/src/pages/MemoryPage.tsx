@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
 import { getDocs, uploadDoc } from "../lib/api";
@@ -53,28 +53,34 @@ export function MemoryPage() {
   const [quickMode, setQuickMode] = useState<"pdf" | "docx">("pdf");
   const [quickFile, setQuickFile] = useState<File | null>(null);
 
+  const loadDocs = useCallback(async () => {
+    if (!id) return;
+    const docItems = await getDocs(id);
+    setDocs(docItems.map((item) => ({ ...item })));
+    setLoadError(null);
+  }, [id]);
+
   useEffect(() => {
     let isCancelled = false;
-
-    const load = async () => {
-      if (!id) return;
-      const docItems = await getDocs(id);
-      if (isCancelled) {
-        return;
-      }
-
-      setDocs(docItems.map((item) => ({ ...item })));
-      setLoadError(null);
-    };
-
-    void load().catch((error) => {
+    void loadDocs().catch((error) => {
       if (!isCancelled) setLoadError(error instanceof Error ? error.message : "Could not load project memory.");
     });
 
     return () => {
       isCancelled = true;
     };
-  }, [id]);
+  }, [loadDocs]);
+
+  useEffect(() => {
+    if (!id || !docs.some((doc) => doc.status === "processing")) return;
+    const intervalId = window.setInterval(() => {
+      void loadDocs().catch((error) => setLoadError(error instanceof Error ? error.message : "Could not refresh document status."));
+    }, 3000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [docs, id, loadDocs]);
 
   const visibleDocs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -95,6 +101,15 @@ export function MemoryPage() {
 
   const handleQuickFileSelect = (file: File | null) => {
     if (!file) return;
+    const isPdf = file.name.toLowerCase().endsWith(".pdf");
+    const isDocx = file.name.toLowerCase().endsWith(".docx");
+    if ((quickMode === "pdf" && !isPdf) || (quickMode === "docx" && !isDocx)) {
+      setQuickFile(null);
+      setUploadError(`Select a ${quickMode.toUpperCase()} file for this upload mode.`);
+      if (quickFileRef.current) quickFileRef.current.value = "";
+      return;
+    }
+    setUploadError(null);
     setQuickFile(file);
   };
 
@@ -108,6 +123,7 @@ export function MemoryPage() {
       if (!quickFile) return;
       const nextDoc = await uploadDoc(id, quickFile);
       setDocs((current) => [{ ...nextDoc }, ...current]);
+      void loadDocs().catch(() => undefined);
       setQuickFile(null);
       if (quickFileRef.current) quickFileRef.current.value = "";
     } catch (error) {

@@ -57,6 +57,7 @@
     "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts",
     "smoke:beta:dry-run": "tsx scripts/smoke/beta-smoke.ts --mode=dry-run",
     "smoke:beta:mock": "tsx scripts/smoke/beta-smoke.ts --mode=mock",
+    "smoke:beta:http": "tsx scripts/smoke/beta-smoke.ts --mode=http",
     "beta:web:build": "npm --prefix apps/beta-web run build",
     "beta:web:dev": "npm --prefix apps/beta-web run dev",
     "beta:vscode:build": "npm --prefix apps/vscode-extension run build"

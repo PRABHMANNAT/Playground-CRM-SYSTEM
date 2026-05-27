@@ -207,6 +207,10 @@ export const uploadDoc = async (projectId: string, file: File): Promise<Doc> => 
     method: "POST",
     body
   });
+  if (typeof result.documentId === "string") {
+    const document = await apiJson<any>(`/v1/projects/${projectId}/documents/${result.documentId}`);
+    return toDoc(document);
+  }
   return toDoc(result.document ?? result);
 };
 
@@ -280,7 +284,7 @@ function toDoc(row: any): Doc {
   const fileSize = Number(version.fileSize ?? row.fileSize ?? 0);
   const fileName = version.fileName ?? row.fileName ?? title;
   return {
-    id: row.id,
+    id: row.id ?? row.documentId,
     name: title,
     type: version.mimeType?.includes("wordprocessingml") ? "srs" : "spec",
     fileName,

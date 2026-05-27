@@ -28,6 +28,12 @@ export function LiveDocViewerPage() {
     };
   }, [docId, projectId]);
 
+  useEffect(() => {
+    if (!payload || !window.location.hash) return;
+    const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    target?.scrollIntoView({ block: "start" });
+  }, [payload]);
+
   return (
     <section className="h-full overflow-y-auto bg-bg px-10 py-10">
       <div className="mx-auto max-w-[840px]">
