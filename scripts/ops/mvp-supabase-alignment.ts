@@ -136,6 +136,8 @@ const ALLOWED_SECRET_LIKE_COLUMNS = new Set([
   "project_calendar_connections.credentials_ref",
   "project_client_shares.token_hash",
   "project_client_shares.token_prefix",
+  "project_editor_connectors.token_hash",
+  "project_editor_connectors.token_prefix",
   "project_context_attachments.storage_key",
   "project_context_chunks.token_estimate",
   "refresh_tokens.token_hash",
