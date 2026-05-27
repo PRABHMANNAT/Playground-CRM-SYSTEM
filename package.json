@@ -55,6 +55,7 @@
     "ops:github-secrets:check": "tsx scripts/ops/check-github-actions-secrets.ts",
     "security:scan:local": "tsx scripts/ops/security-scan-local.ts",
     "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts",
+    "ops:beta-env:check": "tsx scripts/ops/beta-env-readiness.ts",
     "smoke:beta:dry-run": "tsx scripts/smoke/beta-smoke.ts --mode=dry-run",
     "smoke:beta:mock": "tsx scripts/smoke/beta-smoke.ts --mode=mock",
     "smoke:beta:http": "tsx scripts/smoke/beta-smoke.ts --mode=http",

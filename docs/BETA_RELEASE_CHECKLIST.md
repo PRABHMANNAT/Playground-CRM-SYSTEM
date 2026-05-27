@@ -4,8 +4,10 @@ Before inviting beta users:
 
 - Apply migrations with `npm run prisma:deploy` against the target database.
 - Confirm `project_editor_connectors` exists and has RLS enabled.
-- Configure `.env.beta.example` values in the deployment secret manager.
-- Deploy beta backend with `ORCHESTRA_PROFILE=mvp_beta`.
+- Configure `.env.beta.staging.example` or `.env.beta.production.example` values in the deployment secret manager.
+- Run `npm run ops:beta-env:check` against the real hosted env without printing secrets.
+- Deploy beta backend with `ORCHESTRA_PROFILE=mvp_beta`, `MVP_BETA_MODE=true`, `NODE_ENV=production`, and `DEPLOYMENT_ENV=staging` or `DEPLOYMENT_ENV=production`.
+- Use durable object storage (`STORAGE_DRIVER=s3`). Do not run beta uploads on temporary local storage.
 - Deploy `apps/beta-web`.
 - Package/install the VS Code VSIX.
 - Run dry-run and mock beta smoke.
