@@ -1221,6 +1221,14 @@ export class SocratesService {
     if (terms.length === 0 && !summaryQuestion) {
       return [];
     }
+    const hybridEvidence = await this.findBetaHybridDocumentEvidence(projectId, query).catch((error) => {
+      this.logger?.warn?.({ err: error, projectId }, "beta hybrid document retrieval failed; falling back to lexical scan");
+      return [];
+    });
+    if (hybridEvidence.length > 0) {
+      return hybridEvidence;
+    }
+
     const chunks = await this.prisma.documentChunk.findMany({
       where: {
         projectId,
@@ -1258,6 +1266,90 @@ export class SocratesService {
       .slice(0, Math.min(6, this.env.SOCRATES_RETRIEVAL_TOP_K))
       .map(({ chunk }) => chunk);
     return scored;
+  }
+
+  private async findBetaHybridDocumentEvidence(projectId: string, query: string) {
+    if (!this.embeddingProvider || typeof this.embeddingProvider.embedText !== "function") {
+      return [];
+    }
+
+    const topK = this.betaRetrievalTopK();
+    const queryEmbedding = await withTimeout(
+      this.embeddingProvider.embedText(query),
+      this.betaRetrievalTimeoutMs(),
+      "beta_embedding_provider_failed"
+    );
+    const retrievalResult = await withTimeout(
+      hybridRetrieveDetailed(this.prisma, this.embeddingProvider, "", {
+        projectId,
+        pageContext: "doc_viewer",
+        query,
+        queryEmbedding,
+        intent: "original_source",
+        domains: {
+          includeDocuments: true,
+          includeBrainNodes: false,
+          includeProductBrain: false,
+          includeChanges: false,
+          includeDecisions: false,
+          includeDashboard: false,
+          includeCommunications: false,
+          includeResponsibilities: false,
+          includeProjectContext: false,
+          includeProjectDiagrams: false,
+          includeCodingRequirements: false
+        },
+        topK: Math.max(topK, 8),
+        minScore: Number(this.env.RETRIEVAL_MIN_SCORE ?? 0.01),
+        isClientContext: false,
+        acceptedTruthBoost: Number(this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST ?? 1),
+        docWeight: Number(this.env.RETRIEVAL_DOC_WEIGHT ?? 1),
+        commWeight: Number(this.env.RETRIEVAL_COMM_WEIGHT ?? 0)
+      }),
+      this.betaRetrievalTimeoutMs(),
+      "beta_hybrid_retrieval_failed"
+    );
+    const chunkIds = Array.from(
+      new Set(
+        retrievalResult.candidates
+          .map((candidate) => candidate.documentChunkId)
+          .filter((id): id is string => Boolean(id))
+      )
+    ).slice(0, topK);
+    if (chunkIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.prisma.documentChunk.findMany({
+      where: {
+        projectId,
+        id: { in: chunkIds },
+        documentVersion: {
+          status: { in: ["ready", "partial"] },
+          document: {
+            currentVersionId: { not: null }
+          }
+        }
+      },
+      include: {
+        section: true,
+        documentVersion: {
+          include: {
+            document: true
+          }
+        }
+      }
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return chunkIds.map((id) => byId.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+  }
+
+  private betaRetrievalTopK() {
+    return Math.max(1, Number(this.env.SOCRATES_RETRIEVAL_TOP_K ?? 6));
+  }
+
+  private betaRetrievalTimeoutMs() {
+    return Math.max(1000, Number(this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS ?? 5000));
   }
 
   private async persistBetaAnswer(projectId: string, assistantMessageId: string, answer: AnswerSchema) {
