@@ -34,6 +34,12 @@ function isAnthropicSonnetModel(value: string | undefined) {
   return Boolean(value?.toLowerCase().includes("sonnet"));
 }
 
+function isOpenAiGenerationModel(value: string | undefined) {
+  if (!value) return false;
+  const normalized = value.toLowerCase();
+  return normalized.startsWith("gpt-") || normalized.startsWith("o3") || normalized.startsWith("o4") || normalized.startsWith("o1");
+}
+
 function blankToUndefined(value: unknown) {
   return value === "" ? undefined : value;
 }
@@ -188,6 +194,7 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL_REASONING: z.string().default("claude-3-7-sonnet-latest"),
   OPENAI_API_KEY: z.string().optional(),
+  OPENAI_GENERATION_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
   SOCRATES_MODEL_FAST: z.string().default("claude-3-7-sonnet-latest"),
@@ -736,7 +743,11 @@ const envSchema = z.object({
       });
     }
 
-    for (const field of ["ANTHROPIC_MODEL_REASONING", "SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const) {
+    const usesAnthropicGeneration = Boolean(value.ANTHROPIC_API_KEY);
+    const usesOpenAiGeneration = !usesAnthropicGeneration && Boolean(value.OPENAI_API_KEY);
+    const generationModelFields = ["ANTHROPIC_MODEL_REASONING", "SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const;
+
+    for (const field of generationModelFields) {
       if (isUnsafeProductionModel(value[field])) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
@@ -745,13 +756,29 @@ const envSchema = z.object({
         });
       }
 
-      if (!isAnthropicSonnetModel(value[field])) {
+      if (usesAnthropicGeneration && !isAnthropicSonnetModel(value[field])) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],
           message: `${field} must use a Claude Sonnet model in staging/production`
         });
       }
+
+      if (usesOpenAiGeneration && field !== "ANTHROPIC_MODEL_REASONING" && !isOpenAiGenerationModel(value[field])) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must use an OpenAI generation model when ANTHROPIC_API_KEY is not configured`
+        });
+      }
+    }
+
+    if (usesOpenAiGeneration && !isOpenAiGenerationModel(value.OPENAI_GENERATION_MODEL)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["OPENAI_GENERATION_MODEL"],
+        message: "OPENAI_GENERATION_MODEL must use an OpenAI generation model when ANTHROPIC_API_KEY is not configured"
+      });
     }
 
     if (value.SOCRATES_RERANK_PROVIDER === "cohere" && !value.COHERE_API_KEY) {

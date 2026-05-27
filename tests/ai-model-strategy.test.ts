@@ -31,6 +31,17 @@ describe("AI model strategy", () => {
     expect(getModelForTask("message_classification", {}, env).model).toBe("classifier-model");
   });
 
+  it("selects OpenAI as the generation provider when only an OpenAI key is configured", () => {
+    const selected = getModelForTask("socrates_answer", {}, {
+      ...env,
+      OPENAI_API_KEY: "sk-test-openai-key",
+      OPENAI_GENERATION_MODEL: "gpt-4o-mini"
+    });
+
+    expect(selected.provider).toBe("openai");
+    expect(selected.model).toBe("gpt-4o-mini");
+  });
+
   it("rejects missing production model config", () => {
     const result = validateProductionModelConfig({ ...env, SOCRATES_MODEL_HIGH_QUALITY: "" });
     expect(result.valid).toBe(false);

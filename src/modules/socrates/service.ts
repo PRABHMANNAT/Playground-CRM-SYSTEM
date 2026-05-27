@@ -719,11 +719,11 @@ export class SocratesService {
       } else if (retrievalConfidence.shouldBypassModel) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
         degradationReason = "low_evidence";
-      } else if (!this.env.ANTHROPIC_API_KEY) {
+      } else if (!this.env.ANTHROPIC_API_KEY && !this.env.OPENAI_API_KEY) {
         parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
         schemaDegraded = true;
         degradationReason = "generation_provider_failed";
-      } else {
+      } else if (this.env.ANTHROPIC_API_KEY) {
         try {
           // 6. Stream from Claude. Text is buffered until the structured answer is
           // finalized so provider failures cannot leave unsupported partial prose
@@ -771,6 +771,33 @@ export class SocratesService {
           degradationReason = error instanceof AppError && error.code === "socrates_generation_timeout"
             ? "model_timeout"
             : "generation_provider_failed";
+          parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
+          schemaDegraded = true;
+          schemaValidationErrors = [error instanceof Error ? error.message : "generation_provider_failed"];
+        }
+      } else {
+        try {
+          const generationStartedAt = Date.now();
+          parsedAnswer = await this.generationProvider.generateObject({
+            prompt: userPrompt,
+            systemPrompt: SOCRATES_SYSTEM_PROMPT,
+            schema: answerSchema,
+            model: modelSelection.model,
+            maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
+            timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
+            task: "socrates_answer",
+            fallback: () => {
+              schemaDegraded = true;
+              degradationReason = "generation_provider_failed";
+              return this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
+            }
+          });
+          generationLatencyMs = Date.now() - generationStartedAt;
+        } catch (error) {
+          if (!this.env.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE || evidencePack.evidenceCards.length === 0) {
+            throw error;
+          }
+          degradationReason = "generation_provider_failed";
           parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
           schemaDegraded = true;
           schemaValidationErrors = [error instanceof Error ? error.message : "generation_provider_failed"];
@@ -914,7 +941,7 @@ export class SocratesService {
           total: evidencePack.telemetry.estimatedInputTokens + estimatedOutputTokens
         },
         cache: cacheTelemetry({ hit: false, namespace: "socrates_answer", safetyClass: "no_cache" }),
-        model: { provider: "anthropic", model: modelSelection.model, tier: modelSelection.tier, strategy: modelSelection.strategy, rationale: modelSelection.rationale },
+        model: { provider: modelSelection.provider, model: modelSelection.model, tier: modelSelection.tier, strategy: modelSelection.strategy, rationale: modelSelection.rationale },
         rerank: { provider: rerankResult.telemetry.rerankProvider, count: candidates.length, latencyMs: rerankLatencyMs, fallbackReason: rerankResult.telemetry.fallbackUsed ? "provider_fallback" : null },
         latency: {
           totalMs: totalLatencyMs,

@@ -9,13 +9,16 @@ export interface AiModelStrategyEnv {
   SOCRATES_MODEL_STRATEGY?: string;
   SOCRATES_ENABLE_MODEL_FALLBACK?: boolean;
   SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE?: boolean;
+  ANTHROPIC_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_GENERATION_MODEL?: string;
 }
 
 export interface AiModelSelection {
   task: AiModelTask;
   tier: AiModelTier;
   model: string;
-  provider: "anthropic" | "mock" | "deterministic";
+  provider: "anthropic" | "openai" | "mock" | "deterministic";
   strategy: string;
   rationale: string[];
 }
@@ -61,23 +64,31 @@ export function getModelForTask(
     task,
     tier,
     model: modelForTier(task, tier, env),
-    provider: tier === "deterministic_fallback" ? "deterministic" : "anthropic",
+    provider: providerForTier(tier, env),
     strategy,
     rationale: rationale.length > 0 ? rationale : ["default_fast"]
   };
 }
 
 function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategyEnv) {
+  const openAiGenerationModel = !env.ANTHROPIC_API_KEY && env.OPENAI_API_KEY ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
   if (task === "message_classification" || task === "thread_classification") {
-    return env.SOCRATES_CLASSIFIER_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
+    return openAiGenerationModel || env.SOCRATES_CLASSIFIER_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
   }
   if (task === "summary_generation") {
-    return env.SOCRATES_SUMMARY_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
+    return openAiGenerationModel || env.SOCRATES_SUMMARY_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
   }
-  if (tier === "high_quality") return env.SOCRATES_MODEL_HIGH_QUALITY || env.SOCRATES_MODEL_FAST || "mock-high-quality";
-  if (tier === "fallback") return env.SOCRATES_MODEL_FALLBACK || env.SOCRATES_MODEL_FAST || "mock-fallback";
+  if (tier === "high_quality") return openAiGenerationModel || env.SOCRATES_MODEL_HIGH_QUALITY || env.SOCRATES_MODEL_FAST || "mock-high-quality";
+  if (tier === "fallback") return openAiGenerationModel || env.SOCRATES_MODEL_FALLBACK || env.SOCRATES_MODEL_FAST || "mock-fallback";
   if (tier === "deterministic_fallback") return "deterministic";
-  return env.SOCRATES_MODEL_FAST || "mock-fast";
+  return openAiGenerationModel || env.SOCRATES_MODEL_FAST || "mock-fast";
+}
+
+function providerForTier(tier: AiModelTier, env: AiModelStrategyEnv): AiModelSelection["provider"] {
+  if (tier === "deterministic_fallback") return "deterministic";
+  if (env.ANTHROPIC_API_KEY) return "anthropic";
+  if (env.OPENAI_API_KEY) return "openai";
+  return "mock";
 }
 
 export function validateProductionModelConfig(env: AiModelStrategyEnv) {

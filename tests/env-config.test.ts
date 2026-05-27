@@ -273,14 +273,15 @@ describe("production environment safety", () => {
       "SOCRATES_CLASSIFIER_MODEL",
       "SOCRATES_SUMMARY_MODEL"
     ] as const) {
-      applyBaseStagingEnv({ [field]: "claude-3-5-haiku-latest" });
+      applyBaseStagingEnv({ ANTHROPIC_API_KEY: "sk-ant-test-key", [field]: "claude-3-5-haiku-latest" });
       expectEnvIssue(field);
 
-      applyBaseProductionEnv({ [field]: "claude-opus-4-20250514" });
+      applyBaseProductionEnv({ ANTHROPIC_API_KEY: "sk-ant-test-key", [field]: "claude-opus-4-20250514" });
       expectEnvIssue(field);
     }
 
     applyBaseProductionEnv({
+      ANTHROPIC_API_KEY: "sk-ant-test-key",
       ANTHROPIC_MODEL_REASONING: "claude-3-7-sonnet-latest",
       SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
       SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
@@ -294,6 +295,34 @@ describe("production environment safety", () => {
       SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
       SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest"
     });
+  });
+
+  it("allows OpenAI runtime models in staging when OpenAI is the generation provider", () => {
+    applyBaseStagingEnv({
+      OPENAI_API_KEY: "sk-test-openai-key",
+      OPENAI_GENERATION_MODEL: "gpt-4o-mini",
+      SOCRATES_MODEL_FAST: "gpt-4o-mini",
+      SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
+      SOCRATES_MODEL_FALLBACK: "gpt-4o-mini",
+      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini",
+      SOCRATES_SUMMARY_MODEL: "gpt-4o-mini"
+    });
+
+    expect(getEnv()).toMatchObject({
+      OPENAI_GENERATION_MODEL: "gpt-4o-mini",
+      SOCRATES_MODEL_FAST: "gpt-4o-mini"
+    });
+
+    applyBaseStagingEnv({
+      OPENAI_API_KEY: "sk-test-openai-key",
+      OPENAI_GENERATION_MODEL: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FAST: "gpt-4o-mini",
+      SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
+      SOCRATES_MODEL_FALLBACK: "gpt-4o-mini",
+      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini",
+      SOCRATES_SUMMARY_MODEL: "gpt-4o-mini"
+    });
+    expectEnvIssue("OPENAI_GENERATION_MODEL");
   });
 
   it("requires a Cohere API key when Cohere reranking is enabled", () => {
