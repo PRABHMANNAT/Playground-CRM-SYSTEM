@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { CommunicationConnector } from "@prisma/client";
 import type { AppEnv } from "../../../config/env.js";
 import { AppError } from "../../../app/errors.js";
@@ -172,7 +172,7 @@ export class WhatsAppBusinessProvider implements CommunicationProviderAdapter {
       eventType: Array.isArray(value?.messages) && value.messages.length > 0 ? "message" : "status",
       connectorIds,
       jobPayload: {
-        change
+        change: buildSafeWhatsAppWebhookChange(change)
       }
     };
   }
@@ -264,4 +264,65 @@ export class WhatsAppBusinessProvider implements CommunicationProviderAdapter {
 
     return { bodyText, bodyHtml, attachments };
   }
+}
+
+function buildSafeWhatsAppWebhookChange(change: Record<string, any> | undefined) {
+  const value = change?.value as Record<string, any> | undefined;
+  const metadata = value?.metadata as Record<string, any> | undefined;
+  return {
+    field: typeof change?.field === "string" ? change.field : null,
+    value: {
+      metadata: {
+        phone_number_id: typeof metadata?.phone_number_id === "string" ? metadata.phone_number_id : null,
+        display_phone_number: typeof metadata?.display_phone_number === "string" ? metadata.display_phone_number : null
+      },
+      contacts: sanitizeWhatsAppContacts(value?.contacts),
+      messages: sanitizeWhatsAppMessages(value?.messages),
+      statuses: sanitizeWhatsAppStatuses(value?.statuses)
+    }
+  };
+}
+
+function sanitizeWhatsAppContacts(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 20).map((item) => ({
+    wa_id: typeof item?.wa_id === "string" ? item.wa_id : null,
+    profile: { name: typeof item?.profile?.name === "string" ? item.profile.name.slice(0, 200) : null }
+  }));
+}
+
+function sanitizeWhatsAppMessages(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 50).map((message) => {
+    const textBody = typeof message?.text?.body === "string" ? message.text.body.slice(0, 20_000) : null;
+    return {
+      id: typeof message?.id === "string" ? message.id : null,
+      from: typeof message?.from === "string" ? message.from : null,
+      timestamp: typeof message?.timestamp === "string" ? message.timestamp : null,
+      type: typeof message?.type === "string" ? message.type : null,
+      text: textBody ? { body: textBody } : undefined,
+      context:
+        message?.context && typeof message.context === "object"
+          ? {
+              id: typeof message.context.id === "string" ? message.context.id : null,
+              from: typeof message.context.from === "string" ? message.context.from : null,
+              conversation:
+                message.context.conversation && typeof message.context.conversation.id === "string"
+                  ? { id: message.context.conversation.id }
+                  : undefined
+            }
+          : undefined,
+      bodyHash: textBody ? createHash("sha256").update(textBody).digest("hex") : null
+    };
+  });
+}
+
+function sanitizeWhatsAppStatuses(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 50).map((status) => ({
+    id: typeof status?.id === "string" ? status.id : null,
+    status: typeof status?.status === "string" ? status.status : null,
+    timestamp: typeof status?.timestamp === "string" ? status.timestamp : null,
+    recipient_id: typeof status?.recipient_id === "string" ? status.recipient_id : null
+  }));
 }

@@ -210,7 +210,7 @@ export class OutlookProvider implements CommunicationProviderAdapter {
           ? verifyMicrosoftWebhookClientState(
               item.clientState,
               this.env.CONNECTOR_OAUTH_STATE_SECRET,
-              this.env.NODE_ENV !== "development"
+              true
             )
           : null
       )

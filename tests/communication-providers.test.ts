@@ -1023,6 +1023,45 @@ describe("communication layer C3 providers", () => {
     ).rejects.toMatchObject({ code: "slack_webhook_raw_body_missing" });
   });
 
+  it("bounds Slack webhook job payloads to normalized event fields", async () => {
+    const provider = new SlackProvider(createEnv(), vi.fn() as any);
+    const eventBody = {
+      type: "event_callback",
+      team_id: "T123",
+      event_id: "Ev123",
+      event: {
+        type: "message",
+        channel: "C123",
+        ts: "1713600000.000100",
+        event_ts: "1713600000.000100",
+        user: "U123",
+        text: "Webhook evidence text",
+        attackerControlledBlob: "large raw provider body",
+        files: [{ url_private: "https://files.slack.com/secret" }]
+      }
+    };
+    const rawBody = JSON.stringify(eventBody);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = `v0=${createHmac("sha256", "slack-signing-secret")
+      .update(`v0:${timestamp}:${rawBody}`)
+      .digest("hex")}`;
+
+    const verified = await provider.verifyWebhook({
+      headers: {
+        "x-slack-request-timestamp": timestamp,
+        "x-slack-signature": signature
+      },
+      rawBody,
+      body: eventBody,
+      connectors: [{ id: "connector-1", configJson: { teamId: "T123", channelIds: ["C123"] } } as any]
+    });
+
+    expect(verified.connectorIds).toEqual(["connector-1"]);
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("attackerControlledBlob");
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("large raw provider body");
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("url_private");
+  });
+
   it("keeps Slack file attachment URLs out of evidence unless file ingestion is explicitly enabled", async () => {
     const fetchMock = vi.fn(async () =>
       new Response(
@@ -1471,6 +1510,7 @@ describe("communication layer C3 providers", () => {
         {
           changes: [
             {
+              attackerControlledBlob: "large raw provider body",
               value: {
                 metadata: { phone_number_id: "phone-1" },
                 contacts: [{ wa_id: "61400000000", profile: { name: "Client" } }],
@@ -1505,6 +1545,8 @@ describe("communication layer C3 providers", () => {
       query: {}
     });
     expect(verified.connectorIds).toEqual(["connector-1"]);
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("attackerControlledBlob");
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("large raw provider body");
 
     const result = await provider.sync({
       projectId: "project-1",
@@ -1517,7 +1559,7 @@ describe("communication layer C3 providers", () => {
         configJson: { phoneNumberIds: ["phone-1"] }
       } as any,
       syncType: "webhook",
-      webhookPayload: { change: inboundBody.entry[0].changes[0] }
+      webhookPayload: verified.jobPayload
     });
 
     expect(result.batches?.[0]?.messages[0]?.providerMessageId).toBe("wamid-1");
@@ -1565,7 +1607,7 @@ describe("communication layer C3 providers", () => {
     const service = new ConnectorsService(
       prisma,
       env,
-      {} as any,
+      { ensureProjectManager: vi.fn(async () => ({ projectRole: "manager" })) } as any,
       { record: vi.fn(async () => undefined) } as any,
       { enqueue: vi.fn(async () => undefined) } as any,
       vault,
@@ -1600,6 +1642,58 @@ describe("communication layer C3 providers", () => {
     );
     const storedCredential = await vault.getCredential("slack", "connector-1", "vault:slack:connector-1");
     expect(storedCredential).toEqual(expect.objectContaining({ accessToken: "xoxb-test" }));
+  });
+
+  it("rechecks project access before completing OAuth callbacks", async () => {
+    const env = createEnv();
+    const adapter = {
+      provider: "slack",
+      handleOAuthCallback: vi.fn(async () => ({
+        accountLabel: "Slack",
+        credential: { accessToken: "xoxb-test" },
+        configPatch: {}
+      }))
+    };
+    const prisma = {
+      oAuthState: {
+        findFirst: vi.fn(async () => ({
+          id: "oauth-1",
+          orgId: "org-1",
+          projectId: "project-1",
+          provider: "slack",
+          actorUserId: "removed-user",
+          nonceHash: "hash",
+          redirectAfter: null,
+          expiresAt: new Date(Date.now() + 60_000),
+          usedAt: null
+        }))
+      }
+    } as any;
+    const projectService = {
+      ensureProjectManager: vi.fn(async () => {
+        throw new AppError(403, "Forbidden", "project_access_denied");
+      })
+    } as any;
+    const service = new ConnectorsService(
+      prisma,
+      env,
+      projectService,
+      { record: vi.fn(async () => undefined) } as any,
+      { enqueue: vi.fn(async () => undefined) } as any,
+      new CredentialVault(env),
+      new Map([["slack", adapter as any]]),
+      { increment: vi.fn(), observeDuration: vi.fn(), setGauge: vi.fn(), renderPrometheus: vi.fn(() => "") } as any
+    );
+    const statePayload = Buffer.from(
+      JSON.stringify({ nonce: "nonce-1", provider: "slack", projectId: "project-1", issuedAt: Date.now() }),
+      "utf8"
+    ).toString("base64url");
+    const cryptoNode = await import("node:crypto");
+    const signature = cryptoNode.createHmac("sha256", env.CONNECTOR_OAUTH_STATE_SECRET).update(statePayload).digest("hex");
+
+    await expect(service.handleOAuthCallback("slack", { code: "oauth-code", state: `${statePayload}.${signature}` }))
+      .rejects.toMatchObject({ code: "project_access_denied" });
+    expect(adapter.handleOAuthCallback).not.toHaveBeenCalled();
   });
 
   it("does not create a null vault credential for manual-only Fireflies connectors", async () => {

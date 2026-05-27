@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { CommunicationConnector } from "@prisma/client";
 import type { AppEnv } from "../../../config/env.js";
 import { AppError } from "../../../app/errors.js";
@@ -333,7 +333,8 @@ export class SlackProvider implements CommunicationProviderAdapter {
       connectorIds,
       jobPayload: {
         teamId,
-        event
+        event: buildSafeSlackWebhookEvent(event),
+        eventTextHash: hashOptionalText(typeof event?.text === "string" ? event.text : null)
       }
     };
   }
@@ -681,4 +682,25 @@ export class SlackProvider implements CommunicationProviderAdapter {
 
     return new Date(seconds * 1000).toISOString();
   }
+}
+
+function buildSafeSlackWebhookEvent(event: Record<string, any> | undefined) {
+  if (!event) return null;
+  const safe: Record<string, unknown> = {
+    type: typeof event.type === "string" ? event.type : null,
+    subtype: typeof event.subtype === "string" ? event.subtype : null,
+    channel: typeof event.channel === "string" ? event.channel : null,
+    ts: typeof event.ts === "string" ? event.ts : null,
+    event_ts: typeof event.event_ts === "string" ? event.event_ts : null,
+    thread_ts: typeof event.thread_ts === "string" ? event.thread_ts : null,
+    deleted_ts: typeof event.deleted_ts === "string" ? event.deleted_ts : null,
+    user: typeof event.user === "string" ? event.user : null,
+    bot_id: typeof event.bot_id === "string" ? event.bot_id : null
+  };
+  if (typeof event.text === "string") safe.text = event.text.slice(0, 20_000);
+  return safe;
+}
+
+function hashOptionalText(value: string | null) {
+  return value ? createHash("sha256").update(value).digest("hex") : null;
 }

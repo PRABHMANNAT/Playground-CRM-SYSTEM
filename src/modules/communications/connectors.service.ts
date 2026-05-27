@@ -250,6 +250,8 @@ export class ConnectorsService {
       throw new AppError(400, "OAuth state is expired or already used", "oauth_state_expired");
     }
 
+    await ensureCommunicationManager(this.projectService, oauthState.projectId, oauthState.actorUserId);
+
     const adapter = this.adapters.get(provider);
     if (!adapter?.handleOAuthCallback) {
       throw new AppError(501, "OAuth callback is not supported for this provider", "oauth_callback_not_supported");
