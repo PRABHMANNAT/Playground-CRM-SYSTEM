@@ -335,10 +335,32 @@ export class ClickUpProvider implements CommunicationProviderAdapter {
       eventType,
       connectorIds: [connector.id],
       jobPayload: {
-        clickupWebhookPayload: body,
+        clickupWebhookPayload: this.safeWebhookJobPayload(body),
         providerEventId: historyId ? `${webhookId}:${historyId}` : `${webhookId}:${eventType}:${resourceId}`
       },
       projectIdHints: [connector.projectId]
+    };
+  }
+
+  private safeWebhookJobPayload(body: Record<string, unknown>) {
+    const historyItems = Array.isArray(body.history_items) ? body.history_items : [];
+    return {
+      webhook_id: this.asString(body.webhook_id),
+      event: this.asString(body.event),
+      task_id: this.asString(body.task_id),
+      task_name: this.asString(body.task_name)?.slice(0, 300),
+      resource_id: this.asString(body.resource_id),
+      id: this.asString(body.id),
+      history_items: historyItems.slice(0, 10).map((item) => {
+        const record = item && typeof item === "object" ? item as Record<string, unknown> : {};
+        return {
+          id: this.asString(record.id),
+          date: this.asString(record.date),
+          field: this.asString(record.field),
+          before: this.safeValue(record.before),
+          after: this.safeValue(record.after)
+        };
+      })
     };
   }
 

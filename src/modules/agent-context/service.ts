@@ -19,7 +19,7 @@ import type {
 
 type PackWithSources = Prisma.AgentContextPackGetPayload<{ include: { sources: { orderBy: { sortOrder: "asc" } } } }>;
 
-const defaultMvpProviders = ["manual_import", "fireflies_ai", "slack", "clickup", "granola"];
+const defaultMvpProviders = ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"];
 const unsupportedStoredOnlyStatuses = new Set(["pending", "processing", "failed"]);
 
 export class AgentContextPackService {
@@ -245,7 +245,11 @@ export class AgentContextPackService {
   }
 
   private async ensureAccess(projectId: string, actorUserId: string) {
-    return this.projectService.ensureProjectAccess(projectId, actorUserId);
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (member.projectRole === "client") {
+      throw new AppError(403, "Client users cannot access internal Agent Context packs", "client_agent_context_access_forbidden");
+    }
+    return member;
   }
 
   private async renderExport(

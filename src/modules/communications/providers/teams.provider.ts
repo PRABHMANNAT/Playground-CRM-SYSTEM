@@ -199,7 +199,7 @@ export class TeamsProvider implements CommunicationProviderAdapter {
           ? verifyMicrosoftWebhookClientState(
               item.clientState,
               this.env.CONNECTOR_OAUTH_STATE_SECRET,
-              this.env.NODE_ENV === "production"
+              this.env.NODE_ENV !== "development"
             )
           : null
       )
@@ -213,7 +213,20 @@ export class TeamsProvider implements CommunicationProviderAdapter {
       eventType: notifications[0]?.changeType ?? "notification",
       connectorIds,
       jobPayload: {
-        notifications
+        notifications: notifications.slice(0, 20).map((item) => ({
+          subscriptionId: typeof item.subscriptionId === "string" ? item.subscriptionId : null,
+          changeType: typeof item.changeType === "string" ? item.changeType : null,
+          tenantId: typeof item.tenantId === "string" ? item.tenantId : null,
+          resource: typeof item.resource === "string" ? item.resource.slice(0, 500) : null,
+          resourceData:
+            item.resourceData && typeof item.resourceData === "object"
+              ? {
+                  id: typeof item.resourceData.id === "string" ? item.resourceData.id : null,
+                  "@odata.type": typeof item.resourceData["@odata.type"] === "string" ? item.resourceData["@odata.type"] : null,
+                  "@odata.id": typeof item.resourceData["@odata.id"] === "string" ? item.resourceData["@odata.id"].slice(0, 500) : null
+                }
+              : null
+        }))
       }
     };
   }

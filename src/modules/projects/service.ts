@@ -146,7 +146,7 @@ export class ProjectService {
       weeklyCapacityHours?: number | null;
     }
   ) {
-    await this.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    await this.ensureProjectManager(projectId, actorUserId);
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       select: { id: true, orgId: true }
@@ -243,7 +243,7 @@ export class ProjectService {
       isActive?: boolean;
     }
   ) {
-    await this.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    await this.ensureProjectManager(projectId, actorUserId);
 
     const existing = await this.prisma.projectMember.findFirst({
       where: {

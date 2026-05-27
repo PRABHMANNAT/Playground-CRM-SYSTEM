@@ -11,7 +11,7 @@ import { TeamsProvider } from "../src/modules/communications/providers/teams.pro
 import { WhatsAppBusinessProvider } from "../src/modules/communications/providers/whatsapp-business.provider.js";
 import { ClickUpProvider } from "../src/modules/communications/providers/clickup.provider.js";
 import { GranolaProvider } from "../src/modules/communications/providers/granola.provider.js";
-import { FirefliesProvider, verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
+import { FirefliesProvider, signFirefliesConnectorScope, verifyFirefliesSignature } from "../src/modules/communications/providers/fireflies.provider.js";
 import { ConnectorsService } from "../src/modules/communications/connectors.service.js";
 import { SyncService } from "../src/modules/communications/sync.service.js";
 import { MessageIngestionService } from "../src/modules/communications/message-ingestion.service.js";
@@ -691,9 +691,10 @@ describe("communication layer C3 providers", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("requires signed Microsoft webhook clientState values in production", async () => {
-    const env = createEnv({ NODE_ENV: "production" });
+  it("requires signed Microsoft webhook clientState values outside local development", async () => {
+    const env = createEnv({ NODE_ENV: "test" });
     const provider = new OutlookProvider(env);
+    const teamsProvider = new TeamsProvider(env);
 
     await expect(
       provider.verifyWebhook({
@@ -703,11 +704,41 @@ describe("communication layer C3 providers", () => {
     ).rejects.toMatchObject({ code: "microsoft_webhook_client_state_invalid" });
 
     const signed = signMicrosoftWebhookClientState("connector-1", env.CONNECTOR_OAUTH_STATE_SECRET);
+    const noisyNotification = {
+      clientState: signed,
+      subscriptionId: "sub-1",
+      changeType: "updated",
+      resource: `${"resource/".repeat(120)}secret-token-should-not-persist`,
+      resourceData: {
+        id: "msg-1",
+        "@odata.type": "#microsoft.graph.message",
+        "@odata.id": `${"https://graph.example/messages/".repeat(40)}secret-token-should-not-persist`,
+        body: "large raw provider body that should not enter webhook job payload"
+      },
+      attackerControlledBlob: "secret-token-should-not-persist"
+    };
     const verified = await provider.verifyWebhook({
-      body: { value: [{ clientState: signed, subscriptionId: "sub-1", resourceData: { id: "msg-1" } }] },
+      body: { value: [noisyNotification] },
       query: {}
     });
     expect(verified.connectorIds).toEqual(["connector-1"]);
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("attackerControlledBlob");
+    expect(JSON.stringify(verified.jobPayload)).not.toContain("large raw provider body");
+
+    await expect(
+      teamsProvider.verifyWebhook({
+        body: { value: [{ clientState: "connector-1", subscriptionId: "sub-1", resourceData: { id: "msg-1" } }] },
+        query: {}
+      })
+    ).rejects.toMatchObject({ code: "microsoft_webhook_client_state_invalid" });
+
+    const teamsVerified = await teamsProvider.verifyWebhook({
+      body: { value: [noisyNotification] },
+      query: {}
+    });
+    expect(teamsVerified.connectorIds).toEqual(["connector-1"]);
+    expect(JSON.stringify(teamsVerified.jobPayload)).not.toContain("attackerControlledBlob");
+    expect(JSON.stringify(teamsVerified.jobPayload)).not.toContain("large raw provider body");
   });
 
   it("requires WhatsApp app secret before accepting inbound POST webhooks", async () => {
@@ -3020,12 +3051,14 @@ describe("communication layer C3 providers", () => {
 
     expect(verifyFirefliesSignature(rawBody, signature, env.FIREFLIES_WEBHOOK_SECRET)).toBe(true);
 
+    const scopeToken = signFirefliesConnectorScope("connector-1", env.CONNECTOR_OAUTH_STATE_SECRET);
     const result = await provider.verifyWebhook({
       headers: { "x-hub-signature": signature },
       rawBody,
       body,
-      query: { connectorId: "connector-1" },
-      connectors: [{ id: "connector-1" } as any]
+      query: { connectorId: "connector-1", scopeToken },
+      connectors: [{ id: "connector-1" } as any],
+      credentialsByConnectorId: { "connector-1": { apiKey: "fireflies-api-key" } }
     });
 
     expect(result).toMatchObject({
@@ -3094,11 +3127,12 @@ describe("communication layer C3 providers", () => {
     const rawBody = JSON.stringify(body);
     const signature = `sha256=${createHmac("sha256", env.FIREFLIES_WEBHOOK_SECRET).update(rawBody).digest("hex")}`;
 
+    const scopeToken = signFirefliesConnectorScope("connector-missing", env.CONNECTOR_OAUTH_STATE_SECRET);
     const result = await provider.verifyWebhook({
       headers: { "x-hub-signature": signature },
       rawBody,
       body,
-      query: { connectorId: "connector-missing" },
+      query: { connectorId: "connector-missing", scopeToken },
       connectors: [{ id: "connector-1" } as any]
     });
 

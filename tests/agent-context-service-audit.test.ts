@@ -29,6 +29,16 @@ function buildService() {
 }
 
 describe("AgentContextPackService audit hardening", () => {
+  it("blocks project-role clients from internal Agent Context packs", async () => {
+    const { service, prisma } = buildService();
+    (service as any).projectService.ensureProjectAccess.mockResolvedValueOnce({ id: "client-member", projectRole: "client" });
+
+    await expect(
+      service.listPacks(projectId, userId, { page: 1, pageSize: 20 } as any)
+    ).rejects.toMatchObject({ code: "client_agent_context_access_forbidden", statusCode: 403 });
+    expect(prisma.agentContextPack.create).not.toHaveBeenCalled();
+  });
+
   it("requires project-scoped seed references for seeded source modes before generation", async () => {
     const { service, prisma } = buildService();
 
@@ -142,6 +152,26 @@ describe("AgentContextPackService audit hardening", () => {
 });
 
 describe("AgentRunMemoryService audit hardening", () => {
+  it("blocks project-role clients from internal Agent Run memory", async () => {
+    const prisma = {
+      project: {
+        findUnique: vi.fn()
+      },
+      agentRun: {
+        count: vi.fn(),
+        findMany: vi.fn()
+      }
+    };
+    const projectService = { ensureProjectAccess: vi.fn(async () => ({ id: "client-member", projectRole: "client" })) };
+    const auditService = { record: vi.fn() };
+    const service = new AgentRunMemoryService(prisma as any, projectService as any, auditService as any);
+
+    await expect(
+      service.listRuns(projectId, userId, { page: 1, pageSize: 20 } as any)
+    ).rejects.toMatchObject({ code: "client_agent_run_access_forbidden", statusCode: 403 });
+    expect(prisma.agentRun.findMany).not.toHaveBeenCalled();
+  });
+
   it("records review metadata when terminal statuses are set through the status endpoint", async () => {
     const now = new Date("2026-01-01T00:00:00.000Z");
     const run = {
@@ -234,4 +264,3 @@ describe("AgentRunMemoryService audit hardening", () => {
     expect(result.humanReviewResult).toBe("accepted");
   });
 });
-

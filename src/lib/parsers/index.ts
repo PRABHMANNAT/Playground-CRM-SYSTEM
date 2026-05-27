@@ -2,10 +2,12 @@ import { parseDocxDocument } from "./docx.js";
 import { parsePdfDocument } from "./pdf.js";
 import { parseTextDocument } from "./text.js";
 import { AppError } from "../../app/errors.js";
+import { assertDocumentBufferSafe, assertParsedTextSafe, normalizeDocumentContentType } from "./file-safety.js";
 
 export async function parseDocumentBuffer(contentType: string, buffer: Buffer, fallbackFileName?: string) {
-  const normalized = contentType.split(";")[0].trim().toLowerCase();
+  const normalized = normalizeDocumentContentType(contentType);
   const fileName = fallbackFileName?.toLowerCase() ?? "";
+  assertDocumentBufferSafe(normalized, buffer, fileName);
 
   if (normalized === "application/pdf") {
     return parsePdfDocument(buffer);
@@ -21,7 +23,9 @@ export async function parseDocumentBuffer(contentType: string, buffer: Buffer, f
     normalized === "text/plain" ||
     normalized === "text/markdown"
   ) {
-    return parseTextDocument(buffer.toString("utf8"));
+    const text = buffer.toString("utf8");
+    assertParsedTextSafe(text);
+    return parseTextDocument(text);
   }
 
   throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");

@@ -302,6 +302,7 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
     body: unknown;
     query?: Record<string, string | string[] | undefined>;
     connectors: CommunicationConnector[];
+    credentialsByConnectorId?: Record<string, Record<string, unknown> | null>;
   }): Promise<ProviderWebhookVerificationResult> {
     if (!this.env.FIREFLIES_WEBHOOK_SECRET) {
       throw new AppError(503, "Fireflies webhook secret is not configured", "fireflies_webhook_secret_missing");
@@ -351,6 +352,23 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
         }
       };
     }
+    const scopedConnectorToken =
+      this.queryValue(input.query, "scopeToken") ??
+      this.queryValue(input.query, "scope_token") ??
+      this.queryValue(input.query, "connectorToken") ??
+      this.queryValue(input.query, "connector_token");
+    if (!scopedConnectorToken || !verifyFirefliesConnectorScope(scopedConnectorId, scopedConnectorToken, this.env.CONNECTOR_OAUTH_STATE_SECRET)) {
+      return {
+        handledImmediately: {
+          statusCode: 202,
+          body: {
+            ok: true,
+            ignored: true,
+            reason: "fireflies_connector_scope_invalid"
+          }
+        }
+      };
+    }
     const connector = input.connectors.find((item) => item.id === scopedConnectorId);
     if (!connector) {
       return {
@@ -360,6 +378,18 @@ export class FirefliesProvider implements CommunicationProviderAdapter {
             ok: true,
             ignored: true,
             reason: "fireflies_connector_scope_not_found"
+          }
+        }
+      };
+    }
+    if (!input.credentialsByConnectorId?.[connector.id]) {
+      return {
+        handledImmediately: {
+          statusCode: 202,
+          body: {
+            ok: true,
+            ignored: true,
+            reason: "fireflies_connector_credential_not_available"
           }
         }
       };
@@ -697,6 +727,17 @@ export function verifyFirefliesSignature(rawBody: string, signature: string, sec
   const expectedBuffer = Buffer.from(expected);
   const signatureBuffer = Buffer.from(signature);
   return expectedBuffer.length === signatureBuffer.length && timingSafeEqual(expectedBuffer, signatureBuffer);
+}
+
+export function signFirefliesConnectorScope(connectorId: string, secret: string) {
+  return createHmac("sha256", secret).update(`fireflies:${connectorId}`).digest("hex");
+}
+
+export function verifyFirefliesConnectorScope(connectorId: string, token: string, secret: string) {
+  const expected = signFirefliesConnectorScope(connectorId, secret);
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  const actualBuffer = Buffer.from(token, "utf8");
+  return expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
 export function parseFirefliesTimeToMs(value: string | number | null | undefined) {

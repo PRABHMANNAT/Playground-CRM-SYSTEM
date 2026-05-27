@@ -29,7 +29,11 @@ export function filterAgentContextEvidenceForMvp(
   options: { mvpMode: boolean; enabledProviders: string[] }
 ) {
   if (!options.mvpMode) return { allowed: candidates, excluded: [] as AgentContextEvidenceCandidate[] };
-  const allowedProviders = new Set(options.enabledProviders.length ? options.enabledProviders : ["manual_import", "fireflies_ai", "slack", "clickup", "granola"]);
+  const allowedProviders = new Set(
+    options.enabledProviders.length
+      ? options.enabledProviders
+      : ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"]
+  );
   const allowed: AgentContextEvidenceCandidate[] = [];
   const excluded: AgentContextEvidenceCandidate[] = [];
   for (const candidate of candidates) {

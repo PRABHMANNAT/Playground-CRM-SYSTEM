@@ -197,7 +197,7 @@ export const messageEvalCaseSchema = z.object({
   title: z.string().min(1),
   category: messageEvalCategorySchema,
   projectFixtureId: z.string().min(1).optional(),
-  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "teams", "whatsapp", "fireflies_ai", "clickup"]).optional(),
+  provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "teams", "whatsapp_business", "whatsapp", "fireflies_ai", "clickup", "granola"]).optional(),
   threadId: z.string().optional(),
   messageId: z.string().optional(),
   threadStateId: z.string().optional(),
@@ -250,7 +250,7 @@ export const goldenProjectFixtureSchema = z.object({
   }).strict()).min(1),
   communications: z.array(z.object({
     key: z.string().min(1),
-    provider: z.enum(["manual_import", "slack", "gmail", "outlook", "teams", "whatsapp", "clickup"]),
+    provider: z.enum(["manual_import", "slack", "gmail", "outlook", "microsoft_teams", "teams", "whatsapp_business", "whatsapp", "fireflies_ai", "clickup", "granola"]),
     subject: z.string().min(1),
     body: z.string().min(1),
     expectedUse: z.string().min(1)

@@ -25,6 +25,14 @@ function clientSafeSummaryText(value: string) {
   return clientUnsafeTextPattern.test(trimmed) ? CLIENT_UNSAFE_TEXT_REPLACEMENT : trimmed;
 }
 
+function clientSafeTextValue(value: unknown) {
+  return clientSafeSummaryText(String(value ?? ""));
+}
+
+function clientSafeTextArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").map(clientSafeSummaryText) : [];
+}
+
 // ─── Brain projection ────────────────────────────────────────────────────────
 
 export type ClientBrainNode = {
@@ -92,13 +100,13 @@ export function projectBrainForClient(
     versionNumber: artifact.versionNumber,
     acceptedAt: artifact.acceptedAt?.toISOString() ?? null,
     summary: {
-      whatTheProductIs: String(payload["executiveSummary"] ?? ""),
-      whoItIsFor: String(payload["targetAudience"] ?? ""),
-      mainFlows: Array.isArray(payload["mainFlows"]) ? (payload["mainFlows"] as string[]) : [],
-      modules: Array.isArray(payload["modules"]) ? (payload["modules"] as string[]) : [],
-      constraints: Array.isArray(payload["constraints"]) ? (payload["constraints"] as string[]) : [],
-      integrations: Array.isArray(payload["integrations"]) ? (payload["integrations"] as string[]) : [],
-      unresolvedAreas,
+      whatTheProductIs: clientSafeTextValue(payload["executiveSummary"]),
+      whoItIsFor: clientSafeTextValue(payload["targetAudience"]),
+      mainFlows: clientSafeTextArray(payload["mainFlows"]),
+      modules: clientSafeTextArray(payload["modules"]),
+      constraints: clientSafeTextArray(payload["constraints"]),
+      integrations: clientSafeTextArray(payload["integrations"]),
+      unresolvedAreas: unresolvedAreas.map(clientSafeSummaryText),
       recentAcceptedChangeSummaries: changeSummaries
     }
   };
@@ -143,8 +151,8 @@ export function projectGraphForClient(
       id: node.id,
       nodeKey: node.nodeKey,
       nodeType: node.nodeType,
-      title: node.title,
-      summary: node.summary,
+      title: clientSafeSummaryText(node.title),
+      summary: clientSafeSummaryText(node.summary),
       status: node.status
     })),
     edges: safeEdges.map((edge) => ({
@@ -243,7 +251,7 @@ export function projectSectionForClient(
     text: section.normalizedText,
     hasAcceptedChanges: acceptedChangeSummaries.length > 0,
     // Only expose summary text — never proposal ids, acceptedBy, message refs
-    acceptedChangeSummaries
+    acceptedChangeSummaries: acceptedChangeSummaries.map(clientSafeSummaryText)
   };
 }
 
@@ -315,13 +323,13 @@ export function buildClientProjectSummary(input: {
       previewUrl: input.project.previewUrl
     },
     summary: {
-      whatTheProductIs: String(payload?.["executiveSummary"] ?? ""),
-      whoItIsFor: String(payload?.["targetAudience"] ?? ""),
-      mainFlows: Array.isArray(payload?.["mainFlows"]) ? (payload["mainFlows"] as string[]) : [],
-      currentScope: Array.isArray(payload?.["modules"]) ? (payload["modules"] as string[]) : [],
+      whatTheProductIs: clientSafeTextValue(payload?.["executiveSummary"]),
+      whoItIsFor: clientSafeTextValue(payload?.["targetAudience"]),
+      mainFlows: clientSafeTextArray(payload?.["mainFlows"]),
+      currentScope: clientSafeTextArray(payload?.["modules"]),
       recentAcceptedChanges,
       openClientVisibleAreas: Array.isArray(payload?.["unresolvedAreas"])
-        ? (payload["unresolvedAreas"] as string[])
+        ? (payload["unresolvedAreas"] as string[]).map(clientSafeSummaryText)
         : [],
       sharedDocumentCount: input.sharedDocumentCount,
       latestUpdateAt

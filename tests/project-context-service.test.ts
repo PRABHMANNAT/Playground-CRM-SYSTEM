@@ -7,6 +7,7 @@ const createdAt = new Date("2026-05-01T10:00:00.000Z");
 const updatedAt = new Date("2026-05-02T10:00:00.000Z");
 const contextId = "11111111-1111-4111-8111-111111111111";
 const chunkId = "22222222-2222-4222-8222-222222222222";
+const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function makeContextRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -361,8 +362,8 @@ describe("ProjectContextService", () => {
       file: {
         filename: "../KYC Funnel Chart.PNG",
         mimeType: "image/png",
-        size: 12,
-        buffer: Buffer.from("synthetic-png")
+        size: pngHeader.length,
+        buffer: pngHeader
       }
     });
 
@@ -398,14 +399,14 @@ describe("ProjectContextService", () => {
         payload: expect.objectContaining({
           attachmentKind: "image",
           mimeType: "image/png",
-          fileSize: 12,
+          fileSize: pngHeader.length,
           captionLength: 48,
           descriptionLength: 43,
           checksumSha256: expect.any(String)
         })
       })
     );
-    expect(JSON.stringify(auditService.recordWithClient.mock.calls)).not.toContain("synthetic-png");
+    expect(JSON.stringify(auditService.recordWithClient.mock.calls)).not.toContain(pngHeader.toString("hex"));
     expect(jobs.enqueue).toHaveBeenCalledWith(
       "index_project_context_entry",
       { contextId: created.id },
@@ -421,7 +422,7 @@ describe("ProjectContextService", () => {
       service.createContextFromUpload("project-1", "manager-1", {
         type: "screenshot",
         title: "Empty screenshot",
-        file: { filename: "screen.png", mimeType: "image/png", size: 3, buffer: Buffer.from("png") }
+        file: { filename: "screen.png", mimeType: "image/png", size: pngHeader.length, buffer: pngHeader }
       })
     ).rejects.toMatchObject({ code: "image_context_caption_required" });
 
@@ -479,7 +480,7 @@ describe("ProjectContextService", () => {
           filename: "large.png",
           mimeType: "image/png",
           size: env.MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES + 1,
-          buffer: Buffer.from("png")
+          buffer: pngHeader
         }
       })
     ).rejects.toMatchObject({ code: "context_file_too_large" });

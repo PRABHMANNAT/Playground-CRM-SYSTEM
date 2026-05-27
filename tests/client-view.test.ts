@@ -825,6 +825,36 @@ describe("ClientViewService.getBrain", () => {
     expect(json).not.toContain("Raw Fireflies transcript text");
     expect(result.summary.whatTheProductIs).toBe("A great product");
   });
+
+  it("redacts client-unsafe accepted Product Brain text fields", async () => {
+    const result = projectBrainForClient(
+      {
+        id: "art-1",
+        projectId: "project-1",
+        versionNumber: 4,
+        acceptedAt: new Date("2026-02-01"),
+        payloadJson: {
+          executiveSummary: "Built from transcript thread-internal with OPENAI_API_KEY=sk-testsecret123456789.",
+          targetAudience: "Client PMs",
+          mainFlows: ["Review provider message msg-internal-id"],
+          modules: ["Upload"],
+          constraints: ["Do not expose connector credential material"],
+          integrations: ["Slack"],
+          unresolvedAreas: ["Recording at https://download.fireflies.ai/audio/private"]
+        }
+      },
+      [],
+      defaultClientShareConfig
+    );
+
+    const json = JSON.stringify(result);
+    expect(json).not.toContain("thread-internal");
+    expect(json).not.toContain("sk-testsecret");
+    expect(json).not.toContain("msg-internal-id");
+    expect(json).not.toContain("download.fireflies.ai");
+    expect(result.summary.whatTheProductIs).toBe("[redacted client-unsafe summary]");
+    expect(result.summary.mainFlows).toEqual(["[redacted client-unsafe summary]"]);
+  });
 });
 
 describe("ClientViewService.getGraph", () => {
@@ -954,9 +984,8 @@ describe("ClientViewService.getGraph", () => {
             { documentSectionId: "section-old-allowed", brainNodeId: "node-old-allowed" },
             { documentSectionId: "section-current-other", brainNodeId: "node-current-other" }
           ];
-          return links
-            .filter((link) => where.documentSectionId.in.includes(link.documentSectionId))
-            .map(({ brainNodeId }) => ({ brainNodeId }));
+          expect(where).toMatchObject({ projectId: "project-1", artifactVersionId: "graph-1" });
+          return links.map(({ brainNodeId, documentSectionId }) => ({ brainNodeId, documentSectionId }));
         })
       },
       auditEvent: { create: vi.fn().mockResolvedValue({}) }
@@ -986,6 +1015,59 @@ describe("ClientViewService.getGraph", () => {
         })
       })
     );
+  });
+
+  it("does not expose graph nodes that also depend on internal evidence", async () => {
+    const { rawToken, shareRecord } = makeShareRecord();
+    const prisma = {
+      projectClientShare: {
+        findUnique: vi.fn().mockResolvedValue(shareRecord),
+        update: vi.fn().mockResolvedValue(shareRecord)
+      },
+      artifactVersion: {
+        findFirst: vi.fn().mockResolvedValue({ id: "graph-1", projectId: "project-1", versionNumber: 2 })
+      },
+      brainNode: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "node-mixed",
+            nodeKey: "mixed",
+            nodeType: "module",
+            title: "Mixed evidence node",
+            summary: "Contains transcript-derived internal detail",
+            status: "active"
+          }
+        ])
+      },
+      brainEdge: { findMany: vi.fn().mockResolvedValue([]) },
+      document: {
+        findMany: vi.fn().mockResolvedValue([{ id: "shared-doc", currentVersionId: "shared-version" }])
+      },
+      documentVersion: {
+        findMany: vi.fn().mockResolvedValue([{ id: "shared-version", parseRevision: 1 }])
+      },
+      documentSection: {
+        findMany: vi.fn().mockResolvedValue([{ id: "shared-section" }])
+      },
+      brainSectionLink: {
+        findMany: vi.fn().mockResolvedValue([
+          { brainNodeId: "node-mixed", documentSectionId: "shared-section" },
+          { brainNodeId: "node-mixed", documentSectionId: "internal-section" }
+        ])
+      },
+      auditEvent: { create: vi.fn().mockResolvedValue({}) }
+    } as any;
+
+    const auditService = makeAuditService() as any;
+    const clientSharesService = new ClientSharesService(
+      prisma, makeProjectService() as any, auditService, SECRET, "https://app.example.com"
+    );
+    const service = new ClientViewService(prisma, {} as any, clientSharesService, auditService);
+
+    const result = await service.getGraph(rawToken);
+
+    expect(result.nodes).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("transcript-derived");
   });
 });
 

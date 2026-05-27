@@ -117,16 +117,17 @@ describe("Agent Context Pack foundation", () => {
     expect(filtered.excluded.map((item) => item.provider)).toEqual(["slack"]);
   });
 
-  it("uses the MVP default provider profile for Granola evidence when no override is supplied", () => {
+  it("uses the MVP default provider profile for Granola and Teams evidence when no override is supplied", () => {
     const filtered = filterAgentContextEvidenceForMvp(
       [
         { ...baseCandidate, id: "granola", provider: "granola", sourceDomain: "communication_messages" },
+        { ...baseCandidate, id: "teams", provider: "microsoft_teams", sourceDomain: "communication_messages" },
         { ...baseCandidate, id: "gmail", provider: "gmail", sourceDomain: "communication_messages" }
       ],
       { mvpMode: true, enabledProviders: [] }
     );
 
-    expect(filtered.allowed.map((item) => item.id)).toEqual(["granola"]);
+    expect(filtered.allowed.map((item) => item.id)).toEqual(["granola", "teams"]);
     expect(filtered.excluded.map((item) => item.provider)).toEqual(["gmail"]);
   });
 

@@ -15,6 +15,7 @@ import { jobKeys } from "../../lib/jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../../lib/jobs/types.js";
 import { shouldEnableImageContext, shouldEnableImageVisionSummary } from "../../lib/mvp/policy.js";
 import { parseDocumentBuffer } from "../../lib/parsers/index.js";
+import { assertDocumentBufferSafe, looksLikePdf, looksLikeZip } from "../../lib/parsers/file-safety.js";
 import { chunkText, estimateTokenCount } from "../../lib/retrieval/chunking.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import type { StorageDriver } from "../../lib/storage/types.js";
@@ -611,7 +612,7 @@ export class ProjectContextService {
     const hasDocumentExtension = allowedDocumentExtensions.has(ext);
     const isAllowedImageMime = this.env.MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES.includes(mimeType);
 
-    if (isAllowedImageMime && allowedImageExtensions.has(ext)) {
+    if (isAllowedImageMime && allowedImageExtensions.has(ext) && this.looksLikeAllowedImage(mimeType, buffer)) {
       return { kind: "image" as const };
     }
     if (isAllowedImageMime || hasImageExtension || mimeType.startsWith("image/")) {
@@ -622,12 +623,28 @@ export class ProjectContextService {
       return { kind: "unsupported" as const };
     }
     if (mimeTypeMatchesDocumentExtension(mimeType, ext, this.env.MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES)) {
+      assertDocumentBufferSafe(mimeType, buffer, fileName);
       return { kind: "document" as const };
     }
     if (mimeType === "application/octet-stream" && isTextLikeExtension(ext) && isLikelyTextBuffer(buffer)) {
       return { kind: "document" as const, parserMimeType: "text/plain" };
     }
     return { kind: "unsupported" as const };
+  }
+
+  private looksLikeAllowedImage(mimeType: string, buffer: Buffer) {
+    if (mimeType === "image/png") {
+      return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    }
+    if (mimeType === "image/jpeg") {
+      return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    }
+    if (mimeType === "image/webp") {
+      return buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+    }
+    if (mimeType === "application/pdf") return looksLikePdf(buffer);
+    if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return looksLikeZip(buffer);
+    return false;
   }
 
   private async loadStoredAttachment(projectId: string, contextId: string, attachmentId: string, actorUserId: string) {

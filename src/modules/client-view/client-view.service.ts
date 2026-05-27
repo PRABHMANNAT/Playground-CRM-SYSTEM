@@ -503,12 +503,24 @@ export class ClientViewService {
 
     const links = await this.prisma.brainSectionLink.findMany({
       where: {
-        artifactVersionId,
-        documentSectionId: { in: Array.from(sharedSectionIds) }
+        projectId,
+        artifactVersionId
       },
-      select: { brainNodeId: true }
+      select: { brainNodeId: true, documentSectionId: true }
     });
 
-    return new Set(links.map((l) => l.brainNodeId));
+    const linkedSectionsByNode = new Map<string, string[]>();
+    for (const link of links) {
+      linkedSectionsByNode.set(link.brainNodeId, [
+        ...(linkedSectionsByNode.get(link.brainNodeId) ?? []),
+        link.documentSectionId
+      ]);
+    }
+
+    return new Set(
+      [...linkedSectionsByNode.entries()]
+        .filter(([, sectionIds]) => sectionIds.length > 0 && sectionIds.every((sectionId) => sharedSectionIds.has(sectionId)))
+        .map(([brainNodeId]) => brainNodeId)
+    );
   }
 }

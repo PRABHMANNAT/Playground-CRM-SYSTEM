@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { FirefliesProvider, verifyFirefliesSignature } from "../../src/modules/communications/providers/fireflies.provider.js";
+import { FirefliesProvider, signFirefliesConnectorScope, verifyFirefliesSignature } from "../../src/modules/communications/providers/fireflies.provider.js";
 
 type FirefliesSmokeMode = "dry-run" | "mock" | "http";
 type FirefliesProofLevel = "diagnostic" | "mock" | "http";
@@ -185,6 +185,7 @@ function smokeEnv(overrides: Record<string, unknown> = {}) {
     FIREFLIES_SYNC_TIMEOUT_MS: 30_000,
     FIREFLIES_ALLOW_RECORDING_URLS: false,
     FIREFLIES_ALLOW_TRANSCRIPT_PROVIDER_URLS: false,
+    CONNECTOR_OAUTH_STATE_SECRET: "mock-fireflies-connector-scope-secret",
     ...overrides
   } as any;
 }
@@ -327,13 +328,15 @@ async function runMock(report: FirefliesSmokeReport) {
     const body = { event: "meeting.transcribed", meeting_id: "ff-1", timestamp: 1710876543210 };
     const rawBody = JSON.stringify(body);
     const signature = `sha256=${createHmac("sha256", env.FIREFLIES_WEBHOOK_SECRET).update(rawBody).digest("hex")}`;
+    const scopeToken = signFirefliesConnectorScope("connector-1", env.CONNECTOR_OAUTH_STATE_SECRET);
     assertStep(step, verifyFirefliesSignature(rawBody, signature, env.FIREFLIES_WEBHOOK_SECRET), "HMAC helper verifies official X-Hub-Signature format");
     const verified = await provider.verifyWebhook({
       headers: { "X-Hub-Signature": signature },
       rawBody,
       body,
-      query: { connectorId: "connector-1" },
-      connectors: [{ id: "connector-1" } as any]
+      query: { connectorId: "connector-1", scopeToken },
+      connectors: [{ id: "connector-1" } as any],
+      credentialsByConnectorId: { "connector-1": { apiKey: "mock-fireflies-api-key" } }
     });
     assertStep(step, verified.providerEventId === "fireflies:meeting.transcribed:ff-1:1710876543210", "webhook event id is deterministic");
     assertStep(step, verified.jobPayload?.meetingId === "ff-1", "webhook enqueues targeted meeting sync payload");
@@ -343,7 +346,7 @@ async function runMock(report: FirefliesSmokeReport) {
       headers: { "X-Hub-Signature": signature },
       rawBody,
       body: { event: "meeting.started", meeting_id: "ff-1", timestamp: 1710876543210 },
-      query: { connectorId: "connector-1" },
+      query: { connectorId: "connector-1", scopeToken },
       connectors: [{ id: "connector-1" } as any]
     });
     const ignoredBody = ignored.handledImmediately?.body as { ignored?: boolean } | undefined;

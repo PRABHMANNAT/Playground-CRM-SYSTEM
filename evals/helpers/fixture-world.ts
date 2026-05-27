@@ -50,7 +50,7 @@ type FixtureMessageDefinition = {
   senderEmail?: string | null;
   sentAt: string;
   bodyText: string;
-  provider?: "manual_import" | "slack" | "gmail" | "fireflies_ai" | "clickup";
+  provider?: "manual_import" | "slack" | "gmail" | "outlook" | "microsoft_teams" | "teams" | "whatsapp_business" | "whatsapp" | "fireflies_ai" | "clickup" | "granola";
   messageType?: "user" | "system" | "bot" | "file_share" | "note" | "other";
 };
 
@@ -423,7 +423,7 @@ function makeEnv() {
     SOCRATES_MAX_OUTPUT_TOKENS: 1800,
     MVP_MODE: true,
     MVP_EQUAL_PROJECT_ACCESS: true,
-    MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup"],
+    MVP_ENABLED_COMMUNICATION_PROVIDERS: ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"],
     MVP_ENABLE_ADVANCED_CONNECTORS: false,
     MVP_ENABLE_PROJECT_FINANCE: false,
     MVP_ENABLE_PROJECT_SUBSCRIPTIONS: false,
@@ -487,9 +487,9 @@ function seedProject(store: Store, projectFixture: ProjectFixtureKey) {
       summary: `${FIXTURE_PROJECTS[projectFixture].name} snapshot`,
       attention: projectFixture === "project_gamma" ? "attention" : "healthy",
       mvpCommunication: {
-        enabledProviders: ["manual_import", "fireflies_ai", "slack", "clickup"],
-        disabledDirectProviders: ["gmail", "outlook", "microsoft_teams", "whatsapp_business"],
-        note: "MVP communication uses manual import, Fireflies, Slack, and ClickUp; WhatsApp text exports are manual context."
+        enabledProviders: ["manual_import", "fireflies_ai", "slack", "clickup", "granola", "microsoft_teams"],
+        disabledDirectProviders: ["gmail", "outlook", "whatsapp_business"],
+        note: "MVP communication uses manual import, Fireflies, Slack, ClickUp, Granola, and Microsoft Teams; WhatsApp text exports are manual context."
       }
     }
   });
@@ -2057,7 +2057,7 @@ export function buildEvalWorld() {
         createContextEntry(store, projectId, "mvp_decision_context_note", {
           type: "decision_note",
           title: "Manual MVP decision note",
-          rawText: "Decision note: keep the MVP scoped to manual import, Fireflies, Slack, and ClickUp; do not add direct Gmail or WhatsApp provider setup for pilot.",
+          rawText: "Decision note: keep the MVP scoped to manual import, Fireflies, Slack, ClickUp, Granola, and Teams; do not add direct Gmail, Outlook, or WhatsApp provider setup for pilot.",
           importance: "high"
         });
         results[key] = { threadId: "", messageId: "" };

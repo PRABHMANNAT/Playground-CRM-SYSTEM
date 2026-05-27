@@ -86,6 +86,37 @@ describe("DocumentService", () => {
     expect(storage.putObject).not.toHaveBeenCalled();
   });
 
+  it("rejects forged document signatures before storage writes", async () => {
+    const storage = { putObject: vi.fn() };
+    const service = new DocumentService(
+      {} as any,
+      storage as any,
+      { enqueue: vi.fn() } as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectMemberCanUploadContext: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any
+    );
+
+    await expect(
+      service.uploadFile({
+        projectId: "project-1",
+        actorUserId: "user-1",
+        kind: "other",
+        title: "Forged PDF",
+        visibility: "internal",
+        fileName: "forged.pdf",
+        contentType: "application/pdf",
+        buffer: Buffer.from("not a pdf")
+      })
+    ).rejects.toMatchObject({
+      code: "document_file_signature_mismatch"
+    });
+
+    expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
   it("skips stale parse jobs instead of mutating newer parse revisions", async () => {
     const prisma = {
       documentVersion: {

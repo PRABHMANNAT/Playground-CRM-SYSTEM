@@ -318,7 +318,11 @@ export class AgentRunMemoryService {
   }
 
   private async ensureAccess(projectId: string, actorUserId: string) {
-    return this.projectService.ensureProjectAccess(projectId, actorUserId);
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (member.projectRole === "client") {
+      throw new AppError(403, "Client users cannot access internal Agent Runs", "client_agent_run_access_forbidden");
+    }
+    return member;
   }
 
   private async loadProject(projectId: string) {

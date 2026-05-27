@@ -509,7 +509,11 @@ export class AgentQualityDriftService {
   }
 
   private async ensureAccess(projectId: string, actorUserId: string) {
-    return this.projectService.ensureProjectAccess(projectId, actorUserId);
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (member.projectRole === "client") {
+      throw new AppError(403, "Client users cannot access internal agent quality reviews", "client_agent_quality_access_forbidden");
+    }
+    return member;
   }
 
   private async loadProject(projectId: string) {

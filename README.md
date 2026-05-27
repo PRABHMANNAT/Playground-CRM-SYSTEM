@@ -61,7 +61,7 @@ Production frontend source is intentionally not included here. The previous mock
 - Feature 13 Part 2 adds the MVP-safe Engineering Evidence Index foundation for GitHub records, Agent Runs, route metadata, manual registry notes, Mock vs Real, seams, branch/deploy, and TODO/FIXME evidence. It is read-first, internal-only by default, and does not implement the final dashboard intelligence layer or GitHub writes.
 - Fireflies-derived proposals require manager acceptance before they can create a newer Product Brain version.
 - Manual Fireflies transcript import can be available while live Fireflies API sync remains readiness-gated.
-- MVP mode exposes only `manual_import` and `fireflies_ai` as direct communication providers; Slack/Gmail/Outlook/Teams/WhatsApp Business remain future/full-product code gated off in MVP mode.
+- MVP mode exposes `manual_import`, `fireflies_ai`, `slack`, `clickup`, `granola`, and `microsoft_teams` as direct communication providers; Gmail, Outlook, and WhatsApp Business remain hidden unless explicitly enabled.
 - MVP mode keeps simple manual calendar/meeting display available while external calendar sync, finance, subscriptions, cost ledger, renewals, and advanced recurring ops are disabled by default.
 - Fireflies dry-run/mock connector smoke is diagnostic only; live provider proof requires `npm run smoke:connectors:fireflies:http` with real Fireflies credentials, backend infrastructure, and the full-proof checklist exercised.
 - Production requires backend security headers and generic route rate limiting enabled (`SECURITY_HEADERS_ENABLED=true`, `RATE_LIMIT_ENABLED=true`); auth, client portal, webhooks, upload, and Socrates stream routes have stricter profiles.

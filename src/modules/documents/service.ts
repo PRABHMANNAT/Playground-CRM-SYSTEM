@@ -9,6 +9,7 @@ import { jobKeys } from "../../lib/jobs/keys.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { JobNames } from "../../lib/jobs/types.js";
 import { parseDocumentBuffer } from "../../lib/parsers/index.js";
+import { assertDocumentBufferSafe } from "../../lib/parsers/file-safety.js";
 import { parseTextDocument } from "../../lib/parsers/text.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { chunkText } from "../../lib/retrieval/chunking.js";
@@ -113,6 +114,7 @@ function validateDocumentUploadFile(input: Pick<UploadInput, "fileName" | "conte
   if (!allowedMimes.includes(contentType)) {
     throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
   }
+  assertDocumentBufferSafe(contentType, input.buffer, input.fileName);
 
   return { contentType };
 }
