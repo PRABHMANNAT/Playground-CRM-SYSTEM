@@ -89,3 +89,35 @@ Communication-derived product changes are reviewable Live Doc markers, not autom
 Managers, or active project members explicitly delegated truth-approval authority by a manager through `/v1/projects/:projectId/truth-approvers`, can accept or reject these review items. MVP equal project access still does not make every member an authority for Product Brain truth acceptance. Live Doc review routes delegate to the existing change proposal pipeline: `GET /v1/projects/:projectId/live-doc/review-items`, `GET /v1/projects/:projectId/live-doc/sections/:sectionKey/review-items`, `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/accept`, and `POST /v1/projects/:projectId/live-doc/review-items/:proposalId/reject`.
 
 Accepted proposals update Product Brain/current truth through the accepted-change pipeline and appear as accepted Live Doc overlay markers. Pending proposals remain internal review markers and rejected/superseded proposals do not affect current truth. The original uploaded/generated PRD/SRS bytes and parsed source text remain immutable provenance; Socrates must distinguish current-truth answers from provenance/origin answers and cite backend-provided proposals, document sections, messages, threads, and brain nodes. Direct Slack/Gmail/Outlook/Teams/WhatsApp integrations remain hidden/disabled in MVP unless future flags explicitly enable them.
+# mvp-beta-beta
+
+`mvp-beta-beta` is a focused beta branch based on `mvp-v0`.
+
+Visible beta features:
+
+- Project Memory
+- Socrates side panel
+- VS Code Connector
+
+Hidden/disabled in beta:
+
+- communication providers
+- dashboard intelligence
+- Live Doc approval/update flow
+- GitHub/FDE
+- agent context/runs/files
+- MCP external product surface
+- finance/calendar/client portal
+
+The beta uses the current Orchestra database. It adds one safe additive table, `project_editor_connectors`, for VS Code pairing and read-only connector tokens.
+
+Run locally:
+
+```bash
+cp .env.beta.example .env
+npm run prisma:generate
+npm run build
+npm run beta:web:build
+npm run smoke:beta:dry-run
+npm run smoke:beta:mock
+```

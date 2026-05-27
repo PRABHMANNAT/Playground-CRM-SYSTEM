@@ -494,3 +494,15 @@ Feature 13 Part 2 adds `npm run eval:engineering-evidence`, included in `npm run
 Feature 13 Part 3 adds `npm run eval:fde-readiness`, included in `npm run eval:all`. The deterministic suite checks additive readiness models, Conflict Radar/Safe-to-Touch/Duplicate Work/Live Working Map/Rationale Trace/decision-link behavior, confidence honesty, no GitHub writes, no auto-merge, no Product Brain/Live Doc/proposal mutation, hidden-provider exclusion in MVP, route contract coverage, docs scope, and secret redaction. These evals are source-level readiness checks and do not claim final dashboard replacement, true IDE presence, deployed HTTP proof, or production migration proof.
 
 Feature 13 Part 4 extends `npm run eval:fde-readiness` with source-level checks for the canonical readiness-first project dashboard, `dashboardKind=fde_readiness`, `readinessSummary` before `operationalSummary`, focused dashboard subroutes, Context Snapshot through Agent Context Packs, read-only MCP readiness tools, Product Brain Agent Files Engineering Readiness projection text, MVP provider gating, and no truth/GitHub/deploy mutation. These evals remain deterministic source checks; they do not prove frontend UI implementation, deployed HTTP launch readiness, production migration application, true IDE presence, or external agent execution.
+# Beta Evals
+
+The `mvp-beta-beta` branch adds beta eval expectations for:
+
+- uploaded document retrieval relevance
+- citation/openTarget correctness
+- no-evidence fallback
+- no communication evidence leakage
+- no truth mutation from Socrates
+- VS Code and web using the same project memory path
+
+Existing eval scripts remain diagnostic unless run against deployed beta infrastructure with real storage, database, and AI configuration.

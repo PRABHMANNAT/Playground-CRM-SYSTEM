@@ -2648,3 +2648,19 @@ Supporting routes:
 Context Snapshot is a dashboard-triggered Agent Context Pack. It accepts `targetType`, `targetRef`, optional `taskPrompt`, `audience`, `detailLevel`, branch/profile context, related-evidence preference, and client-safe/internal mode. It creates derived context only; it does not execute external agents, write files, write GitHub, mutate Product Brain, mutate Live Doc, or accept/reject proposals.
 
 In `mvp-v0`, the dashboard is internal and MVP-safe. Manual import, Fireflies, Slack, ClickUp, and Granola evidence are allowed by default, GitHub evidence remains read-only engineering evidence when enabled, and hidden providers are excluded without leaking provider details. MCP readiness tools are read-only where MCP is enabled. Product Brain Agent Files may include Engineering Readiness projection lines, but generated files remain projections rather than Product Brain truth. Part 4 stores no raw GitHub tokens, private keys, webhook secrets, OAuth secrets, MCP tokens, provider credentials, or full unbounded repository contents.
+
+## Beta API Surface
+
+The mvp-beta-beta branch exposes Project Memory, Socrates document-memory ask, and VS Code connector APIs only. Provider, communication, dashboard, Live Doc mutation, GitHub/FDE, agent, MCP product, finance, calendar, and client portal routes return feature_disabled_in_beta when ORCHESTRA_PROFILE=mvp_beta.
+
+VS Code connector endpoints:
+- POST /v1/projects/:projectId/editor-connectors/vscode/pairings
+- GET /v1/projects/:projectId/editor-connectors/vscode/status
+- POST /v1/editor-connectors/vscode/exchange
+- POST /v1/editor-connectors/vscode/socrates/ask
+- POST /v1/projects/:projectId/editor-connectors/vscode/revoke
+
+Socrates beta endpoint:
+- POST /v1/projects/:projectId/socrates/beta/ask
+
+Project Memory uses the existing /v1/projects/:projectId/documents routes with beta PDF/DOCX-only upload restrictions.

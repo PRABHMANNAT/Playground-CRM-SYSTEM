@@ -7,7 +7,7 @@ import rateLimit from "@fastify/rate-limit";
 import sensible from "@fastify/sensible";
 import { timingSafeEqual } from "node:crypto";
 import type { AppContext } from "../types/index.js";
-import { toAppError } from "./errors.js";
+import { AppError, toAppError } from "./errors.js";
 import { requestContextPlugin } from "./context.js";
 import { rateLimitErrorResponse, rateLimitKeyGenerator } from "./security.js";
 import { registerAuthRoutes } from "../modules/auth/routes.js";
@@ -32,6 +32,8 @@ import { registerGithubRoutes } from "../modules/github/routes.js";
 import { registerEngineeringEvidenceRoutes } from "../modules/engineering-evidence/routes.js";
 import { registerFdeReadinessRoutes } from "../modules/fde-readiness/routes.js";
 import { registerMcpRoutes } from "../modules/mcp/routes.js";
+import { registerEditorConnectorRoutes } from "../modules/editor-connectors/routes.js";
+import { isMvpBetaMode } from "../lib/beta/policy.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -127,6 +129,15 @@ export async function buildApp(context: AppContext) {
     });
   });
 
+  if (isMvpBetaMode(context.env)) {
+    app.addHook("preHandler", async (request) => {
+      if (isAllowedBetaRoute(request.method, request.url)) {
+        return;
+      }
+      throw new AppError(404, "Feature disabled in beta", "feature_disabled_in_beta");
+    });
+  }
+
   await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
   await app.register(registerProjectRoutes, { prefix: "/v1" });
   await app.register(registerProjectResponsibilityRoutes, { prefix: "/v1" });
@@ -138,6 +149,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerBrainRoutes, { prefix: "/v1" });
   await app.register(registerChangeProposalRoutes, { prefix: "/v1" });
   await app.register(registerSocratesRoutes, { prefix: "/v1" });
+  await app.register(registerEditorConnectorRoutes, { prefix: "/v1" });
   await app.register(registerSocratesActionRoutes, { prefix: "/v1" });
   await app.register(registerDashboardRoutes, { prefix: "/v1" });
   await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
@@ -161,4 +173,22 @@ function constantTimeStringEqual(actual: string, expected: string) {
   const actualBuffer = Buffer.from(actual);
   const expectedBuffer = Buffer.from(expected);
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
+}
+
+function isAllowedBetaRoute(method: string, rawUrl: string) {
+  const path = rawUrl.split("?")[0] ?? rawUrl;
+  if (path === "/health" || path === "/metrics") return true;
+  if (path.startsWith("/v1/auth")) return true;
+  if (path.startsWith("/v1/editor-connectors/vscode")) return true;
+  if (path.match(/^\/v1\/projects\/[^/]+\/editor-connectors\/vscode(?:\/.*)?$/)) return true;
+  if (path.match(/^\/v1\/projects\/[^/]+\/socrates(?:\/.*)?$/) && !path.includes("/socrates/actions")) {
+    return true;
+  }
+  if (path.match(/^\/v1\/projects\/[^/]+\/documents(?:\/.*)?$/)) {
+    return !path.endsWith("/documents/generate") && !path.endsWith("/documents/generation-templates");
+  }
+  if (method === "GET" && path === "/v1/projects") return true;
+  if (method === "POST" && path === "/v1/projects") return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+$/)) return true;
+  return false;
 }

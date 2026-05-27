@@ -54,7 +54,12 @@
     "communications:release-gate:mvp:dry-run": "tsx scripts/ops/communication-provider-release-gate.ts --profile=mvp --allow-missing-live-db --allow-missing-http-smoke",
     "ops:github-secrets:check": "tsx scripts/ops/check-github-actions-secrets.ts",
     "security:scan:local": "tsx scripts/ops/security-scan-local.ts",
-    "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts"
+    "ops:mvp:supabase-alignment": "tsx scripts/ops/mvp-supabase-alignment.ts",
+    "smoke:beta:dry-run": "tsx scripts/smoke/beta-smoke.ts --mode=dry-run",
+    "smoke:beta:mock": "tsx scripts/smoke/beta-smoke.ts --mode=mock",
+    "beta:web:build": "npm --prefix apps/beta-web run build",
+    "beta:web:dev": "npm --prefix apps/beta-web run dev",
+    "beta:vscode:build": "npm --prefix apps/vscode-extension run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

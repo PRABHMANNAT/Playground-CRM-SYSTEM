@@ -1,0 +1,217 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #faf8f5;
+  --bg-1: #ffffff;
+  --bg-2: #faf8f5;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --text-1: #1a1612;
+  --text-2: #78716c;
+  --text-3: rgba(120, 113, 108, 0.6);
+  --border: rgba(26, 22, 18, 0.08);
+  --border-hover: rgba(26, 22, 18, 0.12);
+  --border-strong: rgba(26, 22, 18, 0.2);
+  --rust: #B8543D;
+  --rust-hover: #A04830;
+  --rust-active: #8C3E28;
+  --rust-foreground: #ffffff;
+  --rust-tint: rgba(184, 84, 61, 0.08);
+  --success-text: #2D4A3E;
+  --success-bg: rgba(45, 74, 62, 0.1);
+  --warning-text: #8C5D1E;
+  --warning-bg: rgba(194, 136, 64, 0.12);
+  --danger-text: #9E3B2E;
+  --danger-bg: rgba(158, 59, 46, 0.1);
+  --info-text: #5A5450;
+  --info-bg: rgba(120, 113, 108, 0.1);
+  --purple: #8B7FD4;
+  --purple-bg: rgba(139, 127, 212, 0.12);
+  --color-highlight: #fff9c4;
+  font-family: "Geist", -apple-system, system-ui, sans-serif;
+  color: var(--text-1);
+  background-color: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: "Geist", -apple-system, system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--text-1);
+  overflow-x: hidden;
+}
+
+button {
+  font: inherit;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid rgba(184, 84, 61, 0.4);
+  outline-offset: 2px;
+}
+
+textarea::placeholder {
+  color: var(--text-3);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+}
+
+.solid-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.minimal-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.minimal-divider {
+  border-color: var(--border);
+}
+
+.section-label {
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  font-weight: 400;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.bg-white {
+  background-color: var(--bg-1) !important;
+}
+
+.hover\:bg-white:hover {
+  background-color: var(--bg-1) !important;
+}
+
+.bg-bg {
+  background-color: var(--bg) !important;
+}
+
+.primary-button {
+  background: var(--rust);
+  color: var(--rust-foreground);
+  font-family: "Geist", -apple-system, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border-radius: 8px;
+  padding: 12px 24px;
+  border: 0;
+}
+
+.eyebrow {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.status-success {
+  color: var(--success-text);
+  background: var(--success-bg);
+}
+
+.status-warning {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.status-danger {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+}
+
+.status-info {
+  color: var(--info-text);
+  background: var(--info-bg);
+}
+
+.status-purple {
+  color: var(--purple);
+  background: var(--purple-bg);
+}
+
+@layer components {
+  .orch-page {
+    @apply h-full overflow-y-auto bg-bg;
+  }
+
+  .orch-container {
+    @apply mx-auto w-full max-w-3xl px-10 py-10;
+  }
+
+  .orch-card {
+    @apply rounded-2xl border border-[rgba(26,22,18,0.08)] bg-white p-6 shadow-[0_4px_20px_rgba(26,22,18,0.04)];
+  }
+
+  .orch-input {
+    @apply w-full rounded-lg border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2.5 font-sans text-[14px] text-[#1A1612] placeholder:text-[rgba(120,113,108,0.55)];
+  }
+
+  .orch-btn-primary {
+    @apply inline-flex items-center justify-center rounded-lg bg-[#B8543D] px-5 py-2.5 font-sans text-[14px] font-medium text-white transition-colors hover:bg-[#A04830] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .orch-btn-secondary {
+    @apply inline-flex items-center justify-center rounded-lg border border-[rgba(26,22,18,0.08)] bg-white px-5 py-2.5 font-sans text-[14px] font-medium text-[#1A1612] transition-colors hover:border-[rgba(26,22,18,0.16)] hover:bg-[#FAF8F5] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .orch-pill-green {
+    @apply inline-flex rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium;
+    color: var(--success-text);
+    background: var(--success-bg);
+  }
+
+  .orch-pill-red {
+    @apply inline-flex rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium;
+    color: var(--danger-text);
+    background: var(--danger-bg);
+  }
+}

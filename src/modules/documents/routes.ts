@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
+import { AppError } from "../../app/errors.js";
 import { rateLimitRouteOptions } from "../../app/security.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   anchorParamsSchema,
@@ -60,6 +62,9 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
       const contentType = request.headers["content-type"] ?? "";
 
       if (contentType.includes("application/json")) {
+        if (isMvpBetaMode(request.appContext.env)) {
+          throw new AppError(403, "Pasted text uploads are disabled in beta", "feature_disabled_in_beta");
+        }
         const body = pastedTextUploadSchema.parse(request.body);
         const result = await request.appContext.services.documentService.uploadFile({
           projectId,
@@ -86,6 +91,10 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         throw new Error("Missing file upload");
       }
 
+      if (isMvpBetaMode(request.appContext.env) && !isBetaSupportedMemoryUpload(file.filename, file.mimetype)) {
+        throw new AppError(415, "Beta project memory supports PDF and DOCX uploads only", "unsupported_document_file_type");
+      }
+
       const fields = file.fields as Record<string, { value?: string }>;
       const metadata = multipartUploadMetadataSchema.parse({
         kind: fields.kind?.value ?? "other",
@@ -98,11 +107,11 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
       const result = await request.appContext.services.documentService.uploadFile({
         projectId,
         actorUserId: request.authUser!.userId,
-        kind: metadata.kind,
+        kind: isMvpBetaMode(request.appContext.env) ? "reference" : metadata.kind,
         title: metadata.title,
-        visibility: metadata.visibility,
+        visibility: isMvpBetaMode(request.appContext.env) ? "internal" : metadata.visibility,
         sourceLabel: metadata.sourceLabel,
-        makePrimaryLiveDoc: metadata.makePrimaryLiveDoc,
+        makePrimaryLiveDoc: isMvpBetaMode(request.appContext.env) ? false : metadata.makePrimaryLiveDoc,
         fileName: file.filename,
         contentType: file.mimetype,
         buffer: await file.toBuffer()
@@ -217,3 +226,12 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 };
+
+function isBetaSupportedMemoryUpload(fileName: string, mimeType: string) {
+  const lower = fileName.toLowerCase();
+  return (
+    (lower.endsWith(".pdf") && mimeType === "application/pdf") ||
+    (lower.endsWith(".docx") &&
+      mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+  );
+}

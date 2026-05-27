@@ -38,6 +38,7 @@ import type { GitHubIntegrationService } from "../modules/github/service.js";
 import type { EngineeringEvidenceService } from "../modules/engineering-evidence/service.js";
 import type { FdeReadinessIntelligenceService } from "../modules/fde-readiness/service.js";
 import type { McpService } from "../modules/mcp/service.js";
+import type { EditorConnectorService } from "../modules/editor-connectors/service.js";
 
 export interface AppServices {
   authService: AuthService;
@@ -71,6 +72,7 @@ export interface AppServices {
   engineeringEvidenceService: EngineeringEvidenceService;
   fdeReadinessService: FdeReadinessIntelligenceService;
   mcpService: McpService;
+  editorConnectorService: EditorConnectorService;
 }
 
 export interface AppContext {

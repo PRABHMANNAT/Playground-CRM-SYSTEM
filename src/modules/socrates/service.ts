@@ -20,6 +20,7 @@ import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import { buildEvidenceOnlyDegradedAnswer, cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type AiDegradationReason, type AiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { getMvpEnabledCommunicationProviders, isMvpMode } from "../../lib/mvp/policy.js";
 import { classifyIntent } from "../../lib/retrieval/intent.js";
 import { buildRetrievalPlan, domainsFromPlan } from "../../lib/retrieval/planner.js";
@@ -56,6 +57,12 @@ import type { SuggestedActionInput } from "./actions.schemas.js";
 
 const suggestionsOutputSchema = z.object({
   suggestions: z.array(z.string()).min(1).max(5),
+});
+
+const betaAnswerTextSchema = z.object({
+  answer_md: z.string().min(1),
+  confidence: z.enum(["high", "medium", "low"]).default("medium"),
+  limitations: z.array(z.string().trim().min(1).max(500)).max(5).default([])
 });
 
 function countBy(values: string[]) {
@@ -110,6 +117,9 @@ export class SocratesService {
   // ---------------------------------------------------------------------------
 
   async createSession(projectId: string, actorUserId: string, body: z.infer<typeof createSessionBodySchema>) {
+    if (isMvpBetaMode(this.env)) {
+      this.assertBetaSocratesContext(body.pageContext, body.selectedRefType ?? null);
+    }
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     await this.assertContextTargetsValid(projectId, member.projectRole, body.pageContext, {
       selectedRefType: body.selectedRefType ?? null,
@@ -138,6 +148,9 @@ export class SocratesService {
     body: z.infer<typeof patchContextBodySchema>
   ) {
     const session = await this.ensureSessionAccess(projectId, sessionId, actorUserId);
+    if (isMvpBetaMode(this.env)) {
+      this.assertBetaSocratesContext(body.pageContext ?? (session.pageContext as PageContext), body.selectedRefType ?? session.selectedRefType ?? null);
+    }
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     const nextPageContext = body.pageContext ?? (session.pageContext as PageContext);
     const nextSelectedRefType =
@@ -189,6 +202,9 @@ export class SocratesService {
 
   async getSuggestions(projectId: string, sessionId: string, actorUserId: string) {
     const session = await this.ensureSessionAccess(projectId, sessionId, actorUserId);
+    if (isMvpBetaMode(this.env)) {
+      return { suggestions: this.fallbackBetaSuggestions(), cached: false };
+    }
 
     // Check cached suggestions (not expired).
     const cached = await this.prisma.socratesSuggestion.findFirst({
@@ -273,6 +289,9 @@ export class SocratesService {
   }
 
   private filterSuggestionsForMvp(suggestions: string[]) {
+    if (isMvpBetaMode(this.env)) {
+      return this.fallbackBetaSuggestions();
+    }
     if (!isMvpMode(this.env)) {
       return suggestions;
     }
@@ -297,6 +316,9 @@ export class SocratesService {
   }
 
   private fallbackSuggestions(pageContext: PageContext): string[] {
+    if (isMvpBetaMode(this.env)) {
+      return this.fallbackBetaSuggestions();
+    }
     const defaults: Record<PageContext, string[]> = {
       dashboard_general: ["Which projects changed most this week?", "Summarize org-wide pressure.", "Which teams need attention?"],
       dashboard_project: ["What changed recently in this project?", "What should engineering focus on?", "Summarize current truth."],
@@ -308,6 +330,21 @@ export class SocratesService {
       client_view: ["Summarize shared scope.", "What changed recently?", "What should the client know next?"],
     };
     return defaults[pageContext];
+  }
+
+  private fallbackBetaSuggestions(): string[] {
+    return [
+      "Summarize the uploaded project docs.",
+      "What requirements are in project memory?",
+      "Which uploaded document supports this?"
+    ];
+  }
+
+  private assertBetaSocratesContext(pageContext: PageContext, selectedRefType: string | null) {
+    const allowedRefTypes = new Set(["document", "document_section"]);
+    if (pageContext !== "doc_viewer" || (selectedRefType && !allowedRefTypes.has(selectedRefType))) {
+      throw new AppError(403, "Feature disabled in beta", "feature_disabled_in_beta");
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -396,6 +433,26 @@ export class SocratesService {
 
     try {
       const requestStartedAt = Date.now();
+      if (isMvpBetaMode(this.env)) {
+        const betaAnswer = await this.finishBetaDocumentMemoryAnswer({
+          projectId,
+          sessionId,
+          actorUserId,
+          userContent,
+          assistantMessageId: assistantMessage.id
+        });
+        sendEvent("delta", { text: betaAnswer.answer_md });
+        sendEvent("done", {
+          assistantMessageId: assistantMessage.id,
+          answer_md: betaAnswer.answer_md,
+          citations: betaAnswer.citations,
+          open_targets: betaAnswer.open_targets,
+          suggested_prompts: betaAnswer.suggested_prompts,
+          confidence: betaAnswer.confidence,
+          limitations: betaAnswer.limitations
+        });
+        return;
+      }
       // 3. Build context for retrieval.
       const intent = classifyIntent(userContent);
       const retrievalPlan = buildRetrievalPlan({
@@ -952,6 +1009,230 @@ export class SocratesService {
       await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
       reply.raw.end();
     }
+  }
+
+  async askBetaProjectMemory(input: {
+    projectId: string;
+    actorUserId: string;
+    content: string;
+    source: "web" | "vscode";
+  }) {
+    await this.projectService.ensureProjectMemberCanUseSocrates(input.projectId, input.actorUserId);
+    const session = await this.prisma.socratesSession.create({
+      data: {
+        projectId: input.projectId,
+        userId: input.actorUserId,
+        pageContext: "doc_viewer",
+        viewerStateJson: { source: input.source }
+      }
+    });
+    await this.prisma.socratesMessage.create({
+      data: {
+        sessionId: session.id,
+        role: "user",
+        content: input.content
+      }
+    });
+    const assistant = await this.prisma.socratesMessage.create({
+      data: {
+        sessionId: session.id,
+        role: "assistant",
+        content: "",
+        responseStatus: "streaming"
+      }
+    });
+    const answer = await this.finishBetaDocumentMemoryAnswer({
+      projectId: input.projectId,
+      sessionId: session.id,
+      actorUserId: input.actorUserId,
+      userContent: input.content,
+      assistantMessageId: assistant.id
+    });
+    return {
+      sessionId: session.id,
+      assistantMessageId: assistant.id,
+      ...answer
+    };
+  }
+
+  private async finishBetaDocumentMemoryAnswer(input: {
+    projectId: string;
+    sessionId: string;
+    actorUserId: string;
+    userContent: string;
+    assistantMessageId: string;
+  }): Promise<AnswerSchema> {
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id: input.projectId } });
+    const chosen = await this.findBetaDocumentEvidence(input.projectId, input.userContent);
+    if (chosen.length === 0) {
+      const noEvidence: AnswerSchema = {
+        answer_md: "I don't have enough project memory to answer that yet. Upload the relevant PDF or DOCX docs, then ask again.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: this.fallbackBetaSuggestions(),
+        suggested_actions: [],
+        confidence: "low",
+        limitations: ["No relevant uploaded document chunks were found for this project."]
+      };
+      await this.persistBetaAnswer(input.projectId, input.assistantMessageId, noEvidence);
+      await this.auditService.record({
+        orgId: project.orgId,
+        projectId: input.projectId,
+        actorUserId: input.actorUserId,
+        eventType: "socrates_beta_no_evidence",
+        entityType: "socrates_message",
+        entityId: input.assistantMessageId,
+        payload: { sourceScope: "document_chunks_only" }
+      });
+      return noEvidence;
+    }
+
+    const evidenceText = chosen
+      .map((item, index) => {
+        const section = item.section;
+        const label = section?.headingPath?.length ? section.headingPath.join(" > ") : item.documentVersion.document.title;
+        return `[${index + 1}] ${label}\n${item.content.slice(0, 1600)}`;
+      })
+      .join("\n\n");
+
+    const generated = await this.generationProvider.generateObject({
+      task: "socrates_beta_project_memory_answer",
+      schema: betaAnswerTextSchema,
+      systemPrompt:
+        "You are Socrates for Orchestra Beta. Answer only from the provided uploaded document evidence. If the evidence does not support an answer, say there is not enough project memory. Do not mention communications, proposals, Product Brain mutation, Live Doc mutation, provider tokens, or hidden features.",
+      prompt: `Question:\n${input.userContent}\n\nUploaded document evidence:\n${evidenceText}`,
+      fallback: () => ({
+        answer_md: `Based on uploaded project memory: ${chosen[0]?.content.slice(0, 700)}`,
+        confidence: "medium" as const,
+        limitations: ["Generated from uploaded document chunks only."]
+      }),
+      model: this.env.SOCRATES_MODEL_FAST,
+      maxOutputTokens: 900,
+      timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS
+    });
+
+    const citations: CitationSchema[] = chosen.slice(0, this.env.SOCRATES_MAX_CITATIONS).map((item, index) => ({
+      type: "document_chunk",
+      refId: item.id,
+      label: item.section?.headingPath?.length
+        ? `${item.documentVersion.document.title} - ${item.section.headingPath.join(" > ")}`
+        : `${item.documentVersion.document.title} - chunk ${item.chunkIndex + 1}`,
+      pageNumber: item.pageNumber ?? item.section?.pageNumber ?? undefined,
+      confidence: Math.max(0.5, Math.min(0.98, 0.95 - index * 0.08))
+    }));
+    const openTargets: OpenTargetRef[] = chosen
+      .filter((item) => item.section)
+      .slice(0, this.env.SOCRATES_MAX_OPEN_TARGETS)
+      .map((item) => ({
+        targetType: "document_section" as const,
+        targetRef: {
+          documentId: item.documentVersion.document.id,
+          documentVersionId: item.documentVersionId,
+          anchorId: item.section!.anchorId,
+          pageNumber: item.pageNumber ?? item.section!.pageNumber ?? undefined
+        }
+      }));
+    const answer: AnswerSchema = {
+      answer_md: generated.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
+      citations,
+      open_targets: openTargets,
+      suggested_prompts: this.fallbackBetaSuggestions(),
+      suggested_actions: [],
+      confidence: generated.confidence,
+      limitations: generated.limitations.length > 0 ? generated.limitations : ["Uses uploaded project documents only."]
+    };
+    await this.persistBetaAnswer(input.projectId, input.assistantMessageId, answer);
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId: input.projectId,
+      actorUserId: input.actorUserId,
+      eventType: "socrates_beta_answered",
+      entityType: "socrates_message",
+      entityId: input.assistantMessageId,
+      payload: {
+        sourceScope: "document_chunks_only",
+        citationCount: answer.citations.length,
+        openTargetCount: answer.open_targets.length
+      }
+    });
+    return answer;
+  }
+
+  private async findBetaDocumentEvidence(projectId: string, query: string) {
+    const terms = query
+      .toLowerCase()
+      .split(/[^a-z0-9]+/i)
+      .filter((term) => term.length >= 3)
+      .slice(0, 20);
+    const chunks = await this.prisma.documentChunk.findMany({
+      where: {
+        projectId,
+        documentVersion: {
+          status: { in: ["ready", "partial"] },
+          document: {
+            currentVersionId: { not: null }
+          }
+        }
+      },
+      include: {
+        section: true,
+        documentVersion: {
+          include: {
+            document: true
+          }
+        }
+      },
+      orderBy: [{ createdAt: "desc" }],
+      take: 200
+    });
+    const scored = chunks
+      .map((chunk) => {
+        const haystack = `${chunk.lexicalContent} ${chunk.content}`.toLowerCase();
+        const score = terms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0);
+        return { chunk, score };
+      })
+      .filter(({ score }) => score > 0 || terms.length === 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.min(6, this.env.SOCRATES_RETRIEVAL_TOP_K))
+      .map(({ chunk }) => chunk);
+    return scored;
+  }
+
+  private async persistBetaAnswer(projectId: string, assistantMessageId: string, answer: AnswerSchema) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.socratesMessage.update({
+        where: { id: assistantMessageId },
+        data: {
+          content: answer.answer_md,
+          answerPayloadJson: answer as object,
+          responseStatus: "completed"
+        }
+      });
+      for (const [index, citation] of answer.citations.entries()) {
+        await tx.socratesCitation.create({
+          data: {
+            assistantMessageId,
+            projectId,
+            citationType: citation.type as never,
+            refId: citation.refId,
+            label: citation.label,
+            pageNumber: citation.pageNumber ?? null,
+            confidence: citation.confidence != null ? String(citation.confidence) : null,
+            orderIndex: index
+          }
+        });
+      }
+      for (const [index, target] of answer.open_targets.entries()) {
+        await tx.socratesOpenTarget.create({
+          data: {
+            assistantMessageId,
+            targetType: target.targetType,
+            targetPayloadJson: target.targetRef as object,
+            orderIndex: index
+          }
+        });
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------

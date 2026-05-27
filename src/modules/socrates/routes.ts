@@ -18,6 +18,11 @@ import {
   sessionParamsSchema,
   streamMessageBodySchema,
 } from "./schemas.js";
+import { z } from "zod";
+
+const betaAskBodySchema = z.object({
+  content: z.string().trim().min(1).max(8000)
+});
 
 export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
   // POST /v1/projects/:projectId/socrates/sessions
@@ -32,6 +37,22 @@ export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
         body
       );
       return { data: session, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/socrates/beta/ask",
+    rateLimitRouteOptions(app.appContext.env, "socratesStream"),
+    authGuard(async (request) => {
+      const { projectId } = projectParamsSchema.parse(request.params);
+      const body = betaAskBodySchema.parse(request.body);
+      const result = await request.appContext.services.socratesService.askBetaProjectMemory({
+        projectId,
+        actorUserId: request.authUser!.userId,
+        content: body.content,
+        source: "web"
+      });
+      return { data: result, meta: null, error: null };
     })
   );
 

@@ -15,7 +15,7 @@
     "sourceMap": true,
     "baseUrl": ".",
     "paths": {
-      "@prisma/client": ["node_modules/.prisma/client/index"]
+      "@prisma/client": ["src/generated/prisma-client.ts"]
     },
     "types": ["node", "vitest/globals"]
   },

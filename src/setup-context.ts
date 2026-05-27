@@ -38,6 +38,7 @@ import { GitHubIntegrationService } from "./modules/github/service.js";
 import { EngineeringEvidenceService } from "./modules/engineering-evidence/service.js";
 import { FdeReadinessIntelligenceService } from "./modules/fde-readiness/service.js";
 import { McpService } from "./modules/mcp/service.js";
+import { EditorConnectorService } from "./modules/editor-connectors/service.js";
 import type { AppContext } from "./types/index.js";
 
 export function buildContext(input: {
@@ -164,6 +165,13 @@ export function buildContext(input: {
     aiLimiter,
     socratesActionService
   );
+  const editorConnectorService = new EditorConnectorService(
+    input.prisma,
+    input.env,
+    projectService,
+    socratesService,
+    auditService
+  );
   const communicationsService = new CommunicationsService(
     input.prisma,
     input.env,
@@ -250,7 +258,8 @@ export function buildContext(input: {
     githubIntegrationService,
     engineeringEvidenceService,
     fdeReadinessService,
-    mcpService
+    mcpService,
+    editorConnectorService
   };
 
   if (jobs instanceof InlineJobDispatcher) {

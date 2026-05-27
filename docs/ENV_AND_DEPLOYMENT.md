@@ -889,3 +889,15 @@ GitHub integration is disabled until configured. Set `GITHUB_INTEGRATION_ENABLED
 Never store raw GitHub tokens, app private keys, webhook secrets, OAuth secrets, or PATs in the database. Production migration remains normal Prisma migration deployment; do not use `db push` as the production source of truth.
 
 MVP Supabase checks should include `npm run ops:mvp:supabase-alignment` with `DATABASE_URL` supplied privately. The checker is read-only and must not be treated as HTTP launch proof.
+# Beta Environment
+
+For `mvp-beta-beta`, set:
+
+- `ORCHESTRA_PROFILE=mvp_beta`
+- `MVP_BETA_MODE=true`
+- `VSCODE_CONNECTOR_TOKEN_SECRET`
+- normal database, storage, auth, Socrates, and AI environment variables
+
+Use the current Orchestra database with migrations applied. The beta adds one additive table, `project_editor_connectors`, for VS Code pairing/token lifecycle. No new database is required unless you want separate staging isolation.
+
+Do not enable communication provider secrets for beta unless explicitly expanding scope.

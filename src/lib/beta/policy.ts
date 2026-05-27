@@ -1,0 +1,11 @@
+import type { AppEnv } from "../../config/env.js";
+
+export const BETA_DISABLED_CODE = "feature_disabled_in_beta";
+
+export function isMvpBetaMode(env: Pick<AppEnv, "ORCHESTRA_PROFILE" | "MVP_BETA_MODE">) {
+  return env.ORCHESTRA_PROFILE === "mvp_beta" || env.MVP_BETA_MODE;
+}
+
+export function betaVisibleFeatures() {
+  return ["memory", "socrates", "vscode_connector"] as const;
+}

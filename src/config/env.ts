@@ -102,6 +102,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+  ORCHESTRA_PROFILE: z.enum(["full", "mvp", "mvp_beta"]).default("full"),
   APP_BASE_URL: z.string().url(),
   FRONTEND_BASE_URL: optionalBlankString(z.string().url()),
   CLIENT_PORTAL_BASE_URL: optionalBlankString(z.string().url()),
@@ -123,6 +124,12 @@ const envSchema = z.object({
   TRACE_EXPORTER_OTLP_ENDPOINT: optionalBlankString(z.string().url()),
   ERROR_AGGREGATION_DSN: optionalBlankString(z.string().url()),
   UPTIME_CHECK_URLS: z.string().default(""),
+  MVP_BETA_MODE: booleanString("false"),
+  VSCODE_CONNECTOR_TOKEN_SECRET: z.string().optional(),
+  VSCODE_PAIRING_CODE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  VSCODE_CONNECTOR_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  VSCODE_CONNECTOR_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(120),
+  VSCODE_CONNECTOR_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   MVP_MODE: booleanString("false"),
   MVP_EQUAL_PROJECT_ACCESS: booleanString("false"),
   MVP_ENABLED_COMMUNICATION_PROVIDERS: communicationProviderList("manual_import,fireflies_ai,slack,clickup,granola,microsoft_teams"),
@@ -702,6 +709,14 @@ const envSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["CLIENT_SHARE_TOKEN_SECRET"],
         message: "CLIENT_SHARE_TOKEN_SECRET must be at least 32 characters and not use placeholder/default text in production"
+      });
+    }
+
+    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && isWeakProductionSecret(value.VSCODE_CONNECTOR_TOKEN_SECRET)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["VSCODE_CONNECTOR_TOKEN_SECRET"],
+        message: "Production beta requires VSCODE_CONNECTOR_TOKEN_SECRET so VS Code connector token hashes use a dedicated strong pepper"
       });
     }
 
