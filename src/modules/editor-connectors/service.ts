@@ -164,13 +164,10 @@ export class EditorConnectorService {
 
   async askSocratesWithVsCodeToken(authorization: string | undefined, question: string, selectedText?: string) {
     const principal = await this.authenticateVsCodeToken(authorization);
-    const content = selectedText?.trim()
-      ? `${question}\n\nTransient selected editor text for context only, not stored as project memory:\n${selectedText.trim()}`
-      : question;
     const answer = await this.socratesService.askBetaProjectMemory({
       projectId: principal.projectId,
       actorUserId: principal.userId,
-      content,
+      content: question,
       source: "vscode"
     });
     await this.auditService.record({

@@ -137,7 +137,15 @@ export async function runLocalSecurityScan(): Promise<SecurityScanReport> {
 }
 
 async function scanFile(file: string): Promise<SecretMatch[]> {
-  const content = await readFile(path.resolve(repoRoot, file), "utf8");
+  let content: string;
+  try {
+    content = await readFile(path.resolve(repoRoot, file), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
   const matches: SecretMatch[] = [];
   const lines = content.split(/\r?\n/);
   for (const [index, line] of lines.entries()) {

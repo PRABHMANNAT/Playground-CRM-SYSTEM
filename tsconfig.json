@@ -13,10 +13,6 @@
     "resolveJsonModule": true,
     "declaration": true,
     "sourceMap": true,
-    "baseUrl": ".",
-    "paths": {
-      "@prisma/client": ["src/generated/prisma-client.ts"]
-    },
     "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*.ts", "prisma/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "evals/**/*.ts", "vitest.config.ts"],

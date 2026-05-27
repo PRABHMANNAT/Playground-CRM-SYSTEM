@@ -55,4 +55,60 @@ describe("EditorConnectorService", () => {
     expect(updateData.tokenHash).not.toContain("orch_vscode_");
     expect(updateData.pairingCodeHash).toBeNull();
   });
+
+  it("does not persist selected editor text through the VS Code Socrates ask path", async () => {
+    const connector: any = {
+      id: "connector-1",
+      orgId: "org-1",
+      projectId: "project-1",
+      userId: "user-1",
+      connectorType: "vscode",
+      tokenPrefix: "orch_vscode_secret",
+      tokenHash: "token-hash",
+      status: "connected",
+      expiresAt: new Date(Date.now() + 600_000),
+      revokedAt: null
+    };
+    const prisma: any = {
+      projectEditorConnector: {
+        findFirst: vi.fn(async () => connector),
+        update: vi.fn(async () => connector)
+      }
+    };
+    const socratesService = {
+      askBetaProjectMemory: vi.fn(async () => ({
+        answer_md: "Answer from project memory.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: [],
+        suggested_actions: [],
+        confidence: "medium",
+        limitations: []
+      }))
+    };
+    const service = new EditorConnectorService(
+      prisma,
+      {
+        JWT_ACCESS_SECRET: "test-secret-test-secret-test-secret",
+        VSCODE_CONNECTOR_TOKEN_SECRET: "vscode-secret-vscode-secret-vscode"
+      } as any,
+      {} as any,
+      socratesService as any,
+      { record: vi.fn(async () => undefined) } as any
+    );
+    (service as any).hashSecret = () => "token-hash";
+
+    await service.askSocratesWithVsCodeToken(
+      "Bearer orch_vscode_secret_value",
+      "What does project memory say about auth?",
+      "const apiKey = 'should-not-be-stored';"
+    );
+
+    expect(socratesService.askBetaProjectMemory).toHaveBeenCalledWith({
+      projectId: "project-1",
+      actorUserId: "user-1",
+      content: "What does project memory say about auth?",
+      source: "vscode"
+    });
+  });
 });
