@@ -162,6 +162,32 @@ export class EditorConnectorService {
     return { revoked: result.count };
   }
 
+  async revokeVsCodeConnectorToken(authorization: string | undefined) {
+    const principal = await this.authenticateVsCodeToken(authorization);
+    const result = await this.prisma.projectEditorConnector.updateMany({
+      where: {
+        id: principal.connectorId,
+        connectorType: "vscode",
+        status: "connected"
+      },
+      data: {
+        status: "revoked",
+        tokenHash: null,
+        revokedAt: new Date()
+      }
+    });
+    await this.auditService.record({
+      orgId: principal.orgId,
+      projectId: principal.projectId,
+      actorUserId: principal.userId,
+      eventType: "vscode_connector_revoked",
+      entityType: "project_editor_connector",
+      entityId: principal.connectorId,
+      payload: { tokenPrefix: principal.tokenPrefix, count: result.count, source: "vscode_extension" }
+    });
+    return { revoked: result.count };
+  }
+
   async askSocratesWithVsCodeToken(authorization: string | undefined, question: string, selectedText?: string) {
     const principal = await this.authenticateVsCodeToken(authorization);
     const answer = await this.socratesService.askBetaProjectMemory({

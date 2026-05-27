@@ -10,9 +10,11 @@
   },
   "categories": ["Other"],
   "activationEvents": [
+    "onStartupFinished",
     "onCommand:orchestra.connectProject",
     "onCommand:orchestra.askSocrates",
-    "onCommand:orchestra.disconnect"
+    "onCommand:orchestra.disconnect",
+    "onCommand:orchestra.status"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -26,8 +28,8 @@
         },
         "orchestra.webBaseUrl": {
           "type": "string",
-          "default": "http://localhost:5173",
-          "description": "Orchestra beta web app base URL for opening citations."
+          "default": "",
+          "description": "Optional Orchestra beta web app base URL for opening citations. Leave blank to use the URL returned during pairing."
         }
       }
     },
@@ -43,6 +45,10 @@
       {
         "command": "orchestra.disconnect",
         "title": "Orchestra: Disconnect"
+      },
+      {
+        "command": "orchestra.status",
+        "title": "Orchestra: Status"
       }
     ]
   },

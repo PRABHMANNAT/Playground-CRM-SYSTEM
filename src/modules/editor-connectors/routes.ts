@@ -72,4 +72,15 @@ export const registerEditorConnectorRoutes: FastifyPluginAsync = async (app) => 
       return { data: result, meta: null, error: null };
     }
   );
+
+  app.post(
+    "/editor-connectors/vscode/revoke",
+    rateLimitRouteOptions(app.appContext.env, "auth"),
+    async (request) => {
+      const result = await request.appContext.services.editorConnectorService.revokeVsCodeConnectorToken(
+        request.headers.authorization
+      );
+      return { data: result, meta: null, error: null };
+    }
+  );
 };
