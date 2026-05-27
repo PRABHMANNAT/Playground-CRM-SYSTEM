@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
 import { getDocs, uploadDoc } from "../lib/api";
-import { WORKSPACE_ID } from "../lib/workspace";
 import type { Doc } from "../lib/types";
+import { useWorkspaceStore } from "../store/workspaceStore";
 
 type MemoryTab = "all" | "source-docs";
 
@@ -36,16 +36,18 @@ function getDocTab(doc: Doc): Exclude<MemoryTab, "all"> {
 }
 
 function getFilename(doc: Doc) {
-  return `${doc.name}${extensionMap[doc.type]}`;
+  return doc.fileName ?? `${doc.name}${extensionMap[doc.type]}`;
 }
 
 export function MemoryPage() {
   const navigate = useNavigate();
-  const id = WORKSPACE_ID;
+  const id = useWorkspaceStore((state) => state.activeProjectId);
   const quickFileRef = useRef<HTMLInputElement | null>(null);
 
   const [docs, setDocs] = useState<Doc[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MemoryTab>("all");
   const [isUploading, setIsUploading] = useState(false);
   const [quickMode, setQuickMode] = useState<"pdf" | "docx">("pdf");
@@ -55,15 +57,19 @@ export function MemoryPage() {
     let isCancelled = false;
 
     const load = async () => {
+      if (!id) return;
       const docItems = await getDocs(id);
       if (isCancelled) {
         return;
       }
 
       setDocs(docItems.map((item) => ({ ...item })));
+      setLoadError(null);
     };
 
-    void load();
+    void load().catch((error) => {
+      if (!isCancelled) setLoadError(error instanceof Error ? error.message : "Could not load project memory.");
+    });
 
     return () => {
       isCancelled = true;
@@ -96,12 +102,16 @@ export function MemoryPage() {
     if (isUploading) return;
 
     setIsUploading(true);
+    setUploadError(null);
     try {
+      if (!id) throw new Error("No active beta project is selected.");
       if (!quickFile) return;
       const nextDoc = await uploadDoc(id, quickFile);
       setDocs((current) => [{ ...nextDoc }, ...current]);
       setQuickFile(null);
       if (quickFileRef.current) quickFileRef.current.value = "";
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Upload failed.");
     } finally {
       setIsUploading(false);
     }
@@ -189,6 +199,11 @@ export function MemoryPage() {
                   {isUploading ? "Uploading…" : "Upload"}
                 </button>
               </div>
+              {uploadError ? (
+                <p className="mt-3 rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
+                  {uploadError}
+                </p>
+              ) : null}
             </div>
 
             <div
@@ -229,6 +244,11 @@ export function MemoryPage() {
             </div>
 
             <p className="mb-4 font-sans text-[11px] tracking-[0.18em] text-[#78716C]">SOURCE DOCUMENTS</p>
+            {loadError ? (
+              <div className="mb-4 rounded-[16px] border border-[#9E3B2E]/20 bg-white px-6 py-4">
+                <p className="font-sans text-[13px] leading-5 text-[#9E3B2E]">{loadError}</p>
+              </div>
+            ) : null}
 
             <AnimatePresence mode="popLayout">
               {visibleDocs.length > 0 ? (

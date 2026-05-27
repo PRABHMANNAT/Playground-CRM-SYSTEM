@@ -1,19 +1,76 @@
 import * as mock from "./mockData";
 import { useWorkspaceStore } from "../store/workspaceStore";
-import type { AnchorProvenance, Doc, DocViewerPayload, IntegrationStatus, RoleOption, UserRole } from "./types";
+import type { AnchorProvenance, Doc, DocViewerPayload, IntegrationStatus, UserRole } from "./types";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
-const TOKEN_KEY = "orchestra_token";
+const ACCESS_TOKEN_KEY = "orchestra_beta_access_token";
+const REFRESH_TOKEN_KEY = "orchestra_beta_refresh_token";
+
+export interface AuthUser {
+  id: string;
+  orgId: string;
+  email: string;
+  displayName: string;
+  globalRole: string;
+  workspaceRoleDefault: "manager" | "dev" | "client";
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  description?: string | null;
+}
+
+interface AuthPayload {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUser;
+}
+
+function canUseMockFallback() {
+  return import.meta.env.DEV && import.meta.env.VITE_ALLOW_MOCKS === "true";
+}
+
+function readToken(key: string) {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(key);
+}
+
+function writeTokens(accessToken: string, refreshToken: string) {
+  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  window.sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+}
+
+export function hasAccessToken() {
+  return Boolean(readToken(ACCESS_TOKEN_KEY));
+}
+
+export function clearAuth() {
+  if (typeof window !== "undefined") {
+    window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+    window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  }
+  useWorkspaceStore.getState().resetWorkspace();
+}
 
 function authHeaders(): Record<string, string> {
-  const token = window.localStorage.getItem(TOKEN_KEY);
+  const token = readToken(ACCESS_TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = {
-    ...authHeaders()
-  };
+async function refreshAccessToken() {
+  const refreshToken = readToken(REFRESH_TOKEN_KEY);
+  if (!refreshToken) return false;
+  const payload = await rawJson<AuthPayload>("/v1/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refreshToken })
+  });
+  writeTokens(payload.accessToken, payload.refreshToken);
+  return true;
+}
+
+async function rawJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {};
   if (!(init?.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
@@ -31,7 +88,96 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload.data as T;
 }
 
-export const getLoginRoles = async (): Promise<RoleOption[]> => mock.mockRoles;
+async function apiJson<T>(path: string, init?: RequestInit, retry = true): Promise<T> {
+  const headers: Record<string, string> = {
+    ...authHeaders()
+  };
+  if (!(init?.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  for (const [key, value] of Object.entries(init?.headers ?? {})) {
+    if (typeof value === "string") headers[key] = value;
+  }
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers
+  });
+  if (response.status === 401 && retry && (await refreshAccessToken())) {
+    return apiJson<T>(path, init, false);
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error) {
+    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+  }
+  return payload.data as T;
+}
+
+function applyUser(user: AuthUser) {
+  const role: UserRole = user.workspaceRoleDefault === "dev" ? "developer" : "manager";
+  useWorkspaceStore.getState().setUserRole(role);
+  useWorkspaceStore.getState().setProfile(user.displayName, user.email);
+}
+
+export async function login(input: { email: string; password: string }) {
+  const result = await rawJson<AuthPayload>("/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+  writeTokens(result.accessToken, result.refreshToken);
+  applyUser(result.user);
+  return result.user;
+}
+
+export async function signup(input: { orgName: string; email: string; password: string; displayName: string }) {
+  const result = await rawJson<AuthPayload>("/v1/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+  writeTokens(result.accessToken, result.refreshToken);
+  applyUser(result.user);
+  return result.user;
+}
+
+export async function getMe() {
+  const user = await apiJson<AuthUser>("/v1/auth/me");
+  applyUser(user);
+  return user;
+}
+
+export async function logout() {
+  const refreshToken = readToken(REFRESH_TOKEN_KEY);
+  try {
+    if (refreshToken && hasAccessToken()) {
+      await apiJson("/v1/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ refreshToken })
+      });
+    }
+  } finally {
+    clearAuth();
+  }
+}
+
+export async function listProjects() {
+  return apiJson<ProjectSummary[]>("/v1/projects");
+}
+
+export async function createProject(input: { name: string; description?: string | null }) {
+  return apiJson<ProjectSummary>("/v1/projects", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export async function loadActiveProject() {
+  const projects = await listProjects();
+  const currentId = useWorkspaceStore.getState().activeProjectId;
+  const project = projects.find((item) => item.id === currentId) ?? projects[0] ?? null;
+  if (project) {
+    useWorkspaceStore.getState().setActiveProject(project.id, project.name);
+  }
+  return { projects, activeProject: project };
+}
 
 export const getUserRole = async (): Promise<UserRole> => useWorkspaceStore.getState().userRole;
 
@@ -39,16 +185,15 @@ export const setUserRole = async (role: UserRole): Promise<void> => {
   useWorkspaceStore.getState().setUserRole(role);
 };
 
-export const markOnboardingComplete = async (): Promise<void> => {
-  useWorkspaceStore.getState().setOnboardingComplete(true);
-};
-
 export const getDocs = async (projectId: string): Promise<Doc[]> => {
   try {
     const rows = await apiJson<any[]>(`/v1/projects/${projectId}/documents`);
     return rows.map(toDoc);
-  } catch {
-    return mock.mockDocs.filter((doc) => doc.type === "prd" || doc.type === "srs" || doc.type === "spec");
+  } catch (error) {
+    if (canUseMockFallback()) {
+      return mock.mockDocs.filter((doc) => doc.type === "prd" || doc.type === "srs" || doc.type === "spec");
+    }
+    throw error;
   }
 };
 
@@ -79,8 +224,9 @@ export const askSocrates = async (projectId: string, content: string) => {
 export const getDocViewer = async (projectId: string, docId: string): Promise<DocViewerPayload> => {
   try {
     return await apiJson<DocViewerPayload>(`/v1/projects/${projectId}/documents/${docId}/view`);
-  } catch {
-    return mock.mockDocViewer;
+  } catch (error) {
+    if (canUseMockFallback()) return mock.mockDocViewer;
+    throw error;
   }
 };
 
@@ -91,35 +237,24 @@ export const getAnchorProvenance = async (
 ): Promise<AnchorProvenance | null> => {
   try {
     return await apiJson<AnchorProvenance>(`/v1/projects/${projectId}/documents/${docId}/anchors/${anchorId}/provenance`);
-  } catch {
-    void projectId;
-    void docId;
-    return mock.mockProvenance[anchorId] ?? null;
+  } catch (error) {
+    if (canUseMockFallback()) return mock.mockProvenance[anchorId] ?? null;
+    throw error;
   }
 };
 
 export const getIntegrationStatuses = async (projectId: string): Promise<IntegrationStatus[]> => {
-  try {
-    const result = await apiJson<{ connectors: Array<{ status: string; lastUsedAt: string | null }> }>(
-      `/v1/projects/${projectId}/editor-connectors/vscode/status`
-    );
-    return [{
-      id: "vscode",
-      name: "VS Code",
-      category: "editor",
-      connected: result.connectors.some((connector) => connector.status === "connected"),
-      accountConnected: result.connectors.some((connector) => connector.status === "connected"),
-      lastSyncedAt: result.connectors.find((connector) => connector.lastUsedAt)?.lastUsedAt ?? undefined
-    }];
-  } catch {
-    return [{
-      id: "vscode",
-      name: "VS Code",
-      category: "editor",
-      connected: false,
-      accountConnected: false
-    }];
-  }
+  const result = await apiJson<{ connectors: Array<{ status: string; lastUsedAt: string | null }> }>(
+    `/v1/projects/${projectId}/editor-connectors/vscode/status`
+  );
+  return [{
+    id: "vscode",
+    name: "VS Code",
+    category: "editor",
+    connected: result.connectors.some((connector) => connector.status === "connected"),
+    accountConnected: result.connectors.some((connector) => connector.status === "connected"),
+    lastSyncedAt: result.connectors.find((connector) => connector.lastUsedAt)?.lastUsedAt ?? undefined
+  }];
 };
 
 export const createVsCodePairing = async (projectId: string) => {
@@ -143,10 +278,12 @@ function toDoc(row: any): Doc {
   const version = row.currentVersion ?? row.versions?.[0] ?? row.version ?? row;
   const title = row.title ?? row.name ?? version.title ?? "Uploaded document";
   const fileSize = Number(version.fileSize ?? row.fileSize ?? 0);
+  const fileName = version.fileName ?? row.fileName ?? title;
   return {
     id: row.id,
     name: title,
     type: version.mimeType?.includes("wordprocessingml") ? "srs" : "spec",
+    fileName,
     size: fileSize > 0 ? `${(fileSize / 1024 / 1024).toFixed(1)} MB` : "Uploaded",
     pages: version.pageCount ?? 1,
     status: version.status === "failed" ? "failed" : version.status === "ready" ? "ready" : "processing",

@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { createVsCodePairing, getIntegrationStatuses, revokeVsCodeConnector } from "../lib/api";
-import { WORKSPACE_ID } from "../lib/workspace";
 import type { IntegrationStatus } from "../lib/types";
+import { useWorkspaceStore } from "../store/workspaceStore";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 10 },
@@ -18,39 +18,50 @@ const VS_CODE_LOGO = (
 );
 
 export function ConnectorsPage() {
-  const projectId = WORKSPACE_ID;
+  const projectId = useWorkspaceStore((state) => state.activeProjectId);
   const [vscode, setVscode] = useState<IntegrationStatus | null>(null);
   const [pairing, setPairing] = useState<{ pairingCode: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = async () => {
+    if (!projectId) return;
     const statuses = await getIntegrationStatuses(projectId);
     setVscode(statuses[0] ?? null);
+    setError(null);
   };
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load connector status."));
   }, [projectId]);
 
   const handleConnect = async () => {
     setBusy(true);
+    setError(null);
     try {
+      if (!projectId) throw new Error("No active beta project is selected.");
       const next = await createVsCodePairing(projectId);
       setPairing(next);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not create pairing code.");
     } finally {
       setBusy(false);
-      void refresh();
+      void refresh().catch(() => undefined);
     }
   };
 
   const handleRevoke = async () => {
     setBusy(true);
+    setError(null);
     try {
+      if (!projectId) throw new Error("No active beta project is selected.");
       await revokeVsCodeConnector(projectId);
       setPairing(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not revoke connector.");
     } finally {
       setBusy(false);
-      void refresh();
+      void refresh().catch(() => undefined);
     }
   };
 
@@ -62,6 +73,11 @@ export function ConnectorsPage() {
         <p className="mt-2 font-sans text-[13px] leading-6 text-[#78716C]">
           Ask Socrates from your editor using this project's uploaded docs. The connector is read-only and never uploads your workspace automatically.
         </p>
+        {error ? (
+          <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>

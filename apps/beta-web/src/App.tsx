@@ -5,18 +5,21 @@ import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
-import { useWorkspaceStore } from "./store/workspaceStore";
-
-function hasRole() {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  return Boolean(window.localStorage.getItem("orchestra_role"));
-}
+import { useAuth } from "./context/AuthContext";
 
 function ProtectedRoute() {
-  if (!hasRole()) {
+  const { status, activeProject } = useAuth();
+  if (status === "loading") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-bg px-6 py-10">
+        <p className="font-sans text-[14px] text-[#78716C]">Loading Orchestra Beta...</p>
+      </main>
+    );
+  }
+  if (status !== "authenticated") {
+    return <Navigate to="/" replace />;
+  }
+  if (!activeProject) {
     return <Navigate to="/" replace />;
   }
 
@@ -29,27 +32,16 @@ function LegacyDocRedirect() {
   return <Navigate to={`/memory/docs/${docId}/view`} replace />;
 }
 
-function OnboardingGuard() {
-  const onboardingComplete = useWorkspaceStore((s) => s.onboardingComplete);
-  if (!onboardingComplete) {
-    return <Navigate to="/onboarding" replace />;
-  }
-
-  return <Outlet />;
-}
-
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route element={<OnboardingGuard />}>
-          <Route element={<AppShell />}>
-            <Route path="/memory" element={<MemoryPage />} />
-            <Route path="/memory/docs/:docId/view" element={<LiveDocViewerPage />} />
-            <Route path="/connectors" element={<ConnectorsPage />} />
-          </Route>
+        <Route element={<AppShell />}>
+          <Route path="/memory" element={<MemoryPage />} />
+          <Route path="/memory/docs/:docId/view" element={<LiveDocViewerPage />} />
+          <Route path="/connectors" element={<ConnectorsPage />} />
         </Route>
       </Route>
       <Route path="/dashboard" element={<Navigate to="/memory" replace />} />

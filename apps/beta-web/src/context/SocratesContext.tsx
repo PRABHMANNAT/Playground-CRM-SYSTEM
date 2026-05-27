@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { askSocrates } from "../lib/api";
-import { WORKSPACE_ID } from "../lib/workspace";
+import { useWorkspaceStore } from "../store/workspaceStore";
 
 export type PageContext = "memory" | "connectors";
 
@@ -62,7 +62,7 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<Message[]>(persistedMessages);
   const [isStreaming, setIsStreaming] = useState(false);
   const [pageContext, setPageContextState] = useState<PageContext>(persistedPageContext);
-  const projectId = WORKSPACE_ID;
+  const projectId = useWorkspaceStore((state) => state.activeProjectId);
 
   const derivedPageContext = useMemo(() => resolvePageContext(location.pathname), [location.pathname]);
 
@@ -84,6 +84,19 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
     async (content: string) => {
       const trimmed = content.trim();
       if (!trimmed || isStreaming) return;
+      if (!projectId) {
+        setMessages((currentMessages) => [
+          ...currentMessages,
+          {
+            id: createId(),
+            role: "assistant",
+            content: "Open or create a beta project before asking Socrates.",
+            type: "text",
+            timestamp: new Date()
+          }
+        ]);
+        return;
+      }
 
       const userMessage: Message = {
         id: createId(),

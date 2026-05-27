@@ -3,6 +3,7 @@ export type UserRole = "manager" | "developer";
 export interface Doc {
   id: string;
   name: string;
+  fileName?: string;
   type: "prd" | "srs" | "spec";
   size: string;
   pages: number;

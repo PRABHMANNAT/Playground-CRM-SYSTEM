@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../ui/Avatar";
 import { ArrowLeftIcon, BooksIcon, MessageSquareIcon } from "../ui/AppIcons";
+import { useAuth } from "../../context/AuthContext";
+import { useWorkspaceStore } from "../../store/workspaceStore";
 
 export const NAV_BAR_WIDTH = 148;
 
@@ -17,19 +19,6 @@ const viewerByRole = {
   manager: { initials: "PM", label: "Manager", seed: "Project Manager" },
   dev: { initials: "BE", label: "Beta user", seed: "Beta Engineer" }
 } as const;
-
-function getCurrentRole() {
-  if (typeof window === "undefined") {
-    return "manager";
-  }
-
-  const storedRole = window.localStorage.getItem("orchestra_role");
-  if (storedRole === "dev") {
-    return storedRole;
-  }
-
-  return "manager";
-}
 
 function NavItemButton({ item, onClick }: { item: NavItem; onClick: () => void }) {
   return (
@@ -53,7 +42,10 @@ function NavItemButton({ item, onClick }: { item: NavItem; onClick: () => void }
 export function NavBar() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const role = getCurrentRole();
+  const { signOut } = useAuth();
+  const userRole = useWorkspaceStore((state) => state.userRole);
+  const profileName = useWorkspaceStore((state) => state.profileName);
+  const role = userRole === "developer" ? "dev" : "manager";
   const viewer = viewerByRole[role];
 
   const items: NavItem[] = [
@@ -95,7 +87,7 @@ export function NavBar() {
 
       <div className="flex-1 pt-1">
         {items.map((item) => (
-          <NavItemButton key={item.key} item={item} onClick={() => navigate(item.route)} />
+          <NavItemButton key={item.key} item={item} onClick={() => (item.key === "back" ? void signOut() : navigate(item.route))} />
         ))}
       </div>
 
@@ -105,7 +97,7 @@ export function NavBar() {
             <Avatar seed={viewer.seed} size={24} name={viewer.seed} role={viewer.label} />
           </div>
 
-          <span className="truncate font-sans text-[11px] text-[rgba(250,248,245,0.5)]">{viewer.label}</span>
+          <span className="truncate font-sans text-[11px] text-[rgba(250,248,245,0.5)]">{profileName || viewer.label}</span>
         </div>
       </div>
     </aside>
