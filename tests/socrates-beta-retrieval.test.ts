@@ -168,6 +168,19 @@ describe("Socrates beta document retrieval", () => {
     expect(result).toEqual([first, second]);
   });
 
+  it("allows PM synthesis questions to use project memory even when risk terms are implicit", async () => {
+    const first = chunk({ content: "The MVP must include Stripe payments and AWS S3 lease PDF storage.", chunkIndex: 0 });
+    const second = chunk({ content: "The release timeline is two weeks and requires web plus mobile frontend delivery.", chunkIndex: 1 });
+    const { service } = serviceWithChunks([second, first]);
+
+    const result = await service.findBetaDocumentEvidence(
+      "project-1",
+      "What risks, ambiguities, dependencies, and PM follow-up questions should be resolved before development?"
+    );
+
+    expect(result).toEqual([first, second]);
+  });
+
   it("uses hybrid document retrieval before lexical fallback when wording differs", async () => {
     const semantic = chunk({
       content: "Users can reset credentials through a secure password recovery email.",
@@ -214,6 +227,27 @@ describe("Socrates beta document retrieval", () => {
     ]);
     expect(tx.socratesCitation.create).toHaveBeenCalled();
     expect(tx.socratesOpenTarget.create).toHaveBeenCalled();
+  });
+
+  it("prompts Socrates to synthesize PM risks from concrete evidence instead of abstaining on implicit wording", async () => {
+    const evidence = chunk({
+      content: "The project requires Stripe payments, AWS S3 lease PDF storage, PostgreSQL, and a 2-week delivery timeline.",
+      title: "External Beta PRD",
+      heading: "Delivery Plan"
+    });
+    const { service, generationProvider } = serviceForBetaAnswer([evidence]);
+
+    await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "What risks, ambiguities, dependencies, and PM follow-up questions should be resolved before engineering starts?",
+      assistantMessageId: "message-1"
+    });
+
+    const generationRequest = (generationProvider.generateObject as Mock).mock.calls[0]?.[0] as { systemPrompt: string };
+    expect(generationRequest.systemPrompt).toContain("For PM synthesis questions");
+    expect(generationRequest.systemPrompt).toContain("Do not abstain merely because the exact words risk, ambiguity, or dependency are absent");
   });
 
   it("returns the beta no-evidence fallback when uploaded docs do not support the question", async () => {
