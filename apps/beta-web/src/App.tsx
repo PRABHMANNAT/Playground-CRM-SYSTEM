@@ -55,13 +55,18 @@ export default function App() {
       <Route path="/" element={<LoginPage />} />
       <Route element={<AuthenticatedRoute />}>
         <Route path="/workspaces" element={<WorkspacesPage />} />
+        <Route path="/workspaces/" element={<WorkspacesPage />} />
       </Route>
       <Route element={<ProjectRoute />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/onboarding/" element={<OnboardingPage />} />
         <Route element={<AppShell />}>
           <Route path="/memory" element={<MemoryPage />} />
+          <Route path="/memory/" element={<MemoryPage />} />
           <Route path="/memory/docs/:docId/view" element={<LiveDocViewerPage />} />
+          <Route path="/memory/docs/:docId/view/" element={<LiveDocViewerPage />} />
           <Route path="/connectors" element={<ConnectorsPage />} />
+          <Route path="/connectors/" element={<ConnectorsPage />} />
         </Route>
       </Route>
       <Route path="/dashboard" element={<Navigate to="/memory" replace />} />
@@ -73,6 +78,7 @@ export default function App() {
       <Route path="/projects/:id/docs/:docId/view" element={<LegacyDocRedirect />} />
       <Route path="/projects/:id/*" element={<Navigate to="/memory" replace />} />
       <Route path="/requests" element={<Navigate to="/memory" replace />} />
+      <Route path="*" element={<Navigate to="/workspaces" replace />} />
     </Routes>
   );
 }

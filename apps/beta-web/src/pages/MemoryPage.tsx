@@ -47,8 +47,24 @@ function getDocTab(doc: Doc): Exclude<MemoryTab, "all" | "communications"> {
   return "source-docs";
 }
 
+function asText(value: unknown) {
+  if (typeof value === "string") return value;
+  if (value === null || value === undefined) return "";
+  return String(value);
+}
+
+function isDocArray(value: unknown): value is Doc[] {
+  return Array.isArray(value);
+}
+
+function isCommunicationThreadArray(value: unknown): value is CommunicationThreadSummary[] {
+  return Array.isArray(value);
+}
+
 function getFilename(doc: Doc) {
-  return doc.fileName ?? `${doc.name}${extensionMap[doc.type]}`;
+  const name = asText(doc.fileName || doc.name || "Untitled source");
+  if (doc.fileName) return name;
+  return `${name}${extensionMap[doc.type] ?? ".pdf"}`;
 }
 
 export function MemoryPage() {
@@ -78,8 +94,8 @@ export function MemoryPage() {
       getDocs(id),
       getCommunicationThreads(id).catch(() => [] as CommunicationThreadSummary[])
     ]);
-    setDocs(docItems.map((item) => ({ ...item })));
-    setCommunicationThreads(threadItems);
+    setDocs(isDocArray(docItems) ? docItems.map((item) => ({ ...item })) : []);
+    setCommunicationThreads(isCommunicationThreadArray(threadItems) ? threadItems : []);
     setLoadError(null);
   }, [id]);
 
@@ -136,7 +152,9 @@ export function MemoryPage() {
         return true;
       }
 
-      return [doc.name, doc.excerpt, doc.uploadedBy, doc.uploadedAt].some((value) => value.toLowerCase().includes(query));
+      return [doc.name, doc.excerpt, doc.uploadedBy, doc.uploadedAt].some((value) =>
+        asText(value).toLowerCase().includes(query)
+      );
     });
   }, [activeTab, docs, searchQuery]);
 
@@ -151,7 +169,7 @@ export function MemoryPage() {
         thread.accountLabel,
         thread.latestMessage?.senderLabel ?? "",
         thread.latestMessage?.excerpt ?? ""
-      ].some((value) => value.toLowerCase().includes(query));
+      ].some((value) => asText(value).toLowerCase().includes(query));
     });
   }, [activeTab, communicationThreads, searchQuery]);
 
@@ -524,7 +542,7 @@ export function MemoryPage() {
                             <div className="mt-1 flex flex-wrap items-center font-mono text-[12px] text-[#78716C]">
                               <span>{getFilename(doc)}</span>
                               <span className="mx-[6px]">·</span>
-                              <span>{doc.uploadedAt}</span>
+                              <span>{asText(doc.uploadedAt) || "Uploaded"}</span>
                             </div>
 
                             <p
@@ -536,7 +554,7 @@ export function MemoryPage() {
                                 WebkitLineClamp: 2
                               }}
                             >
-                              {doc.excerpt}
+                              {asText(doc.excerpt) || "Uploaded project memory document."}
                             </p>
                           </div>
                         </div>
@@ -581,7 +599,7 @@ export function MemoryPage() {
                               </span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center font-mono text-[12px] text-[#78716C]">
-                              <span>{thread.accountLabel}</span>
+                              <span>{asText(thread.accountLabel) || "Slack"}</span>
                               {thread.lastMessageAt ? (
                                 <>
                                   <span className="mx-[6px]">·</span>
@@ -599,7 +617,7 @@ export function MemoryPage() {
                               }}
                             >
                               {thread.latestMessage?.excerpt
-                                ? `${thread.latestMessage.senderLabel}: ${thread.latestMessage.excerpt}`
+                                ? `${asText(thread.latestMessage.senderLabel) || "Slack"}: ${asText(thread.latestMessage.excerpt)}`
                                 : "Synced Slack communication memory."}
                             </p>
                           </div>
