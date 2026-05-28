@@ -4,6 +4,7 @@ import { TbFileText } from "react-icons/tb";
 import { TbArrowUp } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import { SocratesProvider, useSocrates, type Message } from "../../context/SocratesContext";
+import { useAddSelectionToChat } from "../../hooks/useAddSelectionToChat";
 import OmniLogo from "../ui/OmniLogo";
 
 const rotatingSuggestionPools = {
@@ -174,7 +175,7 @@ function AssistantMessage({
       {message.citations?.length ? (
         <div className="mt-3 space-y-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Citations</p>
-          {message.citations.map((citation) => (
+          {dedupeCitations(message.citations).map((citation) => (
             <button
               key={`${message.id}-${citation.anchor}`}
               type="button"
@@ -308,6 +309,7 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState("");
+  const selectionChat = useAddSelectionToChat();
   const { messages, isStreaming, sendMessage, projectId } = useSocrates();
 
   const lastMessage = messages[messages.length - 1];
@@ -325,6 +327,20 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, isStreaming]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const text = (event as CustomEvent<{ text?: string }>).detail?.text?.trim();
+      if (!text) return;
+      setQuery((current) => {
+        const prefix = current.trim().length ? `${current.trim()}\n\n` : "";
+        return `${prefix}Use this selected context:\n"${text}"\n\n`;
+      });
+      window.setTimeout(() => textareaRef.current?.focus(), 0);
+    };
+    window.addEventListener("orchestra:add-to-socrates", handler);
+    return () => window.removeEventListener("orchestra:add-to-socrates", handler);
+  }, []);
 
   const emptyStateLabel = useMemo(() => {
     return "Ask about this project memory or uploaded documents.";
@@ -362,7 +378,14 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
   };
 
   return (
-    <aside style={{ width }} className="flex h-full flex-shrink-0 flex-col bg-white">
+    <aside
+      style={{ width }}
+      className="flex h-full flex-shrink-0 flex-col bg-white"
+      onMouseUp={selectionChat.captureSelection}
+      onKeyUp={selectionChat.captureSelection}
+      onBlur={selectionChat.clearSelectionBubble}
+    >
+      {selectionChat.bubbleElement}
       <header className="relative px-6 pb-5 pt-8 text-center">
         {onClose ? (
           <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[#78716C] hover:text-[#1A1612]">
@@ -447,4 +470,14 @@ export function SocratesPanel({ onClose, width = 360 }: { onClose?: () => void; 
       <SocratesPanelContent onClose={onClose} width={width} />
     </SocratesProvider>
   );
+}
+
+function dedupeCitations(citations: NonNullable<Message["citations"]>) {
+  const seen = new Set<string>();
+  return citations.filter((citation) => {
+    const key = `${citation.documentId ?? "unknown"}:${citation.anchor}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

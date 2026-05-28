@@ -75,6 +75,14 @@ function normalizedUploadExtension(fileName: string) {
   return match ? `.${match[1]}` : "";
 }
 
+function extensionForMimeType(mimeType: string) {
+  if (mimeType === "application/pdf") return ".pdf";
+  if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return ".docx";
+  if (mimeType === "text/markdown") return ".md";
+  if (mimeType === "text/plain") return ".txt";
+  return "";
+}
+
 function isLikelyUtf8Text(buffer: Buffer) {
   const sample = buffer.subarray(0, Math.min(buffer.length, binarySniffBytes));
   if (sample.length === 0) return true;
@@ -708,6 +716,18 @@ export class DocumentService {
     this.observeViewerActionDuration(startedAt, "open_document", member.projectRole);
 
     return payload;
+  }
+
+  async getOriginalFile(projectId: string, documentId: string, actorUserId: string) {
+    const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    const document = await this.ensureAccessibleDocument(projectId, documentId, member.projectRole);
+    const version = await this.resolveDocumentVersion(projectId, document, undefined, true);
+    const buffer = await this.storage.getObject(version.fileKey);
+    return {
+      buffer,
+      contentType: version.mimeType,
+      fileName: `${document.title}${extensionForMimeType(version.mimeType)}`
+    };
   }
 
   async getAnchor(
@@ -2411,6 +2431,7 @@ export class DocumentService {
     version: {
       id: string;
       status: string;
+      mimeType?: string;
       parseRevision: number;
       parseConfidence: Prisma.Decimal | string | null;
       sourceLabel: string | null;
@@ -2422,6 +2443,7 @@ export class DocumentService {
     return {
       id: version.id,
       status: version.status,
+      mimeType: "mimeType" in version ? version.mimeType : null,
       parseRevision: version.parseRevision,
       parseConfidence: version.parseConfidence ? Number(version.parseConfidence) : null,
       sourceLabel: version.sourceLabel,

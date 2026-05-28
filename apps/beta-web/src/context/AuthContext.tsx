@@ -3,9 +3,11 @@ import {
   createProject,
   getMe,
   hasAccessToken,
+  joinWorkspace as joinWorkspaceApi,
   loadActiveProject,
   login,
   logout,
+  setActiveProject as setActiveProjectApi,
   signup,
   type AuthUser,
   type ProjectSummary
@@ -18,9 +20,12 @@ type AuthContextValue = {
   status: AuthStatus;
   user: AuthUser | null;
   activeProject: ProjectSummary | null;
+  projects: ProjectSummary[];
   error: string | null;
   signIn: (input: { email: string; password: string; projectName?: string }) => Promise<void>;
   createAccount: (input: { orgName: string; displayName: string; email: string; password: string; projectName: string }) => Promise<void>;
+  joinWorkspace: (input: { email: string; password: string; code: string }) => Promise<void>;
+  selectProject: (projectId: string) => Promise<ProjectSummary | null>;
   signOut: () => Promise<void>;
   refreshProject: () => Promise<ProjectSummary | null>;
 };
@@ -31,10 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const refreshProject = useCallback(async () => {
-    const { activeProject: nextProject } = await loadActiveProject();
+    const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
+    setProjects(nextProjects);
     setActiveProject(nextProject);
     return nextProject;
   }, []);
@@ -44,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus("anonymous");
       setUser(null);
       setActiveProject(null);
+      setProjects([]);
       return;
     }
 
@@ -59,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logout();
       setUser(null);
       setActiveProject(null);
+      setProjects([]);
       setStatus("anonymous");
     }
   }, [refreshProject]);
@@ -113,10 +122,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [ensureProject]
   );
 
+  const joinWorkspace = useCallback(
+    async (input: { email: string; password: string; code: string }) => {
+      setError(null);
+      const nextUser = await joinWorkspaceApi(input);
+      setUser(nextUser);
+      await refreshProject();
+      setStatus("authenticated");
+    },
+    [refreshProject]
+  );
+
+  const selectProject = useCallback(
+    async (projectId: string) => {
+      const project = projects.find((item) => item.id === projectId) ?? null;
+      if (!project) return null;
+      setActiveProjectApi(project);
+      setActiveProject(project);
+      return project;
+    },
+    [projects]
+  );
+
   const signOut = useCallback(async () => {
     await logout();
     setUser(null);
     setActiveProject(null);
+    setProjects([]);
     setStatus("anonymous");
   }, []);
 
@@ -125,13 +157,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       activeProject,
+      projects,
       error,
       signIn,
       createAccount,
+      joinWorkspace,
+      selectProject,
       signOut,
       refreshProject
     }),
-    [activeProject, createAccount, error, refreshProject, signIn, signOut, status, user]
+    [activeProject, createAccount, error, joinWorkspace, projects, refreshProject, selectProject, signIn, signOut, status, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

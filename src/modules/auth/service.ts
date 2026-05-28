@@ -6,6 +6,7 @@ import { hashToken, type JwtUser, type TypedJwtUser } from "../../lib/auth/jwt.j
 import { hashPassword, verifyPassword } from "../../lib/auth/password.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
+import { hashProjectJoinCode, normalizeProjectJoinCode } from "../projects/join-codes.js";
 
 export class AuthService {
   constructor(
@@ -98,6 +99,129 @@ export class AuthService {
     if (!valid) {
       throw new AppError(401, "Invalid credentials", "invalid_credentials");
     }
+
+    const tokens = await this.issueTokens({
+      userId: user.id,
+      orgId: user.orgId,
+      workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
+      globalRole: user.globalRole
+    });
+
+    return { user, ...tokens };
+  }
+
+  async joinWorkspace(input: { email: string; password: string; code: string }) {
+    const email = normalizeEmail(input.email);
+    const normalizedCode = normalizeProjectJoinCode(input.code);
+    const now = new Date();
+    const joinCode = await this.prisma.projectJoinCode.findUnique({
+      where: { codeHash: hashProjectJoinCode(normalizedCode) },
+      include: {
+        project: {
+          select: {
+            id: true,
+            orgId: true,
+            name: true
+          }
+        }
+      }
+    });
+
+    if (
+      !joinCode ||
+      joinCode.revokedAt ||
+      joinCode.expiresAt <= now ||
+      joinCode.useCount >= joinCode.maxUses
+    ) {
+      throw new AppError(410, "Workspace invite code is expired, revoked, or already used", "join_code_unavailable");
+    }
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        email,
+        isActive: true
+      }
+    });
+
+    if (users.length > 1) {
+      throw new AppError(401, "Invalid credentials", "invalid_credentials");
+    }
+
+    let user = users[0] ?? null;
+    if (user) {
+      if (!user.passwordHash) {
+        throw new AppError(401, "Invalid credentials", "invalid_credentials");
+      }
+      const valid = await verifyPassword(input.password, user.passwordHash);
+      if (!valid) {
+        throw new AppError(401, "Invalid credentials", "invalid_credentials");
+      }
+    }
+
+    const passwordHash = user ? null : await hashPassword(input.password, this.env.PASSWORD_HASH_COST);
+    user = await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.projectJoinCode.updateMany({
+        where: {
+          id: joinCode.id,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          useCount: { lt: joinCode.maxUses }
+        },
+        data: { useCount: { increment: 1 } }
+      });
+
+      if (consumed.count !== 1) {
+        throw new AppError(410, "Workspace invite code is expired, revoked, or already used", "join_code_unavailable");
+      }
+
+      const nextUser =
+        user ??
+        (await tx.user.create({
+          data: {
+            orgId: joinCode.orgId,
+            email,
+            passwordHash: passwordHash!,
+            displayName: displayNameFromEmail(email),
+            globalRole: "member",
+            workspaceRoleDefault: "dev"
+          }
+        }));
+
+      await tx.projectMember.upsert({
+        where: {
+          projectId_userId: {
+            projectId: joinCode.projectId,
+            userId: nextUser.id
+          }
+        },
+        create: {
+          projectId: joinCode.projectId,
+          userId: nextUser.id,
+          projectRole: joinCode.projectRole,
+          isActive: true,
+          roleInProject: "Beta teammate"
+        },
+        update: {
+          projectRole: joinCode.projectRole,
+          isActive: true
+        }
+      });
+
+      return nextUser;
+    });
+
+    await this.auditService.record({
+      orgId: joinCode.orgId,
+      projectId: joinCode.projectId,
+      actorUserId: user.id,
+      eventType: "project_join_code_redeemed",
+      entityType: "project_join_code",
+      entityId: joinCode.id,
+      payload: {
+        userId: user.id,
+        projectRole: joinCode.projectRole
+      }
+    });
 
     const tokens = await this.issueTokens({
       userId: user.id,
@@ -232,4 +356,9 @@ export class AuthService {
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+function displayNameFromEmail(email: string) {
+  const localPart = email.split("@")[0]?.trim();
+  return localPart && localPart.length >= 2 ? localPart : "Beta teammate";
 }

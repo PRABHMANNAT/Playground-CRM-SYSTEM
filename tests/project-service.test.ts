@@ -6,7 +6,8 @@ function createDeps() {
     project: {
       create: vi.fn(),
       findFirst: vi.fn(),
-      findUnique: vi.fn()
+      findUnique: vi.fn(),
+      findMany: vi.fn()
     },
     user: {
       findFirst: vi.fn()
@@ -17,6 +18,12 @@ function createDeps() {
       count: vi.fn(),
       upsert: vi.fn(),
       update: vi.fn()
+    },
+    projectJoinCode: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn()
     },
     jobRun: {
       upsert: vi.fn()
@@ -35,6 +42,84 @@ function createDeps() {
 }
 
 describe("ProjectService membership management", () => {
+  it("lists every active project membership for the user across organizations", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.project.findMany.mockResolvedValue([
+      { id: "project-owned", orgId: "org-owned", name: "Owned workspace", members: [] },
+      { id: "project-shared", orgId: "org-shared", name: "Shared workspace", members: [] }
+    ]);
+
+    const service = new ProjectService(prisma, auditService, jobs);
+    const projects = await service.listProjects("user-1", "org-owned");
+
+    expect(projects.map((project: { id: string }) => project.id)).toEqual(["project-owned", "project-shared"]);
+    expect(prisma.project.findMany).toHaveBeenCalledWith({
+      where: {
+        members: {
+          some: {
+            userId: "user-1",
+            isActive: true
+          }
+        }
+      },
+      include: {
+        members: true
+      },
+      orderBy: {
+        createdAt: "desc"
+      }
+    });
+  });
+
+  it("lets a project manager create and revoke one-time workspace join codes without storing plaintext", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst.mockResolvedValue({ id: "manager-member", projectRole: "manager" });
+    prisma.project.findUnique.mockResolvedValue({ id: "project-1", orgId: "org-1", name: "Shared workspace" });
+    prisma.projectJoinCode.create.mockImplementation(async (args: any) => ({
+      id: "code-1",
+      projectId: args.data.projectId,
+      orgId: args.data.orgId,
+      codeHash: args.data.codeHash,
+      codePrefix: args.data.codePrefix,
+      projectRole: args.data.projectRole,
+      maxUses: args.data.maxUses,
+      useCount: args.data.useCount,
+      expiresAt: args.data.expiresAt,
+      revokedAt: null,
+      createdAt: new Date("2026-05-28T00:00:00.000Z")
+    }));
+    prisma.projectJoinCode.updateMany.mockResolvedValue({ count: 1 });
+    prisma.projectJoinCode.findFirst.mockResolvedValue({
+      id: "code-1",
+      projectId: "project-1",
+      revokedAt: new Date("2026-05-28T00:10:00.000Z")
+    });
+
+    const service = new ProjectService(prisma, auditService, jobs);
+    const result = await service.createJoinCode("project-1", "manager-1");
+
+    expect(result.code).toMatch(/^ORCH-[A-Z0-9]{6}-[A-Z0-9]{6}$/);
+    expect(result.projectRole).toBe("dev");
+    expect(result.maxUses).toBe(1);
+    expect(prisma.projectJoinCode.create.mock.calls[0][0].data.codeHash).not.toBe(result.code);
+    expect(prisma.projectJoinCode.create.mock.calls[0][0].data).toMatchObject({
+      projectId: "project-1",
+      orgId: "org-1",
+      createdBy: "manager-1",
+      projectRole: "dev",
+      maxUses: 1,
+      useCount: 0
+    });
+
+    await service.revokeJoinCode("project-1", "code-1", "manager-1");
+    expect(prisma.projectJoinCode.updateMany).toHaveBeenCalledWith({
+      where: { id: "code-1", projectId: "project-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date), revokedBy: "manager-1" }
+    });
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_join_code_created" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_join_code_revoked" }));
+  });
+
   it("does not enqueue dashboard refreshes when creating projects in MVP beta mode", async () => {
     const { prisma, auditService, jobs } = createDeps();
     prisma.project.findFirst.mockResolvedValue(null);

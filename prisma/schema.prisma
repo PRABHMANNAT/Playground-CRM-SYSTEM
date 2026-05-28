@@ -875,6 +875,7 @@ model Organization {
   fdeRationaleTraces FdeRationaleTrace[]
   fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
   editorConnectors ProjectEditorConnector[]
+  projectJoinCodes ProjectJoinCode[]
 
   @@map("organizations")
 }
@@ -941,6 +942,7 @@ model User {
   createdFdeRationaleTraces FdeRationaleTrace[] @relation("fde_rationale_trace_creator")
   createdFdeDecisionLinks FdeDecisionEngineeringLink[] @relation("fde_decision_link_creator")
   editorConnectors ProjectEditorConnector[] @relation("editor_connector_creator")
+  createdProjectJoinCodes ProjectJoinCode[] @relation("project_join_code_creator")
 
   @@unique([orgId, email])
   @@map("users")
@@ -1031,6 +1033,7 @@ model Project {
   fdeRationaleTraces FdeRationaleTrace[]
   fdeDecisionEngineeringLinks FdeDecisionEngineeringLink[]
   editorConnectors ProjectEditorConnector[]
+  joinCodes ProjectJoinCode[]
 
   @@unique([orgId, slug])
   @@map("projects")
@@ -1060,6 +1063,31 @@ model ProjectMember {
   @@unique([projectId, userId])
   @@index([projectId, canApproveTruthChanges, isActive])
   @@map("project_members")
+}
+
+model ProjectJoinCode {
+  id           String      @id @default(uuid()) @db.Uuid
+  projectId    String      @map("project_id") @db.Uuid
+  orgId        String      @map("org_id") @db.Uuid
+  codeHash     String      @unique @map("code_hash")
+  codePrefix   String      @map("code_prefix")
+  projectRole  ProjectRole @default(dev) @map("project_role")
+  maxUses      Int         @default(1) @map("max_uses")
+  useCount     Int         @default(0) @map("use_count")
+  expiresAt    DateTime    @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  revokedBy    String?     @map("revoked_by") @db.Uuid
+  createdBy    String      @map("created_by") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      Project     @relation(fields: [projectId], references: [id])
+  organization Organization @relation(fields: [orgId], references: [id])
+  creator      User        @relation("project_join_code_creator", fields: [createdBy], references: [id])
+
+  @@index([projectId, revokedAt])
+  @@index([orgId, expiresAt])
+  @@index([codePrefix])
+  @@map("project_join_codes")
 }
 
 model ProjectResponsibility {

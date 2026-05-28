@@ -168,6 +168,22 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get(
+    "/projects/:projectId/documents/:documentId/file",
+    authGuard(async (request, reply) => {
+      const params = documentParamsSchema.parse(request.params);
+      const result = await request.appContext.services.documentService.getOriginalFile(
+        params.projectId,
+        params.documentId,
+        request.authUser!.userId
+      );
+      return reply
+        .header("content-type", result.contentType)
+        .header("content-disposition", `inline; filename="${result.fileName.replace(/"/g, "")}"`)
+        .send(result.buffer);
+    })
+  );
+
+  app.get(
     "/projects/:projectId/documents/:documentId/anchors/:anchorId",
     authGuard(async (request) => {
       const params = anchorParamsSchema.parse(request.params);

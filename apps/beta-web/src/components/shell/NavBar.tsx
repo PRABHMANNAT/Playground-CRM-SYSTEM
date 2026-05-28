@@ -82,7 +82,7 @@ export function NavBar() {
           <span className="font-sans text-[13px] leading-none text-white">O</span>
         </div>
 
-        <span className="truncate font-sans text-[13px] text-[#FAF8F5]">ORCHESTRA</span>
+        <span className="truncate font-sans text-[13px] text-[#FAF8F5]">OrchestraOS</span>
       </div>
 
       <div className="flex-1 pt-1">

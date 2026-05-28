@@ -27,6 +27,10 @@ const memberParamsSchema = projectParamsSchema.extend({
   memberId: z.string().uuid()
 });
 
+const joinCodeParamsSchema = projectParamsSchema.extend({
+  codeId: z.string().uuid()
+});
+
 const truthApproverBodySchema = z.object({
   memberId: z.string().uuid()
 });
@@ -98,6 +102,43 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
       const params = projectParamsSchema.parse(request.params);
       const result = await request.appContext.services.projectService.getMembers(
         params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/join-codes",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectService.createJoinCode(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
+    "/projects/:projectId/join-codes",
+    authGuard(async (request) => {
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectService.listJoinCodes(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.post(
+    "/projects/:projectId/join-codes/:codeId/revoke",
+    authGuard(async (request) => {
+      const params = joinCodeParamsSchema.parse(request.params);
+      const result = await request.appContext.services.projectService.revokeJoinCode(
+        params.projectId,
+        params.codeId,
         request.authUser!.userId
       );
       return { data: result, meta: null, error: null };

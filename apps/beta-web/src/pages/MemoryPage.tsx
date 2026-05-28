@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
-import { getDocs, uploadDoc } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import { createJoinCode, getDocs, listJoinCodes, revokeJoinCode, uploadDoc, type ProjectJoinCode } from "../lib/api";
 import type { Doc } from "../lib/types";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
@@ -41,6 +42,7 @@ function getFilename(doc: Doc) {
 
 export function MemoryPage() {
   const navigate = useNavigate();
+  const { activeProject, projects, selectProject } = useAuth();
   const id = useWorkspaceStore((state) => state.activeProjectId);
   const quickFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -52,6 +54,10 @@ export function MemoryPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [quickMode, setQuickMode] = useState<"pdf" | "docx">("pdf");
   const [quickFile, setQuickFile] = useState<File | null>(null);
+  const [joinCodes, setJoinCodes] = useState<ProjectJoinCode[]>([]);
+  const [newJoinCode, setNewJoinCode] = useState<ProjectJoinCode | null>(null);
+  const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
+  const [joinCodeBusy, setJoinCodeBusy] = useState(false);
 
   const loadDocs = useCallback(async () => {
     if (!id) return;
@@ -70,6 +76,24 @@ export function MemoryPage() {
       isCancelled = true;
     };
   }, [loadDocs]);
+
+  useEffect(() => {
+    let isCancelled = false;
+    if (!id) return;
+    void listJoinCodes(id)
+      .then((codes) => {
+        if (!isCancelled) {
+          setJoinCodes(codes);
+          setJoinCodeError(null);
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) setJoinCodes([]);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     if (!id || !docs.some((doc) => doc.status === "processing")) return;
@@ -133,6 +157,32 @@ export function MemoryPage() {
     }
   };
 
+  const handleCreateJoinCode = async () => {
+    if (!id || joinCodeBusy) return;
+    setJoinCodeBusy(true);
+    setJoinCodeError(null);
+    try {
+      const code = await createJoinCode(id);
+      setNewJoinCode(code);
+      setJoinCodes((current) => [code, ...current]);
+      await navigator.clipboard?.writeText(code.code ?? "").catch(() => undefined);
+    } catch (error) {
+      setJoinCodeError(error instanceof Error ? error.message : "Could not create workspace code.");
+    } finally {
+      setJoinCodeBusy(false);
+    }
+  };
+
+  const handleRevokeJoinCode = async (codeId: string) => {
+    if (!id) return;
+    try {
+      await revokeJoinCode(id, codeId);
+      setJoinCodes((current) => current.map((code) => (code.id === codeId ? { ...code, revokedAt: new Date().toISOString() } : code)));
+    } catch (error) {
+      setJoinCodeError(error instanceof Error ? error.message : "Could not revoke workspace code.");
+    }
+  };
+
   return (
     <section className="relative h-full overflow-y-auto bg-bg">
       <div className="flex min-h-full">
@@ -148,6 +198,22 @@ export function MemoryPage() {
               <p className="mb-10 mt-4 max-w-[760px] font-sans text-[15px] leading-7 text-[#78716C]">
                 Upload project docs and ask Socrates from one shared project memory.
               </p>
+              {projects.length > 1 ? (
+                <label className="mb-8 block max-w-[420px]">
+                  <span className="font-mono text-[11px] tracking-[0.16em] text-[#78716C]">WORKSPACE</span>
+                  <select
+                    value={activeProject?.id ?? ""}
+                    onChange={(event) => void selectProject(event.target.value)}
+                    className="mt-2 w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-3 font-sans text-[14px] text-[#1A1612] outline-none"
+                  >
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
 
             <div className="mb-10 rounded-[20px] border border-[rgba(26,22,18,0.08)] bg-white p-6 shadow-[0_4px_20px_rgba(26,22,18,0.04)]">
@@ -218,6 +284,75 @@ export function MemoryPage() {
               {uploadError ? (
                 <p className="mt-3 rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
                   {uploadError}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mb-10 rounded-[20px] border border-[rgba(26,22,18,0.08)] bg-white p-6 shadow-[0_4px_20px_rgba(26,22,18,0.04)]">
+              <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <p className="font-mono text-[11px] tracking-[0.16em] text-[rgba(120,113,108,0.65)]">SHARE WORKSPACE</p>
+                  <p className="mt-2 font-sans text-[18px] font-medium text-[#1A1612]">Invite a teammate</p>
+                  <p className="mt-2 max-w-[560px] font-sans text-[13px] leading-6 text-[#78716C]">
+                    Generate a one-time code so another email can join this workspace and see the same uploaded docs.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateJoinCode()}
+                  disabled={joinCodeBusy || !id}
+                  className="inline-flex items-center justify-center rounded-xl bg-[#1A1612] px-5 py-3 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {joinCodeBusy ? "Creating..." : "Create code"}
+                </button>
+              </div>
+              {newJoinCode?.code ? (
+                <div className="mt-5 rounded-2xl border border-[#B8543D]/20 bg-[#FFF7F2] p-4">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Shown once</p>
+                  <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <code className="font-mono text-[18px] tracking-[0.08em] text-[#1A1612]">{newJoinCode.code}</code>
+                    <button
+                      type="button"
+                      onClick={() => void navigator.clipboard?.writeText(newJoinCode.code ?? "")}
+                      className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-2 font-sans text-[12px] text-[#1A1612] hover:bg-[#FAF8F5]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p className="mt-2 font-sans text-[12px] text-[#78716C]">
+                    Expires {new Date(newJoinCode.expiresAt).toLocaleString()}. Grants dev access.
+                  </p>
+                </div>
+              ) : null}
+              {joinCodes.length ? (
+                <div className="mt-5 space-y-2">
+                  {joinCodes.slice(0, 4).map((code) => {
+                    const inactive = Boolean(code.revokedAt) || code.useCount >= code.maxUses || new Date(code.expiresAt).getTime() < Date.now();
+                    return (
+                      <div key={code.id} className="flex items-center justify-between gap-3 rounded-xl border border-[rgba(26,22,18,0.08)] px-4 py-3">
+                        <div>
+                          <p className="font-mono text-[11px] tracking-[0.12em] text-[#5A5450]">{code.codePrefix}...</p>
+                          <p className="mt-1 font-sans text-[12px] text-[#78716C]">
+                            {inactive ? "Inactive" : "Active"} · {code.useCount}/{code.maxUses} used
+                          </p>
+                        </div>
+                        {!inactive ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeJoinCode(code.id)}
+                            className="rounded-lg px-3 py-2 font-sans text-[12px] text-[#9E3B2E] hover:bg-[#9E3B2E]/5"
+                          >
+                            Revoke
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {joinCodeError ? (
+                <p className="mt-3 rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
+                  {joinCodeError}
                 </p>
               ) : null}
             </div>

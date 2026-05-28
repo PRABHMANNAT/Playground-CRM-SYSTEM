@@ -15,6 +15,10 @@ const loginSchema = z.object({
   password: z.string().min(8)
 });
 
+const joinWorkspaceSchema = loginSchema.extend({
+  code: z.string().trim().regex(/^ORCH-[A-Z0-9]{6}-[A-Z0-9]{6}$/i, "Enter a valid OrchestraOS workspace code")
+});
+
 const refreshSchema = z.object({
   refreshToken: z.string().min(1)
 });
@@ -46,6 +50,27 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
   app.post("/login", authRateLimit, async (request) => {
     const body = loginSchema.parse(request.body);
     const result = await request.appContext.services.authService.login(body);
+    return {
+      data: {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+        user: {
+          id: result.user.id,
+          orgId: result.user.orgId,
+          email: result.user.email,
+          displayName: result.user.displayName,
+          globalRole: result.user.globalRole,
+          workspaceRoleDefault: result.user.workspaceRoleDefault
+        }
+      },
+      meta: null,
+      error: null
+    };
+  });
+
+  app.post("/join-workspace", authRateLimit, async (request) => {
+    const body = joinWorkspaceSchema.parse(request.body);
+    const result = await request.appContext.services.authService.joinWorkspace(body);
     return {
       data: {
         accessToken: result.accessToken,

@@ -17,6 +17,174 @@ function createRefreshToken(payload: Record<string, unknown>) {
 }
 
 describe("AuthService refresh token safety", () => {
+  it("lets an existing user join a second workspace with a valid one-time code", async () => {
+    const existingUser = {
+      id: "user-1",
+      orgId: "org-owned",
+      email: "dev@example.com",
+      passwordHash: "$2b$08$wiPjiOQcgiXB2J2UIrCVWug6AjOqbysInKRlkKvr1LMsW6FVMceAe",
+      displayName: "Dev User",
+      globalRole: "member",
+      workspaceRoleDefault: "dev",
+      isActive: true
+    };
+    const prisma = {
+      user: {
+        findMany: vi.fn(async () => [existingUser]),
+        create: vi.fn()
+      },
+      projectJoinCode: {
+        findUnique: vi.fn(async () => ({
+          id: "code-1",
+          projectId: "project-shared",
+          orgId: "org-shared",
+          codeHash: "hashed",
+          projectRole: "dev",
+          maxUses: 1,
+          useCount: 0,
+          expiresAt: new Date(Date.now() + 60_000),
+          revokedAt: null,
+          project: { id: "project-shared", orgId: "org-shared" }
+        })),
+        updateMany: vi.fn(async () => ({ count: 1 }))
+      },
+      projectMember: {
+        upsert: vi.fn(async () => ({ id: "member-1" }))
+      },
+      refreshToken: { create: vi.fn(async () => undefined) },
+      $transaction: vi.fn(async (callback) => callback(prisma))
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    const result = await service.joinWorkspace({
+      email: "DEV@example.com",
+      password: "Password123!",
+      code: "ORCH-ABC123-DEF456"
+    });
+
+    expect(result.user.id).toBe("user-1");
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.projectJoinCode.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "code-1",
+        revokedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+        useCount: { lt: 1 }
+      },
+      data: { useCount: { increment: 1 } }
+    });
+    expect(prisma.projectMember.upsert).toHaveBeenCalledWith({
+      where: { projectId_userId: { projectId: "project-shared", userId: "user-1" } },
+      create: {
+        projectId: "project-shared",
+        userId: "user-1",
+        projectRole: "dev",
+        isActive: true,
+        roleInProject: "Beta teammate"
+      },
+      update: {
+        projectRole: "dev",
+        isActive: true
+      }
+    });
+    expect(result.accessToken).toBeTruthy();
+  });
+
+  it("creates a new user when joining a workspace with a valid code", async () => {
+    const prisma = {
+      user: {
+        findMany: vi.fn(async () => []),
+        create: vi.fn(async (args) => ({
+          id: "new-user-1",
+          orgId: args.data.orgId,
+          email: args.data.email,
+          passwordHash: args.data.passwordHash,
+          displayName: args.data.displayName,
+          globalRole: args.data.globalRole,
+          workspaceRoleDefault: args.data.workspaceRoleDefault,
+          isActive: true
+        }))
+      },
+      projectJoinCode: {
+        findUnique: vi.fn(async () => ({
+          id: "code-1",
+          projectId: "project-shared",
+          orgId: "org-shared",
+          projectRole: "dev",
+          maxUses: 1,
+          useCount: 0,
+          expiresAt: new Date(Date.now() + 60_000),
+          revokedAt: null,
+          project: { id: "project-shared", orgId: "org-shared" }
+        })),
+        updateMany: vi.fn(async () => ({ count: 1 }))
+      },
+      projectMember: {
+        upsert: vi.fn(async () => ({ id: "member-1" }))
+      },
+      refreshToken: { create: vi.fn(async () => undefined) },
+      $transaction: vi.fn(async (callback) => callback(prisma))
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    const result = await service.joinWorkspace({
+      email: "new@example.com",
+      password: "Password123!",
+      code: "ORCH-ABC123-DEF456"
+    });
+
+    expect(result.user.id).toBe("new-user-1");
+    expect(prisma.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: "org-shared",
+        email: "new@example.com",
+        displayName: "new",
+        globalRole: "member",
+        workspaceRoleDefault: "dev"
+      })
+    });
+    expect(prisma.projectMember.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { projectId_userId: { projectId: "project-shared", userId: "new-user-1" } }
+    }));
+  });
+
+  it("rejects expired, revoked, or already-used workspace codes", async () => {
+    const prisma = {
+      user: { findMany: vi.fn() },
+      projectJoinCode: {
+        findUnique: vi.fn(async () => ({
+          id: "code-1",
+          projectId: "project-shared",
+          orgId: "org-shared",
+          projectRole: "dev",
+          maxUses: 1,
+          useCount: 1,
+          expiresAt: new Date(Date.now() + 60_000),
+          revokedAt: null,
+          project: { id: "project-shared", orgId: "org-shared" }
+        })),
+        updateMany: vi.fn()
+      },
+      projectMember: { upsert: vi.fn() },
+      refreshToken: { create: vi.fn() },
+      $transaction: vi.fn()
+    } as any;
+    const service = new AuthService(prisma, env, { record: vi.fn() } as any);
+
+    await expect(
+      service.joinWorkspace({
+        email: "dev@example.com",
+        password: "Password123!",
+        code: "ORCH-ABC123-DEF456"
+      })
+    ).rejects.toMatchObject({
+      statusCode: 410,
+      code: "join_code_unavailable"
+    });
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
+    expect(prisma.projectMember.upsert).not.toHaveBeenCalled();
+  });
+
   it("normalizes signup and login emails before policy and lookup checks", async () => {
     const prisma = {
       user: {

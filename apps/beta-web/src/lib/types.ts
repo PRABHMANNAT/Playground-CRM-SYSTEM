@@ -35,6 +35,7 @@ export interface DocViewerPayload {
   version?: string | {
     id: string;
     status: string;
+    mimeType?: string | null;
     parseRevision: number;
     parseConfidence: number | null;
     sourceLabel: string | null;

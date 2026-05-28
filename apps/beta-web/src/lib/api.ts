@@ -21,6 +21,19 @@ export interface ProjectSummary {
   description?: string | null;
 }
 
+export interface ProjectJoinCode {
+  id: string;
+  projectId: string;
+  code?: string;
+  codePrefix: string;
+  projectRole: "manager" | "dev" | "client";
+  maxUses: number;
+  useCount: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
 interface AuthPayload {
   accessToken: string;
   refreshToken: string;
@@ -138,6 +151,16 @@ export async function signup(input: { orgName: string; email: string; password: 
   return result.user;
 }
 
+export async function joinWorkspace(input: { email: string; password: string; code: string }) {
+  const result = await rawJson<AuthPayload>("/v1/auth/join-workspace", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+  writeTokens(result.accessToken, result.refreshToken);
+  applyUser(result.user);
+  return result.user;
+}
+
 export async function getMe() {
   const user = await apiJson<AuthUser>("/v1/auth/me");
   applyUser(user);
@@ -177,6 +200,28 @@ export async function loadActiveProject() {
     useWorkspaceStore.getState().setActiveProject(project.id, project.name);
   }
   return { projects, activeProject: project };
+}
+
+export function setActiveProject(project: ProjectSummary) {
+  useWorkspaceStore.getState().setActiveProject(project.id, project.name);
+}
+
+export async function createJoinCode(projectId: string) {
+  return apiJson<ProjectJoinCode>(`/v1/projects/${projectId}/join-codes`, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+}
+
+export async function listJoinCodes(projectId: string) {
+  return apiJson<ProjectJoinCode[]>(`/v1/projects/${projectId}/join-codes`);
+}
+
+export async function revokeJoinCode(projectId: string, codeId: string) {
+  return apiJson<ProjectJoinCode | null>(`/v1/projects/${projectId}/join-codes/${codeId}/revoke`, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
 }
 
 export const getUserRole = async (): Promise<UserRole> => useWorkspaceStore.getState().userRole;
@@ -232,6 +277,19 @@ export const getDocViewer = async (projectId: string, docId: string): Promise<Do
     if (canUseMockFallback()) return mock.mockDocViewer;
     throw error;
   }
+};
+
+export const getDocFileBlob = async (projectId: string, docId: string): Promise<Blob> => {
+  const response = await fetch(`${API_BASE_URL}/v1/projects/${projectId}/documents/${docId}/file`, {
+    headers: authHeaders()
+  });
+  if (response.status === 401 && (await refreshAccessToken())) {
+    return getDocFileBlob(projectId, docId);
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load original document: ${response.status}`);
+  }
+  return response.blob();
 };
 
 export const getAnchorProvenance = async (

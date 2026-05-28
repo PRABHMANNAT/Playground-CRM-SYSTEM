@@ -13,6 +13,11 @@ import {
 } from "../../lib/mvp/policy.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
+import {
+  generateProjectJoinCode,
+  getProjectJoinCodePrefix,
+  hashProjectJoinCode
+} from "./join-codes.js";
 
 const safeProjectMemberUserSelect = {
   id: true,
@@ -74,9 +79,9 @@ export class ProjectService {
   }
 
   async listProjects(userId: string, orgId: string) {
+    void orgId;
     return this.prisma.project.findMany({
       where: {
-        orgId,
         members: {
           some: {
             userId,
@@ -91,6 +96,139 @@ export class ProjectService {
         createdAt: "desc"
       }
     });
+  }
+
+  async createJoinCode(projectId: string, actorUserId: string) {
+    await this.ensureProjectManager(projectId, actorUserId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, orgId: true, name: true }
+    });
+
+    if (!project) {
+      throw new AppError(404, "Project not found", "project_not_found");
+    }
+
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = generateProjectJoinCode();
+      try {
+        const created = await this.prisma.projectJoinCode.create({
+          data: {
+            projectId,
+            orgId: project.orgId,
+            codeHash: hashProjectJoinCode(code),
+            codePrefix: getProjectJoinCodePrefix(code),
+            projectRole: "dev",
+            maxUses: 1,
+            useCount: 0,
+            expiresAt,
+            createdBy: actorUserId
+          }
+        });
+
+        await this.auditService.record({
+          orgId: project.orgId,
+          projectId,
+          actorUserId,
+          eventType: "project_join_code_created",
+          entityType: "project_join_code",
+          entityId: created.id,
+          payload: {
+            codePrefix: created.codePrefix,
+            projectRole: created.projectRole,
+            maxUses: created.maxUses,
+            expiresAt: created.expiresAt.toISOString()
+          }
+        });
+
+        return {
+          id: created.id,
+          projectId: created.projectId,
+          code,
+          codePrefix: created.codePrefix,
+          projectRole: created.projectRole,
+          maxUses: created.maxUses,
+          useCount: created.useCount,
+          expiresAt: created.expiresAt,
+          revokedAt: created.revokedAt,
+          createdAt: created.createdAt
+        };
+      } catch (error) {
+        const maybePrismaError = error as { code?: string };
+        if (maybePrismaError.code !== "P2002" || attempt === 4) {
+          throw error;
+        }
+      }
+    }
+
+    throw new AppError(500, "Could not generate workspace join code", "join_code_generation_failed");
+  }
+
+  async listJoinCodes(projectId: string, actorUserId: string) {
+    await this.ensureProjectManager(projectId, actorUserId);
+    return this.prisma.projectJoinCode.findMany({
+      where: { projectId },
+      select: {
+        id: true,
+        projectId: true,
+        codePrefix: true,
+        projectRole: true,
+        maxUses: true,
+        useCount: true,
+        expiresAt: true,
+        revokedAt: true,
+        createdAt: true
+      },
+      orderBy: { createdAt: "desc" }
+    });
+  }
+
+  async revokeJoinCode(projectId: string, codeId: string, actorUserId: string) {
+    await this.ensureProjectManager(projectId, actorUserId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { orgId: true }
+    });
+    if (!project) {
+      throw new AppError(404, "Project not found", "project_not_found");
+    }
+
+    const updated = await this.prisma.projectJoinCode.updateMany({
+      where: { id: codeId, projectId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedBy: actorUserId }
+    });
+
+    if (updated.count !== 1) {
+      throw new AppError(404, "Workspace join code not found", "join_code_not_found");
+    }
+
+    const code = await this.prisma.projectJoinCode.findFirst({
+      where: { id: codeId, projectId },
+      select: {
+        id: true,
+        projectId: true,
+        codePrefix: true,
+        projectRole: true,
+        maxUses: true,
+        useCount: true,
+        expiresAt: true,
+        revokedAt: true,
+        createdAt: true
+      }
+    });
+
+    await this.auditService.record({
+      orgId: project.orgId,
+      projectId,
+      actorUserId,
+      eventType: "project_join_code_revoked",
+      entityType: "project_join_code",
+      entityId: codeId,
+      payload: { codePrefix: code?.codePrefix ?? null }
+    });
+
+    return code;
   }
 
   async getProject(projectId: string, userId: string) {
