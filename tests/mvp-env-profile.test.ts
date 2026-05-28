@@ -72,11 +72,9 @@ describe("MVP environment profile examples", () => {
     expect(values.get("DIRECT_URL")).toBe("");
 
     for (const key of [
-      "ANTHROPIC_API_KEY",
       "OPENAI_API_KEY",
       "FIREFLIES_API_KEY",
       "FIREFLIES_WEBHOOK_SECRET",
-      "COHERE_API_KEY",
       "S3_ACCESS_KEY_ID",
       "S3_SECRET_ACCESS_KEY",
       "SLACK_CLIENT_SECRET",

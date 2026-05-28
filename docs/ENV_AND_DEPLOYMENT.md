@@ -56,11 +56,11 @@ Staging still enforces security basics: no open signup, explicit CORS, security 
 
 ## Socrates CHR-RAG Part 2 environment
 
-Socrates uses Cohere as the intended production reranker. Part 5 configuration uses `SOCRATES_RERANK_*`; legacy `RERANK_*` values remain compatibility fallbacks only when the Socrates-specific provider is not set.
+Socrates uses deterministic reranking by default for beta and production readiness. Part 5 configuration uses `SOCRATES_RERANK_*`; legacy `RERANK_*` values remain compatibility fallbacks only when the Socrates-specific provider is not set.
 
 - `SOCRATES_ENABLE_RERANKER=auto|true|false`
-- `SOCRATES_RERANK_PROVIDER=cohere`
-- `SOCRATES_RERANK_MODEL=rerank-v3.5`, `COHERE_API_KEY`, and nonzero `SOCRATES_RERANK_COST_PER_1K` for Cohere rerank
+- `SOCRATES_RERANK_PROVIDER=deterministic` for default beta/production readiness without a third-party rerank key
+- `SOCRATES_RERANK_PROVIDER=openai` or `SOCRATES_RERANK_PROVIDER=llm` only if optional OpenAI LLM reranking is explicitly enabled with nonzero `SOCRATES_RERANK_COST_PER_1K`
 - `SOCRATES_RERANK_MIN_CANDIDATES`, `SOCRATES_RERANK_MAX_CANDIDATES`, `SOCRATES_RERANK_TOP_K`, and `SOCRATES_RERANK_TIMEOUT_MS`
 - `LLM_RERANK_MAX_CANDIDATES` and `LLM_RERANK_ENABLED_FOR_INTENTS`
 - `RERANK_FAIL_OPEN_TO_DETERMINISTIC=true|false`
@@ -137,7 +137,7 @@ Feature 8 adds two new optional external integrations (Google Calendar, Outlook 
 - local filesystem storage allowed only in development
 
 ## 2.6 AI providers
-- **Reasoning:** Anthropic Claude Sonnet 4
+- **Reasoning:** OpenAI `gpt-4o-mini` by default for beta
 - **Embeddings:** OpenAI `text-embedding-3-small`
 - **Optional transcription:** Whisper or equivalent
 
@@ -302,9 +302,9 @@ Production must use `QUEUE_MODE=bullmq`. The backend fails fast if `DEPLOYMENT_E
 Staging and production reject `SIGNUP_MODE=open`. Use `SIGNUP_MODE=invite_only` with an explicit allowed-domain list for controlled org creation, or `SIGNUP_MODE=disabled` when orgs/users are provisioned out of band.
 
 ## 5.6 AI
-- `ANTHROPIC_API_KEY`
-- `ANTHROPIC_MODEL_REASONING` default `claude-3-7-sonnet-latest`
-- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` must all use Claude Sonnet model IDs in staging/production.
+- `OPENAI_API_KEY`
+- `OPENAI_GENERATION_MODEL` default `gpt-4o-mini`
+- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` must all use OpenAI generation model IDs in staging/production.
 - `OPENAI_API_KEY`
 - `OPENAI_EMBEDDING_MODEL` default `text-embedding-3-small`
 - `OPENAI_TRANSCRIPTION_MODEL` optional
@@ -325,7 +325,7 @@ Socrates has a separate production budget contract from generic retrieval so ans
 - `SOCRATES_RETRIEVAL_TOP_K` default `32`: broad retrieval candidate count before deterministic reranking.
 - `SOCRATES_RERANK_TOP_K` default `8`: maximum evidence candidates considered for final prompt packing.
 - `SOCRATES_MAX_CITATIONS` default `6`: maximum persisted citations after backend citation validation; minimum is `1`.
-- `SOCRATES_MAX_OUTPUT_TOKENS` default `1800`: Anthropic answer generation output cap for streaming answers.
+- `SOCRATES_MAX_OUTPUT_TOKENS` default `1800`: answer generation output cap for Socrates answers.
 
 The backend records Socrates answer telemetry in audit payloads, including intent, page context, candidate counts, final evidence count, citation/open-target counts, estimated input/output tokens, retrieval/rerank/generation latency, truncation reason, and model name. No schema migration is required for this telemetry.
 
@@ -412,9 +412,8 @@ SIGNUP_MODE=invite_only
 SIGNUP_ALLOWED_EMAIL_DOMAINS=orchestra.local
 PASSWORD_HASH_COST=12
 
-ANTHROPIC_API_KEY=<anthropic_api_key>
-ANTHROPIC_MODEL_REASONING=claude-3-7-sonnet-latest
 OPENAI_API_KEY=<openai_api_key>
+OPENAI_GENERATION_MODEL=gpt-4o-mini
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 OPENAI_TRANSCRIPTION_MODEL=gpt-4o-mini-transcribe
 
@@ -785,7 +784,7 @@ Before first production use, confirm:
 - Redis available and durable enough for current needs
 - S3/R2 bucket configured
 - JWT secrets set
-- Anthropic/OpenAI keys set
+- OpenAI key set
 - CORS explicit
 - no dev auth mode
 - no local storage mode
@@ -824,12 +823,12 @@ Socrates and communication intelligence now use explicit model-tier, pricing, ti
 
 Required production AI ops defaults:
 
-- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` identify the configured model tiers and must be Claude Sonnet models.
+- `SOCRATES_MODEL_FAST`, `SOCRATES_MODEL_HIGH_QUALITY`, `SOCRATES_MODEL_FALLBACK`, `SOCRATES_CLASSIFIER_MODEL`, and `SOCRATES_SUMMARY_MODEL` identify the configured model tiers and must be OpenAI generation models.
 - `SOCRATES_ENABLE_MODEL_FALLBACK=true` and `SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE=true` are required in production.
 - `SOCRATES_MODEL_*_INPUT_COST_PER_1M`, `SOCRATES_MODEL_*_OUTPUT_COST_PER_1M`, `SOCRATES_EMBEDDING_COST_PER_1M`, and `SOCRATES_RERANK_COST_PER_1K` drive estimated-cost telemetry.
 - `SOCRATES_MAX_*`, `SOCRATES_GENERATION_TIMEOUT_MS`, `SOCRATES_RETRIEVAL_TIMEOUT_MS`, and `SOCRATES_RERANK_TIMEOUT_MS` enforce context, retrieval, evidence, output, citation, open-target, repair, and timeout budgets.
 - `SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW`, `SOCRATES_MAX_REQUESTS_PER_PROJECT_PER_WINDOW`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_USER`, `SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT`, `SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT`, and optional daily cost budgets protect production usage.
-- Staging/production config validation rejects placeholder or non-Sonnet Anthropic model names. Production also rejects zero model/embedding prices and requires `COHERE_API_KEY` plus nonzero `SOCRATES_RERANK_COST_PER_1K` when Cohere reranking is enabled.
+- Staging/production config validation rejects placeholder or non-OpenAI model names for beta AI runtime. Production also rejects zero model/embedding prices and requires nonzero `SOCRATES_RERANK_COST_PER_1K` only when OpenAI LLM reranking is enabled.
 - Missing generation credentials do not short-circuit Socrates retrieval. Retrieval runs first, and if safe evidence exists the stream returns a schema-valid degraded evidence-only `done` payload with validated citations/open targets.
 
 Raw prompts are not persisted by default. Redis-backed rate/concurrency limits are required for multi-instance production; the in-memory limiter is for tests and local development.

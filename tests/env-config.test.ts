@@ -45,7 +45,6 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
     SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: "1.25",
     SOCRATES_EMBEDDING_COST_PER_1M: "0.02",
     SOCRATES_RERANK_COST_PER_1K: "0.002",
-    COHERE_API_KEY: "fake-cohere-key-for-tests",
     ...overrides
   };
 }
@@ -84,7 +83,6 @@ function applyBaseStagingEnv(overrides: NodeJS.ProcessEnv = {}) {
     SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: "0",
     SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: "0",
     SOCRATES_EMBEDDING_COST_PER_1M: "0",
-    COHERE_API_KEY: "fake-cohere-key-for-tests",
     ...overrides
   };
 }
@@ -135,12 +133,12 @@ describe("MVP environment flags", () => {
       MVP_IMAGE_CONTEXT_MAX_FILE_SIZE_BYTES: 10485760,
       MVP_CONTEXT_ATTACHMENT_MAX_FILE_SIZE_BYTES: 26214400,
       MVP_IMAGE_CONTEXT_ALLOWED_MIME_TYPES: ["image/png", "image/jpeg", "image/webp"],
-      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_FALLBACK: "claude-3-7-sonnet-latest",
-      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest",
-      SOCRATES_SUMMARY_MODEL: "claude-3-7-sonnet-latest",
-      SOCRATES_RERANK_PROVIDER: "cohere",
+      SOCRATES_MODEL_FAST: "gpt-4o-mini",
+      SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
+      SOCRATES_MODEL_FALLBACK: "gpt-4o-mini",
+      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini",
+      SOCRATES_SUMMARY_MODEL: "gpt-4o-mini",
+      SOCRATES_RERANK_PROVIDER: "deterministic",
       MVP_CONTEXT_ALLOWED_FILE_MIME_TYPES: [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -264,41 +262,22 @@ describe("production environment safety", () => {
     expectEnvIssue("SOCRATES_MODEL_FAST");
   });
 
-  it("requires Sonnet-only Anthropic runtime models in staging and production", () => {
+  it("requires OpenAI runtime models in staging and production", () => {
     for (const field of [
-      "ANTHROPIC_MODEL_REASONING",
       "SOCRATES_MODEL_FAST",
       "SOCRATES_MODEL_HIGH_QUALITY",
       "SOCRATES_MODEL_FALLBACK",
       "SOCRATES_CLASSIFIER_MODEL",
       "SOCRATES_SUMMARY_MODEL"
     ] as const) {
-      applyBaseStagingEnv({ ANTHROPIC_API_KEY: "sk-ant-test-key", [field]: "claude-3-5-haiku-latest" });
+      applyBaseStagingEnv({ OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-3-5-haiku-latest" });
       expectEnvIssue(field);
 
-      applyBaseProductionEnv({ ANTHROPIC_API_KEY: "sk-ant-test-key", [field]: "claude-opus-4-20250514" });
+      applyBaseProductionEnv({ OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-opus-4-20250514" });
       expectEnvIssue(field);
     }
 
     applyBaseProductionEnv({
-      ANTHROPIC_API_KEY: "sk-ant-test-key",
-      ANTHROPIC_MODEL_REASONING: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_FALLBACK: "claude-3-7-sonnet-latest",
-      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest",
-      SOCRATES_SUMMARY_MODEL: "claude-3-7-sonnet-latest"
-    });
-
-    expect(getEnv()).toMatchObject({
-      ANTHROPIC_MODEL_REASONING: "claude-3-7-sonnet-latest",
-      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
-      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest"
-    });
-  });
-
-  it("allows OpenAI runtime models in staging when OpenAI is the generation provider", () => {
-    applyBaseStagingEnv({
       OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "gpt-4o-mini",
       SOCRATES_MODEL_FAST: "gpt-4o-mini",
@@ -310,8 +289,23 @@ describe("production environment safety", () => {
 
     expect(getEnv()).toMatchObject({
       OPENAI_GENERATION_MODEL: "gpt-4o-mini",
-      SOCRATES_MODEL_FAST: "gpt-4o-mini"
+      SOCRATES_MODEL_FAST: "gpt-4o-mini",
+      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini"
     });
+  });
+
+  it("rejects inherited non-OpenAI task model defaults in OpenAI beta runtime", () => {
+    applyBaseStagingEnv({
+      OPENAI_API_KEY: "sk-test-openai-key",
+      OPENAI_GENERATION_MODEL: "gpt-4o-mini",
+      SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
+      SOCRATES_MODEL_FALLBACK: "claude-3-7-sonnet-latest",
+      SOCRATES_CLASSIFIER_MODEL: "claude-3-7-sonnet-latest",
+      SOCRATES_SUMMARY_MODEL: "claude-3-7-sonnet-latest"
+    });
+
+    expectEnvIssue("SOCRATES_MODEL_FAST");
 
     applyBaseStagingEnv({
       OPENAI_API_KEY: "sk-test-openai-key",
@@ -325,11 +319,13 @@ describe("production environment safety", () => {
     expectEnvIssue("OPENAI_GENERATION_MODEL");
   });
 
-  it("requires a Cohere API key when Cohere reranking is enabled", () => {
-    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "cohere", COHERE_API_KEY: "" });
-    expectEnvIssue("COHERE_API_KEY");
+  it("does not require a third-party key for deterministic beta reranking", () => {
+    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "deterministic" });
+    expect(getEnv()).toMatchObject({ SOCRATES_RERANK_PROVIDER: "deterministic" });
+  });
 
-    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "cohere", SOCRATES_RERANK_COST_PER_1K: "0" });
+  it("requires nonzero paid rerank cost only when a paid reranker is enabled", () => {
+    applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "openai", SOCRATES_RERANK_COST_PER_1K: "0" });
     expectEnvIssue("SOCRATES_RERANK_COST_PER_1K");
   });
 

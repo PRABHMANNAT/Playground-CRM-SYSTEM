@@ -9,7 +9,6 @@ export interface AiModelStrategyEnv {
   SOCRATES_MODEL_STRATEGY?: string;
   SOCRATES_ENABLE_MODEL_FALLBACK?: boolean;
   SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE?: boolean;
-  ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_GENERATION_MODEL?: string;
 }
@@ -18,7 +17,7 @@ export interface AiModelSelection {
   task: AiModelTask;
   tier: AiModelTier;
   model: string;
-  provider: "anthropic" | "openai" | "mock" | "deterministic";
+  provider: "openai" | "mock" | "deterministic";
   strategy: string;
   rationale: string[];
 }
@@ -71,7 +70,7 @@ export function getModelForTask(
 }
 
 function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategyEnv) {
-  const openAiGenerationModel = !env.ANTHROPIC_API_KEY && env.OPENAI_API_KEY ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
+  const openAiGenerationModel = env.OPENAI_API_KEY ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
   if (task === "message_classification" || task === "thread_classification") {
     return openAiGenerationModel || env.SOCRATES_CLASSIFIER_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
   }
@@ -86,7 +85,6 @@ function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategy
 
 function providerForTier(tier: AiModelTier, env: AiModelStrategyEnv): AiModelSelection["provider"] {
   if (tier === "deterministic_fallback") return "deterministic";
-  if (env.ANTHROPIC_API_KEY) return "anthropic";
   if (env.OPENAI_API_KEY) return "openai";
   return "mock";
 }

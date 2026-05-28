@@ -23,7 +23,7 @@ describe("OpenAI generation provider", () => {
     openAiMocks.create.mockReset();
   });
 
-  it("uses OpenAI for generation when Anthropic is not configured", () => {
+  it("uses OpenAI for generation", () => {
     const provider = createGenerationProvider({
       OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "gpt-4o-mini"
@@ -45,7 +45,7 @@ describe("OpenAI generation provider", () => {
       prompt: "Return an answer as JSON.",
       systemPrompt: "Return valid JSON only.",
       schema: z.object({ answer: z.string() }),
-      model: "claude-3-7-sonnet-latest",
+      model: "gpt-4o-mini",
       maxOutputTokens: 120,
       fallback: () => ({ answer: "fallback" })
     });

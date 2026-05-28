@@ -6,7 +6,7 @@
  * - getSuggestions returns cached when not expired
  * - getSuggestions generates fresh when cache is absent
  * - precomputeSuggestions skips for non-existent session
- * - streamAnswer no longer rejects before retrieval when ANTHROPIC_API_KEY is missing
+ * - streamAnswer no longer rejects before retrieval when OPENAI_API_KEY is missing
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -58,7 +58,6 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     JWT_ACCESS_TTL: "15m",
     JWT_REFRESH_TTL: "30d",
     PASSWORD_HASH_COST: 12,
-    ANTHROPIC_MODEL_REASONING: "mock",
     OPENAI_EMBEDDING_MODEL: "mock",
     RETRIEVAL_TOP_K: 8,
     RETRIEVAL_MIN_SCORE: 0.2,
@@ -356,8 +355,8 @@ describe("SocratesService.precomputeSuggestions", () => {
 });
 
 describe("SocratesService.streamAnswer – provider degradation guard", () => {
-  it("does not preempt session/retrieval work when ANTHROPIC_API_KEY is not configured", async () => {
-    const { service } = makeService({ ANTHROPIC_API_KEY: undefined });
+  it("does not preempt session/retrieval work when OPENAI_API_KEY is not configured", async () => {
+    const { service } = makeService({ OPENAI_API_KEY: undefined });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const reply: any = { raw: { writeHead: vi.fn(), write: vi.fn(), end: vi.fn() } };
 

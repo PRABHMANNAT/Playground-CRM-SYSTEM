@@ -130,12 +130,11 @@ function runChecks(env: NodeJS.ProcessEnv): EnvCheck[] {
   }
 
   add(
-    "AI provider",
-    isProviderKeySet(env.OPENAI_API_KEY) || isProviderKeySet(env.ANTHROPIC_API_KEY),
-    "at least one AI provider key is set",
-    "set OPENAI_API_KEY or ANTHROPIC_API_KEY"
+    "OpenAI provider",
+    isProviderKeySet(env.OPENAI_API_KEY),
+    "OPENAI_API_KEY is set for beta generation and embeddings",
+    "set OPENAI_API_KEY"
   );
-  warn("OPENAI_API_KEY", isProviderKeySet(env.OPENAI_API_KEY), "OPENAI_API_KEY is set for embeddings", "OPENAI_API_KEY is recommended for document chunk embeddings");
 
   for (const key of providerFlags) {
     add(key, env[key] === "false", `${key}=false`, `${key} must be false for beta scope`);

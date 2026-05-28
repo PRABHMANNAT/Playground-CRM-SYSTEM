@@ -82,7 +82,6 @@ function createContext(): AppContext {
       JWT_ACCESS_TTL: "15m",
       JWT_REFRESH_TTL: "30d",
       PASSWORD_HASH_COST: 12,
-      ANTHROPIC_MODEL_REASONING: "mock",
       OPENAI_TRANSCRIPTION_MODEL: "mock-transcribe",
       OPENAI_EMBEDDING_MODEL: "mock",
       RETRIEVAL_TOP_K: 8,

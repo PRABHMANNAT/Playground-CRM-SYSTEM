@@ -30,10 +30,6 @@ function isUnsafeProductionModel(value: string | undefined) {
   return normalized === "mock" || normalized.includes("placeholder") || normalized.includes("test-model");
 }
 
-function isAnthropicSonnetModel(value: string | undefined) {
-  return Boolean(value?.toLowerCase().includes("sonnet"));
-}
-
 function isOpenAiGenerationModel(value: string | undefined) {
   if (!value) return false;
   const normalized = value.toLowerCase();
@@ -191,17 +187,15 @@ const envSchema = z.object({
   SIGNUP_MODE: z.enum(["open", "invite_only", "disabled"]).default("open"),
   SIGNUP_ALLOWED_EMAIL_DOMAINS: z.string().default(""),
   PASSWORD_HASH_COST: z.coerce.number().int().min(8).max(15).default(12),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL_REASONING: z.string().default("claude-3-7-sonnet-latest"),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_GENERATION_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
-  SOCRATES_MODEL_FAST: z.string().default("claude-3-7-sonnet-latest"),
-  SOCRATES_MODEL_HIGH_QUALITY: z.string().default("claude-3-7-sonnet-latest"),
-  SOCRATES_MODEL_FALLBACK: z.string().default("claude-3-7-sonnet-latest"),
-  SOCRATES_CLASSIFIER_MODEL: z.string().default("claude-3-7-sonnet-latest"),
-  SOCRATES_SUMMARY_MODEL: z.string().default("claude-3-7-sonnet-latest"),
+  SOCRATES_MODEL_FAST: z.string().default("gpt-4o-mini"),
+  SOCRATES_MODEL_HIGH_QUALITY: z.string().default("gpt-4o-mini"),
+  SOCRATES_MODEL_FALLBACK: z.string().default("gpt-4o-mini"),
+  SOCRATES_CLASSIFIER_MODEL: z.string().default("gpt-4o-mini"),
+  SOCRATES_SUMMARY_MODEL: z.string().default("gpt-4o-mini"),
   SOCRATES_MODEL_STRATEGY: z.enum(["auto", "fast", "high_quality"]).default("auto"),
   SOCRATES_ENABLE_RERANKER: z.enum(["auto", "true", "false"]).default("auto"),
   SOCRATES_ENABLE_MODEL_FALLBACK: z
@@ -335,9 +329,7 @@ const envSchema = z.object({
   RETRIEVAL_DOC_WEIGHT: z.coerce.number().default(1),
   RETRIEVAL_COMM_WEIGHT: z.coerce.number().default(0.8),
   RETRIEVAL_ACCEPTED_TRUTH_BOOST: z.coerce.number().default(1.2),
-  RERANK_PROVIDER: z.enum(["none", "cohere", "llm"]).default("none"),
-  COHERE_API_KEY: z.string().optional(),
-  COHERE_RERANK_MODEL: z.string().default("rerank-v3.5"),
+  RERANK_PROVIDER: z.enum(["none", "deterministic", "openai", "llm"]).default("deterministic"),
   RERANK_MAX_CANDIDATES: z.coerce.number().int().min(1).max(100).default(32),
   RERANK_TOP_K: z.coerce.number().int().min(1).max(25).default(8),
   RERANK_MIN_SCORE: z.coerce.number().min(0).max(1).default(0),
@@ -347,8 +339,8 @@ const envSchema = z.object({
     .string()
     .default("true")
     .transform((value) => value === "true"),
-  SOCRATES_RERANK_PROVIDER: z.enum(["none", "cohere", "llm"]).default("cohere"),
-  SOCRATES_RERANK_MODEL: z.string().default("rerank-v3.5"),
+  SOCRATES_RERANK_PROVIDER: z.enum(["none", "deterministic", "openai", "llm"]).default("deterministic"),
+  SOCRATES_RERANK_MODEL: z.string().default("gpt-4o-mini"),
   SOCRATES_RERANK_MIN_CANDIDATES: z.coerce.number().int().min(1).max(100).default(4),
   SOCRATES_RERANK_MAX_CANDIDATES: z.coerce.number().int().min(1).max(100).default(32),
   SOCRATES_RERANK_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(10_000),
@@ -727,6 +719,14 @@ const envSchema = z.object({
       });
     }
 
+    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && !value.OPENAI_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["OPENAI_API_KEY"],
+        message: "Production beta requires OPENAI_API_KEY for Socrates generation and embeddings"
+      });
+    }
+
     if (!value.SOCRATES_ENABLE_MODEL_FALLBACK) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -743,9 +743,8 @@ const envSchema = z.object({
       });
     }
 
-    const usesAnthropicGeneration = Boolean(value.ANTHROPIC_API_KEY);
-    const usesOpenAiGeneration = !usesAnthropicGeneration && Boolean(value.OPENAI_API_KEY);
-    const generationModelFields = ["ANTHROPIC_MODEL_REASONING", "SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const;
+    const usesOpenAiGeneration = Boolean(value.OPENAI_API_KEY);
+    const generationModelFields = ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const;
 
     for (const field of generationModelFields) {
       if (isUnsafeProductionModel(value[field])) {
@@ -756,19 +755,11 @@ const envSchema = z.object({
         });
       }
 
-      if (usesAnthropicGeneration && !isAnthropicSonnetModel(value[field])) {
+      if (usesOpenAiGeneration && !isOpenAiGenerationModel(value[field])) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],
-          message: `${field} must use a Claude Sonnet model in staging/production`
-        });
-      }
-
-      if (usesOpenAiGeneration && field !== "ANTHROPIC_MODEL_REASONING" && !isOpenAiGenerationModel(value[field])) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [field],
-          message: `${field} must use an OpenAI generation model when ANTHROPIC_API_KEY is not configured`
+          message: `${field} must use an OpenAI generation model in staging/production`
         });
       }
     }
@@ -777,15 +768,7 @@ const envSchema = z.object({
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["OPENAI_GENERATION_MODEL"],
-        message: "OPENAI_GENERATION_MODEL must use an OpenAI generation model when ANTHROPIC_API_KEY is not configured"
-      });
-    }
-
-    if (value.SOCRATES_RERANK_PROVIDER === "cohere" && !value.COHERE_API_KEY) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["COHERE_API_KEY"],
-        message: "COHERE_API_KEY is required when SOCRATES_RERANK_PROVIDER=cohere"
+        message: "OPENAI_GENERATION_MODEL must use an OpenAI generation model in staging/production"
       });
     }
 
@@ -858,7 +841,10 @@ const envSchema = z.object({
       }
     }
 
-    if (value.SOCRATES_RERANK_PROVIDER !== "none" && value.SOCRATES_RERANK_COST_PER_1K <= 0) {
+    if (
+      ["openai", "llm"].includes(value.SOCRATES_RERANK_PROVIDER) &&
+      value.SOCRATES_RERANK_COST_PER_1K <= 0
+    ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["SOCRATES_RERANK_COST_PER_1K"],

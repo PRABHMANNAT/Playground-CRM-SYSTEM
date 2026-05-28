@@ -4,13 +4,12 @@
  * Responsibilities:
  *  - session CRUD and context updates
  *  - page-aware suggestion generation / caching
- *  - streaming answer pipeline (CHR-RAG → prompt → Claude → persist)
+ *  - streaming answer pipeline (CHR-RAG → prompt → provider-neutral generation → persist)
  *  - citation + open-target persistence with backend validation
  *  - role-safe filtering (client context cannot see internal refs)
  *  - history retrieval
  */
 
-import Anthropic from "@anthropic-ai/sdk";
 import type { FastifyReply } from "fastify";
 import type { Logger } from "pino";
 import { z } from "zod";
@@ -822,62 +821,10 @@ export class SocratesService {
       } else if (retrievalConfidence.shouldBypassModel) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
         degradationReason = "low_evidence";
-      } else if (!this.env.ANTHROPIC_API_KEY && !this.env.OPENAI_API_KEY) {
+      } else if (!this.env.OPENAI_API_KEY) {
         parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
         schemaDegraded = true;
         degradationReason = "generation_provider_failed";
-      } else if (this.env.ANTHROPIC_API_KEY) {
-        try {
-          // 6. Stream from Claude. Text is buffered until the structured answer is
-          // finalized so provider failures cannot leave unsupported partial prose
-          // as the only client-visible answer.
-          const anthropicClient = new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY });
-          const abortController = new AbortController();
-          streamTimeout = setTimeout(() => abortController.abort(), this.env.SOCRATES_GENERATION_TIMEOUT_MS);
-          const stream = anthropicClient.messages.stream(
-            {
-              model: modelSelection.model,
-              max_tokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
-              system: SOCRATES_SYSTEM_PROMPT,
-              messages: [{ role: "user", content: userPrompt }],
-            },
-            { signal: abortController.signal }
-          );
-
-          let fullText = "";
-          const generationStartedAt = Date.now();
-
-          stream.on("text", (text) => {
-            fullText += text;
-          });
-
-          await stream.finalMessage();
-          generationLatencyMs = Date.now() - generationStartedAt;
-
-          // 7. Parse, repair once, and validate the answer schema.
-          const finalized = await finalizeSocratesAnswer({
-            rawText: fullText,
-            evidenceCards: evidencePack.evidenceCards,
-            repair: async ({ malformedText, validationErrors }) =>
-              this.retryStructuredAnswer(userPrompt, malformedText, validationErrors, evidencePack.evidenceCards),
-          });
-          parsedAnswer = finalized.answer;
-          schemaRepaired = finalized.repaired;
-          schemaDegraded = finalized.degraded;
-          schemaValidationErrors = finalized.validationErrors;
-          degradationReason = finalized.degraded ? "schema_repair_failed" : null;
-        } catch (error) {
-          if (!this.env.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE || evidencePack.evidenceCards.length === 0) {
-            throw error;
-          }
-          generationLatencyMs = Math.max(0, generationLatencyMs);
-          degradationReason = error instanceof AppError && error.code === "socrates_generation_timeout"
-            ? "model_timeout"
-            : "generation_provider_failed";
-          parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
-          schemaDegraded = true;
-          schemaValidationErrors = [error instanceof Error ? error.message : "generation_provider_failed"];
-        }
       } else {
         try {
           const generationStartedAt = Date.now();
@@ -2230,8 +2177,6 @@ export class SocratesService {
         : configuredProvider;
     return {
       provider,
-      cohereApiKey: this.env.COHERE_API_KEY,
-      cohereModel: this.env.SOCRATES_RERANK_MODEL ?? this.env.COHERE_RERANK_MODEL ?? "rerank-v3.5",
       maxCandidates: Math.min(this.env.SOCRATES_RERANK_MAX_CANDIDATES, this.env.SOCRATES_MAX_RERANK_CANDIDATES),
       minCandidates: this.env.SOCRATES_RERANK_MIN_CANDIDATES,
       topK: this.env.SOCRATES_RERANK_TOP_K,

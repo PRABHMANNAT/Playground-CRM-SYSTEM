@@ -50,8 +50,6 @@ function createEnv(overrides: Record<string, unknown> = {}) {
     JWT_ACCESS_TTL: "15m",
     JWT_REFRESH_TTL: "30d",
     PASSWORD_HASH_COST: 12,
-    ANTHROPIC_API_KEY: undefined,
-    ANTHROPIC_MODEL_REASONING: "mock",
     OPENAI_API_KEY: undefined,
     OPENAI_EMBEDDING_MODEL: "mock",
     OPENAI_TRANSCRIPTION_MODEL: "mock-transcribe",

@@ -47,7 +47,7 @@ Feature 2 implements:
 - Direct selected-section retrieval plus hierarchical neighbor-section expansion (doc_viewer selected/adjacent sections before vector chunks)
 - Reranking with page-context and intent-based boosts + selected-object hard boost
 - Prompt construction (context pack + history + evidence)
-- Streaming answer generation via Anthropic Claude (SSE)
+- Streaming answer generation via the configured OpenAI generation provider (SSE)
 - Structured answer schema validation (Zod)
 - Retry with strict re-prompt on malformed JSON
 - Citation persistence after backend validation against retrieved candidates and project entities
@@ -85,7 +85,7 @@ Part 2 upgrades retrieval quality and prompt efficiency without changing public 
 Implemented Part 2 behavior:
 - Hybrid retrieval records dense/vector, independent lexical, graph traversal, linked-evidence, merged, and client/forbidden-drop counts.
 - Document and message chunks use compact contextual retrieval text for embeddings and lexical scoring while preserving raw chunk/message text for viewer/source rendering.
-- The intended production reranker is Cohere (`SOCRATES_RERANK_PROVIDER=cohere`) with deterministic fail-open fallback. Optional `SOCRATES_RERANK_PROVIDER=llm` uses the existing `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
+- The default production-ready reranker is deterministic (`SOCRATES_RERANK_PROVIDER=deterministic`) with no third-party rerank key required. Optional `SOCRATES_RERANK_PROVIDER=openai` or `llm` uses the existing OpenAI `GenerationProvider` only for hard/ambiguous eligible intents and only after client/internal evidence is filtered.
 - Every reranked candidate carries component score metadata where available: vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, final score, retrieval stage, and why-selected rationale.
 - Socrates compresses final candidates into evidence cards with capped excerpts, human-readable titles, why-selected reasons, confidence, citation refs, open targets, and trace IDs.
 - Intent-aware token budgets cap final evidence counts and enforce source diversity while preserving selected section/node evidence.
@@ -689,7 +689,7 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 | ORM | Prisma |
 | Database | PostgreSQL 15+ with pgvector extension |
 | Queue | BullMQ (Redis-backed) or inline mode for tests |
-| AI generation | Anthropic Claude (via `@anthropic-ai/sdk`) |
+| AI generation | OpenAI generation provider |
 | Embeddings | OpenAI `text-embedding-3-small` (via `openai` SDK) |
 | Validation | Zod |
 | Testing | Vitest |
@@ -700,8 +700,7 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 
 | Package | Used for |
 |---|---|
-| `@anthropic-ai/sdk` | Streaming Claude responses via `client.messages.stream()` |
-| `openai` | Embedding generation via `text-embedding-3-small` |
+| `openai` | Generation and embedding calls |
 | `@prisma/client` | All database access |
 | `zod` | Request body validation, AI output schema validation |
 | `fastify` | HTTP server and route registration |
@@ -741,7 +740,7 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 - Client-safe filtering is fully server-side — not gated by client-provided flags
 
 ### Generation credential behavior
-- If `ANTHROPIC_API_KEY` is absent after retrieval succeeds, `streamAnswer` returns a schema-valid evidence-only degraded answer with low/appropriate confidence and backend-validated citations/open-targets.
+- If `OPENAI_API_KEY` is absent after retrieval succeeds, `streamAnswer` returns a schema-valid evidence-only degraded answer with low/appropriate confidence and backend-validated citations/open-targets.
 - Retrieval, citation validation, open-target validation, telemetry, and history status handling still run; missing generation credentials are not treated as HTTP launch proof.
 
 ---
@@ -750,11 +749,11 @@ Timestamps are set by PostgreSQL `DEFAULT now()`. No client-provided timestamps 
 
 | Scenario | Behavior |
 |---|---|
-| Claude returns malformed JSON | Retry once with stricter prompt. If still invalid, return deterministic fallback answer shape. |
+| OpenAI returns malformed JSON | Retry once with stricter prompt. If still invalid, return deterministic fallback answer shape. |
 | Open-target ref not found in DB | Target silently dropped. Citation retained. |
 | All retrieval tasks fail | Empty/failed evidence path returns a cautious low-evidence answer or retrieval error; it must not fabricate. |
 | Generation throws mid-stream | If degraded mode has safe evidence, return evidence-only degraded output; otherwise assistant message is marked `failed`, an error SSE event is sent, and `reply.raw.end()` runs in `finally`. |
-| `ANTHROPIC_API_KEY` missing | Retrieval still runs; if safe evidence exists, Socrates returns a schema-valid degraded evidence-only answer with backend-validated citations/open-targets. |
+| `OPENAI_API_KEY` missing | Retrieval still runs; if safe evidence exists, Socrates returns a schema-valid degraded evidence-only answer with backend-validated citations/open-targets. Production beta requires the key. |
 | Session not found | 404 `session_not_found` |
 | Project access denied | 403 `project_access_denied` |
 | Invalid pageContext | 400 `validation_error` (Zod) |
@@ -835,8 +834,8 @@ Reports are emitted to `evals/outputs/` in JSON and Markdown form for local debu
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | Required for model generation | — | If absent, Socrates can return evidence-only degraded answers after retrieval; this is not HTTP launch proof |
-| `ANTHROPIC_MODEL_REASONING` | Yes | `claude-3-7-sonnet-latest` | Claude model ID |
+| `OPENAI_API_KEY` | Required for beta model generation and embeddings | — | If absent, Socrates can return evidence-only degraded answers after retrieval; this is not HTTP launch proof |
+| `OPENAI_GENERATION_MODEL` | Yes | `gpt-4o-mini` | OpenAI generation model ID |
 | `OPENAI_API_KEY` | Yes for embeddings | — | Required for vector retrieval |
 | `OPENAI_EMBEDDING_MODEL` | Yes | `text-embedding-3-small` | Must match the dimension used for stored embeddings |
 | `RETRIEVAL_TOP_K` | No | `8` | Number of candidates before reranking |
@@ -849,7 +848,7 @@ Reports are emitted to `evals/outputs/` in JSON and Markdown form for local debu
 ### Deployment checklist
 - [ ] PostgreSQL must have `pgvector` extension enabled
 - [ ] All Feature 1 migrations applied before Feature 2 migrations
-- [ ] `ANTHROPIC_API_KEY` set in production environment
+- [ ] `OPENAI_API_KEY` set in production environment
 - [ ] `OPENAI_API_KEY` set in production environment (or substitute embedding provider)
 - [ ] Redis running and `REDIS_URL` set if using BullMQ mode for suggestion precompute
 - [ ] `QUEUE_MODE=bullmq` for production; `inline` for dev/test only
@@ -981,7 +980,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 | `neighborSectionIds` manual override | Deferred | The `HybridRetrievalInput` accepts `neighborSectionIds[]` for manual injection but callers always pass `undefined`, triggering auto-resolution. |
 | Live-doc visual diff rendering | Deferred | Socrates can cite `live_doc_section`, but frontend diff rendering for section history is handled by Feature 3 rather than the Socrates answer surface. |
 | Suggestion invalidation on accepted change | Implemented | Feature 1 accepted artifact creation deletes Socrates suggestions for sessions in the affected project. |
-| Streaming timeout | Implemented | `streamAnswer` wraps the Anthropic stream with a 120-second `AbortController`. On abort, the assistant message is marked `failed` and the SSE connection receives an error event before closing. |
+| Streaming timeout | Implemented | `streamAnswer` uses the provider timeout for generation. On timeout, the assistant message is marked `failed` or degraded when safe evidence exists, and the SSE connection receives an error event before closing. |
 | Dashboard snapshot writes | Not Feature 2 | `DashboardSnapshot` schema is present; writes are the responsibility of Feature 4. |
 | Golden evaluation set | Implemented | Deterministic JSONL golden cases and CI-friendly runners now live under `evals/socrates/` and `scripts/run-socrates-evals.ts`. |
 | Multi-session per user | Not restricted | A user can have multiple sessions per project. No deduplication. Session state is lightweight (no cost per idle session). |
@@ -993,7 +992,7 @@ Feature 2 is a pure consumer of Feature 1's outputs. It does not write to any Fe
 Production audit completed against the implemented codebase.
 
 ### Bug fix applied
-**Streaming timeout**: `SocratesService.streamAnswer` creates an `AbortController` before initiating the Anthropic stream and sets a timeout to call `abortController.abort()`. The signal is passed to the Anthropic SDK's `messages.stream` call as the second argument (`{ signal: abortController.signal }`). In the `finally` block, `clearTimeout` is always called to prevent timer leaks. If the stream is aborted, Socrates either returns configured evidence-only degraded output when safe evidence exists or marks the assistant message `failed`, sends an SSE `error` event, and closes the connection.
+**Streaming timeout**: `SocratesService.streamAnswer` uses the configured generation timeout and provider fallback path. If generation times out or fails, Socrates either returns configured evidence-only degraded output when safe evidence exists or marks the assistant message `failed`, sends an SSE `error` event, and closes the connection.
 
 ### Confirmed implemented
 - 10 `QueryIntent` values: `current_truth`, `original_source`, `change_history`, `decision_history`, `communication_lookup`, `doc_local`, `brain_local`, `dashboard_status`, `comparison_or_diff`, `explain_for_role`

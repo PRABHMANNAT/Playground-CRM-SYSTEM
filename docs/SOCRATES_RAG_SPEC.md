@@ -123,8 +123,8 @@ Hybrid retrieval uses:
 - structured traversal through Product Brain refs, Brain Graph neighbors, section links, accepted changes, decisions, messages, and dashboard snapshots
 
 Reranking:
-- defaults to `SOCRATES_RERANK_PROVIDER=cohere` for production Cohere reranking when `COHERE_API_KEY` is set
-- falls back to deterministic scoring using vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, and source-diversity signals when Cohere is disabled or fail-open fallback is needed
+- defaults to `SOCRATES_RERANK_PROVIDER=deterministic` for beta and production readiness without a third-party rerank dependency
+- uses deterministic scoring with vector, lexical, graph, source-precedence, page-context, selected-object, recency, citation-availability, and source-diversity signals
 - optionally supports `RERANK_PROVIDER=llm` for hard/ambiguous eligible intents only, using compact candidate cards and fail-open fallback when configured
 - never sends client-internal or not-explicitly-client-safe evidence to external or LLM rerankers in client context
 

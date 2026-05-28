@@ -148,7 +148,6 @@ Source files used:
 - `src/lib/jobs/types.ts`
 - `src/lib/retrieval/brain-evidence.ts`
 - `src/lib/retrieval/chunking.ts`
-- `src/lib/retrieval/cohere-reranker.ts`
 - `src/lib/retrieval/contextualize.ts`
 - `src/lib/retrieval/domains.ts`
 - `src/lib/retrieval/evidence-pack.ts`
@@ -8705,7 +8704,6 @@ Sources:
 - `src/modules/socrates/validation.ts`
 - `src/lib/retrieval/brain-evidence.ts`
 - `src/lib/retrieval/chunking.ts`
-- `src/lib/retrieval/cohere-reranker.ts`
 - `src/lib/retrieval/contextualize.ts`
 - `src/lib/retrieval/domains.ts`
 - `src/lib/retrieval/evidence-pack.ts`
@@ -9023,16 +9021,15 @@ Source: `src/config/env.ts`.
 | SIGNUP_MODE | z.enum(["open", "invite_only", "disabled"]).default("open") | "open" | no | no |
 | SIGNUP_ALLOWED_EMAIL_DOMAINS | z.string().default("") | "" | no | no |
 | PASSWORD_HASH_COST | z.coerce.number().int().min(8).max(15).default(12) | 12 | no | yes |
-| ANTHROPIC_API_KEY | z.string().optional() | - | no | yes |
-| ANTHROPIC_MODEL_REASONING | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | yes |
 | OPENAI_API_KEY | z.string().optional() | - | no | yes |
+| OPENAI_GENERATION_MODEL | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
 | OPENAI_EMBEDDING_MODEL | z.string().default("text-embedding-3-small") | "text-embedding-3-small" | no | yes |
 | OPENAI_TRANSCRIPTION_MODEL | z.string().default("gpt-4o-mini-transcribe") | "gpt-4o-mini-transcribe" | no | yes |
-| SOCRATES_MODEL_FAST | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
-| SOCRATES_MODEL_HIGH_QUALITY | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
-| SOCRATES_MODEL_FALLBACK | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
-| SOCRATES_CLASSIFIER_MODEL | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
-| SOCRATES_SUMMARY_MODEL | z.string().default("claude-3-7-sonnet-latest") | "claude-3-7-sonnet-latest" | no | no |
+| SOCRATES_MODEL_FAST | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
+| SOCRATES_MODEL_HIGH_QUALITY | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
+| SOCRATES_MODEL_FALLBACK | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
+| SOCRATES_CLASSIFIER_MODEL | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
+| SOCRATES_SUMMARY_MODEL | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
 | SOCRATES_MODEL_STRATEGY | z.enum(["auto", "fast", "high_quality"]).default("auto") | "auto" | no | no |
 | SOCRATES_ENABLE_RERANKER | z.enum(["auto", "true", "false"]).default("auto") | "auto" | no | no |
 | SOCRATES_ENABLE_MODEL_FALLBACK | z | - | yes | no |
@@ -9090,17 +9087,15 @@ Source: `src/config/env.ts`.
 | RETRIEVAL_DOC_WEIGHT | z.coerce.number().default(1) | 1 | no | no |
 | RETRIEVAL_COMM_WEIGHT | z.coerce.number().default(0.8) | 0.8 | no | no |
 | RETRIEVAL_ACCEPTED_TRUTH_BOOST | z.coerce.number().default(1.2) | 1.2 | no | no |
-| RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("none") | "none" | no | no |
-| COHERE_API_KEY | z.string().optional() | - | no | yes |
-| COHERE_RERANK_MODEL | z.string().default("rerank-v3.5") | "rerank-v3.5" | no | yes |
+| RERANK_PROVIDER | z.enum(["none", "deterministic", "openai", "llm"]).default("deterministic") | "deterministic" | no | no |
 | RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
 | RERANK_TOP_K | z.coerce.number().int().min(1).max(25).default(8) | 8 | no | no |
 | RERANK_MIN_SCORE | z.coerce.number().min(0).max(1).default(0) | 0 | no | no |
 | LLM_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(50).default(12) | 12 | no | no |
 | LLM_RERANK_ENABLED_FOR_INTENTS | z.string().default("no_evidence_or_ambiguous,comparison_or_diff,explain_for_role") | "no_evidence_or_ambiguous,comparison_or_diff,explain_for_role" | no | no |
 | RERANK_FAIL_OPEN_TO_DETERMINISTIC | z | - | yes | no |
-| SOCRATES_RERANK_PROVIDER | z.enum(["none", "cohere", "llm"]).default("cohere") | "cohere" | no | no |
-| SOCRATES_RERANK_MODEL | z.string().default("rerank-v3.5") | "rerank-v3.5" | no | no |
+| SOCRATES_RERANK_PROVIDER | z.enum(["none", "deterministic", "openai", "llm"]).default("deterministic") | "deterministic" | no | no |
+| SOCRATES_RERANK_MODEL | z.string().default("gpt-4o-mini") | "gpt-4o-mini" | no | no |
 | SOCRATES_RERANK_MIN_CANDIDATES | z.coerce.number().int().min(1).max(100).default(4) | 4 | no | no |
 | SOCRATES_RERANK_MAX_CANDIDATES | z.coerce.number().int().min(1).max(100).default(32) | 32 | no | no |
 | SOCRATES_RERANK_TIMEOUT_MS | z.coerce.number().int().min(100).max(120_000).default(10_000) | 10_000 | no | no |

@@ -1302,7 +1302,6 @@ function createContext() {
       JWT_ACCESS_TTL: "15m",
       JWT_REFRESH_TTL: "30d",
       PASSWORD_HASH_COST: 12,
-      ANTHROPIC_MODEL_REASONING: "mock",
       OPENAI_TRANSCRIPTION_MODEL: "mock-transcribe",
       SLACK_CLIENT_ID: "slack-client-id",
       SLACK_CLIENT_SECRET: "slack-client-secret",

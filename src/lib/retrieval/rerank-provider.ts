@@ -1,16 +1,13 @@
 import type { GenerationProvider } from "../ai/provider.js";
 import { rerank, type RerankInput } from "./rerank.js";
-import { cohereRerank } from "./cohere-reranker.js";
 import { detectHardQuery, type HardQueryResult } from "./hard-query.js";
 import { llmRerank } from "./llm-reranker.js";
 import type { RetrievalCandidate, RetrievalIntent } from "./types.js";
 
-export type RerankProviderName = "none" | "cohere" | "llm";
+export type RerankProviderName = "none" | "deterministic" | "openai" | "llm";
 
 export interface RerankProviderConfig {
   provider: RerankProviderName;
-  cohereApiKey?: string;
-  cohereModel: string;
   maxCandidates: number;
   minCandidates?: number;
   topK: number;
@@ -72,12 +69,16 @@ export async function rerankWithProvider(input: {
     hardQuery
   };
 
-  if (input.config.provider === "none" || deterministic.length < (input.config.minCandidates ?? 1)) {
+  if (
+    input.config.provider === "none" ||
+    input.config.provider === "deterministic" ||
+    deterministic.length < (input.config.minCandidates ?? 1)
+  ) {
     return {
       candidates: deterministic.slice(0, input.config.topK),
       telemetry: {
         ...baseTelemetry,
-        providerUsed: "none",
+        providerUsed: input.config.provider === "deterministic" ? "deterministic" : "none",
         fallbackUsed: false,
         rerankLatencyMs: Date.now() - started
       }
@@ -91,27 +92,6 @@ export async function rerankWithProvider(input: {
     );
     if (providerCandidates.length === 0) {
       throw new Error("no_provider_safe_candidates");
-    }
-
-    if (input.config.provider === "cohere") {
-      if (!input.config.cohereApiKey) throw new Error("missing_cohere_api_key");
-      const candidates = await withTimeout(cohereRerank({
-        apiKey: input.config.cohereApiKey,
-        model: input.config.cohereModel,
-        query: input.query,
-        candidates: providerCandidates,
-        topK: input.config.topK,
-        minScore: input.config.minScore
-      }), input.config.timeoutMs ?? 10_000, "reranker_timeout");
-      return {
-        candidates,
-        telemetry: {
-          ...baseTelemetry,
-          providerUsed: "cohere",
-          fallbackUsed: false,
-          rerankLatencyMs: Date.now() - started
-        }
-      };
     }
 
     const llmAllowed =
@@ -140,7 +120,7 @@ export async function rerankWithProvider(input: {
       candidates,
       telemetry: {
         ...baseTelemetry,
-        providerUsed: "llm",
+        providerUsed: input.config.provider,
         fallbackUsed: false,
         rerankLatencyMs: Date.now() - started
       }

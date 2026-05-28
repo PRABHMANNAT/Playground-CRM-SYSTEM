@@ -64,7 +64,6 @@
     "beta:vscode:build": "npm --prefix apps/vscode-extension run build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
     "@aws-sdk/client-s3": "^3.782.0",
     "@aws-sdk/s3-request-presigner": "^3.782.0",
     "@fastify/cors": "^10.0.1",

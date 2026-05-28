@@ -30,8 +30,7 @@ describe("rerank provider layer", () => {
       deterministicInput,
       query: "What is current?",
       config: {
-        provider: "none",
-        cohereModel: "rerank-v3.5",
+        provider: "deterministic",
         maxCandidates: 10,
         topK: 2,
         minScore: 0,
@@ -41,56 +40,11 @@ describe("rerank provider layer", () => {
       }
     });
 
-    expect(result.telemetry.providerUsed).toBe("none");
+    expect(result.telemetry.providerUsed).toBe("deterministic");
     expect(result.candidates).toHaveLength(2);
   });
 
-  it("falls back from Cohere failure when configured fail-open", async () => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 401 })) as never;
-    const result = await rerankWithProvider({
-      deterministicInput,
-      query: "What is current?",
-      config: {
-        provider: "cohere",
-        cohereApiKey: "test_key",
-        cohereModel: "rerank-v3.5",
-        maxCandidates: 10,
-        topK: 2,
-        minScore: 0,
-        llmMaxCandidates: 5,
-        llmEnabledForIntents: ["comparison_or_diff"],
-        failOpenToDeterministic: true
-      }
-    });
-    globalThis.fetch = originalFetch;
-
-    expect(result.telemetry.fallbackUsed).toBe(true);
-    expect(result.telemetry.providerUsed).toBe("none");
-  });
-
-  it("falls back from missing Cohere key when configured fail-open", async () => {
-    const result = await rerankWithProvider({
-      deterministicInput,
-      query: "What is current?",
-      config: {
-        provider: "cohere",
-        cohereModel: "rerank-v3.5",
-        maxCandidates: 10,
-        topK: 2,
-        minScore: 0,
-        llmMaxCandidates: 5,
-        llmEnabledForIntents: ["comparison_or_diff"],
-        failOpenToDeterministic: true
-      }
-    });
-
-    expect(result.telemetry.fallbackUsed).toBe(true);
-    expect(result.telemetry.providerUsed).toBe("none");
-    expect(result.telemetry.error).toBe("missing_cohere_api_key");
-  });
-
-  it("uses LLM reranker only for hard eligible queries and never sends client internal evidence", async () => {
+  it("uses OpenAI LLM reranker only for hard eligible queries and never sends client internal evidence", async () => {
     const provider: GenerationProvider = {
       generateObject: vi.fn(async () => ({ ranked: [{ id: "safe", score: 0.9, reason: "safe" }] }))
     };
@@ -107,8 +61,7 @@ describe("rerank provider layer", () => {
       },
       query: "Compare these",
       config: {
-        provider: "llm",
-        cohereModel: "rerank-v3.5",
+        provider: "openai",
         maxCandidates: 10,
         topK: 2,
         minScore: 0,
@@ -140,8 +93,7 @@ describe("rerank provider layer", () => {
       },
       query: "Compare these",
       config: {
-        provider: "llm",
-        cohereModel: "rerank-v3.5",
+        provider: "openai",
         maxCandidates: 10,
         topK: 2,
         minScore: 0,
