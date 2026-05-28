@@ -7,6 +7,12 @@ describe("mvp beta policy", () => {
   });
 
   it("keeps the visible feature set narrow", () => {
-    expect(betaVisibleFeatures()).toEqual(["memory", "socrates", "vscode_connector"]);
+    expect(betaVisibleFeatures()).toEqual([
+      "memory",
+      "communication_memory",
+      "socrates",
+      "vscode_connector",
+      "slack_connector"
+    ]);
   });
 });

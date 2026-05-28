@@ -40,3 +40,8 @@ Hidden:
 - Live Doc approval surfaces
 - dashboard intelligence
 - settings overreach
+
+## Slack Connector UI
+
+The beta Connectors page shows VS Code and Slack only. Slack supports connect, channel selection, sync, and disconnect states. The Memory page includes All, Source Docs, and Communications tabs; Communications lists synced Slack conversation evidence for the selected workspace.
+

@@ -1,6 +1,21 @@
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
-import { createVsCodePairing, getIntegrationStatuses, revokeVsCodeConnector } from "../lib/api";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  connectSlack,
+  createVsCodePairing,
+  getCommunicationReadiness,
+  getIntegrationStatuses,
+  listCommunicationConnectors,
+  listSlackChannels,
+  revokeCommunicationConnector,
+  revokeVsCodeConnector,
+  syncCommunicationConnector,
+  updateCommunicationConnector,
+  type CommunicationConnector,
+  type CommunicationConnectorReadiness,
+  type SlackChannel
+} from "../lib/api";
 import type { IntegrationStatus } from "../lib/types";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
@@ -17,17 +32,36 @@ const VS_CODE_LOGO = (
   <img src="https://cdn.simpleicons.org/visualstudiocode/007ACC" alt="" className="h-[22px] w-[22px]" />
 );
 
+const SLACK_LOGO = <img src="https://cdn.simpleicons.org/slack/4A154B" alt="" className="h-[22px] w-[22px]" />;
+
 export function ConnectorsPage() {
   const projectId = useWorkspaceStore((state) => state.activeProjectId);
   const [vscode, setVscode] = useState<IntegrationStatus | null>(null);
   const [pairing, setPairing] = useState<{ pairingCode: string; expiresAt: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [slackReadiness, setSlackReadiness] = useState<CommunicationConnectorReadiness | null>(null);
+  const [slackConnector, setSlackConnector] = useState<CommunicationConnector | null>(null);
+  const [channels, setChannels] = useState<SlackChannel[]>([]);
+  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const slackConnected = slackConnector != null && ["connected", "syncing"].includes(slackConnector.status);
+  const slackConfigured = slackReadiness?.readiness.canConnect === true || slackConnected;
+  const selectedChannelSet = useMemo(() => new Set(selectedChannels), [selectedChannels]);
 
   const refresh = async () => {
     if (!projectId) return;
-    const statuses = await getIntegrationStatuses(projectId);
+    const [statuses, readiness, connectors] = await Promise.all([
+      getIntegrationStatuses(projectId),
+      getCommunicationReadiness(projectId),
+      listCommunicationConnectors(projectId)
+    ]);
+    const slack = connectors.find((connector) => connector.provider === "slack") ?? null;
+    const ready = readiness.find((item) => item.provider === "slack") ?? null;
     setVscode(statuses[0] ?? null);
+    setSlackReadiness(ready);
+    setSlackConnector(slack);
+    setSelectedChannels(readStringArray((slack?.config?.channelIds ?? []) as unknown));
     setError(null);
   };
 
@@ -35,8 +69,26 @@ export function ConnectorsPage() {
     void refresh().catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load connector status."));
   }, [projectId]);
 
-  const handleConnect = async () => {
-    setBusy(true);
+  useEffect(() => {
+    let isCancelled = false;
+    if (!projectId || !slackConnector || !slackConnected) {
+      setChannels([]);
+      return;
+    }
+    void listSlackChannels(projectId, slackConnector.id)
+      .then((items) => {
+        if (!isCancelled) setChannels(items.filter((channel) => !channel.isArchived));
+      })
+      .catch((caught) => {
+        if (!isCancelled) setError(caught instanceof Error ? caught.message : "Could not load Slack channels.");
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [projectId, slackConnector?.id, slackConnected]);
+
+  const handleVsCodeConnect = async () => {
+    setBusy("vscode");
     setError(null);
     try {
       if (!projectId) throw new Error("No active beta project is selected.");
@@ -45,13 +97,13 @@ export function ConnectorsPage() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not create pairing code.");
     } finally {
-      setBusy(false);
+      setBusy(null);
       void refresh().catch(() => undefined);
     }
   };
 
-  const handleRevoke = async () => {
-    setBusy(true);
+  const handleVsCodeRevoke = async () => {
+    setBusy("vscode");
     setError(null);
     try {
       if (!projectId) throw new Error("No active beta project is selected.");
@@ -60,18 +112,93 @@ export function ConnectorsPage() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not revoke connector.");
     } finally {
-      setBusy(false);
+      setBusy(null);
       void refresh().catch(() => undefined);
+    }
+  };
+
+  const handleSlackConnect = async () => {
+    setBusy("slack-connect");
+    setError(null);
+    try {
+      if (!projectId) throw new Error("No active beta project is selected.");
+      const result = await connectSlack(projectId);
+      if (!result.redirectUrl) throw new Error("Slack did not return an OAuth redirect URL.");
+      window.location.assign(result.redirectUrl);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start Slack OAuth.");
+      setBusy(null);
+    }
+  };
+
+  const toggleChannel = (channelId: string) => {
+    setSelectedChannels((current) =>
+      current.includes(channelId) ? current.filter((id) => id !== channelId) : [...current, channelId]
+    );
+  };
+
+  const handleSaveSlackChannels = async () => {
+    if (!projectId || !slackConnector) return;
+    setBusy("slack-save");
+    setError(null);
+    try {
+      const channelNames = channels
+        .filter((channel) => selectedChannelSet.has(channel.id))
+        .map((channel) => channel.name);
+      await updateCommunicationConnector(projectId, slackConnector.id, {
+        config: {
+          channelIds: selectedChannels,
+          channelNames,
+          includeThreads: true,
+          includeDms: false,
+          includeBotMessages: false
+        }
+      });
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save Slack channel selection.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSlackSync = async () => {
+    if (!projectId || !slackConnector) return;
+    setBusy("slack-sync");
+    setError(null);
+    try {
+      await syncCommunicationConnector(projectId, slackConnector.id);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not sync Slack messages.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSlackRevoke = async () => {
+    if (!projectId || !slackConnector) return;
+    setBusy("slack-revoke");
+    setError(null);
+    try {
+      await revokeCommunicationConnector(projectId, slackConnector.id);
+      setChannels([]);
+      setSelectedChannels([]);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not disconnect Slack.");
+    } finally {
+      setBusy(null);
     }
   };
 
   return (
     <section className="h-full overflow-y-auto bg-bg px-8 py-10">
-      <div className="mb-8 max-w-[680px]">
+      <div className="mb-8 max-w-[720px]">
         <p className="font-mono text-[11px] tracking-[0.18em] text-[#B8543D]">CONNECTORS</p>
         <h1 className="mt-2 font-sans text-[40px] font-light leading-none tracking-tight text-[#1A1612]">Connectors</h1>
         <p className="mt-2 font-sans text-[13px] leading-6 text-[#78716C]">
-          Ask Socrates from your editor using this project's uploaded docs. The connector is read-only and never uploads your workspace automatically.
+          Connect VS Code and selected Slack channels to the same project memory Socrates uses.
         </p>
         {error ? (
           <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
@@ -80,34 +207,27 @@ export function ConnectorsPage() {
         ) : null}
       </div>
 
-      <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>
-        <motion.div
-          variants={cardVariants}
-          className={[
-            "max-w-[420px] rounded-xl border bg-white p-5",
-            vscode?.connected ? "border-[#2D4A3E]" : "border-[rgba(26,22,18,0.08)]"
-          ].join(" ")}
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5]">
-              {VS_CODE_LOGO}
-            </span>
-            <div>
-              <p className="font-sans text-[16px] font-medium text-[#1A1612]">VS Code</p>
-              <p className="mt-0.5 font-sans text-[12px] text-[#78716C]">
-                Ask Socrates from your editor using uploaded project memory.
-              </p>
-            </div>
-          </div>
+      <motion.div
+        initial="hidden"
+        animate="visible"
+        variants={{ visible: { transition: { staggerChildren: 0.05 } } }}
+        className="grid max-w-[980px] gap-5 lg:grid-cols-2"
+      >
+        <motion.div variants={cardVariants} className={connectorCardClass(vscode?.connected === true)}>
+          <ConnectorHeader
+            logo={VS_CODE_LOGO}
+            title="VS Code"
+            description="Ask Socrates from your editor using uploaded project memory."
+          />
 
           {vscode?.connected ? (
             <div className="mt-4 space-y-3">
-              <p className="font-sans text-[12px] text-[#2D4A3E]">Connected</p>
+              <StatusPill tone="success">Connected</StatusPill>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy === "vscode"}
                 className="orch-btn-secondary w-full disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={() => void handleRevoke()}
+                onClick={() => void handleVsCodeRevoke()}
               >
                 Revoke
               </button>
@@ -115,11 +235,11 @@ export function ConnectorsPage() {
           ) : (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy === "vscode"}
               className="orch-btn-secondary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => void handleConnect()}
+              onClick={() => void handleVsCodeConnect()}
             >
-              {busy ? "Creating code..." : "Connect"}
+              {busy === "vscode" ? "Creating code..." : "Connect"}
             </button>
           )}
 
@@ -134,7 +254,139 @@ export function ConnectorsPage() {
             </div>
           ) : null}
         </motion.div>
+
+        <motion.div variants={cardVariants} className={connectorCardClass(slackConnected)}>
+          <ConnectorHeader
+            logo={SLACK_LOGO}
+            title="Slack"
+            description="Connect selected Slack channels so Socrates can answer from project discussions."
+          />
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {slackConnected ? <StatusPill tone="success">Connected</StatusPill> : null}
+            {!slackConfigured ? <StatusPill tone="warning">Not configured</StatusPill> : null}
+            {slackConnector?.status === "syncing" ? <StatusPill tone="neutral">Syncing</StatusPill> : null}
+            {slackConnector?.lastError ? <StatusPill tone="warning">Needs attention</StatusPill> : null}
+          </div>
+
+          {!slackConnected ? (
+            <button
+              type="button"
+              disabled={!slackConfigured || busy === "slack-connect"}
+              className="orch-btn-secondary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => void handleSlackConnect()}
+            >
+              {busy === "slack-connect" ? "Opening Slack..." : "Connect Slack"}
+            </button>
+          ) : (
+            <div className="mt-5 space-y-4">
+              <div className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#78716C]">CHANNELS</p>
+                    <p className="mt-1 font-sans text-[13px] text-[#1A1612]">
+                      {selectedChannels.length ? `${selectedChannels.length} selected` : "Choose channels to sync"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy === "slack-save"}
+                    className="rounded-lg border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[12px] text-[#1A1612] hover:bg-[#FAF8F5] disabled:opacity-50"
+                    onClick={() => void handleSaveSlackChannels()}
+                  >
+                    Save
+                  </button>
+                </div>
+                <div className="mt-3 max-h-[210px] space-y-2 overflow-y-auto">
+                  {channels.length ? (
+                    channels.map((channel) => (
+                      <label
+                        key={channel.id}
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 font-sans text-[12px] text-[#3D3834]"
+                      >
+                        <span className="truncate">#{channel.name}</span>
+                        <input
+                          type="checkbox"
+                          checked={selectedChannelSet.has(channel.id)}
+                          onChange={() => toggleChannel(channel.id)}
+                        />
+                      </label>
+                    ))
+                  ) : (
+                    <p className="font-sans text-[12px] leading-5 text-[#78716C]">
+                      No channels loaded yet. Slack must be authorized with channel read scopes.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={busy === "slack-sync" || selectedChannels.length === 0}
+                  className="orch-btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void handleSlackSync()}
+                >
+                  {busy === "slack-sync" ? "Syncing..." : "Sync selected"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy === "slack-revoke"}
+                  className="rounded-xl border border-[#9E3B2E]/20 px-4 py-3 font-sans text-[13px] font-medium text-[#9E3B2E] transition-colors hover:bg-[#9E3B2E]/5 disabled:opacity-50"
+                  onClick={() => void handleSlackRevoke()}
+                >
+                  Disconnect
+                </button>
+              </div>
+
+              {slackConnector?.lastSyncedAt ? (
+                <p className="font-sans text-[12px] text-[#78716C]">
+                  Last synced {new Date(slackConnector.lastSyncedAt).toLocaleString()}.
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          {!slackConfigured ? (
+            <p className="mt-3 font-sans text-[12px] leading-5 text-[#78716C]">
+              Slack app credentials are not configured on the beta API yet. The card is visible, but OAuth is gated.
+            </p>
+          ) : null}
+        </motion.div>
       </motion.div>
     </section>
   );
+}
+
+function ConnectorHeader({ logo, title, description }: { logo: ReactNode; title: string; description: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5]">{logo}</span>
+      <div>
+        <p className="font-sans text-[16px] font-medium text-[#1A1612]">{title}</p>
+        <p className="mt-0.5 font-sans text-[12px] leading-5 text-[#78716C]">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function StatusPill({ children, tone }: { children: ReactNode; tone: "success" | "warning" | "neutral" }) {
+  const className =
+    tone === "success"
+      ? "bg-[#2D4A3E]/10 text-[#2D4A3E]"
+      : tone === "warning"
+        ? "bg-[#B8543D]/10 text-[#B8543D]"
+        : "bg-[rgba(26,22,18,0.06)] text-[#5A5450]";
+  return <span className={`rounded-full px-3 py-1 font-sans text-[12px] ${className}`}>{children}</span>;
+}
+
+function connectorCardClass(active: boolean) {
+  return [
+    "rounded-xl border bg-white p-5",
+    active ? "border-[#2D4A3E]" : "border-[rgba(26,22,18,0.08)]"
+  ].join(" ");
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }

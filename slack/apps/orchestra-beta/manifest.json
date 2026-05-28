@@ -1,0 +1,34 @@
+{
+  "display_information": {
+    "name": "Orchestra Beta",
+    "description": "Connect selected Slack channels to Orchestra Beta so Socrates can answer from uploaded docs and project discussions.",
+    "background_color": "#1A1612"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "Orchestra Beta",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://orchestrav2-production.up.railway.app/v1/oauth/slack/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "channels:read",
+        "channels:history",
+        "groups:read",
+        "groups:history"
+      ]
+    }
+  },
+  "settings": {
+    "interactivity": {
+      "is_enabled": false
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

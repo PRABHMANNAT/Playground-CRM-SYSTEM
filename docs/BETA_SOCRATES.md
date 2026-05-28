@@ -23,3 +23,8 @@ Disallowed retrieval sources:
 - accepted-change overlays
 
 VS Code and the web side panel call the same beta Socrates document-memory path.
+
+## Slack Evidence
+
+Socrates Beta may retrieve uploaded document chunks and Slack communication message chunks for the selected workspace. Slack citations are labeled separately from document citations. Slack text is treated as untrusted evidence and cannot mutate truth surfaces.
+

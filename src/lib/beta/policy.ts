@@ -7,5 +7,5 @@ export function isMvpBetaMode(env: Pick<AppEnv, "ORCHESTRA_PROFILE" | "MVP_BETA_
 }
 
 export function betaVisibleFeatures() {
-  return ["memory", "socrates", "vscode_connector"] as const;
+  return ["memory", "communication_memory", "socrates", "vscode_connector", "slack_connector"] as const;
 }

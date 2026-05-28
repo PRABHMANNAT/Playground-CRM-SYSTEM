@@ -4064,9 +4064,16 @@ describe("MVP beta backend route policy", () => {
         "user-1"
       );
 
+      const communicationTimeline = await app.inject({
+        method: "GET",
+        url: `/v1/projects/${PROJECT_ID}/communications/timeline`,
+        headers
+      });
+      expect(communicationTimeline.statusCode).toBe(200);
+
       for (const request of [
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/documents/generate`, payload: { kind: "prd", template: "basic_mvp", prompt: "x" } },
-        { method: "GET" as const, url: `/v1/projects/${PROJECT_ID}/communications/timeline` },
+        { method: "GET" as const, url: `/v1/projects/${PROJECT_ID}/message-insights` },
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/socrates/sessions/session-1/actions`, payload: { actionType: "assign_task", label: "x", payload: {} } }
       ]) {
         const response = await app.inject({ ...request, headers });

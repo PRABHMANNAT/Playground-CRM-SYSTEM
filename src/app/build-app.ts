@@ -131,7 +131,7 @@ export async function buildApp(context: AppContext) {
 
   if (isMvpBetaMode(context.env)) {
     app.addHook("preHandler", async (request) => {
-      if (isAllowedBetaRoute(request.method, request.url)) {
+      if (isAllowedBetaRoute(request.method, request.url, context.env)) {
         return;
       }
       throw new AppError(404, "Feature disabled in beta", "feature_disabled_in_beta");
@@ -175,7 +175,11 @@ function constantTimeStringEqual(actual: string, expected: string) {
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
 }
 
-function isAllowedBetaRoute(method: string, rawUrl: string) {
+function isAllowedBetaRoute(
+  method: string,
+  rawUrl: string,
+  env: { BETA_SLACK_WEBHOOKS_ENABLED?: boolean; SLACK_WEBHOOKS_ENABLED?: boolean }
+) {
   const path = rawUrl.split("?")[0] ?? rawUrl;
   if (path === "/health" || path === "/metrics") return true;
   if (path.startsWith("/v1/auth")) return true;
@@ -194,8 +198,29 @@ function isAllowedBetaRoute(method: string, rawUrl: string) {
   if (path.match(/^\/v1\/projects\/[^/]+\/join-codes(?:\/[^/]+\/revoke)?$/)) {
     return ["GET", "POST"].includes(method);
   }
+  if (method === "GET" && path === "/v1/oauth/slack/callback") return true;
+  if (method === "POST" && path === "/v1/webhooks/slack") {
+    return env.BETA_SLACK_WEBHOOKS_ENABLED === true && env.SLACK_WEBHOOKS_ENABLED === true;
+  }
+  if (isAllowedBetaCommunicationRoute(method, path)) return true;
   if (method === "GET" && path === "/v1/projects") return true;
   if (method === "POST" && path === "/v1/projects") return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+$/)) return true;
+  return false;
+}
+
+function isAllowedBetaCommunicationRoute(method: string, path: string) {
+  if (["GET", "PATCH"].includes(method) && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/connectors$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/readiness$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/slack\/connect$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/channels$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/sync$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/revoke$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/sync-runs$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/communications\/timeline$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/threads$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/threads\/[^/]+$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/messages\/[^/]+$/)) return true;
   return false;
 }

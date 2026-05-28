@@ -154,7 +154,20 @@ export const openTargetRefSchema = z.union([
   }).strict(),
   z.object({
     targetType: z.literal("message"),
-    targetRef: z.object({ messageId: z.string().uuid(), threadId: z.string().uuid().optional(), highlightChunkId: z.string().uuid().optional() }).strict(),
+    targetRef: z.object({
+      messageId: z.string().uuid(),
+      threadId: z.string().uuid().optional(),
+      highlightChunkId: z.string().uuid().optional(),
+      provider: z.literal("slack").optional(),
+      connectorId: z.string().uuid().optional(),
+      channelId: z.string().min(1).max(200).optional(),
+      channelName: z.string().min(1).max(200).optional(),
+      teamId: z.string().min(1).max(200).optional(),
+      teamName: z.string().min(1).max(200).optional(),
+      sender: z.string().min(1).max(200).optional(),
+      sentAt: z.string().datetime().optional(),
+      providerPermalink: z.string().url().optional(),
+    }).strict(),
   }).strict(),
   z.object({
     targetType: z.literal("thread"),

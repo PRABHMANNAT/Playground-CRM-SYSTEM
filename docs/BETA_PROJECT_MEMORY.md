@@ -22,3 +22,8 @@ Failure behavior:
 - Unsupported file types are rejected before ingestion.
 - Parsing failures leave the document/version status as failed.
 - Socrates returns a no-evidence answer when no extracted evidence exists.
+
+## Communication Memory
+
+Project Memory includes uploaded PDF/DOCX documents and selected Slack channel messages after a workspace member connects Slack and syncs chosen channels. Documents and Slack messages remain project-scoped evidence shared by workspace members.
+

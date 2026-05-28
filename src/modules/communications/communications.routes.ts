@@ -32,9 +32,13 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
     }
   };
 
-  app.get("/oauth/slack/callback", async (request) => {
+  app.get("/oauth/slack/callback", async (request, reply) => {
     const query = oauthCallbackQuerySchema.parse(request.query);
     const data = await request.appContext.services.communicationsService.connectors.handleOAuthCallback("slack", query);
+    const frontendBaseUrl = request.appContext.env.FRONTEND_BASE_URL ?? request.appContext.env.CLIENT_PORTAL_BASE_URL;
+    if (frontendBaseUrl) {
+      return reply.redirect(`${frontendBaseUrl.replace(/\/$/, "")}/connectors?slack=connected`);
+    }
     return { data, meta: null, error: null };
   });
 

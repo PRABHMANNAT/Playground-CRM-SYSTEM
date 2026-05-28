@@ -4,7 +4,16 @@ import { TbChevronDown } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
 import { useAuth } from "../context/AuthContext";
-import { createJoinCode, getDocs, listJoinCodes, revokeJoinCode, uploadDoc, type ProjectJoinCode } from "../lib/api";
+import {
+  createJoinCode,
+  getCommunicationThreads,
+  getDocs,
+  listJoinCodes,
+  revokeJoinCode,
+  uploadDoc,
+  type CommunicationThreadSummary,
+  type ProjectJoinCode
+} from "../lib/api";
 import type { Doc } from "../lib/types";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
@@ -49,6 +58,7 @@ export function MemoryPage() {
   const quickFileRef = useRef<HTMLInputElement | null>(null);
 
   const [docs, setDocs] = useState<Doc[]>([]);
+  const [communicationThreads, setCommunicationThreads] = useState<CommunicationThreadSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -64,8 +74,12 @@ export function MemoryPage() {
 
   const loadDocs = useCallback(async () => {
     if (!id) return;
-    const docItems = await getDocs(id);
+    const [docItems, threadItems] = await Promise.all([
+      getDocs(id),
+      getCommunicationThreads(id).catch(() => [] as CommunicationThreadSummary[])
+    ]);
     setDocs(docItems.map((item) => ({ ...item })));
+    setCommunicationThreads(threadItems);
     setLoadError(null);
   }, [id]);
 
@@ -125,6 +139,21 @@ export function MemoryPage() {
       return [doc.name, doc.excerpt, doc.uploadedBy, doc.uploadedAt].some((value) => value.toLowerCase().includes(query));
     });
   }, [activeTab, docs, searchQuery]);
+
+  const visibleCommunicationThreads = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (activeTab === "source-docs") return [];
+    return communicationThreads.filter((thread) => {
+      if (activeTab !== "all" && activeTab !== "communications") return false;
+      if (!query) return true;
+      return [
+        thread.subject ?? "",
+        thread.accountLabel,
+        thread.latestMessage?.senderLabel ?? "",
+        thread.latestMessage?.excerpt ?? ""
+      ].some((value) => value.toLowerCase().includes(query));
+    });
+  }, [activeTab, communicationThreads, searchQuery]);
 
   const handleQuickFileSelect = (file: File | null) => {
     if (!file) return;
@@ -199,7 +228,7 @@ export function MemoryPage() {
                 <span className="h-[3px] w-5 rounded-full bg-[rgba(26,22,18,0.08)]" />
               </div>
               <p className="mb-10 mt-4 max-w-[760px] font-sans text-[15px] leading-7 text-[#78716C]">
-                Upload project docs and ask Socrates from one shared project memory.
+                Upload project docs, connect selected Slack discussions, and ask Socrates from one shared project memory.
               </p>
               {projects.length > 1 ? (
                 <div className="relative mb-8 max-w-[460px]">
@@ -402,7 +431,7 @@ export function MemoryPage() {
               <input
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Ask anything about uploaded project docs..."
+                placeholder="Ask anything about uploaded docs or Slack discussions..."
                 className="min-w-0 flex-1 bg-transparent font-sans text-[15px] text-[#1A1612] outline-none placeholder:text-[rgba(120,113,108,0.6)]"
               />
               <span className="rounded-lg border border-[rgba(26,22,18,0.08)] bg-[rgba(0,0,0,0.04)] px-[10px] py-1 font-mono text-[12px] text-[rgba(120,113,108,0.6)]">
@@ -440,16 +469,16 @@ export function MemoryPage() {
             ) : null}
 
             <AnimatePresence mode="popLayout">
-              {visibleDocs.length > 0 ? (
+              {visibleDocs.length > 0 || visibleCommunicationThreads.length > 0 ? (
                 <div>
                   {visibleDocs.map((doc, index) => {
                     const visual = typeVisuals[doc.type];
                     const roundedClass =
-                      visibleDocs.length === 1
+                      visibleDocs.length + visibleCommunicationThreads.length === 1
                         ? "rounded-[16px]"
                         : index === 0
                           ? "rounded-t-[16px]"
-                          : index === visibleDocs.length - 1
+                          : index === visibleDocs.length + visibleCommunicationThreads.length - 1
                             ? "rounded-b-[16px]"
                             : "";
 
@@ -508,6 +537,70 @@ export function MemoryPage() {
                               }}
                             >
                               {doc.excerpt}
+                            </p>
+                          </div>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                  {visibleCommunicationThreads.map((thread, threadIndex) => {
+                    const index = visibleDocs.length + threadIndex;
+                    const itemCount = visibleDocs.length + visibleCommunicationThreads.length;
+                    const roundedClass =
+                      itemCount === 1
+                        ? "rounded-[16px]"
+                        : index === 0
+                          ? "rounded-t-[16px]"
+                          : index === itemCount - 1
+                            ? "rounded-b-[16px]"
+                            : "";
+                    return (
+                      <motion.article
+                        key={thread.threadId}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.22, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                        className={[
+                          "relative border border-[rgba(26,22,18,0.08)] bg-white px-6 py-5",
+                          roundedClass,
+                          index > 0 ? "-mt-px" : ""
+                        ].join(" ")}
+                      >
+                        <div className="flex items-start gap-4">
+                          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(45,74,62,0.10)] text-[#2D4A3E]">
+                            <span className="font-sans text-[16px] font-medium">#</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="min-w-0 truncate font-sans text-[15px] font-medium text-[#1A1612]">
+                                {thread.subject ?? "Slack conversation"}
+                              </p>
+                              <span className="ml-auto rounded-full bg-[#2D4A3E]/10 px-2 py-1 font-sans text-[11px] text-[#2D4A3E]">
+                                Slack
+                              </span>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center font-mono text-[12px] text-[#78716C]">
+                              <span>{thread.accountLabel}</span>
+                              {thread.lastMessageAt ? (
+                                <>
+                                  <span className="mx-[6px]">·</span>
+                                  <span>{new Date(thread.lastMessageAt).toLocaleDateString()}</span>
+                                </>
+                              ) : null}
+                            </div>
+                            <p
+                              className="mt-[10px] font-sans text-[13px] leading-[1.6] text-[#5A5450]"
+                              style={{
+                                display: "-webkit-box",
+                                overflow: "hidden",
+                                WebkitBoxOrient: "vertical",
+                                WebkitLineClamp: 2
+                              }}
+                            >
+                              {thread.latestMessage?.excerpt
+                                ? `${thread.latestMessage.senderLabel}: ${thread.latestMessage.excerpt}`
+                                : "Synced Slack communication memory."}
                             </p>
                           </div>
                         </div>

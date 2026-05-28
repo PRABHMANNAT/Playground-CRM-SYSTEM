@@ -28,3 +28,8 @@ Out of scope and hidden/disabled:
 - finance, calendar, subscriptions, client portal
 
 Disabled backend feature routes return `feature_disabled_in_beta` in beta mode instead of exposing hidden provider metadata.
+
+## Slack Communication Memory
+
+Beta now includes a Slack connector for private pilots. Selected Slack channel messages are communication memory evidence only: Socrates may cite them, but Slack evidence does not create proposals, mutate Product Brain, mutate Live Docs, or expose non-Slack communication providers.
+

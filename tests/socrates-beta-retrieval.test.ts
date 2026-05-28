@@ -195,7 +195,7 @@ describe("Socrates beta document retrieval", () => {
     expect(result).toEqual([semantic]);
   });
 
-  it("builds beta Socrates answers only from uploaded document evidence", async () => {
+  it("builds beta Socrates answers from uploaded document evidence when no Slack evidence is present", async () => {
     const evidence = chunk({
       content: "Onboarding requires email verification before workspace access.",
       title: "External Beta PRD",
@@ -217,8 +217,8 @@ describe("Socrates beta document retrieval", () => {
       })
     );
     const generationRequest = (generationProvider.generateObject as Mock).mock.calls[0]?.[0] as { prompt: string; systemPrompt: string };
-    expect(generationRequest.prompt).not.toContain("Slack");
-    expect(generationRequest.systemPrompt).toContain("Answer only from the provided uploaded document evidence");
+    expect(generationRequest.prompt).not.toContain("<slack_communication_evidence");
+    expect(generationRequest.systemPrompt).toContain("uploaded document evidence and selected Slack communication evidence");
     expect(answer.citations).toEqual([
       expect.objectContaining({ type: "document_chunk", refId: evidence.id, label: "External Beta PRD - Onboarding" })
     ]);
@@ -262,7 +262,8 @@ describe("Socrates beta document retrieval", () => {
     });
 
     expect(answer).toMatchObject({
-      answer_md: "I don't have enough project memory to answer that yet. Upload the relevant PDF or DOCX docs, then ask again.",
+      answer_md:
+        "I don't have enough project memory or Slack communication evidence to answer that yet. Upload the relevant PDF/DOCX docs or sync selected Slack channels, then ask again.",
       citations: [],
       open_targets: [],
       confidence: "low"

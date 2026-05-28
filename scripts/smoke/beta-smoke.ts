@@ -54,6 +54,9 @@ const checks = [
   "health/readiness",
   "auth and project access",
   "create/open project",
+  "Slack connector readiness",
+  "Slack OAuth connect starts",
+  "Communication memory timeline is beta-visible",
   "PDF upload accepted",
   "DOCX upload accepted",
   "document processing status",
@@ -63,6 +66,7 @@ const checks = [
   "VS Code Socrates ask uses same memory endpoint",
   "VS Code revoke denies token",
   "revoked token denied",
+  "non-Slack communication providers hidden",
   "disabled routes return feature_disabled_in_beta"
 ];
 
@@ -172,6 +176,42 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
     projectId = requireStringPath(dataOf(project), ["id"], "created project id");
     const opened = await runner.request(step, "GET", `/v1/projects/${projectId}`, undefined, { token: accessToken });
     runner.assert(step, requireStringPath(dataOf(opened), ["id"], "opened project id") === projectId, "project opens");
+  });
+
+  await runner.step("Slack connector readiness", async (step) => {
+    const readiness = await runner.request(step, "GET", `/v1/projects/${projectId}/connectors/readiness`, undefined, {
+      token: accessToken
+    });
+    const providers = optionalArrayPath(dataOf(readiness), []);
+    const slack = providers.find((item) => getPath(item, ["provider"]) === "slack");
+    runner.assert(step, Boolean(slack), "Slack is present in beta connector readiness", readiness.body);
+    runner.assert(
+      step,
+      !providers.some((item) => ["clickup", "granola", "fireflies_ai", "microsoft_teams"].includes(String(getPath(item, ["provider"])))),
+      "non-Slack communication providers are hidden from beta readiness",
+      readiness.body
+    );
+  });
+
+  await runner.step("Slack OAuth connect starts", async (step) => {
+    const connect = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/connectors/slack/connect`,
+      { returnTo: "/connectors" },
+      { token: accessToken }
+    );
+    const redirectUrl = requireStringPath(dataOf(connect), ["redirectUrl"], "Slack OAuth redirect URL");
+    runner.assert(step, redirectUrl.startsWith("https://slack.com/oauth/v2/authorize"), "Slack OAuth uses official authorize URL");
+    runner.assert(step, redirectUrl.includes("channels%3Aread") || redirectUrl.includes("channels:read"), "Slack OAuth requests channel read scope");
+    runner.assert(step, redirectUrl.includes("groups%3Ahistory") || redirectUrl.includes("groups:history"), "Slack OAuth requests private channel history scope");
+  });
+
+  await runner.step("Communication memory timeline is beta-visible", async (step) => {
+    const timeline = await runner.request(step, "GET", `/v1/projects/${projectId}/communications/timeline`, undefined, {
+      token: accessToken
+    });
+    runner.assert(step, Array.isArray(dataOf(timeline)), "communication memory timeline returns an item list", timeline.body);
   });
 
   await runner.step("PDF upload accepted", async (step) => {
@@ -287,6 +327,17 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
     runner.assert(step, extractErrorCode(denied) === "vscode_token_denied", "revoked token denied", denied.body);
   });
 
+  await runner.step("non-Slack communication providers hidden", async (step) => {
+    const denied = await runner.request(
+      step,
+      "POST",
+      `/v1/projects/${projectId}/connectors/clickup/connect`,
+      { returnTo: "/connectors" },
+      { token: accessToken, expectStatuses: [404] }
+    );
+    runner.assert(step, extractErrorCode(denied) === "feature_disabled_in_beta", "ClickUp connector disabled in beta", denied.body);
+  });
+
   await runner.step("disabled routes return feature_disabled_in_beta", async (step) => {
     const generated = await runner.request(
       step,
@@ -297,14 +348,14 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
     );
     runner.assert(step, extractErrorCode(generated) === "feature_disabled_in_beta", "document generation disabled in beta", generated.body);
 
-    const communications = await runner.request(
+    const reviewQueue = await runner.request(
       step,
       "GET",
-      `/v1/projects/${projectId}/communications/timeline`,
+      `/v1/projects/${projectId}/communication-review`,
       undefined,
       { token: accessToken, expectStatuses: [404] }
     );
-    runner.assert(step, extractErrorCode(communications) === "feature_disabled_in_beta", "communications route disabled in beta", communications.body);
+    runner.assert(step, extractErrorCode(reviewQueue) === "feature_disabled_in_beta", "communication review queue disabled in beta", reviewQueue.body);
   });
 
   const steps = runner.results();
@@ -595,7 +646,7 @@ async function createSmokePdfFixture() {
     ],
     [
       "Excluded Surfaces",
-      "Slack, ClickUp, Fireflies, Teams, GitHub FDE, dashboard intelligence, full Live Doc approval, agent runs, and external MCP product surfaces are excluded from this beta."
+      "ClickUp, Fireflies, Teams, GitHub FDE, dashboard intelligence, full Live Doc approval, agent runs, external MCP product surfaces, Slack write actions, Slack DMs, and Slack file ingestion are excluded from this beta."
     ]
   ];
   for (let pass = 0; pass < 3; pass += 1) {

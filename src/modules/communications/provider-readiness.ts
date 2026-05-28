@@ -1,5 +1,6 @@
 import type { CommunicationConnectorStatus, CommunicationProvider } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
 
 export type ProviderReadinessState = "enabled" | "disabled" | "readiness_gated" | "error" | "revoked";
@@ -85,6 +86,18 @@ function baseReadiness(
   }
 
   if (provider === "slack") {
+    if (isMvpBetaMode(env) && env.BETA_SLACK_CONNECTOR_ENABLED === false) {
+      return {
+        state: "disabled",
+        canConnect: false,
+        canSync: false,
+        canManualImport: false,
+        canWebhook: false,
+        reasons: ["beta_slack_connector_disabled"],
+        missingConfig: [],
+        deferredFeatures: ["slack_connector_disabled_by_beta_env"]
+      };
+    }
     if (env.SLACK_CONNECTOR_ENABLED === false) {
       return {
         state: "disabled",
@@ -102,10 +115,13 @@ function baseReadiness(
       enabledReason: "slack_oauth_and_webhooks_configured",
       gatedReason: "slack_configuration_incomplete",
       canSync: env.SLACK_BACKFILL_ENABLED !== false,
-      canWebhook: env.SLACK_WEBHOOKS_ENABLED !== false,
+      canWebhook:
+        env.SLACK_WEBHOOKS_ENABLED !== false &&
+        (!isMvpBetaMode(env) || env.BETA_SLACK_WEBHOOKS_ENABLED === true),
       deferredFeatures: [
         ...(env.SLACK_BACKFILL_ENABLED === false ? ["slack_backfill_disabled_by_env"] : []),
         ...(env.SLACK_WEBHOOKS_ENABLED === false ? ["slack_webhooks_disabled_by_env"] : []),
+        ...(isMvpBetaMode(env) && env.BETA_SLACK_WEBHOOKS_ENABLED === false ? ["beta_slack_webhooks_deferred"] : []),
         ...(env.SLACK_WRITE_ACTIONS_ENABLED ? ["slack_write_actions_must_remain_disabled_for_mvp"] : [])
       ]
     });

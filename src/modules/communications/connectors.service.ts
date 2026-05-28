@@ -15,9 +15,11 @@ import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { getProviderReadiness } from "./provider-readiness.js";
 import { sanitizeCommunicationErrorMessage } from "./redaction.js";
 import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
+import { BETA_DISABLED_CODE, isMvpBetaMode } from "../../lib/beta/policy.js";
 import { communicationProviders, getCommunicationProviderMetadata } from "../../lib/communications/provider-types.js";
 
 const ALL_PROVIDERS = [...communicationProviders] as CommunicationProvider[];
+const BETA_COMMUNICATION_PROVIDERS: CommunicationProvider[] = ["slack"];
 
 export class ConnectorsService {
   constructor(
@@ -38,9 +40,13 @@ export class ConnectorsService {
 
   async list(projectId: string, actorUserId: string, filters: { provider?: string; status?: string }) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    if (filters.provider) {
+      this.assertProviderAllowedForBeta(filters.provider as CommunicationProvider);
+    }
     const connectors = await this.prisma.communicationConnector.findMany({
       where: {
         projectId,
+        ...(isMvpBetaMode(this.env) && !filters.provider ? { provider: { in: BETA_COMMUNICATION_PROVIDERS } } : {}),
         ...(filters.provider ? { provider: filters.provider as never } : {}),
         ...(filters.status ? { status: filters.status as never } : {})
       },
@@ -56,7 +62,7 @@ export class ConnectorsService {
       }
     });
 
-    return connectors.map((connector) => ({
+    return connectors.filter((connector) => this.isProviderVisibleInBeta(connector.provider)).map((connector) => ({
       id: connector.id,
       projectId: connector.projectId,
       provider: connector.provider,
@@ -92,6 +98,7 @@ export class ConnectorsService {
         }
       }
     });
+    this.assertProviderAllowedForBeta(connector.provider);
 
     return {
       id: connector.id,
@@ -125,11 +132,14 @@ export class ConnectorsService {
   async listReadiness(projectId: string, actorUserId: string) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
     const connectors = await this.prisma.communicationConnector.findMany({
-      where: { projectId },
+      where: {
+        projectId,
+        ...(isMvpBetaMode(this.env) ? { provider: { in: BETA_COMMUNICATION_PROVIDERS } } : {})
+      },
       orderBy: [{ updatedAt: "desc" }]
     });
 
-    return ALL_PROVIDERS.map((provider) => {
+    return this.visibleProvidersForBeta(ALL_PROVIDERS).map((provider) => {
       const connector = connectors.find((item) => item.provider === provider);
       return {
         provider,
@@ -143,6 +153,7 @@ export class ConnectorsService {
 
   async connect(projectId: string, provider: string, actorUserId: string, body?: unknown) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    this.assertProviderAllowedForBeta(provider as CommunicationProvider);
     this.assertProviderEnabledForMvp(provider as CommunicationProvider);
     const adapter = this.adapters.get(provider);
     if (!adapter) {
@@ -225,6 +236,7 @@ export class ConnectorsService {
   }
 
   async handleOAuthCallback(provider: CommunicationProvider, query: { code?: string; state?: string; error?: string }) {
+    this.assertProviderAllowedForBeta(provider);
     this.assertProviderEnabledForMvp(provider);
     if (query.error) {
       throw new AppError(400, `OAuth authorization failed: ${query.error}`, "oauth_callback_failed");
@@ -339,6 +351,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderAllowedForBeta(connector.provider);
     this.assertProviderEnabledForMvp(connector.provider);
 
     const updated = await this.prisma.communicationConnector.update({
@@ -362,6 +375,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderAllowedForBeta(connector.provider);
     this.assertProviderEnabledForMvp(connector.provider);
     const adapter = this.adapters.get(connector.provider);
     if (!adapter?.listChannels) {
@@ -397,6 +411,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderAllowedForBeta(connector.provider);
     this.assertProviderEnabledForMvp(connector.provider);
     const adapter = this.adapters.get(connector.provider);
     const credential = await this.credentialVault.getCredential(connector.provider, connector.id, connector.credentialsRef);
@@ -433,6 +448,7 @@ export class ConnectorsService {
     const connector = await this.prisma.communicationConnector.findFirstOrThrow({
       where: { id: connectorId, projectId }
     });
+    this.assertProviderAllowedForBeta(connector.provider);
     this.assertProviderEnabledForMvp(connector.provider);
     const adapter = this.adapters.get(connector.provider);
     if (!adapter?.registerWebhook) {
@@ -482,6 +498,11 @@ export class ConnectorsService {
 
   async listSyncRuns(projectId: string, connectorId: string, actorUserId: string, query: { limit: number }) {
     await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    const connector = await this.prisma.communicationConnector.findFirstOrThrow({
+      where: { id: connectorId, projectId },
+      select: { provider: true }
+    });
+    this.assertProviderAllowedForBeta(connector.provider);
     return this.prisma.communicationSyncRun.findMany({
       where: { projectId, connectorId },
       orderBy: { createdAt: "desc" },
@@ -531,6 +552,7 @@ export class ConnectorsService {
       query?: Record<string, string | string[] | undefined>;
     }
   ) {
+    this.assertProviderAllowedForBeta(provider);
     this.assertProviderEnabledForMvp(provider);
     const adapter = this.adapters.get(provider);
     if (!adapter?.verifyWebhook) {
@@ -704,6 +726,20 @@ export class ConnectorsService {
         provider
       });
     }
+  }
+
+  private assertProviderAllowedForBeta(provider: CommunicationProvider) {
+    if (isMvpBetaMode(this.env) && !BETA_COMMUNICATION_PROVIDERS.includes(provider)) {
+      throw new AppError(404, "Feature disabled in beta", BETA_DISABLED_CODE, { provider });
+    }
+  }
+
+  private visibleProvidersForBeta(providers: CommunicationProvider[]) {
+    return isMvpBetaMode(this.env) ? providers.filter((provider) => BETA_COMMUNICATION_PROVIDERS.includes(provider)) : providers;
+  }
+
+  private isProviderVisibleInBeta(provider: CommunicationProvider) {
+    return !isMvpBetaMode(this.env) || BETA_COMMUNICATION_PROVIDERS.includes(provider);
   }
 
   private async upsertConnectedConnector(input: {

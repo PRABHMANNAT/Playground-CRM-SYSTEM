@@ -36,6 +36,60 @@ export interface ProjectJoinCode {
   createdAt: string;
 }
 
+export interface CommunicationConnectorReadiness {
+  provider: string;
+  metadata: { label?: string; description?: string; category?: string };
+  connectorId: string | null;
+  connectorStatus: string | null;
+  readiness: {
+    state: string;
+    canConnect: boolean;
+    canSync: boolean;
+    canWebhook: boolean;
+    reasons: string[];
+    missingConfig: string[];
+    deferredFeatures: string[];
+  };
+}
+
+export interface CommunicationConnector {
+  id: string;
+  projectId: string;
+  provider: string;
+  accountLabel: string;
+  status: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  readiness?: CommunicationConnectorReadiness["readiness"];
+  config?: Record<string, unknown>;
+  configSummary?: { threadCount: number; messageCount: number; syncRunCount: number };
+  counts?: { threads: number; messages: number };
+}
+
+export interface SlackChannel {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  memberCount?: number | null;
+}
+
+export interface CommunicationThreadSummary {
+  threadId: string;
+  connectorId: string;
+  provider: string;
+  accountLabel: string;
+  subject: string | null;
+  lastMessageAt: string | null;
+  latestMessage: {
+    id: string;
+    senderLabel: string;
+    sentAt: string;
+    excerpt: string | null;
+    sourceSubType?: string | null;
+  } | null;
+}
+
 interface AuthPayload {
   accessToken: string;
   refreshToken: string;
@@ -338,6 +392,66 @@ export const revokeVsCodeConnector = async (projectId: string) => {
     method: "POST",
     body: JSON.stringify({})
   });
+};
+
+export const getCommunicationReadiness = async (projectId: string) => {
+  return apiJson<CommunicationConnectorReadiness[]>(`/v1/projects/${projectId}/connectors/readiness`);
+};
+
+export const listCommunicationConnectors = async (projectId: string) => {
+  return apiJson<CommunicationConnector[]>(`/v1/projects/${projectId}/connectors`);
+};
+
+export const connectSlack = async (projectId: string) => {
+  return apiJson<{ connectorId: string; provider: string; status: string; redirectUrl: string | null }>(
+    `/v1/projects/${projectId}/connectors/slack/connect`,
+    {
+      method: "POST",
+      body: JSON.stringify({})
+    }
+  );
+};
+
+export const listSlackChannels = async (projectId: string, connectorId: string) => {
+  const result = await apiJson<{ channels: SlackChannel[] }>(`/v1/projects/${projectId}/connectors/${connectorId}/channels`);
+  return result.channels;
+};
+
+export const updateCommunicationConnector = async (
+  projectId: string,
+  connectorId: string,
+  input: { accountLabel?: string; config?: Record<string, unknown> }
+) => {
+  return apiJson<CommunicationConnector>(`/v1/projects/${projectId}/connectors/${connectorId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input)
+  });
+};
+
+export const syncCommunicationConnector = async (projectId: string, connectorId: string) => {
+  return apiJson<{ syncRunId: string; connectorId: string; status: string }>(
+    `/v1/projects/${projectId}/connectors/${connectorId}/sync`,
+    {
+      method: "POST",
+      body: JSON.stringify({ syncType: "backfill" })
+    }
+  );
+};
+
+export const revokeCommunicationConnector = async (projectId: string, connectorId: string) => {
+  return apiJson<CommunicationConnector>(`/v1/projects/${projectId}/connectors/${connectorId}/revoke`, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+};
+
+export const getCommunicationThreads = async (projectId: string, search?: string) => {
+  const params = new URLSearchParams({ provider: "slack", limit: "25" });
+  if (search?.trim()) params.set("search", search.trim());
+  const result = await apiJson<{ items: CommunicationThreadSummary[] }>(
+    `/v1/projects/${projectId}/threads?${params.toString()}`
+  );
+  return result.items;
 };
 
 function toDoc(row: any): Doc {
