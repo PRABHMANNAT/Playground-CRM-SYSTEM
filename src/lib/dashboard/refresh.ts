@@ -3,6 +3,9 @@ import { jobKeys } from "../jobs/keys.js";
 import { JobNames, type JobDispatcher } from "../jobs/types.js";
 
 type DashboardRefreshScope = "general" | "project";
+type DashboardRefreshOptions = {
+  skip?: boolean;
+};
 
 function triggerBucket() {
   return new Date().toISOString().slice(0, 16);
@@ -55,8 +58,13 @@ export async function enqueueGeneralDashboardRefresh(
   prisma: PrismaClient,
   jobs: JobDispatcher,
   orgId: string,
-  reason: string
+  reason: string,
+  options: DashboardRefreshOptions = {}
 ) {
+  if (options.skip) {
+    return;
+  }
+
   await enqueueDashboardRefresh(prisma, jobs, {
     scope: "general",
     orgId,
@@ -68,8 +76,13 @@ export async function enqueueProjectDashboardRefreshByProjectId(
   prisma: PrismaClient,
   jobs: JobDispatcher,
   projectId: string,
-  reason: string
+  reason: string,
+  options: DashboardRefreshOptions = {}
 ) {
+  if (options.skip) {
+    return;
+  }
+
   if (!("project" in prisma) || typeof prisma.project?.findUnique !== "function") {
     return;
   }

@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { ProjectRole } from "@prisma/client";
 import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import {
@@ -65,7 +66,9 @@ export class ProjectService {
       payload: { name: project.name }
     });
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, project.id, "project_created");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, project.id, "project_created", {
+      skip: this.shouldSkipDashboardRefresh()
+    });
 
     return project;
   }
@@ -226,7 +229,9 @@ export class ProjectService {
       }
     });
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed", {
+      skip: this.shouldSkipDashboardRefresh()
+    });
 
     return this.toProjectMemberDto(member);
   }
@@ -325,7 +330,9 @@ export class ProjectService {
       }
     });
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "project_member_changed", {
+      skip: this.shouldSkipDashboardRefresh()
+    });
 
     return this.toProjectMemberDto(member);
   }
@@ -584,6 +591,10 @@ export class ProjectService {
       suffix += 1;
       candidate = `${baseSlug}-${suffix}`;
     }
+  }
+
+  private shouldSkipDashboardRefresh() {
+    return this.env ? isMvpBetaMode(this.env) : false;
   }
 
   private toPolicyMembership(member: {

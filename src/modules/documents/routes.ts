@@ -7,6 +7,7 @@ import { isMvpEqualProjectAccessEnabled } from "../../lib/mvp/policy.js";
 import {
   anchorParamsSchema,
   anchorQuerySchema,
+  betaMultipartUploadMetadataSchema,
   documentGenerationBodySchema,
   documentParamsSchema,
   documentSearchQuerySchema,
@@ -96,7 +97,10 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const fields = file.fields as Record<string, { value?: string }>;
-      const metadata = multipartUploadMetadataSchema.parse({
+      const uploadMetadataSchema = isMvpBetaMode(request.appContext.env)
+        ? betaMultipartUploadMetadataSchema
+        : multipartUploadMetadataSchema;
+      const metadata = uploadMetadataSchema.parse({
         kind: fields.kind?.value ?? "other",
         title: fields.title?.value ?? file.filename,
         visibility: fields.visibility?.value ?? "internal",

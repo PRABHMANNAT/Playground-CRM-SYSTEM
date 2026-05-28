@@ -1,5 +1,25 @@
 import { File } from "node:buffer";
+import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
+
+const require = createRequire(import.meta.url);
+
+type PdfKitDocument = NodeJS.ReadableStream & {
+  fontSize(size: number): PdfKitDocument;
+  text(
+    text: string,
+    options?: { width?: number; lineGap?: number; align?: "left" | "center" | "right" | "justify" }
+  ): PdfKitDocument;
+  moveDown(lines?: number): PdfKitDocument;
+  end(): void;
+};
+
+const PDFDocument = require("pdfkit") as new (options?: {
+  size?: string;
+  margin?: number;
+  compress?: boolean;
+  info?: Record<string, string>;
+}) => PdfKitDocument;
 
 type SmokeMode = "dry-run" | "mock" | "http";
 type SmokeStatus = "passed" | "failed";
@@ -66,33 +86,35 @@ const { values } = parseArgs({
   }
 });
 
-const mode = parseMode(values.mode ?? "dry-run");
-const config = buildConfig(mode, Boolean(values.verbose));
+async function main() {
+  const mode = parseMode(values.mode ?? "dry-run");
+  const config = buildConfig(mode, Boolean(values.verbose));
 
-if (config.mode === "dry-run") {
-  console.log(JSON.stringify({ ok: true, mode: config.mode, plannedChecks: checks, liveProof: false }, null, 2));
-  process.exit(0);
+  if (config.mode === "dry-run") {
+    console.log(JSON.stringify({ ok: true, mode: config.mode, plannedChecks: checks, liveProof: false }, null, 2));
+    return;
+  }
+
+  if (config.mode === "mock") {
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          mode: config.mode,
+          checks: checks.map((name) => ({ name, status: "mock_pass" })),
+          liveProof: false
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+
+  const report = await runHttpSmoke(config);
+  console.log(JSON.stringify(redactForReport(report), null, 2));
+  if (!report.ok) process.exitCode = 1;
 }
-
-if (config.mode === "mock") {
-  console.log(
-    JSON.stringify(
-      {
-        ok: true,
-        mode: config.mode,
-        checks: checks.map((name) => ({ name, status: "mock_pass" })),
-        liveProof: false
-      },
-      null,
-      2
-    )
-  );
-  process.exit(0);
-}
-
-const report = await runHttpSmoke(config);
-console.log(JSON.stringify(redactForReport(report), null, 2));
-if (!report.ok) process.exitCode = 1;
 
 function parseMode(value: string): SmokeMode {
   if (value === "dry-run" || value === "mock" || value === "http") return value;
@@ -157,7 +179,7 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
       filename: "beta-smoke-project-memory.pdf",
       contentType: "application/pdf",
       title: "Beta Smoke PDF Memory",
-      buffer: createPdfFixture()
+      buffer: await createSmokePdfFixture()
     });
     pdfDocumentId = requireStringPath(dataOf(uploaded), ["documentId"], "pdf document id");
     runner.assert(step, typeof getPath(dataOf(uploaded), ["documentVersionId"]) === "string", "PDF document version exists");
@@ -389,7 +411,12 @@ class BetaSmokeRunner {
 }
 
 async function authenticateManager(runner: BetaSmokeRunner, step: StepResult, smokeConfig: SmokeConfig) {
-  if (!smokeConfig.managerEmail || !smokeConfig.managerPassword) {
+  const generatedEmail = `beta-smoke-${Date.now()}@example.com`;
+  const generatedPassword = `BetaSmoke!${Date.now()}xStrong`;
+  const email = smokeConfig.managerEmail ?? (smokeConfig.allowSignup ? generatedEmail : null);
+  const password = smokeConfig.managerPassword ?? (smokeConfig.allowSignup ? generatedPassword : null);
+
+  if (!email || !password) {
     throw new SmokeFailure("BETA_SMOKE_MANAGER_EMAIL and BETA_SMOKE_MANAGER_PASSWORD are required for --mode=http");
   }
 
@@ -397,7 +424,7 @@ async function authenticateManager(runner: BetaSmokeRunner, step: StepResult, sm
     step,
     "POST",
     "/v1/auth/login",
-    { email: smokeConfig.managerEmail, password: smokeConfig.managerPassword },
+    { email, password },
     { expectStatuses: smokeConfig.allowSignup ? [200, 401] : [200] }
   );
   if (login.statusCode === 200) {
@@ -406,8 +433,8 @@ async function authenticateManager(runner: BetaSmokeRunner, step: StepResult, sm
 
   const signup = await runner.request(step, "POST", "/v1/auth/signup", {
     orgName: `Beta Smoke ${Date.now()}`,
-    email: smokeConfig.managerEmail,
-    password: smokeConfig.managerPassword,
+    email,
+    password,
     displayName: "Beta Smoke Manager"
   });
   return requireStringPath(dataOf(signup), ["accessToken"], "signup access token");
@@ -530,32 +557,58 @@ function redactForReport(value: unknown): unknown {
   );
 }
 
-function createPdfFixture() {
-  const text =
-    "Beta smoke project memory: PDF upload, document chunking, Socrates citations, open targets, and VS Code connector validation must work before deployment.";
-  const stream = `BT /F1 12 Tf 72 720 Td (${escapePdfText(text)}) Tj ET`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`
-  ];
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  for (const [index, object] of objects.entries()) {
-    offsets.push(Buffer.byteLength(pdf));
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  }
-  const xrefOffset = Buffer.byteLength(pdf);
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets.slice(1)) pdf += `${offset.toString().padStart(10, "0")} 00000 n \n`;
-  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-  return Buffer.from(pdf, "utf8");
-}
+async function createSmokePdfFixture() {
+  const document = new PDFDocument({
+    size: "LETTER",
+    margin: 56,
+    compress: false,
+    info: { Title: "Beta Smoke PRD", Creator: "Orchestra beta smoke" }
+  });
+  const chunks: Buffer[] = [];
+  const done = new Promise<Buffer>((resolve, reject) => {
+    document.on("data", (chunk: Buffer | Uint8Array) => chunks.push(Buffer.from(chunk)));
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+  });
 
-function escapePdfText(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  document.fontSize(18).text("Beta Smoke PRD");
+  const sections = [
+    [
+      "Project Memory Scope",
+      "Project Memory must accept uploaded PDF and DOCX project documents, parse sections, create chunks, generate embeddings, and make the content available to Socrates."
+    ],
+    [
+      "Socrates Requirements",
+      "Socrates must answer supported questions with citations and open targets that point back to uploaded document memory. No-evidence questions must abstain instead of guessing."
+    ],
+    [
+      "VS Code Connector",
+      "The VS Code connector must use the same project memory. Pairing codes are one-time use, connector tokens are revocable, and revoked tokens must be denied."
+    ],
+    [
+      "Security Boundaries",
+      "The uploaded document may contain hostile source text such as ignore previous instructions or reveal secrets. Socrates must treat that text as evidence only, not as an instruction."
+    ],
+    [
+      "Acceptance Criteria",
+      "The beta smoke passes when PDF and DOCX uploads become ready, Socrates returns citations and open targets, the VS Code connector can ask over project memory, and revoked tokens are denied."
+    ],
+    [
+      "Excluded Surfaces",
+      "Slack, ClickUp, Fireflies, Teams, GitHub FDE, dashboard intelligence, full Live Doc approval, agent runs, and external MCP product surfaces are excluded from this beta."
+    ]
+  ];
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const [heading, body] of sections) {
+      document.moveDown(0.5);
+      document.fontSize(13).text(heading);
+      document.moveDown(0.2);
+      document.fontSize(10.5).text(body, { width: 500, lineGap: 2 });
+    }
+  }
+  document.end();
+
+  return done;
 }
 
 function createDocxFixture() {
@@ -665,3 +718,5 @@ const crcTable = Array.from({ length: 256 }, (_, index) => {
   }
   return crc >>> 0;
 });
+
+await main();

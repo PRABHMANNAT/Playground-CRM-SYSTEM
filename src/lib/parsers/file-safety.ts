@@ -21,10 +21,15 @@ export function assertDocumentBufferSafe(contentType: string, buffer: Buffer, fi
     throw new AppError(422, "Document content is not valid text", "document_file_signature_mismatch");
   }
 
-  if (fileName && normalized === "application/pdf" && !fileName.toLowerCase().endsWith(".pdf")) {
+  if (fileName && normalized === "application/pdf" && looksLikeFileName(fileName) && !fileName.toLowerCase().endsWith(".pdf")) {
     throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
   }
   return normalized;
+}
+
+function looksLikeFileName(value: string) {
+  const baseName = value.split(/[\\/]/).pop() ?? "";
+  return /^[^\s.][^\s]*\.[a-z0-9]{1,12}$/i.test(baseName);
 }
 
 export async function withParserTimeout<T>(work: Promise<T>, operation: string, timeoutMs = PARSER_TIMEOUT_MS): Promise<T> {

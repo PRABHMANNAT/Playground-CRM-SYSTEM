@@ -102,7 +102,8 @@ export function buildContext(input: {
     input.transcriptionProvider,
     projectService,
     auditService,
-    input.telemetry
+    input.telemetry,
+    input.env
   );
   const documentGenerationService = new ProjectDocumentGenerationService(
     input.prisma,

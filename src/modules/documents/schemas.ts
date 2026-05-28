@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+export const documentKindSchema = z.enum(["prd", "srs", "meeting_note", "call_note", "reference", "internal_note", "other"]);
+
 export const pastedTextUploadSchema = z.object({
-  kind: z.enum(["prd", "srs", "meeting_note", "call_note", "reference", "internal_note", "other"]),
+  kind: documentKindSchema,
   title: z.string().min(2),
   visibility: z.enum(["internal", "shared_with_client"]).default("internal"),
   sourceLabel: z.string().optional(),
@@ -10,11 +12,18 @@ export const pastedTextUploadSchema = z.object({
 });
 
 export const multipartUploadMetadataSchema = z.object({
-  kind: z.enum(["prd", "srs", "meeting_note", "call_note", "reference", "internal_note", "other"]).default("other"),
+  kind: documentKindSchema.default("other"),
   title: z.string().min(2),
   visibility: z.enum(["internal", "shared_with_client"]).default("internal"),
   sourceLabel: z.string().min(1).optional(),
   makePrimaryLiveDoc: z.coerce.boolean().optional().default(false)
+});
+
+export const betaMultipartUploadMetadataSchema = multipartUploadMetadataSchema.extend({
+  kind: z.preprocess((value) => {
+    if (typeof value !== "string") return "reference";
+    return documentKindSchema.safeParse(value).success ? value : "reference";
+  }, documentKindSchema.default("reference"))
 });
 
 export const documentParamsSchema = z.object({

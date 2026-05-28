@@ -4,6 +4,8 @@ import { ProjectService } from "../src/modules/projects/service.js";
 function createDeps() {
   const prisma = {
     project: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
       findUnique: vi.fn()
     },
     user: {
@@ -33,6 +35,41 @@ function createDeps() {
 }
 
 describe("ProjectService membership management", () => {
+  it("does not enqueue dashboard refreshes when creating projects in MVP beta mode", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.project.findFirst.mockResolvedValue(null);
+    prisma.project.create.mockResolvedValue({
+      id: "project-1",
+      orgId: "org-1",
+      name: "Beta QA Socrates",
+      slug: "beta-qa-socrates",
+      description: null,
+      previewUrl: null,
+      status: "active",
+      createdBy: "manager-1"
+    });
+    prisma.project.findUnique.mockResolvedValue({
+      id: "project-1",
+      orgId: "org-1"
+    });
+
+    const service = new ProjectService(prisma, auditService, jobs, {
+      ORCHESTRA_PROFILE: "mvp_beta",
+      MVP_BETA_MODE: true
+    } as any);
+
+    const project = await service.createProject({
+      orgId: "org-1",
+      actorUserId: "manager-1",
+      name: "Beta QA Socrates"
+    });
+
+    expect(project).toMatchObject({ id: "project-1", slug: "beta-qa-socrates" });
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_created" }));
+    expect(prisma.jobRun.upsert).not.toHaveBeenCalled();
+    expect(jobs.enqueue).not.toHaveBeenCalled();
+  });
+
   it("adds an existing same-org user and refreshes dashboard snapshots", async () => {
     const { prisma, auditService, jobs } = createDeps();
     prisma.projectMember.findFirst

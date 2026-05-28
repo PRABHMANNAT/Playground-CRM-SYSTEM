@@ -117,6 +117,68 @@ describe("DocumentService", () => {
     expect(storage.putObject).not.toHaveBeenCalled();
   });
 
+  it("does not enqueue dashboard refresh jobs for beta document uploads", async () => {
+    const storage = { putObject: vi.fn() };
+    const jobs = { enqueue: vi.fn() };
+    const prisma = {
+      project: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue({ id: "project-1", orgId: "org-1" })
+      },
+      document: {
+        findFirst: vi.fn().mockResolvedValue(null)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue({})
+      },
+      $transaction: vi.fn(async (callback) =>
+        callback({
+          document: {
+            create: vi.fn().mockResolvedValue({ id: "document-1" }),
+            update: vi.fn().mockResolvedValue({})
+          },
+          documentVersion: {
+            create: vi.fn().mockResolvedValue({
+              id: "version-1",
+              status: "pending",
+              parseRevision: 1
+            })
+          }
+        })
+      )
+    } as any;
+
+    const service = new DocumentService(
+      prisma,
+      storage as any,
+      jobs as any,
+      { embedText: vi.fn() } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectMemberCanUploadContext: vi.fn().mockResolvedValue({ projectRole: "manager" }) } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      {
+        ORCHESTRA_PROFILE: "mvp_beta",
+        MVP_BETA_MODE: true
+      } as any
+    );
+
+    await service.uploadFile({
+      projectId: "project-1",
+      actorUserId: "user-1",
+      kind: "other",
+      title: "Beta QA Note",
+      visibility: "internal",
+      fileName: "beta-note.txt",
+      contentType: "text/plain",
+      buffer: Buffer.from("Beta QA Socrates document upload.")
+    });
+
+    expect(jobs.enqueue).toHaveBeenCalledTimes(1);
+    expect(jobs.enqueue).toHaveBeenCalledWith("parse_document", expect.any(Object), expect.any(String));
+    expect(jobs.enqueue).not.toHaveBeenCalledWith("refresh_dashboard_snapshot", expect.anything(), expect.anything());
+  });
+
   it("skips stale parse jobs instead of mutating newer parse revisions", async () => {
     const prisma = {
       documentVersion: {
@@ -1218,6 +1280,56 @@ describe("DocumentService", () => {
       "chunk-1"
     );
     expect(jobs.enqueue).toHaveBeenCalledWith("generate_source_package", { projectId: "project-1" }, expect.any(String));
+  });
+
+  it("does not enqueue source-package or dashboard jobs after beta embeddings", async () => {
+    const prisma = {
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-1",
+          projectId: "project-1",
+          parseRevision: 2
+        }),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      documentChunk: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "chunk-1",
+            content: "Raw beta memory text.",
+            contextualContent: "Helios Beta\nRaw beta memory text."
+          }
+        ])
+      },
+      socratesSuggestion: {
+        deleteMany: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(undefined)
+    } as any;
+    const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) };
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      jobs as any,
+      { embedText: vi.fn().mockResolvedValue(Array.from({ length: 1536 }, () => 0.1)) } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      {
+        ORCHESTRA_PROFILE: "mvp_beta",
+        MVP_BETA_MODE: true
+      } as any
+    );
+
+    await service.embedDocumentChunks("ver-1", 2);
+
+    expect(jobs.enqueue).not.toHaveBeenCalledWith("generate_source_package", expect.anything(), expect.anything());
+    expect(jobs.enqueue).not.toHaveBeenCalledWith("refresh_dashboard_snapshot", expect.anything(), expect.anything());
   });
 
   it("queues source package generation using only current parsed document versions", async () => {

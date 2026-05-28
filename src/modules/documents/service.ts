@@ -2,8 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { DocumentVisibility, PrismaClient } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
+import type { AppEnv } from "../../config/env.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import type { TranscriptionProvider } from "../../lib/ai/provider.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
@@ -270,7 +272,8 @@ export class DocumentService {
     private readonly transcriptionProvider: TranscriptionProvider,
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
-    private readonly telemetry: TelemetryService
+    private readonly telemetry: TelemetryService,
+    private readonly env?: AppEnv
   ) {}
 
   async uploadFile(input: UploadInput) {
@@ -438,7 +441,7 @@ export class DocumentService {
       }
     });
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "document_uploaded");
+    await this.enqueueDashboardRefresh(input.projectId, "document_uploaded");
     await this.maybeSetPrimaryLiveDocSource({
       project,
       actorUserId: input.actorUserId,
@@ -1276,7 +1279,7 @@ export class DocumentService {
       }
     });
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "document_reprocessed");
+    await this.enqueueDashboardRefresh(projectId, "document_reprocessed");
 
     return {
       ok: true,
@@ -1373,12 +1376,7 @@ export class DocumentService {
       const chunkKey = jobKeys.chunkDocument(documentVersionId, targetParseRevision);
       await this.recordQueuedJob(JobNames.chunkDocument, chunkKey, payload);
       await this.jobs.enqueue(JobNames.chunkDocument, payload, chunkKey);
-      await enqueueProjectDashboardRefreshByProjectId(
-        this.prisma,
-        this.jobs,
-        version.projectId,
-        "document_parsed"
-      );
+      await this.enqueueDashboardRefresh(version.projectId, "document_parsed");
       return { skipped: false };
     } catch (error) {
       await this.prisma.documentVersion.updateMany({
@@ -1394,12 +1392,7 @@ export class DocumentService {
         }
       });
       await this.failJob(JobNames.parseDocument, parseKey, error);
-      await enqueueProjectDashboardRefreshByProjectId(
-        this.prisma,
-        this.jobs,
-        version.projectId,
-        "document_parse_failed"
-      );
+      await this.enqueueDashboardRefresh(version.projectId, "document_parse_failed");
       throw error;
     }
   }
@@ -1554,18 +1547,18 @@ export class DocumentService {
       });
 
       await this.finishJob(JobNames.embedDocumentChunks, embedKey);
+      if (this.isMvpBetaMode()) {
+        await this.enqueueDashboardRefresh(version.projectId, "document_ready");
+        return { skipped: false };
+      }
+
       const sourceKey = jobKeys.generateSourcePackage(
         version.projectId,
         await this.buildSourcePackageSignature(version.projectId)
       );
       await this.recordQueuedJob(JobNames.generateSourcePackage, sourceKey, { projectId: version.projectId });
       await this.jobs.enqueue(JobNames.generateSourcePackage, { projectId: version.projectId }, sourceKey);
-      await enqueueProjectDashboardRefreshByProjectId(
-        this.prisma,
-        this.jobs,
-        version.projectId,
-        "document_ready"
-      );
+      await this.enqueueDashboardRefresh(version.projectId, "document_ready");
       return { skipped: false };
     } catch (error) {
       await this.prisma.documentVersion.updateMany({
@@ -1576,14 +1569,19 @@ export class DocumentService {
         data: { status: "partial" }
       });
       await this.failJob(JobNames.embedDocumentChunks, embedKey, error);
-      await enqueueProjectDashboardRefreshByProjectId(
-        this.prisma,
-        this.jobs,
-        version.projectId,
-        "document_partial"
-      );
+      await this.enqueueDashboardRefresh(version.projectId, "document_partial");
       throw error;
     }
+  }
+
+  private async enqueueDashboardRefresh(projectId: string, reason: string) {
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, reason, {
+      skip: this.isMvpBetaMode()
+    });
+  }
+
+  private isMvpBetaMode() {
+    return this.env ? isMvpBetaMode(this.env) : false;
   }
 
   private async buildSourcePackageSignature(projectId: string) {

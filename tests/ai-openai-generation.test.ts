@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const openAiMocks = vi.hoisted(() => ({
   create: vi.fn()
@@ -19,6 +19,10 @@ import { createGenerationProvider } from "../src/lib/ai/index.js";
 import { OpenAiGenerationProvider } from "../src/lib/ai/openai-generation.js";
 
 describe("OpenAI generation provider", () => {
+  beforeEach(() => {
+    openAiMocks.create.mockReset();
+  });
+
   it("uses OpenAI for generation when Anthropic is not configured", () => {
     const provider = createGenerationProvider({
       OPENAI_API_KEY: "sk-test-openai-key",
@@ -77,5 +81,26 @@ describe("OpenAI generation provider", () => {
         fallback: () => ({ answer: "fallback" })
       })
     ).resolves.toEqual({ answer: "fallback" });
+  });
+
+  it("keeps the required JSON instruction when callers provide a custom system prompt", async () => {
+    openAiMocks.create.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ answer: "from custom prompt" }) } }]
+    });
+    const provider = new OpenAiGenerationProvider({
+      OPENAI_API_KEY: "sk-test-openai-key",
+      OPENAI_GENERATION_MODEL: "gpt-4o-mini"
+    } as any);
+
+    await provider.generateObject({
+      prompt: "Question and evidence.",
+      systemPrompt: "Answer only from uploaded document evidence.",
+      schema: z.object({ answer: z.string() }),
+      fallback: () => ({ answer: "fallback" })
+    });
+
+    const request = openAiMocks.create.mock.calls[0]?.[0];
+    expect(request.messages[0].content).toContain("Answer only from uploaded document evidence.");
+    expect(request.messages[0].content).toMatch(/JSON/i);
   });
 });

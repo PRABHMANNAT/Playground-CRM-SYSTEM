@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { multipartUploadMetadataSchema, pastedTextUploadSchema } from "../src/modules/documents/schemas.js";
+import {
+  betaMultipartUploadMetadataSchema,
+  multipartUploadMetadataSchema,
+  pastedTextUploadSchema
+} from "../src/modules/documents/schemas.js";
 import {
   clientDocumentParamsSchema,
   clientDocumentSearchQuerySchema,
@@ -44,6 +48,15 @@ describe("P2 negative payload and path schema hardening", () => {
 
     expect(pastedTextUploadSchema.safeParse({ kind: "prd", title: "Valid", pastedText: "" }).success).toBe(false);
     expect(pastedTextUploadSchema.safeParse({ kind: "malware", title: "Valid", pastedText: "content" }).success).toBe(false);
+  });
+
+  it("normalizes unknown beta upload kind metadata without weakening strict upload validation", () => {
+    expect(multipartUploadMetadataSchema.safeParse({ title: "RentL Dev Requirements", kind: "requirements" }).success).toBe(
+      false
+    );
+
+    const parsed = betaMultipartUploadMetadataSchema.parse({ title: "RentL Dev Requirements", kind: "requirements" });
+    expect(parsed.kind).toBe("reference");
   });
 
   it("fails closed for unsupported parser MIME types instead of treating binary as text", async () => {

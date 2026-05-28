@@ -26,9 +26,7 @@ export class OpenAiGenerationProvider implements GenerationProvider {
           messages: [
             {
               role: "system",
-              content:
-                input.systemPrompt ??
-                "Return valid JSON only. Do not include markdown fences, commentary, or omitted fields."
+              content: this.buildSystemPrompt(input.systemPrompt)
             },
             {
               role: "user",
@@ -54,5 +52,16 @@ export class OpenAiGenerationProvider implements GenerationProvider {
     }
 
     return this.env.OPENAI_GENERATION_MODEL ?? DEFAULT_OPENAI_GENERATION_MODEL;
+  }
+
+  private buildSystemPrompt(systemPrompt: string | undefined) {
+    const jsonInstruction = "Return valid JSON only. Do not include markdown fences, commentary, or omitted fields.";
+    if (!systemPrompt) {
+      return jsonInstruction;
+    }
+    if (/\bjson\b/i.test(systemPrompt)) {
+      return systemPrompt;
+    }
+    return `${systemPrompt}\n\n${jsonInstruction}`;
   }
 }
