@@ -396,7 +396,7 @@ function readStringArray(value: unknown): string[] {
 
 function SlackLogo() {
   return (
-    <svg viewBox="0 0 122.8 122.8" className="h-[24px] w-[24px]" role="img" aria-label="Slack">
+    <svg viewBox="0 0 122.8 122.8" className="h-[24px] w-[24px]" role="img" aria-label="Slack logo">
       <path
         fill="#36C5F0"
         d="M26.4 77.2c0 7.3-5.9 13.2-13.2 13.2S0 84.5 0 77.2C0 69.9 5.9 64 13.2 64h13.2v13.2Zm6.6 0c0-7.3 5.9-13.2 13.2-13.2s13.2 5.9 13.2 13.2v33c0 7.3-5.9 13.2-13.2 13.2S33 117.5 33 110.2v-33Z"
@@ -419,7 +419,7 @@ function SlackLogo() {
 
 function VsCodeLogo() {
   return (
-    <svg viewBox="0 0 256 256" className="h-[24px] w-[24px]" role="img" aria-label="Visual Studio Code">
+    <svg viewBox="0 0 256 256" className="h-[24px] w-[24px]" role="img" aria-label="VS Code logo">
       <path fill="#2489CA" d="M246.6 35.7 195.2 11a15.1 15.1 0 0 0-17.2 3L28.7 150.2 8.7 135a10.1 10.1 0 0 0-12.9.6l-6.4 5.8a10.1 10.1 0 0 0-.1 14.9l28.1 25.5-28.1 25.5a10.1 10.1 0 0 0 .1 14.9l6.4 5.8a10.1 10.1 0 0 0 12.9.6l20-15.2L178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6Z" />
       <path fill="#1070B3" d="M191.4 61.5 78.1 181.8l113.3 120.3V61.5Z" opacity=".45" transform="translate(0 -53)" />
       <path fill="#3C99D4" d="M195.2 11a15.1 15.1 0 0 0-17.2 3L34 145.5l43.9 36.3L191.4 61.5v132.9L77.9 74.1 34 110.4 178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6L195.2 11Z" />
