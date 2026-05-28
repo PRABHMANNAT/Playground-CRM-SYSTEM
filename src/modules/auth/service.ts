@@ -110,7 +110,7 @@ export class AuthService {
     return { user, ...tokens };
   }
 
-  async joinWorkspace(input: { email: string; password: string; code: string }) {
+  async joinWorkspace(input: { email: string; code: string }) {
     const email = normalizeEmail(input.email);
     const normalizedCode = normalizeProjectJoinCode(input.code);
     const now = new Date();
@@ -148,17 +148,7 @@ export class AuthService {
     }
 
     let user = users[0] ?? null;
-    if (user) {
-      if (!user.passwordHash) {
-        throw new AppError(401, "Invalid credentials", "invalid_credentials");
-      }
-      const valid = await verifyPassword(input.password, user.passwordHash);
-      if (!valid) {
-        throw new AppError(401, "Invalid credentials", "invalid_credentials");
-      }
-    }
 
-    const passwordHash = user ? null : await hashPassword(input.password, this.env.PASSWORD_HASH_COST);
     user = await this.prisma.$transaction(async (tx) => {
       const consumed = await tx.projectJoinCode.updateMany({
         where: {
@@ -180,7 +170,7 @@ export class AuthService {
           data: {
             orgId: joinCode.orgId,
             email,
-            passwordHash: passwordHash!,
+            passwordHash: null,
             displayName: displayNameFromEmail(email),
             globalRole: "member",
             workspaceRoleDefault: "dev"

@@ -19,6 +19,8 @@ export interface ProjectSummary {
   id: string;
   name: string;
   description?: string | null;
+  projectRole?: "manager" | "dev" | "client";
+  members?: Array<{ userId: string; projectRole: "manager" | "dev" | "client"; isActive: boolean }>;
 }
 
 export interface ProjectJoinCode {
@@ -151,7 +153,7 @@ export async function signup(input: { orgName: string; email: string; password: 
   return result.user;
 }
 
-export async function joinWorkspace(input: { email: string; password: string; code: string }) {
+export async function joinWorkspace(input: { email: string; code: string }) {
   const result = await rawJson<AuthPayload>("/v1/auth/join-workspace", {
     method: "POST",
     body: JSON.stringify(input)
@@ -195,9 +197,11 @@ export async function createProject(input: { name: string; description?: string 
 export async function loadActiveProject() {
   const projects = await listProjects();
   const currentId = useWorkspaceStore.getState().activeProjectId;
-  const project = projects.find((item) => item.id === currentId) ?? projects[0] ?? null;
+  const project = projects.find((item) => item.id === currentId) ?? null;
   if (project) {
     useWorkspaceStore.getState().setActiveProject(project.id, project.name);
+  } else {
+    useWorkspaceStore.getState().clearActiveProject();
   }
   return { projects, activeProject: project };
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../ui/Avatar";
 import { ArrowLeftIcon, BooksIcon, MessageSquareIcon } from "../ui/AppIcons";
+import OmniLogo from "../ui/OmniLogo";
 import { useAuth } from "../../context/AuthContext";
 import { useWorkspaceStore } from "../../store/workspaceStore";
 
@@ -78,8 +79,8 @@ export function NavBar() {
       className="fixed left-0 top-0 z-50 flex h-screen flex-col overflow-hidden border-r border-[rgba(255,255,255,0.08)] bg-[#1A1612]"
     >
       <div className="flex h-12 items-center gap-2 px-3">
-        <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[#B8543D]">
-          <span className="font-sans text-[13px] leading-none text-white">O</span>
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center">
+          <OmniLogo size={26} />
         </div>
 
         <span className="truncate font-sans text-[13px] text-[#FAF8F5]">OrchestraOS</span>

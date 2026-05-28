@@ -15,7 +15,8 @@ const loginSchema = z.object({
   password: z.string().min(8)
 });
 
-const joinWorkspaceSchema = loginSchema.extend({
+const joinWorkspaceSchema = z.object({
+  email: z.string().email(),
   code: z.string().trim().regex(/^ORCH-[A-Z0-9]{6}-[A-Z0-9]{6}$/i, "Enter a valid OrchestraOS workspace code")
 });
 

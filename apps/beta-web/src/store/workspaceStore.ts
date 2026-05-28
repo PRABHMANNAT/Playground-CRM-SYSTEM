@@ -13,6 +13,7 @@ interface WorkspaceState {
   setProfile: (name: string, email: string) => void;
   setWorkspaceName: (name: string) => void;
   setActiveProject: (id: string, name: string) => void;
+  clearActiveProject: () => void;
   setOnboardingComplete: (value: boolean) => void;
   resetWorkspace: () => void;
 }
@@ -30,6 +31,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       setProfile: (name, email) => set({ profileName: name, profileEmail: email }),
       setWorkspaceName: (name) => set({ workspaceName: name }),
       setActiveProject: (id, name) => set({ activeProjectId: id, workspaceName: name, onboardingComplete: true }),
+      clearActiveProject: () => set({ activeProjectId: null, workspaceName: "", onboardingComplete: false }),
       setOnboardingComplete: (value) => set({ onboardingComplete: value }),
       resetWorkspace: () =>
         set({

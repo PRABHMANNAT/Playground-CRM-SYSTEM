@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TbChevronDown } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
 import { useAuth } from "../context/AuthContext";
@@ -58,6 +59,7 @@ export function MemoryPage() {
   const [newJoinCode, setNewJoinCode] = useState<ProjectJoinCode | null>(null);
   const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
   const [joinCodeBusy, setJoinCodeBusy] = useState(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
 
   const loadDocs = useCallback(async () => {
     if (!id) return;
@@ -199,20 +201,53 @@ export function MemoryPage() {
                 Upload project docs and ask Socrates from one shared project memory.
               </p>
               {projects.length > 1 ? (
-                <label className="mb-8 block max-w-[420px]">
-                  <span className="font-mono text-[11px] tracking-[0.16em] text-[#78716C]">WORKSPACE</span>
-                  <select
-                    value={activeProject?.id ?? ""}
-                    onChange={(event) => void selectProject(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-3 font-sans text-[14px] text-[#1A1612] outline-none"
+                <div className="relative mb-8 max-w-[460px]">
+                  <p className="font-mono text-[11px] tracking-[0.16em] text-[#78716C]">WORKSPACE</p>
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceMenuOpen((open) => !open)}
+                    className="mt-2 flex w-full items-center justify-between gap-4 rounded-2xl border border-[rgba(26,22,18,0.10)] bg-white px-4 py-3.5 text-left font-sans text-[14px] text-[#1A1612] shadow-[0_8px_24px_rgba(26,22,18,0.04)] transition-colors hover:border-[#B8543D]/40"
                   >
-                    {projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <span className="truncate">{activeProject?.name ?? "Choose workspace"}</span>
+                    <TbChevronDown
+                      aria-hidden="true"
+                      className={[
+                        "h-4 w-4 flex-shrink-0 text-[#B8543D] transition-transform",
+                        workspaceMenuOpen ? "rotate-180" : ""
+                      ].join(" ")}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {workspaceMenuOpen ? (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute z-30 mt-2 max-h-[280px] w-full overflow-y-auto rounded-2xl border border-[rgba(26,22,18,0.10)] bg-white p-2 shadow-[0_18px_50px_rgba(26,22,18,0.12)]"
+                      >
+                        {projects.map((project) => (
+                          <button
+                            key={project.id}
+                            type="button"
+                            onClick={() => {
+                              void selectProject(project.id);
+                              setWorkspaceMenuOpen(false);
+                            }}
+                            className={[
+                              "block w-full rounded-xl px-3 py-2.5 text-left font-sans text-[13px] transition-colors",
+                              activeProject?.id === project.id
+                                ? "bg-[#1A1612] text-white"
+                                : "text-[#3D3834] hover:bg-[#FAF8F5]"
+                            ].join(" ")}
+                          >
+                            <span className="block truncate">{project.name}</span>
+                          </button>
+                        ))}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
               ) : null}
             </div>
 

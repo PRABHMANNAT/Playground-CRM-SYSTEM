@@ -58,7 +58,6 @@ describe("AuthService refresh token safety", () => {
 
     const result = await service.joinWorkspace({
       email: "DEV@example.com",
-      password: "Password123!",
       code: "ORCH-ABC123-DEF456"
     });
 
@@ -129,7 +128,6 @@ describe("AuthService refresh token safety", () => {
 
     const result = await service.joinWorkspace({
       email: "new@example.com",
-      password: "Password123!",
       code: "ORCH-ABC123-DEF456"
     });
 
@@ -138,6 +136,7 @@ describe("AuthService refresh token safety", () => {
       data: expect.objectContaining({
         orgId: "org-shared",
         email: "new@example.com",
+        passwordHash: null,
         displayName: "new",
         globalRole: "member",
         workspaceRoleDefault: "dev"
@@ -174,7 +173,6 @@ describe("AuthService refresh token safety", () => {
     await expect(
       service.joinWorkspace({
         email: "dev@example.com",
-        password: "Password123!",
         code: "ORCH-ABC123-DEF456"
       })
     ).rejects.toMatchObject({

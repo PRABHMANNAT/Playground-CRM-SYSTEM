@@ -30,7 +30,7 @@
         },
         "orchestra.webBaseUrl": {
           "type": "string",
-          "default": "https://beta-web-production.up.railway.app",
+          "default": "https://beta.orchestraos.dev",
           "description": "Orchestra beta web app base URL for opening citations."
         }
       }

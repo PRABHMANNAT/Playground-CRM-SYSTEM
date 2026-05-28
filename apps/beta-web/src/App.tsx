@@ -5,9 +5,26 @@ import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
+import { WorkspacesPage } from "./pages/WorkspacesPage";
 import { useAuth } from "./context/AuthContext";
 
-function ProtectedRoute() {
+function AuthenticatedRoute() {
+  const { status } = useAuth();
+  if (status === "loading") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-bg px-6 py-10">
+        <p className="font-sans text-[14px] text-[#78716C]">Loading OrchestraOS...</p>
+      </main>
+    );
+  }
+  if (status !== "authenticated") {
+    return <Navigate to="/" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function ProjectRoute() {
   const { status, activeProject } = useAuth();
   if (status === "loading") {
     return (
@@ -20,7 +37,7 @@ function ProtectedRoute() {
     return <Navigate to="/" replace />;
   }
   if (!activeProject) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/workspaces" replace />;
   }
 
   return <Outlet />;
@@ -36,7 +53,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LoginPage />} />
-      <Route element={<ProtectedRoute />}>
+      <Route element={<AuthenticatedRoute />}>
+        <Route path="/workspaces" element={<WorkspacesPage />} />
+      </Route>
+      <Route element={<ProjectRoute />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route element={<AppShell />}>
           <Route path="/memory" element={<MemoryPage />} />
@@ -46,7 +66,7 @@ export default function App() {
       </Route>
       <Route path="/dashboard" element={<Navigate to="/memory" replace />} />
       <Route path="/settings" element={<Navigate to="/memory" replace />} />
-      <Route path="/projects" element={<Navigate to="/memory" replace />} />
+      <Route path="/projects" element={<Navigate to="/workspaces" replace />} />
       <Route path="/projects/:id" element={<Navigate to="/memory" replace />} />
       <Route path="/projects/:id/memory" element={<Navigate to="/memory" replace />} />
       <Route path="/projects/:id/connectors" element={<Navigate to="/connectors" replace />} />

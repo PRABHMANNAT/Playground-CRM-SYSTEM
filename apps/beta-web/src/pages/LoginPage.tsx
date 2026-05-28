@@ -12,7 +12,7 @@ const cardTransition = {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { status, activeProject, signIn, createAccount, joinWorkspace } = useAuth();
+  const { status, signIn, createAccount, joinWorkspace } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup" | "join">("signin");
   const [displayName, setDisplayName] = useState("");
   const [orgName, setOrgName] = useState("");
@@ -24,10 +24,10 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (status === "authenticated" && activeProject) {
-      navigate("/memory", { replace: true });
+    if (status === "authenticated") {
+      navigate("/workspaces", { replace: true });
     }
-  }, [activeProject, navigate, status]);
+  }, [navigate, status]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -46,17 +46,15 @@ export function LoginPage() {
       } else if (mode === "join") {
         await joinWorkspace({
           email: email.trim(),
-          password,
           code: inviteCode.trim().toUpperCase()
         });
       } else {
         await signIn({
           email: email.trim(),
-          password,
-          projectName: projectName.trim() || undefined
+          password
         });
       }
-      navigate("/memory", { replace: true });
+      navigate("/workspaces", { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Authentication failed");
     } finally {
@@ -66,10 +64,13 @@ export function LoginPage() {
 
   const canSubmit =
     email.trim().length > 0 &&
-    password.length >= 8 &&
-    (mode === "signin" ||
+    ((mode === "signin" && password.length >= 8) ||
       (mode === "join" && /^ORCH-[A-Z0-9]{6}-[A-Z0-9]{6}$/i.test(inviteCode.trim())) ||
-      (displayName.trim().length >= 2 && orgName.trim().length >= 2 && projectName.trim().length >= 2));
+      (mode === "signup" &&
+        password.length >= 8 &&
+        displayName.trim().length >= 2 &&
+        orgName.trim().length >= 2 &&
+        projectName.trim().length >= 2));
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg px-6 py-10">
@@ -81,7 +82,7 @@ export function LoginPage() {
       >
         <div className="text-center">
           <div className="flex justify-center">
-            <OmniLogo size={58} />
+            <OmniLogo size={78} />
           </div>
           <h1 className="mt-4 font-sans text-[48px] leading-none text-[#1A1612]">OrchestraOS</h1>
           <p className="mt-2 font-sans text-[14px] text-[#78716C]">Project memory, Socrates, and VS Code.</p>
@@ -113,7 +114,10 @@ export function LoginPage() {
               <Field label="Organization" value={orgName} onChange={setOrgName} autoComplete="organization" />
               <Field label="Project name" value={projectName} onChange={setProjectName} autoComplete="off" />
             </>
-          ) : mode === "join" ? (
+          ) : null}
+
+          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
+          {mode === "join" ? (
             <Field
               label="Workspace invite code"
               value={inviteCode}
@@ -121,18 +125,10 @@ export function LoginPage() {
               autoComplete="off"
               placeholder="ORCH-ABC123-DEF456"
             />
-          ) : (
-            <Field
-              label="Project name if this account has no project yet"
-              value={projectName}
-              onChange={setProjectName}
-              autoComplete="off"
-              required={false}
-            />
-          )}
-
-          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
-          <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
+          ) : null}
+          {mode !== "join" ? (
+            <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
+          ) : null}
 
           {error ? (
             <div className="rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3">

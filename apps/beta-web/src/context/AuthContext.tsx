@@ -22,12 +22,14 @@ type AuthContextValue = {
   activeProject: ProjectSummary | null;
   projects: ProjectSummary[];
   error: string | null;
-  signIn: (input: { email: string; password: string; projectName?: string }) => Promise<void>;
+  signIn: (input: { email: string; password: string }) => Promise<void>;
   createAccount: (input: { orgName: string; displayName: string; email: string; password: string; projectName: string }) => Promise<void>;
-  joinWorkspace: (input: { email: string; password: string; code: string }) => Promise<void>;
+  joinWorkspace: (input: { email: string; code: string }) => Promise<void>;
+  createWorkspace: (input: { name: string }) => Promise<ProjectSummary>;
   selectProject: (projectId: string) => Promise<ProjectSummary | null>;
   signOut: () => Promise<void>;
   refreshProject: () => Promise<ProjectSummary | null>;
+  refreshProjects: () => Promise<ProjectSummary[]>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -44,6 +46,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProjects(nextProjects);
     setActiveProject(nextProject);
     return nextProject;
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
+    setProjects(nextProjects);
+    setActiveProject(nextProject);
+    return nextProjects;
   }, []);
 
   const bootstrap = useCallback(async () => {
@@ -76,34 +85,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void bootstrap();
   }, [bootstrap]);
 
-  const ensureProject = useCallback(
-    async (projectName?: string) => {
-      const loaded = await refreshProject();
-      if (loaded) return loaded;
-      const name = projectName?.trim();
-      if (!name) {
-        throw new Error("No beta project is available for this account.");
-      }
-      const project = await createProject({
-        name,
-        description: "Orchestra Beta project memory workspace"
-      });
-      useWorkspaceStore.getState().setActiveProject(project.id, project.name);
-      setActiveProject(project);
-      return project;
-    },
-    [refreshProject]
-  );
-
   const signIn = useCallback(
-    async (input: { email: string; password: string; projectName?: string }) => {
+    async (input: { email: string; password: string }) => {
       setError(null);
       const nextUser = await login({ email: input.email, password: input.password });
+      useWorkspaceStore.getState().clearActiveProject();
+      setActiveProject(null);
       setUser(nextUser);
-      await ensureProject(input.projectName);
+      await refreshProjects();
       setStatus("authenticated");
     },
-    [ensureProject]
+    [refreshProjects]
   );
 
   const createAccount = useCallback(
@@ -115,22 +107,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: input.email,
         password: input.password
       });
+      useWorkspaceStore.getState().clearActiveProject();
+      setActiveProject(null);
       setUser(nextUser);
-      await ensureProject(input.projectName);
+      await createProject({
+        name: input.projectName,
+        description: "Orchestra Beta project memory workspace"
+      });
+      await refreshProjects();
       setStatus("authenticated");
     },
-    [ensureProject]
+    [refreshProjects]
   );
 
   const joinWorkspace = useCallback(
-    async (input: { email: string; password: string; code: string }) => {
+    async (input: { email: string; code: string }) => {
       setError(null);
       const nextUser = await joinWorkspaceApi(input);
+      useWorkspaceStore.getState().clearActiveProject();
+      setActiveProject(null);
       setUser(nextUser);
-      await refreshProject();
+      await refreshProjects();
       setStatus("authenticated");
     },
-    [refreshProject]
+    [refreshProjects]
+  );
+
+  const createWorkspace = useCallback(
+    async (input: { name: string }) => {
+      const project = await createProject({
+        name: input.name,
+        description: "Orchestra Beta project memory workspace"
+      });
+      setActiveProjectApi(project);
+      setActiveProject(project);
+      await refreshProjects();
+      return project;
+    },
+    [refreshProjects]
   );
 
   const selectProject = useCallback(
@@ -146,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await logout();
+    useWorkspaceStore.getState().clearActiveProject();
     setUser(null);
     setActiveProject(null);
     setProjects([]);
@@ -162,11 +177,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       createAccount,
       joinWorkspace,
+      createWorkspace,
       selectProject,
       signOut,
-      refreshProject
+      refreshProject,
+      refreshProjects
     }),
-    [activeProject, createAccount, error, joinWorkspace, projects, refreshProject, selectProject, signIn, signOut, status, user]
+    [activeProject, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
