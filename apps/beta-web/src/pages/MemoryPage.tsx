@@ -8,7 +8,7 @@ import { createJoinCode, getDocs, listJoinCodes, revokeJoinCode, uploadDoc, type
 import type { Doc } from "../lib/types";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
-type MemoryTab = "all" | "source-docs";
+type MemoryTab = "all" | "source-docs" | "communications";
 
 type TypeVisual = {
   bg: string;
@@ -17,7 +17,8 @@ type TypeVisual = {
 
 const tabOptions: Array<{ id: MemoryTab; label: string }> = [
   { id: "all", label: "ALL" },
-  { id: "source-docs", label: "SOURCE DOCS" }
+  { id: "source-docs", label: "SOURCE DOCS" },
+  { id: "communications", label: "COMMUNICATIONS" }
 ];
 
 const typeVisuals: Record<Doc["type"], TypeVisual> = {
@@ -32,7 +33,7 @@ const extensionMap: Record<Doc["type"], string> = {
   spec: ".pdf"
 };
 
-function getDocTab(doc: Doc): Exclude<MemoryTab, "all"> {
+function getDocTab(doc: Doc): Exclude<MemoryTab, "all" | "communications"> {
   void doc;
   return "source-docs";
 }
@@ -112,7 +113,7 @@ export function MemoryPage() {
     const query = searchQuery.trim().toLowerCase();
 
     return docs.filter((doc) => {
-      const matchesTab = activeTab === "all" ? true : getDocTab(doc) === activeTab;
+      const matchesTab = activeTab === "all" ? true : activeTab === "communications" ? false : getDocTab(doc) === activeTab;
       if (!matchesTab) {
         return false;
       }
@@ -429,7 +430,9 @@ export function MemoryPage() {
               })}
             </div>
 
-            <p className="mb-4 font-sans text-[11px] tracking-[0.18em] text-[#78716C]">SOURCE DOCUMENTS</p>
+            <p className="mb-4 font-sans text-[11px] tracking-[0.18em] text-[#78716C]">
+              {activeTab === "communications" ? "COMMUNICATIONS" : "SOURCE DOCUMENTS"}
+            </p>
             {loadError ? (
               <div className="mb-4 rounded-[16px] border border-[#9E3B2E]/20 bg-white px-6 py-4">
                 <p className="font-sans text-[13px] leading-5 text-[#9E3B2E]">{loadError}</p>
@@ -518,8 +521,14 @@ export function MemoryPage() {
                   animate={{ opacity: 1, y: 0 }}
                   className="rounded-[16px] border border-[rgba(26,22,18,0.08)] bg-white px-6 py-8"
                 >
-                  <p className="font-sans text-[16px] tracking-[0.08em] text-[#1A1612]">No memory found</p>
-                  <p className="mt-2 font-sans text-[13px] text-[#78716C]">Try a different query or switch tabs.</p>
+                  <p className="font-sans text-[16px] tracking-[0.08em] text-[#1A1612]">
+                    {activeTab === "communications" ? "No communications found" : "No memory found"}
+                  </p>
+                  <p className="mt-2 font-sans text-[13px] text-[#78716C]">
+                    {activeTab === "communications"
+                      ? "Communication memory has not been connected for this workspace yet."
+                      : "Try a different query or switch tabs."}
+                  </p>
                 </motion.div>
               )}
             </AnimatePresence>
