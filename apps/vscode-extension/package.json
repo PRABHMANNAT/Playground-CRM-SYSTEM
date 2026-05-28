@@ -1,7 +1,7 @@
 {
   "name": "orchestra-socrates-vscode",
-  "displayName": "Orchestra Socrates",
-  "description": "Ask Socrates from VS Code using uploaded Orchestra project memory.",
+  "displayName": "Socrates - Orchestra",
+  "description": "Ask Socrates from VS Code using uploaded Orchestra beta project memory.",
   "version": "0.1.0",
   "private": true,
   "publisher": "orchestra",
@@ -11,6 +11,7 @@
   "categories": ["Other"],
   "activationEvents": [
     "onStartupFinished",
+    "onCommand:orchestra.openSocrates",
     "onCommand:orchestra.connectProject",
     "onCommand:orchestra.askSocrates",
     "onCommand:orchestra.disconnect",
@@ -23,32 +24,36 @@
       "properties": {
         "orchestra.apiBaseUrl": {
           "type": "string",
-          "default": "http://localhost:3000",
-          "description": "Orchestra API base URL."
+          "default": "https://orchestrav2-production.up.railway.app",
+          "description": "Orchestra beta API base URL."
         },
         "orchestra.webBaseUrl": {
           "type": "string",
-          "default": "",
-          "description": "Optional Orchestra beta web app base URL for opening citations. Leave blank to use the URL returned during pairing."
+          "default": "https://beta-web-production.up.railway.app",
+          "description": "Orchestra beta web app base URL for opening citations."
         }
       }
     },
     "commands": [
       {
+        "command": "orchestra.openSocrates",
+        "title": "Socrates - Orchestra: Open"
+      },
+      {
         "command": "orchestra.connectProject",
-        "title": "Orchestra: Connect Project"
+        "title": "Socrates - Orchestra: Connect Project"
       },
       {
         "command": "orchestra.askSocrates",
-        "title": "Orchestra: Ask Socrates"
+        "title": "Socrates - Orchestra: Ask"
       },
       {
         "command": "orchestra.disconnect",
-        "title": "Orchestra: Disconnect"
+        "title": "Socrates - Orchestra: Disconnect"
       },
       {
         "command": "orchestra.status",
-        "title": "Orchestra: Status"
+        "title": "Socrates - Orchestra: Status"
       }
     ]
   },

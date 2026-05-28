@@ -130,6 +130,10 @@ function isBetaSummaryQuestion(query: string) {
   return /\b(summarize|summary|overview|outline|requirements?|source docs?|uploaded docs?|project memory|risks?|ambiguities|dependencies|follow[- ]?ups?|open questions?|gaps?|before development)\b/i.test(query);
 }
 
+function isBetaBroadSynthesisQuestion(query: string) {
+  return /\b(summarize|summary|overview|outline|requirements?|source docs?|uploaded docs?|risks?|ambiguities|dependencies|follow[- ]?ups?|open questions?|gaps?|before development|workflows?|journeys?|backlog|epics?|acceptance criteria|data model|architecture|security)\b/i.test(query);
+}
+
 function countBy(values: string[]) {
   return values.reduce<Record<string, number>>((acc, value) => {
     acc[value] = (acc[value] ?? 0) + 1;
@@ -1367,7 +1371,7 @@ export class SocratesService {
         return { chunk, score, coverage };
       })
       .filter(({ score, coverage }) => {
-        if (summaryQuestion) return true;
+        if (summaryQuestion && (terms.length === 0 || isBetaBroadSynthesisQuestion(query))) return true;
         return score >= Math.min(2, terms.length) || coverage >= 0.5;
       })
       .sort((a, b) => b.score - a.score || b.coverage - a.coverage || a.chunk.chunkIndex - b.chunk.chunkIndex)
