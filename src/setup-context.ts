@@ -51,13 +51,14 @@ export function buildContext(input: {
   transcriptionProvider: TranscriptionProvider;
   telemetry: TelemetryService;
 }): AppContext {
+  const useInlineJobs = shouldUseInlineJobs(input.env);
   const jobs =
-    input.env.QUEUE_MODE === "inline"
+    useInlineJobs
       ? new InlineJobDispatcher({}, input.env)
       : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env);
   const auditService = new AuditService(input.prisma);
   const aiLimiter = createAiLimiter({
-    redisUrl: input.env.QUEUE_MODE === "bullmq" ? input.env.REDIS_URL : undefined,
+    redisUrl: useInlineJobs ? undefined : input.env.REDIS_URL,
     prefix: `${input.env.QUEUE_PREFIX}:ai-limits`,
     nodeEnv: input.env.NODE_ENV
   });
@@ -273,4 +274,8 @@ export function buildContext(input: {
     aiLimiter,
     services
   };
+}
+
+export function shouldUseInlineJobs(env: AppEnv) {
+  return env.QUEUE_MODE === "inline" || (env.ORCHESTRA_PROFILE === "mvp_beta" && env.STORAGE_DRIVER === "local");
 }
