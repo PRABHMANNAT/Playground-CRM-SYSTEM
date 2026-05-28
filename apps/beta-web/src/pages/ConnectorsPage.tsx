@@ -28,11 +28,9 @@ const cardVariants = {
   }
 };
 
-const VS_CODE_LOGO = (
-  <img src="https://cdn.simpleicons.org/visualstudiocode/007ACC" alt="" className="h-[22px] w-[22px]" />
-);
+const VS_CODE_LOGO = <VsCodeLogo />;
 
-const SLACK_LOGO = <img src="https://cdn.simpleicons.org/slack/4A154B" alt="" className="h-[22px] w-[22px]" />;
+const SLACK_LOGO = <SlackLogo />;
 
 export function ConnectorsPage() {
   const projectId = useWorkspaceStore((state) => state.activeProjectId);
@@ -44,6 +42,7 @@ export function ConnectorsPage() {
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const slackConnected = slackConnector != null && ["connected", "syncing"].includes(slackConnector.status);
   const slackConfigured = slackReadiness?.readiness.canConnect === true || slackConnected;
@@ -51,6 +50,7 @@ export function ConnectorsPage() {
 
   const refresh = async () => {
     if (!projectId) return;
+    setLoading(true);
     const [statuses, readiness, connectors] = await Promise.all([
       getIntegrationStatuses(projectId),
       getCommunicationReadiness(projectId),
@@ -63,10 +63,13 @@ export function ConnectorsPage() {
     setSlackConnector(slack);
     setSelectedChannels(readStringArray((slack?.config?.channelIds ?? []) as unknown));
     setError(null);
+    setLoading(false);
   };
 
   useEffect(() => {
-    void refresh().catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load connector status."));
+    void refresh()
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load connector status."))
+      .finally(() => setLoading(false));
   }, [projectId]);
 
   useEffect(() => {
@@ -272,11 +275,11 @@ export function ConnectorsPage() {
           {!slackConnected ? (
             <button
               type="button"
-              disabled={!slackConfigured || busy === "slack-connect"}
+              disabled={loading || !slackConfigured || busy === "slack-connect"}
               className="orch-btn-secondary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => void handleSlackConnect()}
             >
-              {busy === "slack-connect" ? "Opening Slack..." : "Connect Slack"}
+              {loading ? "Checking Slack..." : busy === "slack-connect" ? "Opening Slack..." : "Connect Slack"}
             </button>
           ) : (
             <div className="mt-5 space-y-4">
@@ -389,4 +392,37 @@ function connectorCardClass(active: boolean) {
 
 function readStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function SlackLogo() {
+  return (
+    <svg viewBox="0 0 122.8 122.8" className="h-[24px] w-[24px]" role="img" aria-label="Slack">
+      <path
+        fill="#36C5F0"
+        d="M26.4 77.2c0 7.3-5.9 13.2-13.2 13.2S0 84.5 0 77.2C0 69.9 5.9 64 13.2 64h13.2v13.2Zm6.6 0c0-7.3 5.9-13.2 13.2-13.2s13.2 5.9 13.2 13.2v33c0 7.3-5.9 13.2-13.2 13.2S33 117.5 33 110.2v-33Z"
+      />
+      <path
+        fill="#2EB67D"
+        d="M45.9 26.4c-7.3 0-13.2-5.9-13.2-13.2S38.6 0 45.9 0s13.2 5.9 13.2 13.2v13.2H45.9Zm0 6.6c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2h-33C5.6 59.4-.3 53.5-.3 46.2S5.6 33 12.9 33h33Z"
+      />
+      <path
+        fill="#ECB22E"
+        d="M96.4 45.9c0-7.3 5.9-13.2 13.2-13.2s13.2 5.9 13.2 13.2-5.9 13.2-13.2 13.2H96.4V45.9Zm-6.6 0c0 7.3-5.9 13.2-13.2 13.2s-13.2-5.9-13.2-13.2v-33C63.4 5.6 69.3-.3 76.6-.3s13.2 5.9 13.2 13.2v33Z"
+      />
+      <path
+        fill="#E01E5A"
+        d="M76.9 96.4c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2-13.2-5.9-13.2-13.2V96.4h13.2Zm0-6.6c-7.3 0-13.2-5.9-13.2-13.2s5.9-13.2 13.2-13.2h33c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2h-33Z"
+      />
+    </svg>
+  );
+}
+
+function VsCodeLogo() {
+  return (
+    <svg viewBox="0 0 256 256" className="h-[24px] w-[24px]" role="img" aria-label="Visual Studio Code">
+      <path fill="#2489CA" d="M246.6 35.7 195.2 11a15.1 15.1 0 0 0-17.2 3L28.7 150.2 8.7 135a10.1 10.1 0 0 0-12.9.6l-6.4 5.8a10.1 10.1 0 0 0-.1 14.9l28.1 25.5-28.1 25.5a10.1 10.1 0 0 0 .1 14.9l6.4 5.8a10.1 10.1 0 0 0 12.9.6l20-15.2L178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6Z" />
+      <path fill="#1070B3" d="M191.4 61.5 78.1 181.8l113.3 120.3V61.5Z" opacity=".45" transform="translate(0 -53)" />
+      <path fill="#3C99D4" d="M195.2 11a15.1 15.1 0 0 0-17.2 3L34 145.5l43.9 36.3L191.4 61.5v132.9L77.9 74.1 34 110.4 178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6L195.2 11Z" />
+    </svg>
+  );
 }
