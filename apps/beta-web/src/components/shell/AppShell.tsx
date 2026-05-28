@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TbChevronLeft, TbChevronRight } from "react-icons/tb";
 import { Outlet } from "react-router-dom";
 import { NAV_BAR_WIDTH, NavBar } from "./NavBar";
@@ -11,11 +11,71 @@ const navTransition = {
   damping: 30
 } as const;
 
-const SOCRATES_WIDTH = 300;
+const DEFAULT_SOCRATES_WIDTH = 360;
+const MIN_SOCRATES_WIDTH = 280;
+const MAX_SOCRATES_WIDTH = 720;
+const MIN_MAIN_WIDTH = 520;
+const WIDTH_STORAGE_KEY = "orchestra.beta.socratesPanelWidth";
+
+function readStoredWidth() {
+  if (typeof window === "undefined") return DEFAULT_SOCRATES_WIDTH;
+  const parsed = Number(window.localStorage.getItem(WIDTH_STORAGE_KEY));
+  return Number.isFinite(parsed) ? parsed : DEFAULT_SOCRATES_WIDTH;
+}
+
+function maxPanelWidth() {
+  if (typeof window === "undefined") return MAX_SOCRATES_WIDTH;
+  const preferred = window.innerWidth - NAV_BAR_WIDTH - MIN_MAIN_WIDTH;
+  const viewportSafe = Math.max(0, window.innerWidth - NAV_BAR_WIDTH - 48);
+  const available = preferred >= MIN_SOCRATES_WIDTH ? preferred : viewportSafe;
+  return Math.min(MAX_SOCRATES_WIDTH, available);
+}
+
+function clampPanelWidth(width: number) {
+  const maxWidth = maxPanelWidth();
+  const minWidth = Math.min(MIN_SOCRATES_WIDTH, maxWidth);
+  return Math.min(Math.max(width, minWidth), maxWidth);
+}
 
 export function AppShell() {
   const [socratesOpen, setSocratesOpen] = useState(true);
-  const socratesWidth = socratesOpen ? SOCRATES_WIDTH : 0;
+  const [panelWidth, setPanelWidth] = useState(() => clampPanelWidth(readStoredWidth()));
+  const socratesWidth = socratesOpen ? panelWidth : 0;
+
+  useEffect(() => {
+    const handleResize = () => {
+      setPanelWidth((current) => clampPanelWidth(current));
+    };
+    window.addEventListener("resize", handleResize);
+    handleResize();
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem(WIDTH_STORAGE_KEY, String(panelWidth));
+  }, [panelWidth]);
+
+  const handleResizeStart = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = panelWidth;
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      setPanelWidth(clampPanelWidth(startWidth + moveEvent.clientX - startX));
+    };
+
+    const handleUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp, { once: true });
+  }, [panelWidth]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg">
@@ -29,8 +89,21 @@ export function AppShell() {
           transition={navTransition}
           className="h-full flex-shrink-0 overflow-hidden"
         >
-          <SocratesPanel />
+          <SocratesPanel width={panelWidth} />
         </motion.div>
+
+        {socratesOpen ? (
+          <motion.div
+            role="separator"
+            aria-label="Resize Socrates panel"
+            aria-orientation="vertical"
+            initial={false}
+            animate={{ left: socratesWidth }}
+            transition={navTransition}
+            onPointerDown={handleResizeStart}
+            className="absolute inset-y-0 z-[55] w-2 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-[#B8543D]/10"
+          />
+        ) : null}
 
         <motion.button
           type="button"

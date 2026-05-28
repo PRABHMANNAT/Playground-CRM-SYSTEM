@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TbFileText } from "react-icons/tb";
 import { TbArrowUp } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
@@ -32,7 +32,12 @@ function formatTimestamp(timestamp: Date) {
   }).format(timestamp);
 }
 
-function renderFormattedText(content: string) {
+type MarkdownBlock =
+  | { type: "heading"; level: number; text: string }
+  | { type: "paragraph"; text: string }
+  | { type: "list"; ordered: boolean; items: string[] };
+
+function renderInlineText(content: string) {
   return content.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
@@ -43,6 +48,98 @@ function renderFormattedText(content: string) {
     }
 
     return <span key={`${part}-${index}`}>{part}</span>;
+  });
+}
+
+function normalizeMarkdown(content: string) {
+  return content
+    .replace(/\r/g, "")
+    .replace(/([^\n])\s+(\d+)\.\s+(?=(\*\*)?[A-Z])/g, "$1\n$2. ")
+    .replace(/([:.])\s+[-*]\s+(?=\S)/g, "$1\n- ")
+    .trim();
+}
+
+function parseMarkdownBlocks(content: string): MarkdownBlock[] {
+  const lines = normalizeMarkdown(content).split("\n");
+  const blocks: MarkdownBlock[] = [];
+  let paragraph: string[] = [];
+
+  const flushParagraph = () => {
+    const text = paragraph.join(" ").trim();
+    if (text) blocks.push({ type: "paragraph", text });
+    paragraph = [];
+  };
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (!line) {
+      flushParagraph();
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      blocks.push({ type: "heading", level: heading[1].length, text: heading[2].trim() });
+      continue;
+    }
+
+    const listItem = line.match(/^((\d+)\.|[-*])\s+(.+)$/);
+    if (listItem) {
+      flushParagraph();
+      const ordered = Boolean(listItem[2]);
+      const items = [listItem[3].trim()];
+      while (index + 1 < lines.length) {
+        const next = lines[index + 1].trim();
+        const nextItem = next.match(/^((\d+)\.|[-*])\s+(.+)$/);
+        if (!nextItem || Boolean(nextItem[2]) !== ordered) break;
+        items.push(nextItem[3].trim());
+        index += 1;
+      }
+      blocks.push({ type: "list", ordered, items });
+      continue;
+    }
+
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  return blocks;
+}
+
+function renderMarkdown(content: string) {
+  const blocks = parseMarkdownBlocks(content);
+  return blocks.map((block, index): ReactNode => {
+    if (block.type === "heading") {
+      const Tag = block.level === 1 ? "h3" : "h4";
+      return (
+        <Tag key={`${block.type}-${index}`} className="mt-3 first:mt-0 font-sans text-[14px] font-semibold leading-6 text-[#1A1612]">
+          {renderInlineText(block.text)}
+        </Tag>
+      );
+    }
+
+    if (block.type === "list") {
+      const Tag = block.ordered ? "ol" : "ul";
+      return (
+        <Tag
+          key={`${block.type}-${index}`}
+          className={`mt-2 space-y-1 pl-5 font-sans text-[13px] leading-6 text-[#3D3834] ${block.ordered ? "list-decimal" : "list-disc"}`}
+        >
+          {block.items.map((item, itemIndex) => (
+            <li key={`${item}-${itemIndex}`} className="pl-1">
+              {renderInlineText(item)}
+            </li>
+          ))}
+        </Tag>
+      );
+    }
+
+    return (
+      <p key={`${block.type}-${index}`} className="mt-2 first:mt-0 font-sans text-[13px] leading-6 text-[#3D3834]">
+        {renderInlineText(block.text)}
+      </p>
+    );
   });
 }
 
@@ -70,24 +167,32 @@ function AssistantMessage({
 }) {
   return (
     <div className="max-w-[100%]">
-      <div className="rounded-2xl rounded-bl-sm border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] px-[14px] py-3 font-sans text-[13px] leading-[1.6] text-[#1A1612]">
-        {renderFormattedText(message.content)}
+      <div className="rounded-2xl rounded-bl-sm border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] px-4 py-4 text-[#1A1612] shadow-[0_10px_28px_rgba(26,22,18,0.04)]">
+        {renderMarkdown(message.content)}
       </div>
 
-      {message.citations?.map((citation) => (
-        <div key={`${message.id}-${citation.anchor}`} className="mt-2 rounded-xl border border-[rgba(26,22,18,0.08)] bg-white p-[10px]">
-          <div className="flex items-center">
-            <TbFileText size={12} color="#B8543D" strokeWidth={1.5} />
-            <span className="ml-1.5 font-mono text-[10px] text-[#78716C]">{citation.source}</span>
-          </div>
-
-          <p className="mt-1 line-clamp-2 font-sans text-[11px] italic text-[#5A5450]">{citation.excerpt}</p>
-
-          <button type="button" onClick={() => onOpenCitation(citation)} className="mt-1 font-sans text-[10px] text-[#B8543D]">
-            OPEN →
-          </button>
+      {message.citations?.length ? (
+        <div className="mt-3 space-y-2">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Citations</p>
+          {message.citations.map((citation) => (
+            <button
+              key={`${message.id}-${citation.anchor}`}
+              type="button"
+              onClick={() => onOpenCitation(citation)}
+              className="block w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white p-3 text-left transition-colors hover:border-[#B8543D]/50 hover:bg-[#FFF7F2]"
+            >
+              <div className="flex items-start gap-2">
+                <TbFileText className="mt-0.5 flex-shrink-0 text-[#B8543D]" size={13} strokeWidth={1.5} />
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] leading-4 text-[#78716C]">{citation.source}</p>
+                  <p className="mt-1 line-clamp-2 font-sans text-[11px] leading-5 text-[#5A5450]">{citation.excerpt}</p>
+                  <p className="mt-2 font-sans text-[10px] font-medium text-[#B8543D]">OPEN SOURCE</p>
+                </div>
+              </div>
+            </button>
+          ))}
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }
@@ -109,7 +214,7 @@ function MessageRow({
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%]">
-          <div className="rounded-2xl rounded-br-sm border border-[rgba(255,255,255,0.8)] bg-white px-[14px] py-[10px] font-sans text-[13px] text-[#254842]-[18px]">
+          <div className="rounded-2xl rounded-br-sm border border-[rgba(255,255,255,0.8)] bg-white px-[14px] py-[10px] font-sans text-[13px] leading-[18px] text-[#254842]">
             {message.content}
           </div>
           <p className="mt-1 text-right font-mono text-[9px] text-[rgba(37,72,66,0.45)]">{formatTimestamp(message.timestamp)}</p>
@@ -198,7 +303,7 @@ function SuggestionChips({ onSelect }: { onSelect: (value: string) => void }) {
   );
 }
 
-function SocratesPanelContent({ onClose }: { onClose?: () => void }) {
+function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width: number }) {
   const navigate = useNavigate();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -257,7 +362,7 @@ function SocratesPanelContent({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <aside className="flex h-full w-[300px] flex-shrink-0 flex-col bg-white">
+    <aside style={{ width }} className="flex h-full flex-shrink-0 flex-col bg-white">
       <header className="relative px-6 pb-5 pt-8 text-center">
         {onClose ? (
           <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[#78716C] hover:text-[#1A1612]">
@@ -309,7 +414,7 @@ function SocratesPanelContent({ onClose }: { onClose?: () => void }) {
           <SuggestionChips onSelect={handleSuggestionSelect} />
         </div>
 
-        <div className="relative rounded-[18px] border-[1.5px] border-[rgba(255,255,255,0.9)] bg-[rgba(255,255,255,0.8)] px-4 pb-3 pr-[52px] pt-3-[16px]">
+        <div className="relative rounded-[18px] border-[1.5px] border-[rgba(26,22,18,0.08)] bg-[rgba(255,255,255,0.8)] px-4 pb-3 pr-[52px] pt-3">
           <textarea
             ref={textareaRef}
             rows={2}
@@ -336,10 +441,10 @@ function SocratesPanelContent({ onClose }: { onClose?: () => void }) {
   );
 }
 
-export function SocratesPanel({ onClose }: { onClose?: () => void }) {
+export function SocratesPanel({ onClose, width = 360 }: { onClose?: () => void; width?: number }) {
   return (
     <SocratesProvider>
-      <SocratesPanelContent onClose={onClose} />
+      <SocratesPanelContent onClose={onClose} width={width} />
     </SocratesProvider>
   );
 }

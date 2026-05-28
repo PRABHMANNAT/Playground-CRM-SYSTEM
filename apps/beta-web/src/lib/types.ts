@@ -14,22 +14,64 @@ export interface Doc {
 }
 
 export interface DocSection {
-  id: string;
+  id?: string;
+  sectionId?: string;
   anchorId: string;
-  type: "heading" | "paragraph" | "list" | "code";
+  type?: "heading" | "paragraph" | "list" | "code";
   level?: number;
-  content: string;
-  hasChange: false;
+  content?: string;
+  text?: string;
+  headingPath?: string[];
+  pageNumber?: number | null;
+  citationLabel?: string;
+  orderIndex?: number;
+  hasChange?: false;
   citationIds?: string[];
 }
 
 export interface DocViewerPayload {
-  id: string;
-  title: string;
-  version: string;
-  uploadedBy: string;
-  uploadedAt: string;
-  totalPages: number;
+  id?: string;
+  title?: string;
+  version?: string | {
+    id: string;
+    status: string;
+    parseRevision: number;
+    parseConfidence: number | null;
+    sourceLabel: string | null;
+    createdAt: string;
+    processedAt: string | null;
+    isCurrent: boolean;
+  };
+  uploadedBy?: string;
+  uploadedAt?: string;
+  totalPages?: number;
+  document?: {
+    id: string;
+    projectId: string;
+    title: string;
+    kind: string;
+    visibility: string;
+    currentVersionId: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  selected?: {
+    anchorId: string;
+    sectionId: string;
+    pageNumber: number | null;
+  } | null;
+  highlight?: {
+    anchorId: string;
+    citationLabel: string;
+    pageNumber: number | null;
+  } | null;
+  meta?: {
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+    hasMore: boolean;
+  };
   sections: DocSection[];
 }
 
