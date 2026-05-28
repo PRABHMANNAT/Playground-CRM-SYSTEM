@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRightIcon } from "../components/ui/AppIcons";
 import OmniLogo from "../components/ui/OmniLogo";
 import { useAuth } from "../context/AuthContext";
-import { getDocs, type ProjectSummary } from "../lib/api";
+import type { ProjectSummary } from "../lib/api";
 
 function projectRole(project: ProjectSummary, userId?: string) {
   return (
@@ -23,7 +23,6 @@ function roleLabel(role: string) {
 export function WorkspacesPage() {
   const navigate = useNavigate();
   const { user, projects, refreshProjects, selectProject, createWorkspace, signOut } = useAuth();
-  const [docCounts, setDocCounts] = useState<Record<string, number>>({});
   const [newWorkspaceName, setNewWorkspaceName] = useState("");
   const [busyProjectId, setBusyProjectId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -32,25 +31,6 @@ export function WorkspacesPage() {
   useEffect(() => {
     void refreshProjects().catch(() => undefined);
   }, [refreshProjects]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all(
-      projects.map(async (project) => {
-        try {
-          const docs = await getDocs(project.id);
-          return [project.id, docs.length] as const;
-        } catch {
-          return [project.id, 0] as const;
-        }
-      })
-    ).then((entries) => {
-      if (!cancelled) setDocCounts(Object.fromEntries(entries));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [projects]);
 
   const sortedProjects = useMemo(() => [...projects], [projects]);
 
@@ -135,7 +115,7 @@ export function WorkspacesPage() {
                   <div className="min-w-0">
                     <p className="truncate font-sans text-[20px] font-medium text-[#1A1612]">{project.name}</p>
                     <p className="mt-2 font-sans text-[13px] leading-6 text-[#78716C]">
-                      {docCounts[project.id] ?? 0} source docs · {roleLabel(role)} access
+                      Project workspace · {roleLabel(role)} access
                     </p>
                   </div>
                   <span className="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#FAF8F5] text-[#B8543D] transition-transform group-hover:translate-x-0.5">
