@@ -62,6 +62,42 @@ function createContext() {
     listProjects: vi.fn(async () => [{ id: "project-1" }]),
     getProject: vi.fn(async () => ({ id: "project-1" })),
     getMembers: vi.fn(async () => ({ members: [], summary: { headcount: 0, roleSummary: {} } })),
+    createJoinCode: vi.fn(async () => ({
+      id: "11111111-2222-4333-8444-555555555555",
+      projectId: PROJECT_ID,
+      code: "ORCH-ABC123-DEF456",
+      codePrefix: "ORCH-ABC123",
+      projectRole: "dev",
+      maxUses: 1,
+      useCount: 0,
+      expiresAt: "2026-06-01T00:00:00.000Z",
+      revokedAt: null,
+      createdAt: "2026-05-01T00:00:00.000Z"
+    })),
+    listJoinCodes: vi.fn(async () => [
+      {
+        id: "11111111-2222-4333-8444-555555555555",
+        projectId: PROJECT_ID,
+        codePrefix: "ORCH-ABC123",
+        projectRole: "dev",
+        maxUses: 1,
+        useCount: 0,
+        expiresAt: "2026-06-01T00:00:00.000Z",
+        revokedAt: null,
+        createdAt: "2026-05-01T00:00:00.000Z"
+      }
+    ]),
+    revokeJoinCode: vi.fn(async () => ({
+      id: "11111111-2222-4333-8444-555555555555",
+      projectId: PROJECT_ID,
+      codePrefix: "ORCH-ABC123",
+      projectRole: "dev",
+      maxUses: 1,
+      useCount: 0,
+      expiresAt: "2026-06-01T00:00:00.000Z",
+      revokedAt: "2026-05-02T00:00:00.000Z",
+      createdAt: "2026-05-01T00:00:00.000Z"
+    })),
     addMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: true })),
     updateMember: vi.fn(async () => ({ id: "member-1", projectRole: "dev", isActive: false })),
     ensureProjectMemberCanViewProjectAudit: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
@@ -3997,6 +4033,36 @@ describe("MVP beta backend route policy", () => {
         content: "What does the uploaded PRD say about onboarding?",
         source: "web"
       });
+
+      const createdCode = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${PROJECT_ID}/join-codes`,
+        headers,
+        payload: {}
+      });
+      expect(createdCode.statusCode).toBe(200);
+      expect(createdCode.json().data.code).toBe("ORCH-ABC123-DEF456");
+
+      const listedCodes = await app.inject({
+        method: "GET",
+        url: `/v1/projects/${PROJECT_ID}/join-codes`,
+        headers
+      });
+      expect(listedCodes.statusCode).toBe(200);
+      expect(listedCodes.json().data).toHaveLength(1);
+
+      const revokedCode = await app.inject({
+        method: "POST",
+        url: `/v1/projects/${PROJECT_ID}/join-codes/11111111-2222-4333-8444-555555555555/revoke`,
+        headers,
+        payload: {}
+      });
+      expect(revokedCode.statusCode).toBe(200);
+      expect(context.services.projectService.revokeJoinCode).toHaveBeenCalledWith(
+        PROJECT_ID,
+        "11111111-2222-4333-8444-555555555555",
+        "user-1"
+      );
 
       for (const request of [
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/documents/generate`, payload: { kind: "prd", template: "basic_mvp", prompt: "x" } },

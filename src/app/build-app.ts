@@ -191,6 +191,9 @@ function isAllowedBetaRoute(method: string, rawUrl: string) {
   if (path.match(/^\/v1\/projects\/[^/]+\/documents(?:\/.*)?$/)) {
     return !path.endsWith("/documents/generate") && !path.endsWith("/documents/generation-templates");
   }
+  if (path.match(/^\/v1\/projects\/[^/]+\/join-codes(?:\/[^/]+\/revoke)?$/)) {
+    return ["GET", "POST"].includes(method);
+  }
   if (method === "GET" && path === "/v1/projects") return true;
   if (method === "POST" && path === "/v1/projects") return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+$/)) return true;
