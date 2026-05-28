@@ -127,7 +127,7 @@ function betaQueryTerms(query: string) {
 }
 
 function isBetaSummaryQuestion(query: string) {
-  return /\b(summarize|summary|overview|outline|requirements?|source docs?|uploaded docs?|project memory)\b/i.test(query);
+  return /\b(summarize|summary|overview|outline|requirements?|source docs?|uploaded docs?|project memory|risks?|ambiguities|dependencies|follow[- ]?ups?|open questions?|gaps?|before development)\b/i.test(query);
 }
 
 function countBy(values: string[]) {
@@ -1367,7 +1367,7 @@ export class SocratesService {
         return { chunk, score, coverage };
       })
       .filter(({ score, coverage }) => {
-        if (summaryQuestion && terms.length === 0) return true;
+        if (summaryQuestion) return true;
         return score >= Math.min(2, terms.length) || coverage >= 0.5;
       })
       .sort((a, b) => b.score - a.score || b.coverage - a.coverage || a.chunk.chunkIndex - b.chunk.chunkIndex)
