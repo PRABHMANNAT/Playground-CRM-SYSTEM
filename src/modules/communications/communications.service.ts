@@ -28,6 +28,7 @@ import { GranolaProvider } from "./providers/granola.provider.js";
 import { SyncService } from "./sync.service.js";
 import { ThreadInsightsService } from "./thread-insights.service.js";
 import { TimelineService } from "./timeline.service.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 
 export class CommunicationsService {
   private readonly prisma: PrismaClient;
@@ -72,7 +73,7 @@ export class CommunicationsService {
 
     this.providers = providers;
     this.normalizer = new MessageNormalizerService();
-    this.ingestion = new MessageIngestionService(prisma, jobs);
+    this.ingestion = new MessageIngestionService(prisma, jobs, isMvpBetaMode(env));
     this.indexing = new MessageIndexingService(prisma, embeddingProvider, auditService, jobs);
     this.connectors = new ConnectorsService(prisma, env, projectService, auditService, jobs, credentialVault, providers, telemetry);
     this.sync = new SyncService(prisma, env, projectService, auditService, jobs, credentialVault, providers, this.ingestion, telemetry);

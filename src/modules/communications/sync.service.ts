@@ -13,6 +13,7 @@ import type { CommunicationProviderAdapter } from "./providers/provider.interfac
 import { MessageIngestionService } from "./message-ingestion.service.js";
 import type { TelemetryService } from "../../lib/observability/telemetry.js";
 import { errorMessageForPersistence } from "./redaction.js";
+import { isMvpBetaMode } from "../../lib/beta/policy.js";
 import { isProviderEnabledForMvp } from "../../lib/mvp/policy.js";
 
 export class SyncService {
@@ -124,7 +125,9 @@ export class SyncService {
       entityId: syncRun.id,
       payload: { connectorId: connector.id, provider: connector.provider, syncType: input.syncType }
     });
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_started");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_started", {
+      skip: isMvpBetaMode(this.env)
+    });
 
     return {
       connectorId: connector.id,
@@ -376,7 +379,9 @@ export class SyncService {
         provider: connector.provider,
         sync_type: input.syncType
       });
-      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_completed");
+      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_completed", {
+        skip: isMvpBetaMode(this.env)
+      });
     } catch (error) {
       const persistedErrorMessage = errorMessageForPersistence(error, "Unknown communication sync error");
       await this.prisma.communicationSyncRun.update({
@@ -436,7 +441,9 @@ export class SyncService {
         provider: connector.provider,
         sync_type: input.syncType
       });
-      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_failed");
+      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, input.projectId, "communication_sync_failed", {
+        skip: isMvpBetaMode(this.env)
+      });
       throw error;
     }
   }

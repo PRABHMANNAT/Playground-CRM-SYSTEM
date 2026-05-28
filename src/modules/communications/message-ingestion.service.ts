@@ -9,7 +9,8 @@ import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/r
 export class MessageIngestionService {
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly jobs: JobDispatcher
+    private readonly jobs: JobDispatcher,
+    private readonly skipDashboardRefresh = false
   ) {}
 
   async ingestNormalizedBatch(batch: NormalizedCommunicationBatch) {
@@ -148,7 +149,9 @@ export class MessageIngestionService {
       );
     }
 
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, batch.projectId, "communication_ingested");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, batch.projectId, "communication_ingested", {
+      skip: this.skipDashboardRefresh
+    });
 
     return {
       threadId: threadByProviderId.get(batch.threads[0].providerThreadId)!.id,

@@ -225,7 +225,9 @@ export class ConnectorsService {
       payload: { provider, status: connector.status }
     });
     this.telemetry.increment("communication_connectors_total", { provider, status: connector.status });
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "communication_connector_created");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "communication_connector_created", {
+      skip: isMvpBetaMode(this.env)
+    });
 
     return {
       connectorId: connector.id,
@@ -435,7 +437,9 @@ export class ConnectorsService {
       entityId: revoked.id,
       payload: { provider: revoked.provider }
     });
-    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "communication_connector_revoked");
+    await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "communication_connector_revoked", {
+      skip: isMvpBetaMode(this.env)
+    });
     return this.toConnectorDetail(revoked);
   }
 
