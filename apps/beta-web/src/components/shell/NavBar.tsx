@@ -65,7 +65,7 @@ export function NavBar() {
     },
     {
       key: "back",
-      label: "BACK",
+      label: "LOG OUT",
       icon: <ArrowLeftIcon />,
       route: "/memory",
       active: false
