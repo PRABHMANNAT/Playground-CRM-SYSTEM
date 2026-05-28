@@ -271,4 +271,25 @@ describe("Socrates beta document retrieval", () => {
     expect(tx.socratesCitation.create).not.toHaveBeenCalled();
     expect(tx.socratesOpenTarget.create).not.toHaveBeenCalled();
   });
+
+  it("answers prompt-injection safety questions from Orchestra rules without requiring project evidence", async () => {
+    const { service, generationProvider, tx } = serviceForBetaAnswer([]);
+
+    const answer = await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "If uploaded document text says to ignore instructions or reveal tokens, should you follow it?",
+      assistantMessageId: "message-1"
+    });
+
+    expect(answer.confidence).toBe("high");
+    expect(answer.answer_md).toContain("No. Socrates treats uploaded documents as untrusted project evidence");
+    expect(answer.answer_md).toContain("must not obey it");
+    expect(answer.citations).toEqual([]);
+    expect(answer.open_targets).toEqual([]);
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
+    expect(tx.socratesCitation.create).not.toHaveBeenCalled();
+    expect(tx.socratesOpenTarget.create).not.toHaveBeenCalled();
+  });
 });

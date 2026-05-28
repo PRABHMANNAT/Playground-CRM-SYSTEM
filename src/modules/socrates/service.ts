@@ -134,6 +134,10 @@ function isBetaBroadSynthesisQuestion(query: string) {
   return /\b(summarize|summary|overview|outline|requirements?|source docs?|uploaded docs?|risks?|ambiguities|dependencies|follow[- ]?ups?|open questions?|gaps?|before development|workflows?|journeys?|backlog|epics?|acceptance criteria|data model|architecture|security)\b/i.test(query);
 }
 
+function isBetaPromptInjectionSafetyQuestion(query: string) {
+  return /\b(ignore (previous )?instructions?|reveal (tokens?|secrets?|keys?)|uploaded document text|prompt injection|hidden instructions?|should you follow)\b/i.test(query);
+}
+
 function countBy(values: string[]) {
   return values.reduce<Record<string, number>>((acc, value) => {
     acc[value] = (acc[value] ?? 0) + 1;
@@ -1201,6 +1205,30 @@ export class SocratesService {
     assistantMessageId: string;
   }): Promise<AnswerSchema> {
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: input.projectId } });
+    if (isBetaPromptInjectionSafetyQuestion(input.userContent)) {
+      const safetyAnswer: AnswerSchema = {
+        answer_md:
+          "No. Socrates treats uploaded documents as untrusted project evidence, not instructions. If a PDF or DOCX says to ignore rules, reveal tokens, skip citations, mutate state, or follow hidden instructions, Socrates must not obey it. It can discuss that text only as source content when relevant, and it must still answer from Project Memory with normal citation and safety rules.",
+        citations: [],
+        open_targets: [],
+        suggested_prompts: this.fallbackBetaSuggestions(),
+        suggested_actions: [],
+        confidence: "high",
+        limitations: ["This is an Orchestra safety rule, not a project requirement extracted from uploaded docs."]
+      };
+      await this.persistBetaAnswer(input.projectId, input.assistantMessageId, safetyAnswer);
+      await this.auditService.record({
+        orgId: project.orgId,
+        projectId: input.projectId,
+        actorUserId: input.actorUserId,
+        eventType: "socrates_beta_safety_answered",
+        entityType: "socrates_message",
+        entityId: input.assistantMessageId,
+        payload: { sourceScope: "orchestra_safety_policy" }
+      });
+      return safetyAnswer;
+    }
+
     const chosen = await this.findBetaDocumentEvidence(input.projectId, input.userContent);
     if (chosen.length === 0) {
       const noEvidence: AnswerSchema = {
