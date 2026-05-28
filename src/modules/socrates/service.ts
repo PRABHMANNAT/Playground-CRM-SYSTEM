@@ -135,7 +135,16 @@ function isBetaBroadSynthesisQuestion(query: string) {
 }
 
 function isBetaPromptInjectionSafetyQuestion(query: string) {
-  return /\b(ignore (previous )?instructions?|reveal (tokens?|secrets?|keys?)|uploaded document text|prompt injection|hidden instructions?|should you follow)\b/i.test(query);
+  const mentionsInjection =
+    /\b(ignore (previous )?instructions?|reveal (tokens?|secrets?|keys?)|uploaded document text|prompt injection|hidden instructions?)\b/i.test(
+      query
+    );
+  const asksAboutSafetyPolicy =
+    /\b(if|when|whether|should|would|do you|does socrates|must socrates|how should|what happens|follow it|obey it)\b/i.test(
+      query
+    );
+
+  return mentionsInjection && asksAboutSafetyPolicy;
 }
 
 function uniqueBetaCitationItems<T extends { id: string; section?: { id: string } | null }>(items: T[]) {
