@@ -14,6 +14,7 @@ export type Message = {
     source: string;
     excerpt: string;
     anchor: string;
+    refId?: string;
     documentId?: string;
   }[];
   timestamp: Date;
@@ -132,6 +133,7 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
                   citations: answer.citations.map((citation, index) => ({
                     source: citation.label,
                     excerpt: citation.label,
+                    refId: citation.refId,
                     documentId: answer.open_targets[index]?.targetRef?.documentId as string | undefined,
                     anchor:
                       (answer.open_targets[index]?.targetRef?.anchorId as string | undefined) ??

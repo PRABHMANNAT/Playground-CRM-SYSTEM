@@ -374,7 +374,8 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
       return;
     }
 
-    void navigate(`/memory/docs/${citation.documentId}/view#${citation.anchor}`);
+    const query = citation.refId ? `?chunkId=${encodeURIComponent(citation.refId)}` : "";
+    void navigate(`/memory/docs/${citation.documentId}/view${query}#${citation.anchor}`);
   };
 
   return (
