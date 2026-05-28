@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
 
-const command =
-  process.env.RAILWAY_SERVICE_NAME === "beta-web"
-    ? ["node", ["apps/beta-web/server.mjs"]]
-    : ["node", ["dist/src/server.js"]];
+const isBetaWebService =
+  process.env.RAILWAY_SERVICE_NAME === "beta-web" ||
+  (Boolean(process.env.VITE_API_URL) && !process.env.DATABASE_URL);
+
+const command = isBetaWebService
+  ? ["node", ["apps/beta-web/server.mjs"]]
+  : ["node", ["dist/src/server.js"]];
 
 const child = spawn(command[0], command[1], {
   stdio: "inherit",
