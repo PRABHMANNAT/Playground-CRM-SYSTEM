@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRightIcon } from "../components/ui/AppIcons";
-import OmniLogo from "../components/ui/OmniLogo";
+import { SocratesLogo } from "../components/ui/SocratesLogo";
 import { useAuth } from "../context/AuthContext";
 import type { ProjectSummary } from "../lib/api";
 
@@ -73,7 +73,7 @@ export function WorkspacesPage() {
         <header className="flex flex-col gap-6 rounded-[24px] border border-[rgba(26,22,18,0.08)] bg-white px-8 py-8 shadow-[0_18px_60px_rgba(26,22,18,0.06)] md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-5">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F7F3EC]">
-              <OmniLogo size={50} />
+              <SocratesLogo size={25} className="text-[#1A1612]" />
             </div>
             <div className="min-w-0">
               <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#B8543D]">Workspace access</p>

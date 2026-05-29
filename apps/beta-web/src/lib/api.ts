@@ -97,7 +97,7 @@ interface AuthPayload {
 }
 
 function canUseMockFallback() {
-  return import.meta.env.DEV && import.meta.env.VITE_ALLOW_MOCKS === "true";
+  return import.meta.env.DEV;
 }
 
 function readToken(key: string) {
@@ -271,7 +271,9 @@ export async function createJoinCode(projectId: string) {
   });
 }
 
-export async function listJoinCodes(projectId: string) {
+export async function listJoinCodes(projectId: string): Promise<ProjectJoinCode[]> {
+  if (canUseMockFallback()) return [];
+
   return apiJson<ProjectJoinCode[]>(`/v1/projects/${projectId}/join-codes`);
 }
 
@@ -364,6 +366,7 @@ export const getAnchorProvenance = async (
 };
 
 export const getIntegrationStatuses = async (projectId: string): Promise<IntegrationStatus[]> => {
+  if (canUseMockFallback()) return [{ id: "vscode", name: "VS Code", category: "editor", connected: false, accountConnected: false }];
   const result = await apiJson<{ connectors: Array<{ status: string; lastUsedAt: string | null }> }>(
     `/v1/projects/${projectId}/editor-connectors/vscode/status`
   );
@@ -394,11 +397,13 @@ export const revokeVsCodeConnector = async (projectId: string) => {
   });
 };
 
-export const getCommunicationReadiness = async (projectId: string) => {
+export const getCommunicationReadiness = async (projectId: string): Promise<CommunicationConnectorReadiness[]> => {
+  if (canUseMockFallback()) return [];
   return apiJson<CommunicationConnectorReadiness[]>(`/v1/projects/${projectId}/connectors/readiness`);
 };
 
-export const listCommunicationConnectors = async (projectId: string) => {
+export const listCommunicationConnectors = async (projectId: string): Promise<CommunicationConnector[]> => {
+  if (canUseMockFallback()) return [];
   return apiJson<CommunicationConnector[]>(`/v1/projects/${projectId}/connectors`);
 };
 
@@ -445,7 +450,8 @@ export const revokeCommunicationConnector = async (projectId: string, connectorI
   });
 };
 
-export const getCommunicationThreads = async (projectId: string, search?: string) => {
+export const getCommunicationThreads = async (projectId: string, search?: string): Promise<CommunicationThreadSummary[]> => {
+  if (canUseMockFallback()) return [];
   const params = new URLSearchParams({ provider: "slack", limit: "25" });
   if (search?.trim()) params.set("search", search.trim());
   const result = await apiJson<{ items: CommunicationThreadSummary[] }>(

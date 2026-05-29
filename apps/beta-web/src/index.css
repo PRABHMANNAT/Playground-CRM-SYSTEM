@@ -215,3 +215,27 @@ textarea::placeholder {
     background: var(--danger-bg);
   }
 }
+
+@keyframes socrates-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes socrates-eye-move {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-3px); }
+  40%      { transform: translateX(3px); }
+  60%      { transform: translateY(-2px); }
+  80%      { transform: translateY(2px); }
+}
+@keyframes socrates-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  95%           { transform: scaleY(0.1); }
+}
+.socrates-ring {
+  animation: socrates-spin 12s linear infinite;
+}
+.socrates-eyes {
+  animation:
+    socrates-eye-move 4s ease-in-out infinite alternate,
+    socrates-blink 3s ease-in-out infinite;
+}

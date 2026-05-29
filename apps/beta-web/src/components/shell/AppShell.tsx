@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TbChevronLeft, TbChevronRight } from "react-icons/tb";
 import { Outlet, useLocation } from "react-router-dom";
-import { NAV_BAR_WIDTH, NavBar } from "./NavBar";
+import { RAIL_WIDTH, FloatingRail } from "./FloatingRail";
 import { SocratesPanel } from "./SocratesPanel";
 
 const navTransition = {
@@ -25,8 +25,8 @@ function readStoredWidth() {
 
 function maxPanelWidth() {
   if (typeof window === "undefined") return MAX_SOCRATES_WIDTH;
-  const preferred = window.innerWidth - NAV_BAR_WIDTH - MIN_MAIN_WIDTH;
-  const viewportSafe = Math.max(0, window.innerWidth - NAV_BAR_WIDTH - 48);
+  const preferred = window.innerWidth - RAIL_WIDTH - MIN_MAIN_WIDTH;
+  const viewportSafe = Math.max(0, window.innerWidth - RAIL_WIDTH - 48);
   const available = preferred >= MIN_SOCRATES_WIDTH ? preferred : viewportSafe;
   return Math.min(MAX_SOCRATES_WIDTH, available);
 }
@@ -81,8 +81,8 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg">
-      <NavBar />
-      <div aria-hidden="true" style={{ width: NAV_BAR_WIDTH }} className="h-screen flex-shrink-0" />
+      <FloatingRail />
+      <div aria-hidden="true" style={{ width: RAIL_WIDTH }} className="h-screen flex-shrink-0" />
 
       <div className="relative flex min-h-0 min-w-0 flex-1">
         <motion.div

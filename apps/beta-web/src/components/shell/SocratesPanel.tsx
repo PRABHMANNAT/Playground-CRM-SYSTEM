@@ -5,7 +5,7 @@ import { TbArrowUp } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import { SocratesProvider, useSocrates, type Message } from "../../context/SocratesContext";
 import { useAddSelectionToChat } from "../../hooks/useAddSelectionToChat";
-import OmniLogo from "../ui/OmniLogo";
+import { SocratesLogo } from "../ui/SocratesLogo";
 
 const rotatingSuggestionPools = {
   memory: [
@@ -413,7 +413,7 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
           </button>
         ) : null}
         <div className="mt-8 flex justify-center">
-          <OmniLogo size={56} />
+          <SocratesLogo size={28} className="text-[#1A1612]" />
         </div>
         <p className="mt-3 font-sans text-[11px] tracking-[3px] text-[rgba(120,113,108,0.6)]">SOCRATES</p>
         <div className="mt-1 flex items-center justify-center gap-2">

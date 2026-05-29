@@ -16,6 +16,9 @@ import { useWorkspaceStore } from "../store/workspaceStore";
 
 type AuthStatus = "loading" | "anonymous" | "authenticated";
 
+const DEV_USER = { id: "local", orgId: "local-org", email: "dev@local", displayName: "Local Dev", globalRole: "owner", workspaceRoleDefault: "manager" as const };
+const DEV_PROJECT: ProjectSummary = { id: "local-project", name: "Local Workspace" };
+
 type AuthContextValue = {
   status: AuthStatus;
   user: AuthUser | null;
@@ -42,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const refreshProject = useCallback(async () => {
+    if (import.meta.env.DEV) return DEV_PROJECT;
     const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
     setProjects(nextProjects);
     setActiveProject(nextProject);
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshProjects = useCallback(async () => {
+    if (import.meta.env.DEV) return [DEV_PROJECT];
     const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
     setProjects(nextProjects);
     setActiveProject(nextProject);
@@ -56,6 +61,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bootstrap = useCallback(async () => {
+    // DEV: auth disabled — auto-login as local user with a mock workspace
+    if (import.meta.env.DEV) {
+      setUser(DEV_USER);
+      setProjects([DEV_PROJECT]);
+      setActiveProject(DEV_PROJECT);
+      setActiveProjectApi(DEV_PROJECT);
+      setStatus("authenticated");
+      return;
+    }
+
     if (!hasAccessToken()) {
       setStatus("anonymous");
       setUser(null);

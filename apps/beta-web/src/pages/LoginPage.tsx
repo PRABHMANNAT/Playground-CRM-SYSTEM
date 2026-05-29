@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRightIcon } from "../components/ui/AppIcons";
-import OmniLogo from "../components/ui/OmniLogo";
+import { SocratesLogo } from "../components/ui/SocratesLogo";
 import { useAuth } from "../context/AuthContext";
 
 const cardTransition = {
@@ -82,7 +82,7 @@ export function LoginPage() {
       >
         <div className="text-center">
           <div className="flex justify-center">
-            <OmniLogo size={78} />
+            <SocratesLogo size={39} className="text-[#1A1612]" />
           </div>
           <h1 className="mt-4 font-sans text-[48px] leading-none text-[#1A1612]">OrchestraOS</h1>
           <p className="mt-2 font-sans text-[14px] text-[#78716C]">Project memory, Socrates, and VS Code.</p>
