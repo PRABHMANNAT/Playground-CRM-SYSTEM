@@ -144,7 +144,7 @@ export class ThreadInsightsService {
 
   async classifyThread(projectId: string, threadId: string, actorUserId: string | null) {
     if (actorUserId) {
-      await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+      await this.projectService.ensureProjectTruthApprover(projectId, actorUserId);
     }
     const startedAt = Date.now();
     const classifyLimit = await this.aiLimiter?.checkRequestLimit({
@@ -222,7 +222,9 @@ export class ThreadInsightsService {
         )
     });
 
-    const policy = evaluateCommunicationTruthPolicy(output, context.candidateSections, context.candidateBrainNodes);
+    const policy = evaluateCommunicationTruthPolicy(output, context.candidateSections, context.candidateBrainNodes, {
+      requireBrainNodeRefs: this.env.BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS !== false
+    });
     const validatedRefs = policy.validatedRefs;
     const confidence = policy.confidence;
     const shouldCreateProposal = policy.shouldCreateProposal;
@@ -374,7 +376,7 @@ export class ThreadInsightsService {
       })
     }).catch(() => undefined);
 
-    if ((shouldCreateProposal || shouldCreateDecision) && !insight.generatedProposalId) {
+    if ((shouldCreateProposal || shouldCreateDecision) && !insight.generatedProposalId && this.shouldAutoCreateProposalJobs()) {
       const key = jobKeys.generateChangeProposalFromInsight(insight.id);
       await this.prisma.jobRun.upsert({
         where: { idempotencyKey: key },
@@ -497,11 +499,14 @@ export class ThreadInsightsService {
   }
 
   async createProposal(projectId: string, insightId: string, actorUserId: string) {
-    await ensureCommunicationManager(this.projectService, projectId, actorUserId);
+    await this.projectService.ensureProjectTruthApprover(projectId, actorUserId);
     return this.createProposalInternal(projectId, insightId, actorUserId);
   }
 
   async autoCreateProposal(projectId: string, insightId: string) {
+    if (!this.shouldAutoCreateProposalJobs()) {
+      return { insightId, proposalId: null, decisionId: null, deduped: false, skipped: "auto_proposals_disabled" };
+    }
     return this.createProposalInternal(projectId, insightId, null);
   }
 
@@ -606,6 +611,12 @@ export class ThreadInsightsService {
       },
       uncertainty: []
     };
+  }
+
+  private shouldAutoCreateProposalJobs() {
+    return this.env.BETA_COMMUNICATION_CHANGE_DETECTION_ENABLED !== false &&
+      this.env.BETA_COMMUNICATION_AUTO_CANDIDATES_ENABLED === true &&
+      this.env.BETA_COMMUNICATION_AUTO_PROPOSALS_ENABLED === true;
   }
 
 }

@@ -104,7 +104,13 @@ function createContext() {
     ensureProjectMemberCanMutate: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
     ensureProjectMemberCanUploadContext: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
     ensureProjectMemberCanUseSocrates: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
-    ensureProjectMemberCanManageTeamContext: vi.fn(async () => ({ projectRole: "manager", isActive: true }))
+    ensureProjectMemberCanManageTeamContext: vi.fn(async () => ({ projectRole: "manager", isActive: true })),
+    ensureProjectTruthApprover: vi.fn(async (_projectId: string, userId: string) => {
+      if (userId === "dev-user-1" || userId === "client-user-1") {
+        throw new AppError(403, "Truth approval access required", "forbidden");
+      }
+      return { projectRole: "manager", isActive: true, canApproveTruthChanges: true };
+    })
   };
 
   const projectResponsibilitiesService = {
@@ -4073,7 +4079,6 @@ describe("MVP beta backend route policy", () => {
 
       for (const request of [
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/documents/generate`, payload: { kind: "prd", template: "basic_mvp", prompt: "x" } },
-        { method: "GET" as const, url: `/v1/projects/${PROJECT_ID}/message-insights` },
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/socrates/sessions/session-1/actions`, payload: { actionType: "assign_task", label: "x", payload: {} } }
       ]) {
         const response = await app.inject({ ...request, headers });

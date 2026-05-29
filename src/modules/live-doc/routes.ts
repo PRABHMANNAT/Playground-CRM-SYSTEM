@@ -103,6 +103,19 @@ export const registerLiveDocRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get(
+    "/projects/:projectId/live-doc/change-markers",
+    authGuard(async (request) => {
+      requireWorkspaceRole(request, ["manager", "dev"]);
+      const params = projectParamsSchema.parse(request.params);
+      const result = await request.appContext.services.liveDocService.listChangeMarkers(
+        params.projectId,
+        request.authUser!.userId
+      );
+      return { data: result, meta: null, error: null };
+    })
+  );
+
+  app.get(
     "/projects/:projectId/live-doc/sections/:sectionKey/review-items",
     authGuard(async (request) => {
       requireWorkspaceRole(request, ["manager", "dev"]);

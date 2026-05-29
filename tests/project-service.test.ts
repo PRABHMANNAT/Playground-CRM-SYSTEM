@@ -82,6 +82,7 @@ describe("ProjectService membership management", () => {
       codeHash: args.data.codeHash,
       codePrefix: args.data.codePrefix,
       projectRole: args.data.projectRole,
+      canApproveTruthChanges: args.data.canApproveTruthChanges,
       maxUses: args.data.maxUses,
       useCount: args.data.useCount,
       expiresAt: args.data.expiresAt,
@@ -107,6 +108,7 @@ describe("ProjectService membership management", () => {
       orgId: "org-1",
       createdBy: "manager-1",
       projectRole: "dev",
+      canApproveTruthChanges: false,
       maxUses: 1,
       useCount: 0
     });
@@ -116,8 +118,8 @@ describe("ProjectService membership management", () => {
       where: { id: "code-1", projectId: "project-1", revokedAt: null },
       data: { revokedAt: expect.any(Date), revokedBy: "manager-1" }
     });
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_join_code_created" }));
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_join_code_revoked" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "team_invite_created" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "team_invite_revoked" }));
   });
 
   it("does not enqueue dashboard refreshes when creating projects in MVP beta mode", async () => {
@@ -150,9 +152,39 @@ describe("ProjectService membership management", () => {
     });
 
     expect(project).toMatchObject({ id: "project-1", slug: "beta-qa-socrates" });
+    expect(prisma.project.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          members: {
+            create: expect.objectContaining({
+              projectRole: "manager",
+              isActive: true,
+              canApproveTruthChanges: true,
+              truthApprovalGrantedByUserId: "manager-1",
+              truthApprovalGrantedAt: expect.any(Date)
+            })
+          }
+        })
+      })
+    );
     expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_created" }));
     expect(prisma.jobRun.upsert).not.toHaveBeenCalled();
     expect(jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("blocks join codes that would grant client truth approval", async () => {
+    const { prisma, auditService, jobs } = createDeps();
+    prisma.projectMember.findFirst.mockResolvedValue({ id: "manager-member", projectRole: "manager" });
+
+    const service = new ProjectService(prisma, auditService, jobs);
+
+    await expect(
+      service.createJoinCode("project-1", "manager-1", {
+        projectRole: "client",
+        canApproveTruthChanges: true
+      })
+    ).rejects.toMatchObject({ code: "client_truth_approval_forbidden" });
+    expect(prisma.projectJoinCode.create).not.toHaveBeenCalled();
   });
 
   it("adds an existing same-org user and refreshes dashboard snapshots", async () => {
@@ -218,7 +250,7 @@ describe("ProjectService membership management", () => {
         })
       })
     );
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_member_added" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "team_member_joined" }));
     expect(jobs.enqueue).toHaveBeenCalled();
   });
 
@@ -389,7 +421,7 @@ describe("ProjectService membership management", () => {
         }
       }
     });
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "project_member_reactivated" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "team_member_role_updated" }));
     expect(jobs.enqueue).toHaveBeenCalled();
   });
 
@@ -520,7 +552,7 @@ describe("ProjectService membership management", () => {
       id: "member-1",
       canApproveTruthChanges: false
     });
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approver_granted" }));
-    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approver_revoked" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approval_granted" }));
+    expect(auditService.record).toHaveBeenCalledWith(expect.objectContaining({ eventType: "truth_approval_revoked" }));
   });
 });

@@ -97,6 +97,54 @@ describe("LiveDocService", () => {
     service = new LiveDocService(prisma, generationProvider, projectService, auditService, changeProposalService);
   });
 
+  it("lists communication-derived change markers with Slack provenance", async () => {
+    const createdAt = new Date("2026-05-29T01:00:00.000Z");
+    prisma.specChangeProposal.findMany.mockResolvedValue([
+      {
+        id: "proposal-1",
+        title: "Update onboarding requirement",
+        summary: "Slack clarified that manager approval is required.",
+        status: "needs_review",
+        oldUnderstandingJson: { text: "Approval optional" },
+        newUnderstandingJson: { text: "Manager approval required" },
+        acceptedAt: null,
+        createdAt,
+        accepter: null,
+        links: [
+          { linkType: "message", linkRefId: "message-1" },
+          { linkType: "document_section", linkRefId: "section-1" }
+        ]
+      }
+    ]);
+    prisma.communicationMessage.findMany.mockResolvedValue([
+      {
+        id: "message-1",
+        threadId: "thread-1",
+        senderLabel: "PM",
+        sentAt: createdAt,
+        bodyText: "For onboarding, manager approval is required before activation.",
+        providerPermalink: "https://example.slack.com/archives/C123/p1"
+      }
+    ]);
+
+    const markers = await service.listChangeMarkers("project-1", "manager-1");
+
+    expect(projectService.ensureProjectAccess).toHaveBeenCalledWith("project-1", "manager-1");
+    expect(markers).toHaveLength(1);
+    expect(markers[0]).toMatchObject({
+      proposalId: "proposal-1",
+      status: "pending",
+      documentSectionId: "section-1",
+      sourceMessages: [
+        expect.objectContaining({
+          messageId: "message-1",
+          threadId: "thread-1",
+          providerPermalink: "https://example.slack.com/archives/C123/p1"
+        })
+      ]
+    });
+  });
+
   it("materializes a live doc artifact from the accepted product brain", async () => {
     prisma.artifactVersion.findFirst.mockImplementation(async ({ where }: { where: { artifactType: string } }) => {
       if (where.artifactType === "product_brain") {

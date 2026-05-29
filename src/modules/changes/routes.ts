@@ -48,8 +48,8 @@ export const registerChangeProposalRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/change-proposals/:proposalId/accept",
     authGuard(async (request) => {
-      requireManager(request);
       const params = proposalParamsSchema.parse(request.params);
+      await request.appContext.services.projectService.ensureProjectTruthApprover(params.projectId, request.authUser!.userId);
       const proposal = await request.appContext.services.changeProposalService.accept(
         params.projectId,
         params.proposalId,
@@ -62,8 +62,8 @@ export const registerChangeProposalRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/change-proposals/:proposalId/reject",
     authGuard(async (request) => {
-      requireManager(request);
       const params = proposalParamsSchema.parse(request.params);
+      await request.appContext.services.projectService.ensureProjectTruthApprover(params.projectId, request.authUser!.userId);
       const proposal = await request.appContext.services.changeProposalService.reject(
         params.projectId,
         params.proposalId,

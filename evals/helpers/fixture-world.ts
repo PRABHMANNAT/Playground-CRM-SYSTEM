@@ -1984,12 +1984,19 @@ export function buildEvalWorld() {
   const generationProvider = new MockGenerationProvider();
   const embeddingProvider = new MockEmbeddingProvider();
   const impactResolver = new ImpactResolverService(prisma);
-  const proposalService = new CommunicationProposalsService(prisma, projectService, auditService, jobs as any);
+  const evalEnv = {
+    ...makeEnv(),
+    BETA_COMMUNICATION_CHANGE_DETECTION_ENABLED: true,
+    BETA_COMMUNICATION_AUTO_CLASSIFY_ENABLED: true,
+    BETA_COMMUNICATION_AUTO_CANDIDATES_ENABLED: true,
+    BETA_COMMUNICATION_AUTO_PROPOSALS_ENABLED: true
+  } as any;
+  const proposalService = new CommunicationProposalsService(prisma, projectService, auditService, jobs as any, evalEnv);
   const telemetry = noOpTelemetry();
 
   const socratesService = new SocratesService(
     prisma,
-    makeEnv() as any,
+    evalEnv,
     generationProvider,
     embeddingProvider,
     projectService,
@@ -2004,7 +2011,8 @@ export function buildEvalWorld() {
     jobs as any,
     impactResolver,
     proposalService,
-    telemetry as any
+    telemetry as any,
+    evalEnv
   );
 
   const threadInsightsService = new ThreadInsightsService(
@@ -2015,7 +2023,8 @@ export function buildEvalWorld() {
     jobs as any,
     impactResolver,
     proposalService,
-    telemetry as any
+    telemetry as any,
+    evalEnv
   );
 
   function resolveProjectId(projectFixture: ProjectFixtureKey) {

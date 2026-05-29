@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getEnv } from "../src/config/env.js";
 
 const originalEnv = { ...process.env };
+const isolatedBaseEnv: NodeJS.ProcessEnv = {
+  PATH: originalEnv.PATH,
+  Path: originalEnv.Path,
+  SystemRoot: originalEnv.SystemRoot,
+  TEMP: originalEnv.TEMP,
+  TMP: originalEnv.TMP
+};
 
 afterEach(() => {
   process.env = { ...originalEnv };
@@ -9,7 +16,7 @@ afterEach(() => {
 
 function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
   process.env = {
-    ...originalEnv,
+    ...isolatedBaseEnv,
     NODE_ENV: "production",
     APP_BASE_URL: "https://api.orchestra.example",
     FRONTEND_BASE_URL: "https://app.orchestra.example",
@@ -51,7 +58,7 @@ function applyBaseProductionEnv(overrides: NodeJS.ProcessEnv = {}) {
 
 function applyBaseStagingEnv(overrides: NodeJS.ProcessEnv = {}) {
   process.env = {
-    ...originalEnv,
+    ...isolatedBaseEnv,
     NODE_ENV: "production",
     DEPLOYMENT_ENV: "staging",
     APP_BASE_URL: "https://api.staging.orchestra.example",
@@ -102,7 +109,7 @@ function expectEnvIssue(path: string) {
 
 function applyBaseTestEnv(overrides: NodeJS.ProcessEnv = {}) {
   process.env = {
-    ...originalEnv,
+    ...isolatedBaseEnv,
     NODE_ENV: "test",
     APP_BASE_URL: "http://localhost:3000",
     DATABASE_URL: "postgresql://user:pass@localhost:5432/orchestra",

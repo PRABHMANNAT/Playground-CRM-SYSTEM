@@ -198,6 +198,17 @@ function isAllowedBetaRoute(
   if (path.match(/^\/v1\/projects\/[^/]+\/join-codes(?:\/[^/]+\/revoke)?$/)) {
     return ["GET", "POST"].includes(method);
   }
+  if (path.match(/^\/v1\/projects\/[^/]+\/members(?:\/[^/]+)?$/)) {
+    return ["GET", "POST", "PATCH"].includes(method);
+  }
+  if (path.match(/^\/v1\/projects\/[^/]+\/truth-approvers(?:\/[^/]+)?$/)) {
+    return ["GET", "POST", "DELETE"].includes(method);
+  }
+  if (path.match(/^\/v1\/projects\/[^/]+\/change-proposals(?:\/[^/]+(?:\/(?:accept|reject))?)?$/)) {
+    return ["GET", "POST"].includes(method);
+  }
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/live-doc\/(?:review-items|change-markers)$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/live-doc\/sections\/[^/]+\/provenance$/)) return true;
   if (method === "GET" && path === "/v1/oauth/slack/callback") return true;
   if (method === "POST" && path === "/v1/webhooks/slack") {
     return env.BETA_SLACK_WEBHOOKS_ENABLED === true && env.SLACK_WEBHOOKS_ENABLED === true;
@@ -218,6 +229,11 @@ function isAllowedBetaCommunicationRoute(method: string, path: string) {
   if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/sync$/)) return true;
   if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/revoke$/)) return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/connectors\/[^/]+\/sync-runs$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/message-insights(?:\/[^/]+)?$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/message-insights\/[^/]+\/(?:ignore|create-proposal)$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/messages\/[^/]+\/classify$/)) return true;
+  if (method === "POST" && path.match(/^\/v1\/projects\/[^/]+\/threads\/[^/]+\/classify$/)) return true;
+  if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/communication-review$/)) return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/communications\/timeline$/)) return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/threads$/)) return true;
   if (method === "GET" && path.match(/^\/v1\/projects\/[^/]+\/threads\/[^/]+$/)) return true;

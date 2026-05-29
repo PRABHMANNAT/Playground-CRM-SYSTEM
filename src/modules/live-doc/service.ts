@@ -424,6 +424,103 @@ export class LiveDocService {
     });
   }
 
+  async listChangeMarkers(projectId: string, actorUserId: string) {
+    await this.ensureInternalAccess(projectId, actorUserId);
+    const [revisions, pendingProposals] = await Promise.all([
+      this.prisma.liveDocSectionRevision.findMany({
+        where: {
+          projectId,
+          proposalId: { not: null },
+          eventType: { in: ["proposal_accepted", "proposal_rejected", "proposal_created"] }
+        },
+        include: {
+          actor: true,
+          proposal: {
+            include: {
+              links: true,
+              accepter: true
+            }
+          }
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100
+      }),
+      this.prisma.specChangeProposal.findMany({
+        where: {
+          projectId,
+          status: "needs_review",
+          links: {
+            some: {
+              linkType: { in: ["message", "thread"] }
+            }
+          }
+        },
+        include: {
+          links: true,
+          accepter: true
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100
+      })
+    ]);
+
+    const proposalIdsWithRevisions = new Set(revisions.map((revision) => revision.proposalId).filter(Boolean));
+    const proposalLinks = [
+      ...revisions.flatMap((revision) => revision.proposal?.links ?? []),
+      ...pendingProposals.flatMap((proposal) => proposal.links)
+    ];
+    const sourceMessageIds = Array.from(
+      new Set(proposalLinks.filter((link) => link.linkType === "message").map((link) => link.linkRefId))
+    );
+    const sourceMessages = sourceMessageIds.length
+      ? await this.prisma.communicationMessage.findMany({
+          where: { projectId, id: { in: sourceMessageIds } }
+        })
+      : [];
+    const messageById = new Map(sourceMessages.map((message) => [message.id, message]));
+
+    const pendingMarkers = pendingProposals
+      .filter((proposal) => !proposalIdsWithRevisions.has(proposal.id))
+      .map((proposal) => this.mapProposalMarker(proposal, "pending", messageById));
+
+    const revisionMarkers = revisions.map((revision) => {
+      const proposal = revision.proposal;
+      return {
+        markerId: revision.id,
+        proposalId: revision.proposalId,
+        status:
+          revision.eventType === "proposal_accepted"
+            ? "accepted"
+            : revision.eventType === "proposal_rejected"
+              ? "rejected"
+              : proposal?.status ?? "needs_review",
+        markerType: revision.eventType,
+        sectionKey: revision.sectionKey,
+        documentSectionId: revision.documentSectionId,
+        sourceDocumentId: revision.sourceDocumentId,
+        sourceDocumentVersionId: revision.sourceDocumentVersionId,
+        anchorId: revision.anchorId,
+        title: proposal?.title ?? revision.changeSummary ?? "LiveDoc change",
+        summary: proposal?.summary ?? revision.changeSummary ?? "",
+        oldUnderstanding: proposal?.oldUnderstandingJson ?? revision.previousContent,
+        newUnderstanding: proposal?.newUnderstandingJson ?? revision.nextContent,
+        changeSummary: revision.changeSummary,
+        acceptedBy: proposal?.accepter
+          ? { userId: proposal.accepter.id, displayName: proposal.accepter.displayName }
+          : revision.actor
+            ? { userId: revision.actor.id, displayName: revision.actor.displayName }
+            : null,
+        acceptedAt: proposal?.acceptedAt ?? (revision.eventType === "proposal_accepted" ? revision.createdAt : null),
+        createdAt: revision.createdAt,
+        sourceMessages: proposal ? this.mapProposalSourceMessages(proposal, messageById) : []
+      };
+    });
+
+    return [...pendingMarkers, ...revisionMarkers].sort(
+      (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
+    );
+  }
+
   async acceptReviewItem(projectId: string, proposalId: string, actorUserId: string) {
     const proposal = await this.changeProposalService.accept(projectId, proposalId, actorUserId);
     return {
@@ -1025,6 +1122,59 @@ export class LiveDocService {
         }
       }))
     };
+  }
+
+  private mapProposalMarker(
+    proposal: {
+      id: string;
+      title: string;
+      summary: string;
+      status: string;
+      oldUnderstandingJson: unknown;
+      newUnderstandingJson: unknown;
+      createdAt: Date;
+      acceptedAt?: Date | null;
+      accepter?: { id: string; displayName: string } | null;
+      links: Array<{ linkType: string; linkRefId: string }>;
+    },
+    status: "pending" | "accepted" | "rejected",
+    messageById: Map<string, { id: string; threadId: string; senderLabel: string; sentAt: Date; bodyText: string; providerPermalink?: string | null }>
+  ) {
+    const documentSectionIds = proposalRefs(proposal, "document_section");
+    return {
+      markerId: `proposal:${proposal.id}`,
+      proposalId: proposal.id,
+      status,
+      markerType: "proposal_marker",
+      sectionKey: documentSectionIds[0] ? `doc:${documentSectionIds[0]}` : null,
+      documentSectionId: documentSectionIds[0] ?? null,
+      title: proposal.title,
+      summary: proposal.summary,
+      oldUnderstanding: proposal.oldUnderstandingJson,
+      newUnderstanding: proposal.newUnderstandingJson,
+      changeSummary: proposal.summary,
+      acceptedBy: proposal.accepter ? { userId: proposal.accepter.id, displayName: proposal.accepter.displayName } : null,
+      acceptedAt: proposal.acceptedAt ?? null,
+      createdAt: proposal.createdAt,
+      sourceMessages: this.mapProposalSourceMessages(proposal, messageById)
+    };
+  }
+
+  private mapProposalSourceMessages(
+    proposal: { links: Array<{ linkType: string; linkRefId: string }> },
+    messageById: Map<string, { id: string; threadId: string; senderLabel: string; sentAt: Date; bodyText: string; providerPermalink?: string | null }>
+  ) {
+    return proposalRefs(proposal, "message")
+      .map((messageId) => messageById.get(messageId))
+      .filter((message): message is NonNullable<typeof message> => Boolean(message))
+      .map((message) => ({
+        messageId: message.id,
+        threadId: message.threadId,
+        senderLabel: message.senderLabel,
+        sentAt: message.sentAt,
+        excerpt: message.bodyText.slice(0, 320),
+        providerPermalink: message.providerPermalink ?? null
+      }));
   }
 
   private primarySourceInclude() {

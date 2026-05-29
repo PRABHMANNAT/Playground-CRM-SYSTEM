@@ -1,5 +1,6 @@
 import type { PrismaClient, ProposalType } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
+import type { AppEnv } from "../../config/env.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { AuditService } from "../audit/service.js";
@@ -34,7 +35,8 @@ export class CommunicationProposalsService {
     private readonly prisma: PrismaClient,
     private readonly projectService: ProjectService,
     private readonly auditService: AuditService,
-    private readonly jobs: JobDispatcher
+    private readonly jobs: JobDispatcher,
+    private readonly env?: Pick<AppEnv, "BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS">
   ) {}
 
   async createProposalFromMessageInsight(
@@ -78,7 +80,7 @@ export class CommunicationProposalsService {
     const sourceMessageIds = Array.from(new Set([...(input.sourceMessageIds ?? []), input.messageId].filter(Boolean)));
     const missingAffectedRefs =
       input.validatedRefs.documentSectionIds.length === 0 ||
-      input.validatedRefs.brainNodeIds.length === 0;
+      (this.requireBrainNodeRefs() && input.validatedRefs.brainNodeIds.length === 0);
     if (missingAffectedRefs) {
       throw new AppError(422, "Insight is missing validated affected refs", "insight_missing_validated_refs");
     }
@@ -301,10 +303,14 @@ export class CommunicationProposalsService {
   }
 
   private async ensureProposalMutation(projectId: string, actorUserId: string) {
-    if (typeof this.projectService.ensureProjectMemberCanMutate === "function") {
-      return this.projectService.ensureProjectMemberCanMutate(projectId, actorUserId, "communication_proposal_create");
+    if (typeof this.projectService.ensureProjectTruthApprover === "function") {
+      return this.projectService.ensureProjectTruthApprover(projectId, actorUserId);
     }
     return this.projectService.ensureProjectManager(projectId, actorUserId);
+  }
+
+  private requireBrainNodeRefs() {
+    return this.env?.BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS !== false;
   }
 
   private mapProposalType(insightType: string): ProposalType {

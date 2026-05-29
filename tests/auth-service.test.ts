@@ -78,11 +78,19 @@ describe("AuthService refresh token safety", () => {
         projectId: "project-shared",
         userId: "user-1",
         projectRole: "dev",
+        canApproveTruthChanges: false,
+        truthApprovalGrantedByUserId: null,
+        truthApprovalGrantedAt: null,
         isActive: true,
         roleInProject: "Beta teammate"
       },
       update: {
         projectRole: "dev",
+        canApproveTruthChanges: false,
+        truthApprovalGrantedByUserId: null,
+        truthApprovalGrantedAt: null,
+        truthApprovalRevokedByUserId: null,
+        truthApprovalRevokedAt: null,
         isActive: true
       }
     });

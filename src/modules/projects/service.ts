@@ -55,7 +55,11 @@ export class ProjectService {
         members: {
           create: {
             userId: input.actorUserId,
-            projectRole: "manager"
+            projectRole: "manager",
+            isActive: true,
+            canApproveTruthChanges: true,
+            truthApprovalGrantedByUserId: input.actorUserId,
+            truthApprovalGrantedAt: new Date()
           }
         }
       }
@@ -98,8 +102,22 @@ export class ProjectService {
     });
   }
 
-  async createJoinCode(projectId: string, actorUserId: string) {
+  async createJoinCode(
+    projectId: string,
+    actorUserId: string,
+    input?: {
+      projectRole?: ProjectRole;
+      canApproveTruthChanges?: boolean;
+      maxUses?: number;
+      expiresAt?: Date;
+    }
+  ) {
     await this.ensureProjectManager(projectId, actorUserId);
+    const projectRole = input?.projectRole ?? "dev";
+    const canApproveTruthChanges = input?.canApproveTruthChanges ?? false;
+    if (projectRole === "client" && canApproveTruthChanges) {
+      throw new AppError(403, "Client invitees cannot approve internal truth changes", "client_truth_approval_forbidden");
+    }
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       select: { id: true, orgId: true, name: true }
@@ -109,7 +127,8 @@ export class ProjectService {
       throw new AppError(404, "Project not found", "project_not_found");
     }
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = input?.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const maxUses = input?.maxUses ?? 1;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = generateProjectJoinCode();
       try {
@@ -119,8 +138,9 @@ export class ProjectService {
             orgId: project.orgId,
             codeHash: hashProjectJoinCode(code),
             codePrefix: getProjectJoinCodePrefix(code),
-            projectRole: "dev",
-            maxUses: 1,
+            projectRole,
+            canApproveTruthChanges,
+            maxUses,
             useCount: 0,
             expiresAt,
             createdBy: actorUserId
@@ -131,12 +151,13 @@ export class ProjectService {
           orgId: project.orgId,
           projectId,
           actorUserId,
-          eventType: "project_join_code_created",
+          eventType: "team_invite_created",
           entityType: "project_join_code",
           entityId: created.id,
           payload: {
             codePrefix: created.codePrefix,
             projectRole: created.projectRole,
+            canApproveTruthChanges: created.canApproveTruthChanges ?? canApproveTruthChanges,
             maxUses: created.maxUses,
             expiresAt: created.expiresAt.toISOString()
           }
@@ -148,6 +169,7 @@ export class ProjectService {
           code,
           codePrefix: created.codePrefix,
           projectRole: created.projectRole,
+          canApproveTruthChanges: created.canApproveTruthChanges ?? canApproveTruthChanges,
           maxUses: created.maxUses,
           useCount: created.useCount,
           expiresAt: created.expiresAt,
@@ -174,6 +196,7 @@ export class ProjectService {
         projectId: true,
         codePrefix: true,
         projectRole: true,
+        canApproveTruthChanges: true,
         maxUses: true,
         useCount: true,
         expiresAt: true,
@@ -210,6 +233,7 @@ export class ProjectService {
         projectId: true,
         codePrefix: true,
         projectRole: true,
+        canApproveTruthChanges: true,
         maxUses: true,
         useCount: true,
         expiresAt: true,
@@ -222,7 +246,7 @@ export class ProjectService {
       orgId: project.orgId,
       projectId,
       actorUserId,
-      eventType: "project_join_code_revoked",
+      eventType: "team_invite_revoked",
       entityType: "project_join_code",
       entityId: codeId,
       payload: { codePrefix: code?.codePrefix ?? null }
@@ -352,10 +376,10 @@ export class ProjectService {
       actorUserId,
       eventType:
         existing?.isActive === false
-          ? "project_member_reactivated"
+          ? "team_member_joined"
           : existing
-            ? "project_member_updated"
-            : "project_member_added",
+            ? "team_member_role_updated"
+            : "team_member_joined",
       entityType: "project_member",
       entityId: member.id,
       payload: {
@@ -419,6 +443,17 @@ export class ProjectService {
         throw new AppError(409, "Project must keep at least one active manager", "project_final_manager_required");
       }
     }
+    const existingApprover =
+      existing.isActive &&
+      existing.projectRole !== "client" &&
+      (existing.projectRole === "manager" || existing.canApproveTruthChanges);
+    const nextApprover =
+      nextIsActive &&
+      nextRole !== "client" &&
+      (nextRole === "manager" || existing.canApproveTruthChanges);
+    if (existingApprover && !nextApprover) {
+      await this.ensureOtherTruthApproverExists(projectId, memberId);
+    }
 
     const data: {
       projectRole?: ProjectRole;
@@ -426,6 +461,9 @@ export class ProjectService {
       allocationPercent?: number | null;
       weeklyCapacityHours?: number | null;
       isActive?: boolean;
+      canApproveTruthChanges?: boolean;
+      truthApprovalRevokedByUserId?: string | null;
+      truthApprovalRevokedAt?: Date | null;
     } = {};
 
     if (input.projectRole !== undefined) data.projectRole = input.projectRole;
@@ -433,6 +471,11 @@ export class ProjectService {
     if (input.allocationPercent !== undefined) data.allocationPercent = input.allocationPercent;
     if (input.weeklyCapacityHours !== undefined) data.weeklyCapacityHours = input.weeklyCapacityHours;
     if (input.isActive !== undefined) data.isActive = input.isActive;
+    if (nextRole === "client") {
+      data.canApproveTruthChanges = false;
+      data.truthApprovalRevokedByUserId = actorUserId;
+      data.truthApprovalRevokedAt = new Date();
+    }
 
     const member = await this.prisma.projectMember.update({
       where: { id: memberId },
@@ -446,10 +489,10 @@ export class ProjectService {
 
     const eventType =
       existing.isActive === false && member.isActive
-        ? "project_member_reactivated"
+        ? "team_member_role_updated"
         : member.isActive === false
-          ? "project_member_deactivated"
-          : "project_member_updated";
+          ? "team_member_role_updated"
+          : "team_member_role_updated";
 
     await this.auditService.record({
       orgId: existing.project.orgId,
@@ -606,7 +649,7 @@ export class ProjectService {
       orgId: existing.project.orgId,
       projectId,
       actorUserId,
-      eventType: "truth_approver_granted",
+      eventType: "truth_approval_granted",
       entityType: "project_member",
       entityId: member.id,
       payload: {
@@ -630,6 +673,9 @@ export class ProjectService {
     });
     if (!existing) {
       throw new AppError(404, "Project member not found", "project_member_not_found");
+    }
+    if (existing.isActive && existing.projectRole !== "client" && existing.canApproveTruthChanges) {
+      await this.ensureOtherTruthApproverExists(projectId, memberId);
     }
 
     const member = await this.prisma.projectMember.update({
@@ -657,7 +703,7 @@ export class ProjectService {
       orgId: existing.project.orgId,
       projectId,
       actorUserId,
-      eventType: "truth_approver_revoked",
+      eventType: "truth_approval_revoked",
       entityType: "project_member",
       entityId: member.id,
       payload: {
@@ -733,6 +779,22 @@ export class ProjectService {
 
   private shouldSkipDashboardRefresh() {
     return this.env ? isMvpBetaMode(this.env) : false;
+  }
+
+  private async ensureOtherTruthApproverExists(projectId: string, excludingMemberId: string) {
+    const otherApproverCount = await this.prisma.projectMember.count({
+      where: {
+        projectId,
+        id: { not: excludingMemberId },
+        isActive: true,
+        projectRole: { not: "client" },
+        OR: [{ projectRole: "manager" }, { canApproveTruthChanges: true }]
+      }
+    });
+
+    if (otherApproverCount === 0) {
+      throw new AppError(409, "Project must keep at least one active truth approver", "project_final_truth_approver_required");
+    }
   }
 
   private toPolicyMembership(member: {

@@ -1,4 +1,5 @@
 import { AppError } from "../../app/errors.js";
+import type { AppEnv } from "../../config/env.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import { jobKeys } from "../../lib/jobs/keys.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
@@ -34,7 +35,8 @@ export class ChangeProposalService {
     private readonly jobs: JobDispatcher,
     private readonly projectService: ProjectService,
     private readonly brainService: BrainService,
-    private readonly auditService: AuditService
+    private readonly auditService: AuditService,
+    private readonly env?: Pick<AppEnv, "BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS" | "BETA_COMMUNICATION_AUTO_APPLY_ENABLED">
   ) {}
 
   async list(projectId: string, actorUserId: string) {
@@ -299,7 +301,7 @@ export class ChangeProposalService {
     });
 
     if (proposal.status === "accepted") {
-      if (!proposal.acceptedBrainVersionId) {
+      if (!proposal.acceptedBrainVersionId && this.shouldApplyAcceptedProposalToProductBrain(proposal)) {
         await this.enqueueAcceptedChangeApplication(projectId, proposalId);
         await enqueueProjectDashboardRefreshByProjectId(
           this.prisma,
@@ -319,7 +321,7 @@ export class ChangeProposalService {
       proposal.sourceMessageCount > 0 || (Array.isArray(proposal.externalEvidenceRefsJson) && proposal.externalEvidenceRefsJson.length > 0);
     const hasAffectedSections = proposal.links.some((link) => link.linkType === "document_section");
     const hasAffectedNodes = proposal.links.some((link) => link.linkType === "brain_node");
-    if (!hasSourceEvidence || !hasAffectedSections || !hasAffectedNodes) {
+    if (!hasSourceEvidence || !hasAffectedSections || (this.requireBrainNodeLinksForAcceptance(proposal) && !hasAffectedNodes)) {
       throw new AppError(
         422,
         "Proposal is missing provenance-critical links required for acceptance",
@@ -449,7 +451,9 @@ export class ChangeProposalService {
       }
     });
 
-    await this.enqueueAcceptedChangeApplication(projectId, proposalId);
+    if (this.shouldApplyAcceptedProposalToProductBrain(proposal)) {
+      await this.enqueueAcceptedChangeApplication(projectId, proposalId);
+    }
 
     await this.auditService.record({
       orgId: project.orgId,
@@ -596,6 +600,10 @@ export class ChangeProposalService {
 
     if (!proposal) {
       throw new AppError(404, "Accepted proposal not found", "accepted_proposal_not_found");
+    }
+    if (!this.shouldApplyAcceptedProposalToProductBrain(proposal)) {
+      await enqueueProjectDashboardRefreshByProjectId(this.prisma, this.jobs, projectId, "accepted_change_recorded");
+      return proposal as any;
     }
 
     if (proposal.acceptedBrainVersionId) {
@@ -752,7 +760,7 @@ export class ChangeProposalService {
     if (sections !== sectionIds.length) {
       throw new AppError(422, "One or more accepted proposal document section links are invalid", "invalid_document_section_links");
     }
-    if (nodes !== nodeIds.length) {
+    if (nodeIds.length > 0 && nodes !== nodeIds.length) {
       throw new AppError(422, "One or more accepted proposal brain node links are invalid", "invalid_brain_node_links");
     }
     if (messages !== messageIds.length) {
@@ -789,5 +797,24 @@ export class ChangeProposalService {
       case "communicationThread":
         return this.prisma.communicationThread.count({ where });
     }
+  }
+
+  private isCommunicationDerivedProposal(proposal: { sourceMessageCount?: number; links?: Array<{ linkType: string }> }) {
+    return Boolean(proposal.sourceMessageCount && proposal.sourceMessageCount > 0) ||
+      Boolean(proposal.links?.some((link) => link.linkType === "message" || link.linkType === "thread"));
+  }
+
+  private shouldApplyAcceptedProposalToProductBrain(proposal: { sourceMessageCount?: number; links?: Array<{ linkType: string }> }) {
+    if (this.isCommunicationDerivedProposal(proposal) && this.env?.BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS === false) {
+      return false;
+    }
+    if (this.env?.BETA_COMMUNICATION_AUTO_APPLY_ENABLED === false && this.isCommunicationDerivedProposal(proposal)) {
+      return false;
+    }
+    return true;
+  }
+
+  private requireBrainNodeLinksForAcceptance(proposal: { sourceMessageCount?: number; links?: Array<{ linkType: string }> }) {
+    return !(this.isCommunicationDerivedProposal(proposal) && this.env?.BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS === false);
   }
 }

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import { buildMessageContextualContent, buildMessageLexicalContent } from "../../lib/communications/message-contextualize.js";
@@ -13,7 +14,8 @@ export class MessageIndexingService {
     private readonly prisma: PrismaClient,
     private readonly embeddingProvider: EmbeddingProvider,
     private readonly auditService: AuditService,
-    private readonly jobs: JobDispatcher
+    private readonly jobs: JobDispatcher,
+    private readonly env?: Pick<AppEnv, "BETA_COMMUNICATION_CHANGE_DETECTION_ENABLED" | "BETA_COMMUNICATION_AUTO_CLASSIFY_ENABLED">
   ) {}
 
   async runIndexJob(input: { messageId: string; idempotencyKey?: string }) {
@@ -226,28 +228,35 @@ export class MessageIndexingService {
       }
     });
 
-    const classifyKey = jobKeys.classifyMessageInsight(message.id, expectedBodyHash);
-    await this.prisma.jobRun.upsert({
-      where: { idempotencyKey: classifyKey },
-      update: {
-        jobType: JobNames.classifyMessageInsight,
-        status: "pending",
-        payloadJson: { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey }
-      },
-      create: {
-        jobType: JobNames.classifyMessageInsight,
-        status: "pending",
-        idempotencyKey: classifyKey,
-        payloadJson: { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey }
-      }
-    });
-    await this.jobs.enqueue(
-      JobNames.classifyMessageInsight,
-      { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey },
-      classifyKey
-    );
+    if (this.shouldAutoClassifyMessages()) {
+      const classifyKey = jobKeys.classifyMessageInsight(message.id, expectedBodyHash);
+      await this.prisma.jobRun.upsert({
+        where: { idempotencyKey: classifyKey },
+        update: {
+          jobType: JobNames.classifyMessageInsight,
+          status: "pending",
+          payloadJson: { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey }
+        },
+        create: {
+          jobType: JobNames.classifyMessageInsight,
+          status: "pending",
+          idempotencyKey: classifyKey,
+          payloadJson: { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey }
+        }
+      });
+      await this.jobs.enqueue(
+        JobNames.classifyMessageInsight,
+        { projectId: message.projectId, messageId: message.id, idempotencyKey: classifyKey },
+        classifyKey
+      );
+    }
 
     return { indexed: true, chunkCount: indexedCount };
+  }
+
+  private shouldAutoClassifyMessages() {
+    return this.env?.BETA_COMMUNICATION_CHANGE_DETECTION_ENABLED !== false &&
+      this.env?.BETA_COMMUNICATION_AUTO_CLASSIFY_ENABLED !== false;
   }
 }
 

@@ -122,7 +122,8 @@ export function buildContext(input: {
     jobs,
     projectService,
     brainService,
-    auditService
+    auditService,
+    input.env
   );
   const liveDocService = new LiveDocService(
     input.prisma,

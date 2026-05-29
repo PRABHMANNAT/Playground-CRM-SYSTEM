@@ -74,13 +74,13 @@ export class CommunicationsService {
     this.providers = providers;
     this.normalizer = new MessageNormalizerService();
     this.ingestion = new MessageIngestionService(prisma, jobs, isMvpBetaMode(env));
-    this.indexing = new MessageIndexingService(prisma, embeddingProvider, auditService, jobs);
+    this.indexing = new MessageIndexingService(prisma, embeddingProvider, auditService, jobs, env);
     this.connectors = new ConnectorsService(prisma, env, projectService, auditService, jobs, credentialVault, providers, telemetry);
     this.sync = new SyncService(prisma, env, projectService, auditService, jobs, credentialVault, providers, this.ingestion, telemetry);
     this.connectors.setSyncService(this.sync);
     this.timeline = new TimelineService(prisma, projectService, auditService);
     this.impactResolver = new ImpactResolverService(prisma);
-    this.proposals = new CommunicationProposalsService(prisma, projectService, auditService, jobs);
+    this.proposals = new CommunicationProposalsService(prisma, projectService, auditService, jobs, env);
     this.messageInsights = new MessageInsightsService(
       prisma,
       generationProvider,

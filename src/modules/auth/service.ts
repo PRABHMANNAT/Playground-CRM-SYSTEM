@@ -135,6 +135,10 @@ export class AuthService {
     ) {
       throw new AppError(410, "Workspace invite code is expired, revoked, or already used", "join_code_unavailable");
     }
+    if (joinCode.projectRole === "client" && joinCode.canApproveTruthChanges) {
+      throw new AppError(403, "Client invitees cannot approve internal truth changes", "client_truth_approval_forbidden");
+    }
+    const canApproveTruthChanges = Boolean(joinCode.canApproveTruthChanges);
 
     const users = await this.prisma.user.findMany({
       where: {
@@ -188,11 +192,19 @@ export class AuthService {
           projectId: joinCode.projectId,
           userId: nextUser.id,
           projectRole: joinCode.projectRole,
+          canApproveTruthChanges,
+          truthApprovalGrantedByUserId: canApproveTruthChanges ? joinCode.createdBy : null,
+          truthApprovalGrantedAt: canApproveTruthChanges ? new Date() : null,
           isActive: true,
           roleInProject: "Beta teammate"
         },
         update: {
           projectRole: joinCode.projectRole,
+          canApproveTruthChanges,
+          truthApprovalGrantedByUserId: canApproveTruthChanges ? joinCode.createdBy : null,
+          truthApprovalGrantedAt: canApproveTruthChanges ? new Date() : null,
+          truthApprovalRevokedByUserId: null,
+          truthApprovalRevokedAt: null,
           isActive: true
         }
       });
@@ -204,12 +216,13 @@ export class AuthService {
       orgId: joinCode.orgId,
       projectId: joinCode.projectId,
       actorUserId: user.id,
-      eventType: "project_join_code_redeemed",
+      eventType: "team_member_joined",
       entityType: "project_join_code",
       entityId: joinCode.id,
       payload: {
         userId: user.id,
-        projectRole: joinCode.projectRole
+        projectRole: joinCode.projectRole,
+        canApproveTruthChanges
       }
     });
 

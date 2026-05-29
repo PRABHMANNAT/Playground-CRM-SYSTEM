@@ -37,6 +37,23 @@ const truthApproverBodySchema = z.object({
 
 const projectRoleSchema = z.enum(["manager", "dev", "client"]);
 
+const createJoinCodeBodySchema = z
+  .object({
+    projectRole: projectRoleSchema.optional().default("dev"),
+    canApproveTruthChanges: z.boolean().optional().default(false),
+    maxUses: z.coerce.number().int().min(1).max(100).optional().default(1),
+    expiresAt: z.string().datetime().optional()
+  })
+  .superRefine((value, context) => {
+    if (value.projectRole === "client" && value.canApproveTruthChanges) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["canApproveTruthChanges"],
+        message: "Client invitees cannot approve truth changes"
+      });
+    }
+  });
+
 const addProjectMemberSchema = z.object({
   email: z.string().email().transform((value) => value.trim().toLowerCase()),
   projectRole: projectRoleSchema,
@@ -112,9 +129,16 @@ export const registerProjectRoutes: FastifyPluginAsync = async (app) => {
     "/projects/:projectId/join-codes",
     authGuard(async (request) => {
       const params = projectParamsSchema.parse(request.params);
+      const body = createJoinCodeBodySchema.parse(request.body ?? {});
       const result = await request.appContext.services.projectService.createJoinCode(
         params.projectId,
-        request.authUser!.userId
+        request.authUser!.userId,
+        {
+          projectRole: body.projectRole,
+          canApproveTruthChanges: body.canApproveTruthChanges,
+          maxUses: body.maxUses,
+          expiresAt: body.expiresAt ? new Date(body.expiresAt) : undefined
+        }
       );
       return { data: result, meta: null, error: null };
     })

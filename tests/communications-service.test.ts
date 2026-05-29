@@ -343,6 +343,57 @@ describe("Communication layer C1 services", () => {
     );
   });
 
+  it("does not enqueue classification when beta auto-classify is disabled", async () => {
+    const prisma = {
+      communicationMessage: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "msg-1",
+          projectId: "project-1",
+          connectorId: "connector-1",
+          provider: "manual_import",
+          threadId: "thread-1",
+          senderLabel: "Client",
+          senderEmail: "client@example.com",
+          sentAt: new Date("2026-04-19T10:02:00.000Z"),
+          bodyText: "Need weekly reporting for managers and owners.",
+          bodyHtml: null,
+          bodyHash: stableBodyHash("Need weekly reporting for managers and owners.", null),
+          thread: { subject: "Reporting discussion", participantsJson: [{ label: "Client" }] },
+          connector: { id: "connector-1", provider: "manual_import" },
+          attachments: [],
+          project: { orgId: "org-1" }
+        }),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      communicationMessageChunk: {
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue(undefined),
+        create: vi.fn().mockResolvedValue({ id: "chunk-1" })
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined),
+        update: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(1)
+    } as any;
+
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const service = new MessageIndexingService(
+      prisma,
+      { embedText: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]) } as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      { enqueue } as any,
+      {
+        BETA_COMMUNICATION_CHANGE_DETECTION_ENABLED: true,
+        BETA_COMMUNICATION_AUTO_CLASSIFY_ENABLED: false
+      } as any
+    );
+
+    await service.runIndexJob({ messageId: "msg-1", idempotencyKey: "index-message:msg-1:auto-off" });
+
+    expect(enqueue).not.toHaveBeenCalledWith("classify_message_insight", expect.anything(), expect.anything());
+  });
+
   it("preserves Slack and ClickUp provenance in communication chunk metadata", async () => {
     const runProviderIndex = async (provider: "slack" | "clickup", sourceSubType: string) => {
       const create = vi.fn().mockResolvedValue({ id: `chunk-${provider}` });

@@ -381,8 +381,8 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/message-insights/:insightId/create-proposal",
     authGuard(async (request) => {
-      requireCommunicationMutationAccess(request);
       const params = messageInsightParamsSchema.parse(request.params);
+      await request.appContext.services.projectService.ensureProjectTruthApprover(params.projectId, request.authUser!.userId);
       const data = await request.appContext.services.communicationsService.messageInsights.createProposal(
         params.projectId,
         params.insightId,
@@ -395,8 +395,8 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/messages/:messageId/classify",
     authGuard(async (request) => {
-      requireCommunicationMutationAccess(request);
       const params = messageParamsSchema.parse(request.params);
+      await request.appContext.services.projectService.ensureProjectTruthApprover(params.projectId, request.authUser!.userId);
       const data = await request.appContext.services.communicationsService.messageInsights.classifyMessage(
         params.projectId,
         params.messageId,
@@ -409,8 +409,8 @@ export const registerCommunicationRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/threads/:threadId/classify",
     authGuard(async (request) => {
-      requireCommunicationMutationAccess(request);
       const params = threadParamsSchema.parse(request.params);
+      await request.appContext.services.projectService.ensureProjectTruthApprover(params.projectId, request.authUser!.userId);
       const data = await request.appContext.services.communicationsService.threadInsights.classifyThread(
         params.projectId,
         params.threadId,

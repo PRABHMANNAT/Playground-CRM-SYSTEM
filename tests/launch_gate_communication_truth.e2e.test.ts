@@ -853,7 +853,12 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
       jobs,
       mockImpactResolver as any,
       proposalsSvc,
-      mockTelemetry as any
+      mockTelemetry as any,
+      {
+        SOCRATES_MAX_CLASSIFICATION_JOBS_PER_PROJECT: 2_000,
+        BETA_COMMUNICATION_AUTO_CANDIDATES_ENABLED: true,
+        BETA_COMMUNICATION_AUTO_PROPOSALS_ENABLED: true
+      } as any
     );
 
     ingestionSvc = new MessageIngestionService(prisma, jobs);
@@ -967,6 +972,9 @@ describe("Launch-gate loop: Ingest → Classify → Propose → Accept → Apply
     const result = await insightsSvc.autoCreateProposal(P_ID, insightId);
     expect(result.proposalId).toBeTruthy();
 
+    if (!result.proposalId) {
+      throw new Error("Expected autoCreateProposal to create a proposal in the launch gate fixture");
+    }
     proposalId = result.proposalId;
     const storedProposal = store.specChangeProposals.get(proposalId);
     expect(storedProposal).toBeDefined();

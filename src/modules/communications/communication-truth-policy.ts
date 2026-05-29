@@ -54,7 +54,8 @@ function mapProposalType(insightType: string): ProposalType | null {
 export function evaluateCommunicationTruthPolicy(
   output: CommunicationInsightOutput,
   candidateSections: CandidateRef[],
-  candidateBrainNodes: CandidateRef[]
+  candidateBrainNodes: CandidateRef[],
+  options?: { requireBrainNodeRefs?: boolean }
 ): CommunicationTruthPolicyResult {
   const sectionIds = new Set(candidateSections.map((item) => item.id));
   const nodeIds = new Set(candidateBrainNodes.map((item) => item.id));
@@ -71,7 +72,10 @@ export function evaluateCommunicationTruthPolicy(
   const blockedReasons: string[] = [];
   let confidence = clampConfidence(output.confidence);
   const truthAffecting = TRUTH_AFFECTING_TYPES.has(output.insightType);
-  const missingAffectedRefs = validatedRefs.documentSectionIds.length === 0 || validatedRefs.brainNodeIds.length === 0;
+  const requireBrainNodeRefs = options?.requireBrainNodeRefs ?? true;
+  const missingAffectedRefs =
+    validatedRefs.documentSectionIds.length === 0 ||
+    (requireBrainNodeRefs && validatedRefs.brainNodeIds.length === 0);
   const invalidRefsPresent = invalidRefCounts.documentSections > 0 || invalidRefCounts.brainNodes > 0;
   const globalDecision = false;
 
