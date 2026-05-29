@@ -57,6 +57,7 @@ const checks = [
   "Slack connector readiness",
   "Slack OAuth connect starts",
   "Communication memory timeline is beta-visible",
+  "Communication review API is beta-visible",
   "PDF upload accepted",
   "DOCX upload accepted",
   "document processing status",
@@ -338,6 +339,19 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
     runner.assert(step, extractErrorCode(denied) === "feature_disabled_in_beta", "ClickUp connector disabled in beta", denied.body);
   });
 
+  await runner.step("Communication review API is beta-visible", async (step) => {
+    const reviewQueue = await runner.request(
+      step,
+      "GET",
+      `/v1/projects/${projectId}/communication-review`,
+      undefined,
+      { token: accessToken }
+    );
+    const body = reviewQueue.body as { data?: { pendingInsights?: unknown; generatedProposals?: unknown } };
+    runner.assert(step, Array.isArray(body.data?.pendingInsights), "communication review queue returns pending insights", reviewQueue.body);
+    runner.assert(step, Array.isArray(body.data?.generatedProposals), "communication review queue returns generated proposals", reviewQueue.body);
+  });
+
   await runner.step("disabled routes return feature_disabled_in_beta", async (step) => {
     const generated = await runner.request(
       step,
@@ -347,15 +361,6 @@ async function runHttpSmoke(smokeConfig: SmokeConfig) {
       { token: accessToken, expectStatuses: [404] }
     );
     runner.assert(step, extractErrorCode(generated) === "feature_disabled_in_beta", "document generation disabled in beta", generated.body);
-
-    const reviewQueue = await runner.request(
-      step,
-      "GET",
-      `/v1/projects/${projectId}/communication-review`,
-      undefined,
-      { token: accessToken, expectStatuses: [404] }
-    );
-    runner.assert(step, extractErrorCode(reviewQueue) === "feature_disabled_in_beta", "communication review queue disabled in beta", reviewQueue.body);
   });
 
   const steps = runner.results();
