@@ -16,5 +16,6 @@ export const vscodeExchangeBodySchema = z.object({
 
 export const vscodeAskBodySchema = z.object({
   question: z.string().trim().min(1).max(8000),
-  selectedText: z.string().max(12000).optional()
+  selectedText: z.string().max(12000).optional(),
+  ideContext: z.string().max(20000).optional()
 });

@@ -200,6 +200,7 @@ const envSchema = z.object({
   SOCRATES_MODEL_FALLBACK: z.string().default("gpt-4o-mini"),
   SOCRATES_CLASSIFIER_MODEL: z.string().default("gpt-4o-mini"),
   SOCRATES_SUMMARY_MODEL: z.string().default("gpt-4o-mini"),
+  VSCODE_SOCRATES_MODEL: z.string().default("gpt-5.4-mini"),
   SOCRATES_MODEL_STRATEGY: z.enum(["auto", "fast", "high_quality"]).default("auto"),
   SOCRATES_ENABLE_RERANKER: z.enum(["auto", "true", "false"]).default("auto"),
   SOCRATES_ENABLE_MODEL_FALLBACK: z
@@ -750,7 +751,7 @@ const envSchema = z.object({
     }
 
     const usesOpenAiGeneration = Boolean(value.OPENAI_API_KEY);
-    const generationModelFields = ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL"] as const;
+    const generationModelFields = ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL", "VSCODE_SOCRATES_MODEL"] as const;
 
     for (const field of generationModelFields) {
       if (isUnsafeProductionModel(value[field])) {

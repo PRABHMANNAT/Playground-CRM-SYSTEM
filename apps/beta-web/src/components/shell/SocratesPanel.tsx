@@ -23,6 +23,14 @@ const rotatingSuggestionPools = {
     "Does it upload my workspace?",
     "How do citations open in the web app?",
     "How do I revoke VS Code?"
+  ],
+  socrates: [
+    "Summarize this workspace memory",
+    "What should a PM review next?",
+    "Compare source docs and Slack discussions",
+    "What decisions are supported by evidence?",
+    "Where are the risks or gaps?",
+    "Explain this using the selected source"
   ]
 } as const;
 
@@ -218,6 +226,12 @@ function MessageRow({
           <div className="rounded-2xl rounded-br-sm border border-[rgba(255,255,255,0.8)] bg-white px-[14px] py-[10px] font-sans text-[13px] leading-[18px] text-[#254842]">
             {message.content}
           </div>
+          {message.contextPreview ? (
+            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-2 py-1 font-sans text-[10px] text-[#5A5450] shadow-sm">
+              <span className="text-[#B8543D]">▣</span>
+              <span className="truncate">1 selection</span>
+            </div>
+          ) : null}
           <p className="mt-1 text-right font-mono text-[9px] text-[rgba(37,72,66,0.45)]">{formatTimestamp(message.timestamp)}</p>
         </div>
       </div>
@@ -304,11 +318,12 @@ function SuggestionChips({ onSelect }: { onSelect: (value: string) => void }) {
   );
 }
 
-function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width: number }) {
+function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?: () => void; width: number | "full"; variant?: "panel" | "full" }) {
   const navigate = useNavigate();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState("");
+  const [selectedContext, setSelectedContext] = useState<string | null>(null);
   const selectionChat = useAddSelectionToChat();
   const { messages, isStreaming, sendMessage, projectId } = useSocrates();
 
@@ -332,10 +347,7 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
     const handler = (event: Event) => {
       const text = (event as CustomEvent<{ text?: string }>).detail?.text?.trim();
       if (!text) return;
-      setQuery((current) => {
-        const prefix = current.trim().length ? `${current.trim()}\n\n` : "";
-        return `${prefix}Use this selected context:\n"${text}"\n\n`;
-      });
+      setSelectedContext(text.slice(0, 2000));
       window.setTimeout(() => textareaRef.current?.focus(), 0);
     };
     window.addEventListener("orchestra:add-to-socrates", handler);
@@ -353,8 +365,10 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
       return;
     }
 
+    const context = selectedContext ?? undefined;
     setQuery("");
-    await sendMessage(trimmed);
+    setSelectedContext(null);
+    await sendMessage(trimmed, { selectedContext: context });
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -378,16 +392,21 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
     void navigate(`/memory/docs/${citation.documentId}/view${query}#${citation.anchor}`);
   };
 
+  const Root = variant === "full" ? "section" : "aside";
+
   return (
-    <aside
-      style={{ width }}
-      className="flex h-full flex-shrink-0 flex-col bg-white"
+    <Root
+      style={variant === "full" ? undefined : { width }}
+      className={[
+        "flex h-full flex-col bg-white",
+        variant === "full" ? "w-full" : "flex-shrink-0"
+      ].join(" ")}
       onMouseUp={selectionChat.captureSelection}
       onKeyUp={selectionChat.captureSelection}
       onBlur={selectionChat.clearSelectionBubble}
     >
       {selectionChat.bubbleElement}
-      <header className="relative px-6 pb-5 pt-8 text-center">
+      <header className={variant === "full" ? "relative border-b border-[rgba(26,22,18,0.08)] px-8 pb-7 pt-10 text-center" : "relative px-6 pb-5 pt-8 text-center"}>
         {onClose ? (
           <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[#78716C] hover:text-[#1A1612]">
             Close
@@ -403,7 +422,7 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className={variant === "full" ? "mx-auto w-full max-w-[900px] flex-1 overflow-y-auto px-6 py-8" : "flex-1 overflow-y-auto px-4 py-4"}>
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-3 text-center">
             <p className="font-sans text-[30px] leading-none text-[#1A1612]">Ready.</p>
@@ -433,10 +452,22 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
         )}
       </div>
 
-      <div className="border-t border-[rgba(26,22,18,0.08)] px-4 py-4">
+      <div className={variant === "full" ? "border-t border-[rgba(26,22,18,0.08)] px-6 py-5" : "border-t border-[rgba(26,22,18,0.08)] px-4 py-4"}>
+        <div className={variant === "full" ? "mx-auto max-w-[900px]" : ""}>
         <div className="mb-3">
           <SuggestionChips onSelect={handleSuggestionSelect} />
         </div>
+
+        {selectedContext ? (
+          <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[12px] text-[#3D3834] shadow-[0_8px_24px_rgba(26,22,18,0.08)]">
+            <span className="text-[#B8543D]">▣</span>
+            <span className="font-medium">1 selection</span>
+            <span className="max-w-[260px] truncate text-[#78716C]">{selectedContext.replace(/\s+/g, " ")}</span>
+            <button type="button" onClick={() => setSelectedContext(null)} className="ml-1 text-[#78716C] hover:text-[#1A1612]">
+              ×
+            </button>
+          </div>
+        ) : null}
 
         <div className="relative rounded-[18px] border-[1.5px] border-[rgba(26,22,18,0.08)] bg-[rgba(255,255,255,0.8)] px-4 pb-3 pr-[52px] pt-3">
           <textarea
@@ -460,8 +491,9 @@ function SocratesPanelContent({ onClose, width }: { onClose?: () => void; width:
             <TbArrowUp size={20} strokeWidth={1.6} />
           </motion.button>
         </div>
+        </div>
       </div>
-    </aside>
+    </Root>
   );
 }
 
@@ -469,6 +501,14 @@ export function SocratesPanel({ onClose, width = 360 }: { onClose?: () => void; 
   return (
     <SocratesProvider>
       <SocratesPanelContent onClose={onClose} width={width} />
+    </SocratesProvider>
+  );
+}
+
+export function SocratesFullPage() {
+  return (
+    <SocratesProvider>
+      <SocratesPanelContent width="full" variant="full" />
     </SocratesProvider>
   );
 }

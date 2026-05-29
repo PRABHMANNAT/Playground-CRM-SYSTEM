@@ -96,6 +96,7 @@ function serviceForBetaAnswer(chunks: any[]) {
       SOCRATES_MAX_OPEN_TARGETS: 3,
       SOCRATES_MAX_ANSWER_CHARS: 4000,
       SOCRATES_MODEL_FAST: "test-model",
+      VSCODE_SOCRATES_MODEL: "gpt-5.4-mini",
       SOCRATES_GENERATION_TIMEOUT_MS: 5000,
       SOCRATES_RETRIEVAL_TIMEOUT_MS: 5000
     } as any,
@@ -273,6 +274,29 @@ describe("Socrates beta document retrieval", () => {
     expect(tx.socratesOpenTarget.create).not.toHaveBeenCalled();
   });
 
+  it("uses the VS Code-only model for transient IDE context answers", async () => {
+    const { service, generationProvider } = serviceForBetaAnswer([]);
+
+    const answer = await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "Explain the current file",
+      ideContext: "Active file: src/index.ts\n\nconst boot = true;",
+      source: "vscode",
+      assistantMessageId: "message-1"
+    });
+
+    expect(generationProvider.generateObject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        task: "socrates_beta_vscode_ide_context_answer",
+        model: "gpt-5.4-mini"
+      })
+    );
+    expect(answer.citations).toEqual([]);
+    expect(answer.limitations).toEqual(expect.arrayContaining(["Answered from temporary VS Code IDE context, not persisted Project Memory."]));
+  });
+
   it("answers prompt-injection safety questions from Orchestra rules without requiring project evidence", async () => {
     const { service, generationProvider, tx } = serviceForBetaAnswer([]);
 
@@ -292,6 +316,24 @@ describe("Socrates beta document retrieval", () => {
     expect(generationProvider.generateObject).not.toHaveBeenCalled();
     expect(tx.socratesCitation.create).not.toHaveBeenCalled();
     expect(tx.socratesOpenTarget.create).not.toHaveBeenCalled();
+  });
+
+  it("answers simple greetings like a normal chatbot without requiring evidence", async () => {
+    const { service, generationProvider } = serviceForBetaAnswer([]);
+
+    const answer = await service.finishBetaDocumentMemoryAnswer({
+      projectId: "project-1",
+      sessionId: "session-1",
+      actorUserId: "user-1",
+      userContent: "hi",
+      assistantMessageId: "message-1"
+    });
+
+    expect(answer.answer_md).toContain("Hi");
+    expect(answer.answer_md).toContain("Socrates");
+    expect(answer.confidence).toBe("high");
+    expect(answer.citations).toEqual([]);
+    expect(generationProvider.generateObject).not.toHaveBeenCalled();
   });
 
   it("does not treat a direct prompt-injection instruction as a safety question without evidence", async () => {

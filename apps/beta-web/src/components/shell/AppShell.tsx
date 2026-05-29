@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TbChevronLeft, TbChevronRight } from "react-icons/tb";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { NAV_BAR_WIDTH, NavBar } from "./NavBar";
 import { SocratesPanel } from "./SocratesPanel";
 
@@ -38,9 +38,11 @@ function clampPanelWidth(width: number) {
 }
 
 export function AppShell() {
+  const { pathname } = useLocation();
+  const isFullSocratesRoute = pathname === "/socrates" || pathname === "/socrates/";
   const [socratesOpen, setSocratesOpen] = useState(true);
   const [panelWidth, setPanelWidth] = useState(() => clampPanelWidth(readStoredWidth()));
-  const socratesWidth = socratesOpen ? panelWidth : 0;
+  const socratesWidth = socratesOpen && !isFullSocratesRoute ? panelWidth : 0;
 
   useEffect(() => {
     const handleResize = () => {
@@ -89,10 +91,10 @@ export function AppShell() {
           transition={navTransition}
           className="h-full flex-shrink-0 overflow-hidden"
         >
-          <SocratesPanel width={panelWidth} />
+          {!isFullSocratesRoute ? <SocratesPanel width={panelWidth} /> : null}
         </motion.div>
 
-        {socratesOpen ? (
+        {socratesOpen && !isFullSocratesRoute ? (
           <motion.div
             role="separator"
             aria-label="Resize Socrates panel"
@@ -105,6 +107,7 @@ export function AppShell() {
           />
         ) : null}
 
+        {!isFullSocratesRoute ? (
         <motion.button
           type="button"
           initial={false}
@@ -117,6 +120,7 @@ export function AppShell() {
         >
           {socratesOpen ? <TbChevronLeft size={16} strokeWidth={1.8} /> : <TbChevronRight size={16} strokeWidth={1.8} />}
         </motion.button>
+        ) : null}
 
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-bg">
           <Outlet />

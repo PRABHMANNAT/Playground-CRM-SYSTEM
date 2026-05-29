@@ -3,13 +3,14 @@ import { useLocation } from "react-router-dom";
 import { askSocrates } from "../lib/api";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
-export type PageContext = "memory" | "connectors";
+export type PageContext = "memory" | "connectors" | "socrates";
 
 export type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   type: "text" | "citation";
+  contextPreview?: string;
   citations?: {
     source: string;
     excerpt: string;
@@ -26,7 +27,7 @@ type SocratesContextType = {
   pageContext: PageContext;
   projectId: string | null;
   suggestions: string[];
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, options?: { selectedContext?: string }) => Promise<void>;
   setPageContext: (ctx: PageContext) => void;
 };
 
@@ -40,6 +41,11 @@ const PAGE_SUGGESTIONS: Record<PageContext, string[]> = {
     "How do I connect VS Code?",
     "Can VS Code ask from uploaded docs?",
     "What does the connector access?"
+  ],
+  socrates: [
+    "Summarize this workspace memory",
+    "Compare source docs and Slack discussions",
+    "What should a PM review next?"
   ]
 };
 
@@ -54,6 +60,7 @@ function createId() {
 }
 
 function resolvePageContext(pathname: string): PageContext {
+  if (pathname.includes("/socrates")) return "socrates";
   return pathname.includes("/connectors") ? "connectors" : "memory";
 }
 
@@ -83,7 +90,7 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
   const suggestions = PAGE_SUGGESTIONS[pageContext];
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, options?: { selectedContext?: string }) => {
       const trimmed = content.trim();
       if (!trimmed || isStreaming) return;
       if (!projectId) {
@@ -100,11 +107,16 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const selectedContext = options?.selectedContext?.trim().slice(0, 2000);
+      const modelContent = selectedContext
+        ? `Use this selected context:\n"${selectedContext}"\n\n${trimmed}`
+        : trimmed;
       const userMessage: Message = {
         id: createId(),
         role: "user",
         content: trimmed,
         type: "text",
+        contextPreview: selectedContext ? selectedContext.replace(/\s+/g, " ").slice(0, 180) : undefined,
         timestamp: new Date()
       };
       const assistantId = createId();
@@ -122,7 +134,7 @@ export function SocratesProvider({ children }: { children: ReactNode }) {
       setIsStreaming(true);
 
       try {
-        const answer = await askSocrates(projectId, trimmed);
+        const answer = await askSocrates(projectId, modelContent);
         setMessages((currentMessages) =>
           currentMessages.map((message) =>
             message.id === assistantId

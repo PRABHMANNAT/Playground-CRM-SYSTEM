@@ -67,7 +67,8 @@ export const registerEditorConnectorRoutes: FastifyPluginAsync = async (app) => 
       const result = await request.appContext.services.editorConnectorService.askSocratesWithVsCodeToken(
         request.headers.authorization,
         body.question,
-        body.selectedText
+        body.selectedText,
+        body.ideContext
       );
       return { data: result, meta: null, error: null };
     }

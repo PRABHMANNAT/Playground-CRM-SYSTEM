@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Avatar from "../ui/Avatar";
-import { ArrowLeftIcon, BooksIcon, MessageSquareIcon } from "../ui/AppIcons";
+import { ArrowLeftIcon, BooksIcon, MessageSquareIcon, SparklesNodeIcon } from "../ui/AppIcons";
 import OmniLogo from "../ui/OmniLogo";
 import { useAuth } from "../../context/AuthContext";
 import { useWorkspaceStore } from "../../store/workspaceStore";
@@ -63,6 +63,13 @@ export function NavBar() {
       icon: <MessageSquareIcon />,
       route: "/connectors",
       active: pathname === "/connectors"
+    },
+    {
+      key: "socrates",
+      label: "SOCRATES",
+      icon: <SparklesNodeIcon />,
+      route: "/socrates",
+      active: pathname === "/socrates"
     },
     {
       key: "back",

@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { AppShell } from "./components/shell/AppShell";
+import { SocratesFullPage } from "./components/shell/SocratesPanel";
 import { LoginPage } from "./pages/LoginPage";
 import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
 import { MemoryPage } from "./pages/MemoryPage";
@@ -67,6 +68,8 @@ export default function App() {
           <Route path="/memory/docs/:docId/view/" element={<LiveDocViewerPage />} />
           <Route path="/connectors" element={<ConnectorsPage />} />
           <Route path="/connectors/" element={<ConnectorsPage />} />
+          <Route path="/socrates" element={<SocratesFullPage />} />
+          <Route path="/socrates/" element={<SocratesFullPage />} />
         </Route>
       </Route>
       <Route path="/dashboard" element={<Navigate to="/memory" replace />} />

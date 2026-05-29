@@ -188,13 +188,23 @@ export class EditorConnectorService {
     return { revoked: result.count };
   }
 
-  async askSocratesWithVsCodeToken(authorization: string | undefined, question: string, selectedText?: string) {
+  async askSocratesWithVsCodeToken(
+    authorization: string | undefined,
+    question: string,
+    selectedText?: string,
+    ideContext?: string
+  ) {
     const principal = await this.authenticateVsCodeToken(authorization);
+    const temporaryIdeContext = [
+      selectedText?.trim() ? `Selected editor text:\n${selectedText.trim()}` : "",
+      ideContext?.trim() ? ideContext.trim() : ""
+    ].filter(Boolean).join("\n\n").slice(0, 20000);
     const answer = await this.socratesService.askBetaProjectMemory({
       projectId: principal.projectId,
       actorUserId: principal.userId,
       content: question,
-      source: "vscode"
+      source: "vscode",
+      ideContext: temporaryIdeContext || undefined
     });
     await this.auditService.record({
       orgId: principal.orgId,
@@ -206,7 +216,9 @@ export class EditorConnectorService {
       payload: {
         tokenPrefix: principal.tokenPrefix,
         citationCount: answer.citations.length,
-        selectedTextProvided: Boolean(selectedText?.trim())
+        selectedTextProvided: Boolean(selectedText?.trim()),
+        ideContextProvided: Boolean(ideContext?.trim()),
+        ideContextChars: temporaryIdeContext.length
       }
     });
     return answer;

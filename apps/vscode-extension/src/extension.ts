@@ -29,6 +29,10 @@ type OpenTarget = {
   targetRef?: {
     documentId?: string;
     anchorId?: string;
+    providerPermalink?: string;
+    channelName?: string;
+    sender?: string;
+    sentAt?: string;
   };
 };
 
@@ -38,6 +42,21 @@ type SocratesAnswer = {
   limitations?: string[];
   citations?: Citation[];
   open_targets?: OpenTarget[];
+};
+
+type DocumentUploadResult = {
+  documentId?: string;
+  documentVersionId?: string;
+  id?: string;
+  title?: string;
+  status?: string;
+  deduplicated?: boolean;
+};
+
+type DocumentStatus = {
+  id?: string;
+  title?: string;
+  parseStatus?: string | null;
 };
 
 type ApiEnvelope<T> = {
@@ -132,6 +151,12 @@ class SocratesPanelController {
       case "ask":
         await this.ask(parseObject(message.payload));
         break;
+      case "captureSelection":
+        await this.captureSelection();
+        break;
+      case "captureIdeContext":
+        await this.captureIdeContext();
+        break;
       case "uploadDocument":
         await this.uploadDocument();
         break;
@@ -216,6 +241,7 @@ class SocratesPanelController {
     try {
       const accessToken = await this.requireAccessToken();
       this.post({ type: "busy", payload: { message: "Connecting VS Code to project memory..." } });
+      await revokeStoredConnectorToken(this.context);
       const pairing = await fetchJson<{ pairingCode: string }>(
         `${getApiBaseUrl()}/v1/projects/${encodeURIComponent(projectId)}/editor-connectors/vscode/pairings`,
         {
@@ -246,6 +272,8 @@ class SocratesPanelController {
       }
       await updateStatusBar(this.context);
       await this.postState({ focus: "ask" });
+      const projects = await this.listProjects(accessToken);
+      this.post({ type: "projects", payload: { projects } });
       this.post({ type: "notice", payload: { message: `Connected to ${exchanged.data.project.name || projectName}.` } });
     } catch (error) {
       this.post({ type: "error", payload: { message: friendlyErrorMessage(error, "Could not connect this project.") } });
@@ -266,11 +294,13 @@ class SocratesPanelController {
       }
 
       this.post({ type: "busy", payload: { message: "Socrates is reading project memory..." } });
-      const selectedText = getSelectedText();
+      const ideContext = typeof payload.ideContext === "string"
+        ? payload.ideContext.trim().slice(0, 20000)
+        : undefined;
       const response = await fetchJson<SocratesAnswer>(`${getApiBaseUrl()}/v1/editor-connectors/vscode/socrates/ask`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ question, selectedText })
+        body: JSON.stringify({ question, ideContext })
       });
       this.post({ type: "answer", payload: normalizeAnswer(response.data) });
     } catch (error) {
@@ -283,6 +313,42 @@ class SocratesPanelController {
     } finally {
       this.post({ type: "idle" });
     }
+  }
+
+  private async captureSelection() {
+    const selectedText = getSelectedText();
+    if (!selectedText) {
+      this.post({ type: "error", payload: { message: "Highlight text in the editor first, then add it to Socrates." } });
+      return;
+    }
+
+    this.post({
+      type: "context",
+      payload: {
+        ideContext: `Selected editor text:\n${selectedText}`,
+        preview: selectedText.replace(/\s+/g, " ").trim().slice(0, 180),
+        label: "Selected text",
+        length: selectedText.length
+      }
+    });
+  }
+
+  private async captureIdeContext() {
+    const context = buildIdeContext();
+    if (!context.ideContext) {
+      this.post({ type: "error", payload: { message: "Open a file in VS Code before adding IDE context." } });
+      return;
+    }
+
+    this.post({
+      type: "context",
+      payload: {
+        ideContext: context.ideContext,
+        preview: context.preview,
+        label: "IDE context",
+        length: context.ideContext.length
+      }
+    });
   }
 
   private async uploadDocument() {
@@ -318,7 +384,7 @@ class SocratesPanelController {
       form.append("file", new Blob([buffer], { type: contentType }), fileName);
 
       this.post({ type: "busy", payload: { message: `Uploading ${fileName} to project memory...` } });
-      const response = await fetchJson<{ documentId?: string; id?: string; title?: string }>(
+      const response = await fetchJson<DocumentUploadResult>(
         `${getApiBaseUrl()}/v1/projects/${encodeURIComponent(projectId)}/documents/upload`,
         {
           method: "POST",
@@ -328,10 +394,27 @@ class SocratesPanelController {
         { json: false }
       );
 
+      const documentId = response.data.documentId ?? response.data.id;
+      if (documentId) {
+        this.post({
+          type: "documentStatus",
+          payload: {
+            title: response.data.title ?? fileName,
+            status: response.data.status ?? "pending",
+            message: `${response.data.title ?? fileName} uploaded. Processing project memory...`
+          }
+        });
+        const processed = await this.pollDocumentProcessing(projectId, documentId, accessToken, response.data.title ?? fileName);
+        this.post({
+          type: "documentStatus",
+          payload: processed
+        });
+      }
+
       this.post({
         type: "notice",
         payload: {
-          message: `${response.data.title ?? fileName} uploaded to shared Project Memory. It will appear in the Orchestra web app after processing.`
+          message: `${response.data.title ?? fileName} uploaded to shared Project Memory.`
         }
       });
     } catch (error) {
@@ -341,9 +424,48 @@ class SocratesPanelController {
     }
   }
 
+  private async pollDocumentProcessing(projectId: string, documentId: string, accessToken: string, title: string) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      await sleep(1000);
+      const response = await fetchJson<DocumentStatus>(
+        `${getApiBaseUrl()}/v1/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${accessToken}` }
+        }
+      );
+      const status = response.data.parseStatus ?? "pending";
+      if (status === "ready" || status === "partial") {
+        return {
+          title: response.data.title ?? title,
+          status,
+          message: `${response.data.title ?? title} is ${status}. Socrates can use it now.`
+        };
+      }
+      if (status === "failed") {
+        return {
+          title: response.data.title ?? title,
+          status,
+          message: `${response.data.title ?? title} uploaded, but processing failed. Check the web app for details.`
+        };
+      }
+    }
+
+    return {
+      title,
+      status: "processing",
+      message: `${title} is still processing. It will appear in shared Project Memory when ready.`
+    };
+  }
+
   private async openCitation(payload: Record<string, unknown>) {
     const documentId = String(payload.documentId ?? "").trim();
     const anchorId = String(payload.anchorId ?? "").trim();
+    const providerPermalink = String(payload.providerPermalink ?? "").trim();
+    if (providerPermalink.startsWith("https://")) {
+      await vscode.env.openExternal(vscode.Uri.parse(providerPermalink));
+      return;
+    }
     if (!documentId) return;
     await vscode.env.openExternal(buildCitationUri(this.context, { documentId, anchorId }));
   }
@@ -422,6 +544,23 @@ async function disconnect(context: vscode.ExtensionContext, options?: { quiet?: 
   }
 }
 
+async function revokeStoredConnectorToken(context: vscode.ExtensionContext) {
+  const token = await context.secrets.get(CONNECTOR_TOKEN_KEY);
+  if (!token) return;
+
+  try {
+    await fetchJson<{ revoked: number }>(`${getApiBaseUrl()}/v1/editor-connectors/vscode/revoke`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({})
+    });
+  } catch (error) {
+    if (!isConnectorAuthError(error)) {
+      throw error;
+    }
+  }
+}
+
 async function showStatus(context: vscode.ExtensionContext) {
   const token = await context.secrets.get(CONNECTOR_TOKEN_KEY);
   const projectName = context.globalState.get<string>(PROJECT_NAME_KEY);
@@ -438,6 +577,86 @@ function getSelectedText() {
   return editor.document.getText(editor.selection).slice(0, 12000);
 }
 
+function buildIdeContext() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    return { ideContext: "", preview: "" };
+  }
+
+  const document = editor.document;
+  const relativePath = toWorkspaceRelativePath(document.uri);
+  const selectionText = !editor.selection.isEmpty ? document.getText(editor.selection).slice(0, 12000) : "";
+  const visibleText = selectionText || getVisibleText(editor).slice(0, 12000) || document.getText().slice(0, 12000);
+  const diagnostics = vscode.languages
+    .getDiagnostics(document.uri)
+    .slice(0, 12)
+    .map(formatDiagnostic)
+    .join("\n");
+  const openTabs = getOpenTextTabs().slice(0, 20).join("\n");
+  const workspaceFolders = (vscode.workspace.workspaceFolders ?? [])
+    .map((folder) => `- ${folder.name}`)
+    .join("\n");
+
+  const parts = [
+    `IDE context is temporary user-provided context from VS Code. It is not Project Memory and must not be persisted as evidence.`,
+    `Active file: ${relativePath}`,
+    `Language: ${document.languageId}`,
+    workspaceFolders ? `Workspace folders:\n${workspaceFolders}` : "",
+    openTabs ? `Open editor tabs:\n${openTabs}` : "",
+    diagnostics ? `Diagnostics for active file:\n${diagnostics}` : "",
+    visibleText ? `Active editor ${selectionText ? "selection" : "visible/current"} text:\n${visibleText}` : ""
+  ].filter(Boolean);
+
+  const ideContext = parts.join("\n\n").slice(0, 20000);
+  return {
+    ideContext,
+    preview: `${relativePath}${diagnostics ? " with diagnostics" : ""}`.slice(0, 180)
+  };
+}
+
+function getVisibleText(editor: vscode.TextEditor) {
+  const document = editor.document;
+  return editor.visibleRanges
+    .slice(0, 3)
+    .map((range) => document.getText(range))
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function getOpenTextTabs() {
+  return vscode.window.tabGroups.all.flatMap((group) =>
+    group.tabs
+      .map((tab) => {
+        const input = tab.input;
+        if (input instanceof vscode.TabInputText || input instanceof vscode.TabInputTextDiff) {
+          const uri = input instanceof vscode.TabInputText ? input.uri : input.modified;
+          return `- ${toWorkspaceRelativePath(uri)}`;
+        }
+        return undefined;
+      })
+      .filter((value): value is string => Boolean(value))
+  );
+}
+
+function formatDiagnostic(diagnostic: vscode.Diagnostic) {
+  const severity = {
+    [vscode.DiagnosticSeverity.Error]: "error",
+    [vscode.DiagnosticSeverity.Warning]: "warning",
+    [vscode.DiagnosticSeverity.Information]: "info",
+    [vscode.DiagnosticSeverity.Hint]: "hint"
+  }[diagnostic.severity] ?? "diagnostic";
+  const line = diagnostic.range.start.line + 1;
+  const column = diagnostic.range.start.character + 1;
+  return `- ${severity} ${line}:${column} ${diagnostic.message.slice(0, 240)}`;
+}
+
+function toWorkspaceRelativePath(uri: vscode.Uri) {
+  if (uri.scheme === "file") {
+    return vscode.workspace.asRelativePath(uri, false);
+  }
+  return uri.toString(true);
+}
+
 function getApiBaseUrl() {
   return normalizeBaseUrl(
     vscode.workspace.getConfiguration("orchestra").get<string>("apiBaseUrl") ??
@@ -450,7 +669,7 @@ function getWebBaseUrl(context: vscode.ExtensionContext) {
   return normalizeBaseUrl(
     configured ||
       context.globalState.get<string>(WEB_BASE_URL_KEY) ||
-      "https://beta-web-production.up.railway.app"
+      "https://beta.orchestraos.dev"
   );
 }
 
@@ -562,6 +781,10 @@ function parseObject(payload: unknown): Record<string, unknown> {
   return typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : {};
 }
 
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 function normalizeAnswer(answer: SocratesAnswer) {
   return {
     answer_md: answer.answer_md,
@@ -584,17 +807,20 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
   <title>Socrates - Orchestra</title>
   <style nonce="${nonce}">
     :root {
-      --bg: #faf8f5;
-      --surface: #ffffff;
-      --surface-soft: #faf8f5;
-      --text: #1a1612;
-      --muted: #78716c;
-      --muted-soft: rgba(120, 113, 108, 0.62);
-      --border: rgba(26, 22, 18, 0.08);
-      --rust: #B8543D;
-      --rust-dark: #A04830;
-      --green: #2D4A3E;
-      --shadow: 0 18px 50px rgba(26, 22, 18, 0.08);
+      --bg: var(--vscode-sideBar-background, #181818);
+      --panel: var(--vscode-editor-background, #1f1f1f);
+      --panel-soft: var(--vscode-input-background, #242424);
+      --text: var(--vscode-foreground, #d7d7d7);
+      --muted: var(--vscode-descriptionForeground, #9a9a9a);
+      --muted-soft: color-mix(in srgb, var(--muted) 62%, transparent);
+      --border: var(--vscode-sideBar-border, rgba(255, 255, 255, 0.09));
+      --accent: var(--vscode-focusBorder, #3794ff);
+      --button: var(--vscode-button-background, #0e639c);
+      --button-text: var(--vscode-button-foreground, #ffffff);
+      --input: var(--vscode-input-background, #242424);
+      --input-border: var(--vscode-input-border, rgba(255, 255, 255, 0.12));
+      --chip: rgba(255, 255, 255, 0.055);
+      --danger: var(--vscode-errorForeground, #f48771);
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
@@ -605,131 +831,257 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
       font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    button, input, select, textarea { font: inherit; }
-    button { cursor: pointer; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; color: inherit; }
     .app {
-      min-height: 100vh;
+      height: 100vh;
       display: grid;
-      grid-template-rows: auto 1fr auto;
-      background: linear-gradient(180deg, #ffffff 0%, #faf8f5 42%, #f4eee7 100%);
+      grid-template-rows: auto 1fr;
+      background: var(--bg);
+      overflow: hidden;
     }
-    .header {
-      padding: 26px 22px 18px;
-      text-align: center;
+    .topbar {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 12px;
       border-bottom: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.82);
+      background: var(--bg);
     }
-    .mark {
-      width: 58px;
-      height: 58px;
-      margin: 0 auto;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      color: var(--rust);
-      background: #fff;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      font-size: 26px;
-      line-height: 1;
+    .tabs {
+      display: flex;
+      gap: 18px;
+      min-width: 0;
+      flex: 1;
     }
-    .eyebrow {
-      margin: 12px 0 4px;
-      color: var(--muted-soft);
-      font-size: 11px;
-      letter-spacing: 3px;
-    }
-    .status {
+    .tab {
+      position: relative;
+      height: 38px;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      color: var(--rust);
+      color: var(--muted);
       font-size: 12px;
-      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: uppercase;
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--rust);
+    .tab.active {
+      color: var(--text);
     }
-    .main {
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: var(--accent);
+    }
+    .top-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .icon-button {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .icon-button:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+    .login {
       min-height: 0;
       overflow: auto;
-      padding: 18px;
+      display: grid;
+      align-content: center;
+      padding: 24px;
     }
-    .empty {
-      min-height: 52vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      color: var(--muted);
-      padding: 24px 10px;
+    .login-card {
+      display: grid;
+      gap: 12px;
+      max-width: 360px;
+      margin: 0 auto;
+      width: 100%;
     }
-    .ready {
+    .login-title {
       margin: 0;
       color: var(--text);
-      font-size: 34px;
-      line-height: 1;
-      font-weight: 400;
-      letter-spacing: 0;
+      font-size: 18px;
+      font-weight: 600;
     }
-    .empty p { max-width: 320px; line-height: 1.5; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      box-shadow: 0 4px 20px rgba(26, 22, 18, 0.04);
+    .login-copy {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
     }
-    .auth-grid {
+    .shell {
+      min-height: 0;
       display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    .projects {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 12px 10px;
+      background: var(--bg);
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 10px;
-      margin-top: 16px;
-      width: min(100%, 360px);
+      margin-bottom: 8px;
+    }
+    .section-title {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .project-list {
+      display: grid;
+      gap: 2px;
+      max-height: 142px;
+      overflow: auto;
+    }
+    .project-button {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 8px;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .project-button:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+    .project-button.active {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--text);
+    }
+    .project-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .project-state {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .chat {
+      min-height: 0;
+      overflow: auto;
+      padding: 14px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toast {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .toast.error {
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    }
+    .empty-state {
+      min-height: 42vh;
+      flex: 1;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 8px;
+    }
+    .empty-inner {
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+      max-width: 280px;
+    }
+    .socrates-mark {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      border-radius: 999px;
+      border: 8px dotted color-mix(in srgb, var(--muted) 60%, transparent);
+      display: grid;
+      place-items: center;
+      opacity: 0.82;
+    }
+    .socrates-face {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .socrates-face::before,
+    .socrates-face::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      width: 5px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--text);
+    }
+    .socrates-face::before { left: 8px; }
+    .socrates-face::after { right: 8px; }
+    .empty-title {
+      margin: 0;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1;
+      font-weight: 600;
     }
     .field {
       width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
+      border: 1px solid var(--input-border);
+      border-radius: 6px;
+      background: var(--input);
       color: var(--text);
-      padding: 12px 13px;
+      padding: 9px 10px;
       outline: none;
     }
     .field:focus {
-      border-color: rgba(184, 84, 61, 0.45);
-      box-shadow: 0 0 0 3px rgba(184, 84, 61, 0.08);
+      border-color: var(--accent);
     }
     .primary {
       border: 0;
-      border-radius: 8px;
-      background: var(--rust);
-      color: white;
-      padding: 12px 16px;
+      border-radius: 6px;
+      background: var(--button);
+      color: var(--button-text);
+      padding: 9px 12px;
       font-weight: 600;
     }
-    .primary:hover { background: var(--rust-dark); }
     .secondary {
       border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-      color: var(--text);
-      padding: 10px 12px;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 9px;
     }
-    .secondary:hover { background: var(--surface-soft); }
-    .project-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 10px;
-      align-items: center;
-      margin-top: 10px;
-      text-align: left;
-    }
-    .project-title { margin: 0; font-size: 13px; font-weight: 650; }
-    .project-meta { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .secondary:hover { color: var(--text); background: var(--chip); }
     .messages {
       display: flex;
       flex-direction: column;
@@ -737,50 +1089,70 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
     }
     .row { display: flex; }
     .row.user { justify-content: flex-end; }
+    .assistant-wrap {
+      max-width: 92%;
+    }
     .bubble {
       max-width: 92%;
-      border: 1px solid rgba(26, 22, 18, 0.08);
-      border-radius: 18px;
-      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
       font-size: 13px;
-      line-height: 1.62;
-      white-space: pre-wrap;
+      line-height: 1.55;
       word-break: break-word;
     }
     .row.user .bubble {
-      color: var(--green);
-      background: #fff;
-      border-color: rgba(255, 255, 255, 0.88);
-      border-bottom-right-radius: 5px;
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border-bottom-right-radius: 4px;
     }
     .row.assistant .bubble {
       color: var(--text);
-      background: var(--surface-soft);
-      border-bottom-left-radius: 5px;
+      background: var(--panel-soft);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble p { margin: 0 0 9px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble h3 {
+      margin: 10px 0 6px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .bubble ul,
+    .bubble ol {
+      margin: 6px 0 9px;
+      padding-left: 18px;
+    }
+    .bubble li { margin: 3px 0; }
+    .context-note {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
     }
     .sources {
       margin-top: 9px;
-      display: grid;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .source-card {
       border: 1px solid var(--border);
-      border-radius: 12px;
-      background: #fff;
-      padding: 10px;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      padding: 8px;
       text-align: left;
+      min-width: min(100%, 180px);
+      max-width: 100%;
     }
     .source-title {
-      color: var(--rust);
+      color: var(--text);
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       font-size: 10px;
     }
     .source-excerpt {
       margin: 5px 0 0;
-      color: #5a5450;
+      color: var(--muted);
       font-size: 11px;
       line-height: 1.45;
-      font-style: italic;
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
@@ -791,37 +1163,49 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
       padding: 0;
       border: 0;
       background: transparent;
-      color: var(--rust);
+      color: var(--accent);
       font-size: 10px;
       font-weight: 650;
     }
-    .footer {
+    .composer-wrap {
       border-top: 1px solid var(--border);
-      background: rgba(250, 248, 245, 0.94);
-      padding: 14px;
+      background: var(--bg);
+      padding: 12px;
     }
-    .chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 10px;
-    }
-    .chip {
-      flex: 0 0 auto;
+    .upload-status,
+    .context-pill {
       border: 1px solid var(--border);
-      border-radius: 999px;
-      background: #fff;
-      color: #5a5450;
-      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--chip);
+      color: var(--muted);
+      padding: 8px 10px;
       font-size: 11px;
+      line-height: 1.35;
+      margin-bottom: 8px;
+    }
+    .context-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .context-pill span {
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .clear-context {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
     }
     .composer {
       position: relative;
-      border: 1.5px solid rgba(255, 255, 255, 0.9);
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.86);
-      padding: 12px 58px 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: var(--input);
+      padding: 11px 48px 11px 46px;
     }
     textarea {
       display: block;
@@ -836,100 +1220,128 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
       line-height: 1.5;
     }
     textarea::placeholder { color: var(--muted-soft); }
+    .plus,
     .send {
       position: absolute;
-      right: 12px;
-      bottom: 12px;
-      width: 40px;
-      height: 40px;
+      bottom: 10px;
+      width: 32px;
+      height: 32px;
       border: 0;
       border-radius: 999px;
-      background: #e8e8e2;
-      color: #1a1a1a;
+      background: var(--chip);
+      color: var(--text);
       font-size: 20px;
     }
-    .send:hover { background: #ddddd6; }
-    .top-actions {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 12px;
-      flex-wrap: wrap;
+    .plus { left: 8px; }
+    .send { right: 8px; }
+    .plus:hover,
+    .send:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+    .send:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
-    .tiny {
+    .busy {
+      min-height: 16px;
+      margin: 6px 8px 0;
       color: var(--muted);
       font-size: 11px;
     }
-    .toast {
-      margin: 0 0 12px;
+    .action-menu {
+      position: absolute;
+      left: 6px;
+      bottom: 48px;
+      min-width: 210px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      background: #fff;
-      color: var(--muted);
-      padding: 10px 12px;
-      font-size: 12px;
-      line-height: 1.4;
+      background: var(--panel);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      padding: 6px;
+      z-index: 5;
     }
-    .toast.error {
-      color: #9E3B2E;
-      background: rgba(158, 59, 46, 0.08);
+    .action-item {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      display: block;
+      padding: 8px 9px;
+      text-align: left;
+      font-size: 12px;
+    }
+    .action-item:hover { background: var(--chip); }
+    .hint {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
     }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app">
-    <header class="header">
-      <div class="mark">O</div>
-      <p class="eyebrow">SOCRATES</p>
-      <div class="status"><span class="dot"></span><span id="statusText">offline</span></div>
+    <header class="topbar">
+      <div class="tabs" aria-label="Orchestra views">
+        <div class="tab active">Socrates</div>
+      </div>
       <div class="top-actions">
-        <button id="openWebBtn" class="secondary" type="button">Open web app</button>
-        <button id="uploadBtn" class="secondary hidden" type="button">Upload PDF/DOCX</button>
-        <button id="disconnectBtn" class="secondary hidden" type="button">Disconnect</button>
-        <button id="signOutBtn" class="secondary hidden" type="button">Sign out</button>
+        <button id="refreshProjectsBtn" class="icon-button hidden" type="button" title="Refresh projects">R</button>
+        <button id="disconnectBtn" class="icon-button hidden" type="button" title="Disconnect active project">X</button>
+        <button id="signOutBtn" class="icon-button hidden" type="button" title="Sign out">Out</button>
       </div>
     </header>
 
-    <main class="main">
-      <div id="toast" class="toast hidden"></div>
-
-      <section id="loginView" class="empty">
-        <h1 class="ready">Ready.</h1>
-        <p>Sign in with the same Orchestra beta account you use in the web app. Socrates will answer from uploaded project memory.</p>
-        <form id="loginForm" class="auth-grid">
+    <section id="loginView" class="login">
+      <form id="loginForm" class="login-card">
+        <div class="socrates-mark"><div class="socrates-face"></div></div>
+        <h1 class="login-title">Socrates</h1>
+        <p class="login-copy">Sign in, choose a project, then chat with the same memory used by OrchestraOS.</p>
           <input id="email" class="field" type="email" autocomplete="username" placeholder="Email" required>
           <input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password" required>
           <button class="primary" type="submit">Sign in</button>
-        </form>
-      </section>
-
-      <section id="projectView" class="hidden">
-        <div class="card">
-          <p class="project-title">Choose project memory</p>
-          <p class="project-meta">Use the project where PDFs or DOCX files were uploaded in the Orchestra beta web app.</p>
-          <div id="projectList"></div>
-          <button id="refreshProjectsBtn" class="secondary" type="button" style="margin-top:12px;">Refresh projects</button>
-        </div>
-      </section>
-
-      <section id="chatView" class="hidden">
-        <div id="messages" class="messages"></div>
-        <div id="emptyChat" class="empty">
-          <h1 class="ready">Ready.</h1>
-          <p id="projectCaption">Ask about uploaded project docs.</p>
-        </div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <div class="chips" id="chips"></div>
-      <form id="askForm" class="composer">
-        <textarea id="question" rows="2" placeholder="Ask about uploaded project docs..."></textarea>
-        <button id="sendBtn" class="send" type="submit" aria-label="Ask Socrates">&uarr;</button>
       </form>
-      <p class="tiny" id="busyText"></p>
-    </footer>
+    </section>
+
+    <section id="shell" class="shell hidden">
+      <aside class="projects">
+        <div class="section-head">
+          <p class="section-title">Projects</p>
+          <span id="statusText" class="hint">offline</span>
+        </div>
+        <div id="projectList" class="project-list"></div>
+      </aside>
+
+      <main class="chat" id="chatScroll">
+        <div id="toast" class="toast hidden"></div>
+        <div id="messages" class="messages"></div>
+        <div id="emptyChat" class="empty-state">
+          <div class="empty-inner">
+            <div class="socrates-mark"><div class="socrates-face"></div></div>
+            <p class="empty-title">Ask Socrates</p>
+            <p id="projectCaption" class="hint">Select a project to start chatting.</p>
+          </div>
+        </div>
+      </main>
+
+      <footer class="composer-wrap">
+        <div id="uploadStatus" class="upload-status hidden"></div>
+        <div id="contextPill" class="context-pill hidden">
+          <span id="contextPreview"></span>
+          <button id="clearContextBtn" class="clear-context" type="button">clear</button>
+        </div>
+        <form id="askForm" class="composer">
+          <button id="plusBtn" class="plus" type="button" aria-label="Open Socrates actions">+</button>
+          <div id="actionMenu" class="action-menu hidden">
+            <button id="uploadActionBtn" class="action-item" type="button">Upload PDF/DOCX</button>
+            <button id="ideContextActionBtn" class="action-item" type="button">Add IDE context</button>
+            <button id="selectionActionBtn" class="action-item" type="button">Add selected text</button>
+          </div>
+          <textarea id="question" rows="2" placeholder="Do anything"></textarea>
+          <button id="sendBtn" class="send" type="submit" aria-label="Ask Socrates">&uarr;</button>
+        </form>
+        <p class="busy" id="busyText"></p>
+      </footer>
+    </section>
   </div>
 
   <script nonce="${nonce}">
@@ -940,23 +1352,17 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
       projects: [],
       messages: [],
       busy: false,
-      lastTargets: []
+      ideContext: "",
+      contextPreview: "",
+      contextLabel: "",
+      uploadStatus: null
     };
-    const suggestions = [
-      "Summarize the uploaded project docs",
-      "What are the MVP workflows?",
-      "What should a PM clarify before engineering?",
-      "What are the security requirements?",
-      "Turn this into implementation epics",
-      "What is missing from project memory?"
-    ];
 
     const els = {
       statusText: document.getElementById("statusText"),
       toast: document.getElementById("toast"),
       loginView: document.getElementById("loginView"),
-      projectView: document.getElementById("projectView"),
-      chatView: document.getElementById("chatView"),
+      shell: document.getElementById("shell"),
       loginForm: document.getElementById("loginForm"),
       email: document.getElementById("email"),
       password: document.getElementById("password"),
@@ -965,15 +1371,22 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
       askForm: document.getElementById("askForm"),
       question: document.getElementById("question"),
       sendBtn: document.getElementById("sendBtn"),
+      plusBtn: document.getElementById("plusBtn"),
+      actionMenu: document.getElementById("actionMenu"),
+      uploadActionBtn: document.getElementById("uploadActionBtn"),
+      ideContextActionBtn: document.getElementById("ideContextActionBtn"),
+      selectionActionBtn: document.getElementById("selectionActionBtn"),
       messages: document.getElementById("messages"),
       emptyChat: document.getElementById("emptyChat"),
       projectCaption: document.getElementById("projectCaption"),
-      chips: document.getElementById("chips"),
+      chatScroll: document.getElementById("chatScroll"),
       busyText: document.getElementById("busyText"),
       disconnectBtn: document.getElementById("disconnectBtn"),
       signOutBtn: document.getElementById("signOutBtn"),
-      openWebBtn: document.getElementById("openWebBtn")
-      , uploadBtn: document.getElementById("uploadBtn")
+      uploadStatus: document.getElementById("uploadStatus"),
+      contextPill: document.getElementById("contextPill"),
+      contextPreview: document.getElementById("contextPreview"),
+      clearContextBtn: document.getElementById("clearContextBtn")
     };
 
     function post(type, payload) {
@@ -991,10 +1404,25 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
     }
 
     function formatMarkdown(value) {
-      return escapeHtml(value)
-        .replace(/\\*\\*([^*]+)\\*\\*/g, "<strong>$1</strong>")
-        .replace(/\\n- /g, "<br>&bull; ")
-        .replace(/\\n/g, "<br>");
+      const blocks = String(value || "").trim().split(/\\n{2,}/).filter(Boolean);
+      if (!blocks.length) return "";
+      return blocks.map((block) => {
+        const lines = block.split(/\\n/).map((line) => line.trim()).filter(Boolean);
+        if (lines.length === 1 && /^#{1,3}\\s+/.test(lines[0])) {
+          return "<h3>" + formatInline(lines[0].replace(/^#{1,3}\\s+/, "")) + "</h3>";
+        }
+        if (lines.every((line) => /^[-*]\\s+/.test(line))) {
+          return "<ul>" + lines.map((line) => "<li>" + formatInline(line.replace(/^[-*]\\s+/, "")) + "</li>").join("") + "</ul>";
+        }
+        if (lines.every((line) => /^\\d+\\.\\s+/.test(line))) {
+          return "<ol>" + lines.map((line) => "<li>" + formatInline(line.replace(/^\\d+\\.\\s+/, "")) + "</li>").join("") + "</ol>";
+        }
+        return "<p>" + lines.map(formatInline).join("<br>") + "</p>";
+      }).join("");
+    }
+
+    function formatInline(value) {
+      return escapeHtml(value).replace(/\\*\\*([^*]+)\\*\\*/g, "<strong>$1</strong>");
     }
 
     function showToast(message, kind = "notice") {
@@ -1015,44 +1443,51 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
 
     function render() {
       els.statusText.textContent = state.isConnected ? "online" : state.userEmail ? "signed in" : "offline";
-      els.uploadBtn.classList.toggle("hidden", !state.isConnected);
       els.disconnectBtn.classList.toggle("hidden", !state.isConnected);
       els.signOutBtn.classList.toggle("hidden", !state.userEmail);
+      els.refreshProjectsBtn.classList.toggle("hidden", !state.userEmail);
       els.projectCaption.textContent = state.connectedProjectName
-        ? "Ask about " + state.connectedProjectName + " project memory."
-        : "Ask about uploaded project docs.";
+        ? "Ask about " + state.connectedProjectName + " memory. Uploaded docs and synced Slack stay shared with the web app."
+        : "Select a project to start chatting.";
 
       els.loginView.classList.toggle("hidden", Boolean(state.userEmail));
-      els.projectView.classList.toggle("hidden", !state.userEmail || state.isConnected);
-      els.chatView.classList.toggle("hidden", !state.isConnected);
-      els.askForm.classList.toggle("hidden", !state.isConnected);
+      els.shell.classList.toggle("hidden", !state.userEmail);
       els.emptyChat.classList.toggle("hidden", state.messages.length > 0);
       els.messages.classList.toggle("hidden", state.messages.length === 0);
       els.sendBtn.disabled = state.busy || !state.isConnected;
+      els.question.disabled = !state.isConnected;
+      els.plusBtn.disabled = !state.isConnected;
+      els.question.placeholder = state.isConnected ? "Do anything" : "Select a project first";
 
       if (state.userEmail) els.email.value = state.userEmail;
       renderProjects();
       renderMessages();
-      renderChips();
+      renderContext();
+      renderUploadStatus();
     }
 
     function renderProjects() {
-      if (!state.userEmail || state.isConnected) return;
+      if (!state.userEmail) return;
       if (!state.projects.length) {
-        els.projectList.innerHTML = '<p class="project-meta">No projects loaded yet. Click refresh if you just signed in.</p>';
+        els.projectList.innerHTML = '<p class="hint">No projects loaded. Refresh after signing in.</p>';
         return;
       }
-      els.projectList.innerHTML = state.projects.map((project) => \`
-        <div class="project-row">
-          <div>
-            <p class="project-title">\${escapeHtml(project.name)}</p>
-            <p class="project-meta">\${escapeHtml(project.description || "Project memory and uploaded docs")}</p>
-          </div>
-          <button class="primary" type="button" data-connect="\${escapeHtml(project.id)}" data-name="\${escapeHtml(project.name)}">Connect</button>
-        </div>
-      \`).join("");
+      els.projectList.innerHTML = state.projects.map(function (project) {
+        const active = state.connectedProjectId === project.id && state.isConnected;
+        return '<button class="project-button ' + (active ? 'active' : '') + '" type="button" data-connect="' + escapeHtml(project.id) + '" data-name="' + escapeHtml(project.name) + '">' +
+          '<span class="project-name">' + escapeHtml(project.name) + '</span>' +
+          '<span class="project-state">' + (active ? 'Active' : 'Open') + '</span>' +
+        '</button>';
+      }).join("");
       document.querySelectorAll("[data-connect]").forEach((button) => {
         button.addEventListener("click", () => {
+          if (button.getAttribute("data-connect") === state.connectedProjectId && state.isConnected) return;
+          state.messages = [];
+          state.ideContext = "";
+          state.contextPreview = "";
+          state.contextLabel = "";
+          state.uploadStatus = null;
+          render();
           post("connectProject", {
             projectId: button.getAttribute("data-connect"),
             projectName: button.getAttribute("data-name")
@@ -1064,50 +1499,57 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
     function renderMessages() {
       els.messages.innerHTML = state.messages.map((message, index) => {
         if (message.role === "user") {
-          return \`<div class="row user"><div class="bubble">\${formatMarkdown(message.content)}</div></div>\`;
+          return '<div class="row user"><div class="bubble">' +
+            formatMarkdown(message.content) +
+            (message.contextPreview ? '<div class="context-note">Context: ' + escapeHtml(message.contextPreview) + '</div>' : '') +
+          '</div></div>';
+        }
+        if (message.role === "system") {
+          return '<div class="toast">' + escapeHtml(message.content) + '</div>';
         }
         const citations = (message.citations || []).map((citation, citationIndex) => {
           const target = (message.open_targets || [])[citationIndex] || (message.open_targets || [0])[0];
           const ref = target && target.targetRef ? target.targetRef : {};
-          const canOpen = ref.documentId;
-          return \`
-            <div class="source-card">
-              <div class="source-title">DOC \${escapeHtml(citation.source || citation.label || citation.refId || "Uploaded document")}</div>
-              \${citation.excerpt ? \`<p class="source-excerpt">\${escapeHtml(citation.excerpt)}</p>\` : ""}
-              \${canOpen ? \`<button class="source-open" type="button" data-doc="\${escapeHtml(ref.documentId)}" data-anchor="\${escapeHtml(ref.anchorId || "")}">OPEN -&gt;</button>\` : ""}
-            </div>
-          \`;
+          const isSlack = Boolean(ref.providerPermalink || ref.channelName || String(citation.source || citation.label || "").toLowerCase().includes("slack"));
+          const title = (isSlack ? "SLACK " : "DOC ") + (citation.source || citation.label || citation.refId || "source");
+          const canOpen = ref.documentId || ref.providerPermalink;
+          return '<div class="source-card">' +
+            '<div class="source-title">' + escapeHtml(title) + '</div>' +
+            (citation.excerpt ? '<p class="source-excerpt">' + escapeHtml(citation.excerpt) + '</p>' : '') +
+            (canOpen ? '<button class="source-open" type="button" data-source-open="1" data-doc="' + escapeHtml(ref.documentId || '') + '" data-anchor="' + escapeHtml(ref.anchorId || '') + '" data-url="' + escapeHtml(ref.providerPermalink || '') + '">OPEN SOURCE</button>' : '') +
+          '</div>';
         }).join("");
-        return \`
-          <div class="row assistant">
-            <div style="max-width:92%;">
-              <div class="bubble">\${formatMarkdown(message.content)}</div>
-              \${citations ? \`<div class="sources">\${citations}</div>\` : ""}
-            </div>
-          </div>
-        \`;
+        return '<div class="row assistant"><div class="assistant-wrap">' +
+          '<div class="bubble">' + formatMarkdown(message.content) + '</div>' +
+          (citations ? '<div class="sources">' + citations + '</div>' : '') +
+        '</div></div>';
       }).join("");
-      document.querySelectorAll("[data-doc]").forEach((button) => {
+      document.querySelectorAll("[data-source-open]").forEach((button) => {
         button.addEventListener("click", () => {
           post("openCitation", {
             documentId: button.getAttribute("data-doc"),
-            anchorId: button.getAttribute("data-anchor")
+            anchorId: button.getAttribute("data-anchor"),
+            providerPermalink: button.getAttribute("data-url")
           });
         });
       });
-      els.messages.scrollTop = els.messages.scrollHeight;
+      els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
     }
 
-    function renderChips() {
-      els.chips.innerHTML = suggestions.map((suggestion) => \`
-        <button class="chip" type="button" data-suggestion="\${escapeHtml(suggestion)}">\${escapeHtml(suggestion)}</button>
-      \`).join("");
-      document.querySelectorAll("[data-suggestion]").forEach((button) => {
-        button.addEventListener("click", () => {
-          els.question.value = button.getAttribute("data-suggestion") || "";
-          els.question.focus();
-        });
-      });
+    function renderContext() {
+      els.contextPill.classList.toggle("hidden", !state.ideContext);
+      els.contextPreview.textContent = state.contextPreview
+        ? (state.contextLabel || "Context") + ": " + state.contextPreview
+        : "";
+    }
+
+    function renderUploadStatus() {
+      if (!state.uploadStatus) {
+        els.uploadStatus.classList.add("hidden");
+        return;
+      }
+      els.uploadStatus.textContent = state.uploadStatus.message || "Document status updated.";
+      els.uploadStatus.classList.remove("hidden");
     }
 
     els.loginForm.addEventListener("submit", (event) => {
@@ -1118,17 +1560,41 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
     els.refreshProjectsBtn.addEventListener("click", () => post("refreshProjects"));
     els.disconnectBtn.addEventListener("click", () => post("disconnect"));
     els.signOutBtn.addEventListener("click", () => post("signOut"));
-    els.openWebBtn.addEventListener("click", () => post("openWeb"));
-    els.uploadBtn.addEventListener("click", () => post("uploadDocument"));
+    els.plusBtn.addEventListener("click", () => {
+      els.actionMenu.classList.toggle("hidden");
+    });
+    els.uploadActionBtn.addEventListener("click", () => {
+      els.actionMenu.classList.add("hidden");
+      post("uploadDocument");
+    });
+    els.ideContextActionBtn.addEventListener("click", () => {
+      els.actionMenu.classList.add("hidden");
+      post("captureIdeContext");
+    });
+    els.selectionActionBtn.addEventListener("click", () => {
+      els.actionMenu.classList.add("hidden");
+      post("captureSelection");
+    });
+    els.clearContextBtn.addEventListener("click", () => {
+      state.ideContext = "";
+      state.contextPreview = "";
+      state.contextLabel = "";
+      render();
+    });
 
     els.askForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const question = els.question.value.trim();
       if (!question || state.busy || !state.isConnected) return;
-      state.messages.push({ role: "user", content: question });
+      const ideContext = state.ideContext;
+      const contextPreview = state.contextPreview;
+      state.messages.push({ role: "user", content: question, contextPreview });
+      state.ideContext = "";
+      state.contextPreview = "";
+      state.contextLabel = "";
       els.question.value = "";
       render();
-      post("ask", { question });
+      post("ask", { question, ideContext });
     });
 
     els.question.addEventListener("keydown", (event) => {
@@ -1160,6 +1626,20 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
         });
         render();
       }
+      if (message.type === "context") {
+        state.ideContext = (message.payload && message.payload.ideContext) || "";
+        state.contextPreview = (message.payload && message.payload.preview) || "";
+        state.contextLabel = (message.payload && message.payload.label) || "Context";
+        showToast((state.contextLabel || "Context") + " added for the next Socrates message only.");
+        render();
+      }
+      if (message.type === "documentStatus") {
+        state.uploadStatus = message.payload || null;
+        if (message.payload && message.payload.message) {
+          state.messages.push({ role: "system", content: message.payload.message });
+        }
+        render();
+      }
       if (message.type === "notice") showToast(message.payload && message.payload.message);
       if (message.type === "error") showToast(message.payload && message.payload.message, "error");
       if (message.type === "busy") setBusy(message.payload && message.payload.message);
@@ -1168,6 +1648,7 @@ function renderWebviewHtml(webview: vscode.Webview, state: WebviewState) {
 
     render();
     post("ready");
+    if (state.userEmail) post("refreshProjects");
   </script>
 </body>
 </html>`;

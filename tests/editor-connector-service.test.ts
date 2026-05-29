@@ -86,6 +86,7 @@ describe("EditorConnectorService", () => {
         limitations: []
       }))
     };
+    const auditService = { record: vi.fn(async () => undefined) };
     const service = new EditorConnectorService(
       prisma,
       {
@@ -94,7 +95,7 @@ describe("EditorConnectorService", () => {
       } as any,
       {} as any,
       socratesService as any,
-      { record: vi.fn(async () => undefined) } as any
+      auditService as any
     );
     (service as any).hashSecret = () => "token-hash";
 
@@ -108,8 +109,10 @@ describe("EditorConnectorService", () => {
       projectId: "project-1",
       actorUserId: "user-1",
       content: "What does project memory say about auth?",
-      source: "vscode"
+      source: "vscode",
+      ideContext: "Selected editor text:\nconst apiKey = 'should-not-be-stored';"
     });
+    expect(JSON.stringify(auditService.record.mock.calls)).not.toContain("should-not-be-stored");
   });
 
   it("allows a VS Code pairing code to be exchanged only once", async () => {

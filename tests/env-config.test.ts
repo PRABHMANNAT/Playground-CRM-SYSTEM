@@ -268,7 +268,8 @@ describe("production environment safety", () => {
       "SOCRATES_MODEL_HIGH_QUALITY",
       "SOCRATES_MODEL_FALLBACK",
       "SOCRATES_CLASSIFIER_MODEL",
-      "SOCRATES_SUMMARY_MODEL"
+      "SOCRATES_SUMMARY_MODEL",
+      "VSCODE_SOCRATES_MODEL"
     ] as const) {
       applyBaseStagingEnv({ OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-3-5-haiku-latest" });
       expectEnvIssue(field);
@@ -284,13 +285,15 @@ describe("production environment safety", () => {
       SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
       SOCRATES_MODEL_FALLBACK: "gpt-4o-mini",
       SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini",
-      SOCRATES_SUMMARY_MODEL: "gpt-4o-mini"
+      SOCRATES_SUMMARY_MODEL: "gpt-4o-mini",
+      VSCODE_SOCRATES_MODEL: "gpt-5.4-mini"
     });
 
     expect(getEnv()).toMatchObject({
       OPENAI_GENERATION_MODEL: "gpt-4o-mini",
       SOCRATES_MODEL_FAST: "gpt-4o-mini",
-      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini"
+      SOCRATES_CLASSIFIER_MODEL: "gpt-4o-mini",
+      VSCODE_SOCRATES_MODEL: "gpt-5.4-mini"
     });
   });
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useAddSelectionToChat } from "../hooks/useAddSelectionToChat";
-import { getDocFileBlob, getDocViewer } from "../lib/api";
+import { getDocViewer } from "../lib/api";
 import type { DocSection, DocViewerPayload } from "../lib/types";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
@@ -42,8 +42,6 @@ export function LiveDocViewerPage() {
   const [payload, setPayload] = useState<DocViewerPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"text" | "pdf">("text");
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,39 +68,6 @@ export function LiveDocViewerPage() {
       target?.scrollIntoView({ block: "start", behavior: "smooth" });
     }, 50);
   }, [location.hash, payload]);
-
-  useEffect(() => {
-    if (!projectId || !docId || !payload) return;
-    const version = payload.version;
-    const mimeType = typeof version === "string" ? null : version?.mimeType;
-    if (mimeType !== "application/pdf") {
-      setFileUrl(null);
-      return;
-    }
-    let cancelled = false;
-    void getDocFileBlob(projectId, docId)
-      .then((blob) => {
-        if (cancelled) return;
-        const nextUrl = URL.createObjectURL(blob);
-        setFileUrl((current) => {
-          if (current) URL.revokeObjectURL(current);
-          return nextUrl;
-        });
-        setFileError(null);
-      })
-      .catch((caught) => {
-        if (!cancelled) setFileError(caught instanceof Error ? caught.message : "Could not load PDF preview.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [docId, payload, projectId]);
-
-  useEffect(() => {
-    return () => {
-      if (fileUrl) URL.revokeObjectURL(fileUrl);
-    };
-  }, [fileUrl]);
 
   const title = payload?.document?.title ?? payload?.title ?? "Uploaded document";
   const status = versionStatus(payload);
@@ -163,14 +128,10 @@ export function LiveDocViewerPage() {
 
         <div className="mt-8 rounded-[16px] border border-[rgba(26,22,18,0.08)] bg-white">
           {viewMode === "pdf" && isPdf ? (
-            fileUrl ? (
-              <iframe title={title} src={fileUrl} className="h-[78vh] w-full rounded-[16px]" />
+            sections.length && hasExtractedText ? (
+              <PdfStylePreview sections={sections} activeAnchor={activeAnchor} />
             ) : (
-              <div className="px-8 py-8">
-                <p className="font-sans text-[14px] leading-7 text-[#78716C]">
-                  {fileError ?? "Loading the original PDF preview..."}
-                </p>
-              </div>
+              <EmptyDocumentState loaded={Boolean(payload)} />
             )
           ) : sections.length && hasExtractedText ? (
             <div className="divide-y divide-[rgba(26,22,18,0.08)]">
@@ -204,16 +165,69 @@ export function LiveDocViewerPage() {
               })}
             </div>
           ) : (
-            <div className="px-8 py-8">
-              <p className="font-sans text-[14px] leading-7 text-[#78716C]">
-                {payload
-                  ? "This document is still processing or has no extracted text yet."
-                  : "Loading the parsed document text..."}
-              </p>
-            </div>
+            <EmptyDocumentState loaded={Boolean(payload)} />
           )}
         </div>
       </div>
     </section>
+  );
+}
+
+function EmptyDocumentState({ loaded }: { loaded: boolean }) {
+  return (
+    <div className="px-8 py-8">
+      <p className="font-sans text-[14px] leading-7 text-[#78716C]">
+        {loaded
+          ? "This document is still processing or has no extracted text yet."
+          : "Loading the parsed document text..."}
+      </p>
+    </div>
+  );
+}
+
+function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; activeAnchor: string | null }) {
+  const pages = new Map<string, DocSection[]>();
+  for (const section of sections) {
+    if (!sectionText(section)) continue;
+    const pageKey = section.pageNumber ? String(section.pageNumber) : "Document";
+    pages.set(pageKey, [...(pages.get(pageKey) ?? []), section]);
+  }
+
+  return (
+    <div className="space-y-8 bg-[#EDE8E2] px-5 py-8 md:px-10">
+      {Array.from(pages.entries()).map(([pageLabel, pageSections], pageIndex) => (
+        <article
+          key={pageLabel}
+          className="mx-auto min-h-[820px] max-w-[760px] rounded-sm bg-white px-12 py-12 shadow-[0_16px_45px_rgba(26,22,18,0.16)]"
+        >
+          <div className="mb-8 flex items-center justify-between border-b border-[rgba(26,22,18,0.08)] pb-3">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">
+              {pageLabel === "Document" ? `Page ${pageIndex + 1}` : `Page ${pageLabel}`}
+            </span>
+            <span className="font-mono text-[10px] text-[#B8AEA7]">Project memory preview</span>
+          </div>
+          <div className="space-y-7">
+            {pageSections.map((section) => {
+              const text = sectionText(section);
+              return (
+                <section
+                  id={section.anchorId}
+                  key={sectionId(section)}
+                  className={[
+                    "scroll-mt-10 rounded-md px-2 py-1 transition-colors target:bg-[#FFF7F2]",
+                    activeAnchor === section.anchorId ? "bg-[#FFF7F2] outline outline-2 outline-[#B8543D]/40" : ""
+                  ].join(" ")}
+                >
+                  <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8543D]">
+                    {sectionTitle(section)}
+                  </p>
+                  <p className="whitespace-pre-wrap font-serif text-[16px] leading-8 text-[#201B17]">{text}</p>
+                </section>
+              );
+            })}
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }
