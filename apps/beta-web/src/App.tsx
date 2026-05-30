@@ -5,7 +5,10 @@ import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { GithubPage } from "./pages/GithubPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SocratesPage } from "./pages/SocratesPage";
+import { SuggestionsPage } from "./pages/SuggestionsPage";
 import { TimelinePage } from "./pages/TimelinePage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { WorkspacesPage } from "./pages/WorkspacesPage";
@@ -76,6 +79,12 @@ export default function App() {
           <Route path="/integrations/" element={<ConnectorsPage />} />
           <Route path="/timeline" element={<TimelinePage />} />
           <Route path="/timeline/" element={<TimelinePage />} />
+          <Route path="/suggestions" element={<SuggestionsPage />} />
+          <Route path="/suggestions/" element={<SuggestionsPage />} />
+          <Route path="/github" element={<GithubPage />} />
+          <Route path="/github/" element={<GithubPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/" element={<ProfilePage />} />
           <Route path="/socrates" element={<SocratesPage />} />
           <Route path="/socrates/" element={<SocratesPage />} />
           <Route path="/artifacts" element={<Navigate to="/socrates" replace />} />

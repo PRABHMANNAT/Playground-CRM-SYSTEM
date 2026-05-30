@@ -96,7 +96,7 @@ interface AuthPayload {
   user: AuthUser;
 }
 
-function canUseMockFallback() {
+export function canUseMockFallback() {
   return import.meta.env.DEV;
 }
 

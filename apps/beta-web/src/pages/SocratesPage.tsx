@@ -1,19 +1,17 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowUp,
   Copy,
   Download,
-  FileText,
-  GitBranch,
-  History,
   Maximize2,
-  Network,
   PanelRightOpen,
   PlusSquare,
-  Send,
-  Users,
+  Sparkles,
+  Square,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { SocratesLogo } from "../components/ui/SocratesLogo";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -288,7 +286,7 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
       {artifact.type === "diagram" && artifact.diagramId === "system-arch" && <SystemArchDiagram />}
       {artifact.type === "diagram" && artifact.diagramId === "auth-flow" && <AuthFlowDiagram />}
       {artifact.type === "api_map" && (
-        <pre className="overflow-x-auto rounded-md bg-[#FAF7F1] p-4 font-mono text-[11px] leading-[1.8] text-[#1A1714]">
+        <pre className="overflow-x-auto rounded-md p-4 font-mono text-[11px] leading-[1.8]" style={{ background: "var(--bg-inset)", color: "var(--text-default)" }}>
           {artifact.apiContent}
         </pre>
       )}
@@ -318,7 +316,7 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
 
   return (
     <>
-      <div className="my-4 overflow-hidden rounded-xl border border-[#E8E0D3] bg-white" style={{ borderTop: `2px solid ${colors.border}` }}>
+      <div className="my-4 overflow-hidden rounded-xl border" style={{ borderColor: "var(--border-soft)", background: "var(--bg-card)", borderTop: `2px solid ${colors.border}` }}>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E8E0D3] px-4 py-3">
           <div className="flex items-center gap-3">
@@ -401,8 +399,8 @@ function UserMessage({ msg }: { msg: Message }) {
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
       <div className="max-w-[80%]">
-        <div className="rounded-2xl rounded-br-md bg-[#F0E9DC] px-4 py-3">
-          <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{msg.content}</p>
+        <div className="rounded-2xl rounded-br-md px-4 py-3" style={{ background: "var(--bg-hover)", border: "1px solid var(--border-soft)" }}>
+          <p className="font-sans text-[14px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
         </div>
         <p className="mt-1 text-right font-mono text-[10px] text-[#8A8378]">{formatTime(msg.timestamp)}</p>
       </div>
@@ -424,7 +422,7 @@ function AssistantMessage({ msg, isTyping }: { msg: Message; isTyping?: boolean 
           <TypingIndicator />
         ) : (
           <>
-            <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{msg.content}</p>
+            <p className="font-sans text-[14px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
             {msg.artifact && <ArtifactBlock artifact={msg.artifact} />}
             {msg.citations && msg.citations.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -464,7 +462,7 @@ function HistoryDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 340, damping: 34 }}
-            className="fixed right-0 top-0 z-[201] flex h-full w-80 flex-col bg-white shadow-[-4px_0_24px_rgba(0,0,0,0.06)]"
+            className="fixed right-0 top-0 z-[201] flex h-full w-80 flex-col shadow-[-4px_0_24px_rgba(0,0,0,0.12)]" style={{ background: "var(--bg-card)" }}
           >
             <div className="flex items-center justify-between border-b border-[#E8E0D3] px-5 py-4">
               <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">History</p>
@@ -502,22 +500,152 @@ function HistoryDrawer({
 
 // ─── Suggestion Cards ─────────────────────────────────────────────────────────
 
-const SUGGESTIONS = [
-  { Icon: Network, title: "Map our API structure", desc: "Generates a visual API endpoint diagram", prompt: "Map our API structure" },
-  { Icon: FileText, title: "Summarize this week's changes", desc: "Synthesizes activity into a digest", prompt: "Summarize this week's changes" },
-  { Icon: GitBranch, title: "Generate a system diagram", desc: "Architecture overview from project memory", prompt: "Generate a system diagram" },
-  { Icon: Users, title: "Who owns the auth module?", desc: "Traces ownership from commits + decisions", prompt: "Who owns the auth module?" },
+const SUGGESTION_POOL = [
+  { display: "MAP OUR API STRUCTURE", prompt: "Map our API structure" },
+  { display: "SUMMARIZE THIS WEEK'S CHANGES", prompt: "Summarize this week's changes" },
+  { display: "GENERATE A SYSTEM DIAGRAM", prompt: "Generate a system diagram" },
+  { display: "WHO OWNS THE AUTH MODULE?", prompt: "Who owns the auth module?" },
+  { display: "WHAT DECISIONS ARE PENDING?", prompt: "What decisions are pending?" },
+  { display: "SHOW ME THE ONBOARDING FLOW", prompt: "Show me the onboarding flow" },
+  { display: "DIAGRAM THE DATA MODEL", prompt: "Diagram the data model" },
+  { display: "WHAT CHANGED IN V1 SCOPE?", prompt: "What changed in v1 scope?" },
 ];
+
+// ─── Artifacts Hero ───────────────────────────────────────────────────────────
+
+const HERO_WORD = "Artifacts";
+
+function ArtifactsHero() {
+  const prefersReducedMotion = useReducedMotion();
+  const [visibleCount, setVisibleCount] = useState(prefersReducedMotion ? HERO_WORD.length : 0);
+  const [underlineWidth, setUnderlineWidth] = useState(prefersReducedMotion ? "220px" : "0px");
+  const [eyebrowPulse, setEyebrowPulse] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+    mountedRef.current = true;
+    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+    const run = async () => {
+      while (mountedRef.current) {
+        // Phase 1 — type in
+        for (let i = 1; i <= HERO_WORD.length; i++) {
+          if (!mountedRef.current) return;
+          setVisibleCount(i);
+          await sleep(80);
+        }
+        await sleep(100);
+        if (!mountedRef.current) return;
+        setUnderlineWidth("220px");
+        await sleep(450);
+
+        // Phase 2 — hold
+        if (!mountedRef.current) return;
+        setEyebrowPulse(true);
+        await sleep(2000);
+
+        // Phase 3 — type out (right-to-left)
+        setEyebrowPulse(false);
+        setUnderlineWidth("0px");
+        for (let i = HERO_WORD.length - 1; i >= 0; i--) {
+          if (!mountedRef.current) return;
+          setVisibleCount(i);
+          await sleep(50);
+        }
+
+        // Phase 4 — rest
+        await sleep(400);
+      }
+    };
+
+    void run();
+    return () => { mountedRef.current = false; };
+  }, []); // eslint-disable-line
+
+  return (
+    <div className="flex select-none flex-col items-center">
+      <motion.p
+        animate={eyebrowPulse ? { opacity: [0.6, 1, 0.6] } : { opacity: 0.6 }}
+        transition={eyebrowPulse ? { duration: 1.4, repeat: Infinity } : {}}
+        className="mb-5 font-mono text-[11px] uppercase tracking-[0.4em] text-[#8A8378]"
+      >
+        LOADING
+      </motion.p>
+      <div className="flex items-baseline">
+        {HERO_WORD.split("").map((letter, i) => (
+          <motion.span
+            key={i}
+            animate={{ opacity: i < visibleCount ? 1 : 0, y: i < visibleCount ? 0 : 6 }}
+            transition={{ duration: 0.07, ease: "easeOut" }}
+            className="font-mono text-[96px] font-medium leading-none tracking-wide text-[#1A1714]"
+          >
+            {letter}
+          </motion.span>
+        ))}
+      </div>
+      <motion.div
+        animate={{ width: underlineWidth }}
+        transition={{ duration: underlineWidth === "0px" ? 0.22 : 0.35, ease: underlineWidth === "0px" ? "easeIn" : "easeOut" }}
+        className="mt-5 h-0.5 rounded-full bg-[#C84A1F]"
+      />
+    </div>
+  );
+}
+
+// ─── Rotating Suggestion ──────────────────────────────────────────────────────
+
+function RotatingSuggestion({ paused, onSelect }: { paused: boolean; onSelect: (prompt: string) => void }) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % SUGGESTION_POOL.length), 3500);
+    return () => clearInterval(t);
+  }, [paused]);
+
+  const current = SUGGESTION_POOL[index];
+
+  return (
+    <div className="mb-3 flex justify-center">
+      <AnimatePresence mode="popLayout">
+        <motion.button
+          key={index}
+          type="button"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.25 }}
+          onClick={() => onSelect(current.prompt)}
+          className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E8E0D3] bg-white px-4 py-2 transition-all duration-150 hover:-translate-y-px hover:bg-[#F0E9DC]"
+        >
+          <Sparkles size={13} strokeWidth={1.8} className="text-[#C84A1F]" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714]">{current.display}</span>
+        </motion.button>
+      </AnimatePresence>
+    </div>
+  );
+}
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export function SocratesPage() {
+  const [searchParams] = useSearchParams();
   const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [input, setInput] = useState("");
+  const [inputFocused, setInputFocused] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const prefill = searchParams.get("prefill");
+    if (prefill) {
+      setInput(decodeURIComponent(prefill));
+      setTimeout(() => textareaRef.current?.focus(), 100);
+    }
+  }, []); // eslint-disable-line
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -548,6 +676,11 @@ export function SocratesPage() {
     }
   };
 
+  const stopGeneration = () => {
+    setIsTyping(false);
+    setMessages((prev) => prev[prev.length - 1]?.id === "typing" ? prev.slice(0, -1) : prev);
+  };
+
   const loadConversation = (conv: Conversation) => {
     setMessages(conv.messages);
   };
@@ -561,23 +694,30 @@ export function SocratesPage() {
   const isEmpty = messages.length === 0;
 
   return (
-    <div className="flex h-full flex-col bg-[#FAF7F1]">
-      {/* Header bar */}
-      <header className="flex flex-shrink-0 items-center justify-between border-b border-[#E8E0D3] bg-[#FAF7F1] px-6 py-3">
-        <div className="flex items-center gap-3">
-          <SocratesLogo size={14} className="text-[#1A1714]" />
-          <span className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#1A1714]">Socrates</span>
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]" />
-            <span className="font-sans text-[11px] text-[#C84A1F]">online</span>
-          </div>
+    <div className="flex h-full flex-col" style={{ background: "var(--bg-page)" }}>
+      {/* Compact header bar */}
+      <header className="flex flex-shrink-0 items-center justify-between border-b px-6 py-3" style={{ borderColor: "var(--border-soft)", background: "var(--bg-page)" }}>
+        <div className="flex items-center gap-2">
+          <SocratesLogo size={10} className="text-[#1A1714]" />
+          <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#8A8378]">Socrates</span>
+          <span className="text-[#C8C0B8]">·</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]" />
+          <span className="font-mono text-[11px] text-[#C84A1F]">online</span>
         </div>
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={newChat} className="flex items-center gap-2 rounded-lg border border-[#E8E0D3] bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={newChat}
+            className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] bg-transparent px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450] transition-colors hover:bg-[#F0E9DC] hover:text-[#1A1714]"
+          >
             <PlusSquare size={12} strokeWidth={1.8} />
             New Chat
           </button>
-          <button type="button" onClick={() => setHistoryOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E8E0D3] bg-white text-[#8A8378] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[#8A8378] transition-colors hover:bg-[#F0E9DC] hover:text-[#1A1714]"
+          >
             <PanelRightOpen size={14} strokeWidth={1.7} />
           </button>
         </div>
@@ -585,104 +725,112 @@ export function SocratesPage() {
 
       {/* Scrollable chat area */}
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[760px] px-6 py-8">
+        <AnimatePresence mode="wait">
           {isEmpty ? (
-            /* ── Empty state ── */
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center">
-              <SocratesLogo size={40} className="text-[#1A1714]" />
-              <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#8A8378]">Socrates</p>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]" />
-                <span className="font-sans text-[11px] text-[#C84A1F]">online</span>
-              </div>
-              <div className="mt-10 text-center">
-                <h1 className="font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Ready.</h1>
-                <p className="mx-auto mt-3 max-w-prose font-sans text-[14px] leading-relaxed text-[#8A8378]">
-                  Ask about this project memory, or generate a diagram, summary, or API map.
-                </p>
-              </div>
-              <div className="mt-10 grid w-full grid-cols-2 gap-3">
-                {SUGGESTIONS.map(({ Icon, title, desc, prompt }) => (
-                  <button
-                    key={title}
-                    type="button"
-                    onClick={() => void sendMessage(prompt)}
-                    className="group flex flex-col gap-2 rounded-xl border border-[#E8E0D3] bg-white p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[#C84A1F]/40 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-                  >
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[rgba(200,74,31,0.06)]">
-                      <Icon size={16} strokeWidth={1.7} className="text-[#C84A1F]" />
-                    </div>
-                    <p className="font-sans text-[13px] font-medium text-[#1A1714]">{title}</p>
-                    <p className="font-sans text-[11px] text-[#8A8378]">{desc}</p>
-                  </button>
-                ))}
-              </div>
+            /* ── Cinematic empty state ── */
+            <motion.div
+              key="hero"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+              className="flex h-full min-h-[300px] items-center justify-center"
+            >
+              <ArtifactsHero />
             </motion.div>
           ) : (
             /* ── Message list ── */
-            <div className="flex flex-col gap-6">
-              <AnimatePresence mode="popLayout">
-                {messages.map((msg) =>
-                  msg.id === "typing" ? (
-                    <AssistantMessage key="typing" msg={msg} isTyping={isTyping} />
-                  ) : msg.role === "user" ? (
-                    <UserMessage key={msg.id} msg={msg} />
-                  ) : (
-                    <AssistantMessage key={msg.id} msg={msg} />
-                  )
-                )}
-              </AnimatePresence>
-              <div ref={bottomRef} />
-            </div>
+            <motion.div
+              key="messages"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="mx-auto max-w-[760px] px-6 py-8"
+            >
+              <div className="flex flex-col gap-6">
+                <AnimatePresence mode="popLayout">
+                  {messages.map((msg) =>
+                    msg.id === "typing" ? (
+                      <AssistantMessage key="typing" msg={msg} isTyping={isTyping} />
+                    ) : msg.role === "user" ? (
+                      <UserMessage key={msg.id} msg={msg} />
+                    ) : (
+                      <AssistantMessage key={msg.id} msg={msg} />
+                    )
+                  )}
+                </AnimatePresence>
+                <div ref={bottomRef} />
+              </div>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
       </div>
 
-      {/* Input footer */}
-      <div className="flex-shrink-0 bg-gradient-to-t from-[#FAF7F1] via-[#FAF7F1] to-transparent pb-6 pt-2">
-        <div className="mx-auto max-w-[760px] px-6">
-          {/* Suggestion chips (empty or focused) */}
-          {isEmpty && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {SUGGESTIONS.map(({ title, prompt }) => (
-                <button
-                  key={title}
-                  type="button"
-                  onClick={() => void sendMessage(prompt)}
-                  className="rounded-full border border-[#E8E0D3] bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#5A5450] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]"
-                >
-                  {title}
-                </button>
-              ))}
-            </div>
-          )}
-          {/* Input row */}
-          <div className="flex items-end gap-3 rounded-2xl border border-[#E8E0D3] bg-white px-4 py-3 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+      {/* Sticky input footer — always rendered */}
+      <div className="flex-shrink-0 pb-6 pt-3" style={{ background: "linear-gradient(to top, var(--bg-page) 60%, transparent)" }}>
+        <div className="mx-auto max-w-[720px] px-6">
+          {/* Rotating suggestion chip */}
+          <RotatingSuggestion
+            paused={inputFocused || input.length > 0}
+            onSelect={(prompt) => {
+              setInput(prompt);
+              setTimeout(() => textareaRef.current?.focus(), 50);
+            }}
+          />
+
+          {/* Input */}
+          <div
+            className="flex items-end gap-3 rounded-3xl border px-5 py-3.5 transition-all duration-150"
+            style={{
+              background: "var(--bg-card)",
+              borderColor: inputFocused ? "#C84A1F" : "var(--border-soft)",
+              boxShadow: inputFocused ? "0 2px 12px rgba(0,0,0,0.06)" : "0 2px 8px rgba(0,0,0,0.04)",
+            }}
+          >
             <textarea
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               placeholder="Ask about uploaded project docs, or generate a diagram…"
               rows={1}
               className="flex-1 resize-none bg-transparent font-sans text-[14px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8]"
-              style={{ maxHeight: 120, overflowY: "auto" }}
+              style={{ maxHeight: "160px", overflowY: "auto" }}
               onInput={(e) => {
                 const el = e.currentTarget;
                 el.style.height = "auto";
-                el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+                el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
               }}
             />
-            <button
+            <motion.button
               type="button"
-              onClick={() => void sendMessage(input)}
-              disabled={!input.trim() || isTyping}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-[#C84A1F] text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+              whileHover={{ scale: input.trim() || isTyping ? 1.06 : 1 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => isTyping ? stopGeneration() : void sendMessage(input)}
+              disabled={!input.trim() && !isTyping}
+              className="mb-[1px] flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-white"
+              style={{
+                background: (input.trim() || isTyping) ? "#C84A1F" : "#1A1714",
+                opacity: (!input.trim() && !isTyping) ? 0.25 : 1,
+                cursor: (!input.trim() && !isTyping) ? "not-allowed" : "pointer",
+              }}
             >
-              <Send size={14} strokeWidth={2} />
-            </button>
+              {isTyping ? (
+                <Square size={11} strokeWidth={0} className="fill-white" />
+              ) : (
+                <ArrowUp size={18} strokeWidth={2.5} />
+              )}
+            </motion.button>
           </div>
-          <p className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-[#C8C0B8]">Enter to send · Shift+Enter for new line</p>
+
+          {/* Helper text — focus only */}
+          <p
+            className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-[#C8C0B8] transition-opacity duration-150"
+            style={{ opacity: inputFocused ? 1 : 0, pointerEvents: "none" }}
+          >
+            Enter to send · Shift+Enter for new line
+          </p>
         </div>
       </div>
 

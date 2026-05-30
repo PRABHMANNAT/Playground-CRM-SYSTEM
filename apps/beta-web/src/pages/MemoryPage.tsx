@@ -1,651 +1,731 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Hash,
+  MoreHorizontal,
+  RefreshCw,
+  Sparkles,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { SiSlack } from "react-icons/si";
 import { TbChevronDown } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
-import { FileTextIcon, SearchIcon } from "../components/ui/AppIcons";
+import Avatar from "../components/ui/Avatar";
 import { useAuth } from "../context/AuthContext";
-import {
-  createJoinCode,
-  getCommunicationThreads,
-  getDocs,
-  listJoinCodes,
-  revokeJoinCode,
-  uploadDoc,
-  type CommunicationThreadSummary,
-  type ProjectJoinCode
-} from "../lib/api";
-import type { Doc } from "../lib/types";
-import { useWorkspaceStore } from "../store/workspaceStore";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 type MemoryTab = "all" | "source-docs" | "communications";
+type DocStatus = "ready" | "processing" | "failed";
 
-type TypeVisual = {
-  bg: string;
-  iconColor: string;
+type RichDoc = {
+  id: string;
+  title: string;
+  filename: string;
+  description: string;
+  sizeLabel: string;
+  pageCount: number;
+  uploadedAt: string;
+  uploadedBy: { name: string; initials: string };
+  lastOpenedAt: string;
+  status: DocStatus;
+  indexed: boolean;
 };
 
-const tabOptions: Array<{ id: MemoryTab; label: string }> = [
-  { id: "all", label: "ALL" },
-  { id: "source-docs", label: "SOURCE DOCS" },
-  { id: "communications", label: "COMMUNICATIONS" }
+type SlackChannel = {
+  id: string;
+  name: string;
+  memberCount: number;
+};
+
+// ─── Mock Data ────────────────────────────────────────────────────────────────
+
+const MOCK_DOCS: RichDoc[] = [
+  { id: "1", title: "BloomFast PRD v2", filename: "BloomFast_PRD_v2.pdf", description: "BloomFast is an on-demand flower delivery marketplace connecting buyers to local florists. Covers buyer ordering, florist management, and driver assignment.", sizeLabel: "2.4 MB", pageCount: 47, uploadedAt: "Apr 18, 2026", uploadedBy: { name: "Sarah Chen", initials: "SC" }, lastOpenedAt: "2h ago", status: "ready", indexed: true },
+  { id: "2", title: "SRS Document", filename: "BloomFast_SRS_v1.pdf", description: "System requirements specification for BloomFast MVP. Covers authentication, order flow, payment integration, and driver assignment module.", sizeLabel: "1.8 MB", pageCount: 32, uploadedAt: "Apr 17, 2026", uploadedBy: { name: "Sarah Chen", initials: "SC" }, lastOpenedAt: "yesterday", status: "ready", indexed: true },
+  { id: "3", title: "Driver assignment spec", filename: "Driver_Assignment_Spec.pdf", description: "Technical specification for the driver assignment algorithm, covering proximity-based matching, availability windows, and ETA calculation logic.", sizeLabel: "890 KB", pageCount: 14, uploadedAt: "Apr 22, 2026", uploadedBy: { name: "Maya Reddy", initials: "MR" }, lastOpenedAt: "5d ago", status: "ready", indexed: true },
+  { id: "4", title: "OAuth removal RFC", filename: "OAuth_Removal_RFC.pdf", description: "Request for comments on removing OAuth from v1 scope. Proposes magic-link as the sole auth mechanism for beta launch, deferring OAuth to v2.", sizeLabel: "320 KB", pageCount: 6, uploadedAt: "Apr 22, 2026", uploadedBy: { name: "Devraj Patel", initials: "DP" }, lastOpenedAt: "just now", status: "processing", indexed: false },
 ];
 
-const typeVisuals: Record<Doc["type"], TypeVisual> = {
-  prd: { bg: "rgba(45,74,62,0.10)", iconColor: "#B8543D" },
-  srs: { bg: "rgba(45,74,62,0.10)", iconColor: "#B8543D" },
-  spec: { bg: "rgba(120,113,108,0.10)", iconColor: "#5A5450" }
-};
+const MOCK_CHANNELS: SlackChannel[] = [
+  { id: "c1", name: "engineering", memberCount: 32 },
+  { id: "c2", name: "product", memberCount: 28 },
+  { id: "c3", name: "design", memberCount: 14 },
+  { id: "c4", name: "general", memberCount: 47 },
+  { id: "c5", name: "stand-ups", memberCount: 18 },
+  { id: "c6", name: "incidents", memberCount: 12 },
+];
 
-const extensionMap: Record<Doc["type"], string> = {
-  prd: ".pdf",
-  srs: ".pdf",
-  spec: ".pdf"
-};
+const SEARCH_PLACEHOLDERS = [
+  "Ask anything about uploaded docs or Slack discussions…",
+  "What did we decide about OAuth?",
+  "Summarize this week's spec changes",
+  "Who owns the driver assignment module?",
+];
 
-function getDocTab(doc: Doc): Exclude<MemoryTab, "all" | "communications"> {
-  void doc;
-  return "source-docs";
+// ─── Toast ────────────────────────────────────────────────────────────────────
+
+function Toast({ message, visible, type = "teal" }: { message: string; visible: boolean; type?: "teal" | "terracotta" }) {
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          className="fixed right-6 top-6 z-[600] flex items-center gap-2 rounded-xl px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+          style={{ background: type === "teal" ? "#2A9D8F" : "#C84A1F" }}
+        >
+          <Check size={13} strokeWidth={2} className="text-white" />
+          <span className="font-sans text-[13px] font-medium text-white">{message}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }
 
-function asText(value: unknown) {
-  if (typeof value === "string") return value;
-  if (value === null || value === undefined) return "";
-  return String(value);
+function useToast() {
+  const [state, setState] = useState({ visible: false, message: "", type: "teal" as "teal" | "terracotta" });
+  const show = (message: string, type: "teal" | "terracotta" = "teal") => {
+    setState({ visible: true, message, type });
+    setTimeout(() => setState((s) => ({ ...s, visible: false })), 2500);
+  };
+  return { toastState: state, showToast: show };
 }
 
-function isDocArray(value: unknown): value is Doc[] {
-  return Array.isArray(value);
+// ─── Drop Zone ────────────────────────────────────────────────────────────────
+
+type UploadState = "idle" | "selected" | "uploading" | "success";
+
+function DropZone({
+  onUploaded,
+  showToast,
+}: {
+  onUploaded: (doc: RichDoc) => void;
+  showToast: (msg: string, type?: "teal" | "terracotta") => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadState, setUploadState] = useState<UploadState>("idle");
+  const [progress, setProgress] = useState(0);
+
+  const handleFile = (file: File) => {
+    const ok = file.name.toLowerCase().endsWith(".pdf") || file.name.toLowerCase().endsWith(".docx");
+    if (!ok) { showToast("Only PDF or DOCX files are supported.", "terracotta"); return; }
+    if (file.size > 25 * 1024 * 1024) { showToast("File must be under 25 MB.", "terracotta"); return; }
+    setSelectedFile(file);
+    setUploadState("selected");
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  };
+
+  const handleUpload = () => {
+    if (!selectedFile || uploadState === "uploading") return;
+    setUploadState("uploading");
+    setProgress(0);
+
+    const interval = setInterval(() => setProgress((p) => Math.min(p + 7, 92)), 80);
+
+    setTimeout(() => {
+      clearInterval(interval);
+      setProgress(100);
+      setTimeout(() => {
+        setUploadState("success");
+        const sizeMB = (selectedFile.size / 1024 / 1024).toFixed(1);
+        const newDoc: RichDoc = {
+          id: `new-${Date.now()}`,
+          title: selectedFile.name.replace(/\.(pdf|docx)$/i, ""),
+          filename: selectedFile.name,
+          description: "Newly uploaded project memory document.",
+          sizeLabel: `${sizeMB} MB`,
+          pageCount: 0,
+          uploadedAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+          uploadedBy: { name: "Local Dev", initials: "LD" },
+          lastOpenedAt: "just now",
+          status: "processing",
+          indexed: false,
+        };
+        onUploaded(newDoc);
+        showToast("Document uploaded — processing…");
+        setTimeout(() => {
+          setUploadState("idle");
+          setSelectedFile(null);
+          setProgress(0);
+        }, 900);
+      }, 400);
+    }, 2100);
+  };
+
+  const formatBytes = (b: number) => b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
+
+  return (
+    <div>
+      {/* Drop zone */}
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className="relative flex h-[148px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all duration-150"
+        style={{
+          borderColor: isDragging ? "#C84A1F" : uploadState === "success" ? "#2A9D8F" : "var(--border-stronger)",
+          background: isDragging ? "var(--tint-terracotta)" : uploadState === "success" ? "rgba(42,157,143,0.04)" : "var(--bg-inset)",
+        }}
+      >
+        {uploadState === "uploading" ? (
+          <div className="flex w-full flex-col items-center gap-3 px-8">
+            <RefreshCw size={24} strokeWidth={1.7} className="animate-spin text-[#C84A1F]" />
+            <p className="font-sans text-[13px] font-medium text-[#1A1714]">Uploading {selectedFile?.name}</p>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8E0D3]">
+              <motion.div
+                className="h-full rounded-full bg-[#C84A1F]"
+                animate={{ width: `${progress}%` }}
+                transition={{ ease: "linear", duration: 0.1 }}
+              />
+            </div>
+            <p className="font-mono text-[10px] text-[#8A8378]">{progress}%</p>
+          </div>
+        ) : uploadState === "selected" && selectedFile ? (
+          <div className="flex items-center gap-4 px-6">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(200,74,31,0.08)]">
+              <FileText size={20} strokeWidth={1.7} className="text-[#C84A1F]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-sans text-[14px] font-medium text-[#1A1714]">{selectedFile.name}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#8A8378]">
+                {formatBytes(selectedFile.size)} · {selectedFile.name.toLowerCase().endsWith(".pdf") ? "PDF" : "DOCX"}
+              </p>
+            </div>
+            <button type="button" onClick={() => { setSelectedFile(null); setUploadState("idle"); }} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8378] hover:text-[#C84A4A]">
+              Remove ✕
+            </button>
+          </div>
+        ) : uploadState === "success" ? (
+          <div className="flex flex-col items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(42,157,143,0.12)]">
+              <Check size={20} strokeWidth={2} className="text-[#2A9D8F]" />
+            </div>
+            <p className="font-sans text-[13px] font-medium text-[#2A9D8F]">Upload complete</p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2">
+            <UploadCloud size={28} strokeWidth={1.4} style={{ color: isDragging ? "#C84A1F" : "#8A8378" }} />
+            <p className="font-sans text-[13px] font-medium" style={{ color: isDragging ? "#C84A1F" : "#1A1714" }}>
+              Drag and drop your PDF or DOCX here
+            </p>
+            <p className="font-sans text-[11px] text-[#8A8378]">or</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-full border border-[#1A1714] bg-transparent px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]"
+            >
+              Choose File
+            </button>
+          </div>
+        )}
+        <input ref={fileInputRef} type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
+      </div>
+      <p className="mt-2 text-center font-mono text-[10px] text-[#C8C0B8]">Max 25 MB · PDF or DOCX only</p>
+
+      {/* Upload button row */}
+      <AnimatePresence>
+        {uploadState === "selected" && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="mt-4 flex items-center justify-between overflow-hidden"
+          >
+            <p className="font-mono text-[10px] text-[#8A8378]">Stored as immutable project memory evidence.</p>
+            <button
+              type="button"
+              onClick={handleUpload}
+              className="rounded-full bg-[#C84A1F] px-6 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
+            >
+              Upload
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 
-function isCommunicationThreadArray(value: unknown): value is CommunicationThreadSummary[] {
-  return Array.isArray(value);
+// ─── Doc Context Menu ─────────────────────────────────────────────────────────
+
+function DocMenu({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: () => void; showToast: (m: string, t?: "teal" | "terracotta") => void }) {
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-7 w-7 items-center justify-center rounded-md text-[#8A8378] transition-colors hover:bg-[#FAF7F1] hover:text-[#1A1714]">
+        <MoreHorizontal size={16} strokeWidth={1.8} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.1 }}
+            className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-[#E8E0D3] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+            {[
+              { label: "Open", icon: FileText, action: () => { navigate(`/memory/docs/${doc.id}/view`); setOpen(false); } },
+              { label: "Download original", icon: Download, action: () => { showToast("Downloading…"); setOpen(false); } },
+              { label: "Copy doc ID", icon: Copy, action: () => { navigator.clipboard?.writeText(doc.id); showToast("Copied to clipboard"); setOpen(false); } },
+            ].map(({ label, icon: Icon, action }) => (
+              <button key={label} type="button" onClick={action} className="flex w-full items-center gap-3 px-4 py-2.5 font-sans text-[13px] text-[#1A1714] hover:bg-[#FAF7F1]">
+                <Icon size={14} strokeWidth={1.7} className="text-[#8A8378]" /> {label}
+              </button>
+            ))}
+            <div className="h-px bg-[#F2EDE6]" />
+            <button type="button" onClick={() => { onRemove(); setOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 font-sans text-[13px] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.04)]">
+              <X size={14} strokeWidth={1.7} /> Remove from memory
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 
-function getFilename(doc: Doc) {
-  const name = asText(doc.fileName || doc.name || "Untitled source");
-  if (doc.fileName) return name;
-  return `${name}${extensionMap[doc.type] ?? ".pdf"}`;
+// ─── Doc Card ─────────────────────────────────────────────────────────────────
+
+function DocCard({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: (id: string) => void; showToast: (m: string, t?: "teal" | "terracotta") => void }) {
+  const navigate = useNavigate();
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  return (
+    <>
+      <motion.div
+        layout
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.18 }}
+        className="group cursor-pointer rounded-xl border border-[#E8E0D3] bg-white p-5 transition-all duration-150 hover:-translate-y-px hover:border-[#D4CABA] hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]"
+        onClick={() => navigate(`/memory/docs/${doc.id}/view`)}
+      >
+        <div className="flex items-start gap-4">
+          {/* Icon */}
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(200,74,31,0.08)]">
+            <FileText size={20} strokeWidth={1.7} className="text-[#C84A1F]" />
+          </div>
+
+          {/* Content */}
+          <div className="min-w-0 flex-1">
+            <p className="font-sans text-[15px] font-medium text-[#1A1714]">{doc.title}</p>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-[#8A8378]">
+              <span>{doc.filename}</span>
+              <span>·</span>
+              <span>{doc.uploadedAt}</span>
+            </div>
+            <p className="mt-2 line-clamp-2 font-sans text-[12px] leading-relaxed text-[#5A5450]">{doc.description}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#8A8378]">
+              <span>{doc.sizeLabel}</span>
+              {doc.pageCount > 0 && <><span>·</span><span>{doc.pageCount} pages</span></>}
+              <span>·</span>
+              <span className="flex items-center gap-1">
+                <Avatar seed={doc.uploadedBy.name} size={14} name={doc.uploadedBy.name} />
+                by {doc.uploadedBy.name}
+              </span>
+              <span>·</span>
+              <span>Last opened {doc.lastOpenedAt}</span>
+            </div>
+          </div>
+
+          {/* Right column */}
+          <div className="flex flex-col items-end gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            {/* Status */}
+            {doc.status === "processing" ? (
+              <div className="flex items-center gap-1.5 rounded-full bg-[rgba(229,166,99,0.1)] px-2.5 py-1">
+                <motion.span className="h-1.5 w-1.5 rounded-full bg-[#E5A663]" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 1.2, repeat: Infinity }} />
+                <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#E5A663]">Processing</span>
+              </div>
+            ) : doc.status === "failed" ? (
+              <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F]">Failed</span>
+            ) : (
+              <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#2A9D8F]">Ready</span>
+            )}
+            {/* Socrates indexed */}
+            {doc.indexed && (
+              <div title="Indexed by Socrates" className="flex items-center gap-1 text-[#C84A1F] opacity-80 hover:opacity-100">
+                <Sparkles size={12} strokeWidth={1.8} />
+              </div>
+            )}
+            {/* Menu */}
+            <DocMenu doc={doc} onRemove={() => setShowConfirm(true)} showToast={showToast} />
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Remove confirmation */}
+      <AnimatePresence>
+        {showConfirm && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center">
+            <div className="absolute inset-0 bg-[#1A1714]/40" onClick={() => setShowConfirm(false)} />
+            <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="relative z-10 w-full max-w-[400px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">Remove Document</p>
+              <p className="mt-3 font-sans text-[14px] leading-relaxed text-[#1A1714]">
+                Remove <strong>{doc.title}</strong> from project memory? Socrates will no longer be able to reference it.
+              </p>
+              <div className="mt-6 flex items-center justify-end gap-3">
+                <button type="button" onClick={() => setShowConfirm(false)} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+                <button type="button" onClick={() => { onRemove(doc.id); setShowConfirm(false); showToast(`${doc.title} removed`, "terracotta"); }} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">
+                  Remove
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
 }
+
+// ─── Channel Picker ───────────────────────────────────────────────────────────
+
+function ChannelPicker({ connectedIds, onToggle }: { connectedIds: Set<string>; onToggle: (id: string) => void }) {
+  const navigate = useNavigate();
+  const connected = MOCK_CHANNELS.filter((c) => connectedIds.has(c.id));
+  const available = MOCK_CHANNELS.filter((c) => !connectedIds.has(c.id));
+
+  return (
+    <div className="flex flex-col items-center">
+      {/* Header */}
+      <div className="mb-8 flex flex-col items-center gap-3">
+        <SiSlack size={32} color="#4A154B" />
+        <p className="font-sans text-[20px] font-medium text-[#1A1714]">
+          {connectedIds.size > 0 ? "Slack channels" : "Connect Slack channels"}
+        </p>
+        <p className="max-w-prose text-center font-sans text-[13px] leading-relaxed text-[#8A8378]">
+          Choose which channels Socrates should learn from. Messages stay in Slack — Socrates only indexes content for retrieval.
+        </p>
+      </div>
+
+      {/* Connected section */}
+      <AnimatePresence>
+        {connected.length > 0 && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#8A8378]">Connected</p>
+            <div className="mb-6 flex flex-col gap-2">
+              {connected.map((ch) => (
+                <motion.div
+                  key={ch.id}
+                  layout
+                  className="flex items-center gap-3 rounded-lg border-l-[3px] border-[#2A9D8F] bg-white px-4 py-3"
+                  style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderRight: "1px solid #E8E0D3", borderTop: "1px solid #E8E0D3", borderBottom: "1px solid #E8E0D3" }}
+                >
+                  <Hash size={14} strokeWidth={1.8} className="text-[#2A9D8F]" />
+                  <div className="flex-1">
+                    <span className="font-mono text-[13px] text-[#1A1714]">#{ch.name}</span>
+                    <span className="ml-2 font-mono text-[10px] text-[#8A8378]">{ch.memberCount} members</span>
+                  </div>
+                  <span className="flex items-center gap-1 font-mono text-[10px] text-[#2A9D8F]">
+                    <Check size={11} strokeWidth={2.5} /> Connected
+                  </span>
+                  <button type="button" onClick={() => onToggle(ch.id)} className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8378] opacity-0 transition-opacity hover:text-[#C84A4A] group-hover:opacity-100 hover:opacity-100">
+                    Disconnect
+                  </button>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Available section */}
+      {available.length > 0 && (
+        <div className="w-full">
+          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#8A8378]">Available Channels</p>
+          <div className="grid grid-cols-2 gap-3">
+            {available.map((ch) => (
+              <div key={ch.id} className="flex items-center gap-3 rounded-lg border border-[#E8E0D3] bg-white px-4 py-3.5 transition-all hover:-translate-y-px hover:border-[#D4CABA]">
+                <Hash size={14} strokeWidth={1.8} className="text-[#8A8378]" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[12px] text-[#1A1714]">#{ch.name}</p>
+                  <p className="font-mono text-[10px] text-[#8A8378]">{ch.memberCount} members</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggle(ch.id)}
+                  className="rounded-full border border-[#E8E0D3] px-3 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[#5A5450] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]"
+                >
+                  + Connect
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Go to connectors link */}
+      <div className="mt-8 w-full rounded-xl border border-[rgba(200,74,31,0.2)] bg-[#FBEEE8] px-5 py-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-sans text-[13px] font-medium text-[#1A1714]">Slack OAuth not configured yet?</p>
+            <p className="mt-0.5 font-sans text-[12px] text-[#8A8378]">Connect your Slack workspace first in Integrations.</p>
+          </div>
+          <button type="button" onClick={() => navigate("/connectors?focus=slack")} className="flex-shrink-0 rounded-full bg-[#C84A1F] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-white hover:opacity-90">
+            Connect Slack →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function MemoryPage() {
   const navigate = useNavigate();
   const { activeProject, projects, selectProject } = useAuth();
-  const id = useWorkspaceStore((state) => state.activeProjectId);
-  const quickFileRef = useRef<HTMLInputElement | null>(null);
-
-  const [docs, setDocs] = useState<Doc[]>([]);
-  const [communicationThreads, setCommunicationThreads] = useState<CommunicationThreadSummary[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [docs, setDocs] = useState<RichDoc[]>(MOCK_DOCS);
   const [activeTab, setActiveTab] = useState<MemoryTab>("all");
-  const [isUploading, setIsUploading] = useState(false);
-  const [quickMode, setQuickMode] = useState<"pdf" | "docx">("pdf");
-  const [quickFile, setQuickFile] = useState<File | null>(null);
-  const [joinCodes, setJoinCodes] = useState<ProjectJoinCode[]>([]);
-  const [newJoinCode, setNewJoinCode] = useState<ProjectJoinCode | null>(null);
-  const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
-  const [joinCodeBusy, setJoinCodeBusy] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [connectedChannels, setConnectedChannels] = useState<Set<string>>(new Set());
+  const { toastState, showToast } = useToast();
 
-  const loadDocs = useCallback(async () => {
-    if (!id) return;
-    const [docItems, threadItems] = await Promise.all([
-      getDocs(id),
-      getCommunicationThreads(id).catch(() => [] as CommunicationThreadSummary[])
-    ]);
-    setDocs(isDocArray(docItems) ? docItems.map((item) => ({ ...item })) : []);
-    setCommunicationThreads(isCommunicationThreadArray(threadItems) ? threadItems : []);
-    setLoadError(null);
-  }, [id]);
-
+  // Cycle search placeholder
   useEffect(() => {
-    let isCancelled = false;
-    void loadDocs().catch((error) => {
-      if (!isCancelled) setLoadError(error instanceof Error ? error.message : "Could not load project memory.");
-    });
+    if (searchFocused || searchQuery) return;
+    const t = setInterval(() => setPlaceholderIndex((i) => (i + 1) % SEARCH_PLACEHOLDERS.length), 4000);
+    return () => clearInterval(t);
+  }, [searchFocused, searchQuery]);
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [loadDocs]);
-
+  // CMD+K focus
   useEffect(() => {
-    let isCancelled = false;
-    if (!id) return;
-    void listJoinCodes(id)
-      .then((codes) => {
-        if (!isCancelled) {
-          setJoinCodes(codes);
-          setJoinCodeError(null);
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) setJoinCodes([]);
-      });
-    return () => {
-      isCancelled = true;
+    const h = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); searchRef.current?.focus(); }
     };
-  }, [id]);
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, []);
 
+  // Flip processing docs to ready after a delay
   useEffect(() => {
-    if (!id || !docs.some((doc) => doc.status === "processing")) return;
-    const intervalId = window.setInterval(() => {
-      void loadDocs().catch((error) => setLoadError(error instanceof Error ? error.message : "Could not refresh document status."));
-    }, 3000);
+    const processingIds = docs.filter((d) => d.status === "processing").map((d) => d.id);
+    if (processingIds.length === 0) return;
+    const timers = processingIds.map((docId) =>
+      window.setTimeout(() => {
+        setDocs((prev) => prev.map((d) => d.id === docId ? { ...d, status: "ready" as DocStatus, indexed: true } : d));
+      }, 2500)
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [docs.map((d) => d.id + d.status).join(",")]); // eslint-disable-line
 
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [docs, id, loadDocs]);
+  const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && searchQuery.trim()) {
+      navigate(`/socrates?prefill=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
 
-  const visibleDocs = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+  const handleUploaded = (newDoc: RichDoc) => {
+    setDocs((prev) => [newDoc, ...prev]);
+  };
 
-    return docs.filter((doc) => {
-      const matchesTab = activeTab === "all" ? true : activeTab === "communications" ? false : getDocTab(doc) === activeTab;
-      if (!matchesTab) {
-        return false;
-      }
+  const handleRemoveDoc = (docId: string) => {
+    setDocs((prev) => prev.filter((d) => d.id !== docId));
+  };
 
-      if (!query) {
-        return true;
-      }
-
-      return [doc.name, doc.excerpt, doc.uploadedBy, doc.uploadedAt].some((value) =>
-        asText(value).toLowerCase().includes(query)
-      );
+  const toggleChannel = (channelId: string) => {
+    setConnectedChannels((prev) => {
+      const next = new Set(prev);
+      if (next.has(channelId)) next.delete(channelId);
+      else next.add(channelId);
+      return next;
     });
-  }, [activeTab, docs, searchQuery]);
-
-  const visibleCommunicationThreads = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (activeTab === "source-docs") return [];
-    return communicationThreads.filter((thread) => {
-      if (activeTab !== "all" && activeTab !== "communications") return false;
-      if (!query) return true;
-      return [
-        thread.subject ?? "",
-        thread.accountLabel,
-        thread.latestMessage?.senderLabel ?? "",
-        thread.latestMessage?.excerpt ?? ""
-      ].some((value) => asText(value).toLowerCase().includes(query));
-    });
-  }, [activeTab, communicationThreads, searchQuery]);
-
-  const handleQuickFileSelect = (file: File | null) => {
-    if (!file) return;
-    const isPdf = file.name.toLowerCase().endsWith(".pdf");
-    const isDocx = file.name.toLowerCase().endsWith(".docx");
-    if ((quickMode === "pdf" && !isPdf) || (quickMode === "docx" && !isDocx)) {
-      setQuickFile(null);
-      setUploadError(`Select a ${quickMode.toUpperCase()} file for this upload mode.`);
-      if (quickFileRef.current) quickFileRef.current.value = "";
-      return;
-    }
-    setUploadError(null);
-    setQuickFile(file);
+    const ch = MOCK_CHANNELS.find((c) => c.id === channelId);
+    if (ch) showToast(connectedChannels.has(channelId) ? `#${ch.name} disconnected` : `#${ch.name} connected`);
   };
 
-  const handleQuickUpload = async () => {
-    if (isUploading) return;
+  const filteredDocs = docs.filter((d) => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return [d.title, d.filename, d.description, d.uploadedBy.name].some((s) => s.toLowerCase().includes(q));
+  });
 
-    setIsUploading(true);
-    setUploadError(null);
-    try {
-      if (!id) throw new Error("No active beta project is selected.");
-      if (!quickFile) return;
-      const nextDoc = await uploadDoc(id, quickFile);
-      setDocs((current) => [{ ...nextDoc }, ...current]);
-      void loadDocs().catch(() => undefined);
-      setQuickFile(null);
-      if (quickFileRef.current) quickFileRef.current.value = "";
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : "Upload failed.");
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleCreateJoinCode = async () => {
-    if (!id || joinCodeBusy) return;
-    setJoinCodeBusy(true);
-    setJoinCodeError(null);
-    try {
-      const code = await createJoinCode(id);
-      setNewJoinCode(code);
-      setJoinCodes((current) => [code, ...current]);
-      await navigator.clipboard?.writeText(code.code ?? "").catch(() => undefined);
-    } catch (error) {
-      setJoinCodeError(error instanceof Error ? error.message : "Could not create workspace code.");
-    } finally {
-      setJoinCodeBusy(false);
-    }
-  };
-
-  const handleRevokeJoinCode = async (codeId: string) => {
-    if (!id) return;
-    try {
-      await revokeJoinCode(id, codeId);
-      setJoinCodes((current) => current.map((code) => (code.id === codeId ? { ...code, revokedAt: new Date().toISOString() } : code)));
-    } catch (error) {
-      setJoinCodeError(error instanceof Error ? error.message : "Could not revoke workspace code.");
-    }
-  };
+  const showAll = activeTab === "all";
+  const showDocs = activeTab === "source-docs" || showAll;
+  const showComms = activeTab === "communications" || showAll;
+  const docsInAll = showAll ? filteredDocs.slice(0, 3) : filteredDocs;
 
   return (
-    <section className="relative h-full overflow-y-auto bg-bg">
+    <section className="relative h-full overflow-y-auto" style={{ background: "var(--bg-page)" }}>
       <div className="flex min-h-full">
-        <div className="flex-1 px-12 py-10">
-          <div className="max-w-[920px]">
-            <div>
-              <p className="mb-2 font-sans text-[11px] tracking-[0.18em] text-[#5A5450]">MEMORY</p>
-              <h1 className="font-sans text-[56px] leading-none text-[#1A1612]">Project memory</h1>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="h-[3px] w-10 rounded-full bg-[#5A5450]" />
-                <span className="h-[3px] w-5 rounded-full bg-[rgba(26,22,18,0.08)]" />
-              </div>
-              <p className="mb-10 mt-4 max-w-[760px] font-sans text-[15px] leading-7 text-[#78716C]">
-                Upload project docs, connect selected Slack discussions, and ask Socrates from one shared project memory.
-              </p>
-              {projects.length > 1 ? (
-                <div className="relative mb-8 max-w-[460px]">
-                  <p className="font-mono text-[11px] tracking-[0.16em] text-[#78716C]">WORKSPACE</p>
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceMenuOpen((open) => !open)}
-                    className="mt-2 flex w-full items-center justify-between gap-4 rounded-2xl border border-[rgba(26,22,18,0.10)] bg-white px-4 py-3.5 text-left font-sans text-[14px] text-[#1A1612] shadow-[0_8px_24px_rgba(26,22,18,0.04)] transition-colors hover:border-[#B8543D]/40"
-                  >
-                    <span className="truncate">{activeProject?.name ?? "Choose workspace"}</span>
-                    <TbChevronDown
-                      aria-hidden="true"
-                      className={[
-                        "h-4 w-4 flex-shrink-0 text-[#B8543D] transition-transform",
-                        workspaceMenuOpen ? "rotate-180" : ""
-                      ].join(" ")}
-                    />
-                  </button>
-                  <AnimatePresence>
-                    {workspaceMenuOpen ? (
-                      <motion.div
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.16 }}
-                        className="absolute z-30 mt-2 max-h-[280px] w-full overflow-y-auto rounded-2xl border border-[rgba(26,22,18,0.10)] bg-white p-2 shadow-[0_18px_50px_rgba(26,22,18,0.12)]"
-                      >
-                        {projects.map((project) => (
-                          <button
-                            key={project.id}
-                            type="button"
-                            onClick={() => {
-                              void selectProject(project.id);
-                              setWorkspaceMenuOpen(false);
-                            }}
-                            className={[
-                              "block w-full rounded-xl px-3 py-2.5 text-left font-sans text-[13px] transition-colors",
-                              activeProject?.id === project.id
-                                ? "bg-[#1A1612] text-white"
-                                : "text-[#3D3834] hover:bg-[#FAF8F5]"
-                            ].join(" ")}
-                          >
-                            <span className="block truncate">{project.name}</span>
-                          </button>
-                        ))}
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
+        <div className="flex-1 px-10 py-10">
+          <div className="max-w-[900px]">
+
+            {/* Page header */}
+            <div className="mb-8 flex items-start justify-between">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">Memory</p>
+                <h1 className="mt-2 font-sans text-[52px] font-medium leading-none tracking-tight text-[#1A1714]">Project memory</h1>
+                <div className="mt-3 flex flex-col gap-1.5">
+                  <span className="h-[3px] w-20 rounded-full bg-[#C84A1F]" />
+                  <span className="h-[3px] w-10 rounded-full bg-[#E8E0D3]" />
                 </div>
-              ) : null}
+                <p className="mt-4 max-w-[600px] font-sans text-[14px] leading-relaxed text-[#8A8378]">
+                  Upload project docs, connect Slack discussions, and ask Socrates from one shared project memory.
+                </p>
+              </div>
+              <p className="mt-2 flex-shrink-0 font-mono text-[10px] text-[#8A8378]">
+                {docs.length} docs · {connectedChannels.size} channels · indexed 2 min ago
+              </p>
             </div>
 
-            <div className="mb-10 rounded-[20px] border border-[rgba(26,22,18,0.08)] bg-white p-6 shadow-[0_4px_20px_rgba(26,22,18,0.04)]">
-              <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] tracking-[0.16em] text-[rgba(120,113,108,0.65)]">UPLOAD</p>
-                  <p className="mt-2 font-sans text-[18px] font-medium text-[#1A1612]">Add project documents</p>
-                  <p className="mt-2 max-w-[520px] font-sans text-[13px] leading-6 text-[#78716C]">
-                    Upload PDF or DOCX documents. Socrates answers only from uploaded project memory in this beta.
+            {/* Workspace selector (multi-project) */}
+            {projects.length > 1 && (
+              <div className="relative mb-8 max-w-[460px]">
+                <p className="font-mono text-[11px] tracking-[0.16em] text-[#8A8378]">WORKSPACE</p>
+                <button type="button" onClick={() => setWorkspaceMenuOpen((o) => !o)}
+                  className="mt-2 flex w-full items-center justify-between gap-4 rounded-2xl border border-[#E8E0D3] bg-white px-4 py-3.5 font-sans text-[14px] text-[#1A1714] shadow-[0_4px_20px_rgba(0,0,0,0.04)] transition-colors hover:border-[#C84A1F]/40">
+                  <span className="truncate">{activeProject?.name ?? "Choose workspace"}</span>
+                  <TbChevronDown className={`h-4 w-4 flex-shrink-0 text-[#C84A1F] transition-transform ${workspaceMenuOpen ? "rotate-180" : ""}`} />
+                </button>
+                <AnimatePresence>
+                  {workspaceMenuOpen && (
+                    <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.14 }}
+                      className="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-[#E8E0D3] bg-white p-2 shadow-[0_18px_50px_rgba(0,0,0,0.12)]">
+                      {projects.map((p) => (
+                        <button key={p.id} type="button" onClick={() => { void selectProject(p.id); setWorkspaceMenuOpen(false); }}
+                          className={`block w-full rounded-xl px-3 py-2.5 text-left font-sans text-[13px] transition-colors ${activeProject?.id === p.id ? "bg-[#1A1714] text-white" : "text-[#3D3834] hover:bg-[#FAF7F1]"}`}>
+                          {p.name}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {/* Upload card */}
+            <div className="mb-8 rounded-xl border border-[#E8E0D3] bg-white p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+              <div className="mb-5 flex items-start justify-between">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">Upload</p>
+                  <p className="mt-1.5 font-sans text-[18px] font-medium text-[#1A1714]">Add project documents</p>
+                  <p className="mt-1.5 font-sans text-[13px] leading-relaxed text-[#8A8378]">
+                    Socrates answers only from uploaded project memory in this beta.
                   </p>
                 </div>
-                <div className="flex flex-shrink-0 items-center gap-2">
-                  {([
-                    { id: "pdf" as const, label: "PDF" },
-                    { id: "docx" as const, label: "DOCX" }
-                  ] as const).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => {
-                        setQuickMode(option.id);
-                        setQuickFile(null);
-                        if (quickFileRef.current) quickFileRef.current.value = "";
-                      }}
-                      className={[
-                        "rounded-full px-3 py-1.5 font-sans text-[12px] transition-colors",
-                        quickMode === option.id
-                          ? "bg-[rgba(184,84,61,0.12)] text-[#B8543D]"
-                          : "bg-[#FAF8F5] text-[#5A5450] hover:bg-[rgba(26,22,18,0.06)]"
-                      ].join(" ")}
-                    >
-                      {option.label}
-                    </button>
+                <div className="flex items-center gap-2">
+                  {["PDF", "DOCX"].map((f) => (
+                    <span key={f} className="rounded-full bg-[rgba(200,74,31,0.06)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A1F]">{f}</span>
                   ))}
                 </div>
               </div>
-
-              <div className="mt-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <input
-                    ref={quickFileRef}
-                    type="file"
-                    accept={quickMode === "pdf" ? ".pdf,application/pdf" : ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
-                    onChange={(e) => handleQuickFileSelect(e.target.files?.[0] ?? null)}
-                    className="w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-3 font-sans text-[13px] text-[#1A1612]"
-                  />
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <span className="truncate font-sans text-[12px] text-[#78716C]">
-                      {quickFile ? quickFile.name : "No file selected"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-sans text-[12px] text-[#78716C]">
-                  Stored as immutable project memory evidence.
-                </p>
-                <button
-                  type="button"
-                  disabled={isUploading || quickFile === null}
-                  onClick={() => void handleQuickUpload()}
-                  className="inline-flex items-center justify-center rounded-xl bg-[#1A1612] px-5 py-3 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isUploading ? "Uploading…" : "Upload"}
-                </button>
-              </div>
-              {uploadError ? (
-                <p className="mt-3 rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
-                  {uploadError}
-                </p>
-              ) : null}
+              <DropZone onUploaded={handleUploaded} showToast={showToast} />
             </div>
 
-            <div className="mb-10 rounded-[20px] border border-[rgba(26,22,18,0.08)] bg-white p-6 shadow-[0_4px_20px_rgba(26,22,18,0.04)]">
-              <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-                <div>
-                  <p className="font-mono text-[11px] tracking-[0.16em] text-[rgba(120,113,108,0.65)]">SHARE WORKSPACE</p>
-                  <p className="mt-2 font-sans text-[18px] font-medium text-[#1A1612]">Invite a teammate</p>
-                  <p className="mt-2 max-w-[560px] font-sans text-[13px] leading-6 text-[#78716C]">
-                    Generate a one-time code so another email can join this workspace and see the same uploaded docs.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCreateJoinCode()}
-                  disabled={joinCodeBusy || !id}
-                  className="inline-flex items-center justify-center rounded-xl bg-[#1A1612] px-5 py-3 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {joinCodeBusy ? "Creating..." : "Create code"}
-                </button>
-              </div>
-              {newJoinCode?.code ? (
-                <div className="mt-5 rounded-2xl border border-[#B8543D]/20 bg-[#FFF7F2] p-4">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Shown once</p>
-                  <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <code className="font-mono text-[18px] tracking-[0.08em] text-[#1A1612]">{newJoinCode.code}</code>
+            {/* Search bar */}
+            <div className="mb-7 flex h-14 items-center gap-3 rounded-xl border px-5 transition-all duration-150"
+              style={{ background: "var(--bg-card)", borderColor: searchFocused ? "#C84A1F" : "var(--border-soft)", boxShadow: searchFocused ? "0 0 0 2px rgba(200,74,31,0.15)" : "0 2px 8px rgba(0,0,0,0.04)" }}>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ color: searchFocused ? "#C84A1F" : "#8A8378", flexShrink: 0, transition: "color 150ms" }}>
+                <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.6" />
+                <path d="M12.5 12.5L15.5 15.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={searchRef}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                onKeyDown={handleSearchKey}
+                placeholder={SEARCH_PLACEHOLDERS[placeholderIndex]}
+                className="min-w-0 flex-1 bg-transparent font-sans text-[14px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] placeholder:transition-all"
+              />
+              <kbd className="flex-shrink-0 rounded-md border border-[#E8E0D3] bg-[#FAF7F1] px-2.5 py-1 font-mono text-[11px] text-[#8A8378]">⌘K</kbd>
+            </div>
+
+            {/* Tabs */}
+            <div className="mb-7 flex border-b border-[#E8E0D3]">
+              {(["all", "source-docs", "communications"] as MemoryTab[]).map((tab) => {
+                const labels = { all: "All", "source-docs": "Source Docs", communications: "Communications" };
+                const counts = { all: docs.length + connectedChannels.size, "source-docs": docs.length, communications: connectedChannels.size };
+                const active = tab === activeTab;
+                return (
+                  <div key={tab} className="relative">
                     <button
                       type="button"
-                      onClick={() => void navigator.clipboard?.writeText(newJoinCode.code ?? "")}
-                      className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-2 font-sans text-[12px] text-[#1A1612] hover:bg-[#FAF8F5]"
+                      onClick={() => setActiveTab(tab)}
+                      className={`px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors ${active ? "text-[#1A1714]" : "text-[#8A8378] hover:text-[#5A5450]"}`}
                     >
-                      Copy
+                      {labels[tab]}
+                      <span className={`ml-1.5 ${active ? "text-[#8A8378]" : "text-[#C8C0B8]"}`}>({counts[tab]})</span>
                     </button>
+                    {active && (
+                      <motion.div layoutId="tab-underline" className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-[#C84A1F]" />
+                    )}
                   </div>
-                  <p className="mt-2 font-sans text-[12px] text-[#78716C]">
-                    Expires {new Date(newJoinCode.expiresAt).toLocaleString()}. Grants dev access.
-                  </p>
-                </div>
-              ) : null}
-              {joinCodes.length ? (
-                <div className="mt-5 space-y-2">
-                  {joinCodes.slice(0, 4).map((code) => {
-                    const inactive = Boolean(code.revokedAt) || code.useCount >= code.maxUses || new Date(code.expiresAt).getTime() < Date.now();
-                    return (
-                      <div key={code.id} className="flex items-center justify-between gap-3 rounded-xl border border-[rgba(26,22,18,0.08)] px-4 py-3">
-                        <div>
-                          <p className="font-mono text-[11px] tracking-[0.12em] text-[#5A5450]">{code.codePrefix}...</p>
-                          <p className="mt-1 font-sans text-[12px] text-[#78716C]">
-                            {inactive ? "Inactive" : "Active"} · {code.useCount}/{code.maxUses} used
-                          </p>
-                        </div>
-                        {!inactive ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleRevokeJoinCode(code.id)}
-                            className="rounded-lg px-3 py-2 font-sans text-[12px] text-[#9E3B2E] hover:bg-[#9E3B2E]/5"
-                          >
-                            Revoke
-                          </button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {joinCodeError ? (
-                <p className="mt-3 rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
-                  {joinCodeError}
-                </p>
-              ) : null}
-            </div>
-
-            <div
-              className="mb-10 flex h-16 items-center gap-4 rounded-[20px] border-[1.5px] border-[rgba(255,255,255,0.9)] bg-[rgba(255,255,255,0.7)] px-6"
-            >
-              <div className="flex-shrink-0 text-[rgba(120,113,108,0.6)]">
-                <SearchIcon className="h-5 w-5" />
-              </div>
-              <input
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Ask anything about uploaded docs or Slack discussions..."
-                className="min-w-0 flex-1 bg-transparent font-sans text-[15px] text-[#1A1612] outline-none placeholder:text-[rgba(120,113,108,0.6)]"
-              />
-              <span className="rounded-lg border border-[rgba(26,22,18,0.08)] bg-[rgba(0,0,0,0.04)] px-[10px] py-1 font-mono text-[12px] text-[rgba(120,113,108,0.6)]">
-                CMD K
-              </span>
-            </div>
-
-            <div className="mb-6 flex overflow-x-auto border-b border-[rgba(26,22,18,0.08)]">
-              {tabOptions.map((tab) => {
-                const active = tab.id === activeTab;
-
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={[
-                      "border-b-2 px-5 py-3 font-sans text-[12px] tracking-[0.12em] transition-colors",
-                      active ? "border-[#5A5450] text-[#1A1612]" : "border-transparent text-[#78716C] hover:text-[#1A1612]"
-                    ].join(" ")}
-                  >
-                    {tab.label}
-                  </button>
                 );
               })}
             </div>
 
-            <p className="mb-4 font-sans text-[11px] tracking-[0.18em] text-[#78716C]">
-              {activeTab === "communications" ? "COMMUNICATIONS" : "SOURCE DOCUMENTS"}
-            </p>
-            {loadError ? (
-              <div className="mb-4 rounded-[16px] border border-[#9E3B2E]/20 bg-white px-6 py-4">
-                <p className="font-sans text-[13px] leading-5 text-[#9E3B2E]">{loadError}</p>
-              </div>
-            ) : null}
+            {/* Content area */}
+            <AnimatePresence mode="wait">
+              {/* Source docs section */}
+              {(showDocs) && (
+                <motion.div key="docs-section" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-8">
+                  {showAll && <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#8A8378]">Source Documents</p>}
+                  <div className="flex flex-col gap-3">
+                    <AnimatePresence mode="popLayout">
+                      {docsInAll.map((doc) => (
+                        <DocCard key={doc.id} doc={doc} onRemove={handleRemoveDoc} showToast={showToast} />
+                      ))}
+                    </AnimatePresence>
+                    {docs.length === 0 && (
+                      <div className="rounded-xl border border-[#E8E0D3] bg-white px-6 py-8 text-center">
+                        <p className="font-sans text-[14px] text-[#8A8378]">No documents uploaded yet. Drag a PDF or DOCX above to get started.</p>
+                      </div>
+                    )}
+                  </div>
+                  {showAll && filteredDocs.length > 3 && (
+                    <button type="button" onClick={() => setActiveTab("source-docs")} className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A1F] hover:underline">
+                      Show all {filteredDocs.length} docs →
+                    </button>
+                  )}
+                </motion.div>
+              )}
 
-            <AnimatePresence mode="popLayout">
-              {visibleDocs.length > 0 || visibleCommunicationThreads.length > 0 ? (
-                <div>
-                  {visibleDocs.map((doc, index) => {
-                    const visual = typeVisuals[doc.type];
-                    const roundedClass =
-                      visibleDocs.length + visibleCommunicationThreads.length === 1
-                        ? "rounded-[16px]"
-                        : index === 0
-                          ? "rounded-t-[16px]"
-                          : index === visibleDocs.length + visibleCommunicationThreads.length - 1
-                            ? "rounded-b-[16px]"
-                            : "";
-
-                    return (
-                      <motion.article
-                        key={doc.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -8 }}
-                        transition={{ duration: 0.22, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                        className={[
-                          "relative cursor-pointer border border-[rgba(26,22,18,0.08)] bg-white px-6 py-5 transition-colors hover:bg-[#FAF8F5]",
-                          roundedClass,
-                          index > 0 ? "-mt-px" : ""
-                        ].join(" ")}
-                        onClick={() => navigate(`/memory/docs/${doc.id}/view`)}
-                      >
-                        <div className="flex items-start gap-4">
-                          <div
-                            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl"
-                            style={{ background: visual.bg, color: visual.iconColor }}
-                          >
-                            <FileTextIcon className="h-[18px] w-[18px]" />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="min-w-0 truncate font-sans text-[15px] font-medium text-[#1A1612]">{doc.name}</p>
-                              {doc.status === "processing" ? (
-                                <motion.span
-                                  className="ml-auto h-1.5 w-1.5 rounded-full bg-[#B8543D]"
-                                  animate={{ scale: [1, 1.35, 1], opacity: [1, 0.55, 1] }}
-                                  transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                                />
-                              ) : (
-                                <span
-                                  className="ml-auto h-1.5 w-1.5 rounded-full"
-                                  style={{ background: doc.status === "ready" ? "#B8543D" : "#9E3B2E" }}
-                                />
-                              )}
-                            </div>
-
-                            <div className="mt-1 flex flex-wrap items-center font-mono text-[12px] text-[#78716C]">
-                              <span>{getFilename(doc)}</span>
-                              <span className="mx-[6px]">·</span>
-                              <span>{asText(doc.uploadedAt) || "Uploaded"}</span>
-                            </div>
-
-                            <p
-                              className="mt-[10px] font-sans text-[13px] leading-[1.6] text-[#5A5450]"
-                              style={{
-                                display: "-webkit-box",
-                                overflow: "hidden",
-                                WebkitBoxOrient: "vertical",
-                                WebkitLineClamp: 2
-                              }}
-                            >
-                              {asText(doc.excerpt) || "Uploaded project memory document."}
-                            </p>
-                          </div>
-                        </div>
-                      </motion.article>
-                    );
-                  })}
-                  {visibleCommunicationThreads.map((thread, threadIndex) => {
-                    const index = visibleDocs.length + threadIndex;
-                    const itemCount = visibleDocs.length + visibleCommunicationThreads.length;
-                    const roundedClass =
-                      itemCount === 1
-                        ? "rounded-[16px]"
-                        : index === 0
-                          ? "rounded-t-[16px]"
-                          : index === itemCount - 1
-                            ? "rounded-b-[16px]"
-                            : "";
-                    return (
-                      <motion.article
-                        key={thread.threadId}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -8 }}
-                        transition={{ duration: 0.22, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                        className={[
-                          "relative border border-[rgba(26,22,18,0.08)] bg-white px-6 py-5",
-                          roundedClass,
-                          index > 0 ? "-mt-px" : ""
-                        ].join(" ")}
-                      >
-                        <div className="flex items-start gap-4">
-                          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(45,74,62,0.10)] text-[#2D4A3E]">
-                            <span className="font-sans text-[16px] font-medium">#</span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="min-w-0 truncate font-sans text-[15px] font-medium text-[#1A1612]">
-                                {thread.subject ?? "Slack conversation"}
-                              </p>
-                              <span className="ml-auto rounded-full bg-[#2D4A3E]/10 px-2 py-1 font-sans text-[11px] text-[#2D4A3E]">
-                                Slack
-                              </span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center font-mono text-[12px] text-[#78716C]">
-                              <span>{asText(thread.accountLabel) || "Slack"}</span>
-                              {thread.lastMessageAt ? (
-                                <>
-                                  <span className="mx-[6px]">·</span>
-                                  <span>{new Date(thread.lastMessageAt).toLocaleDateString()}</span>
-                                </>
-                              ) : null}
-                            </div>
-                            <p
-                              className="mt-[10px] font-sans text-[13px] leading-[1.6] text-[#5A5450]"
-                              style={{
-                                display: "-webkit-box",
-                                overflow: "hidden",
-                                WebkitBoxOrient: "vertical",
-                                WebkitLineClamp: 2
-                              }}
-                            >
-                              {thread.latestMessage?.excerpt
-                                ? `${asText(thread.latestMessage.senderLabel) || "Slack"}: ${asText(thread.latestMessage.excerpt)}`
-                                : "Synced Slack communication memory."}
-                            </p>
-                          </div>
-                        </div>
-                      </motion.article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-[16px] border border-[rgba(26,22,18,0.08)] bg-white px-6 py-8"
-                >
-                  <p className="font-sans text-[16px] tracking-[0.08em] text-[#1A1612]">
-                    {activeTab === "communications" ? "No communications found" : "No memory found"}
-                  </p>
-                  <p className="mt-2 font-sans text-[13px] text-[#78716C]">
-                    {activeTab === "communications"
-                      ? "Communication memory has not been connected for this workspace yet."
-                      : "Try a different query or switch tabs."}
-                  </p>
+              {/* Communications section */}
+              {showComms && (
+                <motion.div key="comms-section" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  {showAll && <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#8A8378]">Communications</p>}
+                  <div className="rounded-xl border border-[#E8E0D3] bg-white p-7">
+                    <ChannelPicker connectedIds={connectedChannels} onToggle={toggleChannel} />
+                  </div>
+                  {showAll && connectedChannels.size > 0 && (
+                    <button type="button" onClick={() => setActiveTab("communications")} className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A1F] hover:underline">
+                      Show all channels →
+                    </button>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
+
           </div>
         </div>
       </div>
+      <Toast message={toastState.message} visible={toastState.visible} type={toastState.type} />
     </section>
   );
 }

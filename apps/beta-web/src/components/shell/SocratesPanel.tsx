@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TbFileText } from "react-icons/tb";
 import { TbArrowUp } from "react-icons/tb";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useTimelineFilterStore } from "../../store/timelineFilterStore";
 import { SocratesProvider, useSocrates, type Message } from "../../context/SocratesContext";
 import { useAddSelectionToChat } from "../../hooks/useAddSelectionToChat";
 import { SocratesLogo } from "../ui/SocratesLogo";
@@ -318,8 +319,175 @@ function SuggestionChips({ onSelect }: { onSelect: (value: string) => void }) {
   );
 }
 
+// ─── Timeline Slice Panel ─────────────────────────────────────────────────────
+
+const TIMELINE_CATEGORY_CHIPS = [
+  { value: "frontend", label: "FRONTEND", bg: "#ECE9FB", text: "#7C6FD9" },
+  { value: "backend", label: "BACKEND", bg: "#E0F2F0", text: "#2A9D8F" },
+  { value: "database", label: "DATABASE", bg: "#FAEEDB", text: "#B47A1F" },
+  { value: "design", label: "DESIGN", bg: "#FBEEE8", text: "#C84A1F" },
+  { value: "product", label: "PRODUCT", bg: "#E8F0E0", text: "#5A8A3A" },
+];
+
+const TIMELINE_PLACEHOLDERS = [
+  "Show me everything Maya touched…",
+  "Only auth-related changes this month",
+  "What did Socrates log this week?",
+  "Changes that touched the DB schema",
+  "All pending approvals",
+];
+
+function TimelineSlicePanel() {
+  const { chips, animState, addChip, clearAll } = useTimelineFilterStore();
+  const [phIdx, setPhIdx] = useState(0);
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focused || query) return;
+    const t = setInterval(() => setPhIdx((i) => (i + 1) % TIMELINE_PLACEHOLDERS.length), 4000);
+    return () => clearInterval(t);
+  }, [focused, query]);
+
+  // Proactive panel pulse
+  const [pulsing, setPulsing] = useState(false);
+  useEffect(() => {
+    const h = () => { setPulsing(true); setTimeout(() => setPulsing(false), 600); };
+    window.addEventListener("timeline:suggest-filter", h);
+    return () => window.removeEventListener("timeline:suggest-filter", h);
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    addChip({ type: "text", value: query.trim(), label: query.trim() }, true);
+    setQuery("");
+  };
+
+  const usedCategories = chips.filter((c) => c.type === "category").map((c) => c.value);
+
+  return (
+    <div
+      className="relative flex h-full flex-col rounded-lg transition-all duration-150"
+      style={{ outline: pulsing ? "2px solid rgba(200,74,31,0.4)" : "2px solid transparent" }}
+    >
+      {/* Status line */}
+      {chips.length > 0 && (
+        <div className="mb-3 flex items-center justify-between">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A1F]">
+            {animState === "thinking" ? "Slicing…" : `Slicing · ${chips.length} filter${chips.length > 1 ? "s" : ""} active`}
+          </p>
+          <button type="button" onClick={clearAll} className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#C84A4A]">Clear</button>
+        </div>
+      )}
+
+      {/* Thinking indicator */}
+      {animState === "thinking" && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-[rgba(200,74,31,0.06)] px-3 py-2.5">
+          {[0,1,2].map((i) => (
+            <motion.span key={i} className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]"
+              animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.25 }} />
+          ))}
+          <span className="font-mono text-[10px] text-[#C84A1F]">Slicing timeline…</span>
+        </div>
+      )}
+
+      {/* Eyebrow */}
+      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C84A1F]">Slice the Timeline</p>
+      <p className="mt-1 font-sans text-[11px] text-[#8A8378]">Show me only…</p>
+
+      {/* Category chips */}
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {TIMELINE_CATEGORY_CHIPS.map((chip) => {
+          const isActive = usedCategories.includes(chip.value);
+          return (
+            <button
+              key={chip.value}
+              type="button"
+              onClick={() => isActive ? undefined : addChip({ type: "category", value: chip.value, label: chip.label }, true)}
+              disabled={isActive}
+              className="rounded-full py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] transition-all duration-150"
+              style={{
+                background: isActive ? chip.text : chip.bg,
+                color: isActive ? "#fff" : chip.text,
+                opacity: isActive ? 0.7 : 1,
+                transform: isActive ? "none" : "translateY(0)",
+                cursor: isActive ? "default" : "pointer",
+              }}
+              onMouseEnter={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.transform = "translateY(-1px)"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translateY(0)"; }}
+            >
+              {chip.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="my-4 h-px bg-[#E8E0D3] opacity-60" />
+
+      {/* Free text */}
+      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#8A8378]">Or ask anything</p>
+      <form onSubmit={handleSubmit}>
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={TIMELINE_PLACEHOLDERS[phIdx]}
+          className="w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2.5 font-sans text-[12px] text-[#1A1612] outline-none placeholder:text-[rgba(120,113,108,0.5)] transition-colors focus:border-[#B8543D]"
+        />
+      </form>
+    </div>
+  );
+}
+
+function promptToSentence(prompt: string) {
+  const lowered = prompt.toLowerCase().replace(/\bpr\b/g, "PR").replace(/\bci\b/g, "CI");
+  return `${lowered.charAt(0).toUpperCase()}${lowered.slice(1)}`;
+}
+
+function ContextPanel({
+  eyebrow,
+  subtitle,
+  prompts,
+  onSelect
+}: {
+  eyebrow: string;
+  subtitle: string;
+  prompts: string[];
+  onSelect: (value: string) => void;
+}) {
+  const { isStreaming } = useSocrates();
+
+  return (
+    <div className="flex flex-col">
+      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--terracotta)]">{eyebrow}</p>
+      <p className="mt-1 font-sans text-[11px] text-[var(--text-muted)]">{subtitle}</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {prompts.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            disabled={isStreaming}
+            onClick={() => onSelect(promptToSentence(prompt))}
+            className="w-full rounded-md border border-[var(--border-soft)] bg-[var(--bg-inset)] px-3 py-2 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-default)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {prompt}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?: () => void; width: number | "full"; variant?: "panel" | "full" }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isOnTimeline = pathname.startsWith("/timeline");
+  const isOnSuggestions = pathname.startsWith("/suggestions");
+  const isOnGithub = pathname.startsWith("/github");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState("");
@@ -398,35 +566,43 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
     <Root
       style={variant === "full" ? undefined : { width }}
       className={[
-        "flex h-full flex-col bg-white",
-        variant === "full" ? "w-full" : "flex-shrink-0"
+        "flex h-full flex-col bg-[var(--bg-card)] text-[var(--text-default)]",
+        variant === "full" ? "w-full" : "flex-shrink-0 border-l border-[var(--border-soft)]"
       ].join(" ")}
       onMouseUp={selectionChat.captureSelection}
       onKeyUp={selectionChat.captureSelection}
       onBlur={selectionChat.clearSelectionBubble}
     >
       {selectionChat.bubbleElement}
-      <header className={variant === "full" ? "relative border-b border-[rgba(26,22,18,0.08)] px-8 pb-7 pt-10 text-center" : "relative px-6 pb-5 pt-8 text-center"}>
+      <header className={variant === "full" ? "relative border-b border-[var(--border-soft)] px-8 pb-7 pt-10 text-center" : "relative px-6 pb-5 pt-8 text-center"}>
         {onClose ? (
-          <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[#78716C] hover:text-[#1A1612]">
+          <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[var(--text-muted)] hover:text-[var(--text-default)]">
             Close
           </button>
         ) : null}
         <div className="mt-8 flex justify-center">
-          <SocratesLogo size={28} className="text-[#1A1612]" />
+          <SocratesLogo size={28} className="text-[var(--text-default)]" />
         </div>
         <p className="mt-3 font-sans text-[11px] tracking-[3px] text-[rgba(120,113,108,0.6)]">SOCRATES</p>
         <div className="mt-1 flex items-center justify-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#B8543D]" />
-          <p className="font-sans text-[12px] font-medium text-[#B8543D]">online</p>
+          <span className="h-2 w-2 rounded-full bg-[var(--terracotta)]" />
+          <p className="font-sans text-[12px] font-medium text-[var(--terracotta)]">online</p>
         </div>
       </header>
 
       <div className={variant === "full" ? "mx-auto w-full max-w-[900px] flex-1 overflow-y-auto px-6 py-8" : "flex-1 overflow-y-auto px-4 py-4"}>
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center px-3 text-center">
-            <p className="font-sans text-[30px] leading-none text-[#1A1612]">Ready.</p>
-            <p className="mt-2 font-sans text-[13px] text-[#78716C]">{emptyStateLabel}</p>
+          <div className={(isOnTimeline || isOnSuggestions || isOnGithub) ? "px-1 py-2" : "flex h-full flex-col items-center justify-center px-3 text-center"}>
+            {isOnTimeline ? (
+              <TimelineSlicePanel />
+            ) : isOnSuggestions || isOnGithub ? (
+              <div className="h-full" />
+            ) : (
+              <>
+                <p className="font-sans text-[30px] leading-none text-[#1A1612]">Ready.</p>
+                <p className="mt-2 font-sans text-[13px] text-[#78716C]">{emptyStateLabel}</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -452,10 +628,26 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
         )}
       </div>
 
-      <div className={variant === "full" ? "border-t border-[rgba(26,22,18,0.08)] px-6 py-5" : "border-t border-[rgba(26,22,18,0.08)] px-4 py-4"}>
+      <div className={variant === "full" ? "border-t border-[var(--border-soft)] px-6 py-5" : "border-t border-[var(--border-soft)] px-4 py-4"}>
         <div className={variant === "full" ? "mx-auto max-w-[900px]" : ""}>
         <div className="mb-3">
-          <SuggestionChips onSelect={handleSuggestionSelect} />
+          {isOnSuggestions ? (
+            <ContextPanel
+              eyebrow="DIG DEEPER"
+              subtitle="Ask about any flag"
+              prompts={["WHY IS PR #43 STALLED?", "WHO SHOULD REVIEW PR #47?", "WHAT'S MISSING FROM DRIVER ASSIGNMENT?", "EXPLAIN THIS WEEK'S CONFLICTS"]}
+              onSelect={handleSuggestionSelect}
+            />
+          ) : isOnGithub ? (
+            <ContextPanel
+              eyebrow="ANALYZE CODE"
+              subtitle="Ask about PRs, conflicts, or CI"
+              prompts={["WHY DID PR #43 FAIL CI?", "WHO SHOULD REVIEW PR #47?", "WHAT'S BLOCKING THE AUTH MERGE?", "EXPLAIN RECENT FAILED CHECKS"]}
+              onSelect={handleSuggestionSelect}
+            />
+          ) : (
+            <SuggestionChips onSelect={handleSuggestionSelect} />
+          )}
         </div>
 
         {selectedContext ? (
@@ -469,7 +661,7 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
           </div>
         ) : null}
 
-        <div className="relative rounded-[18px] border-[1.5px] border-[rgba(26,22,18,0.08)] bg-[rgba(255,255,255,0.8)] px-4 pb-3 pr-[52px] pt-3">
+        <div className="socrates-composer relative rounded-[18px] border-[1.5px] border-[var(--border-soft)] bg-[var(--bg-inset)] px-4 pb-3 pr-[56px] pt-3 transition-colors focus-within:border-[var(--terracotta)] focus-within:ring-2 focus-within:ring-[rgba(200,74,31,0.18)]">
           <textarea
             ref={textareaRef}
             rows={2}
@@ -477,7 +669,7 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask about uploaded project docs..."
-            className="max-h-[104px] min-h-[38px] w-full resize-none bg-transparent pr-10 font-sans text-[13px] text-[#1A1612] outline-none"
+            className="block max-h-[104px] min-h-[38px] w-full resize-none bg-transparent pr-2 font-sans text-[13px] leading-[19px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-muted)]"
           />
 
           <motion.button
@@ -486,7 +678,8 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
             whileHover={{ scale: isStreaming ? 1 : 1.03 }}
             whileTap={{ scale: isStreaming ? 1 : 0.96 }}
             disabled={isStreaming}
-            className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#e8e8e2] text-[#1a1a1a] transition-colors hover:bg-[#ddddd6] disabled:cursor-not-allowed disabled:opacity-60"
+            className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-card)] text-[var(--text-default)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="Send message"
           >
             <TbArrowUp size={20} strokeWidth={1.6} />
           </motion.button>

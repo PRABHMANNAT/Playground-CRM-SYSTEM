@@ -1,20 +1,24 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeftRight,
   Brain,
-  Check,
   ChevronDown,
   FileText,
   GitCommit,
   MessageSquare,
   Plus,
   Scale,
+  SearchX,
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import Avatar from "../components/ui/Avatar";
 import { getTimelineEvents } from "../lib/mock/timeline";
 import type { TimelineEvent, TimelineSource } from "../lib/types/timeline";
+import type { FilterAnimState, FilterChip } from "../store/timelineFilterStore";
+import { useTimelineFilterStore } from "../store/timelineFilterStore";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -87,10 +91,10 @@ function SourceBadge({ source }: { source: TimelineSource }) {
 
 function DiffBlock({ diffs }: { diffs: NonNullable<TimelineEvent["diff"]> }) {
   return (
-    <div className="mt-3 rounded-md bg-[#FAF7F1] px-3 py-2.5">
+    <div className="mt-2 rounded-md bg-[#FAF7F1] px-2.5 py-1.5">
       {diffs.map((d, i) => (
-        <div key={i} className="flex flex-wrap items-baseline gap-x-2 font-mono text-[12px]">
-          {d.field && <span className="text-[10px] uppercase tracking-[0.1em] text-[#8A8378]">{d.field}:</span>}
+        <div key={i} className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-[11px]">
+          {d.field && <span className="text-[9px] uppercase tracking-[0.1em] text-[#8A8378]">{d.field}:</span>}
           <span className="text-[#8A8378] line-through">{d.old}</span>
           <span className="text-[#8A8378]">→</span>
           <span className="font-medium text-[#1A1714]">{d.new}</span>
@@ -111,18 +115,13 @@ function Attribution({
 }) {
   const displayRef = approved ? `approved by ${event.approvedBy ?? "admin"} · just now` : event.sourceRef;
   return (
-    <div className="mt-3 border-t border-[#F2EDE6] pt-3">
-      <div className="flex items-center gap-2">
-        <div
-          className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full font-mono text-[8px] font-medium text-white"
-          style={{ background: event.author.color }}
-        >
-          {event.author.initials}
-        </div>
-        <span className="font-sans text-[12px] font-medium text-[#1A1714]">{event.author.name}</span>
-        <span className="text-[#C8C0B8]">·</span>
-        <span className="font-mono text-[10px] text-[#8A8378]">{displayRef}</span>
-        <span className="ml-auto font-mono text-[10px] text-[#8A8378]">{timeAgo(event.timestamp)}</span>
+    <div className="mt-2.5 border-t border-[#F2EDE6] pt-2.5">
+      <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+        <Avatar seed={event.author.name} size={18} name={event.author.name} />
+        <span className="flex-shrink-0 font-sans text-[11px] font-medium text-[#1A1714]">{event.author.name}</span>
+        <span className="flex-shrink-0 text-[#C8C0B8]">·</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#8A8378]">{displayRef}</span>
+        <span className="ml-1 flex-shrink-0 font-mono text-[10px] text-[#8A8378]">{timeAgo(event.timestamp)}</span>
       </div>
     </div>
   );
@@ -157,6 +156,139 @@ function PendingActions({
   );
 }
 
+// ─── Category Metadata ───────────────────────────────────────────────────────
+
+const CATEGORY_META: Record<string, { label: string; bg: string; text: string }> = {
+  frontend: { label: "FRONTEND", bg: "#ECE9FB", text: "#7C6FD9" },
+  backend: { label: "BACKEND", bg: "#E0F2F0", text: "#2A9D8F" },
+  database: { label: "DATABASE", bg: "#FAEEDB", text: "#B47A1F" },
+  design: { label: "DESIGN", bg: "#FBEEE8", text: "#C84A1F" },
+  product: { label: "PRODUCT", bg: "#E8F0E0", text: "#5A8A3A" },
+};
+const ALL_CATEGORIES = Object.keys(CATEGORY_META);
+
+function eventMatchesChips(event: TimelineEvent, chips: FilterChip[]): boolean {
+  if (chips.length === 0) return true;
+  return chips.some((chip) => {
+    if (chip.type === "category") {
+      const cats = event.categories ?? (event.category ? [event.category] : []);
+      return cats.includes(chip.value as any);
+    }
+    const q = chip.value.toLowerCase();
+    const names = ["maya", "sarah", "devraj", "priya"];
+    const matched = names.find((n) => q.includes(n));
+    if (matched) return event.author.name.toLowerCase().includes(matched);
+    if (q.includes("auth") || q.includes("oauth"))
+      return event.title.toLowerCase().includes("auth") || event.description.toLowerCase().includes("auth");
+    if (q.includes("pending")) return event.status === "pending";
+    if (q.includes("socrates")) return event.source === "socrates";
+    return event.title.toLowerCase().includes(q) || event.description.toLowerCase().includes(q);
+  });
+}
+
+// ─── Filter Chips Bar ─────────────────────────────────────────────────────────
+
+function FilterChipsBar({
+  chips, animState, onRemove, onClearAll, onAddChip,
+}: {
+  chips: FilterChip[]; animState: FilterAnimState;
+  onRemove: (v: string) => void; onClearAll: () => void;
+  onAddChip: (chip: FilterChip) => void;
+}) {
+  const [addOpen, setAddOpen] = useState(false);
+  const addRef = useRef<HTMLDivElement>(null);
+  const usedCategories = chips.filter((c) => c.type === "category").map((c) => c.value);
+  const remaining = ALL_CATEGORIES.filter((c) => !usedCategories.includes(c));
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (addRef.current && !addRef.current.contains(e.target as Node)) setAddOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.2 }}
+      className="mb-6 rounded-xl bg-[#FBEEE8] px-5 py-4"
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Sparkles size={12} strokeWidth={1.8} className="text-[#C84A1F]" />
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#C84A1F]">
+            {animState === "thinking" ? "Slicing timeline…" : "Filtered View"}
+          </p>
+          {animState === "thinking" && (
+            <div className="flex items-center gap-1">
+              {[0,1,2].map((i) => (
+                <motion.span key={i} className="h-1 w-1 rounded-full bg-[#C84A1F]"
+                  animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.25 }} />
+              ))}
+            </div>
+          )}
+        </div>
+        <button type="button" onClick={onClearAll} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F] hover:underline">
+          Clear All ✕
+        </button>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {chips.map((chip) => {
+          const meta = chip.type === "category" ? CATEGORY_META[chip.value] : null;
+          return (
+            <span key={chip.value} className="flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em]"
+              style={{ background: meta?.bg ?? "#F0E9DC", color: meta?.text ?? "#5A5450" }}>
+              {chip.type === "text" ? `"${chip.label}"` : chip.label}
+              <button type="button" onClick={() => onRemove(chip.value)} className="hover:opacity-70">✕</button>
+            </span>
+          );
+        })}
+        {remaining.length > 0 && (
+          <div ref={addRef} className="relative">
+            <button type="button" onClick={() => setAddOpen((o) => !o)}
+              className="flex items-center gap-1 rounded-full border border-[rgba(200,74,31,0.3)] bg-white px-3 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F] hover:bg-[#FBEEE8]">
+              + Stack Another <ChevronDown size={10} strokeWidth={2} />
+            </button>
+            <AnimatePresence>
+              {addOpen && (
+                <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.1 }}
+                  className="absolute left-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-[#E8E0D3] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+                  {remaining.map((cat) => {
+                    const m = CATEGORY_META[cat];
+                    return (
+                      <button key={cat} type="button" onClick={() => { onAddChip({ type: "category", value: cat, label: m.label }); setAddOpen(false); }}
+                        className="flex w-full items-center gap-2 whitespace-nowrap px-4 py-2.5 hover:bg-[#FAF7F1]">
+                        <span className="h-2 w-2 rounded-full" style={{ background: m.text }} />
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: m.text }}>{m.label}</span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Slice Empty State ────────────────────────────────────────────────────────
+
+function SliceEmptyState({ onClearFilters }: { onClearFilters: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-4 py-24">
+      <SearchX size={32} strokeWidth={1.4} className="text-[#C8C0B8]" />
+      <p className="font-sans text-[14px] text-[#8A8378]">No events match these filters</p>
+      <button type="button" onClick={onClearFilters}
+        className="rounded-full border border-[#C84A1F]/30 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A1F] transition-colors hover:border-[#C84A1F]">
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
 // ─── Event Card ───────────────────────────────────────────────────────────────
 
 function EventCard({
@@ -166,6 +298,8 @@ function EventCard({
   approved,
   onApprove,
   onReject,
+  dimmed = false,
+  pulseIndex = -1,
 }: {
   event: TimelineEvent;
   isRight: boolean;
@@ -173,17 +307,21 @@ function EventCard({
   approved: boolean;
   onApprove: () => void;
   onReject: () => void;
+  dimmed?: boolean;
+  pulseIndex?: number;
 }) {
   const sourceColor = SOURCE_COLORS[event.source];
   const isPending = event.status === "pending" && !approved;
   const TypeIcon = TYPE_ICONS[event.type] ?? FileText;
-  const pad = isDetailed ? "p-4" : "p-5";
+  const pad = isDetailed ? "px-[14px] py-3" : "px-[18px] py-4";
 
   return (
     <motion.div
       layout
+      animate={{ opacity: dimmed ? 0.15 : 1 }}
+      transition={{ duration: 0.35, ease: "easeOut" }}
       className={[
-        "max-w-[420px] rounded-xl transition-all duration-300",
+        "relative w-full max-w-[520px] rounded-xl transition-colors duration-300",
         isRight ? "border-l-[3px]" : "border-r-[3px]",
         isPending
           ? "border border-dashed bg-[#FDF8F4]"
@@ -192,6 +330,14 @@ function EventCard({
       ].join(" ")}
       style={{ borderColor: sourceColor }}
     >
+      {pulseIndex >= 0 && (
+        <motion.div
+          initial={{ boxShadow: "0 0 0 0 rgba(200,74,31,0.45)" }}
+          animate={{ boxShadow: "0 0 0 10px rgba(200,74,31,0)" }}
+          transition={{ duration: 0.55, ease: "easeOut", delay: pulseIndex * 0.08 }}
+          className="pointer-events-none absolute -inset-px rounded-xl"
+        />
+      )}
       {/* Top row */}
       <div className="flex items-center justify-between gap-2">
         <SourceBadge source={event.source} />
@@ -240,16 +386,18 @@ type NewEvent = {
 function AddEventModal({
   onClose,
   onSubmit,
+  initialForm,
 }: {
   onClose: () => void;
   onSubmit: (e: NewEvent) => void;
+  initialForm?: Partial<NewEvent>;
 }) {
   const [form, setForm] = useState<NewEvent>({
-    title: "",
-    description: "",
-    source: "manual",
-    tier: "milestone",
-    sourceRef: "",
+    title: initialForm?.title ?? "",
+    description: initialForm?.description ?? "",
+    source: initialForm?.source ?? "manual",
+    tier: initialForm?.tier ?? "milestone",
+    sourceRef: initialForm?.sourceRef ?? "",
   });
 
   const handleSubmit = (ev: React.FormEvent) => {
@@ -439,7 +587,7 @@ function SourceFilter({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full border border-[#E8E0D3] bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#5A5450] transition-colors hover:border-[#C84A1F]"
+        className="flex h-[38px] items-center gap-2 rounded-full border border-[#E8E0D3] bg-white px-4 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450] transition-colors hover:border-[#C84A1F]"
       >
         {label}
         <ChevronDown size={12} strokeWidth={2} />
@@ -486,6 +634,9 @@ function TimelineList({
   rejectedIds,
   onApprove,
   onReject,
+  matchingIds,
+  animState,
+  chips,
 }: {
   events: TimelineEvent[];
   isDetailed: boolean;
@@ -494,19 +645,26 @@ function TimelineList({
   rejectedIds: Set<string>;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
+  matchingIds: Set<string>;
+  animState: FilterAnimState;
+  chips: FilterChip[];
 }) {
-  const gap = isDetailed ? "gap-5" : "gap-8";
+  // Title sits at: top-padding(16) + badge(~18) + margin(8) = ~42px from card top
+  const NODE_OFFSET = 42;
+  const gap = isDetailed ? "gap-3" : "gap-5";
+  const isHighlighting = chips.length > 0 && animState === "highlighting";
+  const matchingArr = Array.from(matchingIds);
 
   if (isNarrow) {
     return (
-      <div className="relative pl-12">
+      <div className="relative pl-8">
         {/* Spine */}
         <div
-          className="absolute left-5 top-0 w-0.5 bg-[#E8E0D3]"
+          className="absolute left-3 top-0 w-0.5 bg-[#E8E0D3]"
           style={{
             height: "100%",
-            WebkitMaskImage: "linear-gradient(to bottom, transparent, black 40px, black calc(100% - 40px), transparent)",
-            maskImage: "linear-gradient(to bottom, transparent, black 40px, black calc(100% - 40px), transparent)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
+            maskImage: "linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
           }}
         />
         <div className={`flex flex-col ${gap}`}>
@@ -517,32 +675,33 @@ function TimelineList({
               return (
                 <motion.div
                   key={event.id}
+                  id={`event-${event.id}`}
                   layout
-                  initial={{ opacity: 0, x: 10 }}
+                  initial={{ opacity: 0, x: 8 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.18 }}
-                  className="relative flex items-start gap-3"
+                  className="relative"
                 >
-                  {/* Node */}
+                  {/* Node aligned with title row */}
                   <div
-                    className="absolute -left-[30px] top-5 flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-full bg-white"
-                    style={{ border: `2px solid ${sourceColor}` }}
+                    className="absolute -left-5 flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full bg-white"
+                    style={{ border: `2px solid ${sourceColor}`, top: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
                   />
-                  {/* Inline date */}
-                  <div className="flex flex-col">
-                    <span className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8378]">
-                      {formatEventDate(event.timestamp)}
-                    </span>
-                    <EventCard
-                      event={event}
-                      isRight={true}
-                      isDetailed={isDetailed}
-                      approved={approvedIds.has(event.id)}
-                      onApprove={() => onApprove(event.id)}
-                      onReject={() => onReject(event.id)}
-                    />
-                  </div>
+                  {/* Date above card */}
+                  <span className="mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-[#8A8378]">
+                    {formatEventDate(event.timestamp)}
+                  </span>
+                  <EventCard
+                    event={event}
+                    isRight={true}
+                    isDetailed={isDetailed}
+                    approved={approvedIds.has(event.id)}
+                    onApprove={() => onApprove(event.id)}
+                    onReject={() => onReject(event.id)}
+                    dimmed={isHighlighting && !matchingIds.has(event.id)}
+                    pulseIndex={isHighlighting && matchingIds.has(event.id) ? matchingArr.indexOf(event.id) : -1}
+                  />
                 </motion.div>
               );
             })}
@@ -559,8 +718,8 @@ function TimelineList({
         className="pointer-events-none absolute left-1/2 top-0 w-0.5 -translate-x-1/2 bg-[#E8E0D3]"
         style={{
           height: "100%",
-          WebkitMaskImage: "linear-gradient(to bottom, transparent, black 40px, black calc(100% - 40px), transparent)",
-          maskImage: "linear-gradient(to bottom, transparent, black 40px, black calc(100% - 40px), transparent)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
+          maskImage: "linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
         }}
       />
 
@@ -574,22 +733,27 @@ function TimelineList({
             return (
               <motion.div
                 key={event.id}
+                id={`event-${event.id}`}
                 layout
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
                 className="grid"
-                style={{ gridTemplateColumns: "1fr 48px 1fr" }}
+                style={{ gridTemplateColumns: "1fr 40px 1fr" }}
               >
                 {/* Left side */}
                 <div className="flex items-start justify-end">
                   {isRight ? (
-                    <span className="pr-8 pt-5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8378]">
+                    /* Date — aligned with card's title row */
+                    <span
+                      className="whitespace-nowrap pr-5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#8A8378]"
+                      style={{ paddingTop: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
+                    >
                       {formatEventDate(event.timestamp)}
                     </span>
                   ) : (
-                    <div className="flex items-start">
+                    <div className="flex items-start justify-end">
                       <EventCard
                         event={event}
                         isRight={false}
@@ -597,20 +761,23 @@ function TimelineList({
                         approved={approvedIds.has(event.id)}
                         onApprove={() => onApprove(event.id)}
                         onReject={() => onReject(event.id)}
+                        dimmed={isHighlighting && !matchingIds.has(event.id)}
+                        pulseIndex={isHighlighting && matchingIds.has(event.id) ? matchingArr.indexOf(event.id) : -1}
                       />
+                      {/* Connector line at title height */}
                       <div
-                        className="mt-5 h-0.5 w-6 flex-shrink-0"
-                        style={{ background: sourceColor }}
+                        className="h-0.5 w-5 flex-shrink-0"
+                        style={{ background: sourceColor, marginTop: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
                       />
                     </div>
                   )}
                 </div>
 
-                {/* Node */}
-                <div className="flex justify-center pt-[18px]">
+                {/* Node — aligned with title row */}
+                <div className="flex justify-center">
                   <div
-                    className="h-3.5 w-3.5 rounded-full bg-white transition-shadow hover:shadow-[0_0_0_4px_rgba(0,0,0,0.06)]"
-                    style={{ border: `2px solid ${sourceColor}` }}
+                    className="h-3.5 w-3.5 flex-shrink-0 rounded-full bg-white transition-shadow hover:shadow-[0_0_0_4px_rgba(0,0,0,0.06)]"
+                    style={{ border: `2px solid ${sourceColor}`, marginTop: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
                   />
                 </div>
 
@@ -618,9 +785,10 @@ function TimelineList({
                 <div className="flex items-start">
                   {isRight ? (
                     <div className="flex items-start">
+                      {/* Connector line at title height */}
                       <div
-                        className="mt-5 h-0.5 w-6 flex-shrink-0"
-                        style={{ background: sourceColor }}
+                        className="h-0.5 w-5 flex-shrink-0"
+                        style={{ background: sourceColor, marginTop: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
                       />
                       <EventCard
                         event={event}
@@ -629,10 +797,16 @@ function TimelineList({
                         approved={approvedIds.has(event.id)}
                         onApprove={() => onApprove(event.id)}
                         onReject={() => onReject(event.id)}
+                        dimmed={isHighlighting && !matchingIds.has(event.id)}
+                        pulseIndex={isHighlighting && matchingIds.has(event.id) ? matchingArr.indexOf(event.id) : -1}
                       />
                     </div>
                   ) : (
-                    <span className="pl-8 pt-5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8378]">
+                    /* Date — aligned with card's title row */
+                    <span
+                      className="whitespace-nowrap pl-5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#8A8378]"
+                      style={{ paddingTop: NODE_OFFSET + "px", transform: "translateY(-50%)" }}
+                    >
                       {formatEventDate(event.timestamp)}
                     </span>
                   )}
@@ -652,36 +826,120 @@ const SOCRATES_DEMO_QUERY = "Showing only frontend changes from the last 30 days
 
 export function TimelinePage() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [searchParams] = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
+  const { chips, animState, addChip, removeChip, clearAll, setAnimState } = useTimelineFilterStore();
   const [isNarrow, setIsNarrow] = useState(false);
   const [viewMode, setViewMode] = useState<"summary" | "detailed">("summary");
-  const [sourceFilter, setSourceFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState(() => searchParams.get("source") ?? "all");
   const [socratesView, setSocratesView] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [modalInitialForm, setModalInitialForm] = useState<Partial<NewEvent> | undefined>();
   const [allEvents, setAllEvents] = useState<TimelineEvent[]>([]);
   const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
+  const [matchingIds, setMatchingIds] = useState<Set<string>>(new Set());
+  // Proactive suggestion — pulse panel once after scrolling past 3 events
+  const panelPulsedRef = useRef(false);
+  const scrollCountRef = useRef(0);
 
   useEffect(() => {
     setAllEvents(getTimelineEvents());
+    if (searchParams.get("source")) setViewMode("detailed");
   }, []);
+
+  useEffect(() => {
+    const eventId = searchParams.get("event");
+    if (!eventId || allEvents.length === 0) return;
+    setTimeout(() => {
+      document.getElementById(`event-${eventId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+  }, [allEvents, searchParams]);
+
+  useEffect(() => {
+    if (searchParams.get("addEvent") !== "1") return;
+    setModalInitialForm({
+      title: searchParams.get("title") ?? "",
+      description: searchParams.get("description") ?? "",
+      source: (searchParams.get("source") as TimelineSource) || "socrates",
+      tier: "milestone",
+      sourceRef: "from suggestions"
+    });
+    setShowModal(true);
+  }, [searchParams]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      setIsNarrow(entry.contentRect.width < 860);
-    });
+    const ro = new ResizeObserver(([entry]) => setIsNarrow(entry.contentRect.width < 860));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const filteredEvents = useMemo(() => {
+  // Cleanup store on unmount
+  useEffect(() => () => { clearAll(); }, []); // eslint-disable-line
+
+  // Scroll-based proactive suggestion
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const handler = () => {
+      if (panelPulsedRef.current || chips.length > 0) return;
+      const items = el.querySelectorAll("[id^='event-']");
+      let visible = 0;
+      items.forEach((item) => {
+        const rect = item.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) visible++;
+      });
+      if (visible >= 3 && scrollCountRef.current === 0) {
+        scrollCountRef.current = 1;
+        panelPulsedRef.current = true;
+        window.dispatchEvent(new CustomEvent("timeline:suggest-filter"));
+      }
+    };
+    el.addEventListener("scroll", handler, { passive: true });
+    return () => el.removeEventListener("scroll", handler);
+  }, [chips.length]);
+
+  const computeMatchingIds = useCallback(() => {
+    const base = allEvents.filter((e) => !rejectedIds.has(e.id));
+    return new Set(base.filter((e) => eventMatchesChips(e, chips)).map((e) => e.id));
+  }, [allEvents, rejectedIds, chips]);
+
+  // 2-stage animation pipeline
+  useEffect(() => {
+    if (animState === "thinking") {
+      if (prefersReducedMotion) {
+        setMatchingIds(computeMatchingIds());
+        setAnimState("filtered");
+        return;
+      }
+      const t = setTimeout(() => setAnimState("highlighting"), 1200);
+      return () => clearTimeout(t);
+    }
+    if (animState === "highlighting") {
+      setMatchingIds(computeMatchingIds());
+      if (prefersReducedMotion) { setAnimState("filtered"); return; }
+      const t = setTimeout(() => setAnimState("filtered"), 900);
+      return () => clearTimeout(t);
+    }
+    if (animState === "idle") setMatchingIds(new Set());
+  }, [animState, computeMatchingIds, prefersReducedMotion, setAnimState]);
+
+  const preFilteredEvents = useMemo(() => {
     let events = allEvents.filter((e) => !rejectedIds.has(e.id));
     if (sourceFilter !== "all") events = events.filter((e) => e.source === sourceFilter);
     if (viewMode === "summary") events = events.filter((e) => e.tier === "milestone" || e.type === "decision");
-    if (socratesView) events = events.filter((e) => e.category === "frontend");
+    if (socratesView) events = events.filter((e) => e.categories?.includes("frontend") ?? e.category === "frontend");
     return events;
-  }, [allEvents, sourceFilter, viewMode, socratesView, rejectedIds]);
+  }, [allEvents, rejectedIds, sourceFilter, viewMode, socratesView]);
+
+  const filteredEvents = useMemo(() => {
+    if (chips.length > 0 && animState === "filtered") {
+      return preFilteredEvents.filter((e) => eventMatchesChips(e, chips));
+    }
+    return preFilteredEvents;
+  }, [preFilteredEvents, chips, animState]);
 
   const handleApprove = (id: string) => {
     setApprovedIds((prev) => new Set([...prev, id]));
@@ -714,33 +972,33 @@ export function TimelinePage() {
   };
 
   return (
-    <main ref={containerRef} className="h-full overflow-y-auto px-8 py-8">
+    <main ref={containerRef} className="h-full overflow-y-auto px-8 py-6">
       {/* Header */}
-      <header className="flex items-start justify-between gap-6">
+      <header className="flex items-center justify-between gap-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">Timeline</p>
-          <h1 className="mt-2 font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">
+          <h1 className="mt-1.5 font-sans text-[36px] font-medium leading-none tracking-tight text-[#1A1714]">
             Project memory
           </h1>
-          <div className="mt-2.5 flex flex-col gap-1">
-            <div className="h-px w-20 bg-[#C84A1F]" />
-            <div className="h-px w-10 bg-[#E8E0D3]" />
+          <div className="mt-2 flex flex-col gap-1">
+            <div className="h-px w-16 bg-[#C84A1F]" />
+            <div className="h-px w-8 bg-[#E8E0D3]" />
           </div>
-          <p className="mt-3 font-sans text-[14px] text-[#8A8378]">
+          <p className="mt-2 font-sans text-[13px] text-[#8A8378]">
             Every decision, every change, every source. One thread of truth.
           </p>
         </div>
 
-        <div className="flex flex-shrink-0 flex-wrap items-center gap-3 pt-2">
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-3">
           {/* View mode toggle */}
-          <div className="flex rounded-full border border-[#E8E0D3] bg-[#FAF7F1] p-0.5">
+          <div className="flex h-[38px] items-center rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-0.5">
             {(["summary", "detailed"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setViewMode(mode)}
                 className={[
-                  "rounded-full px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] transition-all duration-150",
+                  "h-[30px] rounded-full px-3 font-mono text-[10px] uppercase tracking-[0.12em] transition-all duration-150",
                   viewMode === mode
                     ? "bg-white font-medium text-[#1A1714] shadow-sm"
                     : "text-[#8A8378] hover:text-[#5A5450]",
@@ -755,10 +1013,13 @@ export function TimelinePage() {
 
           <button
             type="button"
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
+            onClick={() => {
+              setModalInitialForm(undefined);
+              setShowModal(true);
+            }}
+            className="flex h-[38px] items-center gap-1.5 rounded-full bg-[#C84A1F] px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
           >
-            <Plus size={13} strokeWidth={2.2} />
+            <Plus size={12} strokeWidth={2.2} />
             Add Event
           </button>
 
@@ -774,7 +1035,7 @@ export function TimelinePage() {
         </div>
       </header>
 
-      <div className="mt-10">
+      <div className="mt-6">
         {/* Socrates view banner */}
         <AnimatePresence>
           {socratesView && (
@@ -782,8 +1043,23 @@ export function TimelinePage() {
           )}
         </AnimatePresence>
 
+        {/* Filter chips bar */}
+        <AnimatePresence>
+          {chips.length > 0 && (
+            <FilterChipsBar
+              chips={chips}
+              animState={animState}
+              onRemove={removeChip}
+              onClearAll={clearAll}
+              onAddChip={(chip) => addChip(chip, false)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Timeline or empty state */}
-        {filteredEvents.length === 0 ? (
+        {filteredEvents.length === 0 && chips.length > 0 && animState === "filtered" ? (
+          <SliceEmptyState onClearFilters={clearAll} />
+        ) : filteredEvents.length === 0 ? (
           <EmptyState
             onClear={() => {
               setSourceFilter("all");
@@ -799,6 +1075,9 @@ export function TimelinePage() {
             rejectedIds={rejectedIds}
             onApprove={handleApprove}
             onReject={handleReject}
+            matchingIds={matchingIds}
+            animState={animState}
+            chips={chips}
           />
         )}
       </div>
@@ -806,7 +1085,7 @@ export function TimelinePage() {
       {/* Add event modal */}
       <AnimatePresence>
         {showModal && (
-          <AddEventModal onClose={() => setShowModal(false)} onSubmit={handleAddEvent} />
+          <AddEventModal onClose={() => setShowModal(false)} onSubmit={handleAddEvent} initialForm={modalInitialForm} />
         )}
       </AnimatePresence>
     </main>

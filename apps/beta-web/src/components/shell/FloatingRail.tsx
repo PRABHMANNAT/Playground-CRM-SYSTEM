@@ -1,157 +1,242 @@
-import { motion } from "framer-motion";
-import { Brain, FileText, LayoutGrid, Moon, Search, Settings, Users } from "lucide-react";
-import { SocratesLogo } from "../ui/SocratesLogo";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AlertTriangle, Brain, ChevronLeft, ChevronRight, FileText, LayoutGrid, MonitorSmartphone, Moon, Search, Settings, Sun, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { SiGithub } from "react-icons/si";
 import { useLocation, useNavigate } from "react-router-dom";
+import { create } from "zustand";
+import Avatar from "../ui/Avatar";
 import { useAuth } from "../../context/AuthContext";
+import { useThemeStore } from "../../store/themeStore";
 
-export const RAIL_WIDTH = 96; // 16px gap + 64px pill + 16px gap
+// ─── Rail expand/collapse store ───────────────────────────────────────────────
+
+type RailState = { isExpanded: boolean; setExpanded: (v: boolean) => void };
+export const useRailStore = create<RailState>((set) => ({
+  isExpanded: false,
+  setExpanded: (isExpanded) => set({ isExpanded }),
+}));
+
+// ─── Dimension exports ────────────────────────────────────────────────────────
+
+// These are the COLUMN widths (the rail is a flex column, not a floating overlay)
+export const COLLAPSED_RAIL_WIDTH = 88;   // column: 88px → pill: 72px (88 - 8px margin each side)
+export const EXPANDED_RAIL_WIDTH = 256;   // column: 256px → pill: 240px
+export const RAIL_WIDTH = COLLAPSED_RAIL_WIDTH; // backward-compat export
+
+// ─── Nav items ────────────────────────────────────────────────────────────────
 
 type RailItem = {
   key: string;
-  Icon: LucideIcon;
+  Icon: LucideIcon | typeof SiGithub;
   route: string;
   label: string;
   checkActive: (pathname: string) => boolean;
 };
 
 const RAIL_ITEMS: RailItem[] = [
-  {
-    key: "dashboard",
-    Icon: LayoutGrid,
-    route: "/dashboard",
-    label: "DASHBOARD",
-    checkActive: (p) => p === "/dashboard",
-  },
-  {
-    key: "memory",
-    Icon: FileText,
-    route: "/memory",
-    label: "MEMORY",
-    checkActive: (p) => p === "/memory" || p.startsWith("/memory/"),
-  },
-  {
-    key: "search",
-    Icon: Search,
-    route: "/memory",
-    label: "SEARCH",
-    checkActive: () => false,
-  },
-  {
-    key: "socrates",
-    Icon: Brain,
-    route: "/socrates",
-    label: "SOCRATES",
-    checkActive: (p) => p === "/socrates",
-  },
-  {
-    key: "timeline",
-    Icon: Users,
-    route: "/timeline",
-    label: "TIMELINE",
-    checkActive: () => false,
-  },
-  {
-    key: "integrations",
-    Icon: Settings,
-    route: "/connectors",
-    label: "INTEGRATIONS",
-    checkActive: (p) => p === "/connectors" || p === "/integrations",
-  },
+  { key: "dashboard", Icon: LayoutGrid, route: "/dashboard", label: "Dashboard", checkActive: (p) => p === "/dashboard" },
+  { key: "memory", Icon: FileText, route: "/memory", label: "Memory", checkActive: (p) => p === "/memory" || p.startsWith("/memory/") },
+  { key: "search", Icon: Search, route: "/memory", label: "Search", checkActive: () => false },
+  { key: "socrates", Icon: Brain, route: "/socrates", label: "Socrates", checkActive: (p) => p === "/socrates" },
+  { key: "timeline", Icon: Users, route: "/timeline", label: "Timeline", checkActive: (p) => p === "/timeline" },
+  { key: "suggestions", Icon: AlertTriangle, route: "/suggestions", label: "Suggestions", checkActive: (p) => p === "/suggestions" },
+  { key: "github", Icon: SiGithub, route: "/github", label: "GitHub", checkActive: (p) => p === "/github" },
+  { key: "integrations", Icon: Settings, route: "/connectors", label: "Integrations", checkActive: (p) => p === "/connectors" || p === "/integrations" },
 ];
 
-function Tooltip({ label }: { label: string }) {
+const PILL_SPRING = { type: "spring", stiffness: 280, damping: 30 } as const;
+const INDICATOR_SPRING = { type: "spring", stiffness: 400, damping: 30 } as const;
+
+function NavbarStaticLogo({ size = 32 }: { size?: number }) {
   return (
-    <div className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 z-[200] -translate-y-1/2 whitespace-nowrap rounded-full bg-[#1A1714] px-3 py-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-      <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white">{label}</span>
-    </div>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="text-[var(--text-default)]"
+    >
+      <g fill="currentColor">
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+          <rect
+            key={angle}
+            x="13.35"
+            y="2.75"
+            width="5.3"
+            height="9.7"
+            rx="2.65"
+            transform={`rotate(${angle} 16 16)`}
+          />
+        ))}
+      </g>
+    </svg>
   );
 }
+
+// ─── Floating Rail ────────────────────────────────────────────────────────────
 
 export function FloatingRail() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isExpanded, setExpanded } = useRailStore();
+  const { mode: themeMode, cycleMode } = useThemeStore();
 
-  const initials =
-    user?.displayName
-      ?.split(" ")
-      .map((n) => n[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() ?? "U";
+  const ThemeIcon = themeMode === "dark" ? Sun : themeMode === "auto" ? MonitorSmartphone : Moon;
+  const themeLabel = themeMode === "dark" ? "DARK" : themeMode === "auto" ? "AUTO" : "LIGHT";
+  const prefersReducedMotion = useReducedMotion();
+
+  const displayName = user?.displayName ?? "Local Dev";
+
+  const LabelIn = ({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) => (
+    <AnimatePresence>
+      {isExpanded && (
+        <motion.span
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -6 }}
+          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.14, delay }}
+          className="min-w-0"
+        >
+          {children}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
 
   return (
-    <div
-      className="fixed z-[100]"
-      style={{ left: 16, top: "50%", transform: "translateY(-50%)", width: 64 }}
+    // ── Outer column: this IS the flex layout element (not fixed/absolute) ──
+    <motion.div
+      className="relative flex h-full flex-shrink-0 flex-col items-stretch justify-center"
+      animate={{ width: isExpanded ? EXPANDED_RAIL_WIDTH : COLLAPSED_RAIL_WIDTH }}
+      transition={prefersReducedMotion ? { duration: 0 } : PILL_SPRING}
     >
-      <div
-        className="flex flex-col items-center py-5"
+      {/* ── Pill: visual container, centered in the column via mx-2 ── */}
+      <motion.div
+        className="mx-2 flex flex-col overflow-hidden px-3 py-4"
+        animate={{ borderRadius: isExpanded ? 28 : 36 }}
+        transition={prefersReducedMotion ? { duration: 0 } : PILL_SPRING}
         style={{
-          background: "#FAF7F1",
-          borderRadius: 32,
-          border: "1px solid #E8E0D3",
-          boxShadow: "0 4px 20px rgba(0,0,0,0.04)",
+          background: "var(--bg-elevated)",
+          border: "1px solid var(--border-soft)",
+          boxShadow: "var(--shadow-elevated)",
         }}
       >
-        {/* Logo */}
-        <div className="mb-1 flex items-center justify-center">
-          <SocratesLogo size={18} className="text-[#1A1714]" />
+        {/* ── Brand section ── */}
+        <div className="mb-2 flex items-center pb-3" style={{ borderBottom: "1px solid var(--border-soft)" }}>
+          <div className="flex h-10 w-12 flex-shrink-0 items-center justify-center">
+            <NavbarStaticLogo size={28} />
+          </div>
+          <LabelIn delay={0.05}>
+            <div className="ml-1 whitespace-nowrap">
+              <p className="font-sans text-[13px] font-semibold leading-none text-[var(--text-default)]">OrchestraOS</p>
+              <p className="mt-[3px] font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Project Memory</p>
+            </div>
+          </LabelIn>
         </div>
 
-        {/* Nav items */}
-        <div className="flex w-full flex-col items-center">
-          {RAIL_ITEMS.map((item) => {
+        {/* ── Nav items ── */}
+        <div className="flex flex-col gap-px">
+          {RAIL_ITEMS.map((item, index) => {
             const active = item.checkActive(pathname);
             return (
-              <div key={item.key} className="group relative flex w-full items-center justify-center py-[3px]">
+              <div key={item.key} className="relative">
                 {active && (
                   <motion.span
-                    layoutId="rail-indicator"
-                    transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                    className="pointer-events-none absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#C84A1F]"
+                    layoutId="rail-active-indicator"
+                    transition={INDICATOR_SPRING}
+                    className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--terracotta)]"
                   />
                 )}
                 <button
                   type="button"
+                  aria-label={item.label}
                   onClick={() => navigate(item.route)}
                   className={[
-                    "flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150",
-                    active ? "text-[#C84A1F]" : "text-[#8A8378] hover:text-[#1A1714]",
+                    "group flex h-11 w-full items-center gap-[14px] rounded-xl transition-colors duration-150",
+                    active ? "bg-[var(--tint-terracotta)]" : "hover:bg-[var(--bg-hover)]",
                   ].join(" ")}
                 >
-                  <item.Icon size={20} strokeWidth={1.6} />
+                  <div className="flex w-12 flex-shrink-0 items-center justify-center">
+                    <item.Icon
+                      size={20}
+                      strokeWidth={1.6}
+                      className={active ? "text-[var(--terracotta)]" : "text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--text-default)]"}
+                    />
+                  </div>
+                  <LabelIn delay={0.08 + index * 0.025}>
+                    <span className={[
+                      "whitespace-nowrap font-sans text-[13px]",
+                      active ? "font-medium text-[var(--terracotta)]" : "font-normal text-[var(--text-default)]",
+                    ].join(" ")}>
+                      {item.label}
+                    </span>
+                  </LabelIn>
                 </button>
-                <Tooltip label={item.label} />
               </div>
             );
           })}
         </div>
 
-        {/* Moon — no-op theme toggle */}
-        <div className="group relative mt-3 flex w-full items-center justify-center py-[3px]">
-          <button
-            type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[#8A8378] transition-colors duration-150 hover:text-[#1A1714]"
-          >
-            <Moon size={20} strokeWidth={1.6} />
-          </button>
-          <Tooltip label="THEME" />
-        </div>
+        {/* ── Divider ── */}
+        <div className="my-2 h-px bg-[var(--border-soft)]" />
 
-        {/* Avatar */}
-        <div className="group relative mt-2 flex w-full items-center justify-center py-[3px]">
-          <button
-            type="button"
-            onClick={() => navigate("/profile")}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E8E0D3] font-mono text-[11px] font-medium text-[#1A1714] ring-2 ring-transparent transition-all duration-150 hover:ring-[#C84A1F]/40"
-          >
-            {initials}
-          </button>
-          <Tooltip label="PROFILE" />
-        </div>
-      </div>
-    </div>
+        {/* ── Theme toggle ── */}
+        <button
+          type="button"
+          aria-label={`Theme: ${themeLabel}`}
+          onClick={cycleMode}
+          className="group flex h-11 w-full items-center gap-[14px] rounded-xl transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+        >
+          <div className="flex w-12 flex-shrink-0 items-center justify-center">
+            <ThemeIcon size={20} strokeWidth={1.6} className="text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--text-default)]" />
+          </div>
+          <LabelIn delay={0.08 + RAIL_ITEMS.length * 0.025}>
+            <span className="whitespace-nowrap font-sans text-[13px] text-[var(--text-default)]">
+              Theme{" "}
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">· {themeLabel}</span>
+            </span>
+          </LabelIn>
+        </button>
+
+        {/* ── Divider ── */}
+        <div className="mt-2 h-px bg-[var(--border-soft)]" />
+
+        {/* ── User / Profile ── */}
+        <button
+          type="button"
+          aria-label="Profile"
+          onClick={() => navigate("/profile")}
+          className="group mt-2 flex h-11 w-full items-center gap-[14px] rounded-xl transition-all duration-150 hover:bg-[var(--bg-hover)]"
+        >
+          <div className="flex w-12 flex-shrink-0 items-center justify-center">
+            <div
+              className="overflow-hidden rounded-full"
+              style={{ outline: pathname === "/profile" ? "2px solid var(--terracotta)" : "2px solid transparent", outlineOffset: 2 }}
+            >
+              <Avatar seed={displayName} size={30} name={displayName} />
+            </div>
+          </div>
+          <LabelIn delay={0.08 + (RAIL_ITEMS.length + 1) * 0.025}>
+            <div className="whitespace-nowrap">
+              <p className="font-sans text-[12px] font-medium leading-none text-[var(--text-default)]">{displayName}</p>
+              <p className="mt-[3px] font-mono text-[10px] text-[var(--text-muted)]">
+                {user?.globalRole === "admin" || user?.globalRole === "owner" ? "Admin" : "Member"}
+              </p>
+            </div>
+          </LabelIn>
+        </button>
+      </motion.div>
+      <button
+        type="button"
+        aria-label={isExpanded ? "Collapse navigation" : "Expand navigation"}
+        aria-expanded={isExpanded}
+        onClick={() => setExpanded(!isExpanded)}
+        className="absolute right-[-6px] top-1/2 z-[70] flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-elevated)] text-[var(--text-muted)] shadow-[var(--shadow-elevated)] transition-colors hover:text-[var(--text-default)]"
+      >
+        {isExpanded ? <ChevronLeft size={14} strokeWidth={2} /> : <ChevronRight size={14} strokeWidth={2} />}
+      </button>
+    </motion.div>
   );
 }

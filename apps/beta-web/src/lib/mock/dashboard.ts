@@ -17,10 +17,10 @@ function isMockMode() {
 export async function getDashboardStats(): Promise<DashboardStat[]> {
   if (isMockMode()) {
     return [
-      { id: "prs", label: "OPEN PRS", value: "12", iconBg: "rgba(200,74,31,0.08)", iconColor: "#C84A1F" },
-      { id: "slack", label: "SLACK TODAY", value: "84", iconBg: "rgba(42,157,143,0.08)", iconColor: "#2A9D8F" },
-      { id: "commits", label: "COMMITS THIS WEEK", value: "47", iconBg: "rgba(124,111,217,0.08)", iconColor: "#7C6FD9" },
-      { id: "active", label: "ACTIVE NOW", value: "5 / 6", iconBg: "rgba(229,166,99,0.12)", iconColor: "#E5A663" },
+      { id: "prs", label: "OPEN PRS", value: "12", iconBg: "rgba(200,74,31,0.08)", iconColor: "#C84A1F", trend: [3,5,4,6,8,7,9,10,8,11,9,12,11,12], route: "/github" },
+      { id: "slack", label: "SLACK TODAY", value: "84", iconBg: "rgba(42,157,143,0.08)", iconColor: "#2A9D8F", trend: [62,71,58,80,75,82,90,78,85,91,76,88,80,84], route: "/timeline?source=slack" },
+      { id: "commits", label: "COMMITS THIS WEEK", value: "47", iconBg: "rgba(124,111,217,0.08)", iconColor: "#7C6FD9", trend: [4,7,6,9,12,8,11,14,9,13,10,12,8,11], route: "/timeline?source=github" },
+      { id: "active", label: "ACTIVE NOW", value: "5 / 6", iconBg: "rgba(229,166,99,0.12)", iconColor: "#E5A663", trend: [4,5,5,6,5,4,5,6,5,5,6,5,6,5], route: "/connectors?focus=team" },
     ];
   }
   throw new Error("getDashboardStats: backend not yet implemented");

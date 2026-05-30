@@ -4,6 +4,8 @@ export type DashboardStat = {
   value: string;
   iconBg: string;
   iconColor: string;
+  trend: number[];
+  route: string;
 };
 
 export type TeamMember = {

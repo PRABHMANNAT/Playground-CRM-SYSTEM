@@ -80,9 +80,8 @@ export function AppShell() {
   }, [panelWidth]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-bg">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] text-[var(--text-default)]">
       <FloatingRail />
-      <div aria-hidden="true" style={{ width: RAIL_WIDTH }} className="h-screen flex-shrink-0" />
 
       <div className="relative flex min-h-0 min-w-0 flex-1">
         <motion.div
@@ -103,7 +102,7 @@ export function AppShell() {
             animate={{ left: socratesWidth }}
             transition={navTransition}
             onPointerDown={handleResizeStart}
-            className="absolute inset-y-0 z-[55] w-2 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-[#B8543D]/10"
+            className="absolute inset-y-0 z-[55] w-2 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-[var(--tint-terracotta)]"
           />
         ) : null}
 
@@ -114,7 +113,7 @@ export function AppShell() {
           animate={{ left: socratesWidth }}
           transition={navTransition}
           onClick={() => setSocratesOpen((open) => !open)}
-          className="absolute top-1/2 z-[60] flex h-9 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-[rgba(26,22,18,0.08)] bg-white text-[#78716C] shadow-[2px_0_8px_rgba(26,22,18,0.06)] transition-colors hover:border-[#B8543D] hover:text-[#B8543D]"
+          className="absolute top-1/2 z-[60] flex h-9 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-[var(--border-soft)] bg-[var(--bg-elevated)] text-[var(--text-muted)] shadow-[2px_0_8px_rgba(26,22,18,0.06)] transition-colors hover:border-[var(--terracotta)] hover:text-[var(--terracotta)]"
           aria-label={socratesOpen ? "Hide Socrates panel" : "Show Socrates panel"}
           aria-expanded={socratesOpen}
         >
@@ -122,7 +121,7 @@ export function AppShell() {
         </motion.button>
         ) : null}
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-bg">
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--bg-page)]">
           <Outlet />
         </main>
       </div>

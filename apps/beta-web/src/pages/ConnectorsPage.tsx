@@ -1,428 +1,710 @@
-import { motion } from "framer-motion";
-import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  connectSlack,
-  createVsCodePairing,
-  getCommunicationReadiness,
-  getIntegrationStatuses,
-  listCommunicationConnectors,
-  listSlackChannels,
-  revokeCommunicationConnector,
-  revokeVsCodeConnector,
-  syncCommunicationConnector,
-  updateCommunicationConnector,
-  type CommunicationConnector,
-  type CommunicationConnectorReadiness,
-  type SlackChannel
-} from "../lib/api";
-import type { IntegrationStatus } from "../lib/types";
-import { useWorkspaceStore } from "../store/workspaceStore";
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Code2,
+  Copy,
+  GitBranch,
+  Hash,
+  RefreshCw,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import Avatar from "../components/ui/Avatar";
+import {
+  connectIntegration,
+  disconnectIntegration,
+  getIntegrations,
+  getMembers,
+  getWorkspaceSettings,
+  inviteMember,
+  removeMember,
+  updateMemberRole,
+  updateWorkspace,
+} from "../lib/mock/integrations";
+import type {
+  Integration,
+  Member,
+  MemberRole,
+  Workspace,
+} from "../lib/types/integrations";
 
-const cardVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }
-  }
-};
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-const VS_CODE_LOGO = <VsCodeLogo />;
+const CARD = "rounded-xl border border-[#E8E0D3] bg-white";
+const EYEBROW = "font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]";
+const EYEBROW_MUTED = "font-mono text-[10px] uppercase tracking-[0.14em] text-[#8A8378]";
 
-const SLACK_LOGO = <SlackLogo />;
+// ─── Toast ────────────────────────────────────────────────────────────────────
 
-export function ConnectorsPage() {
-  const projectId = useWorkspaceStore((state) => state.activeProjectId);
-  const [vscode, setVscode] = useState<IntegrationStatus | null>(null);
-  const [pairing, setPairing] = useState<{ pairingCode: string; expiresAt: string } | null>(null);
-  const [slackReadiness, setSlackReadiness] = useState<CommunicationConnectorReadiness | null>(null);
-  const [slackConnector, setSlackConnector] = useState<CommunicationConnector | null>(null);
-  const [channels, setChannels] = useState<SlackChannel[]>([]);
-  const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const slackConnected = slackConnector != null && ["connected", "syncing"].includes(slackConnector.status);
-  const slackConfigured = slackReadiness?.readiness.canConnect === true || slackConnected;
-  const selectedChannelSet = useMemo(() => new Set(selectedChannels), [selectedChannels]);
-
-  const refresh = async () => {
-    if (!projectId) return;
-    setLoading(true);
-    const [statuses, readiness, connectors] = await Promise.all([
-      getIntegrationStatuses(projectId),
-      getCommunicationReadiness(projectId),
-      listCommunicationConnectors(projectId)
-    ]);
-    const slack = connectors.find((connector) => connector.provider === "slack") ?? null;
-    const ready = readiness.find((item) => item.provider === "slack") ?? null;
-    setVscode(statuses[0] ?? null);
-    setSlackReadiness(ready);
-    setSlackConnector(slack);
-    setSelectedChannels(readStringArray((slack?.config?.channelIds ?? []) as unknown));
-    setError(null);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    void refresh()
-      .catch((caught) => setError(caught instanceof Error ? caught.message : "Could not load connector status."))
-      .finally(() => setLoading(false));
-  }, [projectId]);
-
-  useEffect(() => {
-    let isCancelled = false;
-    if (!projectId || !slackConnector || !slackConnected) {
-      setChannels([]);
-      return;
-    }
-    void listSlackChannels(projectId, slackConnector.id)
-      .then((items) => {
-        if (!isCancelled) setChannels(items.filter((channel) => !channel.isArchived));
-      })
-      .catch((caught) => {
-        if (!isCancelled) setError(caught instanceof Error ? caught.message : "Could not load Slack channels.");
-      });
-    return () => {
-      isCancelled = true;
-    };
-  }, [projectId, slackConnector?.id, slackConnected]);
-
-  const handleVsCodeConnect = async () => {
-    setBusy("vscode");
-    setError(null);
-    try {
-      if (!projectId) throw new Error("No active beta project is selected.");
-      const next = await createVsCodePairing(projectId);
-      setPairing(next);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not create pairing code.");
-    } finally {
-      setBusy(null);
-      void refresh().catch(() => undefined);
-    }
-  };
-
-  const handleVsCodeRevoke = async () => {
-    setBusy("vscode");
-    setError(null);
-    try {
-      if (!projectId) throw new Error("No active beta project is selected.");
-      await revokeVsCodeConnector(projectId);
-      setPairing(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not revoke connector.");
-    } finally {
-      setBusy(null);
-      void refresh().catch(() => undefined);
-    }
-  };
-
-  const handleSlackConnect = async () => {
-    setBusy("slack-connect");
-    setError(null);
-    try {
-      if (!projectId) throw new Error("No active beta project is selected.");
-      const result = await connectSlack(projectId);
-      if (!result.redirectUrl) throw new Error("Slack did not return an OAuth redirect URL.");
-      window.location.assign(result.redirectUrl);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not start Slack OAuth.");
-      setBusy(null);
-    }
-  };
-
-  const toggleChannel = (channelId: string) => {
-    setSelectedChannels((current) =>
-      current.includes(channelId) ? current.filter((id) => id !== channelId) : [...current, channelId]
-    );
-  };
-
-  const handleSaveSlackChannels = async () => {
-    if (!projectId || !slackConnector) return;
-    setBusy("slack-save");
-    setError(null);
-    try {
-      const channelNames = channels
-        .filter((channel) => selectedChannelSet.has(channel.id))
-        .map((channel) => channel.name);
-      await updateCommunicationConnector(projectId, slackConnector.id, {
-        config: {
-          channelIds: selectedChannels,
-          channelNames,
-          includeThreads: true,
-          includeDms: false,
-          includeBotMessages: false
-        }
-      });
-      await refresh();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save Slack channel selection.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleSlackSync = async () => {
-    if (!projectId || !slackConnector) return;
-    setBusy("slack-sync");
-    setError(null);
-    try {
-      await syncCommunicationConnector(projectId, slackConnector.id);
-      await refresh();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not sync Slack messages.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleSlackRevoke = async () => {
-    if (!projectId || !slackConnector) return;
-    setBusy("slack-revoke");
-    setError(null);
-    try {
-      await revokeCommunicationConnector(projectId, slackConnector.id);
-      setChannels([]);
-      setSelectedChannels([]);
-      await refresh();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not disconnect Slack.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
+function Toast({ message, visible, type = "teal" }: { message: string; visible: boolean; type?: "teal" | "terracotta" }) {
   return (
-    <section className="h-full overflow-y-auto bg-bg px-8 py-10">
-      <div className="mb-8 max-w-[720px]">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-[#B8543D]">CONNECTORS</p>
-        <h1 className="mt-2 font-sans text-[40px] font-light leading-none tracking-tight text-[#1A1612]">Connectors</h1>
-        <p className="mt-2 font-sans text-[13px] leading-6 text-[#78716C]">
-          Connect VS Code and selected Slack channels to the same project memory Socrates uses.
-        </p>
-        {error ? (
-          <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
-            {error}
-          </p>
-        ) : null}
-      </div>
-
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        variants={{ visible: { transition: { staggerChildren: 0.05 } } }}
-        className="grid max-w-[980px] gap-5 lg:grid-cols-2"
-      >
-        <motion.div variants={cardVariants} className={connectorCardClass(vscode?.connected === true)}>
-          <ConnectorHeader
-            logo={VS_CODE_LOGO}
-            title="VS Code"
-            description="Ask Socrates from your editor using uploaded project memory."
-          />
-
-          {vscode?.connected ? (
-            <div className="mt-4 space-y-3">
-              <StatusPill tone="success">Connected</StatusPill>
-              <button
-                type="button"
-                disabled={busy === "vscode"}
-                className="orch-btn-secondary w-full disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={() => void handleVsCodeRevoke()}
-              >
-                Revoke
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={busy === "vscode"}
-              className="orch-btn-secondary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => void handleVsCodeConnect()}
-            >
-              {busy === "vscode" ? "Creating code..." : "Connect"}
-            </button>
-          )}
-
-          {pairing ? (
-            <div className="mt-5 rounded-xl border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] p-4">
-              <p className="font-mono text-[10px] tracking-[0.16em] text-[#78716C]">PAIRING CODE</p>
-              <p className="mt-2 select-all font-mono text-[20px] tracking-[0.08em] text-[#1A1612]">{pairing.pairingCode}</p>
-              <p className="mt-2 font-sans text-[12px] leading-5 text-[#78716C]">
-                In VS Code, run Orchestra: Connect Project and enter this one-time code. It expires at{" "}
-                {new Date(pairing.expiresAt).toLocaleTimeString()}.
-              </p>
-            </div>
-          ) : null}
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          className="fixed right-6 top-6 z-[600] flex items-center gap-2 rounded-xl px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+          style={{ background: type === "teal" ? "#2A9D8F" : "#C84A1F" }}
+        >
+          <Check size={13} strokeWidth={2} className="text-white" />
+          <span className="font-sans text-[13px] font-medium text-white">{message}</span>
         </motion.div>
-
-        <motion.div variants={cardVariants} className={connectorCardClass(slackConnected)}>
-          <ConnectorHeader
-            logo={SLACK_LOGO}
-            title="Slack"
-            description="Connect selected Slack channels so Socrates can answer from project discussions."
-          />
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {slackConnected ? <StatusPill tone="success">Connected</StatusPill> : null}
-            {!slackConfigured ? <StatusPill tone="warning">Not configured</StatusPill> : null}
-            {slackConnector?.status === "syncing" ? <StatusPill tone="neutral">Syncing</StatusPill> : null}
-            {slackConnector?.lastError ? <StatusPill tone="warning">Needs attention</StatusPill> : null}
-          </div>
-
-          {!slackConnected ? (
-            <button
-              type="button"
-              disabled={loading || !slackConfigured || busy === "slack-connect"}
-              className="orch-btn-secondary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => void handleSlackConnect()}
-            >
-              {loading ? "Checking Slack..." : busy === "slack-connect" ? "Opening Slack..." : "Connect Slack"}
-            </button>
-          ) : (
-            <div className="mt-5 space-y-4">
-              <div className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-[#FAF8F5] p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#78716C]">CHANNELS</p>
-                    <p className="mt-1 font-sans text-[13px] text-[#1A1612]">
-                      {selectedChannels.length ? `${selectedChannels.length} selected` : "Choose channels to sync"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy === "slack-save"}
-                    className="rounded-lg border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[12px] text-[#1A1612] hover:bg-[#FAF8F5] disabled:opacity-50"
-                    onClick={() => void handleSaveSlackChannels()}
-                  >
-                    Save
-                  </button>
-                </div>
-                <div className="mt-3 max-h-[210px] space-y-2 overflow-y-auto">
-                  {channels.length ? (
-                    channels.map((channel) => (
-                      <label
-                        key={channel.id}
-                        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 font-sans text-[12px] text-[#3D3834]"
-                      >
-                        <span className="truncate">#{channel.name}</span>
-                        <input
-                          type="checkbox"
-                          checked={selectedChannelSet.has(channel.id)}
-                          onChange={() => toggleChannel(channel.id)}
-                        />
-                      </label>
-                    ))
-                  ) : (
-                    <p className="font-sans text-[12px] leading-5 text-[#78716C]">
-                      No channels loaded yet. Slack must be authorized with channel read scopes.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={busy === "slack-sync" || selectedChannels.length === 0}
-                  className="orch-btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => void handleSlackSync()}
-                >
-                  {busy === "slack-sync" ? "Syncing..." : "Sync selected"}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy === "slack-revoke"}
-                  className="rounded-xl border border-[#9E3B2E]/20 px-4 py-3 font-sans text-[13px] font-medium text-[#9E3B2E] transition-colors hover:bg-[#9E3B2E]/5 disabled:opacity-50"
-                  onClick={() => void handleSlackRevoke()}
-                >
-                  Disconnect
-                </button>
-              </div>
-
-              {slackConnector?.lastSyncedAt ? (
-                <p className="font-sans text-[12px] text-[#78716C]">
-                  Last synced {new Date(slackConnector.lastSyncedAt).toLocaleString()}.
-                </p>
-              ) : null}
-            </div>
-          )}
-
-          {!slackConfigured ? (
-            <p className="mt-3 font-sans text-[12px] leading-5 text-[#78716C]">
-              Slack app credentials are not configured on the beta API yet. The card is visible, but OAuth is gated.
-            </p>
-          ) : null}
-        </motion.div>
-      </motion.div>
-    </section>
+      )}
+    </AnimatePresence>
   );
 }
 
-function ConnectorHeader({ logo, title, description }: { logo: ReactNode; title: string; description: string }) {
+function useToast() {
+  const [state, setState] = useState({ visible: false, message: "", type: "teal" as "teal" | "terracotta" });
+  const show = (message: string, type: "teal" | "terracotta" = "teal") => {
+    setState({ visible: true, message, type });
+    setTimeout(() => setState((s) => ({ ...s, visible: false })), 2500);
+  };
+  return { toastState: state, showToast: show };
+}
+
+// ─── Confirm Modal ────────────────────────────────────────────────────────────
+
+type ConfirmConfig = { title: string; message: string; confirmLabel: string; onConfirm: () => void };
+
+function ConfirmModal({ config, onClose }: { config: ConfirmConfig; onClose: () => void }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5]">{logo}</span>
-      <div>
-        <p className="font-sans text-[16px] font-medium text-[#1A1612]">{title}</p>
-        <p className="mt-0.5 font-sans text-[12px] leading-5 text-[#78716C]">{description}</p>
+    <div className="fixed inset-0 z-[500] flex items-center justify-center">
+      <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.15 }} className="relative z-10 w-full max-w-[420px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+        <p className={`${EYEBROW} mb-3`}>{config.title}</p>
+        <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{config.message}</p>
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+          <button type="button" onClick={() => { config.onConfirm(); onClose(); }} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">
+            {config.confirmLabel}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Integration Icons ────────────────────────────────────────────────────────
+
+function IntegrationIcon({ kind }: { kind: Integration["kind"] }) {
+  const configs: Record<Integration["kind"], { bg: string; color: string; icon: React.ReactNode }> = {
+    vscode: { bg: "rgba(0,122,204,0.08)", color: "#007ACC", icon: <Code2 size={20} strokeWidth={1.8} /> },
+    slack: { bg: "rgba(74,21,75,0.06)", color: "#4A154B", icon: <Hash size={20} strokeWidth={1.8} /> },
+    github: { bg: "rgba(26,22,18,0.06)", color: "#1A1714", icon: <GitBranch size={20} strokeWidth={1.8} /> },
+    calendar: { bg: "rgba(66,133,244,0.08)", color: "#4285F4", icon: <CalendarDays size={20} strokeWidth={1.8} /> },
+  };
+  const { bg, color, icon } = configs[kind];
+  return (
+    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg" style={{ background: bg, color }}>
+      {icon}
+    </div>
+  );
+}
+
+// ─── Slack Manage Modal ───────────────────────────────────────────────────────
+
+function SlackManageModal({ onClose, onDisconnect }: { onClose: () => void; onDisconnect: () => void }) {
+  const channels = ["#engineering", "#product", "#design"];
+  return (
+    <div className="fixed inset-0 z-[500] flex items-center justify-center">
+      <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+        <div className="mb-6 flex items-center gap-3">
+          <IntegrationIcon kind="slack" />
+          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">Slack</p>
+          <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
+        </div>
+        <p className={`mb-3 ${EYEBROW_MUTED}`}>Connected Channels</p>
+        <div className="flex flex-col gap-3 rounded-xl border border-[#E8E0D3] p-4">
+          {channels.map((ch) => (
+            <div key={ch} className="flex items-center justify-between">
+              <span className="font-mono text-[13px] text-[#1A1714]">{ch}</span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-[10px] text-[#8A8378]">synced 2h ago</span>
+                <button type="button" className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Remove</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 flex items-center justify-between">
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Slack</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Done</button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── GitHub Manage Modal ──────────────────────────────────────────────────────
+
+function GitHubManageModal({ onClose, onDisconnect }: { onClose: () => void; onDisconnect: () => void }) {
+  const [syncPRs, setSyncPRs] = useState(true);
+  const [syncCommits, setSyncCommits] = useState(true);
+  const [syncIssues, setSyncIssues] = useState(false);
+
+  const SmallToggle = ({ on, setOn }: { on: boolean; setOn: (v: boolean) => void }) => (
+    <button type="button" role="switch" aria-checked={on} onClick={() => setOn(!on)} className="relative flex h-5 w-9 flex-shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200" style={{ background: on ? "#C84A1F" : "#E8E0D3" }}>
+      <span className="absolute h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200" style={{ transform: on ? "translateX(18px)" : "translateX(2px)" }} />
+    </button>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[500] flex items-center justify-center">
+      <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+        <div className="mb-6 flex items-center gap-3">
+          <IntegrationIcon kind="github" />
+          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">GitHub</p>
+          <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
+        </div>
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Repository</p>
+            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+              <option>orchestra-app/web</option>
+              <option>orchestra-app/api</option>
+              <option>orchestra-app/mobile</option>
+            </select>
+          </div>
+          <div>
+            <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Branch</p>
+            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+              <option>main</option>
+              <option>develop</option>
+              <option>feature/socrates-panel</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-3 rounded-xl border border-[#E8E0D3] p-4">
+            {([["Sync pull requests", syncPRs, setSyncPRs], ["Sync commits to timeline", syncCommits, setSyncCommits], ["Sync issues", syncIssues, setSyncIssues]] as [string, boolean, (v: boolean) => void][]).map(([label, on, setOn]) => (
+              <div key={label} className="flex items-center justify-between">
+                <span className="font-sans text-[13px] text-[#1A1714]">{label}</span>
+                <SmallToggle on={on} setOn={setOn} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-6 flex items-center justify-between">
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect GitHub</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Calendar Manage Modal ────────────────────────────────────────────────────
+
+function CalendarManageModal({ onClose, onDisconnect }: { onClose: () => void; onDisconnect: () => void }) {
+  const [cals, setCals] = useState<Record<string, boolean>>({ Engineering: true, Product: true, Personal: false, Holidays: false });
+  const [dashboard, setDashboard] = useState(true);
+
+  return (
+    <div className="fixed inset-0 z-[500] flex items-center justify-center">
+      <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+        <div className="mb-6 flex items-center gap-3">
+          <IntegrationIcon kind="calendar" />
+          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">Google Calendar</p>
+          <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
+        </div>
+        <p className={`mb-3 ${EYEBROW_MUTED}`}>Synced Calendars</p>
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[#E8E0D3] p-4">
+          {Object.entries(cals).map(([name, checked]) => (
+            <label key={name} className="flex cursor-pointer items-center gap-3">
+              <input type="checkbox" checked={checked} onChange={() => setCals((c) => ({ ...c, [name]: !c[name] }))} className="h-4 w-4 accent-[#C84A1F]" />
+              <span className="font-sans text-[13px] text-[#1A1714]">{name}</span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between rounded-xl border border-[#E8E0D3] px-4 py-3">
+          <span className="font-sans text-[13px] text-[#1A1714]">Show meetings on dashboard</span>
+          <button type="button" role="switch" aria-checked={dashboard} onClick={() => setDashboard(!dashboard)} className="relative flex h-5 w-9 flex-shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200" style={{ background: dashboard ? "#C84A1F" : "#E8E0D3" }}>
+            <span className="absolute h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200" style={{ transform: dashboard ? "translateX(18px)" : "translateX(2px)" }} />
+          </button>
+        </div>
+        <div className="mt-6 flex items-center justify-between">
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Calendar</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Integration Card ─────────────────────────────────────────────────────────
+
+function IntegrationCard({
+  integration,
+  onConnect,
+  onManage,
+}: {
+  integration: Integration;
+  onConnect: () => Promise<void>;
+  onManage: () => void;
+}) {
+  const [connecting, setConnecting] = useState(false);
+  const [justConnected, setJustConnected] = useState(false);
+  const connected = integration.status === "connected";
+
+  const handleConnect = async () => {
+    setConnecting(true);
+    await onConnect();
+    setConnecting(false);
+    setJustConnected(true);
+    setTimeout(() => setJustConnected(false), 1600);
+  };
+
+  return (
+    <div className={`${CARD} relative flex min-h-[220px] flex-col overflow-hidden p-6 transition-all duration-200 hover:-translate-y-px hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]`}>
+      <AnimatePresence>
+        {justConnected && (
+          <motion.div
+            initial={{ opacity: 0.7, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.04 }}
+            transition={{ duration: 1.5, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[#2A9D8F]"
+          />
+        )}
+      </AnimatePresence>
+
+      <div className="flex items-center gap-3">
+        <IntegrationIcon kind={integration.kind} />
+        <p className="font-sans text-[18px] font-medium text-[#1A1714]">{integration.name}</p>
+      </div>
+
+      <p className="mt-3 line-clamp-3 font-sans text-[13px] leading-relaxed text-[#8A8378]">{integration.description}</p>
+
+      <div className="mt-4">
+        <motion.span
+          layout
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em]"
+          animate={connected
+            ? { backgroundColor: "rgba(42,157,143,0.08)", color: "#2A9D8F" }
+            : { backgroundColor: "rgba(200,74,31,0.08)", color: "#C84A1F" }}
+          transition={{ type: "spring", stiffness: 260, damping: 22 }}
+        >
+          {connected && <Check size={10} strokeWidth={2.5} />}
+          {connected ? "Connected" : "Not Configured"}
+        </motion.span>
+      </div>
+
+      <AnimatePresence>
+        {connected && integration.meta && (
+          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 font-mono text-[10px] text-[#8A8378]">
+            {integration.meta}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <div className="flex-1" />
+
+      <div className="mt-4">
+        {connected ? (
+          <button type="button" onClick={integration.kind === "vscode" ? () => {} : onManage}
+            className="w-full rounded-full border border-[#1A1714] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]">
+            {integration.kind === "vscode" ? "Open in VS Code" : "Manage"}
+          </button>
+        ) : (
+          <button type="button" onClick={() => void handleConnect()} disabled={connecting}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C84A1F] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90 disabled:opacity-60">
+            {connecting ? <RefreshCw size={12} strokeWidth={2} className="animate-spin" /> : `Connect ${integration.name}`}
+          </button>
+        )}
+        {!connected && integration.disclaimer && (
+          <p className="mt-2 font-mono text-[9px] leading-relaxed text-[#C8C0B8]">{integration.disclaimer}</p>
+        )}
       </div>
     </div>
   );
 }
 
-function StatusPill({ children, tone }: { children: ReactNode; tone: "success" | "warning" | "neutral" }) {
-  const className =
-    tone === "success"
-      ? "bg-[#2D4A3E]/10 text-[#2D4A3E]"
-      : tone === "warning"
-        ? "bg-[#B8543D]/10 text-[#B8543D]"
-        : "bg-[rgba(26,22,18,0.06)] text-[#5A5450]";
-  return <span className={`rounded-full px-3 py-1 font-sans text-[12px] ${className}`}>{children}</span>;
-}
+// ─── Workspace Settings Card ──────────────────────────────────────────────────
 
-function connectorCardClass(active: boolean) {
-  return [
-    "rounded-xl border bg-white p-5",
-    active ? "border-[#2D4A3E]" : "border-[rgba(26,22,18,0.08)]"
-  ].join(" ");
-}
+function InlineField({ label, value, onChange, readOnly, mono }: {
+  label: string; value: string; onChange?: (v: string) => void; readOnly?: boolean; mono?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [temp, setTemp] = useState(value);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
+  const save = () => { onChange?.(temp); setEditing(false); };
 
-function readStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-}
-
-function SlackLogo() {
   return (
-    <svg viewBox="0 0 122.8 122.8" className="h-[24px] w-[24px]" role="img" aria-label="Slack logo">
-      <path
-        fill="#36C5F0"
-        d="M26.4 77.2c0 7.3-5.9 13.2-13.2 13.2S0 84.5 0 77.2C0 69.9 5.9 64 13.2 64h13.2v13.2Zm6.6 0c0-7.3 5.9-13.2 13.2-13.2s13.2 5.9 13.2 13.2v33c0 7.3-5.9 13.2-13.2 13.2S33 117.5 33 110.2v-33Z"
-      />
-      <path
-        fill="#2EB67D"
-        d="M45.9 26.4c-7.3 0-13.2-5.9-13.2-13.2S38.6 0 45.9 0s13.2 5.9 13.2 13.2v13.2H45.9Zm0 6.6c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2h-33C5.6 59.4-.3 53.5-.3 46.2S5.6 33 12.9 33h33Z"
-      />
-      <path
-        fill="#ECB22E"
-        d="M96.4 45.9c0-7.3 5.9-13.2 13.2-13.2s13.2 5.9 13.2 13.2-5.9 13.2-13.2 13.2H96.4V45.9Zm-6.6 0c0 7.3-5.9 13.2-13.2 13.2s-13.2-5.9-13.2-13.2v-33C63.4 5.6 69.3-.3 76.6-.3s13.2 5.9 13.2 13.2v33Z"
-      />
-      <path
-        fill="#E01E5A"
-        d="M76.9 96.4c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2-13.2-5.9-13.2-13.2V96.4h13.2Zm0-6.6c-7.3 0-13.2-5.9-13.2-13.2s5.9-13.2 13.2-13.2h33c7.3 0 13.2 5.9 13.2 13.2s-5.9 13.2-13.2 13.2h-33Z"
-      />
-    </svg>
+    <div>
+      <p className={`mb-1.5 ${EYEBROW_MUTED}`}>{label}</p>
+      {editing ? (
+        <input ref={ref} value={temp} onChange={(e) => setTemp(e.target.value)} onBlur={save}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { setTemp(value); setEditing(false); } }}
+          className={`border-b border-[#C84A1F] bg-transparent pb-0.5 outline-none ${mono ? "font-mono text-[13px]" : "font-sans text-[15px] font-medium"} text-[#1A1714]`} />
+      ) : (
+        <span onClick={readOnly ? undefined : () => setEditing(true)}
+          className={`${readOnly ? "" : "cursor-pointer border-b border-transparent hover:border-[#E8E0D3]"} ${mono ? "font-mono text-[13px] text-[#8A8378]" : "font-sans text-[15px] font-medium text-[#1A1714]"}`}>
+          {value}
+        </span>
+      )}
+    </div>
   );
 }
 
-function VsCodeLogo() {
+function WorkspaceSettingsCard({ workspace, onUpdate, onShowToast }: {
+  workspace: Workspace; onUpdate: (w: Workspace) => void; onShowToast: (msg: string) => void;
+}) {
+  const [name, setName] = useState(workspace.name);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteInput, setDeleteInput] = useState("");
+
+  const handleNameSave = async (v: string) => {
+    setName(v);
+    const updated = await updateWorkspace({ name: v });
+    onUpdate(updated);
+    onShowToast("Workspace name updated");
+  };
+
+  const createdDaysAgo = Math.floor((Date.now() - new Date(workspace.createdAt).getTime()) / 86400000);
+  const createdFormatted = new Date(workspace.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
   return (
-    <svg viewBox="0 0 256 256" className="h-[24px] w-[24px]" role="img" aria-label="VS Code logo">
-      <path fill="#2489CA" d="M246.6 35.7 195.2 11a15.1 15.1 0 0 0-17.2 3L28.7 150.2 8.7 135a10.1 10.1 0 0 0-12.9.6l-6.4 5.8a10.1 10.1 0 0 0-.1 14.9l28.1 25.5-28.1 25.5a10.1 10.1 0 0 0 .1 14.9l6.4 5.8a10.1 10.1 0 0 0 12.9.6l20-15.2L178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6Z" />
-      <path fill="#1070B3" d="M191.4 61.5 78.1 181.8l113.3 120.3V61.5Z" opacity=".45" transform="translate(0 -53)" />
-      <path fill="#3C99D4" d="M195.2 11a15.1 15.1 0 0 0-17.2 3L34 145.5l43.9 36.3L191.4 61.5v132.9L77.9 74.1 34 110.4 178 242.1a15.1 15.1 0 0 0 17.2 3l51.4-24.7a15.1 15.1 0 0 0 8.6-13.6V49.3a15.1 15.1 0 0 0-8.6-13.6L195.2 11Z" />
-    </svg>
+    <>
+      <div className={`${CARD} p-7`}>
+        <p className={`${EYEBROW} mb-1`}>Workspace Settings</p>
+        <p className="font-sans text-[19px] font-medium text-[#1A1714]">Identity</p>
+        <div className="mt-6 flex flex-col gap-5">
+          <InlineField label="Workspace Name" value={name} onChange={(v) => void handleNameSave(v)} />
+          <div>
+            <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Workspace Slug</p>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[13px] text-[#8A8378]">{workspace.slug}</span>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(workspace.slug)} className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#1A1714]">
+                <Copy size={11} strokeWidth={1.8} /> Copy
+              </button>
+            </div>
+          </div>
+          <InlineField label="Created" value={`${createdFormatted} · ${createdDaysAgo} days ago`} readOnly mono />
+          <div>
+            <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Plan</p>
+            <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F]">{workspace.plan}</span>
+          </div>
+        </div>
+        <div className="mt-6 border-t border-[#F2EDE6] pt-4">
+          <button type="button" onClick={() => setShowDelete(true)} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">
+            Delete Workspace
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {showDelete && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center">
+            <div className="absolute inset-0 bg-[#1A1714]/40" onClick={() => setShowDelete(false)} />
+            <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[480px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A4A]">Delete Workspace</p>
+              <p className="mt-3 font-sans text-[14px] leading-relaxed text-[#1A1714]">
+                This will permanently delete all project memory, timeline events, and artifacts. <strong>This cannot be undone.</strong>
+              </p>
+              <p className="mt-4 font-sans text-[13px] text-[#8A8378]">Type <span className="font-mono font-medium text-[#1A1714]">{name}</span> to confirm.</p>
+              <input value={deleteInput} onChange={(e) => setDeleteInput(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A4A]" placeholder={name} />
+              <div className="mt-6 flex items-center justify-end gap-3">
+                <button type="button" onClick={() => { setDeleteInput(""); setShowDelete(false); }} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+                <button type="button" disabled={deleteInput !== name} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white disabled:cursor-not-allowed disabled:opacity-40 hover:opacity-90">
+                  Delete Forever
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+// ─── Role Dropdown ────────────────────────────────────────────────────────────
+
+function RoleDropdown({ role, onChange, locked }: { role: MemberRole; onChange: (r: MemberRole) => void; locked?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => !locked && setOpen((o) => !o)}
+        className={`flex items-center gap-1 rounded-full border border-[#E8E0D3] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${locked ? "cursor-default text-[#8A8378]" : "text-[#5A5450] hover:border-[#C84A1F]"}`}>
+        {role}
+        {!locked && <ChevronDown size={10} strokeWidth={2} />}
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.1 }}
+            className="absolute right-0 top-full z-10 mt-1 overflow-hidden rounded-lg border border-[#E8E0D3] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+            {(["admin", "member"] as MemberRole[]).map((r) => (
+              <button key={r} type="button" onClick={() => { onChange(r); setOpen(false); }}
+                className={`flex w-full items-center gap-2 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] hover:bg-[#FAF7F1] ${r === role ? "text-[#C84A1F]" : "text-[#5A5450]"}`}>
+                {r === role && <Check size={10} strokeWidth={2.5} />}
+                {r}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ─── Invite Modal ─────────────────────────────────────────────────────────────
+
+function InviteModal({ onClose, onSend }: { onClose: () => void; onSend: (email: string, role: MemberRole) => Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<MemberRole>("member");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailValid || busy) return;
+    setBusy(true);
+    await onSend(email, role);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[500] flex items-center justify-center">
+      <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[480px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+        <div className="mb-1 flex items-center justify-between">
+          <p className="font-sans text-[22px] font-medium text-[#1A1714]">Invite teammate</p>
+          <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
+        </div>
+        <p className="mb-6 font-sans text-[13px] text-[#8A8378]">They'll get an email with a join link.</p>
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+          <div>
+            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="name@company.com"
+              className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-sans text-[13px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
+            {email && !emailValid && <p className="mt-1 font-mono text-[10px] text-[#C84A4A]">Enter a valid email address</p>}
+          </div>
+          <select value={role} onChange={(e) => setRole(e.target.value as MemberRole)}
+            className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+            <option value="member">Member</option>
+            <option value="admin">Admin</option>
+          </select>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Add a note (optional)"
+            className="w-full resize-none rounded-xl border border-[#E8E0D3] bg-[#FAF7F1] px-4 py-3 font-sans text-[13px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
+          <div className="flex items-center justify-end gap-3 pt-1">
+            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+            <button type="submit" disabled={!emailValid || busy}
+              className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+              {busy && <RefreshCw size={11} strokeWidth={2} className="animate-spin" />}
+              Send Invite
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Invite & Access Card ─────────────────────────────────────────────────────
+
+function InviteAccessCard({ onShowToast }: { onShowToast: (msg: string, type?: "teal" | "terracotta") => void }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [showInvite, setShowInvite] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmConfig | null>(null);
+
+  useEffect(() => { setMembers(getMembers()); }, []);
+
+  const handleRoleChange = async (id: string, role: MemberRole) => {
+    const updated = await updateMemberRole(id, role);
+    setMembers((prev) => prev.map((m) => m.id === id ? { ...m, role: updated.role } : m));
+  };
+
+  const handleRemove = (member: Member) => {
+    setConfirm({
+      title: "Remove Member",
+      message: `Remove ${member.name} from this workspace? They'll lose access immediately.`,
+      confirmLabel: "Remove",
+      onConfirm: async () => {
+        await removeMember(member.id);
+        setMembers((prev) => prev.filter((m) => m.id !== member.id));
+        onShowToast(`${member.name} removed`, "terracotta");
+      },
+    });
+  };
+
+  const handleInviteSend = async (email: string, role: MemberRole) => {
+    const newMember = await inviteMember(email, role);
+    setMembers((prev) => [...prev, newMember]);
+    onShowToast(`Invite sent to ${email}`);
+  };
+
+  return (
+    <>
+      <div id="team-section" className={`${CARD} p-7`}>
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <p className={`${EYEBROW} mb-1`}>Invite & Access</p>
+            <p className="font-sans text-[19px] font-medium text-[#1A1714]">Team members</p>
+          </div>
+          <span className="rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450]">
+            {members.length} members
+          </span>
+        </div>
+
+        <div className="flex flex-col">
+          {members.map((member, i) => (
+            <div key={member.id}>
+              {i > 0 && <div className="h-px bg-[#F2EDE6]" />}
+              <div className="group flex items-center gap-3 py-3.5">
+                <Avatar seed={member.name} size={36} name={member.name} role={member.role} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-sans text-[13px] font-medium text-[#1A1714]">{member.name}</span>
+                    <span className="text-[#C8C0B8]">·</span>
+                    <span className="font-mono text-[11px] text-[#8A8378]">{member.email}</span>
+                  </div>
+                  {member.status === "pending" && (
+                    <span className="mt-1 inline-block rounded-full bg-[rgba(229,166,99,0.12)] px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#E5A663]">
+                      Pending Invite
+                    </span>
+                  )}
+                </div>
+                <RoleDropdown role={member.role} onChange={(r) => void handleRoleChange(member.id, r)} locked={member.isCurrentUser} />
+                {!member.isCurrentUser && (
+                  <button type="button" onClick={() => handleRemove(member)}
+                    className="ml-1 opacity-0 transition-opacity group-hover:opacity-100 font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 border-t border-[#F2EDE6] pt-4">
+          <button type="button" onClick={() => setShowInvite(true)}
+            className="flex items-center gap-2 rounded-full border border-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C84A1F] transition-colors hover:bg-[rgba(200,74,31,0.04)]">
+            <UserPlus size={13} strokeWidth={2} />
+            Invite New Member
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {showInvite && <InviteModal onClose={() => setShowInvite(false)} onSend={handleInviteSend} />}
+        {confirm && <ConfirmModal config={confirm} onClose={() => setConfirm(null)} />}
+      </AnimatePresence>
+    </>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export function ConnectorsPage() {
+  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [activeModal, setActiveModal] = useState<"slack" | "github" | "calendar" | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const { toastState, showToast } = useToast();
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    setIntegrations(getIntegrations());
+    setWorkspace(getWorkspaceSettings());
+  }, []);
+
+  useEffect(() => {
+    const focus = searchParams.get("focus");
+    if (!focus) return;
+    if (focus === "team") {
+      setTimeout(() => document.getElementById("team-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
+      return;
+    }
+    setFocusedId(focus);
+    setTimeout(() => setFocusedId(null), 2000);
+  }, [searchParams]);
+
+  const handleConnect = async (id: string) => {
+    const updated = await connectIntegration(id);
+    setIntegrations((prev) => prev.map((i) => i.id === id ? updated : i));
+    showToast(`${updated.name} connected`);
+  };
+
+  const handleDisconnect = async (id: string) => {
+    const updated = await disconnectIntegration(id);
+    setIntegrations((prev) => prev.map((i) => i.id === id ? updated : i));
+    showToast(`${updated.name} disconnected`, "terracotta");
+  };
+
+  return (
+    <main className="h-full overflow-y-auto px-8 py-8">
+      <header>
+        <p className={EYEBROW}>Integrations</p>
+        <h1 className="mt-2 font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Integrations</h1>
+        <div className="mt-2.5 flex flex-col gap-1">
+          <div className="h-px w-20 bg-[#C84A1F]" />
+          <div className="h-px w-10 bg-[#E8E0D3]" />
+        </div>
+        <p className="mt-3 max-w-prose font-sans text-[14px] text-[#8A8378]">
+          Connect external tools to the same project memory Socrates uses.
+        </p>
+      </header>
+
+      <div className="mt-10">
+        <p className={`mb-4 ${EYEBROW_MUTED}`}>Connected Tools</p>
+        <div className="grid grid-cols-2 gap-5">
+          {integrations.map((integration) => (
+            <div key={integration.id} className="relative">
+              {/* Focus pulse ring from dashboard deep-link */}
+              <AnimatePresence>
+                {focusedId === integration.id && (
+                  <motion.div
+                    initial={{ opacity: 0.8, scale: 1 }}
+                    animate={{ opacity: 0, scale: 1.03 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.5, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[#C84A1F]"
+                  />
+                )}
+              </AnimatePresence>
+              <IntegrationCard
+                integration={integration}
+                onConnect={() => handleConnect(integration.id)}
+                onManage={() => {
+                  if (integration.kind === "slack") setActiveModal("slack");
+                  if (integration.kind === "github") setActiveModal("github");
+                  if (integration.kind === "calendar") setActiveModal("calendar");
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-14">
+        <p className={`mb-1 ${EYEBROW_MUTED}`}>Settings</p>
+        <h2 className="font-sans text-[28px] font-medium text-[#1A1714]">Workspace</h2>
+        <p className="mt-1 font-sans text-[13px] text-[#8A8378]">Manage your workspace and team access.</p>
+        <div className="mt-6 flex flex-col gap-6">
+          {workspace && <WorkspaceSettingsCard workspace={workspace} onUpdate={setWorkspace} onShowToast={showToast} />}
+          <InviteAccessCard onShowToast={showToast} />
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {activeModal === "slack" && <SlackManageModal onClose={() => setActiveModal(null)} onDisconnect={() => void handleDisconnect("slack")} />}
+        {activeModal === "github" && <GitHubManageModal onClose={() => setActiveModal(null)} onDisconnect={() => void handleDisconnect("github")} />}
+        {activeModal === "calendar" && <CalendarManageModal onClose={() => setActiveModal(null)} onDisconnect={() => void handleDisconnect("calendar")} />}
+      </AnimatePresence>
+
+      <Toast message={toastState.message} visible={toastState.visible} type={toastState.type} />
+    </main>
   );
 }

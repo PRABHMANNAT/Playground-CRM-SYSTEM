@@ -32,4 +32,5 @@ export type TimelineEvent = {
   approvedAt?: string;
   diff?: TimelineDiff[];
   category?: TimelineCategory;
+  categories?: TimelineCategory[];
 };
