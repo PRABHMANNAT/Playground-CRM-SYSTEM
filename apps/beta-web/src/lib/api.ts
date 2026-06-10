@@ -320,6 +320,11 @@ export const uploadDoc = async (projectId: string, file: File): Promise<Doc> => 
 };
 
 export const askSocrates = async (projectId: string, content: string) => {
+  if (canUseMockFallback()) {
+    const { getMockSocratesAnswer } = await import("./mock/socrates");
+    await new Promise((resolve) => setTimeout(resolve, 900 + Math.random() * 500));
+    return getMockSocratesAnswer(content);
+  }
   return apiJson<{
     answer_md: string;
     citations: Array<{ label: string; refId: string }>;

@@ -150,6 +150,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const createWorkspace = useCallback(
     async (input: { name: string }) => {
+      // DEV: create the workspace locally instead of calling the backend
+      if (import.meta.env.DEV) {
+        const project: ProjectSummary = { id: `local-${Date.now()}`, name: input.name };
+        setProjects((current) => [...current, project]);
+        setActiveProjectApi(project);
+        setActiveProject(project);
+        return project;
+      }
       const project = await createProject({
         name: input.name,
         description: "Orchestra Beta project memory workspace"
@@ -174,6 +182,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // DEV: auth is disabled, so signing out just resets the demo session
+    if (import.meta.env.DEV) {
+      setUser(DEV_USER);
+      setProjects([DEV_PROJECT]);
+      setActiveProject(DEV_PROJECT);
+      setActiveProjectApi(DEV_PROJECT);
+      return;
+    }
     await logout();
     useWorkspaceStore.getState().clearActiveProject();
     setUser(null);
