@@ -21,7 +21,16 @@ export default {
         peach: "var(--warning-bg)",
         text1: "var(--text-1)",
         text2: "var(--text-2)",
-        text3: "var(--text-3)"
+        text3: "var(--text-3)",
+        // New semantic aliases for merged/new components
+        surface: "var(--surface)",
+        "surface-alt": "var(--bg-inset)",
+        ink: "var(--text-default)",
+        muted: "var(--text-muted)",
+        faint: "var(--text-faint)",
+        brand: "var(--teal)",
+        terracotta: "var(--terracotta)",
+        danger: "var(--danger-text)"
       },
       fontFamily: {
         sans: ["Geist", "-apple-system", "system-ui", "sans-serif"],

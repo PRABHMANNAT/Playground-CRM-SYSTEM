@@ -692,8 +692,7 @@ export function DashboardPage() {
     <main className="h-full overflow-y-auto px-8 py-8">
       <header className="flex items-start justify-between">
         <div>
-          <p className={EYEBROW}>Dashboard</p>
-          <h1 className="mt-2 font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Mission control</h1>
+          <h1 className="font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Dashboard</h1>
           <div className="mt-2.5 flex flex-col gap-1">
             <div className="h-px w-20 bg-[#C84A1F]" />
             <div className="h-px w-10 bg-[#E8E0D3]" />
