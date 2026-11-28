@@ -41,7 +41,7 @@ export function FounderDashboardPage() {
       <div><h1>Dashboard</h1><p>{new Intl.DateTimeFormat("en-AU", { timeZone: timezone, weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p></div>
       <div className="hq-dash-header-right">
         <nav className="hq-dash-founder-switch" aria-label="Founder dashboards">
-          {FOUNDERS.map((f) => <Link key={f.id} to={`/dashboard/${f.id}`} aria-current={f.id === founder.id ? "page" : undefined}>{f.name}<small>{f.role}</small></Link>)}
+          {FOUNDERS.map((f) => <Link key={f.id} to={`/dashboard/${f.id}`} aria-current={f.id === founder.id ? "page" : undefined}>{f.name}</Link>)}
         </nav>
         <button className="hq-dash-refresh" aria-label="Refresh dashboard" title="Refresh" onClick={() => { refresh(); records.reload(); }} disabled={loading || records.loading || preview}><RefreshCw size={15} className={loading || records.loading ? "animate-spin" : ""} /></button>
       </div>

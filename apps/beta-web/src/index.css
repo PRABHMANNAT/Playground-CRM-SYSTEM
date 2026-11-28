@@ -607,7 +607,6 @@ textarea::placeholder {
 .hq-dash-founder-switch a { display:flex; align-items:center; gap:6px; padding:7px 10px; font-size:13px; border-radius:4px; color:var(--text-muted); }
 .hq-dash-founder-switch a[aria-current="page"] { background:var(--bg-card); color:var(--text-default); }
 .hq-dash-founder-switch a:hover { background:var(--bg-hover); }
-.hq-dash-founder-switch small { color:var(--text-faint); font-size:10px; }
 .hq-dash-refresh { display:grid; place-items:center; width:28px; height:28px; border-radius:4px; color:var(--text-muted); }
 .hq-dash-refresh:hover { background:var(--bg-hover); }
 .hq-dash-refresh:disabled { opacity:.4; cursor:default; }
