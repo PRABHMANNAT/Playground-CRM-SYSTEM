@@ -2,8 +2,11 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "./errors.js";
 
 export async function requireAuth(request: FastifyRequest) {
-  await request.jwtVerify();
-  const signedUser = request.user as (typeof request.authUser & { typ?: string }) | undefined;
+  const workspace = request.appContext.env?.AUTH_MODE === "workspace" ? request.appContext.workspaceAccess : undefined;
+  if (!workspace) await request.jwtVerify();
+  const signedUser = workspace
+    ? { userId: workspace.user.id, orgId: workspace.user.orgId, typ: "access" }
+    : request.user as (typeof request.authUser & { typ?: string }) | undefined;
   if (!signedUser) {
     throw new AppError(401, "Authentication required", "auth_required");
   }

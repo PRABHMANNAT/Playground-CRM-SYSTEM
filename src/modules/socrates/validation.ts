@@ -46,6 +46,7 @@ export interface OpenTargetValidationResult {
 }
 
 const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
+  "project_relationship", "project_event",
   "live_doc_section",
   "message",
   "product_brain",
@@ -66,6 +67,7 @@ const CLIENT_FORBIDDEN_CITATION_TYPES = new Set<CitationSchema["type"]>([
 ]);
 
 const CLIENT_FORBIDDEN_TARGET_TYPES = new Set<OpenTargetRef["targetType"]>([
+  "project_relationship",
   "live_doc_section",
   "message",
   "thread",
@@ -281,10 +283,18 @@ export class CitationValidationService {
         });
         return snapshot ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
+      case "project_relationship": {
+        const row = await this.prisma.projectRelationship.findFirst({ where: { id: citation.refId, projectId, deletedAt: null } });
+        return row ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
+      case "project_event": {
+        const row = await this.prisma.projectEvent.findFirst({ where: { id: citation.refId, projectId } });
+        return row ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
       case "project_responsibility": {
         if (isClientContext) return { valid: false, reason: "client_forbidden" };
         const responsibility = await this.prisma.projectResponsibility.findFirst({
-          where: { id: citation.refId, projectId },
+          where: { deletedAt: null,  id: citation.refId, projectId },
         });
         return responsibility ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
       }
@@ -527,12 +537,17 @@ export class OpenTargetValidationService {
           ? { valid: true }
           : { valid: false, reason: "not_backed_by_citation" };
       }
+      case "project_relationship": {
+        if (target.targetRef.projectId !== input.projectId || !this.hasCitation(input, "project_relationship", target.targetRef.relationshipId)) return { valid: false, reason: "not_backed_by_citation" };
+        const row = await this.prisma.projectRelationship.findFirst({ where: { id: target.targetRef.relationshipId, projectId: input.projectId, deletedAt: null } });
+        return row ? { valid: true } : { valid: false, reason: "missing_or_deleted" };
+      }
       case "project_responsibility": {
         if (!this.hasCitation(input, "project_responsibility", target.targetRef.responsibilityId)) {
           return { valid: false, reason: "not_backed_by_citation" };
         }
         const responsibility = await this.prisma.projectResponsibility.findFirst({
-          where: {
+          where: { deletedAt: null,
             id: target.targetRef.responsibilityId,
             projectId: input.projectId
           }

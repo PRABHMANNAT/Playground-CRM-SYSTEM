@@ -44,8 +44,8 @@ import { useThemeStore } from "../store/themeStore";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const CARD = "card-hover rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] transition-all duration-150";
-const EYEBROW = "font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]";
-const EYEBROW_MUTED = "font-mono text-[10px] uppercase tracking-[0.14em] text-[#8A8378]";
+const EYEBROW = "font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]";
+const EYEBROW_MUTED = "font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]";
 const TIMEZONES = ["Asia/Kolkata · GMT+5:30","America/New_York · GMT-5:00","America/Los_Angeles · GMT-8:00","Europe/London · GMT+0:00","Europe/Paris · GMT+1:00","Asia/Tokyo · GMT+9:00","Australia/Sydney · GMT+11:00"];
 
 // ─── Canvas crop helper ───────────────────────────────────────────────────────
@@ -136,10 +136,10 @@ function AvatarUploadModal({ onSave, onClose, hasExisting }: { onSave: (url: str
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.2 }}
         className="relative z-10 w-full max-w-[480px] rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-elevated)] p-8 shadow-[var(--shadow-elevated)]">
         <div className="mb-1 flex items-center justify-between">
-          <p className="font-sans text-[20px] font-medium text-[var(--text-default)]">Update profile photo</p>
+          <p className="font-sans text-[21px] font-medium text-[var(--text-default)]">Update profile photo</p>
           <button type="button" onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-default)]"><X size={15} /></button>
         </div>
-        <p className="mb-6 font-sans text-[13px] text-[var(--text-muted)]">Choose an image and adjust the crop.</p>
+        <p className="mb-6 font-sans text-[14px] text-[var(--text-muted)]">Choose an image and adjust the crop.</p>
 
         {imageSrc ? (
           <div>
@@ -166,25 +166,25 @@ function AvatarUploadModal({ onSave, onClose, hasExisting }: { onSave: (url: str
             }}
           >
             <ImagePlus size={32} strokeWidth={1.4} style={{ color: isDragging ? "var(--terracotta)" : "var(--text-muted)" }} />
-            <p className="font-sans text-[13px] font-medium text-[var(--text-default)]">Drag and drop an image</p>
-            <p className="font-sans text-[12px] text-[var(--text-muted)]">or</p>
+            <p className="font-sans text-[14px] font-medium text-[var(--text-default)]">Drag and drop an image</p>
+            <p className="font-sans text-[13px] text-[var(--text-muted)]">or</p>
             <button type="button" onClick={() => fileRef.current?.click()}
-              className="rounded-full border border-[var(--border-stronger)] px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-default)] hover:bg-[var(--bg-hover)]">
+              className="rounded-full border border-[var(--border-stronger)] px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-default)] hover:bg-[var(--bg-hover)]">
               Choose Image
             </button>
-            <p className="font-mono text-[10px] text-[var(--text-muted)]">Max 5 MB · PNG, JPG, or WEBP</p>
+            <p className="font-mono text-[11px] text-[var(--text-muted)]">Max 5 MB · PNG, JPG, or WEBP</p>
           </div>
         )}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadFile(f); }} />
 
         <div className="mt-6 flex items-center justify-between">
           <div className="flex gap-2">
-            {hasExisting && <button type="button" onClick={() => { onSave(""); onClose(); }} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Remove photo</button>}
+            {hasExisting && <button type="button" onClick={() => { onSave(""); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Remove photo</button>}
           </div>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Cancel</button>
+            <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Cancel</button>
             <button type="button" onClick={() => void handleSave()} disabled={!imageSrc || saving}
-              className="flex items-center gap-2 rounded-full bg-[var(--terracotta)] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:opacity-40">
+              className="flex items-center gap-2 rounded-full bg-[var(--terracotta)] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:opacity-40">
               {saving && <motion.span animate={{ rotate: 360 }} transition={{ duration: 0.6, repeat: Infinity, ease: "linear" }} className="h-3 w-3 rounded-full border-2 border-white border-t-transparent" />}
               Save
             </button>
@@ -217,7 +217,7 @@ function EditProfileModal({ user, onSave, onClose }: { user: User; onSave: (u: U
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const inputCls = "w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-2.5 font-sans text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]";
+  const inputCls = "w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-2.5 font-sans text-[14px] text-[#1A1714] outline-none focus:border-[#C84A1F]";
 
   return (
     <div className="fixed inset-0 z-[400] flex items-center justify-center">
@@ -225,10 +225,10 @@ function EditProfileModal({ user, onSave, onClose }: { user: User; onSave: (u: U
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.2 }}
         className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.16)]">
         <div className="mb-1 flex items-center justify-between">
-          <p className="font-sans text-[20px] font-medium text-[#1A1714]">Edit profile</p>
+          <p className="font-sans text-[21px] font-medium text-[#1A1714]">Edit profile</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
-        <p className="mb-6 font-sans text-[13px] text-[#8A8378]">Update how you appear in this workspace.</p>
+        <p className="mb-6 font-sans text-[14px] text-[#8A8378]">Update how you appear in this workspace.</p>
         <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-4">
           {[{ key: "name", label: "Name" }, { key: "title", label: "Title" }].map(({ key, label }) => (
             <div key={key}>
@@ -245,15 +245,15 @@ function EditProfileModal({ user, onSave, onClose }: { user: User; onSave: (u: U
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <p className={EYEBROW_MUTED}>Bio</p>
-              <span className="font-mono text-[10px] text-[#C8C0B8]">{form.bio.length} / 200</span>
+              <span className="font-mono text-[11px] text-[#C8C0B8]">{form.bio.length} / 200</span>
             </div>
             <textarea value={form.bio} onChange={set("bio")} rows={3} maxLength={200}
-              className="w-full resize-none rounded-2xl border border-[#E8E0D3] bg-white px-4 py-3 font-sans text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
+              className="w-full resize-none rounded-2xl border border-[#E8E0D3] bg-white px-4 py-3 font-sans text-[14px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
           </div>
           <div className="flex items-center justify-end gap-3 pt-1">
-            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+            <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
             <button type="submit" disabled={!isDirty || saving}
-              className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+              className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
               {saving && <motion.span animate={{ rotate: 360 }} transition={{ duration: 0.6, repeat: Infinity, ease: "linear" }} className="h-3 w-3 rounded-full border-2 border-white border-t-transparent" />}
               Save Changes
             </button>
@@ -293,12 +293,12 @@ function IdentityCard({ user, onEditAvatar, onEditProfile }: { user: User; onEdi
           )}
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-full bg-black/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
             <Camera size={20} className="text-white" />
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white">Change</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white">Change</span>
           </div>
         </motion.div>
         <div className="mt-2 flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-[#2A9D8F]" />
-          <span className="font-mono text-[10px] text-[#8A8378]">Active now</span>
+          <span className="font-mono text-[11px] text-[#8A8378]">Active now</span>
         </div>
       </div>
 
@@ -307,13 +307,13 @@ function IdentityCard({ user, onEditAvatar, onEditProfile }: { user: User; onEdi
         <p className="font-sans text-xl font-medium text-[#1A1714]">{user.name}</p>
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <Mail size={12} strokeWidth={1.7} className="text-[#8A8378]" />
-          <span className="font-mono text-[11px] text-[#8A8378]">{user.email}</span>
+          <span className="font-mono text-[12px] text-[#8A8378]">{user.email}</span>
           {user.emailVerified && (
-            <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#2A9D8F]">Verified</span>
+            <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#2A9D8F]">Verified</span>
           )}
         </div>
-        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F]">
-          {user.role} · Orchestra Beta
+        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F]">
+          {user.role} · Playground HQ
         </span>
       </div>
 
@@ -323,24 +323,24 @@ function IdentityCard({ user, onEditAvatar, onEditProfile }: { user: User; onEdi
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
         <div>
           <p className={`mb-0.5 ${EYEBROW_MUTED}`}>Title</p>
-          <p className="font-sans text-[13px] text-[#1A1714]">{user.title ?? "—"}</p>
+          <p className="font-sans text-[14px] text-[#1A1714]">{user.title ?? "—"}</p>
         </div>
         <div>
           <p className={`mb-0.5 ${EYEBROW_MUTED}`}>Timezone</p>
-          <p className="font-mono text-[10px] text-[#8A8378]">{user.timezone}</p>
+          <p className="font-mono text-[11px] text-[#8A8378]">{user.timezone}</p>
         </div>
         <div>
           <p className={`mb-0.5 ${EYEBROW_MUTED}`}>Joined</p>
-          <p className="font-mono text-[10px] text-[#8A8378]">{joinedFormatted} · {joinedDaysAgo}d ago</p>
+          <p className="font-mono text-[11px] text-[#8A8378]">{joinedFormatted} · {joinedDaysAgo}d ago</p>
         </div>
         <div>
           <p className={`mb-0.5 ${EYEBROW_MUTED}`}>Role</p>
-          <span className="inline-block rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F]">{user.role}</span>
+          <span className="inline-block rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F]">{user.role}</span>
         </div>
       </div>
       <div className="mt-3">
         <p className={`mb-0.5 ${EYEBROW_MUTED}`}>Bio</p>
-        <p className="font-sans text-[12px] italic leading-relaxed text-[#5A5450]">{user.bio ?? "—"}</p>
+        <p className="font-sans text-[13px] italic leading-relaxed text-[#5A5450]">{user.bio ?? "—"}</p>
       </div>
 
       <div className="my-4 h-px bg-[#E8E0D3]" />
@@ -355,12 +355,12 @@ function IdentityCard({ user, onEditAvatar, onEditProfile }: { user: User; onEdi
           ].map(({ label, Icon }) => (
             <div key={label} className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-2.5 py-1">
               {Icon}
-              <span className="font-mono text-[10px] text-[#1A1714]">{label}</span>
+              <span className="font-mono text-[11px] text-[#1A1714]">{label}</span>
               <span className="h-1.5 w-1.5 rounded-full bg-[#2A9D8F]" />
             </div>
           ))}
           <button type="button" onClick={() => scrollTo("linked-accounts-section")}
-            className="flex items-center gap-1 rounded-full border border-dashed border-[#D4CABA] px-2.5 py-1 font-mono text-[10px] text-[#8A8378] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]">
+            className="flex items-center gap-1 rounded-full border border-dashed border-[#D4CABA] px-2.5 py-1 font-mono text-[11px] text-[#8A8378] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]">
             + Connect more
           </button>
         </div>
@@ -371,11 +371,11 @@ function IdentityCard({ user, onEditAvatar, onEditProfile }: { user: User; onEdi
       {/* E — Quick actions */}
       <div className="flex gap-2">
         <button type="button" onClick={onEditProfile}
-          className="flex-1 rounded-full bg-[#C84A1F] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90">
+          className="flex-1 rounded-full bg-[#C84A1F] py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90">
           Edit Profile
         </button>
         <button type="button" onClick={() => scrollTo("workspaces-section")}
-          className="flex-1 rounded-full border border-[#1A1714] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]">
+          className="flex-1 rounded-full border border-[#1A1714] py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]">
           Workspaces
         </button>
       </div>
@@ -406,11 +406,11 @@ function WorkspacesCard() {
       <div className="flex items-start justify-between">
         <div>
           <p className={`${EYEBROW} mb-0.5`}>Workspaces</p>
-          <p className="font-sans text-[15px] font-medium text-[#1A1714]">Your workspaces</p>
-          <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Switch between teams you belong to.</p>
+          <p className="font-sans text-[16px] font-medium text-[#1A1714]">Your workspaces</p>
+          <p className="font-sans text-[12px] leading-tight text-[#8A8378]">Switch between teams you belong to.</p>
         </div>
         <button type="button" onClick={() => toast("Workspace creation coming soon", "info")}
-          className="flex-shrink-0 rounded-full border border-[#C84A1F] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F] transition-colors hover:bg-[rgba(200,74,31,0.04)]">
+          className="flex-shrink-0 rounded-full border border-[#C84A1F] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F] transition-colors hover:bg-[rgba(200,74,31,0.04)]">
           + Create
         </button>
       </div>
@@ -422,18 +422,18 @@ function WorkspacesCard() {
               <Avatar seed={ws.name} size={32} name={ws.name} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-sans text-[12px] font-medium text-[#1A1714]">{ws.name}</p>
-              <span className="rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]"
+              <p className="font-sans text-[13px] font-medium text-[#1A1714]">{ws.name}</p>
+              <span className="rounded-full px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]"
                 style={ws.role === "admin" ? { background: "rgba(200,74,31,0.08)", color: "#C84A1F" } : { background: "rgba(120,113,108,0.08)", color: "#8A8378" }}>
                 {ws.role}
               </span>
             </div>
             {ws.isCurrent ? (
-              <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#2A9D8F]">Current</span>
+              <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#2A9D8F]">Current</span>
             ) : switching === ws.id ? (
               <motion.span animate={{ rotate: 360 }} transition={{ duration: 0.6, repeat: Infinity, ease: "linear" }} className="h-3 w-3 rounded-full border-2 border-[#C84A1F] border-t-transparent" />
             ) : (
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#5A5450]">Switch →</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#5A5450]">Switch →</span>
             )}
           </div>
         ))}
@@ -461,8 +461,8 @@ function NotificationsCard() {
   return (
     <div className={`${CARD} p-5`}>
       <p className={`${EYEBROW} mb-0.5`}>Notifications</p>
-      <p className="font-sans text-[15px] font-medium text-[var(--text-default)]">How we reach you</p>
-      <p className="font-sans text-[11px] leading-tight text-[var(--text-muted)]">Choose what shows up in your inbox.</p>
+      <p className="font-sans text-[16px] font-medium text-[var(--text-default)]">How we reach you</p>
+      <p className="font-sans text-[12px] leading-tight text-[var(--text-muted)]">Choose what shows up in your inbox.</p>
       <div className="mt-3 flex flex-col">
         {prefs.map((pref, i) => (
           <NotifRow key={pref.key} pref={pref} onToggle={() => void handleToggle(pref.key)} isLast={i === prefs.length - 1} />
@@ -487,8 +487,8 @@ function NotifRow({ pref, onToggle, isLast }: { pref: NotificationPref; onToggle
       style={{ border: "1px solid var(--border-divider)" }}
     >
       <div className="min-w-0 flex-1">
-        <p className="font-sans text-[12px] font-medium text-[var(--text-default)]">{pref.label}</p>
-        <p className="mt-0.5 line-clamp-2 font-sans text-[10px] leading-tight text-[var(--text-muted)]">{pref.description}</p>
+        <p className="font-sans text-[13px] font-medium text-[var(--text-default)]">{pref.label}</p>
+        <p className="mt-0.5 line-clamp-2 font-sans text-[11px] leading-tight text-[var(--text-muted)]">{pref.description}</p>
       </div>
       <ToggleSwitch enabled={pref.enabled} onToggle={handle} />
     </motion.div>
@@ -540,8 +540,8 @@ export function LinkedAccountsCard() {
     <>
       <div id="linked-accounts-section" className={`${CARD} p-5`}>
         <p className={`${EYEBROW} mb-0.5`}>Linked Accounts</p>
-        <p className="font-sans text-[15px] font-medium text-[#1A1714]">Connected services</p>
-        <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Sign in faster using a linked account.</p>
+        <p className="font-sans text-[16px] font-medium text-[#1A1714]">Connected services</p>
+        <p className="font-sans text-[12px] leading-tight text-[#8A8378]">Sign in faster using a linked account.</p>
         <div className="mt-3 flex flex-col gap-2">
           {accounts.map((acc) => (
             <div key={acc.id} className="flex items-center gap-3 rounded-lg bg-[#FAF7F1] px-3 py-2.5">
@@ -549,16 +549,16 @@ export function LinkedAccountsCard() {
                 <ServiceIcon service={acc.service} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-sans text-[13px] font-medium text-[#1A1714]">{serviceLabel[acc.service]}</p>
-                <p className="font-mono text-[10px] text-[#8A8378]">
+                <p className="font-sans text-[14px] font-medium text-[#1A1714]">{serviceLabel[acc.service]}</p>
+                <p className="font-mono text-[11px] text-[#8A8378]">
                   {acc.connected ? `${acc.accountIdentifier} · Connected` : "Not connected"}
                 </p>
               </div>
               {acc.connected ? (
-                <button type="button" onClick={() => setConfirm(acc)} className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Disconnect</button>
+                <button type="button" onClick={() => setConfirm(acc)} className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Disconnect</button>
               ) : (
                 <button type="button" onClick={() => void handleConnect(acc)} disabled={busy === acc.id}
-                  className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#5A5450] hover:border-[#C84A1F] disabled:opacity-50">
+                  className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#5A5450] hover:border-[#C84A1F] disabled:opacity-50">
                   {busy === acc.id ? <motion.span animate={{ rotate: 360 }} transition={{ duration: 0.6, repeat: Infinity }} className="h-2.5 w-2.5 rounded-full border border-[#C84A1F] border-t-transparent" /> : "Connect"}
                 </button>
               )}
@@ -573,10 +573,10 @@ export function LinkedAccountsCard() {
             <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
               className="relative z-10 w-full max-w-[400px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
               <p className={`${EYEBROW} mb-3`}>Disconnect {serviceLabel[confirm.service]}?</p>
-              <p className="font-sans text-[13px] text-[#1A1714]">You can reconnect anytime from this page.</p>
+              <p className="font-sans text-[14px] text-[#1A1714]">You can reconnect anytime from this page.</p>
               <div className="mt-5 flex justify-end gap-3">
-                <button type="button" onClick={() => setConfirm(null)} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
-                <button type="button" onClick={() => void handleDisconnect()} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Disconnect</button>
+                <button type="button" onClick={() => setConfirm(null)} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
+                <button type="button" onClick={() => void handleDisconnect()} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">Disconnect</button>
               </div>
             </motion.div>
           </div>
@@ -627,22 +627,22 @@ function AppearanceCard() {
   return (
     <div className={`${CARD} p-5`}>
       <p className={`${EYEBROW} mb-0.5`}>Appearance</p>
-      <p className="font-sans text-[15px] font-medium text-[#1A1714]">Theme</p>
-      <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Light, dark, or auto.</p>
+      <p className="font-sans text-[16px] font-medium text-[#1A1714]">Theme</p>
+      <p className="font-sans text-[12px] leading-tight text-[#8A8378]">Light, dark, or auto.</p>
       <div className="mt-3 flex gap-2">
         {(["light", "dark", "auto"] as const).map((t) => (
           <button key={t} type="button" onClick={() => setMode(t)}
             className="flex-1 overflow-hidden rounded-lg border-2 p-2 text-center transition-all duration-200"
             style={{ borderColor: mode === t ? "#C84A1F" : "#E8E0D3", background: mode === t ? "var(--tint-terracotta)" : "var(--bg-card)" }}>
             <ThemePreview theme={t} />
-            <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#1A1714]">{t}</p>
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#1A1714]">{t}</p>
           </button>
         ))}
       </div>
       <div className="mt-3 flex items-center justify-between rounded-lg border border-[#E8E0D3] px-3 py-2.5">
         <div>
-          <p className="font-sans text-[12px] font-medium text-[#1A1714]">Reduce motion</p>
-          <p className="font-sans text-[10px] leading-tight text-[#8A8378]">Minimize animations across the app.</p>
+          <p className="font-sans text-[13px] font-medium text-[#1A1714]">Reduce motion</p>
+          <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Minimize animations across the app.</p>
         </div>
         <ToggleSwitch enabled={reduceMotion} onToggle={toggleReduceMotion} />
       </div>
@@ -689,12 +689,12 @@ function SecurityCard() {
       <div className="absolute inset-0 bg-[#1A1714]/50" onClick={() => { setConfirm(null); setRevokeAll(false); setSignOutAll(false); setDeleteAccount(false); setDeleteInput(""); }} />
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
         className="relative z-10 w-full max-w-[420px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A4A] mb-3">{title}</p>
-        <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{message}</p>
+        <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A4A] mb-3">{title}</p>
+        <p className="font-sans text-[15px] leading-relaxed text-[#1A1714]">{message}</p>
         {extra}
         <div className="mt-5 flex justify-end gap-3">
-          <button type="button" onClick={() => { setConfirm(null); setRevokeAll(false); setSignOutAll(false); setDeleteAccount(false); setDeleteInput(""); }} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
-          <button type="button" onClick={onConfirm} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">{confirmLabel}</button>
+          <button type="button" onClick={() => { setConfirm(null); setRevokeAll(false); setSignOutAll(false); setDeleteAccount(false); setDeleteInput(""); }} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
+          <button type="button" onClick={onConfirm} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">{confirmLabel}</button>
         </div>
       </motion.div>
     </div>
@@ -709,18 +709,18 @@ function SecurityCard() {
           </div>
           <div>
             <p className={`${EYEBROW} mb-0.5`}>Security</p>
-            <p className="font-sans text-[15px] font-medium text-[#1A1714]">Account security</p>
+            <p className="font-sans text-[16px] font-medium text-[#1A1714]">Account security</p>
           </div>
         </div>
 
         {/* Password */}
         <div className="flex items-center justify-between py-2.5">
           <div>
-            <p className="font-sans text-[12px] font-medium text-[#1A1714]">Password</p>
-            <p className="font-mono text-[10px] text-[#8A8378]">Last changed 47 days ago</p>
+            <p className="font-sans text-[13px] font-medium text-[#1A1714]">Password</p>
+            <p className="font-mono text-[11px] text-[#8A8378]">Last changed 47 days ago</p>
           </div>
           <button type="button" onClick={() => setShowPwModal(true)}
-            className="flex items-center gap-1.5 rounded-full border border-[#1A1714] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#1A1714] hover:bg-[#FAF7F1]">
+            className="flex items-center gap-1.5 rounded-full border border-[#1A1714] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#1A1714] hover:bg-[#FAF7F1]">
             <Lock size={10} strokeWidth={2} /> Change
           </button>
         </div>
@@ -729,12 +729,12 @@ function SecurityCard() {
         {/* 2FA */}
         <div className="flex items-center justify-between py-2.5">
           <div>
-            <p className="font-sans text-[12px] font-medium text-[#1A1714]">Two-factor authentication</p>
-            <p className="font-mono text-[10px]" style={{ color: twoFaEnabled ? "#2A9D8F" : "#8A8378" }}>
+            <p className="font-sans text-[13px] font-medium text-[#1A1714]">Two-factor authentication</p>
+            <p className="font-mono text-[11px]" style={{ color: twoFaEnabled ? "#2A9D8F" : "#8A8378" }}>
               {twoFaEnabled ? "Enabled · authenticator app" : "Not enabled"}
             </p>
           </div>
-          <button type="button" className="rounded-full border border-[#C84A1F] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A1F] hover:bg-[rgba(200,74,31,0.04)]">
+          <button type="button" className="rounded-full border border-[#C84A1F] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F] hover:bg-[rgba(200,74,31,0.04)]">
             {twoFaEnabled ? "Manage" : "Enable 2FA"}
           </button>
         </div>
@@ -750,19 +750,19 @@ function SecurityCard() {
                   className={`rounded-lg px-3 py-2 transition-colors ${s.isCurrent ? "border border-[#E8E0D3] bg-[#FAF7F1]" : "border border-transparent bg-[#FAF7F1] hover:border-[#E8E0D3]"}`}>
                   <div className="flex items-center gap-2">
                     <DeviceIcon type={s.deviceType} />
-                    <p className="flex-1 font-sans text-[11px] font-medium text-[#1A1714]">{s.device}</p>
+                    <p className="flex-1 font-sans text-[12px] font-medium text-[#1A1714]">{s.device}</p>
                     {s.isCurrent ? (
-                      <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#2A9D8F]">Current</span>
+                      <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#2A9D8F]">Current</span>
                     ) : (
-                      <button type="button" onClick={() => setConfirm(s.id)} className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Revoke</button>
+                      <button type="button" onClick={() => setConfirm(s.id)} className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Revoke</button>
                     )}
                   </div>
-                  <p className="mt-0.5 font-mono text-[9px] text-[#8A8378]">{s.location} · {s.lastActiveAt}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-[#8A8378]">{s.location} · {s.lastActiveAt}</p>
                 </motion.div>
               ))}
             </AnimatePresence>
           </div>
-          <button type="button" onClick={() => setRevokeAll(true)} className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">
+          <button type="button" onClick={() => setRevokeAll(true)} className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">
             Revoke all other sessions
           </button>
         </div>
@@ -770,23 +770,23 @@ function SecurityCard() {
 
         {/* Danger zone */}
         <div className="pt-3">
-          <p className="mb-3 font-mono text-[9px] uppercase tracking-[0.14em] text-[#C84A4A]">Danger Zone</p>
+          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A4A]">Danger Zone</p>
           <div className="flex flex-col gap-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-sans text-[12px] font-medium text-[#1A1714]">Sign out everywhere</p>
-                <p className="font-sans text-[10px] leading-tight text-[#8A8378]">Signs you out of all devices including this one</p>
+                <p className="font-sans text-[13px] font-medium text-[#1A1714]">Sign out everywhere</p>
+                <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Signs you out of all devices including this one</p>
               </div>
-              <button type="button" onClick={() => setSignOutAll(true)} className="flex-shrink-0 rounded-full border border-[#C84A4A] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.04)]">
+              <button type="button" onClick={() => setSignOutAll(true)} className="flex-shrink-0 rounded-full border border-[#C84A4A] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.04)]">
                 Sign Out All
               </button>
             </div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-sans text-[12px] font-medium text-[#C84A4A]">Delete account</p>
-                <p className="font-sans text-[10px] leading-tight text-[#8A8378]">Permanently delete your account and remove all workspace access</p>
+                <p className="font-sans text-[13px] font-medium text-[#C84A4A]">Delete account</p>
+                <p className="font-sans text-[11px] leading-tight text-[#8A8378]">Permanently delete your account and remove all workspace access</p>
               </div>
-              <button type="button" onClick={() => setDeleteAccount(true)} className="flex-shrink-0 rounded-full border border-[#C84A4A] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.06)]">
+              <button type="button" onClick={() => setDeleteAccount(true)} className="flex-shrink-0 rounded-full border border-[#C84A4A] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.06)]">
                 Delete
               </button>
             </div>
@@ -808,12 +808,12 @@ function SecurityCard() {
               {["Current password","New password","Confirm new password"].map((label) => (
                 <div key={label} className="mb-4">
                   <p className={`mb-1.5 ${EYEBROW_MUTED}`}>{label}</p>
-                  <input type="password" className="w-full rounded-xl border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-sans text-[13px] outline-none focus:border-[#C84A1F]" />
+                  <input type="password" className="w-full rounded-xl border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-sans text-[14px] outline-none focus:border-[#C84A1F]" />
                 </div>
               ))}
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowPwModal(false)} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
-                <button type="button" onClick={() => setShowPwModal(false)} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Update</button>
+                <button type="button" onClick={() => setShowPwModal(false)} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378]">Cancel</button>
+                <button type="button" onClick={() => setShowPwModal(false)} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">Update</button>
               </div>
             </motion.div>
           </div>
@@ -824,7 +824,7 @@ function SecurityCard() {
         {deleteAccount && (
           <ConfirmModal title="Delete Account" message="This is permanent. Type your workspace name to confirm."
             confirmLabel="Delete Forever" onConfirm={() => { toast("Account deletion requested", "info"); setDeleteAccount(false); setDeleteInput(""); }}
-            extra={<input value={deleteInput} onChange={(e) => setDeleteInput(e.target.value)} placeholder="Orchestra · Beta Team" className="mt-3 w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2 font-mono text-[12px] outline-none focus:border-[#C84A4A]" />} />
+            extra={<input value={deleteInput} onChange={(e) => setDeleteInput(e.target.value)} placeholder="Playground HQ · Beta Team" className="mt-3 w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2 font-mono text-[13px] outline-none focus:border-[#C84A4A]" />} />
         )}
       </AnimatePresence>
     </>
@@ -845,7 +845,7 @@ export function ProfilePage() {
   if (!user) {
     return (
       <main className="flex h-full items-center justify-center">
-        <p className="font-mono text-[12px] uppercase tracking-[0.16em] text-[#8A8378]">Loading…</p>
+        <p className="font-mono text-[13px] uppercase tracking-[0.16em] text-[#8A8378]">Loading…</p>
       </main>
     );
   }
@@ -856,14 +856,14 @@ export function ProfilePage() {
       <header className="mb-6 flex items-center justify-between">
         <div>
           <p className={EYEBROW}>Profile</p>
-          <h1 className="mt-1.5 font-sans text-[36px] font-medium leading-none tracking-tight text-[#1A1714]">Your profile</h1>
+          <h1 className="mt-1.5 font-sans text-[38px] font-medium leading-none tracking-tight text-[#1A1714]">Your profile</h1>
           <div className="mt-2 flex flex-col gap-1">
             <div className="h-[3px] w-16 rounded-full bg-[#C84A1F]" />
             <div className="h-[3px] w-8 rounded-full bg-[#E8E0D3]" />
           </div>
-          <p className="mt-2 font-sans text-[13px] text-[#8A8378]">Manage how you appear in this workspace and how you're notified.</p>
+          <p className="mt-2 font-sans text-[14px] text-[#8A8378]">Manage how you appear in this workspace and how you're notified.</p>
         </div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8A8378]">Last sign-in · Active now</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]">Last sign-in · Active now</p>
       </header>
 
       {/* Grid */}

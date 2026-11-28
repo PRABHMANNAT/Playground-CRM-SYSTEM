@@ -434,7 +434,7 @@ export class AgentContextPackService {
         break;
       case "responsibility":
         if (!optionalPrisma.projectResponsibility) throw new AppError(400, "Responsibility seeds are not supported in this branch", "agent_context_seed_type_unsupported");
-        found = await optionalPrisma.projectResponsibility.findFirst({ where: { projectId, id: seed.id } });
+        found = await optionalPrisma.projectResponsibility.findFirst({ where: { deletedAt: null,  projectId, id: seed.id } });
         break;
       case "dashboard":
         found = await this.prisma.dashboardSnapshot.findFirst({ where: { projectId, id: seed.id } });
@@ -484,7 +484,7 @@ export class AgentContextPackService {
           ? optionalPrisma.projectCodingRequirements.findMany({ where: { projectId }, include: { artifactVersion: true, mermaidDiagram: true }, orderBy: { updatedAt: "desc" }, take: 5 })
           : Promise.resolve([]),
         optionalPrisma.projectResponsibility
-          ? optionalPrisma.projectResponsibility.findMany({ where: { projectId, status: { not: "done" } }, orderBy: { updatedAt: "desc" }, take: 12 })
+          ? optionalPrisma.projectResponsibility.findMany({ where: { deletedAt: null,  projectId, status: { not: "done" } }, orderBy: { updatedAt: "desc" }, take: 12 })
           : Promise.resolve([]),
         this.prisma.dashboardSnapshot.findFirst({ where: { projectId, scope: "project" }, orderBy: { computedAt: "desc" } })
       ]) as [any, any[], any, any[], any[], any[], any[], any[], any[], any[], any[], any];

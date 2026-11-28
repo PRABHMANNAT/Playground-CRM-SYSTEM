@@ -13,7 +13,7 @@ const MOCK_USER: User = {
   role: "admin",
   title: "Lead Engineer",
   timezone: "Asia/Kolkata · GMT+5:30",
-  bio: "Building Orchestra. Likes systems that explain themselves.",
+  bio: "Building Playground HQ. Likes systems that explain themselves.",
   updatedAt: new Date(Date.now() - 3 * 86400000).toISOString(),
   joinedAt: "2026-04-12T10:00:00Z",
 };
@@ -35,7 +35,7 @@ const MOCK_SESSIONS: Session[] = [
 ];
 
 const MOCK_WORKSPACES: Workspace[] = [
-  { id: "w1", name: "Orchestra · Beta Team", role: "admin", isCurrent: true, color: "#C84A1F" },
+  { id: "w1", name: "Playground HQ · Beta Team", role: "admin", isCurrent: true, color: "#C84A1F" },
   { id: "w2", name: "BloomFast", role: "member", isCurrent: false, color: "#2A9D8F" },
   { id: "w3", name: "Sherlock AI", role: "admin", isCurrent: false, color: "#7C6FD9" },
   { id: "w4", name: "Personal Workspace", role: "admin", isCurrent: false, color: "#E5A663" },

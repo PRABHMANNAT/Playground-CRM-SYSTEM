@@ -1,4 +1,13 @@
 import { z } from "zod";
+import { CALENDAR_KEYS, validTimezone } from "../../../shared/calendar.js";
+
+const timezoneSchema = z.string().trim().refine(validTimezone, "Use a valid IANA timezone");
+const calendarKeySchema = z.enum(CALENDAR_KEYS);
+const calendarFields = {
+  calendarKey: calendarKeySchema.optional(),
+  participantIds: z.array(z.enum(["adhiraj", "veer", "prabh"])).max(3).optional(),
+  meetingUrl: z.string().trim().url().max(2048).refine((v) => /^https?:\/\//i.test(v), "Use an HTTP or HTTPS meeting link").nullable().optional()
+};
 
 const uuidSchema = z.string().uuid();
 const isoDateTimeSchema = z.string().datetime({ offset: true });
@@ -124,12 +133,13 @@ export const calendarQuerySchema = z
 
 export const createMeetingSchema = z
   .object({
+    ...calendarFields,
     title: z.string().trim().min(1),
     description: z.string().trim().max(5000).nullable().optional(),
     eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]),
     startsAt: isoDateTimeSchema,
     endsAt: isoDateTimeSchema.nullable().optional(),
-    timezone: z.string().trim().min(1).max(100).nullable().optional(),
+    timezone: timezoneSchema.nullable().optional(),
     linkedRefType: z.string().trim().max(100).nullable().optional(),
     linkedRefId: z.string().trim().max(255).nullable().optional(),
     isAllDay: z.boolean().optional().default(false)
@@ -147,12 +157,13 @@ export const createMeetingSchema = z
 export const updateMeetingSchema = requireAtLeastOneField(
   z
     .object({
+      ...calendarFields,
       title: z.string().trim().min(1).optional(),
       description: z.string().trim().max(5000).nullable().optional(),
       eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]).optional(),
       startsAt: isoDateTimeSchema.optional(),
       endsAt: isoDateTimeSchema.nullable().optional(),
-      timezone: z.string().trim().min(1).max(100).nullable().optional(),
+      timezone: timezoneSchema.nullable().optional(),
       linkedRefType: z.string().trim().max(100).nullable().optional(),
       linkedRefId: z.string().trim().max(255).nullable().optional(),
       isAllDay: z.boolean().optional()
@@ -169,6 +180,7 @@ export const updateMeetingSchema = requireAtLeastOneField(
 );
 
 export const createDeadlineSchema = z.object({
+  calendarKey: calendarKeySchema.optional(),
   title: z.string().trim().min(1),
   description: z.string().trim().max(5000).nullable().optional(),
   dueAt: isoDateTimeSchema,
@@ -179,6 +191,7 @@ export const createDeadlineSchema = z.object({
 
 export const updateDeadlineSchema = requireAtLeastOneField(
   z.object({
+    calendarKey: calendarKeySchema.optional(),
     title: z.string().trim().min(1).optional(),
     description: z.string().trim().max(5000).nullable().optional(),
     dueAt: isoDateTimeSchema.optional(),
@@ -218,14 +231,16 @@ export const seriesParamsSchema = projectParamsSchema.extend({
 
 export const createSeriesSchema = z
   .object({
+    ...calendarFields,
     title: z.string().trim().min(1),
     description: z.string().trim().max(5000).nullable().optional(),
     eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]),
-    timezone: z.string().trim().min(1).max(100),
+    timezone: timezoneSchema,
+    durationMinutes: z.number().int().min(1).max(1440).optional().default(60),
     isAllDay: z.boolean().optional(),
     frequency: z.enum(["daily", "weekly", "monthly"]),
     interval: z.number().int().min(1).max(52).optional().default(1),
-    byWeekday: z.array(z.string().trim().min(2).max(2)).optional(),
+    byWeekday: z.array(z.enum(["MO", "TU", "WE", "TH", "FR", "SA", "SU"])).optional(),
     dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
     startDate: isoDateTimeSchema,
     endDate: isoDateTimeSchema.nullable().optional(),
@@ -239,13 +254,16 @@ export const createSeriesSchema = z
 
 export const updateSeriesSchema = requireAtLeastOneField(
   z.object({
+    ...calendarFields,
     title: z.string().trim().min(1).optional(),
     description: z.string().trim().max(5000).nullable().optional(),
     eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]).optional(),
-    timezone: z.string().trim().min(1).max(100).optional(),
+    timezone: timezoneSchema.optional(),
+    durationMinutes: z.number().int().min(1).max(1440).optional(),
+    startDate: isoDateTimeSchema.optional(),
     frequency: z.enum(["daily", "weekly", "monthly"]).optional(),
     interval: z.number().int().min(1).max(52).optional(),
-    byWeekday: z.array(z.string().trim().min(2).max(2)).nullable().optional(),
+    byWeekday: z.array(z.enum(["MO", "TU", "WE", "TH", "FR", "SA", "SU"])).nullable().optional(),
     dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
     endDate: isoDateTimeSchema.nullable().optional(),
     maxOccurrences: z.number().int().min(1).max(500).nullable().optional(),

@@ -262,7 +262,7 @@ export class CodingRequirementsService {
         orderBy: { updatedAt: "desc" },
         take: 8
       }),
-      this.prisma.projectResponsibility.findMany({ where: { projectId }, orderBy: { updatedAt: "desc" }, take: 8 }),
+      this.prisma.projectResponsibility.findMany({ where: { deletedAt: null,  projectId }, orderBy: { updatedAt: "desc" }, take: 8 }),
       this.prisma.projectDiagram.findMany({ where: { projectId, status: "active" }, orderBy: { updatedAt: "desc" }, take: 5 }),
       this.prisma.decisionRecord.findMany({
         where: { projectId, status: { in: ["accepted", "open"] } },
@@ -460,7 +460,7 @@ export class CodingRequirementsService {
         };
       }
       case "project_responsibility": {
-        const responsibility = await this.prisma.projectResponsibility.findFirst({ where: { id: ref.id, projectId } });
+        const responsibility = await this.prisma.projectResponsibility.findFirst({ where: { deletedAt: null,  id: ref.id, projectId } });
         if (!responsibility) throw new AppError(422, "Invalid coding requirements source reference", "invalid_coding_requirements_source_ref");
         return {
           evidenceId: `project_responsibility:${responsibility.id}`,

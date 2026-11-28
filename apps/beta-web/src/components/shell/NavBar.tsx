@@ -35,7 +35,7 @@ function NavItemButton({ item, onClick }: { item: NavItem; onClick: () => void }
       {item.active ? <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[#B8543D]" /> : null}
 
       <span className={item.active ? "text-[#E8A090]" : "text-[rgba(250,248,245,0.45)]"}>{item.icon}</span>
-      <span className="truncate font-sans text-[12px] text-[#FAF8F5]">{item.label}</span>
+      <span className="truncate font-sans text-[13px] text-[#FAF8F5]">{item.label}</span>
     </button>
   );
 }
@@ -90,7 +90,7 @@ export function NavBar() {
           <OmniLogo size={26} />
         </div>
 
-        <span className="truncate font-sans text-[13px] text-[#FAF8F5]">OrchestraOS</span>
+        <span className="truncate font-sans text-[14px] text-[#FAF8F5]">Playground HQ</span>
       </div>
 
       <div className="flex-1 pt-1">
@@ -105,7 +105,7 @@ export function NavBar() {
             <Avatar seed={viewer.seed} size={24} name={viewer.seed} role={viewer.label} />
           </div>
 
-          <span className="truncate font-sans text-[11px] text-[rgba(250,248,245,0.5)]">{profileName || viewer.label}</span>
+          <span className="truncate font-sans text-[12px] text-[rgba(250,248,245,0.5)]">{profileName || viewer.label}</span>
         </div>
       </div>
     </aside>

@@ -105,10 +105,14 @@ const envSchema = z.object({
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   ORCHESTRA_PROFILE: z.enum(["full", "mvp", "mvp_beta"]).default("full"),
+  AUTH_MODE: z.enum(["required", "workspace"]).default("required"),
+  WORKSPACE_NAME: z.string().trim().min(1).default("Playground CRM"),
+  WORKSPACE_SLUG: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).default("playground-hq"),
   APP_BASE_URL: z.string().url(),
   FRONTEND_BASE_URL: optionalBlankString(z.string().url()),
   CLIENT_PORTAL_BASE_URL: optionalBlankString(z.string().url()),
   CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3001"),
+  VERCEL_URL: optionalBlankString(z.string().regex(/^[a-zA-Z0-9.-]+\.vercel\.app$/)),
   SECURITY_HEADERS_ENABLED: booleanString("true"),
   RATE_LIMIT_ENABLED: booleanString("true"),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(1000),
@@ -124,6 +128,8 @@ const envSchema = z.object({
   SOCRATES_STREAM_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10000).default(60),
   SOCRATES_STREAM_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86400000).default(60000),
   TRACE_EXPORTER_OTLP_ENDPOINT: optionalBlankString(z.string().url()),
+  // Hosted platform mode uses captured structured logs and platform monitoring.
+  OBSERVABILITY_MODE: z.enum(["external", "platform"]).default("external"),
   ERROR_AGGREGATION_DSN: optionalBlankString(z.string().url()),
   UPTIME_CHECK_URLS: z.string().default(""),
   MVP_BETA_MODE: booleanString("false"),
@@ -183,7 +189,9 @@ const envSchema = z.object({
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
   JOB_DEFAULT_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
   JOB_DEFAULT_BACKOFF_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
-  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "s3", "vercel_blob"]).default("local"),
+  BLOB_READ_WRITE_TOKEN: optionalBlankString(z.string()),
+  BLOB_STORE_ID: optionalBlankString(z.string()),
   STORAGE_LOCAL_ROOT: z.string().default("./storage"),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1).max(500 * 1024 * 1024).default(100 * 1024 * 1024),
@@ -443,6 +451,11 @@ const envSchema = z.object({
   const deploymentEnv = value.DEPLOYMENT_ENV ?? value.NODE_ENV;
   const isProductionLikeDeployment = deploymentEnv === "staging" || deploymentEnv === "production";
   const isProductionDeployment = deploymentEnv === "production";
+
+  if (value.STORAGE_DRIVER === "vercel_blob" && !value.BLOB_READ_WRITE_TOKEN && !value.BLOB_STORE_ID) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["BLOB_STORE_ID"],
+      message: "Vercel Blob requires a connected store or a read-write token" });
+  }
 
   if (value.STORAGE_DRIVER === "s3") {
     for (const field of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
@@ -794,7 +807,7 @@ const envSchema = z.object({
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["STORAGE_DRIVER"],
-        message: "Production requires non-local object storage; set STORAGE_DRIVER=s3"
+        message: "Production requires non-local object storage; set STORAGE_DRIVER=s3 or vercel_blob"
       });
     }
 
@@ -814,7 +827,7 @@ const envSchema = z.object({
       });
     }
 
-    if (!value.TRACE_EXPORTER_OTLP_ENDPOINT) {
+    if (value.OBSERVABILITY_MODE === "external" && !value.TRACE_EXPORTER_OTLP_ENDPOINT) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["TRACE_EXPORTER_OTLP_ENDPOINT"],
@@ -822,7 +835,7 @@ const envSchema = z.object({
       });
     }
 
-    if (!value.ERROR_AGGREGATION_DSN) {
+    if (value.OBSERVABILITY_MODE === "external" && !value.ERROR_AGGREGATION_DSN) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["ERROR_AGGREGATION_DSN"],
@@ -830,7 +843,7 @@ const envSchema = z.object({
       });
     }
 
-    if (!value.UPTIME_CHECK_URLS.trim()) {
+    if (value.OBSERVABILITY_MODE === "external" && !value.UPTIME_CHECK_URLS.trim()) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["UPTIME_CHECK_URLS"],
@@ -847,7 +860,7 @@ const envSchema = z.object({
       "SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M",
       "SOCRATES_EMBEDDING_COST_PER_1M"
     ] as const) {
-      if (value[field] <= 0) {
+      if (value[field] <= 0 && !(value.AUTH_MODE === "workspace" && !value.OPENAI_API_KEY)) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],
@@ -869,11 +882,19 @@ const envSchema = z.object({
   }
 }).transform((value) => ({
   ...value,
-  DEPLOYMENT_ENV: value.DEPLOYMENT_ENV ?? value.NODE_ENV
+  DEPLOYMENT_ENV: value.DEPLOYMENT_ENV ?? value.NODE_ENV,
+  CORS_ALLOWED_ORIGINS: value.VERCEL_URL
+    ? [...new Set([...value.CORS_ALLOWED_ORIGINS.split(","), `https://${value.VERCEL_URL}`])].join(",")
+    : value.CORS_ALLOWED_ORIGINS
 }));
 
 export type AppEnv = z.infer<typeof envSchema>;
 
 export function getEnv(): AppEnv {
-  return envSchema.parse(process.env);
+  // STORAGE_DRIVER is also used by Buildah. Hosted builds use the namespaced
+  // setting so application storage never overrides the container build driver.
+  return envSchema.parse({
+    ...process.env,
+    STORAGE_DRIVER: process.env.PLAYGROUND_STORAGE_DRIVER ?? process.env.STORAGE_DRIVER
+  });
 }

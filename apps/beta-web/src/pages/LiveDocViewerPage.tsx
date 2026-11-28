@@ -1,3 +1,4 @@
+import { useCompany } from "../features/company/CompanyContext";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useAddSelectionToChat } from "../hooks/useAddSelectionToChat";
@@ -35,6 +36,7 @@ function versionStatus(payload: DocViewerPayload | null): string | null {
 }
 
 export function LiveDocViewerPage() {
+  const { preview, documents } = useCompany();
   const { docId = "" } = useParams();
   const location = useLocation();
   const projectId = useWorkspaceStore((state) => state.activeProjectId);
@@ -46,6 +48,14 @@ export function LiveDocViewerPage() {
   useEffect(() => {
     let cancelled = false;
     if (!projectId) return;
+    const sample = preview ? documents.find((doc) => doc.id === docId) : undefined;
+    if (sample) {
+      setPayload({ id: sample.id, title: sample.name, version: "Illustrative preview", sections: [
+        { anchorId: "preview", type: "paragraph", text: sample.excerpt },
+        { anchorId: "preview-source", type: "paragraph", text: "This is an illustrative company source, not an uploaded original document. Connect your workspace to view real evidence." },
+      ] }); setError(null);
+      return;
+    }
     void getDocViewer(projectId, docId)
       .then((nextPayload) => {
         if (!cancelled) {
@@ -59,7 +69,7 @@ export function LiveDocViewerPage() {
     return () => {
       cancelled = true;
     };
-  }, [docId, projectId]);
+  }, [docId, projectId, preview, documents]);
 
   useEffect(() => {
     if (!payload || !location.hash) return;
@@ -88,14 +98,14 @@ export function LiveDocViewerPage() {
     >
       {selectionChat.bubbleElement}
       <div className="mx-auto max-w-[980px]">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-[#B8543D]">PROJECT MEMORY</p>
-        <h1 className="mt-3 font-sans text-[38px] font-light leading-tight text-[#1A1612]">
+        <p className="font-mono text-[12px] tracking-[0.18em] text-[#B8543D]">PROJECT MEMORY</p>
+        <h1 className="mt-3 font-sans text-[40px] font-light leading-tight text-[#1A1612]">
           {title}
         </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-3 font-sans text-[13px] text-[#78716C]">
+        <div className="mt-2 flex flex-wrap items-center gap-3 font-sans text-[14px] text-[#78716C]">
           <span>Source document view. Socrates citations open back to these uploaded project memory sections.</span>
           {status ? (
-            <span className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450]">
+            <span className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#5A5450]">
               {status}
             </span>
           ) : null}
@@ -111,7 +121,7 @@ export function LiveDocViewerPage() {
                 type="button"
                 onClick={() => setViewMode(option.id)}
                 className={[
-                  "rounded-full px-4 py-2 font-sans text-[12px] transition-colors",
+                  "rounded-full px-4 py-2 font-sans text-[13px] transition-colors",
                   viewMode === option.id ? "bg-[#1A1612] text-white" : "text-[#5A5450] hover:bg-[#FAF8F5]"
                 ].join(" ")}
               >
@@ -121,7 +131,7 @@ export function LiveDocViewerPage() {
           </div>
         ) : null}
         {error ? (
-          <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[13px] text-[#9E3B2E]">
+          <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[14px] text-[#9E3B2E]">
             {error}
           </p>
         ) : null}
@@ -151,15 +161,15 @@ export function LiveDocViewerPage() {
                 >
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     {section.pageNumber ? (
-                      <span className="rounded-full bg-[#F4EFEA] px-2.5 py-1 font-mono text-[10px] text-[#78716C]">
+                      <span className="rounded-full bg-[#F4EFEA] px-2.5 py-1 font-mono text-[11px] text-[#78716C]">
                         Page {section.pageNumber}
                       </span>
                     ) : null}
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8543D]">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#B8543D]">
                       {sectionTitle(section)}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap font-sans text-[15px] leading-8 text-[#3D3834]">{text}</p>
+                  <p className="whitespace-pre-wrap font-sans text-[16px] leading-8 text-[#3D3834]">{text}</p>
                 </article>
                 );
               })}
@@ -176,7 +186,7 @@ export function LiveDocViewerPage() {
 function EmptyDocumentState({ loaded }: { loaded: boolean }) {
   return (
     <div className="px-8 py-8">
-      <p className="font-sans text-[14px] leading-7 text-[#78716C]">
+      <p className="font-sans text-[15px] leading-7 text-[#78716C]">
         {loaded
           ? "This document is still processing or has no extracted text yet."
           : "Loading the parsed document text..."}
@@ -201,10 +211,10 @@ function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; a
           className="mx-auto min-h-[820px] max-w-[760px] rounded-sm bg-white px-12 py-12 shadow-[0_16px_45px_rgba(26,22,18,0.16)]"
         >
           <div className="mb-8 flex items-center justify-between border-b border-[rgba(26,22,18,0.08)] pb-3">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B8543D]">
               {pageLabel === "Document" ? `Page ${pageIndex + 1}` : `Page ${pageLabel}`}
             </span>
-            <span className="font-mono text-[10px] text-[#B8AEA7]">Project memory preview</span>
+            <span className="font-mono text-[11px] text-[#B8AEA7]">Project memory preview</span>
           </div>
           <div className="space-y-7">
             {pageSections.map((section) => {
@@ -218,10 +228,10 @@ function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; a
                     activeAnchor === section.anchorId ? "bg-[#FFF7F2] outline outline-2 outline-[#B8543D]/40" : ""
                   ].join(" ")}
                 >
-                  <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8543D]">
+                  <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#B8543D]">
                     {sectionTitle(section)}
                   </p>
-                  <p className="whitespace-pre-wrap font-serif text-[16px] leading-8 text-[#201B17]">{text}</p>
+                  <p className="whitespace-pre-wrap font-serif text-[17px] leading-8 text-[#201B17]">{text}</p>
                 </section>
               );
             })}

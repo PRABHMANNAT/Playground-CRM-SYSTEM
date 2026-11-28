@@ -1,3 +1,4 @@
+import { WorkspaceService } from "./modules/workspace/service.js";
 import type { Logger } from "pino";
 import type { PrismaClient } from "@prisma/client";
 import type { AppEnv } from "./config/env.js";
@@ -144,6 +145,7 @@ export function buildContext(input: {
   const costEntriesService = new CostEntriesService(input.prisma, projectService, auditService, jobs);
   const rollupsService = new RollupsService(input.prisma, projectService);
 
+  const workspaceService = new WorkspaceService(input.prisma, projectService, auditService);
   const socratesActionService = new SocratesActionService(
     input.prisma,
     projectService,
@@ -154,7 +156,8 @@ export function buildContext(input: {
     projectDiagramService,
     codingRequirementsService,
     projectResponsibilitiesService,
-    projectOpsService
+    projectOpsService,
+    workspaceService
   );
   const socratesService = new SocratesService(
     input.prisma,
@@ -231,6 +234,7 @@ export function buildContext(input: {
   );
 
   const services = {
+    workspaceService,
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),
     projectService,

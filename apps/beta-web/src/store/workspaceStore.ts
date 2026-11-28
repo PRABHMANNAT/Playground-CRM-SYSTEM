@@ -22,8 +22,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set) => ({
       userRole: "manager",
-      profileName: "Sarah Chen",
-      profileEmail: "sarah@orchestra.app",
+      profileName: "",
+      profileEmail: "",
       workspaceName: "",
       activeProjectId: null,
       onboardingComplete: false,

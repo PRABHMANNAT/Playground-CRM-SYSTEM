@@ -265,7 +265,7 @@ export class ProjectDocumentGenerationService {
 
   private async resolveResponsibilityContext(projectId: string, ref: string, responsibilityId: string) {
     const responsibility = await this.prisma.projectResponsibility.findFirst({
-      where: { id: responsibilityId, projectId }
+      where: { deletedAt: null,  id: responsibilityId, projectId }
     });
     if (!responsibility) {
       throw new AppError(422, "Responsibility context ref was not found in this project", "invalid_generation_context_ref", { ref });

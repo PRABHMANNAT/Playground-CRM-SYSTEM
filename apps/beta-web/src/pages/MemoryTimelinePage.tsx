@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MemoryPage } from "./MemoryPage";
 import { TimelinePage } from "./TimelinePage";
 
 type Panel = "memory" | "timeline";
 
 export function MemoryTimelinePage() {
-  const [active, setActive] = useState<Panel>("memory");
+  const [params, setParams] = useSearchParams();
+  const active: Panel = params.get("panel") === "timeline" ? "timeline" : "memory";
+  const setActive = (panel: Panel) => { const next = new URLSearchParams(params); next.set("panel", panel); setParams(next); };
 
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: "var(--bg-page)" }}>
@@ -26,7 +28,7 @@ export function MemoryTimelinePage() {
                 key={panel}
                 type="button"
                 onClick={() => setActive(panel)}
-                className="relative z-10 rounded-full px-5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors duration-150"
+                className="relative z-10 rounded-full px-5 py-1.5 font-mono text-[12px] uppercase tracking-[0.14em] transition-colors duration-150"
                 style={{
                   color: isActive ? "var(--bg-page)" : "var(--text-muted)",
                 }}

@@ -345,6 +345,30 @@ describe("production environment safety", () => {
     expectEnvIssue("STORAGE_DRIVER");
   });
 
+  it("supports a hosted workspace with private Blob storage and platform monitoring", () => {
+    applyBaseProductionEnv({
+      AUTH_MODE: "workspace", STORAGE_DRIVER: "vercel_blob", BLOB_STORE_ID: "store_connected",
+      OBSERVABILITY_MODE: "platform", TRACE_EXPORTER_OTLP_ENDPOINT: "", ERROR_AGGREGATION_DSN: "",
+      UPTIME_CHECK_URLS: "", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0",
+      VERCEL_URL: "playground-crm-deployment.vercel.app"
+    });
+    const env = getEnv();
+    expect(env.STORAGE_DRIVER).toBe("vercel_blob");
+    expect(env.CORS_ALLOWED_ORIGINS.split(",")).toContain("https://playground-crm-deployment.vercel.app");
+    process.env.BLOB_STORE_ID = "";
+    expectEnvIssue("BLOB_STORE_ID");
+  });
+
+  it("keeps the hosted application storage setting separate from the container builder", () => {
+    applyBaseProductionEnv({ STORAGE_DRIVER: "overlay", PLAYGROUND_STORAGE_DRIVER: "vercel_blob", BLOB_STORE_ID: "store_connected" });
+    expect(getEnv().STORAGE_DRIVER).toBe("vercel_blob");
+  });
+
+  it("still requires cost tracking when AI is enabled in a hosted workspace", () => {
+    applyBaseProductionEnv({ AUTH_MODE: "workspace", OPENAI_API_KEY: "test-key", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
+    expectEnvIssue("SOCRATES_MODEL_FAST_INPUT_COST_PER_1M");
+  });
+
   it("rejects wildcard CORS in production", () => {
     applyBaseProductionEnv({ CORS_ALLOWED_ORIGINS: "https://app.orchestra.example,*" });
 

@@ -3777,7 +3777,6 @@ describe("MVP route policy", () => {
         `/v1/projects/${projectId}/cost-entries`,
         `/v1/projects/${projectId}/financials/breakdown`,
         `/v1/projects/${projectId}/ops-summary`,
-        `/v1/projects/${projectId}/meeting-series`,
         `/v1/projects/${projectId}/calendar-connections`,
         `/v1/projects/${projectId}/brain/versions`,
         `/v1/projects/${projectId}/live-doc/sections/overview/history`
@@ -3953,6 +3952,31 @@ describe("MVP beta backend route policy", () => {
     };
   }
 
+  it("serves the scoped HQ calendar and native recurring schedules in beta", async () => {
+    const context = betaContext();
+    context.services.recurringService = {
+      ensureOccurrencesForRange: vi.fn(async () => undefined),
+      listSeries: vi.fn(async () => []),
+    } as any;
+    const app = await buildApp(context);
+    const from = "2026-11-22T13:00:00.000Z";
+    const to = "2026-11-29T13:00:00.000Z";
+    try {
+      const response = await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/calendar?from=${from}&to=${to}`, headers: { authorization: `Bearer ${createToken("manager")}` } });
+      expect(response.statusCode).toBe(200);
+      expect(context.services.recurringService.ensureOccurrencesForRange).toHaveBeenCalledWith(PROJECT_ID, "user-1", new Date(from), new Date(to));
+      expect(context.services.projectOpsService.getCalendar).toHaveBeenCalledWith(expect.objectContaining({ projectId: PROJECT_ID, actorUserId: "user-1", from, to }));
+      const series = await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/meeting-series`, headers: { authorization: `Bearer ${createToken("dev")}` } });
+      expect(series.statusCode).toBe(200);
+      const anonymous = await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/calendar?from=${from}&to=${to}` });
+      expect(anonymous.statusCode).toBe(401);
+      const client = await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/calendar?from=${from}&to=${to}`, headers: { authorization: `Bearer ${createToken("client")}` } });
+      expect(client.statusCode).toBe(403);
+      const missingRange = await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/calendar`, headers: { authorization: `Bearer ${createToken("manager")}` } });
+      expect(missingRange.statusCode).toBe(400);
+    } finally { await app.close(); }
+  });
+
   it("accepts beta PDF and DOCX uploads as internal reference docs", async () => {
     const context = betaContext();
     const app = await buildApp(context);
@@ -4020,7 +4044,7 @@ describe("MVP beta backend route policy", () => {
     }
   });
 
-  it("keeps beta Socrates on the document-only route and disables hidden routes", async () => {
+  it("keeps beta document queries and disables unexposed generation routes", async () => {
     const context = betaContext();
     const app = await buildApp(context);
     const headers = { authorization: `Bearer ${createToken("manager")}` };
@@ -4077,9 +4101,10 @@ describe("MVP beta backend route policy", () => {
       });
       expect(communicationTimeline.statusCode).toBe(200);
 
+      expect((await app.inject({ method: "GET", url: `/v1/projects/${PROJECT_ID}/workspace/records` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: `/v1/projects/${PROJECT_ID}/socrates/sessions/session-1/actions`, headers, payload: {} })).statusCode).toBe(400);
       for (const request of [
         { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/documents/generate`, payload: { kind: "prd", template: "basic_mvp", prompt: "x" } },
-        { method: "POST" as const, url: `/v1/projects/${PROJECT_ID}/socrates/sessions/session-1/actions`, payload: { actionType: "assign_task", label: "x", payload: {} } }
       ]) {
         const response = await app.inject({ ...request, headers });
         expect(response.statusCode).toBe(404);

@@ -1,3 +1,4 @@
+import { workspaceContextSchema } from "../workspace/schemas.js";
 import { z } from "zod";
 import { suggestedActionSchema } from "./actions.schemas.js";
 
@@ -30,6 +31,7 @@ export const selectedRefTypeEnum = z.enum([
 ]);
 
 export const viewerStateSchema = z.object({
+  workspace: workspaceContextSchema.optional(),
   documentId: z.string().uuid().optional(),
   documentVersionId: z.string().uuid().optional(),
   pageNumber: z.number().int().positive().optional(),
@@ -108,6 +110,7 @@ export const streamMessageBodySchema = z.object({
 
 export const citationSchema = z.object({
   type: z.enum([
+    "project_relationship", "project_event",
     "live_doc_section",
     "document_section",
     "document_chunk",
@@ -136,6 +139,7 @@ export const citationSchema = z.object({
 }).strict();
 
 export const openTargetRefSchema = z.union([
+  z.object({ targetType: z.literal("project_relationship"), targetRef: z.object({ projectId: z.string().uuid(), relationshipId: z.string().uuid() }).strict() }).strict(),
   z.object({
     targetType: z.literal("live_doc_section"),
     targetRef: z.object({

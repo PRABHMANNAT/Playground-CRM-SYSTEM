@@ -207,8 +207,8 @@ export class MessageIndexingService {
         }
       });
 
-      await this.prisma.$executeRawUnsafe(
-        "UPDATE communication_message_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
+      if (embedding.length) await this.prisma.$executeRawUnsafe(
+        "UPDATE communication_message_chunks SET embedding = CAST($1 AS extensions.vector) WHERE id = CAST($2 AS uuid)",
         `[${embedding.join(",")}]`,
         created.id
       );

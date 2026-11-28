@@ -1,3 +1,5 @@
+import { workspaceEvidence } from "../workspace/evidence.js";
+import { workspaceContextSchema } from "../workspace/schemas.js";
 /**
  * SocratesService — Feature 2 core service.
  *
@@ -326,10 +328,11 @@ export class SocratesService {
   // ---------------------------------------------------------------------------
 
   async createSession(projectId: string, actorUserId: string, body: z.infer<typeof createSessionBodySchema>) {
-    if (isMvpBetaMode(this.env)) {
+    if (isMvpBetaMode(this.env) && !body.viewerState?.workspace) {
       this.assertBetaSocratesContext(body.pageContext, body.selectedRefType ?? null);
     }
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
+    if (body.viewerState?.workspace) await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
     await this.assertContextTargetsValid(projectId, member.projectRole, body.pageContext, {
       selectedRefType: body.selectedRefType ?? null,
       selectedRefId: body.selectedRefId ?? null,
@@ -357,7 +360,7 @@ export class SocratesService {
     body: z.infer<typeof patchContextBodySchema>
   ) {
     const session = await this.ensureSessionAccess(projectId, sessionId, actorUserId);
-    if (isMvpBetaMode(this.env)) {
+    if (isMvpBetaMode(this.env) && !body.viewerState?.workspace) {
       this.assertBetaSocratesContext(body.pageContext ?? (session.pageContext as PageContext), body.selectedRefType ?? session.selectedRefType ?? null);
     }
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
@@ -574,6 +577,12 @@ export class SocratesService {
     // if session.userId === actorUserId without fetching role).
     const member = await this.projectService.ensureProjectAccess(projectId, actorUserId);
     const isClientContext = member.projectRole === "client" || session.pageContext === "client_view";
+    const viewer = session.viewerStateJson as { workspace?: unknown } | null;
+    const workspace = viewer?.workspace ? workspaceContextSchema.parse(viewer.workspace) : null;
+    if (workspace) {
+      await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
+      if (!this.env.OPENAI_API_KEY) throw new AppError(503, "Socrates generation is not configured. Connect the existing AI provider to use the copilot.", "socrates_unavailable");
+    }
     const userLimit = await this.aiLimiter?.checkRequestLimit({
       key: `user:${actorUserId}`,
       maxRequests: this.env.SOCRATES_MAX_REQUESTS_PER_USER_PER_WINDOW,
@@ -626,6 +635,7 @@ export class SocratesService {
 
     // Setup SSE headers.
     void reply.raw.writeHead(200, {
+      ...Object.fromEntries(Object.entries(reply.getHeaders?.() ?? {}).filter((entry) => entry[1] !== undefined).map(([key, value]) => [key, typeof value === "number" ? String(value) : value])) as Record<string, string | string[]>,
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
@@ -633,16 +643,20 @@ export class SocratesService {
     });
 
     const sendEvent = (event: string, data: unknown) => {
-      reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      if (!reply.raw.destroyed && !reply.raw.writableEnded) reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
     sendEvent("message_created", { userMessageId: userMessage.id, assistantMessageId: assistantMessage.id });
 
+    const streamAbort = new AbortController();
+    const onClose = () => { if (!reply.raw.writableEnded) streamAbort.abort(); };
+    reply.raw.on?.("close", onClose);
+    let streamedAnswer = false;
     let streamTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
       const requestStartedAt = Date.now();
-      if (isMvpBetaMode(this.env)) {
+      if (isMvpBetaMode(this.env) && !workspace) {
         const betaAnswer = await this.finishBetaDocumentMemoryAnswer({
           projectId,
           sessionId,
@@ -768,7 +782,8 @@ export class SocratesService {
           plan: retrievalPlan,
         }
       ), this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS, "all_retrieval_failed");
-      const rawCandidates = retrievalResult.candidates.slice(0, this.env.SOCRATES_MAX_RETRIEVAL_CANDIDATES);
+      const structured = workspace && !isClientContext ? await workspaceEvidence(this.prisma, projectId, workspace, userContent) : [];
+      const rawCandidates = [...structured, ...retrievalResult.candidates].slice(0, this.env.SOCRATES_MAX_RETRIEVAL_CANDIDATES);
       const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
       // Rerank candidates with deterministic defaults and optional provider layer.
@@ -787,7 +802,7 @@ export class SocratesService {
         query: userContent,
         config: this.rerankProviderConfig()
       });
-      const candidates = rerankResult.candidates;
+      const candidates = workspace ? [...structured, ...rerankResult.candidates.filter((c) => !structured.some((r) => r.id === c.id))] : rerankResult.candidates;
       const rerankLatencyMs = rerankResult.telemetry.rerankLatencyMs;
 
       // 4. Load recent conversation history.
@@ -808,11 +823,11 @@ export class SocratesService {
           maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
           maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
           rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
-          maxEvidenceItems: this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
-          maxEvidenceExcerptChars: this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
-          maxSameSourceItems: this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
+          maxEvidenceItems: workspace ? 50 : this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
+          maxEvidenceExcerptChars: workspace ? 2000 : this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
+          maxSameSourceItems: workspace ? 30 : this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
           maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
-          perIntentLimits: this.socratesEvidenceIntentLimits(),
+          perIntentLimits: workspace ? { [intent]: 50 } : this.socratesEvidenceIntentLimits(),
         },
       });
       const evidencePackLatencyMs = Date.now() - evidencePackStartedAt;
@@ -838,7 +853,7 @@ export class SocratesService {
 
       // 5. Build prompt.
       const promptBuildStartedAt = Date.now();
-      const userPrompt = buildUserPrompt(userContent, {
+      const userPrompt = buildUserPrompt(userContent + (workspace ? `\n\nCurrent workspace view (focus hints, not evidence or access grants): ${JSON.stringify({ ...workspace, selection: workspace.selection ? { ...workspace.selection, ids: workspace.selection.ids.slice(0, 30), totalSelected: workspace.selection.ids.length } : undefined })}` : ""), {
         projectId,
         pageContext: session.pageContext as PageContext,
         intent,
@@ -869,7 +884,7 @@ export class SocratesService {
       const mvpProviderPolicyAnswer = this.buildMvpProviderPolicyAnswer(userContent.toLowerCase(), evidencePack.evidenceCards);
       if (mvpProviderPolicyAnswer) {
         parsedAnswer = mvpProviderPolicyAnswer;
-      } else if (retrievalConfidence.shouldBypassModel) {
+      } else if (retrievalConfidence.shouldBypassModel && !workspace) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
         degradationReason = "low_evidence";
       } else if (!this.env.OPENAI_API_KEY) {
@@ -887,6 +902,7 @@ export class SocratesService {
             maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
             timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
             task: "socrates_answer",
+            ...(workspace ? { signal: streamAbort.signal, onAnswerDelta: (text: string) => { if (!streamAbort.signal.aborted) { streamedAnswer = true; sendEvent("delta", { text }); } } } : {}),
             fallback: () => {
               schemaDegraded = true;
               degradationReason = "generation_provider_failed";
@@ -905,6 +921,7 @@ export class SocratesService {
         }
       }
 
+      if (streamAbort.signal.aborted) throw new AppError(499, "Response cancelled", "response_cancelled");
       const validationStartedAt = Date.now();
       const citationValidation = await this.validateCitations(
         parsedAnswer.citations,
@@ -931,6 +948,7 @@ export class SocratesService {
         citations: cappedCitations,
         open_targets: validatedTargets,
         suggested_actions: isClientContext ? [] : parsedAnswer.suggested_actions.slice(0, 5),
+        limitations: [...parsedAnswer.limitations, ...(workspace?.selection?.ids.some((id) => !evidencePack.candidates.some((c) => c.id === id)) ? ["Some selected records did not fit the evidence budget. Narrow the selection for a complete review."] : [])].slice(0, 10),
       };
       const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
       const totalLatencyMs = Date.now() - requestStartedAt;
@@ -995,7 +1013,8 @@ export class SocratesService {
             sessionId,
             messageId: assistantMessage.id,
             actorUserId,
-            suggestedActions: finalAnswerPayload.suggested_actions
+            suggestedActions: finalAnswerPayload.suggested_actions,
+            supportedEvidenceText: [userContent, ...evidencePack.evidenceCards.map((c) => c.excerpt)].join("\n")
           })
         : [];
       if (persistedSuggestedActions.length > 0 || finalAnswerPayload.suggested_actions.length > 0) {
@@ -1009,7 +1028,7 @@ export class SocratesService {
           }
         });
       }
-      sendEvent("delta", { text: finalAnswerPayload.answer_md });
+      if (!streamedAnswer) sendEvent("delta", { text: finalAnswerPayload.answer_md });
       const finalEvidenceCountByDomain = countBy(evidencePack.evidenceCards.map((card) => card.sourceType));
       const aiTelemetry = buildSocratesAiTelemetry({
         requestId,
@@ -1189,6 +1208,7 @@ export class SocratesService {
       const message = appError ? appError.message : "Generation failed";
       sendEvent("error", { code: appError?.code ?? "generation_failed", message });
     } finally {
+      reply.raw.off?.("close", onClose);
       clearTimeout(streamTimeout);
       await this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
       await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
@@ -2080,6 +2100,11 @@ export class SocratesService {
   // ---------------------------------------------------------------------------
   // History
   // ---------------------------------------------------------------------------
+
+  async listSessions(projectId: string, actorUserId: string) {
+    await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
+    return this.prisma.socratesSession.findMany({ where: { projectId, userId: actorUserId }, orderBy: { updatedAt: "desc" }, take: 100, include: { messages: { orderBy: { createdAt: "asc" }, take: 1, select: { content: true } } } });
+  }
 
   async getHistory(projectId: string, sessionId: string, actorUserId: string) {
     await this.ensureSessionAccess(projectId, sessionId, actorUserId);
@@ -3252,7 +3277,7 @@ export class SocratesService {
       case "project_responsibility": {
         if (isClientContext) return false;
         const responsibility = await this.prisma.projectResponsibility.findFirst({
-          where: { id: target.targetRef.responsibilityId, projectId }
+          where: { deletedAt: null,  id: target.targetRef.responsibilityId, projectId }
         });
         if (!responsibility) return false;
         return citations.some(
@@ -3405,7 +3430,7 @@ export class SocratesService {
         }));
       case "project_responsibility":
         return !isClientContext && Boolean(await this.prisma.projectResponsibility.findFirst({
-          where: { id: citation.refId, projectId }
+          where: { deletedAt: null,  id: citation.refId, projectId }
         }));
       case "project_context":
         return !isClientContext && Boolean(await this.prisma.projectContextEntry.findFirst({
@@ -3457,7 +3482,7 @@ export class SocratesService {
           return d?.title ?? undefined;
         }
         case "project_responsibility": {
-          const responsibility = await this.prisma.projectResponsibility.findFirst({ where: { id: refId, projectId } });
+          const responsibility = await this.prisma.projectResponsibility.findFirst({ where: { deletedAt: null,  id: refId, projectId } });
           return responsibility?.title ?? undefined;
         }
         case "project_context": {

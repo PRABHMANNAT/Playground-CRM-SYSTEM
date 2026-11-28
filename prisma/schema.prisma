@@ -383,9 +383,12 @@ enum SocratesActionType {
   assign_task
   update_team_member_responsibility
   create_calendar_event
+  workspace_change
 }
 
 enum SocratesCitationType {
+  project_relationship
+  project_event
   live_doc_section
   document_section
   document_chunk
@@ -409,6 +412,7 @@ enum SocratesCitationType {
 }
 
 enum SocratesOpenTargetType {
+  project_relationship
   live_doc_section
   document_section
   message
@@ -432,6 +436,7 @@ enum SocratesOpenTargetType {
 }
 
 enum DashboardSnapshotScope {
+  workspace
   general
   project
 }
@@ -831,6 +836,7 @@ enum AgentQualityRecommendation {
 }
 
 model Organization {
+  relationships ProjectRelationship[]
   id        String    @id @default(uuid()) @db.Uuid
   name      String
   slug      String    @unique
@@ -881,6 +887,8 @@ model Organization {
 }
 
 model User {
+  createdRelationships ProjectRelationship[] @relation("created_relationships")
+  updatedRelationships ProjectRelationship[] @relation("updated_relationships")
   id                   String                @id @default(uuid()) @db.Uuid
   orgId                String                @map("org_id") @db.Uuid
   email                String
@@ -963,6 +971,7 @@ model RefreshToken {
 }
 
 model Project {
+  relationships ProjectRelationship[]
   id            String            @id @default(uuid()) @db.Uuid
   orgId         String            @map("org_id") @db.Uuid
   name          String
@@ -1101,6 +1110,14 @@ model ProjectResponsibility {
   description     String?
   area            ProjectResponsibilityArea
   status          ProjectResponsibilityStatus @default(open)
+  ownerKey        String                      @default("") @map("owner_key")
+  priority        String                      @default("Medium")
+  deadline        DateTime?                   @db.Date
+  category        String                      @default("Operations")
+  workType        String                      @default("General") @map("work_type")
+  linksJson       Json                        @default("[]") @map("links_json")
+  version         Int                         @default(1)
+  deletedAt       DateTime?                   @map("deleted_at") @db.Timestamptz(6)
   source          ProjectResponsibilitySource @default(manual)
   createdByUserId String                      @map("created_by_user_id") @db.Uuid
   updatedByUserId String                      @map("updated_by_user_id") @db.Uuid
@@ -1114,6 +1131,8 @@ model ProjectResponsibility {
   updatedBy       User                        @relation("updated_project_responsibilities", fields: [updatedByUserId], references: [id])
 
   @@index([orgId])
+  @@index([projectId, ownerKey, status])
+  @@index([projectId, deadline])
   @@index([projectId, status])
   @@index([projectId, area])
   @@index([projectId, memberId])
@@ -2083,6 +2102,9 @@ model ProjectEvent {
   @@index([projectId, eventType, startsAt(sort: Asc)])
   @@index([seriesId])
   @@map("project_events")
+  calendarKey     String @default("company") @map("calendar_key")
+  participantIdsJson Json? @map("participant_ids_json")
+  meetingUrl String? @map("meeting_url")
 }
 
 model ProjectEventSeries {
@@ -2115,6 +2137,10 @@ model ProjectEventSeries {
   @@index([projectId, startDate(sort: Asc)])
   @@index([orgId, startDate(sort: Asc)])
   @@map("project_event_series")
+  calendarKey     String @default("company") @map("calendar_key")
+  participantIdsJson Json? @map("participant_ids_json")
+  meetingUrl String? @map("meeting_url")
+  durationMinutes Int @default(60) @map("duration_minutes")
 }
 
 model ProjectCalendarConnection {
@@ -2212,6 +2238,7 @@ model ProjectDeadline {
   @@index([orgId, dueAt(sort: Asc)])
   @@index([projectId, status, dueAt(sort: Asc)])
   @@map("project_deadlines")
+  calendarKey     String @default("company") @map("calendar_key")
 }
 
 model ProjectFinancialSummary {
@@ -3256,4 +3283,34 @@ model ProjectClientShare {
   @@index([orgId, status])
   @@index([expiresAt])
   @@map("project_client_shares")
+}
+
+model ProjectRelationship {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @map("project_id") @db.Uuid
+  orgId         String   @map("org_id") @db.Uuid
+  name          String
+  company       String   @default("")
+  contact       String   @default("")
+  category      String   @default("Customer")
+  ownerKey      String   @default("") @map("owner_key")
+  status        String   @default("New")
+  lastContacted DateTime? @map("last_contacted") @db.Date
+  nextAction    String   @default("") @map("next_action")
+  followUpDate  DateTime? @map("follow_up_date") @db.Date
+  notes         String   @default("")
+  linksJson     Json     @default("[]") @map("links_json")
+  version       Int      @default(1)
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  updatedByUserId String @map("updated_by_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+  project       Project @relation(fields: [projectId], references: [id])
+  organization Organization @relation(fields: [orgId], references: [id])
+  creator User @relation("created_relationships", fields: [createdByUserId], references: [id])
+  updater User @relation("updated_relationships", fields: [updatedByUserId], references: [id])
+  @@index([projectId, status, ownerKey])
+  @@index([projectId, followUpDate])
+  @@map("project_relationships")
 }

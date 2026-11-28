@@ -25,6 +25,10 @@ const betaAskBodySchema = z.object({
 });
 
 export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/projects/:projectId/socrates/sessions", authGuard(async (request) => {
+    const { projectId } = projectParamsSchema.parse(request.params);
+    return { data: await request.appContext.services.socratesService.listSessions(projectId, request.authUser!.userId), meta: null, error: null };
+  }));
   // POST /v1/projects/:projectId/socrates/sessions
   app.post(
     "/projects/:projectId/socrates/sessions",

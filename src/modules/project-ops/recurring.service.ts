@@ -13,6 +13,7 @@ import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { AuditService } from "../audit/service.js";
 import { ProjectService } from "../projects/service.js";
 import { assertProjectOpsReadable } from "./authz.js";
+import { occurrenceDates, validTimezone, zonedIso, dateParts, addDays } from "../../../shared/calendar.js";
 
 // Maximum future window (days) for materialising occurrences
 const OCCURRENCE_WINDOW_DAYS = 90;
@@ -27,6 +28,10 @@ export type EventSeriesItem = {
   eventType: string;
   timezone: string;
   isAllDay: boolean;
+  calendarKey: string;
+  participantIds: string[];
+  meetingUrl: string | null;
+  durationMinutes: number;
   frequency: string;
   interval: number;
   byWeekday: string[] | null;
@@ -77,6 +82,10 @@ export class RecurringService {
       eventType: ProjectEventType;
       timezone: string;
       isAllDay?: boolean;
+      calendarKey?: string;
+      participantIds?: string[];
+      meetingUrl?: string | null;
+      durationMinutes?: number;
       frequency: EventRecurrenceFrequency;
       interval?: number;
       byWeekday?: string[] | null;
@@ -103,6 +112,10 @@ export class RecurringService {
         eventType: input.eventType,
         timezone: input.timezone,
         isAllDay: input.isAllDay ?? false,
+        calendarKey: input.calendarKey ?? "company",
+        participantIdsJson: input.participantIds ?? [],
+        meetingUrl: input.meetingUrl ?? null,
+        durationMinutes: input.durationMinutes ?? 60,
         frequency: input.frequency,
         interval: input.interval ?? 1,
         byWeekdayJson: (input.byWeekday ?? Prisma.JsonNull) as InputJsonValue,
@@ -138,10 +151,15 @@ export class RecurringService {
     actorUserId: string,
     input: {
       title?: string;
+      startDate?: string;
       description?: string | null;
       eventType?: ProjectEventType;
       timezone?: string;
       isAllDay?: boolean;
+      calendarKey?: string;
+      participantIds?: string[];
+      meetingUrl?: string | null;
+      durationMinutes?: number;
       frequency?: EventRecurrenceFrequency;
       interval?: number;
       byWeekday?: string[] | null;
@@ -167,7 +185,7 @@ export class RecurringService {
       interval: mergedInterval,
       frequency: mergedFrequency,
       timezone: mergedTimezone,
-      startDate: existing.startDate.toISOString(),
+      startDate: input.startDate ?? existing.startDate.toISOString(),
       endDate: mergedEndDate,
       maxOccurrences: mergedMaxOccurrences
     });
@@ -184,6 +202,11 @@ export class RecurringService {
         ...(input.description !== undefined ? { description: input.description ?? null } : {}),
         ...(input.eventType !== undefined ? { eventType: input.eventType } : {}),
         ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+        ...(input.calendarKey !== undefined ? { calendarKey: input.calendarKey } : {}),
+        ...(input.participantIds !== undefined ? { participantIdsJson: input.participantIds } : {}),
+        ...(input.meetingUrl !== undefined ? { meetingUrl: input.meetingUrl } : {}),
+        ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
+        ...(input.startDate !== undefined ? { startDate: new Date(input.startDate) } : {}),
         ...(input.isAllDay !== undefined ? { isAllDay: input.isAllDay } : {}),
         ...(input.frequency !== undefined ? { frequency: input.frequency } : {}),
         ...(input.interval !== undefined ? { interval: input.interval } : {}),
@@ -197,6 +220,9 @@ export class RecurringService {
 
     // Regenerate future occurrences when rule fields change
     const ruleChanged =
+      input.title !== undefined || input.description !== undefined || input.eventType !== undefined ||
+      input.calendarKey !== undefined || input.participantIds !== undefined || input.meetingUrl !== undefined ||
+      input.durationMinutes !== undefined || input.startDate !== undefined || input.isAllDay !== undefined ||
       input.frequency !== undefined ||
       input.interval !== undefined ||
       input.byWeekday !== undefined ||
@@ -243,7 +269,8 @@ export class RecurringService {
     });
     if (!existing) throw new AppError(404, "Event series not found", "event_series_not_found");
 
-    // Detach all occurrences (set seriesId=null so events stay but lose series link)
+    await this.pruneFutureOccurrences(seriesId);
+    // Preserve past meeting history when removing a recurring schedule.
     await this.prisma.projectEvent.updateMany({
       where: { seriesId, isGeneratedOccurrence: true },
       data: { seriesId: null }
@@ -276,6 +303,10 @@ export class RecurringService {
       eventType: ProjectEventType;
       timezone: string;
       isAllDay: boolean;
+      calendarKey?: string;
+      participantIdsJson?: Prisma.JsonValue | null;
+      meetingUrl?: string | null;
+      durationMinutes?: number;
       frequency: EventRecurrenceFrequency;
       interval: number;
       byWeekdayJson: Prisma.JsonValue | null;
@@ -286,22 +317,15 @@ export class RecurringService {
       source: ProjectEventSource;
     },
     orgId: string,
-    createdBy: string
+    createdBy: string,
+    range?: { from: Date; to: Date }
   ) {
     const now = new Date();
     const windowEnd = new Date(now.getTime() + OCCURRENCE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
-    // Find the latest already-generated occurrence to resume from
-    const latestOccurrence = await this.prisma.projectEvent.findFirst({
-      where: { seriesId: series.id, isGeneratedOccurrence: true },
-      orderBy: { startsAt: "desc" }
-    });
-
-    const generateFrom = latestOccurrence
-      ? new Date(latestOccurrence.startsAt.getTime() + 1)
-      : (series.startDate > now ? series.startDate : now);
-
-    const dates = this.computeOccurrenceDates(series, generateFrom, windowEnd);
+    const generateFrom = range?.from ?? (series.startDate > now ? series.startDate : now);
+    const generateTo = range?.to ?? windowEnd;
+    const dates = this.computeOccurrenceDates(series, generateFrom, generateTo);
     if (dates.length === 0) return;
 
     // Get existing occurrence dates to avoid duplicates
@@ -309,7 +333,7 @@ export class RecurringService {
       where: {
         seriesId: series.id,
         isGeneratedOccurrence: true,
-        startsAt: { gte: generateFrom, lte: windowEnd }
+        startsAt: { gte: generateFrom, lte: generateTo }
       },
       select: { startsAt: true }
     });
@@ -320,6 +344,7 @@ export class RecurringService {
     if (toCreate.length === 0) return;
 
     await this.prisma.projectEvent.createMany({
+      skipDuplicates: true,
       data: toCreate.map((date) => ({
         orgId,
         projectId: series.projectId,
@@ -328,7 +353,10 @@ export class RecurringService {
         eventType: series.eventType,
         source: series.source,
         startsAt: date,
-        endsAt: null,
+        endsAt: series.isAllDay ? new Date(zonedIso(addDays(dateParts(date, series.timezone).date, 1), "00:00", series.timezone)) : new Date(date.getTime() + (series.durationMinutes ?? 60) * 60000),
+        calendarKey: series.calendarKey ?? "company",
+        participantIdsJson: (series.participantIdsJson ?? []) as InputJsonValue,
+        meetingUrl: series.meetingUrl ?? null,
         timezone: series.timezone,
         isAllDay: series.isAllDay,
         seriesId: series.id,
@@ -349,83 +377,16 @@ export class RecurringService {
     });
   }
 
-  private computeOccurrenceDates(
-    series: {
-      frequency: EventRecurrenceFrequency;
-      interval: number;
-      byWeekdayJson: Prisma.JsonValue | null;
-      dayOfMonth: number | null;
-      startDate: Date;
-      endDate: Date | null;
-      maxOccurrences: number | null;
-    },
-    from: Date,
-    to: Date
-  ): Date[] {
-    const results: Date[] = [];
-    const hardEnd = series.endDate && series.endDate < to ? series.endDate : to;
-    const maxCount = Math.min(series.maxOccurrences ?? MAX_MATERIALISE, MAX_MATERIALISE);
-
-    // Start candidate from series.startDate or from
-    let cursor = new Date(series.startDate > from ? series.startDate : from);
-    // Align cursor to startDate's time-of-day
-    cursor.setUTCHours(
-      series.startDate.getUTCHours(),
-      series.startDate.getUTCMinutes(),
-      0,
-      0
-    );
-
-    const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-    const byWeekday = Array.isArray(series.byWeekdayJson)
-      ? (series.byWeekdayJson as string[]).map((d) => weekdayNames.indexOf(d.toLowerCase())).filter((d) => d >= 0)
-      : null;
-
-    let safety = 0;
-    while (cursor <= hardEnd && results.length < maxCount && safety < 5000) {
-      safety++;
-      if (cursor >= from) {
-        const valid = this.matchesRule(cursor, series.frequency, byWeekday, series.dayOfMonth);
-        if (valid) results.push(new Date(cursor));
-      }
-      cursor = this.advanceCursor(cursor, series.frequency, series.interval);
-    }
-
-    return results;
+  private computeOccurrenceDates(series: Parameters<typeof occurrenceDates>[0], from: Date, to: Date) {
+    return occurrenceDates(series, from, to, MAX_MATERIALISE);
   }
 
-  private matchesRule(
-    date: Date,
-    frequency: EventRecurrenceFrequency,
-    byWeekday: number[] | null,
-    dayOfMonth: number | null
-  ): boolean {
-    if (frequency === "weekly" && byWeekday && byWeekday.length > 0) {
-      return byWeekday.includes(date.getUTCDay());
-    }
-    if (frequency === "monthly" && dayOfMonth !== null) {
-      return date.getUTCDate() === dayOfMonth;
-    }
-    return true;
-  }
-
-  private advanceCursor(date: Date, frequency: EventRecurrenceFrequency, interval: number): Date {
-    const next = new Date(date);
-    switch (frequency) {
-      case "daily":
-        next.setUTCDate(next.getUTCDate() + interval);
-        break;
-      case "weekly":
-        next.setUTCDate(next.getUTCDate() + interval * 7);
-        break;
-      case "monthly":
-        next.setUTCMonth(next.getUTCMonth() + interval);
-        break;
-      case "yearly":
-        next.setUTCFullYear(next.getUTCFullYear() + interval);
-        break;
-    }
-    return next;
+  async ensureOccurrencesForRange(projectId: string, actorUserId: string, from: Date, to: Date) {
+    await this.ensureReadableProject(projectId, actorUserId);
+    const series = await this.prisma.projectEventSeries.findMany({ where: { projectId, status: "active" } });
+    const generateFrom = new Date(Math.max(from.getTime(), Date.now()));
+    if (generateFrom > to) return;
+    for (const item of series) await this.materialiseOccurrences(item, item.orgId, item.createdBy, { from: generateFrom, to });
   }
 
   private validateSeriesInput(input: {
@@ -436,7 +397,7 @@ export class RecurringService {
     timezone: string;
     frequency: EventRecurrenceFrequency;
   }) {
-    if (!input.timezone) {
+    if (!validTimezone(input.timezone)) {
       throw new AppError(400, "timezone is required for recurring events", "event_series_timezone_required");
     }
     const interval = input.interval ?? 1;
@@ -474,6 +435,10 @@ export class RecurringService {
       eventType: ProjectEventType;
       timezone: string;
       isAllDay: boolean;
+      calendarKey?: string;
+      participantIdsJson?: Prisma.JsonValue | null;
+      meetingUrl?: string | null;
+      durationMinutes?: number;
       frequency: EventRecurrenceFrequency;
       interval: number;
       byWeekdayJson: Prisma.JsonValue | null;
@@ -497,6 +462,10 @@ export class RecurringService {
       eventType: row.eventType,
       timezone: row.timezone,
       isAllDay: row.isAllDay,
+      calendarKey: row.calendarKey ?? "company",
+      participantIds: Array.isArray(row.participantIdsJson) ? row.participantIdsJson as string[] : [],
+      meetingUrl: row.meetingUrl ?? null,
+      durationMinutes: row.durationMinutes ?? 60,
       frequency: row.frequency,
       interval: row.interval,
       byWeekday: Array.isArray(row.byWeekdayJson) ? (row.byWeekdayJson as string[]) : null,
@@ -515,6 +484,7 @@ export class RecurringService {
   private computeNextOccurrence(
     series: {
       status: EventRecurrenceStatus;
+      timezone?: string;
       frequency: EventRecurrenceFrequency;
       interval: number;
       byWeekdayJson: Prisma.JsonValue | null;

@@ -53,7 +53,7 @@ export function useAddSelectionToChat() {
       type="button"
       onMouseDown={(event) => event.preventDefault()}
       onClick={addSelectionToChat}
-      className="fixed z-[80] rounded-full border border-[rgba(26,22,18,0.1)] bg-white px-3 py-2 font-sans text-[12px] text-[#1A1612] shadow-[0_10px_30px_rgba(26,22,18,0.18)] transition-colors hover:bg-[#FAF8F5]"
+      className="fixed z-[80] rounded-full border border-[rgba(26,22,18,0.1)] bg-white px-3 py-2 font-sans text-[13px] text-[#1A1612] shadow-[0_10px_30px_rgba(26,22,18,0.18)] transition-colors hover:bg-[#FAF8F5]"
       style={{ left: bubble.x, top: bubble.y }}
     >
       Add to chat

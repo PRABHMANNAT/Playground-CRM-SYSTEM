@@ -28,6 +28,7 @@ export type TimelineEvent = {
   tier: TimelineTier;
   type: TimelineEventType;
   status: TimelineStatus;
+  evidenceKind?: "source" | "interpretation" | "approved";
   approvedBy?: string;
   approvedAt?: string;
   diff?: TimelineDiff[];

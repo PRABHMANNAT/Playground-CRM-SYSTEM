@@ -24,6 +24,10 @@ export interface Message {
   timestamp: string;
   artifact?: Artifact;
   citations?: Citation[];
+  actionIds?: string[];
+  responseStatus?: string;
+  limitations?: string[];
+  openTargets?: Array<{ targetType: string; targetRef: Record<string, unknown> }>;
 }
 
 export interface Conversation {
@@ -108,22 +112,29 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
   },
 ];
 
+let conversationCounter = 0;
 function makeConvId() {
-  return `conv-${Date.now()}`;
+  return `conv-${Date.now()}-${++conversationCounter}`;
 }
 
 interface ChatState {
+  workspaceKey: string;
+  resetWorkspace: (key: string, preview: boolean) => void;
   conversations: Conversation[];
   activeId: string | null;
+  replaceConversations: (conversations: Conversation[]) => void;
   setActiveId: (id: string | null) => void;
   addConversation: (conv: Conversation) => void;
   updateConversation: (id: string, updater: (c: Conversation) => Conversation) => void;
   newChat: () => string;
 }
 
-export const useChatStore = create<ChatState>((set) => ({
-  conversations: INITIAL_CONVERSATIONS,
+export const useChatStore = create<ChatState>((set, get) => ({
+  workspaceKey: "",
+  resetWorkspace: (key, preview) => { if (get().workspaceKey !== key) set({ workspaceKey: key, conversations: preview ? INITIAL_CONVERSATIONS : [], activeId: null }); },
+  conversations: [],
   activeId: null,
+  replaceConversations: (conversations) => set({ conversations }),
 
   setActiveId: (id) => set({ activeId: id }),
 

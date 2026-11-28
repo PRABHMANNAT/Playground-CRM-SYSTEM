@@ -286,7 +286,7 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
       {artifact.type === "diagram" && artifact.diagramId === "system-arch" && <SystemArchDiagram />}
       {artifact.type === "diagram" && artifact.diagramId === "auth-flow" && <AuthFlowDiagram />}
       {artifact.type === "api_map" && (
-        <pre className="overflow-x-auto rounded-md p-4 font-mono text-[11px] leading-[1.8]" style={{ background: "var(--bg-inset)", color: "var(--text-default)" }}>
+        <pre className="overflow-x-auto rounded-md p-4 font-mono text-[12px] leading-[1.8]" style={{ background: "var(--bg-inset)", color: "var(--text-default)" }}>
           {artifact.apiContent}
         </pre>
       )}
@@ -295,12 +295,12 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
           {artifact.summaryContent.map((section, i) => (
             <div key={i}>
               {i > 0 && <div className="mb-4 h-px bg-[#F2EDE6]" />}
-              <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#8A8378]">{section.heading}</p>
-              {section.body && <p className="font-sans text-[13px] leading-relaxed text-[#1A1714]">{section.body}</p>}
+              <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">{section.heading}</p>
+              {section.body && <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{section.body}</p>}
               {section.items && (
                 <ul className="flex flex-col gap-1.5">
                   {section.items.map((item, j) => (
-                    <li key={j} className="flex items-start gap-2 font-sans text-[13px] text-[#1A1714]">
+                    <li key={j} className="flex items-start gap-2 font-sans text-[14px] text-[#1A1714]">
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: colors.text }} />
                       {item}
                     </li>
@@ -320,10 +320,10 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E8E0D3] px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="rounded-full px-2.5 py-[3px] font-mono text-[9px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>
+            <span className="rounded-full px-2.5 py-[3px] font-mono text-[10px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>
               {typeLabel}
             </span>
-            <span className="font-sans text-[13px] font-medium text-[#1A1714]">{artifact.title}</span>
+            <span className="font-sans text-[14px] font-medium text-[#1A1714]">{artifact.title}</span>
           </div>
           <div className="flex items-center gap-0.5">
             {[
@@ -355,8 +355,8 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
             >
               <div className="flex items-center justify-between border-b border-[#E8E0D3] px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <span className="rounded-full px-2.5 py-[3px] font-mono text-[9px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>{typeLabel}</span>
-                  <span className="font-sans text-[14px] font-medium text-[#1A1714]">{artifact.title}</span>
+                  <span className="rounded-full px-2.5 py-[3px] font-mono text-[10px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>{typeLabel}</span>
+                  <span className="font-sans text-[15px] font-medium text-[#1A1714]">{artifact.title}</span>
                 </div>
                 <button type="button" onClick={() => setExpanded(false)} className="text-[#8A8378] hover:text-[#1A1714]"><X size={16} /></button>
               </div>
@@ -400,9 +400,9 @@ function UserMessage({ msg }: { msg: Message }) {
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
       <div className="max-w-[80%]">
         <div className="rounded-2xl rounded-br-md px-4 py-3" style={{ background: "var(--bg-hover)", border: "1px solid var(--border-soft)" }}>
-          <p className="font-sans text-[14px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
+          <p className="font-sans text-[15px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
         </div>
-        <p className="mt-1 text-right font-mono text-[10px] text-[#8A8378]">{formatTime(msg.timestamp)}</p>
+        <p className="mt-1 text-right font-mono text-[11px] text-[#8A8378]">{formatTime(msg.timestamp)}</p>
       </div>
     </motion.div>
   );
@@ -413,23 +413,23 @@ function AssistantMessage({ msg, isTyping }: { msg: Message; isTyping?: boolean 
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <SocratesLogo size={9} className="text-[#1A1714]" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8A8378]">Socrates</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]">Socrates</span>
         <span className="text-[#C8C0B8]">·</span>
-        <span className="font-mono text-[10px] text-[#8A8378]">{formatTime(msg.timestamp)}</span>
+        <span className="font-mono text-[11px] text-[#8A8378]">{formatTime(msg.timestamp)}</span>
       </div>
       <div className="pl-0">
         {isTyping ? (
           <TypingIndicator />
         ) : (
           <>
-            <p className="font-sans text-[14px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
+            <p className="font-sans text-[15px] leading-relaxed" style={{ color: "var(--text-default)" }}>{msg.content}</p>
             {msg.artifact && <ArtifactBlock artifact={msg.artifact} />}
             {msg.citations && msg.citations.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {msg.citations.map((c, i) => (
                   <div key={i} className="rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2 text-left">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8378]">{c.label}</p>
-                    <p className="mt-0.5 font-sans text-[11px] italic text-[#5A5450]">"{c.excerpt}"</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#8A8378]">{c.label}</p>
+                    <p className="mt-0.5 font-sans text-[12px] italic text-[#5A5450]">"{c.excerpt}"</p>
                   </div>
                 ))}
               </div>
@@ -465,7 +465,7 @@ function HistoryDrawer({
             className="fixed right-0 top-0 z-[201] flex h-full w-80 flex-col shadow-[-4px_0_24px_rgba(0,0,0,0.12)]" style={{ background: "var(--bg-card)" }}
           >
             <div className="flex items-center justify-between border-b border-[#E8E0D3] px-5 py-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">History</p>
+              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]">History</p>
               <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
             </div>
             <div className="flex-1 overflow-y-auto">
@@ -477,16 +477,16 @@ function HistoryDrawer({
                   className="flex w-full flex-col gap-1 border-b border-[#F2EDE6] px-5 py-4 text-left transition-colors hover:bg-[#FAF7F1]"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-sans text-[13px] font-medium text-[#1A1714]">{conv.title}</p>
+                    <p className="font-sans text-[14px] font-medium text-[#1A1714]">{conv.title}</p>
                     {conv.hasArtifacts && (
-                      <span className="flex-shrink-0 rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-[#2A9D8F]">artifact</span>
+                      <span className="flex-shrink-0 rounded-full bg-[rgba(42,157,143,0.08)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#2A9D8F]">artifact</span>
                     )}
                   </div>
-                  <p className="line-clamp-1 font-sans text-[12px] text-[#8A8378]">{conv.preview}</p>
+                  <p className="line-clamp-1 font-sans text-[13px] text-[#8A8378]">{conv.preview}</p>
                   <div className="flex items-center gap-2 pt-0.5">
-                    <p className="font-mono text-[10px] text-[#C8C0B8]">{conv.timestamp}</p>
+                    <p className="font-mono text-[11px] text-[#C8C0B8]">{conv.timestamp}</p>
                     <span className="text-[#E8E0D3]">·</span>
-                    <p className="font-mono text-[10px] text-[#C8C0B8]">{conv.messageCount} msgs</p>
+                    <p className="font-mono text-[11px] text-[#C8C0B8]">{conv.messageCount} msgs</p>
                   </div>
                 </button>
               ))}
@@ -568,7 +568,7 @@ function ArtifactsHero() {
       <motion.p
         animate={eyebrowPulse ? { opacity: [0.6, 1, 0.6] } : { opacity: 0.6 }}
         transition={eyebrowPulse ? { duration: 1.4, repeat: Infinity } : {}}
-        className="mb-5 font-mono text-[11px] uppercase tracking-[0.4em] text-[#8A8378]"
+        className="mb-5 font-mono text-[12px] uppercase tracking-[0.4em] text-[#8A8378]"
       >
         LOADING
       </motion.p>
@@ -578,7 +578,7 @@ function ArtifactsHero() {
             key={i}
             animate={{ opacity: i < visibleCount ? 1 : 0, y: i < visibleCount ? 0 : 6 }}
             transition={{ duration: 0.07, ease: "easeOut" }}
-            className="font-mono text-[96px] font-medium leading-none tracking-wide text-[#1A1714]"
+            className="font-mono text-[98px] font-medium leading-none tracking-wide text-[#1A1714]"
           >
             {letter}
           </motion.span>
@@ -620,7 +620,7 @@ function RotatingSuggestion({ paused, onSelect }: { paused: boolean; onSelect: (
           className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E8E0D3] bg-white px-4 py-2 transition-all duration-150 hover:-translate-y-px hover:bg-[#F0E9DC]"
         >
           <Sparkles size={13} strokeWidth={1.8} className="text-[#C84A1F]" />
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714]">{current.display}</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#1A1714]">{current.display}</span>
         </motion.button>
       </AnimatePresence>
     </div>
@@ -699,16 +699,16 @@ export function SocratesPage() {
       <header className="flex flex-shrink-0 items-center justify-between border-b px-6 py-3" style={{ borderColor: "var(--border-soft)", background: "var(--bg-page)" }}>
         <div className="flex items-center gap-2">
           <SocratesLogo size={10} className="text-[#1A1714]" />
-          <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#8A8378]">Socrates</span>
+          <span className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#8A8378]">Socrates</span>
           <span className="text-[#C8C0B8]">·</span>
           <span className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]" />
-          <span className="font-mono text-[11px] text-[#C84A1F]">online</span>
+          <span className="font-mono text-[12px] text-[#C84A1F]">online</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={newChat}
-            className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] bg-transparent px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450] transition-colors hover:bg-[#F0E9DC] hover:text-[#1A1714]"
+            className="flex items-center gap-1.5 rounded-full border border-[#E8E0D3] bg-transparent px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[#5A5450] transition-colors hover:bg-[#F0E9DC] hover:text-[#1A1714]"
           >
             <PlusSquare size={12} strokeWidth={1.8} />
             New Chat
@@ -795,7 +795,7 @@ export function SocratesPage() {
               onBlur={() => setInputFocused(false)}
               placeholder="Ask about uploaded project docs, or generate a diagram…"
               rows={1}
-              className="flex-1 resize-none bg-transparent font-sans text-[14px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8]"
+              className="flex-1 resize-none bg-transparent font-sans text-[15px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8]"
               style={{ maxHeight: "160px", overflowY: "auto" }}
               onInput={(e) => {
                 const el = e.currentTarget;
@@ -826,7 +826,7 @@ export function SocratesPage() {
 
           {/* Helper text — focus only */}
           <p
-            className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-[#C8C0B8] transition-opacity duration-150"
+            className="mt-1.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#C8C0B8] transition-opacity duration-150"
             style={{ opacity: inputFocused ? 1 : 0, pointerEvents: "none" }}
           >
             Enter to send · Shift+Enter for new line

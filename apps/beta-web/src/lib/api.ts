@@ -2,7 +2,8 @@ import * as mock from "./mockData";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import type { AnchorProvenance, Doc, DocViewerPayload, IntegrationStatus, UserRole } from "./types";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
+export const isWorkspaceMode = () => import.meta.env.VITE_AUTH_MODE !== "required";
 const ACCESS_TOKEN_KEY = "orchestra_beta_access_token";
 const REFRESH_TOKEN_KEY = "orchestra_beta_refresh_token";
 
@@ -97,7 +98,22 @@ interface AuthPayload {
 }
 
 export function canUseMockFallback() {
-  return import.meta.env.DEV;
+  return import.meta.env.DEV && import.meta.env.VITE_PREVIEW_MODE === "true";
+}
+
+export interface WorkspaceCapabilities {
+  database: string;
+  storage: string;
+  ai: { available: boolean; reason: string | null };
+  calendar?: { configured: boolean };
+}
+
+export async function bootstrapWorkspace() {
+  const result = await rawJson<{ user: AuthUser; project: ProjectSummary; capabilities: WorkspaceCapabilities }>("/v1/workspace/bootstrap", { signal: AbortSignal.timeout(10000) });
+  clearAuth();
+  applyUser(result.user);
+  setActiveProject(result.project);
+  return result;
 }
 
 function readToken(key: string) {
@@ -123,11 +139,13 @@ export function clearAuth() {
 }
 
 function authHeaders(): Record<string, string> {
+  if (isWorkspaceMode()) return {};
   const token = readToken(ACCESS_TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function refreshAccessToken() {
+  if (isWorkspaceMode()) return false;
   const refreshToken = readToken(REFRESH_TOKEN_KEY);
   if (!refreshToken) return false;
   const payload = await rawJson<AuthPayload>("/v1/auth/refresh", {
@@ -157,7 +175,7 @@ async function rawJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload.data as T;
 }
 
-async function apiJson<T>(path: string, init?: RequestInit, retry = true): Promise<T> {
+export async function apiJson<T>(path: string, init?: RequestInit, retry = true): Promise<T> {
   const headers: Record<string, string> = {
     ...authHeaders()
   };
@@ -459,10 +477,9 @@ export const getCommunicationThreads = async (projectId: string, search?: string
   if (canUseMockFallback()) return [];
   const params = new URLSearchParams({ provider: "slack", limit: "25" });
   if (search?.trim()) params.set("search", search.trim());
-  const result = await apiJson<{ items: CommunicationThreadSummary[] }>(
+  return apiJson<CommunicationThreadSummary[]>(
     `/v1/projects/${projectId}/threads?${params.toString()}`
   );
-  return result.items;
 };
 
 function toDoc(row: any): Doc {
@@ -482,4 +499,13 @@ function toDoc(row: any): Doc {
     uploadedAt: row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "Recently",
     excerpt: row.summary ?? version.parseWarningJson?.summary ?? "Uploaded project memory document."
   };
+}
+
+/** Authenticated streaming transport shares token refresh with every other API request. */
+export async function apiStream(path: string, body: unknown, signal: AbortSignal, retry = true): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json", Accept: "text/event-stream" }, body: JSON.stringify(body), signal });
+  if (response.status === 401 && retry && await refreshAccessToken()) return apiStream(path, body, signal, false);
+  if (!response.ok) { const payload = await response.json().catch(() => null); throw new Error(payload?.error?.message ?? `Socrates is unavailable (${response.status}).`); }
+  if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw new Error("Socrates did not return an event stream.");
+  return response;
 }

@@ -12,7 +12,7 @@ const MOCK_INTEGRATIONS: Integration[] = [
 
 const MOCK_WORKSPACE: Workspace = {
   id: "ws-1",
-  name: "Orchestra · Beta Team",
+  name: "Playground HQ · Beta Team",
   slug: "orchestra-beta-team",
   createdAt: "2026-04-12T10:00:00Z",
   plan: "beta",

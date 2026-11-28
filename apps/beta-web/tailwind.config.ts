@@ -4,6 +4,27 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontWeight: {
+        normal: "450",
+        medium: "550",
+        semibold: "650",
+        bold: "750"
+      },
+      fontSize: {
+        xs: ["13px", { lineHeight: "1rem" }],
+        sm: ["15px", { lineHeight: "1.25rem" }],
+        base: ["17px", { lineHeight: "1.5rem" }],
+        lg: ["19px", { lineHeight: "1.75rem" }],
+        xl: ["21px", { lineHeight: "1.75rem" }],
+        "2xl": ["25px", { lineHeight: "2rem" }],
+        "3xl": ["32px", { lineHeight: "2.25rem" }],
+        "4xl": ["38px", { lineHeight: "2.5rem" }],
+        "5xl": ["50px", { lineHeight: "1" }],
+        "6xl": ["62px", { lineHeight: "1" }],
+        "7xl": ["74px", { lineHeight: "1" }],
+        "8xl": ["98px", { lineHeight: "1" }],
+        "9xl": ["130px", { lineHeight: "1" }]
+      },
       colors: {
         bg: "var(--bg)",
         bg1: "var(--bg-1)",

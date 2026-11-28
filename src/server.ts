@@ -31,3 +31,21 @@ await app.listen({
 });
 
 logger.info({ port: env.PORT, host: env.HOST }, "server_started");
+
+let stopping = false;
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    const timeout = setTimeout(() => process.exit(1), 25_000).unref();
+    try {
+      await app.close();
+      await prisma.$disconnect();
+      clearTimeout(timeout);
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error }, "server_shutdown_failed");
+      process.exit(1);
+    }
+  });
+}

@@ -120,6 +120,9 @@ export class ProjectOpsService {
       linkedRefType?: string | null;
       linkedRefId?: string | null;
       isAllDay?: boolean;
+      calendarKey?: string;
+      participantIds?: string[];
+      meetingUrl?: string | null;
       source?: ProjectEventSource;
     }
   ) {
@@ -146,6 +149,9 @@ export class ProjectOpsService {
         createdBy: actorUserId,
         linkedRefType: input.linkedRefType ?? null,
         linkedRefId: input.linkedRefId ?? null,
+        calendarKey: input.calendarKey ?? "company",
+        participantIdsJson: input.participantIds ?? [],
+        meetingUrl: input.meetingUrl ?? null,
         isAllDay: input.isAllDay ?? false
       },
       include: {
@@ -183,6 +189,9 @@ export class ProjectOpsService {
       linkedRefType?: string | null;
       linkedRefId?: string | null;
       isAllDay?: boolean;
+      calendarKey?: string;
+      participantIds?: string[];
+      meetingUrl?: string | null;
       source?: ProjectEventSource;
     }
   ) {
@@ -209,6 +218,9 @@ export class ProjectOpsService {
         createdBy: actorUserId,
         linkedRefType: input.linkedRefType ?? null,
         linkedRefId: input.linkedRefId ?? null,
+        calendarKey: input.calendarKey ?? "company",
+        participantIdsJson: input.participantIds ?? [],
+        meetingUrl: input.meetingUrl ?? null,
         isAllDay: input.isAllDay ?? false
       },
       include: {
@@ -248,6 +260,9 @@ export class ProjectOpsService {
       linkedRefType?: string | null;
       linkedRefId?: string | null;
       isAllDay?: boolean;
+      calendarKey?: string;
+      participantIds?: string[];
+      meetingUrl?: string | null;
     }
   ) {
     await this.projectService.ensureProjectManager(projectId, actorUserId);
@@ -277,6 +292,9 @@ export class ProjectOpsService {
         ...(input.timezone !== undefined ? { timezone: input.timezone ?? null } : {}),
         ...(input.linkedRefType !== undefined ? { linkedRefType: input.linkedRefType ?? null } : {}),
         ...(input.linkedRefId !== undefined ? { linkedRefId: input.linkedRefId ?? null } : {}),
+        ...(input.calendarKey !== undefined ? { calendarKey: input.calendarKey } : {}),
+        ...(input.participantIds !== undefined ? { participantIdsJson: input.participantIds } : {}),
+        ...(input.meetingUrl !== undefined ? { meetingUrl: input.meetingUrl } : {}),
         ...(input.isAllDay !== undefined ? { isAllDay: input.isAllDay } : {})
       },
       include: {
@@ -373,6 +391,7 @@ export class ProjectOpsService {
       title: string;
       description?: string | null;
       dueAt: string;
+      calendarKey?: string;
       status: DeadlineStatus;
       linkedRefType?: string | null;
       linkedRefId?: string | null;
@@ -390,6 +409,7 @@ export class ProjectOpsService {
         projectId,
         title: input.title,
         description: input.description ?? null,
+        calendarKey: input.calendarKey ?? "company",
         dueAt: new Date(input.dueAt),
         status: input.status,
         linkedRefType: input.linkedRefType ?? null,
@@ -427,6 +447,7 @@ export class ProjectOpsService {
       title?: string;
       description?: string | null;
       dueAt?: string;
+      calendarKey?: string;
       status?: DeadlineStatus;
       linkedRefType?: string | null;
       linkedRefId?: string | null;
@@ -449,6 +470,7 @@ export class ProjectOpsService {
       data: {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description ?? null } : {}),
+        ...(input.calendarKey !== undefined ? { calendarKey: input.calendarKey } : {}),
         ...(input.dueAt !== undefined ? { dueAt: new Date(input.dueAt) } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.linkedRefType !== undefined ? { linkedRefType: input.linkedRefType ?? null } : {}),
@@ -768,15 +790,13 @@ export class ProjectOpsService {
       await this.ensureReadableProject(input.projectId, input.actorUserId);
     }
 
-    const meetingWhere = input.projectId
-      ? {
-          projectId: input.projectId,
-          startsAt: { gte: range.from, lte: range.to }
-        }
-      : {
-          orgId: input.orgId,
-          startsAt: { gte: range.from, lte: range.to }
-        };
+    const meetingWhere: Prisma.ProjectEventWhereInput = {
+      ...(input.projectId ? { projectId: input.projectId } : { orgId: input.orgId }),
+      OR: [
+        { startsAt: { gte: range.from, lte: range.to } },
+        { startsAt: { lt: range.from }, endsAt: { gt: range.from } },
+      ],
+    };
 
     const deadlineWhere = input.projectId
       ? {
@@ -991,6 +1011,10 @@ export class ProjectOpsService {
       eventType: ProjectEventType;
       projectId: string;
       isAllDay: boolean;
+      calendarKey?: string;
+      participantIdsJson?: unknown;
+      meetingUrl?: string | null;
+      seriesId?: string | null;
       timezone: string | null;
       source: ProjectEventSource;
       linkedRefType: string | null;
@@ -1007,6 +1031,10 @@ export class ProjectOpsService {
       eventType: meeting.eventType,
       projectId: meeting.project.id,
       projectName: meeting.project.name,
+      calendarKey: meeting.calendarKey ?? "company",
+      participantIds: Array.isArray(meeting.participantIdsJson) ? meeting.participantIdsJson as string[] : [],
+      meetingUrl: meeting.meetingUrl ?? null,
+      seriesId: meeting.seriesId ?? null,
       isAllDay: meeting.isAllDay,
       timezone: meeting.timezone,
       source: meeting.source,
@@ -1021,6 +1049,7 @@ export class ProjectOpsService {
       title: string;
       description: string | null;
       dueAt: Date;
+      calendarKey?: string;
       status: DeadlineStatus;
       linkedRefType: string | null;
       linkedRefId: string | null;
@@ -1035,6 +1064,7 @@ export class ProjectOpsService {
       description: deadline.description,
       projectId: deadline.project.id,
       projectName: deadline.project.name,
+      calendarKey: deadline.calendarKey ?? "company",
       dueAt: deadline.dueAt.toISOString(),
       status: deadline.status,
       linkedRefType: deadline.linkedRefType,

@@ -805,7 +805,7 @@ export class McpService {
     const prisma = this.prisma as PrismaClient & Record<string, any>;
     if (prisma.projectResponsibility?.findMany) {
       const items = await prisma.projectResponsibility.findMany({
-        where: { projectId },
+        where: { deletedAt: null,  projectId },
         orderBy: { updatedAt: "desc" },
         take: 50
       });

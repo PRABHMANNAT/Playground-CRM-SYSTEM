@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useCompany } from "../features/company/CompanyContext";
+import { askSocrates } from "../lib/api";
 import { SocratesLogo } from "../components/ui/SocratesLogo";
 
 
@@ -156,7 +158,7 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
     <div className="p-5">
       {artifact.type === "diagram" && artifact.diagramId === "system-arch" && <SystemArchDiagram />}
       {artifact.type === "api_map" && (
-        <pre className="overflow-x-auto rounded-md p-4 font-mono text-[11px] leading-[1.8]" style={{ background: "var(--bg-inset)", color: "var(--text-default)" }}>
+        <pre className="overflow-x-auto rounded-md p-4 font-mono text-[12px] leading-[1.8]" style={{ background: "var(--bg-inset)", color: "var(--text-default)" }}>
           {artifact.apiContent}
         </pre>
       )}
@@ -165,12 +167,12 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
           {artifact.summaryContent.map((section, i) => (
             <div key={i}>
               {i > 0 && <div className="mb-4 h-px" style={{ background: "var(--border-divider)" }} />}
-              <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">{section.heading}</p>
-              {section.body && <p className="font-sans text-[13px] leading-relaxed text-[var(--text-default)]">{section.body}</p>}
+              <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">{section.heading}</p>
+              {section.body && <p className="font-sans text-[14px] leading-relaxed text-[var(--text-default)]">{section.body}</p>}
               {section.items && (
                 <ul className="flex flex-col gap-1.5">
                   {section.items.map((item, j) => (
-                    <li key={j} className="flex items-start gap-2 font-sans text-[13px] text-[var(--text-default)]">
+                    <li key={j} className="flex items-start gap-2 font-sans text-[14px] text-[var(--text-default)]">
                       <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: colors.text }} />
                       {item}
                     </li>
@@ -189,10 +191,10 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
       <div className="my-4 overflow-hidden rounded-xl border" style={{ borderColor: "var(--border-soft)", background: "var(--bg-card)", borderTop: `2px solid ${colors.border}` }}>
         <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: "var(--border-soft)" }}>
           <div className="flex items-center gap-3">
-            <span className="rounded-full px-2.5 py-[3px] font-mono text-[9px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>
+            <span className="rounded-full px-2.5 py-[3px] font-mono text-[10px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>
               {typeLabel}
             </span>
-            <span className="font-sans text-[13px] font-medium text-[var(--text-default)]">{artifact.title}</span>
+            <span className="font-sans text-[14px] font-medium text-[var(--text-default)]">{artifact.title}</span>
           </div>
           <div className="flex items-center gap-0.5">
             {([
@@ -228,8 +230,8 @@ function ArtifactBlock({ artifact }: { artifact: Artifact }) {
             >
               <div className="flex items-center justify-between border-b px-6 py-4" style={{ borderColor: "var(--border-soft)" }}>
                 <div className="flex items-center gap-3">
-                  <span className="rounded-full px-2.5 py-[3px] font-mono text-[9px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>{typeLabel}</span>
-                  <span className="font-sans text-[14px] font-medium text-[var(--text-default)]">{artifact.title}</span>
+                  <span className="rounded-full px-2.5 py-[3px] font-mono text-[10px] uppercase tracking-[0.14em]" style={{ background: colors.bg, color: colors.text }}>{typeLabel}</span>
+                  <span className="font-sans text-[15px] font-medium text-[var(--text-default)]">{artifact.title}</span>
                 </div>
                 <button type="button" onClick={() => setExpanded(false)} className="text-[var(--text-muted)] hover:text-[var(--text-default)]"><X size={16} /></button>
               </div>
@@ -282,15 +284,16 @@ function UserMessage({ msg }: { msg: Message }) {
     >
       <div className="max-w-[65%]">
         <div className="rounded-2xl rounded-br-md px-4 py-3" style={{ background: "var(--bg-hover)", border: "1px solid var(--border-soft)" }}>
-          <p className="font-sans text-[14px] leading-relaxed text-[var(--text-default)]">{msg.content}</p>
+          <p className="font-sans text-[15px] leading-relaxed text-[var(--text-default)]">{msg.content}</p>
         </div>
-        <p className="mt-1 text-right font-mono text-[10px] text-[var(--text-muted)]">{formatTime(msg.timestamp)}</p>
+        <p className="mt-1 text-right font-mono text-[11px] text-[var(--text-muted)]">{formatTime(msg.timestamp)}</p>
       </div>
     </motion.div>
   );
 }
 
 function AssistantMessage({ msg, isTyping }: { msg: Message; isTyping?: boolean }) {
+  const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   const [citationOpen, setCitationOpen] = useState<number | null>(null);
 
@@ -304,17 +307,27 @@ function AssistantMessage({ msg, isTyping }: { msg: Message; isTyping?: boolean 
     >
       <div className="flex items-center gap-2">
         <SocratesLogo size={9} className="text-[var(--text-default)]" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Socrates</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Socrates</span>
         <span style={{ color: "var(--text-faint)" }}>·</span>
-        <span className="font-mono text-[10px] text-[var(--text-muted)]">{formatTime(msg.timestamp)}</span>
+        <span className="font-mono text-[11px] text-[var(--text-muted)]">{formatTime(msg.timestamp)}</span>
       </div>
       <div className="max-w-[75%]">
         {isTyping ? (
           <TypingIndicator />
         ) : (
           <>
-            <p className="font-sans text-[14px] leading-relaxed text-[var(--text-default)]">{msg.content}</p>
+            <p className="font-sans text-[15px] leading-relaxed text-[var(--text-default)]">{msg.content}</p>
             {msg.artifact && <ArtifactBlock artifact={msg.artifact} />}
+            {msg.openTargets && <div className="mt-3 flex flex-wrap gap-2">{msg.openTargets.map((target, i) => {
+              const ref = target.targetRef;
+              if (typeof ref.documentId === "string") {
+                const href = `/memory/docs/${encodeURIComponent(ref.documentId)}/view${typeof ref.anchorId === "string" ? `#${encodeURIComponent(ref.anchorId)}` : ""}`;
+                return <button type="button" className="hq-button" key={i} onClick={() => navigate(href)}>Open document source {i + 1}</button>;
+              }
+              const url = typeof ref.providerPermalink === "string" && /^https?:\/\//i.test(ref.providerPermalink) ? ref.providerPermalink : null;
+              return url ? <a key={i} className="hq-button" href={url} target="_blank" rel="noopener noreferrer">Open original source {i + 1}</a> : null;
+            })}</div>}
+
             {msg.citations && msg.citations.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {msg.citations.map((c: Citation, i: number) => (
@@ -325,9 +338,9 @@ function AssistantMessage({ msg, isTyping }: { msg: Message; isTyping?: boolean 
                     className="rounded-lg border px-3 py-2 text-left transition-colors hover:border-[var(--teal)]"
                     style={{ borderColor: "var(--border-soft)", background: "var(--bg-page)" }}
                   >
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">{c.label}</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">{c.label}</p>
                     {citationOpen === i && (
-                      <p className="mt-0.5 font-sans text-[11px] italic text-[var(--text-muted)]">"{c.excerpt}"</p>
+                      <p className="mt-0.5 font-sans text-[12px] italic text-[var(--text-muted)]">"{c.excerpt}"</p>
                     )}
                   </button>
                 ))}
@@ -401,7 +414,7 @@ function ChatInput({ value, onChange, onSend, onStop, isGenerating, onDeepResear
             onBlur={() => setFocused(false)}
             placeholder="Ask Socrates anything about your project…"
             rows={1}
-            className="w-full resize-none bg-transparent font-sans text-[14px] outline-none"
+            className="w-full resize-none bg-transparent font-sans text-[15px] outline-none"
             style={{
               color: "var(--text-default)",
               maxHeight: 144,
@@ -416,7 +429,7 @@ function ChatInput({ value, onChange, onSend, onStop, isGenerating, onDeepResear
                   key={scope}
                   type="button"
                   onClick={() => setActiveScope(scope)}
-                  className="h-6 rounded px-2 font-mono text-[10px] transition-colors"
+                  className="h-6 rounded px-2 font-mono text-[11px] transition-colors"
                   style={{
                     background: activeScope === scope ? "var(--teal)" : "var(--bg-inset)",
                     color: activeScope === scope ? "#fff" : "var(--text-muted)",
@@ -459,7 +472,7 @@ function ChatInput({ value, onChange, onSend, onStop, isGenerating, onDeepResear
             </div>
           </div>
         </div>
-        <p className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-faint)]">
+        <p className="mt-1.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-faint)]">
           Socrates cites sources. Double-check important decisions.
         </p>
       </div>
@@ -517,7 +530,7 @@ function ArtifactsHero() {
       <motion.p
         animate={eyebrowPulse ? { opacity: [0.6, 1, 0.6] } : { opacity: 0.6 }}
         transition={eyebrowPulse ? { duration: 1.4, repeat: Infinity } : {}}
-        className="mb-5 font-mono text-[11px] uppercase tracking-[0.4em]"
+        className="mb-5 font-mono text-[12px] uppercase tracking-[0.4em]"
         style={{ color: "var(--text-muted)" }}
       >
         LOADING
@@ -528,7 +541,7 @@ function ArtifactsHero() {
             key={i}
             animate={{ opacity: i < visibleCount ? 1 : 0, y: i < visibleCount ? 0 : 6 }}
             transition={{ duration: 0.07, ease: "easeOut" }}
-            className="font-mono text-[96px] font-medium leading-none tracking-wide"
+            className="font-mono text-[98px] font-medium leading-none tracking-wide"
             style={{ color: "var(--text-default)" }}
           >
             {letter}
@@ -586,7 +599,7 @@ function RotatingSuggestion({ paused, onSelect }: { paused: boolean; onSelect: (
           onMouseLeave={(e) => { e.currentTarget.style.background = "var(--bg-card)"; }}
         >
           <Sparkles size={13} strokeWidth={1.8} style={{ color: "var(--terracotta)" }} />
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: "var(--text-default)" }}>
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em]" style={{ color: "var(--text-default)" }}>
             {current.display}
           </span>
         </motion.button>
@@ -598,6 +611,9 @@ function RotatingSuggestion({ paused, onSelect }: { paused: boolean; onSelect: (
 // ─── Chat page ────────────────────────────────────────────────────────────────
 
 export function ChatPage() {
+  const { projectId, preview } = useCompany();
+  const requestRef = useRef(0);
+  const [answerError, setAnswerError] = useState("");
   const { conversationId } = useParams<{ conversationId?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -614,8 +630,12 @@ export function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const hasMessages = messages.length > 0;
 
+  useEffect(() => () => { requestRef.current++; }, [projectId]);
   // Load conversation from URL param
   useEffect(() => {
+    requestRef.current++;
+    setIsTyping(false);
+    setAnswerError("");
     if (conversationId) {
       const conv = conversations.find((c) => c.id === conversationId);
       if (conv) {
@@ -631,13 +651,14 @@ export function ChatPage() {
       setMessages([]);
       setActiveConvId(null);
     }
-  }, [conversationId]); // eslint-disable-line
+  }, [conversationId, projectId]); // eslint-disable-line
 
   // Handle prefill from dashboard links
   useEffect(() => {
     const prefill = searchParams.get("prefill");
-    if (prefill) setInput(decodeURIComponent(prefill));
-  }, []); // eslint-disable-line
+    if (prefill) setInput(prefill);
+    if (searchParams.get("research") === "1") setDeepResearchOpen(true);
+  }, [searchParams]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -654,7 +675,6 @@ export function ChatPage() {
     if (!convId) {
       convId = newChat();
       setActiveConvId(convId);
-      navigate(`/chat/${convId}`, { replace: true });
     }
 
     const userMsg: Message = {
@@ -674,25 +694,35 @@ export function ChatPage() {
     setMessages(nextMessages);
     setIsTyping(true);
 
-    await new Promise<void>((r) => setTimeout(r, 1100 + (trimmed.length % 400)));
-
-    const response = generateResponse(trimmed);
-    const finalMessages = [...nextMessages.slice(0, -1), response];
-    setMessages(finalMessages);
-    setIsTyping(false);
-
-    // Sync to store
-    updateConversation(convId, (c: Conversation) => ({
-      ...c,
-      title: c.messageCount === 0 ? trimmed.slice(0, 40) : c.title,
-      messages: finalMessages.filter((m) => m.id !== "typing"),
-      messageCount: finalMessages.filter((m) => m.id !== "typing").length,
-      hasArtifacts: finalMessages.some((m) => m.artifact != null),
-      preview: response.content.slice(0, 80),
-    }));
+    const request = ++requestRef.current;
+    setAnswerError("");
+    updateConversation(convId, (c) => ({ ...c, messages: [...messages, userMsg], title: c.messageCount === 0 ? trimmed.slice(0, 40) : c.title }));
+    try {
+      let response: Message;
+      if (preview) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1100));
+        response = generateResponse(trimmed);
+      } else {
+        const answer = await askSocrates(projectId, trimmed);
+        response = { id: makeMessageId(), role: "assistant", timestamp: new Date().toISOString(), content: answer.answer_md, openTargets: answer.open_targets,
+          citations: answer.citations.map((c) => ({ label: c.label, excerpt: `Evidence reference: ${c.refId}` })) };
+      }
+      if (requestRef.current !== request) return;
+      const finalMessages = [...nextMessages.slice(0, -1), response];
+      setMessages(finalMessages);
+      updateConversation(convId, (c: Conversation) => ({ ...c,
+        title: c.messageCount === 0 ? trimmed.slice(0, 40) : c.title,
+        messages: finalMessages, messageCount: finalMessages.length,
+        hasArtifacts: finalMessages.some((m) => m.artifact != null), preview: response.content.slice(0, 80),
+      }));
+      if (!conversationId) navigate(`/socrates/${convId}`, { replace: true });
+    } catch (e) {
+      if (requestRef.current === request) { setMessages([...messages, userMsg]); setAnswerError(e instanceof Error ? e.message : "Socrates is unavailable."); }
+    } finally { if (requestRef.current === request) setIsTyping(false); }
   };
 
   const stopGeneration = () => {
+    requestRef.current++;
     setIsTyping(false);
     setMessages((prev) =>
       prev[prev.length - 1]?.id === "typing" ? prev.slice(0, -1) : prev
@@ -701,6 +731,8 @@ export function ChatPage() {
 
   return (
     <div className="flex h-full flex-col" style={{ background: "var(--bg-page)" }}>
+      <div className="hq-status">{preview ? "Demo Socrates · Sample answers, citations and conversation history. No live sources are queried." : "Socrates · Connected company memory. Answers use the existing workspace API."}</div>
+      {answerError && <p className="hq-status hq-error" role="alert">{answerError}</p>}
       {/* Scrollable chat area */}
       <div className="flex-1 overflow-y-auto">
         <AnimatePresence mode="wait">
@@ -761,6 +793,7 @@ export function ChatPage() {
       />
 
       <DeepResearchModal
+        demo={preview}
         open={deepResearchOpen}
         minimized={deepResearchMinimized}
         onClose={() => { setDeepResearchOpen(false); setDeepResearchMinimized(false); }}

@@ -1275,7 +1275,7 @@ describe("DocumentService", () => {
 
     expect(embedText).toHaveBeenCalledWith("Core PRD > Billing\nRaw viewer-safe requirement text.");
     expect(executeRaw).toHaveBeenCalledWith(
-      "UPDATE document_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
+      "UPDATE document_chunks SET embedding = CAST($1 AS extensions.vector) WHERE id = CAST($2 AS uuid)",
       expect.stringContaining("[0.1"),
       "chunk-1"
     );

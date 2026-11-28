@@ -41,9 +41,9 @@ import {
 } from "../lib/mock/dashboard";
 
 const CARD = "card-hover rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-6";
-const EYEBROW = "font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]";
-const EYEBROW_MUTED = "font-mono text-[11px] uppercase tracking-[0.18em] text-[#8A8378]";
-const TEAL_LINK = "font-mono text-[10px] uppercase tracking-[0.16em] text-[#2A9D8F] hover:underline cursor-pointer";
+const EYEBROW = "font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]";
+const EYEBROW_MUTED = "font-mono text-[12px] uppercase tracking-[0.18em] text-[#8A8378]";
+const TEAL_LINK = "font-mono text-[11px] uppercase tracking-[0.16em] text-[#2A9D8F] hover:underline cursor-pointer";
 
 const MONTH_NAMES = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
 const TODAY = { year: 2026, month: 3, day: 22 }; // April 22 2026
@@ -123,7 +123,7 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
 
   return (
     <div className="mt-3">
-      <p className="mb-1 text-right font-mono text-[9px]" style={{ color: isUp ? "#2A9D8F" : "#C84A1F" }}>
+      <p className="mb-1 text-right font-mono text-[10px]" style={{ color: isUp ? "#2A9D8F" : "#C84A1F" }}>
         {isUp ? "↑" : "↓"} {Math.abs(pct)}% vs last week
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" height={H}>
@@ -161,7 +161,7 @@ function StatCard({ stat, index }: { stat: DashboardStat; index: number }) {
         </div>
         <ExternalLink size={12} strokeWidth={1.7} className="mt-1 opacity-0 transition-opacity duration-150 group-hover:opacity-40" style={{ color: stat.iconColor }} />
       </div>
-      <p className="mt-3 font-sans text-[28px] font-medium leading-none text-[#1A1714]">{displayed}</p>
+      <p className="mt-3 font-sans text-[30px] font-medium leading-none text-[#1A1714]">{displayed}</p>
       <p className={`mt-1 ${EYEBROW_MUTED}`}>{stat.label}</p>
       <Sparkline data={stat.trend} color={stat.iconColor} />
     </div>
@@ -188,14 +188,14 @@ function MiniCalendar({
         <button type="button" onClick={onPrev} aria-label="Previous month" className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-default)]">
           <ChevronLeft size={12} strokeWidth={2} />
         </button>
-        <p className={`text-center text-[10px] ${EYEBROW_MUTED}`}>{MONTH_NAMES[month]} {year}</p>
+        <p className={`text-center text-[11px] ${EYEBROW_MUTED}`}>{MONTH_NAMES[month]} {year}</p>
         <button type="button" onClick={onNext} aria-label="Next month" className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-default)]">
           <ChevronRight size={12} strokeWidth={2} />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-y-0.5">
         {CAL_HEADERS.map((h, i) => (
-          <div key={i} className="flex h-6 items-center justify-center font-mono text-[10px] text-[var(--text-muted)]">{h}</div>
+          <div key={i} className="flex h-6 items-center justify-center font-mono text-[11px] text-[var(--text-muted)]">{h}</div>
         ))}
         {grid.map((day, i) => {
           if (day === 0) return <div key={i} />;
@@ -203,11 +203,11 @@ function MiniCalendar({
           const isSelected = day === selectedDay;
           const eventCount = hasEventsForMonth ? (CAL_DAY_EVENTS[day]?.length ?? 0) : 0;
 
-          let circleClass = "flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] text-[var(--text-default)] transition-colors hover:bg-[var(--bg-hover)]";
+          let circleClass = "flex h-6 w-6 items-center justify-center rounded-full font-mono text-[12px] text-[var(--text-default)] transition-colors hover:bg-[var(--bg-hover)]";
           if (isSelected) {
-            circleClass = "flex h-6 w-6 items-center justify-center rounded-full bg-[var(--teal)] font-mono text-[11px] font-medium text-white";
+            circleClass = "flex h-6 w-6 items-center justify-center rounded-full bg-[var(--teal)] font-mono text-[12px] font-medium text-white";
           } else if (isToday) {
-            circleClass = "flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] text-[var(--teal)] ring-1 ring-[var(--teal)] transition-colors hover:bg-[var(--tint-teal)]";
+            circleClass = "flex h-6 w-6 items-center justify-center rounded-full font-mono text-[12px] text-[var(--teal)] ring-1 ring-[var(--teal)] transition-colors hover:bg-[var(--tint-teal)]";
           }
 
           return (
@@ -274,7 +274,7 @@ function TeamCard({ members }: { members: TeamMember[] }) {
             </div>
           ))}
           {[0, 1].map((i) => (
-            <div key={`add-${i}`} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#E8E0D3] font-mono text-[11px] text-[#8A8378]" style={{ marginLeft: -10, zIndex: 14 - i }}>+</div>
+            <div key={`add-${i}`} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#E8E0D3] font-mono text-[12px] text-[#8A8378]" style={{ marginLeft: -10, zIndex: 14 - i }}>+</div>
           ))}
         </div>
         <div>
@@ -311,15 +311,15 @@ function TeamCard({ members }: { members: TeamMember[] }) {
                 <span className="h-2 w-2 flex-shrink-0 rounded-full bg-[#2A9D8F]" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-[11px] text-[#8A8378]">{ev.time}</span>
-                    <span className="truncate font-sans text-[13px] font-medium text-[#1A1714]">{ev.title}</span>
+                    <span className="font-mono text-[12px] text-[#8A8378]">{ev.time}</span>
+                    <span className="truncate font-sans text-[14px] font-medium text-[#1A1714]">{ev.title}</span>
                   </div>
                 </div>
-                {ev.duration && <span className="flex-shrink-0 rounded-full bg-[#F2EDE6] px-2 py-0.5 font-mono text-[10px] text-[#5A5450]">{ev.duration}</span>}
+                {ev.duration && <span className="flex-shrink-0 rounded-full bg-[#F2EDE6] px-2 py-0.5 font-mono text-[11px] text-[#5A5450]">{ev.duration}</span>}
               </div>
             ))
           ) : (
-            <p className="font-sans text-[12px] text-[#8A8378]">No meetings on this day</p>
+            <p className="font-sans text-[13px] text-[#8A8378]">No meetings on this day</p>
           )}
         </div>
       </div>
@@ -350,11 +350,11 @@ function RecentChangesCard({ changes }: { changes: RecentChange[] }) {
               style={{ background: c.status === "accepted" ? `linear-gradient(to bottom, #2A9D8F, rgba(42,157,143,0.7))` : `linear-gradient(to bottom, #C84A1F, rgba(200,74,31,0.7))`, minHeight: 36 }}
             />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-sans text-[13px] font-medium leading-snug text-[#1A1714]">{c.title}</p>
-              <p className="mt-0.5 font-mono text-[10px] text-[#8A8378]">{c.timeAgo}</p>
+              <p className="truncate font-sans text-[14px] font-medium leading-snug text-[#1A1714]">{c.title}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#8A8378]">{c.timeAgo}</p>
             </div>
             <span
-              className="mt-0.5 flex-shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em]"
+              className="mt-0.5 flex-shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]"
               style={c.status === "accepted" ? { background: "rgba(42,157,143,0.08)", color: "#2A9D8F" } : { background: "rgba(200,74,31,0.08)", color: "#C84A1F" }}
             >
               {c.status}
@@ -377,16 +377,16 @@ function CalendarCard({ events }: { events: CalendarEvent[] }) {
         <p className={EYEBROW_MUTED}>Google Calendar</p>
       </button>
       <div className="flex items-center justify-between">
-        <p className="font-sans text-[14px] font-medium text-[#1A1714]">Upcoming</p>
+        <p className="font-sans text-[15px] font-medium text-[#1A1714]">Upcoming</p>
       </div>
       <div className="flex flex-col gap-2">
         {events.map((e) => (
           <div key={e.id} className="flex items-center gap-3">
             <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#2A9D8F]" />
-            <p className="flex-1 truncate font-sans text-[13px] font-medium text-[#1A1714]">{e.title}</p>
+            <p className="flex-1 truncate font-sans text-[14px] font-medium text-[#1A1714]">{e.title}</p>
             <div className="flex-shrink-0 text-right">
-              <p className="font-mono text-[10px] uppercase text-[#8A8378]">{e.day}</p>
-              <p className="font-mono text-[11px] text-[#5A5450]">{e.time}</p>
+              <p className="font-mono text-[11px] uppercase text-[#8A8378]">{e.day}</p>
+              <p className="font-mono text-[12px] text-[#5A5450]">{e.time}</p>
             </div>
           </div>
         ))}
@@ -404,19 +404,19 @@ function SlackCard({ messages }: { messages: SlackMessage[] }) {
         <p className={EYEBROW_MUTED}>Slack</p>
       </button>
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[12px] text-[#1A1714]">#engineering</span>
-        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[10px] text-[#C84A1F]">3 new</span>
+        <span className="font-mono text-[13px] text-[#1A1714]">#engineering</span>
+        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[11px] text-[#C84A1F]">3 new</span>
       </div>
       <div className="flex flex-col gap-3">
         {messages.map((m) => (
           <button key={m.id} type="button" onClick={() => navigate("/memory")} className="flex items-start gap-3 text-left hover:opacity-80 transition-opacity">
             <Avatar seed={m.authorName} size={28} name={m.authorName} />
             <div className="min-w-0">
-              <p className="font-sans text-[12px]">
+              <p className="font-sans text-[13px]">
                 <span className="font-medium text-[#1A1714]">{m.authorName}</span>
-                <span className="ml-1 font-mono text-[10px] text-[#8A8378]">· {m.timeAgo}</span>
+                <span className="ml-1 font-mono text-[11px] text-[#8A8378]">· {m.timeAgo}</span>
               </p>
-              <p className="truncate font-sans text-[12px] text-[#5A5450]">{m.preview}</p>
+              <p className="truncate font-sans text-[13px] text-[#5A5450]">{m.preview}</p>
             </div>
           </button>
         ))}
@@ -434,17 +434,17 @@ function GitBranchCard({ commits }: { commits: GitCommitType[] }) {
         <p className={EYEBROW_MUTED}>GitHub</p>
       </button>
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[12px] text-[#1A1714]">orchestra/web</span>
-        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[10px] text-[#C84A1F]">main</span>
+        <span className="font-mono text-[13px] text-[#1A1714]">orchestra/web</span>
+        <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2 py-0.5 font-mono text-[11px] text-[#C84A1F]">main</span>
       </div>
       <div className="flex flex-col gap-3">
         {commits.map((c) => (
           <button key={c.hash} type="button" onClick={() => navigate(`/timeline?ref=${c.hash}`)} className="flex flex-col gap-0.5 text-left hover:opacity-80 transition-opacity">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] text-[#2A9D8F]">{c.hash}</span>
-              <p className="truncate font-sans text-[12px] font-medium text-[#1A1714]">{c.message}</p>
+              <span className="font-mono text-[12px] text-[#2A9D8F]">{c.hash}</span>
+              <p className="truncate font-sans text-[13px] font-medium text-[#1A1714]">{c.message}</p>
             </div>
-            <p className="font-mono text-[10px] text-[#8A8378]">{c.author} · {c.timeAgo}</p>
+            <p className="font-mono text-[11px] text-[#8A8378]">{c.author} · {c.timeAgo}</p>
           </button>
         ))}
       </div>
@@ -480,8 +480,8 @@ function ActivityFeedCard({ items }: { items: ActivityItem[] }) {
                 <style.Icon size={13} strokeWidth={1.8} style={{ color: style.color }} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-sans text-[13px] text-[#1A1714]">{item.text}</p>
-                <p className="font-mono text-[10px] text-[#8A8378]">{item.source} · {item.timeAgo}</p>
+                <p className="truncate font-sans text-[14px] text-[#1A1714]">{item.text}</p>
+                <p className="font-mono text-[11px] text-[#8A8378]">{item.source} · {item.timeAgo}</p>
               </div>
               <span className="flex-shrink-0 font-sans text-[#C8C0B8] opacity-0 transition-opacity group-hover:opacity-100">→</span>
             </button>
@@ -507,10 +507,10 @@ function SocratesQueriesCard({ queries }: { queries: SocratesQuery[] }) {
             onClick={() => navigate(`/socrates?prefill=${encodeURIComponent(q.query)}`)}
             className="flex items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[#FAF7F1]"
           >
-            <span className="mt-0.5 flex-shrink-0 font-serif text-[16px] leading-none text-[#C84A1F]">"</span>
+            <span className="mt-0.5 flex-shrink-0 font-serif text-[17px] leading-none text-[#C84A1F]">"</span>
             <div className="min-w-0">
-              <p className="font-sans text-[13px] italic text-[#1A1714]">{q.query}</p>
-              <p className="mt-0.5 font-mono text-[10px] text-[#8A8378]">asked by {q.askedBy} · {q.timeAgo}</p>
+              <p className="font-sans text-[14px] italic text-[#1A1714]">{q.query}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#8A8378]">asked by {q.askedBy} · {q.timeAgo}</p>
             </div>
           </button>
         ))}
@@ -551,25 +551,25 @@ function AddSubscriptionModal({ onClose, onAdd }: {
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.15 }}
         className="relative z-10 w-full max-w-[440px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <div className="mb-6 flex items-center justify-between">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]">Add Subscription</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]">Add Subscription</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Service name" required
-            className="w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-sans text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
+            className="w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-sans text-[14px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
           <select value={category} onChange={e => setCategory(e.target.value)}
-            className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+            className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
             {["INFRASTRUCTURE","DATABASE","PAYMENTS","NOTIFICATIONS","HOSTING","MONITORING","ANALYTICS","OTHER"].map(c => <option key={c}>{c}</option>)}
           </select>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 font-sans text-[13px] text-[#8A8378]">$</span>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 font-sans text-[14px] text-[#8A8378]">$</span>
             <input value={price} onChange={e => setPrice(e.target.value)} placeholder="0" type="number" min="0"
-              className="w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] py-2.5 pl-7 pr-16 font-sans text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-[#8A8378]">/mo</span>
+              className="w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] py-2.5 pl-7 pr-16 font-sans text-[14px] text-[#1A1714] outline-none focus:border-[#C84A1F]" />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[12px] text-[#8A8378]">/mo</span>
           </div>
           <div className="flex items-center justify-end gap-3 pt-1">
-            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
-            <button type="submit" disabled={!name.trim()} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:opacity-40">
+            <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+            <button type="submit" disabled={!name.trim()} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:opacity-40">
               Add Subscription
             </button>
           </div>
@@ -591,7 +591,7 @@ function SubscriptionsCard({ subs, onAddSub }: { subs: Subscription[]; onAddSub:
     <div className={`${CARD} col-span-12 flex flex-col gap-5`}>
       <div className="flex items-center justify-between">
         <p className={EYEBROW}>Project Subscriptions</p>
-        <span className="rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-1 font-mono text-[11px] text-[#1A1714]">
+        <span className="rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-1 font-mono text-[12px] text-[#1A1714]">
           ${totalMo.toFixed(0)} /mo
         </span>
       </div>
@@ -605,11 +605,11 @@ function SubscriptionsCard({ subs, onAddSub }: { subs: Subscription[]; onAddSub:
             className="group rounded-lg border border-[#F2EDE6] bg-[#FAF7F1] p-4 transition-all hover:-translate-y-px hover:border-[#E8E0D3] hover:shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-[16px]" style={{ background: s.iconBg, color: s.iconTextColor }}>
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-[17px]" style={{ background: s.iconBg, color: s.iconTextColor }}>
                 {s.iconLabel}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-sans text-[13px] font-medium text-[#1A1714]">{s.name}</p>
+                <p className="truncate font-sans text-[14px] font-medium text-[#1A1714]">{s.name}</p>
               </div>
               <div className="flex items-center gap-1.5">
                 <motion.span
@@ -622,7 +622,7 @@ function SubscriptionsCard({ subs, onAddSub }: { subs: Subscription[]; onAddSub:
             </div>
             <div className="mt-3 flex items-center justify-between">
               <p className={EYEBROW_MUTED}>{s.category}</p>
-              <p className="font-sans text-[13px]">
+              <p className="font-sans text-[14px]">
                 <span className="font-medium text-[#1A1714]">{s.price.split(" ")[0]}</span>
                 <span className="ml-0.5 text-[#8A8378]"> {s.price.split(" ").slice(1).join(" ")}</span>
               </p>
@@ -633,7 +633,7 @@ function SubscriptionsCard({ subs, onAddSub }: { subs: Subscription[]; onAddSub:
       <button
         type="button"
         onClick={onAddSub}
-        className="flex w-full items-center justify-center rounded-lg border border-dashed border-[#E8E0D3] py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]"
+        className="flex w-full items-center justify-center rounded-lg border border-dashed border-[#E8E0D3] py-3 font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]"
       >
         + Add Subscription
       </button>
@@ -683,7 +683,7 @@ export function DashboardPage() {
   if (!data) {
     return (
       <main className="flex h-full items-center justify-center">
-        <p className="font-mono text-[12px] uppercase tracking-[0.16em] text-[#8A8378]">Loading...</p>
+        <p className="font-mono text-[13px] uppercase tracking-[0.16em] text-[#8A8378]">Loading...</p>
       </main>
     );
   }
@@ -692,16 +692,16 @@ export function DashboardPage() {
     <main className="h-full overflow-y-auto px-8 py-8">
       <header className="flex items-start justify-between">
         <div>
-          <h1 className="font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Dashboard</h1>
+          <h1 className="font-sans text-[48px] font-medium leading-none tracking-tight text-[#1A1714]">Dashboard</h1>
           <div className="mt-2.5 flex flex-col gap-1">
             <div className="h-px w-20 bg-[#C84A1F]" />
             <div className="h-px w-10 bg-[#E8E0D3]" />
           </div>
-          <p className="mt-3 font-sans text-[14px] text-[#8A8378]">Everything happening across your project, in one view.</p>
+          <p className="mt-3 font-sans text-[15px] text-[#8A8378]">Everything happening across your project, in one view.</p>
         </div>
         <button type="button" onClick={handleRefresh} className="mt-1 flex items-center gap-2 text-[#8A8378] hover:text-[#1A1714]">
           <RefreshCw size={13} strokeWidth={1.7} style={{ transform: refreshing ? "rotate(360deg)" : "rotate(0deg)", transition: "transform 600ms ease" }} />
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em]">Updated {lastUpdated}</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em]">Updated {lastUpdated}</span>
         </button>
       </header>
 

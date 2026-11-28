@@ -588,7 +588,7 @@ describe("ProjectContextService", () => {
     );
     expect(embeddings.embedText).toHaveBeenCalled();
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
-      "UPDATE project_context_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
+      "UPDATE project_context_chunks SET embedding = CAST($1 AS extensions.vector) WHERE id = CAST($2 AS uuid)",
       expect.stringContaining("["),
       chunkId
     );

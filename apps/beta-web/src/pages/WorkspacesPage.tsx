@@ -76,9 +76,9 @@ export function WorkspacesPage() {
               <SocratesLogo size={25} className="text-[#1A1612]" />
             </div>
             <div className="min-w-0">
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#B8543D]">Workspace access</p>
-              <h1 className="mt-2 font-sans text-[38px] leading-none text-[#1A1612]">Choose a workspace</h1>
-              <p className="mt-2 font-sans text-[14px] text-[#78716C]">
+              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#B8543D]">Workspace access</p>
+              <h1 className="mt-2 font-sans text-[40px] leading-none text-[#1A1612]">Choose a workspace</h1>
+              <p className="mt-2 font-sans text-[15px] text-[#78716C]">
                 Signed in as {user?.email}. Workspaces are shared projects; documents live inside the selected workspace.
               </p>
             </div>
@@ -86,7 +86,7 @@ export function WorkspacesPage() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-2.5 font-sans text-[13px] text-[#5A5450] transition-colors hover:border-[#B8543D]/40 hover:text-[#1A1612]"
+            className="rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 py-2.5 font-sans text-[14px] text-[#5A5450] transition-colors hover:border-[#B8543D]/40 hover:text-[#1A1612]"
           >
             Log out
           </button>
@@ -94,7 +94,7 @@ export function WorkspacesPage() {
 
         {error ? (
           <div className="rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3">
-            <p className="font-sans text-[13px] leading-5 text-[#9E3B2E]">{error}</p>
+            <p className="font-sans text-[14px] leading-5 text-[#9E3B2E]">{error}</p>
           </div>
         ) : null}
 
@@ -113,8 +113,8 @@ export function WorkspacesPage() {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="truncate font-sans text-[20px] font-medium text-[#1A1612]">{project.name}</p>
-                    <p className="mt-2 font-sans text-[13px] leading-6 text-[#78716C]">
+                    <p className="truncate font-sans text-[21px] font-medium text-[#1A1612]">{project.name}</p>
+                    <p className="mt-2 font-sans text-[14px] leading-6 text-[#78716C]">
                       Project workspace · {roleLabel(role)} access
                     </p>
                   </div>
@@ -123,7 +123,7 @@ export function WorkspacesPage() {
                   </span>
                 </div>
                 {busyProjectId === project.id ? (
-                  <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Opening...</p>
+                  <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#B8543D]">Opening...</p>
                 ) : null}
               </motion.button>
             );
@@ -131,18 +131,18 @@ export function WorkspacesPage() {
         </div>
 
         <form onSubmit={(event) => void handleCreateWorkspace(event)} className="rounded-[20px] border border-[rgba(26,22,18,0.08)] bg-white p-6">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#B8543D]">Create new workspace</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#B8543D]">Create new workspace</p>
           <div className="mt-4 flex flex-col gap-3 md:flex-row">
             <input
               value={newWorkspaceName}
               onChange={(event) => setNewWorkspaceName(event.target.value)}
               placeholder={projects.length ? "New project workspace name" : "Create your first project workspace"}
-              className="min-h-[48px] flex-1 rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 font-sans text-[14px] text-[#1A1612] outline-none transition-colors focus:border-[#B8543D]"
+              className="min-h-[48px] flex-1 rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-4 font-sans text-[15px] text-[#1A1612] outline-none transition-colors focus:border-[#B8543D]"
             />
             <button
               type="submit"
               disabled={newWorkspaceName.trim().length < 2 || creating}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#1A1612] px-5 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#1A1612] px-5 font-sans text-[14px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {creating ? "Creating..." : "Create workspace"}
             </button>

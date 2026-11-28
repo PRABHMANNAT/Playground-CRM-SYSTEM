@@ -274,7 +274,7 @@ export class ProjectService {
           select: safeProjectMemberUserSelect
         },
         responsibilities: {
-          where: {
+          where: { deletedAt: null,
             status: { in: ["open", "in_progress", "blocked"] }
           },
           select: {
@@ -588,7 +588,7 @@ export class ProjectService {
           select: safeProjectMemberUserSelect
         },
         responsibilities: {
-          where: {
+          where: { deletedAt: null,
             status: { in: ["open", "in_progress", "blocked"] }
           },
           select: {
@@ -634,7 +634,7 @@ export class ProjectService {
       include: {
         user: { select: safeProjectMemberUserSelect },
         responsibilities: {
-          where: {
+          where: { deletedAt: null,
             status: { in: ["open", "in_progress", "blocked"] }
           },
           select: {
@@ -688,7 +688,7 @@ export class ProjectService {
       include: {
         user: { select: safeProjectMemberUserSelect },
         responsibilities: {
-          where: {
+          where: { deletedAt: null,
             status: { in: ["open", "in_progress", "blocked"] }
           },
           select: {

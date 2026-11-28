@@ -1,3 +1,5 @@
+import { registerWorkspaceRoutes } from "../modules/workspace/routes.js";
+import { registerWorkspaceAccess } from "../modules/workspace/access.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -138,7 +140,8 @@ export async function buildApp(context: AppContext) {
     });
   }
 
-  await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
+  await app.register(registerWorkspaceAccess);
+  if (context.env.AUTH_MODE !== "workspace") await app.register(registerAuthRoutes, { prefix: "/v1/auth" });
   await app.register(registerProjectRoutes, { prefix: "/v1" });
   await app.register(registerProjectResponsibilityRoutes, { prefix: "/v1" });
   await app.register(registerProjectContextRoutes, { prefix: "/v1" });
@@ -150,6 +153,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerChangeProposalRoutes, { prefix: "/v1" });
   await app.register(registerSocratesRoutes, { prefix: "/v1" });
   await app.register(registerEditorConnectorRoutes, { prefix: "/v1" });
+  await app.register(registerWorkspaceRoutes, { prefix: "/v1" });
   await app.register(registerSocratesActionRoutes, { prefix: "/v1" });
   await app.register(registerDashboardRoutes, { prefix: "/v1" });
   await app.register(registerProjectOpsRoutes, { prefix: "/v1" });
@@ -182,7 +186,14 @@ function isAllowedBetaRoute(
 ) {
   const path = rawUrl.split("?")[0] ?? rawUrl;
   if (path === "/health" || path === "/metrics") return true;
+  if (path === "/v1/workspace/bootstrap") return true;
   if (path.startsWith("/v1/auth")) return true;
+  // HQ reuses existing project-scoped calendar/team services. Auth and mutation
+  // authority remain enforced by those services, never by a dashboard selection.
+  if (path.match(/^\/v1\/projects\/[^/]+\/(?:calendar|meetings|meeting-series|deadlines|responsibilities)(?:\/[^/]+)?$/)) return true;
+  if (path.match(/^\/v1\/projects\/[^/]+\/context(?:\/.*)?$/)) return true;
+  if (path.match(/^\/v1\/projects\/[^/]+\/workspace\/records(?:\/.*)?$/)) return true;
+  if (path.match(/^\/v1\/projects\/[^/]+\/socrates\/(?:actions(?:\/.*)?|sessions\/[^/]+\/actions)$/)) return true;
   if (path.startsWith("/v1/editor-connectors/vscode")) return true;
   if (path.match(/^\/v1\/projects\/[^/]+\/editor-connectors\/vscode(?:\/.*)?$/)) return true;
   if (

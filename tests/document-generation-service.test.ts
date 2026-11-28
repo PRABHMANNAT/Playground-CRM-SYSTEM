@@ -225,7 +225,7 @@ describe("ProjectDocumentGenerationService", () => {
     });
 
     expect(prisma.document.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: documentId, projectId } }));
-    expect(prisma.projectResponsibility.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: responsibilityId, projectId } }));
+    expect(prisma.projectResponsibility.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: responsibilityId, projectId, deletedAt: null } }));
     const prompt = generationProvider.generateObject.mock.calls[0][0].prompt;
     expect(prompt).toContain("Document: Existing PRD");
     expect(prompt).toContain("Responsibility: Own frontend");

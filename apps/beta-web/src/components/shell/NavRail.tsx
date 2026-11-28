@@ -1,7 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Database,
+  ContactRound,
+  ListChecks,
   LayoutGrid,
+  CalendarDays,
+  Video,
   MessageCircle,
   MonitorSmartphone,
   Moon,
@@ -48,14 +52,17 @@ const NAV_ITEMS: NavItem[] = [
     Icon: LayoutGrid,
     route: "/dashboard",
     label: "Dashboard",
-    checkActive: (p) => p === "/dashboard" || p === "/dashboard/",
+    checkActive: (p) => p.startsWith("/dashboard"),
   },
+  { key: "pipeline", Icon: ContactRound, route: "/pipeline", label: "Pipeline", checkActive: (p) => p.startsWith("/pipeline") },
+  { key: "tasks", Icon: ListChecks, route: "/tasks", label: "Tasks", checkActive: (p) => p.startsWith("/tasks") },
+  { key: "calendar", Icon: CalendarDays, route: "/calendar", label: "Calendar", checkActive: (p) => p.startsWith("/calendar") },
   {
     key: "chat",
     Icon: MessageCircle,
-    route: "/chat",
-    label: "Chat",
-    checkActive: (p) => p === "/chat" || p.startsWith("/chat/"),
+    route: "/socrates",
+    label: "Socrates",
+    checkActive: (p) => p.startsWith("/socrates") || p.startsWith("/chat"),
   },
   {
     key: "memory",
@@ -65,6 +72,7 @@ const NAV_ITEMS: NavItem[] = [
     checkActive: (p) =>
       p === "/memory" || p === "/memory/" || p.startsWith("/memory/"),
   },
+  { key: "meet", Icon: Video, route: "/meet", label: "Meet", checkActive: (p) => p.startsWith("/meet") },
   {
     key: "settings",
     Icon: Settings2,
@@ -77,6 +85,11 @@ const NAV_ITEMS: NavItem[] = [
 const SPRING = { type: "spring", stiffness: 300, damping: 30 } as const;
 const INDICATOR_SPRING = { type: "spring", stiffness: 400, damping: 30 } as const;
 
+function RailLabel({ children, expanded, delay = 0 }: { children: React.ReactNode; expanded: boolean; delay?: number }) {
+  const reducedMotion = useReducedMotion();
+  return <AnimatePresence>{expanded && <motion.span initial={false} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={reducedMotion ? { duration: 0 } : { duration: .14, delay }} className="min-w-0 overflow-hidden">{children}</motion.span>}</AnimatePresence>;
+}
+
 // ─── NavRail ──────────────────────────────────────────────────────────────────
 
 export function NavRail() {
@@ -88,7 +101,7 @@ export function NavRail() {
   const { conversations, newChat, setActiveId } = useChatStore();
   const prefersReducedMotion = useReducedMotion();
 
-  const isChat = pathname === "/chat" || pathname.startsWith("/chat/");
+  const isChat = pathname.startsWith("/chat") || pathname.startsWith("/socrates");
 
   const ThemeIcon =
     themeMode === "dark" ? Sun : themeMode === "auto" ? MonitorSmartphone : Moon;
@@ -97,33 +110,9 @@ export function NavRail() {
 
   const displayName = user?.displayName ?? "Local Dev";
 
-  const LabelIn = ({
-    children,
-    delay = 0,
-  }: {
-    children: React.ReactNode;
-    delay?: number;
-  }) => (
-    <AnimatePresence>
-      {isExpanded && (
-        <motion.span
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -6 }}
-          transition={
-            prefersReducedMotion ? { duration: 0 } : { duration: 0.14, delay }
-          }
-          className="min-w-0 overflow-hidden"
-        >
-          {children}
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-
   const handleNewChat = () => {
     const id = newChat();
-    navigate(`/chat/${id}`);
+    navigate(`/socrates/${id}`);
   };
 
   return (
@@ -144,13 +133,13 @@ export function NavRail() {
         <div className="flex h-9 w-[28px] flex-shrink-0 items-center justify-center">
           <OmniLogo size={14} className="text-[var(--text-default)]" />
         </div>
-        <LabelIn delay={0.04}>
+        <RailLabel expanded={isExpanded} delay={0.04}>
           <div className="ml-2 whitespace-nowrap">
-            <p className="font-sans text-[12px] font-semibold leading-none text-[var(--text-default)]">
-              OrchestraOS
+            <p className="font-sans text-[13px] font-semibold leading-none text-[var(--text-default)]">
+              Playground HQ
             </p>
           </div>
-        </LabelIn>
+        </RailLabel>
       </div>
 
       {/* ── Nav items ── */}
@@ -170,6 +159,7 @@ export function NavRail() {
               <button
                 type="button"
                 aria-label={item.label}
+                aria-current={active ? "page" : undefined}
                 title={isExpanded ? undefined : item.label}
                 onClick={() => navigate(item.route)}
                 className={[
@@ -188,26 +178,25 @@ export function NavRail() {
                     flexShrink: 0,
                   }}
                 />
-                <LabelIn delay={0.08 + index * 0.025}>
+                <RailLabel expanded={isExpanded} delay={0.08 + index * 0.025}>
                   <span
-                    className="whitespace-nowrap font-sans text-[13px]"
+                    className="whitespace-nowrap font-sans text-[14px]"
                     style={{
                       color: active ? "var(--terracotta)" : "var(--text-default)",
-                      fontWeight: active ? 500 : 400,
+                      fontWeight: active ? 550 : 450,
                     }}
                   >
                     {item.label}
                   </span>
-                </LabelIn>
+                </RailLabel>
               </button>
             </div>
           );
         })}
       </div>
 
-      {/* ── Chat history sub-list (only on /chat) ── */}
-      <AnimatePresence>
-        {isChat && (
+      {/* Chat history belongs to the full Socrates view. */}
+      {isChat && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -236,7 +225,7 @@ export function NavRail() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="whitespace-nowrap font-sans text-[11px] text-[var(--text-muted)]"
+                    className="whitespace-nowrap font-sans text-[12px] text-[var(--text-muted)]"
                   >
                     New chat
                   </motion.span>
@@ -249,7 +238,7 @@ export function NavRail() {
               {conversations.slice(0, 20).map((conv) => (
                 <NavLink
                   key={conv.id}
-                  to={`/chat/${conv.id}`}
+                  to={`/socrates/${conv.id}`}
                   onClick={() => setActiveId(conv.id)}
                   className={({ isActive }) =>
                     [
@@ -263,10 +252,10 @@ export function NavRail() {
                 >
                   {isExpanded ? (
                     <>
-                      <span className="block truncate font-sans text-[11px] text-[var(--text-default)]">
+                      <span className="block truncate font-sans text-[12px] text-[var(--text-default)]">
                         {conv.title}
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                      <span className="font-mono text-[11px] text-[var(--text-faint)]">
                         {formatDistanceToNow(conv.timestamp)}
                       </span>
                     </>
@@ -280,8 +269,7 @@ export function NavRail() {
               ))}
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+      )}
 
       {/* ── Spacer ── */}
       <div className="flex-1" />
@@ -313,10 +301,10 @@ export function NavRail() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="whitespace-nowrap font-sans text-[13px] text-[var(--text-default)]"
+                className="whitespace-nowrap font-sans text-[14px] text-[var(--text-default)]"
               >
                 Theme{" "}
-                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
                   · {themeLabel}
                 </span>
               </motion.span>
@@ -353,7 +341,7 @@ export function NavRail() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="min-w-0 truncate whitespace-nowrap font-sans text-[12px] font-medium text-[var(--text-default)]"
+                className="min-w-0 truncate whitespace-nowrap font-sans text-[13px] font-medium text-[var(--text-default)]"
               >
                 {displayName}
               </motion.p>
@@ -369,7 +357,7 @@ export function NavRail() {
         aria-expanded={isExpanded}
         onClick={() => setExpanded(!isExpanded)}
         className="absolute right-[-10px] top-[56px] z-[70] flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-elevated)] text-[var(--text-muted)] shadow-[var(--shadow-elevated)] transition-colors hover:text-[var(--text-default)]"
-        style={{ fontSize: 10 }}
+        style={{ fontSize: 11 }}
       >
         {isExpanded ? "‹" : "›"}
       </button>

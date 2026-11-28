@@ -35,8 +35,8 @@ import type {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const CARD = "rounded-xl border border-[#E8E0D3] bg-white";
-const EYEBROW = "font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A1F]";
-const EYEBROW_MUTED = "font-mono text-[10px] uppercase tracking-[0.14em] text-[#8A8378]";
+const EYEBROW = "font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]";
+const EYEBROW_MUTED = "font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378]";
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
 
@@ -52,7 +52,7 @@ function Toast({ message, visible, type = "teal" }: { message: string; visible: 
           style={{ background: type === "teal" ? "#2A9D8F" : "#C84A1F" }}
         >
           <Check size={13} strokeWidth={2} className="text-white" />
-          <span className="font-sans text-[13px] font-medium text-white">{message}</span>
+          <span className="font-sans text-[14px] font-medium text-white">{message}</span>
         </motion.div>
       )}
     </AnimatePresence>
@@ -78,10 +78,10 @@ function ConfirmModal({ config, onClose }: { config: ConfirmConfig; onClose: () 
       <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.15 }} className="relative z-10 w-full max-w-[420px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <p className={`${EYEBROW} mb-3`}>{config.title}</p>
-        <p className="font-sans text-[14px] leading-relaxed text-[#1A1714]">{config.message}</p>
+        <p className="font-sans text-[15px] leading-relaxed text-[#1A1714]">{config.message}</p>
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
-          <button type="button" onClick={() => { config.onConfirm(); onClose(); }} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">
+          <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+          <button type="button" onClick={() => { config.onConfirm(); onClose(); }} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">
             {config.confirmLabel}
           </button>
         </div>
@@ -117,24 +117,24 @@ function SlackManageModal({ onClose, onDisconnect }: { onClose: () => void; onDi
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <div className="mb-6 flex items-center gap-3">
           <IntegrationIcon kind="slack" />
-          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">Slack</p>
+          <p className="flex-1 font-sans text-[19px] font-medium text-[#1A1714]">Slack</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
         <p className={`mb-3 ${EYEBROW_MUTED}`}>Connected Channels</p>
         <div className="flex flex-col gap-3 rounded-xl border border-[#E8E0D3] p-4">
           {channels.map((ch) => (
             <div key={ch} className="flex items-center justify-between">
-              <span className="font-mono text-[13px] text-[#1A1714]">{ch}</span>
+              <span className="font-mono text-[14px] text-[#1A1714]">{ch}</span>
               <div className="flex items-center gap-3">
-                <span className="font-mono text-[10px] text-[#8A8378]">synced 2h ago</span>
-                <button type="button" className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Remove</button>
+                <span className="font-mono text-[11px] text-[#8A8378]">synced 2h ago</span>
+                <button type="button" className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">Remove</button>
               </div>
             </div>
           ))}
         </div>
         <div className="mt-6 flex items-center justify-between">
-          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Slack</button>
-          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Done</button>
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[12px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Slack</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">Done</button>
         </div>
       </motion.div>
     </div>
@@ -160,13 +160,13 @@ function GitHubManageModal({ onClose, onDisconnect }: { onClose: () => void; onD
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <div className="mb-6 flex items-center gap-3">
           <IntegrationIcon kind="github" />
-          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">GitHub</p>
+          <p className="flex-1 font-sans text-[19px] font-medium text-[#1A1714]">GitHub</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
         <div className="flex flex-col gap-4">
           <div>
             <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Repository</p>
-            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
               <option>orchestra-app/web</option>
               <option>orchestra-app/api</option>
               <option>orchestra-app/mobile</option>
@@ -174,7 +174,7 @@ function GitHubManageModal({ onClose, onDisconnect }: { onClose: () => void; onD
           </div>
           <div>
             <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Branch</p>
-            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+            <select className="w-full rounded-lg border border-[#E8E0D3] bg-white px-3 py-2.5 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
               <option>main</option>
               <option>develop</option>
               <option>feature/socrates-panel</option>
@@ -183,15 +183,15 @@ function GitHubManageModal({ onClose, onDisconnect }: { onClose: () => void; onD
           <div className="flex flex-col gap-3 rounded-xl border border-[#E8E0D3] p-4">
             {([["Sync pull requests", syncPRs, setSyncPRs], ["Sync commits to timeline", syncCommits, setSyncCommits], ["Sync issues", syncIssues, setSyncIssues]] as [string, boolean, (v: boolean) => void][]).map(([label, on, setOn]) => (
               <div key={label} className="flex items-center justify-between">
-                <span className="font-sans text-[13px] text-[#1A1714]">{label}</span>
+                <span className="font-sans text-[14px] text-[#1A1714]">{label}</span>
                 <SmallToggle on={on} setOn={setOn} />
               </div>
             ))}
           </div>
         </div>
         <div className="mt-6 flex items-center justify-between">
-          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect GitHub</button>
-          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[12px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect GitHub</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
         </div>
       </motion.div>
     </div>
@@ -210,7 +210,7 @@ function CalendarManageModal({ onClose, onDisconnect }: { onClose: () => void; o
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[560px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <div className="mb-6 flex items-center gap-3">
           <IntegrationIcon kind="calendar" />
-          <p className="flex-1 font-sans text-[18px] font-medium text-[#1A1714]">Google Calendar</p>
+          <p className="flex-1 font-sans text-[19px] font-medium text-[#1A1714]">Google Calendar</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
         <p className={`mb-3 ${EYEBROW_MUTED}`}>Synced Calendars</p>
@@ -218,19 +218,19 @@ function CalendarManageModal({ onClose, onDisconnect }: { onClose: () => void; o
           {Object.entries(cals).map(([name, checked]) => (
             <label key={name} className="flex cursor-pointer items-center gap-3">
               <input type="checkbox" checked={checked} onChange={() => setCals((c) => ({ ...c, [name]: !c[name] }))} className="h-4 w-4 accent-[#C84A1F]" />
-              <span className="font-sans text-[13px] text-[#1A1714]">{name}</span>
+              <span className="font-sans text-[14px] text-[#1A1714]">{name}</span>
             </label>
           ))}
         </div>
         <div className="mt-4 flex items-center justify-between rounded-xl border border-[#E8E0D3] px-4 py-3">
-          <span className="font-sans text-[13px] text-[#1A1714]">Show meetings on dashboard</span>
+          <span className="font-sans text-[14px] text-[#1A1714]">Show meetings on dashboard</span>
           <button type="button" role="switch" aria-checked={dashboard} onClick={() => setDashboard(!dashboard)} className="relative flex h-5 w-9 flex-shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200" style={{ background: dashboard ? "#C84A1F" : "#E8E0D3" }}>
             <span className="absolute h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200" style={{ transform: dashboard ? "translateX(18px)" : "translateX(2px)" }} />
           </button>
         </div>
         <div className="mt-6 flex items-center justify-between">
-          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Calendar</button>
-          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
+          <button type="button" onClick={() => { onDisconnect(); onClose(); }} className="font-mono text-[12px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">Disconnect Calendar</button>
+          <button type="button" onClick={onClose} className="rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">Save</button>
         </div>
       </motion.div>
     </div>
@@ -275,15 +275,15 @@ function IntegrationCard({
 
       <div className="flex items-center gap-3">
         <IntegrationIcon kind={integration.kind} />
-        <p className="font-sans text-[18px] font-medium text-[#1A1714]">{integration.name}</p>
+        <p className="font-sans text-[19px] font-medium text-[#1A1714]">{integration.name}</p>
       </div>
 
-      <p className="mt-3 line-clamp-3 font-sans text-[13px] leading-relaxed text-[#8A8378]">{integration.description}</p>
+      <p className="mt-3 line-clamp-3 font-sans text-[14px] leading-relaxed text-[#8A8378]">{integration.description}</p>
 
       <div className="mt-4">
         <motion.span
           layout
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em]"
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em]"
           animate={connected
             ? { backgroundColor: "rgba(42,157,143,0.08)", color: "#2A9D8F" }
             : { backgroundColor: "rgba(200,74,31,0.08)", color: "#C84A1F" }}
@@ -296,7 +296,7 @@ function IntegrationCard({
 
       <AnimatePresence>
         {connected && integration.meta && (
-          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 font-mono text-[10px] text-[#8A8378]">
+          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 font-mono text-[11px] text-[#8A8378]">
             {integration.meta}
           </motion.p>
         )}
@@ -307,17 +307,17 @@ function IntegrationCard({
       <div className="mt-4">
         {connected ? (
           <button type="button" onClick={integration.kind === "vscode" ? () => {} : onManage}
-            className="w-full rounded-full border border-[#1A1714] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]">
+            className="w-full rounded-full border border-[#1A1714] py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]">
             {integration.kind === "vscode" ? "Open in VS Code" : "Manage"}
           </button>
         ) : (
           <button type="button" onClick={() => void handleConnect()} disabled={connecting}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C84A1F] py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90 disabled:opacity-60">
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C84A1F] py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90 disabled:opacity-60">
             {connecting ? <RefreshCw size={12} strokeWidth={2} className="animate-spin" /> : `Connect ${integration.name}`}
           </button>
         )}
         {!connected && integration.disclaimer && (
-          <p className="mt-2 font-mono text-[9px] leading-relaxed text-[#C8C0B8]">{integration.disclaimer}</p>
+          <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#C8C0B8]">{integration.disclaimer}</p>
         )}
       </div>
     </div>
@@ -341,10 +341,10 @@ function InlineField({ label, value, onChange, readOnly, mono }: {
       {editing ? (
         <input ref={ref} value={temp} onChange={(e) => setTemp(e.target.value)} onBlur={save}
           onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { setTemp(value); setEditing(false); } }}
-          className={`border-b border-[#C84A1F] bg-transparent pb-0.5 outline-none ${mono ? "font-mono text-[13px]" : "font-sans text-[15px] font-medium"} text-[#1A1714]`} />
+          className={`border-b border-[#C84A1F] bg-transparent pb-0.5 outline-none ${mono ? "font-mono text-[14px]" : "font-sans text-[16px] font-medium"} text-[#1A1714]`} />
       ) : (
         <span onClick={readOnly ? undefined : () => setEditing(true)}
-          className={`${readOnly ? "" : "cursor-pointer border-b border-transparent hover:border-[#E8E0D3]"} ${mono ? "font-mono text-[13px] text-[#8A8378]" : "font-sans text-[15px] font-medium text-[#1A1714]"}`}>
+          className={`${readOnly ? "" : "cursor-pointer border-b border-transparent hover:border-[#E8E0D3]"} ${mono ? "font-mono text-[14px] text-[#8A8378]" : "font-sans text-[16px] font-medium text-[#1A1714]"}`}>
           {value}
         </span>
       )}
@@ -373,14 +373,14 @@ function WorkspaceSettingsCard({ workspace, onUpdate, onShowToast }: {
     <>
       <div className={`${CARD} p-7`}>
         <p className={`${EYEBROW} mb-1`}>Workspace Settings</p>
-        <p className="font-sans text-[19px] font-medium text-[#1A1714]">Identity</p>
+        <p className="font-sans text-[20px] font-medium text-[#1A1714]">Identity</p>
         <div className="mt-6 flex flex-col gap-5">
           <InlineField label="Workspace Name" value={name} onChange={(v) => void handleNameSave(v)} />
           <div>
             <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Workspace Slug</p>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[13px] text-[#8A8378]">{workspace.slug}</span>
-              <button type="button" onClick={() => navigator.clipboard?.writeText(workspace.slug)} className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#1A1714]">
+              <span className="font-mono text-[14px] text-[#8A8378]">{workspace.slug}</span>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(workspace.slug)} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#1A1714]">
                 <Copy size={11} strokeWidth={1.8} /> Copy
               </button>
             </div>
@@ -388,11 +388,11 @@ function WorkspaceSettingsCard({ workspace, onUpdate, onShowToast }: {
           <InlineField label="Created" value={`${createdFormatted} · ${createdDaysAgo} days ago`} readOnly mono />
           <div>
             <p className={`mb-1.5 ${EYEBROW_MUTED}`}>Plan</p>
-            <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F]">{workspace.plan}</span>
+            <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A1F]">{workspace.plan}</span>
           </div>
         </div>
         <div className="mt-6 border-t border-[#F2EDE6] pt-4">
-          <button type="button" onClick={() => setShowDelete(true)} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">
+          <button type="button" onClick={() => setShowDelete(true)} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C84A4A] hover:underline">
             Delete Workspace
           </button>
         </div>
@@ -403,15 +403,15 @@ function WorkspaceSettingsCard({ workspace, onUpdate, onShowToast }: {
           <div className="fixed inset-0 z-[500] flex items-center justify-center">
             <div className="absolute inset-0 bg-[#1A1714]/40" onClick={() => setShowDelete(false)} />
             <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[480px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C84A4A]">Delete Workspace</p>
-              <p className="mt-3 font-sans text-[14px] leading-relaxed text-[#1A1714]">
+              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A4A]">Delete Workspace</p>
+              <p className="mt-3 font-sans text-[15px] leading-relaxed text-[#1A1714]">
                 This will permanently delete all project memory, timeline events, and artifacts. <strong>This cannot be undone.</strong>
               </p>
-              <p className="mt-4 font-sans text-[13px] text-[#8A8378]">Type <span className="font-mono font-medium text-[#1A1714]">{name}</span> to confirm.</p>
-              <input value={deleteInput} onChange={(e) => setDeleteInput(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A4A]" placeholder={name} />
+              <p className="mt-4 font-sans text-[14px] text-[#8A8378]">Type <span className="font-mono font-medium text-[#1A1714]">{name}</span> to confirm.</p>
+              <input value={deleteInput} onChange={(e) => setDeleteInput(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-2.5 font-mono text-[14px] text-[#1A1714] outline-none focus:border-[#C84A4A]" placeholder={name} />
               <div className="mt-6 flex items-center justify-end gap-3">
-                <button type="button" onClick={() => { setDeleteInput(""); setShowDelete(false); }} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
-                <button type="button" disabled={deleteInput !== name} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white disabled:cursor-not-allowed disabled:opacity-40 hover:opacity-90">
+                <button type="button" onClick={() => { setDeleteInput(""); setShowDelete(false); }} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+                <button type="button" disabled={deleteInput !== name} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white disabled:cursor-not-allowed disabled:opacity-40 hover:opacity-90">
                   Delete Forever
                 </button>
               </div>
@@ -437,7 +437,7 @@ function RoleDropdown({ role, onChange, locked }: { role: MemberRole; onChange: 
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => !locked && setOpen((o) => !o)}
-        className={`flex items-center gap-1 rounded-full border border-[#E8E0D3] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${locked ? "cursor-default text-[#8A8378]" : "text-[#5A5450] hover:border-[#C84A1F]"}`}>
+        className={`flex items-center gap-1 rounded-full border border-[#E8E0D3] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] ${locked ? "cursor-default text-[#8A8378]" : "text-[#5A5450] hover:border-[#C84A1F]"}`}>
         {role}
         {!locked && <ChevronDown size={10} strokeWidth={2} />}
       </button>
@@ -447,7 +447,7 @@ function RoleDropdown({ role, onChange, locked }: { role: MemberRole; onChange: 
             className="absolute right-0 top-full z-10 mt-1 overflow-hidden rounded-lg border border-[#E8E0D3] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
             {(["admin", "member"] as MemberRole[]).map((r) => (
               <button key={r} type="button" onClick={() => { onChange(r); setOpen(false); }}
-                className={`flex w-full items-center gap-2 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.1em] hover:bg-[#FAF7F1] ${r === role ? "text-[#C84A1F]" : "text-[#5A5450]"}`}>
+                className={`flex w-full items-center gap-2 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em] hover:bg-[#FAF7F1] ${r === role ? "text-[#C84A1F]" : "text-[#5A5450]"}`}>
                 {r === role && <Check size={10} strokeWidth={2.5} />}
                 {r}
               </button>
@@ -481,27 +481,27 @@ function InviteModal({ onClose, onSend }: { onClose: () => void; onSend: (email:
       <div className="absolute inset-0 bg-[#1A1714]/40" onClick={onClose} />
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} className="relative z-10 w-full max-w-[480px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         <div className="mb-1 flex items-center justify-between">
-          <p className="font-sans text-[22px] font-medium text-[#1A1714]">Invite teammate</p>
+          <p className="font-sans text-[23px] font-medium text-[#1A1714]">Invite teammate</p>
           <button type="button" onClick={onClose} className="text-[#8A8378] hover:text-[#1A1714]"><X size={15} /></button>
         </div>
-        <p className="mb-6 font-sans text-[13px] text-[#8A8378]">They'll get an email with a join link.</p>
+        <p className="mb-6 font-sans text-[14px] text-[#8A8378]">They'll get an email with a join link.</p>
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
           <div>
             <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="name@company.com"
-              className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-sans text-[13px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
-            {email && !emailValid && <p className="mt-1 font-mono text-[10px] text-[#C84A4A]">Enter a valid email address</p>}
+              className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-sans text-[14px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
+            {email && !emailValid && <p className="mt-1 font-mono text-[11px] text-[#C84A4A]">Enter a valid email address</p>}
           </div>
           <select value={role} onChange={(e) => setRole(e.target.value as MemberRole)}
-            className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-mono text-[12px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
+            className="w-full rounded-full border border-[#E8E0D3] bg-white px-4 py-3 font-mono text-[13px] text-[#1A1714] outline-none focus:border-[#C84A1F]">
             <option value="member">Member</option>
             <option value="admin">Admin</option>
           </select>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Add a note (optional)"
-            className="w-full resize-none rounded-xl border border-[#E8E0D3] bg-[#FAF7F1] px-4 py-3 font-sans text-[13px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
+            className="w-full resize-none rounded-xl border border-[#E8E0D3] bg-[#FAF7F1] px-4 py-3 font-sans text-[14px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] focus:border-[#C84A1F]" />
           <div className="flex items-center justify-end gap-3 pt-1">
-            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+            <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
             <button type="submit" disabled={!emailValid || busy}
-              className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+              className="flex items-center gap-2 rounded-full bg-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
               {busy && <RefreshCw size={11} strokeWidth={2} className="animate-spin" />}
               Send Invite
             </button>
@@ -551,9 +551,9 @@ function InviteAccessCard({ onShowToast }: { onShowToast: (msg: string, type?: "
         <div className="mb-5 flex items-center justify-between">
           <div>
             <p className={`${EYEBROW} mb-1`}>Invite & Access</p>
-            <p className="font-sans text-[19px] font-medium text-[#1A1714]">Team members</p>
+            <p className="font-sans text-[20px] font-medium text-[#1A1714]">Team members</p>
           </div>
-          <span className="rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A5450]">
+          <span className="rounded-full border border-[#E8E0D3] bg-[#FAF7F1] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#5A5450]">
             {members.length} members
           </span>
         </div>
@@ -566,12 +566,12 @@ function InviteAccessCard({ onShowToast }: { onShowToast: (msg: string, type?: "
                 <Avatar seed={member.name} size={36} name={member.name} role={member.role} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-sans text-[13px] font-medium text-[#1A1714]">{member.name}</span>
+                    <span className="font-sans text-[14px] font-medium text-[#1A1714]">{member.name}</span>
                     <span className="text-[#C8C0B8]">·</span>
-                    <span className="font-mono text-[11px] text-[#8A8378]">{member.email}</span>
+                    <span className="font-mono text-[12px] text-[#8A8378]">{member.email}</span>
                   </div>
                   {member.status === "pending" && (
-                    <span className="mt-1 inline-block rounded-full bg-[rgba(229,166,99,0.12)] px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#E5A663]">
+                    <span className="mt-1 inline-block rounded-full bg-[rgba(229,166,99,0.12)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#E5A663]">
                       Pending Invite
                     </span>
                   )}
@@ -579,7 +579,7 @@ function InviteAccessCard({ onShowToast }: { onShowToast: (msg: string, type?: "
                 <RoleDropdown role={member.role} onChange={(r) => void handleRoleChange(member.id, r)} locked={member.isCurrentUser} />
                 {!member.isCurrentUser && (
                   <button type="button" onClick={() => handleRemove(member)}
-                    className="ml-1 opacity-0 transition-opacity group-hover:opacity-100 font-mono text-[10px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">
+                    className="ml-1 opacity-0 transition-opacity group-hover:opacity-100 font-mono text-[11px] uppercase tracking-[0.1em] text-[#C84A4A] hover:underline">
                     Remove
                   </button>
                 )}
@@ -590,7 +590,7 @@ function InviteAccessCard({ onShowToast }: { onShowToast: (msg: string, type?: "
 
         <div className="mt-4 border-t border-[#F2EDE6] pt-4">
           <button type="button" onClick={() => setShowInvite(true)}
-            className="flex items-center gap-2 rounded-full border border-[#C84A1F] px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C84A1F] transition-colors hover:bg-[rgba(200,74,31,0.04)]">
+            className="flex items-center gap-2 rounded-full border border-[#C84A1F] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-[#C84A1F] transition-colors hover:bg-[rgba(200,74,31,0.04)]">
             <UserPlus size={13} strokeWidth={2} />
             Invite New Member
           </button>
@@ -647,12 +647,12 @@ export function ConnectorsPage() {
     <main className="h-full overflow-y-auto px-8 py-8">
       <header>
         <p className={EYEBROW}>Integrations</p>
-        <h1 className="mt-2 font-sans text-[46px] font-medium leading-none tracking-tight text-[#1A1714]">Integrations</h1>
+        <h1 className="mt-2 font-sans text-[48px] font-medium leading-none tracking-tight text-[#1A1714]">Integrations</h1>
         <div className="mt-2.5 flex flex-col gap-1">
           <div className="h-px w-20 bg-[#C84A1F]" />
           <div className="h-px w-10 bg-[#E8E0D3]" />
         </div>
-        <p className="mt-3 max-w-prose font-sans text-[14px] text-[#8A8378]">
+        <p className="mt-3 max-w-prose font-sans text-[15px] text-[#8A8378]">
           Connect external tools to the same project memory Socrates uses.
         </p>
       </header>
@@ -690,8 +690,8 @@ export function ConnectorsPage() {
 
       <div className="mt-14">
         <p className={`mb-1 ${EYEBROW_MUTED}`}>Settings</p>
-        <h2 className="font-sans text-[28px] font-medium text-[#1A1714]">Workspace</h2>
-        <p className="mt-1 font-sans text-[13px] text-[#8A8378]">Manage your workspace and team access.</p>
+        <h2 className="font-sans text-[30px] font-medium text-[#1A1714]">Workspace</h2>
+        <p className="mt-1 font-sans text-[14px] text-[#8A8378]">Manage your workspace and team access.</p>
         <div className="mt-6 flex flex-col gap-6">
           {workspace && <WorkspaceSettingsCard workspace={workspace} onUpdate={setWorkspace} onShowToast={showToast} />}
           <InviteAccessCard onShowToast={showToast} />

@@ -1543,9 +1543,10 @@ export class DocumentService {
 
       for (const chunk of chunks) {
         const embedding = await this.embeddings.embedText(chunk.contextualContent ?? chunk.content);
+        if (!embedding.length) continue;
         const vectorLiteral = `[${embedding.join(",")}]`;
         await this.prisma.$executeRawUnsafe(
-          "UPDATE document_chunks SET embedding = CAST($1 AS vector) WHERE id = CAST($2 AS uuid)",
+          "UPDATE document_chunks SET embedding = CAST($1 AS extensions.vector) WHERE id = CAST($2 AS uuid)",
           vectorLiteral,
           chunk.id
         );
@@ -1567,7 +1568,7 @@ export class DocumentService {
       });
 
       await this.finishJob(JobNames.embedDocumentChunks, embedKey);
-      if (this.isMvpBetaMode()) {
+      if (this.isMvpBetaMode() || (this.env?.AUTH_MODE === "workspace" && !this.env.OPENAI_API_KEY)) {
         await this.enqueueDashboardRefresh(version.projectId, "document_ready");
         return { skipped: false };
       }

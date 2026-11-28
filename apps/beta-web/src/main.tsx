@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { WorkspaceErrorBoundary } from "./components/WorkspaceErrorBoundary";
 import { initializeTheme } from "./store/themeStore";
 import "./index.css";
 
@@ -11,10 +12,10 @@ initializeTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <WorkspaceErrorBoundary><BrowserRouter>
       <AuthProvider>
         <App />
       </AuthProvider>
-    </BrowserRouter>
+    </BrowserRouter></WorkspaceErrorBoundary>
   </React.StrictMode>
 );

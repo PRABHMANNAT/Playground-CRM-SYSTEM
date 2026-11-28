@@ -335,7 +335,7 @@ describe("brain-centric retrieval orchestration", () => {
 
     expect(prisma.projectResponsibility.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { projectId: "project-1" }
+        where: { projectId: "project-1", deletedAt: null }
       })
     );
     expect(ranked[0]).toMatchObject({

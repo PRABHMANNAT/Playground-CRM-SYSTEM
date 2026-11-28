@@ -51,11 +51,27 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
       throw new AppError(403, "External calendar sync is disabled in MVP mode", "feature_disabled");
     }
   };
+  // Native shared-calendar recurrence is available in all profiles. External sync
+  // keeps its separate feature gate and all service-level membership checks.
   const assertAdvancedProjectOpsEnabled = () => {
     if (!shouldExposeAdvancedProjectOps(app.appContext.env)) {
       throw new AppError(403, "Advanced project operations are disabled in MVP mode", "feature_disabled");
     }
   };
+
+  app.get("/projects/:projectId/calendar", authGuard(async (request) => {
+    const { projectId } = projectParamsSchema.parse(request.params);
+    const query = calendarQuerySchema.parse(request.query);
+    if (!query.from || !query.to) throw new AppError(400, "Calendar requires from and to", "calendar_range_required");
+    await request.appContext.services.recurringService.ensureOccurrencesForRange(
+      projectId, request.authUser!.userId, new Date(query.from), new Date(query.to)
+    );
+    const data = await request.appContext.services.projectOpsService.getCalendar({
+      actorUserId: request.authUser!.userId, orgId: request.authUser!.orgId,
+      projectId, from: query.from, to: query.to
+    });
+    return { data, meta: null, error: null };
+  }));
 
   app.get(
     "/calendar",
@@ -336,7 +352,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/meeting-series",
     authGuard(async (request) => {
-      assertAdvancedProjectOpsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const data = await request.appContext.services.recurringService.listSeries(
         params.projectId,
@@ -349,7 +364,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/projects/:projectId/meeting-series",
     authGuard(async (request) => {
-      assertAdvancedProjectOpsEnabled();
       const params = projectParamsSchema.parse(request.params);
       const body = createSeriesSchema.parse(request.body);
       const data = await request.appContext.services.recurringService.createSeries(
@@ -364,7 +378,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/projects/:projectId/meeting-series/:seriesId",
     authGuard(async (request) => {
-      assertAdvancedProjectOpsEnabled();
       const params = seriesParamsSchema.parse(request.params);
       const data = await request.appContext.services.recurringService.getSeries(
         params.projectId,
@@ -378,7 +391,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.patch(
     "/projects/:projectId/meeting-series/:seriesId",
     authGuard(async (request) => {
-      assertAdvancedProjectOpsEnabled();
       const params = seriesParamsSchema.parse(request.params);
       const body = updateSeriesSchema.parse(request.body);
       const data = await request.appContext.services.recurringService.updateSeries(
@@ -394,7 +406,6 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
   app.delete(
     "/projects/:projectId/meeting-series/:seriesId",
     authGuard(async (request) => {
-      assertAdvancedProjectOpsEnabled();
       const params = seriesParamsSchema.parse(request.params);
       const data = await request.appContext.services.recurringService.deleteSeries(
         params.projectId,

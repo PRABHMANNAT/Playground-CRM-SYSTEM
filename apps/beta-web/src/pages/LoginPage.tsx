@@ -12,7 +12,7 @@ const cardTransition = {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { status, signIn, createAccount, joinWorkspace } = useAuth();
+  const { status, user, signIn, createAccount, joinWorkspace } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup" | "join">("signin");
   const [displayName, setDisplayName] = useState("");
   const [orgName, setOrgName] = useState("");
@@ -24,10 +24,10 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (status === "authenticated") {
+    if (status === "authenticated" && user?.id !== "local") {
       navigate("/workspaces", { replace: true });
     }
-  }, [navigate, status]);
+  }, [navigate, status, user?.id]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -84,8 +84,8 @@ export function LoginPage() {
           <div className="flex justify-center">
             <SocratesLogo size={39} className="text-[#1A1612]" />
           </div>
-          <h1 className="mt-4 font-sans text-[48px] leading-none text-[#1A1612]">OrchestraOS</h1>
-          <p className="mt-2 font-sans text-[14px] text-[#78716C]">Project memory, Socrates, and VS Code.</p>
+          <h1 className="mt-4 font-sans text-[50px] leading-none text-[#1A1612]">Playground HQ</h1>
+          <p className="mt-2 font-sans text-[15px] text-[#78716C]">Project memory, Socrates, and VS Code.</p>
         </div>
 
         <div className="mt-10 grid grid-cols-3 rounded-2xl bg-[#FAF8F5] p-1">
@@ -98,7 +98,7 @@ export function LoginPage() {
                 setError(null);
               }}
               className={[
-                "rounded-xl px-4 py-2.5 font-sans text-[13px] transition-colors",
+                "rounded-xl px-4 py-2.5 font-sans text-[14px] transition-colors",
                 mode === item ? "bg-white text-[#1A1612] shadow-sm" : "text-[#78716C] hover:text-[#1A1612]"
               ].join(" ")}
             >
@@ -132,7 +132,7 @@ export function LoginPage() {
 
           {error ? (
             <div className="rounded-xl border border-[#9E3B2E]/20 bg-[#9E3B2E]/5 px-4 py-3">
-              <p className="font-sans text-[13px] leading-5 text-[#9E3B2E]">{error}</p>
+              <p className="font-sans text-[14px] leading-5 text-[#9E3B2E]">{error}</p>
             </div>
           ) : null}
 
@@ -141,7 +141,7 @@ export function LoginPage() {
             disabled={!canSubmit || busy}
             whileHover={canSubmit && !busy ? { scale: 1.01 } : undefined}
             whileTap={canSubmit && !busy ? { scale: 0.98 } : undefined}
-            className="flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#1A1612] font-sans text-[15px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#1A1612] font-sans text-[16px] font-medium text-white transition-colors hover:bg-[#2A241F] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Connecting..." : mode === "signin" ? "Open beta" : mode === "join" ? "Join workspace" : "Create beta"}
             <ArrowRightIcon className="h-[18px] w-[18px]" />
@@ -171,7 +171,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="font-sans text-[12px] text-[#78716C]">{label}</span>
+      <span className="font-sans text-[13px] text-[#78716C]">{label}</span>
       <input
         required={required}
         type={type}
@@ -179,7 +179,7 @@ function Field({
         autoComplete={autoComplete}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-3.5 py-2.5 font-sans text-[14px] text-[#1A1612] outline-none transition-colors focus:border-[#B8543D]"
+        className="mt-1.5 w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-3.5 py-2.5 font-sans text-[15px] text-[#1A1612] outline-none transition-colors focus:border-[#B8543D]"
       />
     </label>
   );

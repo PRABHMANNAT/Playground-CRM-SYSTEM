@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export interface GenerationInput<TSchema extends z.ZodTypeAny> {
   prompt: string;
+  onAnswerDelta?: (text: string) => void;
+  signal?: AbortSignal;
   schema: TSchema;
   systemPrompt?: string;
   fallback: () => z.infer<TSchema>;

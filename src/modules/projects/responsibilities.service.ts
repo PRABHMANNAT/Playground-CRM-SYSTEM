@@ -72,7 +72,7 @@ export class ProjectResponsibilitiesService {
   async getResponsibility(projectId: string, responsibilityId: string, actorUserId: string) {
     await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
     const row = await this.prisma.projectResponsibility.findFirst({
-      where: { id: responsibilityId, projectId },
+      where: { id: responsibilityId, projectId, deletedAt: null },
       include: this.assigneeInclude()
     });
     if (!row) {
@@ -93,6 +93,8 @@ export class ProjectResponsibilitiesService {
           projectId,
           memberId: member?.id ?? null,
           assigneeName: input.assigneeName ?? null,
+          ownerKey: ["adhiraj", "veer", "prabh"].includes((input.assigneeName ?? member?.user.displayName ?? "").toLowerCase()) ? (input.assigneeName ?? member?.user.displayName ?? "").toLowerCase() : "",
+          category: ["frontend", "backend", "api", "ai", "qa", "devops"].includes(input.area) ? "Engineering" : ["product", "design"].includes(input.area) ? "Product" : "Operations",
           title: input.title,
           description: input.description ?? null,
           area: input.area,
@@ -136,7 +138,7 @@ export class ProjectResponsibilitiesService {
   ) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
     const existing = await this.prisma.projectResponsibility.findFirst({
-      where: { id: responsibilityId, projectId },
+      where: { id: responsibilityId, projectId, deletedAt: null },
       include: this.assigneeInclude()
     });
     if (!existing) {
@@ -148,6 +150,7 @@ export class ProjectResponsibilitiesService {
       : null;
     this.assertResponsiblePartyRemains(existing, input);
     const data: Prisma.ProjectResponsibilityUpdateInput = {
+      version: { increment: 1 },
       updatedBy: { connect: { id: actorUserId } }
     };
     if (Object.prototype.hasOwnProperty.call(input, "memberId")) {
@@ -156,7 +159,8 @@ export class ProjectResponsibilitiesService {
     if (Object.prototype.hasOwnProperty.call(input, "assigneeName")) data.assigneeName = input.assigneeName ?? null;
     if (input.title !== undefined) data.title = input.title;
     if (Object.prototype.hasOwnProperty.call(input, "description")) data.description = input.description ?? null;
-    if (input.area !== undefined) data.area = input.area;
+    if (input.area !== undefined) { data.area = input.area; data.category = ["frontend", "backend", "api", "ai", "qa", "devops"].includes(input.area) ? "Engineering" : ["product", "design"].includes(input.area) ? "Product" : "Operations"; }
+    if (input.assigneeName !== undefined || input.memberId !== undefined) { const name = (input.assigneeName ?? member?.user.displayName ?? "").toLowerCase(); data.ownerKey = ["adhiraj", "veer", "prabh"].includes(name) ? name : ""; }
     if (input.status !== undefined) data.status = input.status;
 
     const updated = await this.withTransaction(async (tx) => {
@@ -189,7 +193,7 @@ export class ProjectResponsibilitiesService {
   async deleteResponsibility(projectId: string, responsibilityId: string, actorUserId: string) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
     const existing = await this.prisma.projectResponsibility.findFirst({
-      where: { id: responsibilityId, projectId },
+      where: { id: responsibilityId, projectId, deletedAt: null },
       include: this.assigneeInclude()
     });
     if (!existing) {
@@ -218,7 +222,7 @@ export class ProjectResponsibilitiesService {
 
   async buildProjectResponsibilitySummary(projectId: string) {
     const rows = await this.prisma.projectResponsibility.findMany({
-      where: { projectId },
+      where: { projectId, deletedAt: null },
       include: this.assigneeInclude(),
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }]
     });
@@ -228,7 +232,7 @@ export class ProjectResponsibilitiesService {
   async getResponsibilitiesForRetrieval(projectId: string, query: string, limit = 8) {
     const tokens = tokenize(query);
     const rows = await this.prisma.projectResponsibility.findMany({
-      where: { projectId },
+      where: { projectId, deletedAt: null },
       include: this.assigneeInclude(),
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
       take: 100
@@ -245,6 +249,7 @@ export class ProjectResponsibilitiesService {
   private buildListWhere(projectId: string, query: ListResponsibilitiesQuery): Prisma.ProjectResponsibilityWhereInput {
     return {
       projectId,
+      deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.area ? { area: query.area } : {}),
       ...(query.memberId ? { memberId: query.memberId } : {}),

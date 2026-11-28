@@ -49,7 +49,7 @@ export function Toaster() {
               style={{ borderLeftColor: style.border }}
             >
               {style.icon}
-              <span className="font-sans text-[12px] font-medium text-[#1A1714]">{toast.message}</span>
+              <span className="font-sans text-[13px] font-medium text-[#1A1714]">{toast.message}</span>
             </motion.div>
           );
         })}

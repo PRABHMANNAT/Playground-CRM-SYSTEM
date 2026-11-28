@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run prisma:generate
       - name: Validate required staging secrets
-        run: npm run ops:github-secrets:check -- --workflow-env --env staging --repo KarthikRamesh9149/orchestrav2
+        run: npm run ops:github-secrets:check -- --workflow-env --env staging --repo ${{ github.repository }}
         env:
           SECRET_STAGING_DATABASE_URL_PRESENT: ${{ secrets.STAGING_DATABASE_URL != '' }}
           SECRET_STAGING_SMOKE_BASE_URL_PRESENT: ${{ secrets.STAGING_SMOKE_BASE_URL != '' }}

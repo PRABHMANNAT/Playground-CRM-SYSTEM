@@ -1,3 +1,5 @@
+import type { WorkspaceService } from "../workspace/service.js";
+import type { RecordOperation } from "../../../shared/workspace.js";
 import type { Prisma, PrismaClient, SocratesAction, SocratesActionType } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
@@ -46,7 +48,8 @@ export class SocratesActionService {
     private readonly projectDiagramService: ProjectDiagramService,
     private readonly codingRequirementsService: CodingRequirementsService,
     private readonly projectResponsibilitiesService: ProjectResponsibilitiesService,
-    private readonly projectOpsService: ProjectOpsService
+    private readonly projectOpsService: ProjectOpsService,
+    private readonly workspaceService?: WorkspaceService
   ) {}
 
   async createAction(projectId: string, sessionId: string, actorUserId: string, input: CreateActionBodyInput) {
@@ -59,6 +62,7 @@ export class SocratesActionService {
     const payload = this.parsePayload(input.actionType, input.payload);
     await this.validateActionReferences(projectId, input.actionType, payload);
 
+    const before = input.actionType === "workspace_change" ? await this.workspaceService!.prepareProposal(projectId, actorUserId, (payload as { operations: RecordOperation[] }).operations) : undefined;
     const row = await this.prisma.socratesAction.create({
       data: {
         orgId: project.orgId,
@@ -68,6 +72,7 @@ export class SocratesActionService {
         actionType: input.actionType,
         label: input.label,
         payloadJson: payload as Prisma.InputJsonValue,
+        ...(before ? { resultJson: { before } as unknown as Prisma.InputJsonValue } : {}),
         status: "proposed",
         createdByUserId: actorUserId
       }
@@ -86,10 +91,15 @@ export class SocratesActionService {
     messageId: string;
     actorUserId: string;
     suggestedActions: SuggestedActionInput[];
+    supportedEvidenceText?: string;
   }) {
     const created = [];
     for (const suggested of input.suggestedActions.slice(0, 5)) {
       try {
+        if (suggested.type === "workspace_change") {
+          const operations = (suggested.payload as { operations: RecordOperation[] }).operations;
+          if (operations.some((op) => op.values?.contact && !input.supportedEvidenceText?.toLowerCase().includes(op.values.contact.toLowerCase()))) continue;
+        }
         const row = await this.createAction(input.projectId, input.sessionId, input.actorUserId, {
           actionType: suggested.type,
           label: suggested.label,
@@ -146,6 +156,8 @@ export class SocratesActionService {
 
   async applyAction(projectId: string, actionId: string, actorUserId: string) {
     await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    const existingAction = await this.loadAction(projectId, actionId);
+    if (existingAction.actionType === "workspace_change") return this.applyWorkspaceAction(projectId, actionId, actorUserId, false);
     const claim = await this.claimActionForApply(projectId, actionId, actorUserId);
     if (claim.kind === "already_applied") {
       return this.toDto(claim.row);
@@ -179,6 +191,30 @@ export class SocratesActionService {
     await this.refreshDashboard(projectId, `socrates_action_applied_${outcome.row.actionType}`);
     await this.audit(outcome.row, actorUserId, outcome.auditType, outcome.auditPayload);
     return this.toDto(outcome.row);
+  }
+
+  async undoWorkspaceAction(projectId: string, actionId: string, actorUserId: string) {
+    await this.projectService.ensureProjectMemberCanManageTeamContext(projectId, actorUserId);
+    return this.applyWorkspaceAction(projectId, actionId, actorUserId, true);
+  }
+
+  private async applyWorkspaceAction(projectId: string, actionId: string, actor: string, undo: boolean) {
+    if (!this.workspaceService) throw new AppError(503, "Workspace actions unavailable", "workspace_unavailable");
+    const row = await this.prisma.$transaction(async (tx) => {
+      await this.lockActionRow(tx, projectId, actionId);
+      const action = await tx.socratesAction.findFirst({ where: { id: actionId, projectId } });
+      if (!action || action.actionType !== "workspace_change") throw new AppError(404, "Workspace proposal not found", "action_not_found");
+      const stored = (action.resultJson ?? {}) as { before?: unknown; undo?: RecordOperation[]; undoneAt?: string };
+      if (undo && stored.undoneAt || !undo && action.status === "applied") return action;
+      if (undo ? action.status !== "applied" || !stored.undo : action.status !== "proposed") throw new AppError(409, "This proposal cannot be changed in its current state", "action_conflict");
+      const operations = undo ? stored.undo! : (this.parsePayload("workspace_change", action.payloadJson) as { operations: RecordOperation[] }).operations;
+      const result = await this.workspaceService!.batch(projectId, actor, operations, "socrates", tx);
+      const resultJson = { ...stored, ...(undo ? { undoneAt: new Date().toISOString() } : { undo: result.undo }), entityType: "workspace_records", openTargets: [] };
+      const updated = await tx.socratesAction.update({ where: { id: actionId }, data: { status: "applied", appliedByUserId: actor, appliedAt: action.appliedAt ?? new Date(), resultJson: resultJson as unknown as Prisma.InputJsonValue } });
+      await this.auditService.recordWithClient(tx as Pick<PrismaClient, "auditEvent">, { orgId: action.orgId, projectId, actorUserId: actor, eventType: undo ? "socrates_action_undone" : "socrates_action_applied", entityType: "socrates_action", entityId: action.id, payload: { recordCount: result.records.length } });
+      return updated;
+    }, { timeout: 25000 });
+    return this.toDto(row);
   }
 
   async rejectAction(projectId: string, actionId: string, actorUserId: string, input: RejectActionBodyInput) {
@@ -271,6 +307,7 @@ export class SocratesActionService {
     payload: unknown
   ): Promise<ActionResult> {
     switch (actionType) {
+      case "workspace_change": throw new AppError(409, "Workspace actions require atomic application", "invalid_action_path");
       case "generate_prd": {
         const input = payload as { prompt: string; template: "basic_mvp"; title?: string; includeCodingHints: boolean; contextIds: string[]; rebuildBrain: boolean };
         const result = await this.documentGenerationService.generateDocument(projectId, actorUserId, {
@@ -497,7 +534,7 @@ export class SocratesActionService {
   }
 
   private async ensureResponsibility(projectId: string, responsibilityId: string) {
-    const row = await this.prisma.projectResponsibility.findFirst({ where: { id: responsibilityId, projectId }, select: { id: true } });
+    const row = await this.prisma.projectResponsibility.findFirst({ where: { deletedAt: null,  id: responsibilityId, projectId }, select: { id: true } });
     if (!row) throw new AppError(422, "Referenced responsibility does not belong to this project", "invalid_socrates_action_reference");
   }
 
@@ -516,7 +553,7 @@ export class SocratesActionService {
       if (row) return;
     }
     if (type === "responsibility") {
-      const row = await this.prisma.projectResponsibility.findFirst({ where: { id, projectId }, select: { id: true } });
+      const row = await this.prisma.projectResponsibility.findFirst({ where: { deletedAt: null,  id, projectId }, select: { id: true } });
       if (row) return;
     }
     if (type === "context") {

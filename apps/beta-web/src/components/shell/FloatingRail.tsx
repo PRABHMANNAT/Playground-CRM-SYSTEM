@@ -130,8 +130,8 @@ export function FloatingRail() {
           </div>
           <LabelIn delay={0.05}>
             <div className="ml-1 whitespace-nowrap">
-              <p className="font-sans text-[13px] font-semibold leading-none text-[var(--text-default)]">OrchestraOS</p>
-              <p className="mt-[3px] font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Project Memory</p>
+              <p className="font-sans text-[14px] font-semibold leading-none text-[var(--text-default)]">Playground HQ</p>
+              <p className="mt-[3px] font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Project Memory</p>
             </div>
           </LabelIn>
         </div>
@@ -167,7 +167,7 @@ export function FloatingRail() {
                   </div>
                   <LabelIn delay={0.08 + index * 0.025}>
                     <span className={[
-                      "whitespace-nowrap font-sans text-[13px]",
+                      "whitespace-nowrap font-sans text-[14px]",
                       active ? "font-medium text-[var(--terracotta)]" : "font-normal text-[var(--text-default)]",
                     ].join(" ")}>
                       {item.label}
@@ -193,9 +193,9 @@ export function FloatingRail() {
             <ThemeIcon size={20} strokeWidth={1.6} className="text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--text-default)]" />
           </div>
           <LabelIn delay={0.08 + RAIL_ITEMS.length * 0.025}>
-            <span className="whitespace-nowrap font-sans text-[13px] text-[var(--text-default)]">
+            <span className="whitespace-nowrap font-sans text-[14px] text-[var(--text-default)]">
               Theme{" "}
-              <span className="font-mono text-[10px] text-[var(--text-muted)]">· {themeLabel}</span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">· {themeLabel}</span>
             </span>
           </LabelIn>
         </button>
@@ -220,8 +220,8 @@ export function FloatingRail() {
           </div>
           <LabelIn delay={0.08 + (RAIL_ITEMS.length + 1) * 0.025}>
             <div className="whitespace-nowrap">
-              <p className="font-sans text-[12px] font-medium leading-none text-[var(--text-default)]">{displayName}</p>
-              <p className="mt-[3px] font-mono text-[10px] text-[var(--text-muted)]">
+              <p className="font-sans text-[13px] font-medium leading-none text-[var(--text-default)]">{displayName}</p>
+              <p className="mt-[3px] font-mono text-[11px] text-[var(--text-muted)]">
                 {user?.globalRole === "admin" || user?.globalRole === "owner" ? "Admin" : "Member"}
               </p>
             </div>

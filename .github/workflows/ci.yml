@@ -19,6 +19,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --prefix apps/beta-web ci
       - run: npm run prisma:generate
       - run: npx prisma validate
         env:

@@ -55,6 +55,20 @@ function createBaseDeps() {
 }
 
 describe("ProjectOpsService", () => {
+  it("persists shared-calendar metadata on the existing scoped event model", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    projectService.ensureProjectManager.mockResolvedValue({ projectRole: "manager" });
+    prisma.project.findUniqueOrThrow.mockResolvedValue({ id: "project-1", orgId: "org-1", name: "Playground" });
+    prisma.projectEvent.create.mockImplementation(async ({ data }: any) => ({ id: "meeting-1", ...data, project: { id: "project-1", name: "Playground" } }));
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+    const result = await service.createMeeting("project-1", "manager-1", {
+      title: "Founder review", eventType: "review", startsAt: "2026-11-28T00:00:00Z", endsAt: "2026-11-28T01:00:00Z",
+      calendarKey: "prabh", participantIds: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/founders", timezone: "Australia/Sydney",
+    });
+    expect(prisma.projectEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ projectId: "project-1", orgId: "org-1", calendarKey: "prabh", participantIdsJson: ["adhiraj", "veer", "prabh"] }) }));
+    expect(result).toMatchObject({ calendarKey: "prabh", participantIds: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/founders" });
+  });
+
   it("returns a default financial summary when one has not been created", async () => {
     const { prisma, projectService, auditService, jobs } = createBaseDeps();
     projectService.ensureProjectAccess.mockResolvedValue({ projectRole: "dev" });

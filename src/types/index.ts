@@ -1,3 +1,5 @@
+import type { WorkspaceService } from "../modules/workspace/service.js";
+import type { WorkspaceAccess } from "../modules/workspace/access.js";
 import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { AppEnv } from "../config/env.js";
@@ -41,6 +43,7 @@ import type { McpService } from "../modules/mcp/service.js";
 import type { EditorConnectorService } from "../modules/editor-connectors/service.js";
 
 export interface AppServices {
+  workspaceService: WorkspaceService;
   authService: AuthService;
   projectService: ProjectService;
   projectResponsibilitiesService: ProjectResponsibilitiesService;
@@ -76,6 +79,7 @@ export interface AppServices {
 }
 
 export interface AppContext {
+  workspaceAccess?: WorkspaceAccess;
   env: AppEnv;
   logger: Logger;
   prisma: PrismaClient;

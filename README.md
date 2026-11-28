@@ -1,8 +1,47 @@
-# Orchestra Backend
+# Playground CRM
 
-This repository is backend/API/contracts only.
+This branch includes the Playground company workspace in `apps/beta-web` and the existing Orchestra API, retrieval, audit and approval services.
 
-Production frontend source is intentionally not included here. The previous mock frontend was removed so frontend and database teams use the maintained backend contracts instead of stale UI code.
+## Run the workspace locally
+
+Install Node.js, PostgreSQL with pgvector, and Redis. On this Mac, the launcher uses the installed PostgreSQL 18 and Redis binaries.
+
+```sh
+npm ci
+npm --prefix apps/beta-web ci
+npm run playground
+```
+
+Open **http://127.0.0.1:5173**. The launcher prepares the database, applies migrations, and starts the API, background worker and frontend. No login or signup is required. `Ctrl+C` stops the app processes; PostgreSQL and Redis remain running, and the same records load next time.
+
+- `npm run playground:setup` prepares just the database and queue.
+- `.env` holds ignored local configuration and generated local secrets. Existing configuration is preserved.
+- `.playground/postgres/` contains the persistent database, isolated from other PostgreSQL installations, on port 55432.
+- `.playground/redis/` contains the durable background queue, on port 56379.
+- `storage/` contains original uploaded files. `.playground/*.log` contains service logs.
+- The API runs at `http://127.0.0.1:3000`. `/v1/workspace/bootstrap` checks the database connection and reports integration availability.
+
+`AUTH_MODE=workspace` provisions one persistent shared workspace identity. Requests still use the existing project permissions, record versions, approvals and audits; all changes are attributed to that shared identity. Founders are record owners and dashboard views, with no separate accounts. Other Orchestra deployments retain token authentication with `AUTH_MODE=required`. Local services bind to loopback; this command does not publish a public deployment.
+
+Socrates uses the existing OpenAI integration. A securely configured `OPENAI_API_KEY` is required for real answers and semantic indexing. Restart the app after connecting it. Without a key, records, calendars, notes and file storage work; AI shows an unavailable state and never generates simulated answers. Notes retain lexical indexing. Existing documents can be reprocessed through the document API after AI is connected.
+
+Slack, Google Calendar and GitHub retain their existing OAuth/App integrations and require their own provider configuration and account connections. Settings reports these states and enables connection actions when configured. The native shared calendar and manual meeting links work independently of external calendar sync.
+
+Preview data is disabled by default. `VITE_PREVIEW_MODE=true` explicitly enables development previews. The frontend uses a same-origin API proxy locally; separate frontend deployments can set `VITE_API_URL`.
+
+Validation: `npm run typecheck`, `npm --prefix apps/beta-web run build`, and `npm test`. Set `PLAYGROUND_PG_TESTS=1` for real PostgreSQL persistence/concurrency/access tests; `PLAYGROUND_TEST_DATABASE_URL` optionally selects a test server. These tests create and remove only random test schemas.
+
+## Hosted deployment
+
+`vercel.json` deploys the Vite frontend, Fastify container and BullMQ worker together. Neon Postgres, Upstash Redis and a private Vercel Blob store provide persistent state in Sydney. Services and Daemons use Vercel's beta runtime. The Docker image contains compiled server code and production dependencies; local databases, uploads and environment files are excluded from deployment.
+
+Production uses `AUTH_MODE=workspace`, `SIGNUP_MODE=disabled`, `PLAYGROUND_STORAGE_DRIVER=vercel_blob`, `QUEUE_MODE=bullmq`, and `OBSERVABILITY_MODE=platform`. The namespaced storage setting avoids a collision with Buildah's `STORAGE_DRIVER`. Platform monitoring uses Vercel's captured structured logs and metrics; it does not claim an external tracing/error-monitoring integration. Explicit host/origin checks, project scoping, rate limits and audit history remain enabled. Connector credentials require managed secret integration before live OAuth connectors can be enabled.
+
+For a new managed database, pull its connection into an ignored env file, then run `npm run deploy:database -- --env-file=.playground/deployment.env`. This installs pgvector and pg_trgm directly in the `extensions` schema, prepares inert compatibility roles and applies the existing migrations. It never resets an existing database. Runtime connections may use the pooled URL; migrations use the unpooled connection.
+
+The deployment repository is `AdiBoi007/playground-crm`, with production on `main`. The original Orchestra remote is retained as `orchestra-upstream`. For a manual staged release, run `npx vercel@66.1.0 deploy --prod --skip-domain`, verify the resulting deployment, then `npx vercel@66.1.0 promote <deployment-url>`. Promotion activates the worker. `npx vercel@66.1.0 daemons inspect worker` reports worker readiness.
+
+The Hobby plan's 420 GB-hour monthly daemon allowance covers about 17.5 days of one continuously running 1 GiB worker. Check the hosting plan before sustained full-month operation. Socrates still requires a server-side OpenAI API key and configured model costs; missing integrations are exposed in Settings instead of simulated.
 
 ## Start Here
 

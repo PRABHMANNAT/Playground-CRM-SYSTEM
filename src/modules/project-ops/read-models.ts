@@ -9,6 +9,10 @@ export type ProjectOpsMeetingListItem = {
   eventType: string;
   projectId: string;
   projectName: string;
+  calendarKey: string;
+  participantIds: string[];
+  meetingUrl: string | null;
+  seriesId: string | null;
   isAllDay: boolean;
   timezone: string | null;
   source: string;
@@ -22,6 +26,7 @@ export type ProjectOpsDeadlineItem = {
   description: string | null;
   projectId: string;
   projectName: string;
+  calendarKey: string;
   dueAt: string;
   status: string;
   linkedRefType: string | null;

@@ -556,7 +556,7 @@ export class ProjectDiagramService {
         }
         case "responsibility": {
           const row = await this.prisma.projectResponsibility.findFirst({
-            where: { projectId, id: ref.id },
+            where: { deletedAt: null,  projectId, id: ref.id },
             select: { id: true, title: true, area: true, status: true, description: true }
           });
           if (!row) throw new AppError(422, "Invalid diagram source reference", "invalid_diagram_reference");

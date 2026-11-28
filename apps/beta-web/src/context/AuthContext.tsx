@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   createProject,
+  bootstrapWorkspace,
+  isWorkspaceMode,
+  canUseMockFallback,
   getMe,
   hasAccessToken,
   joinWorkspace as joinWorkspaceApi,
@@ -10,14 +13,15 @@ import {
   setActiveProject as setActiveProjectApi,
   signup,
   type AuthUser,
+  type WorkspaceCapabilities,
   type ProjectSummary
 } from "../lib/api";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
-type AuthStatus = "loading" | "anonymous" | "authenticated";
+type AuthStatus = "loading" | "anonymous" | "authenticated" | "error";
 
 const DEV_USER = { id: "local", orgId: "local-org", email: "dev@local", displayName: "Local Dev", globalRole: "owner", workspaceRoleDefault: "manager" as const };
-const DEV_PROJECT: ProjectSummary = { id: "local-project", name: "Local Workspace" };
+const DEV_PROJECT: ProjectSummary = { id: "local-project", name: "Playground HQ", projectRole: "manager" };
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -25,6 +29,8 @@ type AuthContextValue = {
   activeProject: ProjectSummary | null;
   projects: ProjectSummary[];
   error: string | null;
+  capabilities: WorkspaceCapabilities | null;
+  retry: () => Promise<void>;
   signIn: (input: { email: string; password: string }) => Promise<void>;
   createAccount: (input: { orgName: string; displayName: string; email: string; password: string; projectName: string }) => Promise<void>;
   joinWorkspace: (input: { email: string; code: string }) => Promise<void>;
@@ -43,9 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [capabilities, setCapabilities] = useState<WorkspaceCapabilities | null>(null);
 
   const refreshProject = useCallback(async () => {
-    if (import.meta.env.DEV) return DEV_PROJECT;
+    if (canUseMockFallback()) return DEV_PROJECT;
     const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
     setProjects(nextProjects);
     setActiveProject(nextProject);
@@ -53,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshProjects = useCallback(async () => {
-    if (import.meta.env.DEV) return [DEV_PROJECT];
+    if (canUseMockFallback()) return [DEV_PROJECT];
     const { activeProject: nextProject, projects: nextProjects } = await loadActiveProject();
     setProjects(nextProjects);
     setActiveProject(nextProject);
@@ -61,13 +68,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bootstrap = useCallback(async () => {
-    // DEV: auth disabled — auto-login as local user with a mock workspace
-    if (import.meta.env.DEV) {
+    setStatus("loading");
+    setError(null);
+    // Sample data is opt-in; a disconnected backend must never become a demo.
+    if (canUseMockFallback()) {
       setUser(DEV_USER);
       setProjects([DEV_PROJECT]);
       setActiveProject(DEV_PROJECT);
       setActiveProjectApi(DEV_PROJECT);
       setStatus("authenticated");
+      return;
+    }
+
+    if (isWorkspaceMode()) {
+      try {
+        const workspace = await bootstrapWorkspace();
+        setUser(workspace.user);
+        setProjects([workspace.project]);
+        setActiveProject(workspace.project);
+        setCapabilities(workspace.capabilities);
+        setStatus("authenticated");
+      } catch (caught) {
+        setUser(null); setActiveProject(null); setProjects([]); setCapabilities(null);
+        setError(caught instanceof Error ? caught.message : "Could not connect to the workspace.");
+        setStatus("error");
+      }
       return;
     }
 
@@ -127,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(nextUser);
       await createProject({
         name: input.projectName,
-        description: "Orchestra Beta project memory workspace"
+        description: "Playground HQ project memory workspace"
       });
       await refreshProjects();
       setStatus("authenticated");
@@ -151,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const createWorkspace = useCallback(
     async (input: { name: string }) => {
       // DEV: create the workspace locally instead of calling the backend
-      if (import.meta.env.DEV) {
+      if (canUseMockFallback()) {
         const project: ProjectSummary = { id: `local-${Date.now()}`, name: input.name };
         setProjects((current) => [...current, project]);
         setActiveProjectApi(project);
@@ -160,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const project = await createProject({
         name: input.name,
-        description: "Orchestra Beta project memory workspace"
+        description: "Playground HQ project memory workspace"
       });
       setActiveProjectApi(project);
       setActiveProject(project);
@@ -183,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     // DEV: auth is disabled, so signing out just resets the demo session
-    if (import.meta.env.DEV) {
+    if (canUseMockFallback()) {
       setUser(DEV_USER);
       setProjects([DEV_PROJECT]);
       setActiveProject(DEV_PROJECT);
@@ -205,6 +230,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       activeProject,
       projects,
       error,
+      capabilities,
+      retry: bootstrap,
       signIn,
       createAccount,
       joinWorkspace,
@@ -214,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProject,
       refreshProjects
     }),
-    [activeProject, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user]
+    [activeProject, bootstrap, capabilities, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,3 +1,4 @@
+import { workspaceProposalSchema } from "../workspace/schemas.js";
 import { z } from "zod";
 import { validateMermaidSource } from "../diagrams/mermaid-validation.js";
 
@@ -20,6 +21,7 @@ const safeText = (label: string, min: number, max: number) =>
 const boundedUuidArray = (max = 20) => z.array(uuidSchema).max(max).default([]);
 
 export const socratesActionTypeSchema = z.enum([
+  "workspace_change",
   "generate_prd",
   "generate_srs",
   "create_context_note",
@@ -223,6 +225,7 @@ export const createCalendarEventPayloadSchema = z
   });
 
 export const actionPayloadSchemas = {
+  workspace_change: workspaceProposalSchema,
   generate_prd: generatePrdPayloadSchema,
   generate_srs: generateSrsPayloadSchema,
   create_context_note: contextNotePayloadSchema,

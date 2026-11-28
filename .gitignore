@@ -10,6 +10,7 @@ frontend/**/*.tsbuildinfo
 .env.local
 .env.*.local
 /storage/
+/.playground/
 .vault/
 .DS_Store
 Thumbs.db
@@ -23,3 +24,5 @@ artifacts/ops/*.json
 artifacts/ops/*.md
 !artifacts/ops/.gitkeep
 supabase/.temp/
+.vercel
+.env*

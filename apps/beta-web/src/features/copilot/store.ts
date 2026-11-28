@@ -1,0 +1,4 @@
+import { create } from "zustand";
+import type { WorkspaceContext } from "../../../../../shared/workspace";
+type State = { open: boolean; width: number; context: WorkspaceContext; draft: string; setDraft: (text: string) => void; toggle: () => void; setOpen: (open: boolean) => void; setWidth: (width: number) => void; setContext: (context: WorkspaceContext) => void; ask: (draft: string) => void };
+export const useCopilotStore = create<State>((set) => ({ open: false, width: 380, context: { page: "dashboard" }, draft: "", setDraft: (draft) => set({ draft }), toggle: () => set((s) => ({ open: !s.open })), setOpen: (open) => set({ open }), setWidth: (width) => set({ width: Math.max(340, Math.min(580, width)) }), setContext: (context) => set({ context }), ask: (draft) => set({ open: true, draft }) }));

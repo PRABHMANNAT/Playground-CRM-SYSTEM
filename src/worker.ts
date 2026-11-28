@@ -24,6 +24,25 @@ const context = buildContext({
   telemetry
 });
 
-registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, createJobHandlers(context));
+const worker = registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, createJobHandlers(context));
+worker?.on("error", (error: unknown) => logger.error({ err: error }, "worker_connection_error"));
+
+let stopping = false;
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    const timeout = setTimeout(() => process.exit(1), 55_000).unref();
+    try {
+      await worker?.close();
+      await prisma.$disconnect();
+      clearTimeout(timeout);
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error }, "worker_shutdown_failed");
+      process.exit(1);
+    }
+  });
+}
 
 logger.info({ queuePrefix: env.QUEUE_PREFIX }, "worker_started");

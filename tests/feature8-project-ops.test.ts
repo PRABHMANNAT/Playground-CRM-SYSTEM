@@ -67,6 +67,28 @@ function makeSeriesRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+describe("Playground recurring meeting metadata", () => {
+  it("materialises the configured duration, founders and meeting link", async () => {
+    const prisma = { projectEvent: { findMany: vi.fn().mockResolvedValue([]), createMany: vi.fn() } } as any;
+    const service = new RecurringService(prisma, makeProjectService(), makeAuditService(), makeJobs());
+    const series = makeSeriesRow({ startDate: new Date("2026-11-27T22:00Z"), timezone: "Australia/Sydney", frequency: "daily", durationMinutes: 20, calendarKey: "company", participantIdsJson: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/team" });
+    await service.materialiseOccurrences(series as any, "org-1", "manager-1", { from: new Date("2026-11-27T00:00Z"), to: new Date("2026-11-29T00:00Z") });
+    const records = prisma.projectEvent.createMany.mock.calls[0][0].data;
+    expect(records).toHaveLength(2);
+    expect(records[0]).toMatchObject({ calendarKey: "company", participantIdsJson: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/team", projectId: "proj-1" });
+    expect(records[0].endsAt.getTime() - records[0].startsAt.getTime()).toBe(20 * 60000);
+  });
+  it("ends recurring all-day events at local midnight across daylight saving", async () => {
+    const prisma = { projectEvent: { findMany: vi.fn().mockResolvedValue([]), createMany: vi.fn() } } as any;
+    const service = new RecurringService(prisma, makeProjectService(), makeAuditService(), makeJobs());
+    const series = makeSeriesRow({ startDate: new Date("2026-10-03T14:00Z"), timezone: "Australia/Sydney", isAllDay: true, frequency: "daily", durationMinutes: 1440 });
+    await service.materialiseOccurrences(series as any, "org-1", "manager-1", { from: new Date("2026-10-03T13:00Z"), to: new Date("2026-10-04T00:00Z") });
+    const record = prisma.projectEvent.createMany.mock.calls[0][0].data[0];
+    expect(record.endsAt.toISOString()).toBe("2026-10-04T13:00:00.000Z");
+    expect(record.endsAt.getTime() - record.startsAt.getTime()).toBe(23 * 3600000);
+  });
+});
+
 describe("CalendarConnectionsService credential handling", () => {
   it("stores OAuth tokens in CredentialVault instead of project_calendar_connections.configJson", async () => {
     const env = makeCalendarEnv();

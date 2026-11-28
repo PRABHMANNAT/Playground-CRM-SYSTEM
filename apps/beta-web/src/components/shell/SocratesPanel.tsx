@@ -123,7 +123,7 @@ function renderMarkdown(content: string) {
     if (block.type === "heading") {
       const Tag = block.level === 1 ? "h3" : "h4";
       return (
-        <Tag key={`${block.type}-${index}`} className="mt-3 first:mt-0 font-sans text-[14px] font-semibold leading-6 text-[#1A1612]">
+        <Tag key={`${block.type}-${index}`} className="mt-3 first:mt-0 font-sans text-[15px] font-semibold leading-6 text-[#1A1612]">
           {renderInlineText(block.text)}
         </Tag>
       );
@@ -134,7 +134,7 @@ function renderMarkdown(content: string) {
       return (
         <Tag
           key={`${block.type}-${index}`}
-          className={`mt-2 space-y-1 pl-5 font-sans text-[13px] leading-6 text-[#3D3834] ${block.ordered ? "list-decimal" : "list-disc"}`}
+          className={`mt-2 space-y-1 pl-5 font-sans text-[14px] leading-6 text-[#3D3834] ${block.ordered ? "list-decimal" : "list-disc"}`}
         >
           {block.items.map((item, itemIndex) => (
             <li key={`${item}-${itemIndex}`} className="pl-1">
@@ -146,7 +146,7 @@ function renderMarkdown(content: string) {
     }
 
     return (
-      <p key={`${block.type}-${index}`} className="mt-2 first:mt-0 font-sans text-[13px] leading-6 text-[#3D3834]">
+      <p key={`${block.type}-${index}`} className="mt-2 first:mt-0 font-sans text-[14px] leading-6 text-[#3D3834]">
         {renderInlineText(block.text)}
       </p>
     );
@@ -183,7 +183,7 @@ function AssistantMessage({
 
       {message.citations?.length ? (
         <div className="mt-3 space-y-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8543D]">Citations</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B8543D]">Citations</p>
           {dedupeCitations(message.citations).map((citation) => (
             <button
               key={`${message.id}-${citation.anchor}`}
@@ -194,9 +194,9 @@ function AssistantMessage({
               <div className="flex items-start gap-2">
                 <TbFileText className="mt-0.5 flex-shrink-0 text-[#B8543D]" size={13} strokeWidth={1.5} />
                 <div className="min-w-0">
-                  <p className="font-mono text-[10px] leading-4 text-[#78716C]">{citation.source}</p>
-                  <p className="mt-1 line-clamp-2 font-sans text-[11px] leading-5 text-[#5A5450]">{citation.excerpt}</p>
-                  <p className="mt-2 font-sans text-[10px] font-medium text-[#B8543D]">OPEN SOURCE</p>
+                  <p className="font-mono text-[11px] leading-4 text-[#78716C]">{citation.source}</p>
+                  <p className="mt-1 line-clamp-2 font-sans text-[12px] leading-5 text-[#5A5450]">{citation.excerpt}</p>
+                  <p className="mt-2 font-sans text-[11px] font-medium text-[#B8543D]">OPEN SOURCE</p>
                 </div>
               </div>
             </button>
@@ -224,16 +224,16 @@ function MessageRow({
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%]">
-          <div className="rounded-2xl rounded-br-sm border border-[rgba(255,255,255,0.8)] bg-white px-[14px] py-[10px] font-sans text-[13px] leading-[18px] text-[#254842]">
+          <div className="rounded-2xl rounded-br-sm border border-[rgba(255,255,255,0.8)] bg-white px-[14px] py-[10px] font-sans text-[14px] leading-[18px] text-[#254842]">
             {message.content}
           </div>
           {message.contextPreview ? (
-            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-2 py-1 font-sans text-[10px] text-[#5A5450] shadow-sm">
+            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-2 py-1 font-sans text-[11px] text-[#5A5450] shadow-sm">
               <span className="text-[#B8543D]">▣</span>
               <span className="truncate">1 selection</span>
             </div>
           ) : null}
-          <p className="mt-1 text-right font-mono text-[9px] text-[rgba(37,72,66,0.45)]">{formatTimestamp(message.timestamp)}</p>
+          <p className="mt-1 text-right font-mono text-[10px] text-[rgba(37,72,66,0.45)]">{formatTimestamp(message.timestamp)}</p>
         </div>
       </div>
     );
@@ -309,7 +309,7 @@ function SuggestionChips({ onSelect }: { onSelect: (value: string) => void }) {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 8 }}
             transition={{ duration: 0.2, delay: index * 0.05 }}
-            className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[11px] text-[#5A5450] transition-colors hover:border-[#B8543D] hover:text-[#1A1612] disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[12px] text-[#5A5450] transition-colors hover:border-[#B8543D] hover:text-[#1A1612] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {suggestion}
           </motion.button>
@@ -375,10 +375,10 @@ function TimelineSlicePanel() {
       {/* Status line */}
       {chips.length > 0 && (
         <div className="mb-3 flex items-center justify-between">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C84A1F]">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#C84A1F]">
             {animState === "thinking" ? "Slicing…" : `Slicing · ${chips.length} filter${chips.length > 1 ? "s" : ""} active`}
           </p>
-          <button type="button" onClick={clearAll} className="font-mono text-[9px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#C84A4A]">Clear</button>
+          <button type="button" onClick={clearAll} className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#8A8378] hover:text-[#C84A4A]">Clear</button>
         </div>
       )}
 
@@ -389,13 +389,13 @@ function TimelineSlicePanel() {
             <motion.span key={i} className="h-1.5 w-1.5 rounded-full bg-[#C84A1F]"
               animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.25 }} />
           ))}
-          <span className="font-mono text-[10px] text-[#C84A1F]">Slicing timeline…</span>
+          <span className="font-mono text-[11px] text-[#C84A1F]">Slicing timeline…</span>
         </div>
       )}
 
       {/* Eyebrow */}
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C84A1F]">Slice the Timeline</p>
-      <p className="mt-1 font-sans text-[11px] text-[#8A8378]">Show me only…</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#C84A1F]">Slice the Timeline</p>
+      <p className="mt-1 font-sans text-[12px] text-[#8A8378]">Show me only…</p>
 
       {/* Category chips */}
       <div className="mt-3 grid grid-cols-2 gap-1.5">
@@ -407,7 +407,7 @@ function TimelineSlicePanel() {
               type="button"
               onClick={() => isActive ? undefined : addChip({ type: "category", value: chip.value, label: chip.label }, true)}
               disabled={isActive}
-              className="rounded-full py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] transition-all duration-150"
+              className="rounded-full py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-all duration-150"
               style={{
                 background: isActive ? chip.text : chip.bg,
                 color: isActive ? "#fff" : chip.text,
@@ -427,7 +427,7 @@ function TimelineSlicePanel() {
       <div className="my-4 h-px bg-[#E8E0D3] opacity-60" />
 
       {/* Free text */}
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#8A8378]">Or ask anything</p>
+      <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#8A8378]">Or ask anything</p>
       <form onSubmit={handleSubmit}>
         <input
           ref={inputRef}
@@ -436,7 +436,7 @@ function TimelineSlicePanel() {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={TIMELINE_PLACEHOLDERS[phIdx]}
-          className="w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2.5 font-sans text-[12px] text-[#1A1612] outline-none placeholder:text-[rgba(120,113,108,0.5)] transition-colors focus:border-[#B8543D]"
+          className="w-full rounded-xl border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2.5 font-sans text-[13px] text-[#1A1612] outline-none placeholder:text-[rgba(120,113,108,0.5)] transition-colors focus:border-[#B8543D]"
         />
       </form>
     </div>
@@ -463,8 +463,8 @@ function ContextPanel({
 
   return (
     <div className="flex flex-col">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--terracotta)]">{eyebrow}</p>
-      <p className="mt-1 font-sans text-[11px] text-[var(--text-muted)]">{subtitle}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--terracotta)]">{eyebrow}</p>
+      <p className="mt-1 font-sans text-[12px] text-[var(--text-muted)]">{subtitle}</p>
       <div className="mt-3 flex flex-col gap-2">
         {prompts.map((prompt) => (
           <button
@@ -472,7 +472,7 @@ function ContextPanel({
             type="button"
             disabled={isStreaming}
             onClick={() => onSelect(promptToSentence(prompt))}
-            className="w-full rounded-md border border-[var(--border-soft)] bg-[var(--bg-inset)] px-3 py-2 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-default)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-md border border-[var(--border-soft)] bg-[var(--bg-inset)] px-3 py-2 text-left font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-default)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {prompt}
           </button>
@@ -576,17 +576,17 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
       {selectionChat.bubbleElement}
       <header className={variant === "full" ? "relative border-b border-[var(--border-soft)] px-8 pb-7 pt-10 text-center" : "relative px-6 pb-5 pt-8 text-center"}>
         {onClose ? (
-          <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[12px] text-[var(--text-muted)] hover:text-[var(--text-default)]">
+          <button type="button" onClick={onClose} className="absolute right-4 top-4 font-sans text-[13px] text-[var(--text-muted)] hover:text-[var(--text-default)]">
             Close
           </button>
         ) : null}
         <div className="mt-8 flex justify-center">
           <SocratesLogo size={28} className="text-[var(--text-default)]" />
         </div>
-        <p className="mt-3 font-sans text-[11px] tracking-[3px] text-[rgba(120,113,108,0.6)]">SOCRATES</p>
+        <p className="mt-3 font-sans text-[12px] tracking-[3px] text-[rgba(120,113,108,0.6)]">SOCRATES</p>
         <div className="mt-1 flex items-center justify-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[var(--terracotta)]" />
-          <p className="font-sans text-[12px] font-medium text-[var(--terracotta)]">online</p>
+          <p className="font-sans text-[13px] font-medium text-[var(--terracotta)]">online</p>
         </div>
       </header>
 
@@ -599,8 +599,8 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
               <div className="h-full" />
             ) : (
               <>
-                <p className="font-sans text-[30px] leading-none text-[#1A1612]">Ready.</p>
-                <p className="mt-2 font-sans text-[13px] text-[#78716C]">{emptyStateLabel}</p>
+                <p className="font-sans text-[32px] leading-none text-[#1A1612]">Ready.</p>
+                <p className="mt-2 font-sans text-[14px] text-[#78716C]">{emptyStateLabel}</p>
               </>
             )}
           </div>
@@ -651,7 +651,7 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
         </div>
 
         {selectedContext ? (
-          <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[12px] text-[#3D3834] shadow-[0_8px_24px_rgba(26,22,18,0.08)]">
+          <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-2 font-sans text-[13px] text-[#3D3834] shadow-[0_8px_24px_rgba(26,22,18,0.08)]">
             <span className="text-[#B8543D]">▣</span>
             <span className="font-medium">1 selection</span>
             <span className="max-w-[260px] truncate text-[#78716C]">{selectedContext.replace(/\s+/g, " ")}</span>
@@ -669,7 +669,7 @@ function SocratesPanelContent({ onClose, width, variant = "panel" }: { onClose?:
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask about uploaded project docs..."
-            className="block max-h-[104px] min-h-[38px] w-full resize-none bg-transparent pr-2 font-sans text-[13px] leading-[19px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-muted)]"
+            className="block max-h-[104px] min-h-[38px] w-full resize-none bg-transparent pr-2 font-sans text-[14px] leading-[19px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-muted)]"
           />
 
           <motion.button

@@ -9,6 +9,10 @@ import {
 } from "./actions.schemas.js";
 
 export const registerSocratesActionRoutes: FastifyPluginAsync = async (app) => {
+  app.post("/projects/:projectId/socrates/actions/:actionId/undo", authGuard(async (request) => {
+    const { projectId, actionId } = actionParamsSchema.parse(request.params);
+    return { data: await request.appContext.services.socratesActionService.undoWorkspaceAction(projectId, actionId, request.authUser!.userId), meta: null, error: null };
+  }));
   app.post(
     "/projects/:projectId/socrates/sessions/:sessionId/actions",
     authGuard(async (request) => {

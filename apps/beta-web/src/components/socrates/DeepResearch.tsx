@@ -125,74 +125,74 @@ function DeepResearchResults({
     <div className="flex h-full flex-col">
       <header className="flex flex-shrink-0 items-start justify-between gap-5 border-b border-[var(--border-soft)] px-7 py-5">
         <div>
-          <h2 className="font-sans text-[28px] font-medium leading-none text-[var(--text-default)]">Deep Research Complete</h2>
-          <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)]">Analyzed 12 sources · 847 Slack messages · 91 commits · 4 docs · 38 web sources</p>
-          <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">Completed May 30 2026 · 18 min 4 sec</p>
+          <h2 className="font-sans text-[30px] font-medium leading-none text-[var(--text-default)]">Deep Research Complete</h2>
+          <p className="mt-2 font-mono text-[12px] text-[var(--text-muted)]">Analyzed 12 sources · 847 Slack messages · 91 commits · 4 docs · 38 web sources</p>
+          <p className="mt-1 font-mono text-[12px] text-[var(--text-muted)]">Completed May 30 2026 · 18 min 4 sec</p>
         </div>
         <div className="mr-8 flex flex-shrink-0 items-center gap-2">
-          <button type="button" className="inline-flex items-center gap-2 rounded-full border border-[var(--teal)] px-4 py-2 font-sans text-[13px] text-[var(--teal)] transition-opacity hover:opacity-80">
-            <TbDownload size={15} /> Download Report
+          <button type="button" disabled className="inline-flex items-center gap-2 rounded-full border border-[var(--teal)] px-4 py-2 font-sans text-[14px] text-[var(--teal)] transition-opacity hover:opacity-80">
+            <TbDownload size={15} /> Report export unavailable
           </button>
-          <button type="button" className="inline-flex items-center gap-2 rounded-full bg-[var(--teal)] px-4 py-2 font-sans text-[13px] text-white transition-opacity hover:opacity-90">
-            <TbBrain size={15} /> Add to Memory
+          <button type="button" disabled className="inline-flex items-center gap-2 rounded-full bg-[var(--teal)] px-4 py-2 font-sans text-[14px] text-white transition-opacity hover:opacity-90">
+            <TbBrain size={15} /> Memory save unavailable
           </button>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
         <section>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--teal)]">Executive Summary</p>
-          <p className="mt-3 max-w-[920px] font-sans text-[14px] leading-7 text-[var(--text-default)]">
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--teal)]">Executive Summary</p>
+          <p className="mt-3 max-w-[920px] font-sans text-[15px] leading-7 text-[var(--text-default)]">
             Socrates finds the project healthy but carrying avoidable execution risk in auth, driver assignment, and product scope control. The strongest signal is spec drift: OAuth work is moving faster than the PRD and decision history allow. The second risk is review latency around driver assignment, which is now old enough to threaten sprint confidence. Fix those three items and the project returns to a clean operating rhythm.
           </p>
         </section>
 
         <section className="mt-7">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--teal)]">Critical Findings</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--teal)]">Critical Findings</p>
           <div className="mt-3 space-y-3">
             {DEEP_FINDINGS.map((finding) => (
               <article key={finding.title} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4">
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]" style={{ background: finding.tint, color: finding.color }}>{finding.category}</span>
-                  <span className="rounded-full bg-[var(--tint-red)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--red)]">{finding.severity}</span>
+                  <span className="rounded-full px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.12em]" style={{ background: finding.tint, color: finding.color }}>{finding.category}</span>
+                  <span className="rounded-full bg-[var(--tint-red)] px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--red)]">{finding.severity}</span>
                 </div>
-                <h3 className="mt-2 font-sans text-[15px] font-medium text-[var(--text-default)]">{finding.title}</h3>
-                <p className="mt-1 font-sans text-[13px] leading-6 text-[var(--text-muted)]">{finding.description}</p>
-                <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-faint)]">Sources: {finding.sources}</p>
+                <h3 className="mt-2 font-sans text-[16px] font-medium text-[var(--text-default)]">{finding.title}</h3>
+                <p className="mt-1 font-sans text-[14px] leading-6 text-[var(--text-muted)]">{finding.description}</p>
+                <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-faint)]">Sources: {finding.sources}</p>
               </article>
             ))}
           </div>
         </section>
 
         <section className="mt-7">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--teal)]">Domain & Market Context</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--teal)]">Domain & Market Context</p>
           <div className="mt-3 grid gap-3">
             {MARKET_CONTEXT.map((item) => (
               <div key={item.title} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] p-4">
                 <div className="flex items-center gap-2">
-                  <span className="font-sans text-[14px] font-medium text-[var(--text-default)]">{item.title}</span>
-                  <span className="rounded-full border border-[var(--border-stronger)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">Web Source</span>
+                  <span className="font-sans text-[15px] font-medium text-[var(--text-default)]">{item.title}</span>
+                  <span className="rounded-full border border-[var(--border-stronger)] px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">Web Source</span>
                 </div>
-                <p className="mt-2 font-sans text-[13px] leading-6 text-[var(--text-muted)]">{item.body}</p>
+                <p className="mt-2 font-sans text-[14px] leading-6 text-[var(--text-muted)]">{item.body}</p>
               </div>
             ))}
           </div>
         </section>
 
         <section className="mt-7">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--teal)]">Expansion Opportunities</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--teal)]">Expansion Opportunities</p>
           <div className="mt-3 space-y-2">
             {EXPANSION_OPPORTUNITIES.map((item) => (
               <div key={item} className="flex gap-3 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-card)] p-3">
                 <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--teal)]" />
-                <p className="font-sans text-[13px] leading-6 text-[var(--text-muted)]">{item}</p>
+                <p className="font-sans text-[14px] leading-6 text-[var(--text-muted)]">{item}</p>
               </div>
             ))}
           </div>
         </section>
 
         <section className="mt-7">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--teal)]">Recommended Actions</p>
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--teal)]">Recommended Actions</p>
           <div className="mt-3 space-y-2">
             {RECOMMENDED_ACTIONS.map((item, index) => {
               const done = doneActions.has(index);
@@ -206,9 +206,9 @@ function DeepResearchResults({
                     {done ? <Check size={12} strokeWidth={2.4} /> : null}
                   </motion.span>
                   <span className="min-w-0 flex-1">
-                    <span className="mr-2 rounded-full bg-[var(--bg-inset)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--teal)]">{item.priority}</span>
-                    <span className={["font-sans text-[13px] text-[var(--text-default)]", done ? "line-through opacity-60" : ""].join(" ")}>{item.action}</span>
-                    <span className="mt-1 block font-mono text-[10px] text-[var(--text-muted)]">Triggered by {item.source}</span>
+                    <span className="mr-2 rounded-full bg-[var(--bg-inset)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--teal)]">{item.priority}</span>
+                    <span className={["font-sans text-[14px] text-[var(--text-default)]", done ? "line-through opacity-60" : ""].join(" ")}>{item.action}</span>
+                    <span className="mt-1 block font-mono text-[11px] text-[var(--text-muted)]">Triggered by {item.source}</span>
                   </span>
                 </button>
               );
@@ -217,10 +217,10 @@ function DeepResearchResults({
         </section>
 
         <div className="mt-8 flex items-center justify-between rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] p-4">
-          <p className="font-sans text-[13px] text-[var(--text-muted)]">Save this report to Memory so Socrates can reference it in future conversations.</p>
+          <p className="font-sans text-[14px] text-[var(--text-muted)]">Save this report to Memory so Socrates can reference it in future conversations.</p>
           <div className="flex items-center gap-3">
-            <button type="button" className="rounded-full bg-[var(--teal)] px-5 py-2.5 font-sans text-[13px] font-medium text-white transition-opacity hover:opacity-90">Add to Memory</button>
-            <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Close</button>
+            <button type="button" className="rounded-full bg-[var(--teal)] px-5 py-2.5 font-sans text-[14px] font-medium text-white transition-opacity hover:opacity-90">Add to Memory</button>
+            <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Close</button>
           </div>
         </div>
       </div>
@@ -231,12 +231,14 @@ function DeepResearchResults({
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 export function DeepResearchModal({
+  demo = true,
   open,
   minimized,
   onClose,
   onMinimize,
   onElapsedChange,
 }: {
+  demo?: boolean;
   open: boolean;
   minimized: boolean;
   onClose: () => void;
@@ -290,6 +292,7 @@ export function DeepResearchModal({
   const runResearch = () => {
     setStartedAt(Date.now() - 252000);
     onElapsedChange(252);
+    if (!demo) return;
     setPhase("running");
   };
 
@@ -322,22 +325,22 @@ export function DeepResearchModal({
           {/* ── Configure ── */}
           {phase === "configure" && (
             <div className="p-7">
-              <p className="font-sans text-[18px] font-medium text-[var(--text-default)]">Configure your Deep Research</p>
-              <p className="mt-1 font-sans text-[13px] text-[var(--text-muted)]">Socrates will cross-reference all connected sources and relevant public context.</p>
+              <p className="font-sans text-[19px] font-medium text-[var(--text-default)]">Configure your Deep Research</p>
+              <p className="mt-1 font-sans text-[14px] text-[var(--text-muted)]">{demo ? "Demo only · Progress, sources and reports are simulated." : "Deep Research is not connected on this branch. Configure its backend before running company research."}</p>
 
               <div className="mt-6 space-y-5">
                 <label className="block">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Research focus</span>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Research focus</span>
                   <input
                     value={focus}
                     onChange={(e) => setFocus(e.target.value)}
                     placeholder="e.g. auth flow reliability, onboarding drop-off, API latency issues"
-                    className="mt-2 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] px-3 py-3 font-sans text-[13px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-faint)] focus:border-[var(--teal)]"
+                    className="mt-2 w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] px-3 py-3 font-sans text-[14px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-faint)] focus:border-[var(--teal)]"
                   />
                 </label>
 
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Sources to include</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Sources to include</p>
                   <div className="mt-2 space-y-2">
                     {sources.map((source) => (
                       <button
@@ -353,7 +356,7 @@ export function DeepResearchModal({
                           {source.enabled && <Check size={12} strokeWidth={2.4} />}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block font-sans text-[13px] font-medium text-[var(--text-default)]">
+                          <span className="block font-sans text-[14px] font-medium text-[var(--text-default)]">
                             {source.label} <span className="font-normal text-[var(--text-muted)]">— {source.detail}</span>
                           </span>
                         </span>
@@ -361,7 +364,7 @@ export function DeepResearchModal({
                           <span className="relative" onMouseEnter={() => setShowWebTip(true)} onMouseLeave={() => setShowWebTip(false)}>
                             <Info size={14} className="text-[var(--text-muted)]" />
                             {showWebTip && (
-                              <span className="absolute bottom-6 right-0 z-20 w-[300px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-elevated)] p-3 font-sans text-[11px] leading-relaxed text-[var(--text-muted)] shadow-[var(--shadow-elevated)]">
+                              <span className="absolute bottom-6 right-0 z-20 w-[300px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-elevated)] p-3 font-sans text-[12px] leading-relaxed text-[var(--text-muted)] shadow-[var(--shadow-elevated)]">
                                 Socrates uses web search to contextualize your internal state against the current landscape. No internal data is sent externally.
                               </span>
                             )}
@@ -373,14 +376,14 @@ export function DeepResearchModal({
                 </div>
 
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Output format</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Output format</p>
                   <div className="mt-2 grid grid-cols-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] p-1">
                     {(["Executive Summary", "Full Report", "Action Items Only"] as DeepOutputFormat[]).map((option) => (
                       <button
                         key={option}
                         type="button"
                         onClick={() => setFormat(option)}
-                        className="rounded-lg px-3 py-2 font-sans text-[12px] transition-colors"
+                        className="rounded-lg px-3 py-2 font-sans text-[13px] transition-colors"
                         style={{ background: format === option ? "var(--bg-card)" : "transparent", color: format === option ? "var(--teal)" : "var(--text-muted)" }}
                       >
                         {option}
@@ -391,20 +394,20 @@ export function DeepResearchModal({
               </div>
 
               <div className="mt-7 flex items-center justify-between">
-                <button type="button" onClick={onClose} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Cancel</button>
+                <button type="button" onClick={onClose} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Cancel</button>
                 <div className="flex items-center gap-3">
                   {DEEP_RESEARCH_LIMIT_REACHED ? (
-                    <span className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5 font-mono text-[12px] text-[var(--text-muted)]">
                       <TbLock size={13} /> Limit reached · resets {DEEP_RESEARCH_USAGE.resetLabel}
                     </span>
                   ) : (
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">~15-20 min</span>
+                    <span className="font-mono text-[12px] text-[var(--text-muted)]">~15-20 min</span>
                   )}
                   <button
                     type="button"
                     onClick={runResearch}
-                    disabled={DEEP_RESEARCH_LIMIT_REACHED}
-                    className="rounded-full px-5 py-2.5 font-sans text-[14px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+                    disabled={!demo || DEEP_RESEARCH_LIMIT_REACHED}
+                    className="rounded-full px-5 py-2.5 font-sans text-[15px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
                     style={{ background: "var(--teal)" }}
                   >
                     Run Research
@@ -417,8 +420,8 @@ export function DeepResearchModal({
           {/* ── Running ── */}
           {phase === "running" && (
             <div className="p-7">
-              <p className="font-sans text-[18px] font-medium text-[var(--text-default)]">Socrates is running Deep Research</p>
-              <p className="mt-1 font-sans text-[13px] text-[var(--text-muted)]">Analyzing all connected sources and public context. Do not close this tab.</p>
+              <p className="font-sans text-[19px] font-medium text-[var(--text-default)]">Socrates is running Deep Research</p>
+              <p className="mt-1 font-sans text-[14px] text-[var(--text-muted)]">Analyzing all connected sources and public context. Do not close this tab.</p>
 
               <div className="mt-6 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-inset)] p-4">
                 <div className="space-y-2">
@@ -430,7 +433,7 @@ export function DeepResearchModal({
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.18 }}
-                        className="flex items-center gap-3 font-mono text-[13px]"
+                        className="flex items-center gap-3 font-mono text-[14px]"
                         style={{ color: active ? "var(--text-default)" : "var(--text-muted)" }}
                       >
                         {active ? (
@@ -443,7 +446,7 @@ export function DeepResearchModal({
                           <span className="text-[var(--teal)]">✓</span>
                         )}
                         <span className="min-w-0 flex-1 truncate">{line.text}</span>
-                        <span className="font-mono text-[11px] text-[var(--text-faint)]">{line.time}</span>
+                        <span className="font-mono text-[12px] text-[var(--text-faint)]">{line.time}</span>
                       </motion.div>
                     );
                   })}
@@ -454,8 +457,8 @@ export function DeepResearchModal({
               </div>
 
               <div className="mt-5 flex items-center justify-between gap-4">
-                <p className="font-sans text-[12px] text-[var(--text-muted)]">This will take approximately 15-20 minutes. You can minimize this and continue using Orchestra.</p>
-                <button type="button" onClick={onMinimize} className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Minimize</button>
+                <p className="font-sans text-[13px] text-[var(--text-muted)]">This will take approximately 15-20 minutes. You can minimize this and continue using Playground HQ.</p>
+                <button type="button" onClick={onMinimize} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Minimize</button>
               </div>
             </div>
           )}
@@ -495,8 +498,8 @@ export function DeepResearchMinimizedPill({
             transition={{ repeat: Infinity, duration: 0.85, ease: "linear" }}
             className="h-3.5 w-3.5 rounded-full border-2 border-[var(--teal)] border-t-transparent"
           />
-          <span className="font-mono text-[12px] text-white">Deep Research running · {formatElapsed(elapsedSeconds)}</span>
-          <button type="button" onClick={onView} className="font-mono text-[12px] text-[var(--teal)] hover:underline">View</button>
+          <span className="font-mono text-[13px] text-white">Deep Research running · {formatElapsed(elapsedSeconds)}</span>
+          <button type="button" onClick={onView} className="font-mono text-[13px] text-[var(--teal)] hover:underline">View</button>
         </motion.div>
       )}
     </AnimatePresence>
@@ -523,7 +526,7 @@ export function DeepResearchButton({ onClick }: { onClick: () => void }) {
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-soft)"; }}
     >
       <TbBrain size={14} style={{ color: "var(--teal)" }} />
-      <span className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: "var(--text-muted)" }}>
+      <span className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: "var(--text-muted)" }}>
         Deep Research
       </span>
       {/* usage pip */}
