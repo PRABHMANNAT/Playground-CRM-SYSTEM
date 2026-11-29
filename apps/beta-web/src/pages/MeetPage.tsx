@@ -16,7 +16,7 @@ type MeetTab = 'upcoming' | 'previous' | 'recordings' | 'notes';
 const TABS: { id: MeetTab; name: string }[] = [{ id: 'upcoming', name: 'Upcoming' }, { id: 'previous', name: 'Previous' }, { id: 'recordings', name: 'Recordings' }, { id: 'notes', name: 'Transcripts & notes' }];
 
 export function MeetPage() {
-  const { calendar, knowledge, canEdit, loading, error, refresh } = useCompany();
+  const { calendar, knowledge, canEdit, loading, error, refresh, timezone } = useCompany();
   const profiles = useLocalProfiles((state) => state.profiles);
   const [tab, setTab] = useState<MeetTab>('upcoming');
   const [editor, setEditor] = useState<{ meetingId?: string; kind?: EvidenceKind } | null>(null);
@@ -40,7 +40,7 @@ export function MeetPage() {
       <MeetingTimes startsAt={meeting.startsAt} allDay={meeting.isAllDay} />
       {meeting.description && <p className="pg-meet-description">{meeting.description}</p>}
       <div className="pg-meet-card-people"><div className="pg-meet-avatar-stack">{meeting.participantIds.map((id) => <FounderAvatar person={id} size={27} key={id} />)}</div><span>{organizer ? <>Scheduled by <strong>{organizer.displayName}</strong></> : meeting.source === 'manual' ? 'Shared company calendar' : 'Company meeting'}</span></div>
-      <footer><Link to={`/calendar?date=${dateParts(meeting.startsAt, 'Asia/Kolkata').date}&event=${meeting.id}`} className="pg-meet-text-link">Meeting details<ArrowUpRight size={14} /></Link><div><button type="button" className="hq-button" disabled={!canEdit} onClick={() => setEditor({ meetingId: meeting.id, kind: 'note' })}><FileText size={14} />Add notes</button>{href && <a className="hq-button hq-primary" href={href} target="_blank" rel="noopener noreferrer">Join meeting<ArrowUpRight size={15} /></a>}</div></footer>
+      <footer><Link to={`/calendar?date=${dateParts(meeting.startsAt, timezone).date}&event=${meeting.id}`} className="pg-meet-text-link">Meeting details<ArrowUpRight size={14} /></Link><div><button type="button" className="hq-button" disabled={!canEdit} onClick={() => setEditor({ meetingId: meeting.id, kind: 'note' })}><FileText size={14} />Add notes</button>{href && <a className="hq-button hq-primary" href={href} target="_blank" rel="noopener noreferrer">Join meeting<ArrowUpRight size={15} /></a>}</div></footer>
     </li>;
   }
   return <div className="orch-page"><div className="hq-meet pg-meet">
