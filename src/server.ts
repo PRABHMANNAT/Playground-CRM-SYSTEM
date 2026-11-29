@@ -24,6 +24,15 @@ const context = buildContext({
 });
 
 const app = await buildApp(context);
+let recoveringChat = false;
+const chatRecovery = env.QUEUE_MODE === 'inline' ? setInterval(async () => {
+  if (recoveringChat) return;
+  recoveringChat = true;
+  try { await context.services.teamChatService.recoverDueScheduled(); }
+  catch (error) { logger.error({ err: error }, 'scheduled_chat_recovery_failed'); }
+  finally { recoveringChat = false; }
+}, 1000).unref() : null;
+app.addHook('onClose', async () => { if (chatRecovery) clearInterval(chatRecovery); });
 
 await app.listen({
   port: env.PORT,

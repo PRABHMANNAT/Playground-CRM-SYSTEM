@@ -48,10 +48,11 @@ export class BullMqDispatcher implements JobDispatcher {
     });
   }
 
-  async enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string) {
+  async enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string, options?: { delayMs?: number }) {
     const policy = getJobExecutionPolicy(name, this.env);
     await this.queue.add(name, payload, {
       jobId: normalizeBullMqJobId(idempotencyKey),
+      delay: Math.max(0, options?.delayMs ?? 0),
       attempts: policy.attempts,
       backoff: {
         type: "exponential",

@@ -7,6 +7,7 @@ import { NavRail } from "./NavRail";
 import { CompanyProvider } from "../../features/company/CompanyContext";
 import { WorkspaceStatus } from "../../features/company/WorkspaceStatus";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
+import { TeamChatSync } from "../../features/team-chat/store";
 
 export function AppShell() {
   const { pathname } = useLocation();
@@ -14,6 +15,7 @@ export function AppShell() {
 
   return (
     <CompanyProvider><RecordsProvider><CopilotProvider><div className="pg-app">
+      <TeamChatSync />
       <a className="pg-skip-link" href="#workspace-content">Skip to content</a>
       <NavRail />
 

@@ -1,4 +1,5 @@
 export const JobNames = {
+  deliverTeamMessage: "deliver_team_message",
   parseDocument: "parse_document",
   chunkDocument: "chunk_document",
   embedDocumentChunks: "embed_document_chunks",
@@ -23,5 +24,5 @@ export const JobNames = {
 export type JobName = (typeof JobNames)[keyof typeof JobNames];
 
 export interface JobDispatcher {
-  enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string): Promise<void>;
+  enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string, options?: { delayMs?: number }): Promise<void>;
 }

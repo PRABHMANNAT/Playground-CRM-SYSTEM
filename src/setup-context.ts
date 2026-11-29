@@ -41,6 +41,7 @@ import { FdeReadinessIntelligenceService } from "./modules/fde-readiness/service
 import { McpService } from "./modules/mcp/service.js";
 import { EditorConnectorService } from "./modules/editor-connectors/service.js";
 import type { AppContext } from "./types/index.js";
+import { TeamChatService } from "./modules/team-chat/service.js";
 
 export function buildContext(input: {
   env: AppEnv;
@@ -234,6 +235,7 @@ export function buildContext(input: {
   );
 
   const services = {
+    teamChatService: new TeamChatService(input.prisma, projectService, { jobs, env: input.env }),
     workspaceService,
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),

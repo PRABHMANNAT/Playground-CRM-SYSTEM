@@ -892,6 +892,8 @@ model User {
   founderKey           String?               @map("founder_key")
   profileJson          Json                  @default("{}") @map("profile_json")
   teamMessages         TeamMessage[]
+  teamReads            TeamThreadRead[]
+  teamUploads          TeamChatUpload[]
   createdRelationships ProjectRelationship[] @relation("created_relationships")
   updatedRelationships ProjectRelationship[] @relation("updated_relationships")
   id                   String                @id @default(uuid()) @db.Uuid
@@ -1158,6 +1160,8 @@ model TeamThread {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   messages    TeamMessage[]
+  reads       TeamThreadRead[]
+  uploads     TeamChatUpload[]
   @@unique([projectId, key])
   @@index([projectId, kind])
   @@map("team_threads")
@@ -1171,12 +1175,43 @@ model TeamMessage {
   pinned       Boolean    @default(false)
   reactions    Json       @default("{}")
   attachment   Json?
+  deliveryStatus String  @default("sent") @map("delivery_status")
+  scheduledFor DateTime? @map("scheduled_for") @db.Timestamptz(6)
   version      Int        @default(1)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   thread       TeamThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender       User       @relation(fields: [senderUserId], references: [id])
   @@index([threadId, createdAt])
+  @@index([deliveryStatus, scheduledFor])
   @@map("team_messages")
+}
+
+model TeamThreadRead {
+  threadId String @map("thread_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  readAt DateTime @default(dbgenerated("'1970-01-01'::timestamptz")) @map("read_at") @db.Timestamptz(6)
+  messageId String? @map("message_id") @db.Uuid
+  thread TeamThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([threadId, userId])
+  @@map("team_thread_reads")
+}
+
+model TeamChatUpload {
+  id String @id @default(uuid()) @db.Uuid
+  threadId String @map("thread_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  name String
+  mime String
+  size Int
+  objectKey String @unique @map("object_key")
+  status String @default("pending")
+  previewText String? @map("preview_text")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  thread TeamThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([threadId, userId])
+  @@map("team_chat_uploads")
 }
 
 model ProjectContextEntry {

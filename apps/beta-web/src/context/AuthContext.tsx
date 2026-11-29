@@ -146,6 +146,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+  useEffect(() => {
+    const expired = () => { setUser(null); setActiveProject(null); setProjects([]); setCapabilities(null); setError('Your session expired. Sign in again.'); setStatus('anonymous'); };
+    window.addEventListener('playground-session-expired', expired);
+    return () => window.removeEventListener('playground-session-expired', expired);
+  }, []);
 
   useEffect(() => {
     if (!canUseMockFallback()) return;

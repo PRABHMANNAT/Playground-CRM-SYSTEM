@@ -141,7 +141,7 @@ export function clearAuth() {
   useWorkspaceStore.getState().resetWorkspace();
 }
 
-function authHeaders(): Record<string, string> {
+export function authHeaders(): Record<string, string> {
   if (isWorkspaceMode()) return {};
   const token = readToken(ACCESS_TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -162,10 +162,23 @@ async function performRefresh() {
     method: "POST",
     body: JSON.stringify({ refreshToken })
   });
+  if (readToken(REFRESH_TOKEN_KEY) !== refreshToken) return hasAccessToken();
   writeTokens(payload.accessToken, payload.refreshToken);
   return true;
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public retryAfter = 0) { super(message); }
+}
+function responseError(response: Response, payload: any) {
+  const header = response.headers?.get('retry-after');
+  const retryAfter = header ? Number(header) || Math.max(0, (Date.parse(header) - Date.now()) / 1000) : 0;
+  return new ApiError(payload?.error?.message ?? `Request failed: ${response.status}`, response.status, retryAfter);
+}
+function sessionExpired() {
+  if (!readToken(ACCESS_TOKEN_KEY) && !readToken(REFRESH_TOKEN_KEY)) return;
+  clearAuth(); window.dispatchEvent(new Event('playground-session-expired'));
+}
 async function rawJson<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (!(init?.body instanceof FormData)) {
@@ -180,7 +193,7 @@ async function rawJson<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.error) {
-    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+    throw responseError(response, payload);
   }
   return payload.data as T;
 }
@@ -199,14 +212,34 @@ export async function apiJson<T>(path: string, init?: RequestInit, retry = true)
     ...init,
     headers
   });
-  if (response.status === 401 && retry && (await refreshAccessToken())) {
-    return apiJson<T>(path, init, false);
+  if (response.status === 401 && !isWorkspaceMode()) {
+    if (retry) {
+      try {
+        // A parallel request may already have refreshed the access token.
+        if (headers.Authorization !== authHeaders().Authorization || await refreshAccessToken()) return apiJson<T>(path, init, false);
+      } catch (error) {
+        if (error instanceof ApiError && [401, 403].includes(error.status)) sessionExpired();
+        throw error;
+      }
+    }
+    sessionExpired();
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.error) {
-    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+    throw responseError(response, payload);
   }
   return payload.data as T;
+}
+
+export async function apiBlob(path: string, retry = true): Promise<Blob> {
+  const sentHeaders = authHeaders();
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers: sentHeaders });
+  if (response.status === 401 && retry) {
+    try { if (sentHeaders.Authorization !== authHeaders().Authorization || await refreshAccessToken()) return apiBlob(path, false); }
+    catch (error) { if (error instanceof ApiError && [401, 403].includes(error.status)) sessionExpired(); throw error; }
+  }
+  if (!response.ok) { if (response.status === 401) sessionExpired(); throw responseError(response, await response.json().catch(() => null)); }
+  return response.blob();
 }
 
 function applyUser(user: AuthUser) {

@@ -26,12 +26,21 @@ const context = buildContext({
 
 const worker = registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, createJobHandlers(context));
 worker?.on("error", (error: unknown) => logger.error({ err: error }, "worker_connection_error"));
+let recoveringChat = false;
+const chatRecovery = setInterval(async () => {
+  if (recoveringChat) return;
+  recoveringChat = true;
+  try { await context.services.teamChatService.recoverDueScheduled(); }
+  catch (error) { logger.error({ err: error }, 'scheduled_chat_recovery_failed'); }
+  finally { recoveringChat = false; }
+}, 15000).unref();
 
 let stopping = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, async () => {
     if (stopping) return;
     stopping = true;
+    clearInterval(chatRecovery);
     const timeout = setTimeout(() => process.exit(1), 55_000).unref();
     try {
       await worker?.close();

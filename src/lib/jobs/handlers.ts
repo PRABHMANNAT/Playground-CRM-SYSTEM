@@ -228,6 +228,10 @@ export function createJobHandlers(context: HandlerContext): Record<JobName, JobH
       );
       await context.services.socratesService.precomputeSuggestions(projectId, sessionId);
     },
+    [JobNames.deliverTeamMessage]: async (payload) => {
+      const { messageId } = z.object({ messageId: uuidSchema }).parse(payload);
+      await context.services.teamChatService.deliverScheduled(messageId);
+    },
     [JobNames.refreshDashboardSnapshot]: async (payload) => {
       await context.services.dashboardService.refreshSnapshotJob(
         parseJobPayload(JobNames.refreshDashboardSnapshot, dashboardPayloadSchema, payload)

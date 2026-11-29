@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useThemeStore } from "../../store/themeStore";
 import { useRecords } from "../../features/workspace/RecordsContext";
 import { FOUNDERS } from "../../features/company/types";
+import { useTeamChat } from "../../features/team-chat/store";
 import { FounderAvatar } from "../ui/FounderAvatar";
 
 export const COLLAPSED_WIDTH = 76;
@@ -14,10 +15,10 @@ export const useRailStore = create<{ isExpanded: boolean; setExpanded: (value: b
 }));
 const ITEMS = [
   { label: "Overview", route: "/dashboard", Icon: LayoutGrid },
+  { label: "Team chat", route: "/team-chat", Icon: MessagesSquare },
   { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
   { label: "Tasks", route: "/tasks", Icon: ListChecks },
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },
-  { label: "Team chat", route: "/team-chat", Icon: MessagesSquare },
   { label: "Memory", route: "/memory", Icon: Database },
   { label: "Meet", route: "/meet", Icon: Video },
   { label: "Socrates", route: "/socrates", Icon: Sparkles },
@@ -27,6 +28,7 @@ export function PlaygroundMark() {
 }
 export function NavRail() {
   const { user } = useAuth();
+  const { unreadCount } = useTeamChat();
   const { pathname } = useLocation();
   const { isExpanded, setExpanded } = useRailStore();
   const { mode, cycleMode } = useThemeStore();
@@ -39,7 +41,7 @@ export function NavRail() {
     <NavLink to="/dashboard" className="pg-brand" aria-label="Playground home"><span className="pg-brand-mark"><PlaygroundMark /></span><span className="pg-nav-label">playground<span className="pg-brand-dot"></span></span></NavLink>
     <NavLink to="/settings" className="pg-workspace-switch"><span className="pg-workspace-icon">P</span><span className="pg-nav-label"><strong>Playground HQ</strong><small>Company workspace</small></span><ChevronRight size={14} className="pg-nav-label" /></NavLink>
     <p className="pg-nav-heading pg-nav-label">Workspace</p>
-    <nav className="pg-navigation" aria-label="Main navigation">{ITEMS.map(({ label, route, Icon }) => <NavLink key={route} to={route} title={label} className={({ isActive }) => `pg-nav-item ${isActive || route === "/socrates" && pathname.startsWith("/chat") ? "is-active" : ""}`}><Icon size={19} strokeWidth={1.65} /><span className="pg-nav-label">{label}</span>{label === "Tasks" && outstanding > 0 && <span className="pg-nav-count pg-nav-label">{outstanding}</span>}{label === "Team chat" && <span className="pg-nav-new pg-nav-label">New</span>}</NavLink>)}</nav>
+    <nav className="pg-navigation" aria-label="Main navigation">{ITEMS.map(({ label, route, Icon }) => <NavLink key={route} to={route} title={label} className={({ isActive }) => `pg-nav-item ${isActive || route === "/socrates" && pathname.startsWith("/chat") ? "is-active" : ""}`}><Icon size={19} strokeWidth={1.65} /><span className="pg-nav-label">{label}</span>{label === "Tasks" && outstanding > 0 && <span className="pg-nav-count pg-nav-label">{outstanding}</span>}{label === "Team chat" && unreadCount > 0 && <span className="pg-nav-count pg-nav-label" aria-label={`${unreadCount} unread messages`}>{unreadCount}</span>}</NavLink>)}</nav>
     <div className="pg-sidebar-bottom">
       <div className="pg-workspace-pulse pg-nav-label"><div><span>This workspace</span><ListChecks size={15} /></div><strong>{completed}<span> / {tasks.length} tasks complete</span></strong><div className="pg-progress-track" role="progressbar" aria-label="Completed workspace tasks" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${progress}%` }} /></div><div className="pg-team-stack">{FOUNDERS.map((founder) => <FounderAvatar key={founder.id} person={founder.id} decorative />)}<small>One team. Shared context.</small></div></div>
       <div className="pg-sidebar-tools"><NavLink to="/settings" className="pg-nav-item" title="Settings"><Settings2 size={19} /><span className="pg-nav-label">Settings</span></NavLink><button onClick={cycleMode} className="pg-theme-toggle" aria-label={`Change theme, currently ${mode}`} title={`Theme: ${mode}`}>{mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button></div>

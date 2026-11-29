@@ -42,7 +42,9 @@ import type { FdeReadinessIntelligenceService } from "../modules/fde-readiness/s
 import type { McpService } from "../modules/mcp/service.js";
 import type { EditorConnectorService } from "../modules/editor-connectors/service.js";
 
+import type { TeamChatService } from "../modules/team-chat/service.js";
 export interface AppServices {
+  teamChatService: TeamChatService;
   workspaceService: WorkspaceService;
   authService: AuthService;
   projectService: ProjectService;

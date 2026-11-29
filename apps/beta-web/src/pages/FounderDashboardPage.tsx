@@ -1,13 +1,13 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CircleDot, FileText, Flag, FolderOpen, ListChecks, MessagesSquare, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CircleDot, FileText, Flag, FolderOpen, ListChecks, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
 import { FounderRecordSummary } from "../features/workspace/FounderRecordSummary";
 import { useRecords } from "../features/workspace/RecordsContext";
 import { FOUNDERS } from "../features/company/types";
 import { useCompany } from "../features/company/CompanyContext";
 import { addDays, dateParts, startOfWeek } from "../../../../shared/calendar";
 import { MeetingTimes } from "../components/ui/MeetingTimes";
-import { useTeamChat } from "../features/team-chat/store";
+import { RecentMessages } from "../features/team-chat/RecentMessages";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useAuth } from "../context/AuthContext";
 import { useLocalProfiles } from "../features/accounts/localAccounts";
@@ -30,7 +30,6 @@ export function FounderDashboardPage() {
   const founder = defaultFounder ? { ...defaultFounder, name: profiles.find((p) => p.id === defaultFounder.id)?.displayName ?? defaultFounder.name } : undefined;
   const { calendar, proposals, documents, knowledge, preview, timezone, loading, error, refresh } = useCompany();
   const records = useRecords();
-  const { conversations } = useTeamChat();
   const [taskError, setTaskError] = useState("");
   const today = dateParts(new Date(), timezone).date;
   const [selectedDay, setSelectedDay] = useState(today);
@@ -60,6 +59,7 @@ export function FounderDashboardPage() {
 
     <div className="pg-dashboard-viewline"><span><i />{founder.name}’s workspace <small>{founder.role}</small></span><span><CalendarDays size={13} />{new Intl.DateTimeFormat("en-AU", { timeZone: timezone, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date())}</span></div>
     <FounderRecordSummary founder={founder.id} />
+    <RecentMessages />
     {error && <p className="workspace-inline-error" role="alert">{error}</p>}
     <div className="hq-dash-grid">
       <Section title="Your next moves" Icon={ListChecks} action={<Link to={`/tasks?owner=${founder.id}`}>All tasks<ArrowUpRight size={12} /></Link>}>
@@ -88,6 +88,6 @@ export function FounderDashboardPage() {
         {!sources.length && <p className="hq-dash-empty">{loading ? "Loading documents…" : error ? "Documents unavailable." : "No documents or notes."}</p>}
       </Section>
     </div>
-    <div className="pg-dashboard-bottom"><Link to="/team-chat" className="pg-dashboard-chat-card"><span className="pg-chat-card-icon"><MessagesSquare size={25} strokeWidth={1.4} /></span><div><span className="pg-section-kicker">A space for the team</span><h2>Good work starts with a conversation.</h2><p>{conversations.find((conversation) => conversation.id === "general")?.messages.at(-1)?.text ?? "Keep company updates and quick questions together."}</p></div><span className="pg-chat-card-action">Open team chat<ArrowUpRight size={15} /></span></Link><Link to="/socrates" className="pg-dashboard-socrates"><span><Sparkles size={20} />Socrates</span><h2>A second brain.<br />A little less busywork.</h2><span className="pg-socrates-open">Open Socrates<ArrowUpRight size={15} /></span><small>{preview ? "AI is unavailable in preview" : "Grounded in company Memory"}</small></Link></div>
+    <div className="pg-dashboard-bottom"><Link to="/socrates" className="pg-dashboard-socrates"><span><Sparkles size={20} />Socrates</span><h2>A second brain.<br />A little less busywork.</h2><span className="pg-socrates-open">Open Socrates<ArrowUpRight size={15} /></span><small>{preview ? "AI is unavailable in preview" : "Grounded in company Memory"}</small></Link></div>
   </div>;
 }

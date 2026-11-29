@@ -12,6 +12,10 @@ The browser-only preview remains an optional development mode; its configuration
 
 AI generation and external OAuth integrations require their own provider credentials. Without an AI key, Socrates displays an unavailable state. Core CRM records, task assignment, calendars, chat, profiles, and private file storage operate independently of AI.
 
+Team chat has founder direct messages, a **Both** group, and the shared **Leads**, **Product**, and **Events** channels. Unread counts and recent messages appear on Overview and in workspace notifications. Attachments support images, audio, video, PDF, DOCX, spreadsheets, presentations, and text, up to 25 MiB each. Images can be cropped before upload; DOCX previews show extracted text. Spreadsheets and presentations can be downloaded. Hosted uploads go directly to private Blob storage and require conversation access to retrieve.
+
+Scheduled messages persist in PostgreSQL and are delivered by the Redis worker, with a recovery scan for overdue messages. Senders can cancel pending messages. The browser-only preview supports files up to 1 MB and does not deliver scheduled messages.
+
 ## Start Here
 
 - [Project README](docs/PROJECT_README.md)
