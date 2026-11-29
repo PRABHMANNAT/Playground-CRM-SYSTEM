@@ -9,6 +9,9 @@ import { SocratesPage as ChatPage } from "./features/copilot/Copilot";
 import { RecordsPage } from "./pages/RecordsPage";
 import { MemoryTimelinePage } from "./pages/MemoryTimelinePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { LocalLoginPage } from "./pages/LocalLoginPage";
+import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
+import { canUseMockFallback } from "./lib/api";
 import { useAuth } from "./context/AuthContext";
 
 const TeamChatPage = lazy(() => import("./pages/TeamChatPage").then((page) => ({ default: page.TeamChatPage })));
@@ -23,7 +26,7 @@ function AuthenticatedRoute() {
     );
   }
   if (status !== "authenticated") {
-    return <WorkspaceConnection />;
+    return canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
   }
   return <Outlet />;
 }
@@ -38,7 +41,7 @@ function ProjectRoute() {
     );
   }
   if (status !== "authenticated") {
-    return <WorkspaceConnection />;
+    return canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
   }
   if (!activeProject) {
     return <WorkspaceConnection />;
@@ -54,7 +57,7 @@ function LegacyDocRedirect() {
 function EntryRoute() {
   const { status } = useAuth();
   if (status === "loading") return <main className="grid min-h-screen place-items-center">Loading Playground HQ…</main>;
-  return status === "authenticated" ? <Navigate to="/dashboard" replace /> : <WorkspaceConnection />;
+  return status === "authenticated" ? <Navigate to="/dashboard" replace /> : canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
 }
 
 function WorkspaceConnection() {
@@ -66,8 +69,8 @@ export default function App() {
   return (
     <Routes>
       {/* ── Auth ── */}
-      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/signup" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/login" element={<LocalLoginPage />} />
+      <Route path="/signup" element={<Navigate to="/login" replace />} />
       <Route path="/" element={<EntryRoute />} />
 
       <Route element={<AuthenticatedRoute />}>
@@ -99,6 +102,7 @@ export default function App() {
           <Route path="/memory/docs/:docId/view" element={<LiveDocViewerPage />} />
           <Route path="/memory/docs/:docId/view/" element={<LiveDocViewerPage />} />
 
+          <Route path="/settings/profile" element={<ProfileSettingsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/" element={<SettingsPage />} />
 
@@ -112,8 +116,8 @@ export default function App() {
           <Route path="/suggestions/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/github" element={<Navigate to="/dashboard" replace />} />
           <Route path="/github/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/profile" element={<Navigate to="/settings" replace />} />
-          <Route path="/profile/" element={<Navigate to="/settings" replace />} />
+          <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
+          <Route path="/profile/" element={<Navigate to="/settings/profile" replace />} />
           <Route path="/connectors" element={<Navigate to="/settings" replace />} />
           <Route path="/connectors/" element={<Navigate to="/settings" replace />} />
           <Route path="/integrations" element={<Navigate to="/settings" replace />} />

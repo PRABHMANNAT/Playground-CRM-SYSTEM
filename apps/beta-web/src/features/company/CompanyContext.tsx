@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { apiJson, getDocs } from "../../lib/api";
+import { apiJson, canUseMockFallback, getDocs } from "../../lib/api";
+import { useLocalProfiles } from "../accounts/localAccounts";
 import type { Doc } from "../../lib/types";
 import { knowledgeApi, type KnowledgeEntry } from "./knowledge";
 import { buildCompanyPreview } from "./preview";
@@ -17,13 +18,15 @@ const empty = (projectId: string): Snapshot => ({ projectId, calendar: { days: [
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const { activeProject, user } = useAuth();
   const projectId = activeProject?.id ?? "";
-  const preview = user?.id === "local";
+  const preview = canUseMockFallback();
+  const profileZone = useLocalProfiles((state) => state.profiles.find((profile) => profile.id === user?.id)?.timezone);
   const previewData = useMemo(buildCompanyPreview, []);
   useLayoutEffect(() => { useChatStore.getState().resetWorkspace(`${user?.id ?? ""}:${projectId}`, preview); }, [user?.id, projectId, preview]);
   // A founder dashboard is a view over this snapshot, never a new workspace.
   const [snapshot, setSnapshot] = useState<Snapshot>(() => empty(projectId));
   const [version, setVersion] = useState(0);
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
+  useEffect(() => { if (preview && profileZone) setTimezone(profileZone); }, [preview, profileZone]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
     const controller = new AbortController();

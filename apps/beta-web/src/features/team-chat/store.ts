@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { useAuth } from "../../context/AuthContext";
 import { FOUNDERS } from "../company/types";
+import { canUseMockFallback } from "../../lib/api";
+import { useLocalProfiles } from "../accounts/localAccounts";
 
 export type ChatAttachment = { name: string; size: number; dataUrl: string };
 export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment };
@@ -38,9 +40,9 @@ type ChatStore = {
   workspaces: SavedChats;
   ensure: (scope: string, preview: boolean) => void;
   createChannel: (scope: string, name: string, description: string) => string;
-  send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment) => void;
+  send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment, actor?: string) => void;
   togglePin: (scope: string, conversationId: string, messageId: string) => void;
-  toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string) => void;
+  toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string, actor?: string) => void;
   sync: () => void;
 };
 export const useTeamChatStore = create<ChatStore>((set, get) => {
@@ -56,7 +58,14 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
   };
   return {
     workspaces: readChats(),
-    ensure: (scope, preview) => { if (!get().workspaces[scope]) set((state) => ({ workspaces: { ...state.workspaces, [scope]: initialWorkspace(preview) } })); },
+    ensure: (scope, preview) => {
+      const previous = get().workspaces[scope];
+      const workspace = previous ?? initialWorkspace(preview);
+      const pairs = FOUNDERS.flatMap((first, index) => FOUNDERS.slice(index + 1).map((second): TeamConversation => ({ id: `dm:${[first.id, second.id].sort().join(":")}`, name: `${first.name} & ${second.name}`, kind: "direct", description: "A direct conversation between teammates.", members: [first.id, second.id], messages: [] })));
+      const missing = pairs.filter((pair) => !workspace.conversations.some((conversation) => conversation.id === pair.id));
+      const channelsNeedUpdate = workspace.conversations.some((conversation) => conversation.kind === "channel" && (conversation.members.includes("you") || FOUNDERS.some((founder) => !conversation.members.includes(founder.id))));
+      if (!previous || missing.length || channelsNeedUpdate) save({ ...get().workspaces, [scope]: { conversations: [...workspace.conversations.map((conversation) => conversation.kind === "channel" ? { ...conversation, members: FOUNDERS.map((f) => f.id) } : conversation), ...missing] } });
+    },
     createChannel: (scope, name, description) => {
       const workspace = get().workspaces[scope];
       if (!workspace) throw new Error("The workspace is still loading.");
@@ -64,20 +73,23 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
       if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(normalized)) throw new Error("Use 2–32 letters, numbers, or hyphens for the channel name.");
       if (workspace.conversations.some((conversation) => conversation.kind === "channel" && conversation.name === normalized)) throw new Error("A channel with this name already exists.");
       const id = crypto.randomUUID();
-      save({ ...get().workspaces, [scope]: { conversations: [...workspace.conversations, { id, name: normalized, description: description.trim() || "A place for the team to talk.", kind: "channel", members: ["adhiraj", "veer", "prabh", "you"], messages: [] }] } });
+      save({ ...get().workspaces, [scope]: { conversations: [...workspace.conversations, { id, name: normalized, description: description.trim() || "A place for the team to talk.", kind: "channel", members: FOUNDERS.map((founder) => founder.id), messages: [] }] } });
       return id;
     },
-    send: (scope, id, text, attachment) => {
+    send: (scope, id, text, attachment, actor = "you") => {
       const trimmed = text.trim();
       if (!trimmed && !attachment) return;
       if (trimmed.length > 4000) throw new Error("Keep each message under 4,000 characters.");
-      update(scope, id, (conversation) => ({ ...conversation, messages: [...conversation.messages, { id: crypto.randomUUID(), sender: "you", text: trimmed, createdAt: new Date().toISOString(), reactions: {}, pinned: false, ...(attachment ? { attachment } : {}) }] }));
+      update(scope, id, (conversation) => {
+        if (actor !== "you" && !conversation.members.includes(actor)) throw new Error("You are not a member of this conversation.");
+        return { ...conversation, messages: [...conversation.messages, { id: crypto.randomUUID(), sender: actor, text: trimmed, createdAt: new Date().toISOString(), reactions: {}, pinned: false, ...(attachment ? { attachment } : {}) }] };
+      });
     },
     togglePin: (scope, id, messageId) => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: !message.pinned } : message) })),
-    toggleReaction: (scope, id, messageId, emoji) => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
+    toggleReaction: (scope, id, messageId, emoji, actor = "you") => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
       if (message.id !== messageId) return message;
       const participants = message.reactions[emoji] ?? [];
-      return { ...message, reactions: { ...message.reactions, [emoji]: participants.includes("you") ? participants.filter((person) => person !== "you") : [...participants, "you"] } };
+      return { ...message, reactions: { ...message.reactions, [emoji]: participants.includes(actor) ? participants.filter((person) => person !== actor) : [...participants, actor] } };
     }) })),
     sync: () => set({ workspaces: readChats() }),
   };
@@ -85,10 +97,17 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
 const EMPTY_CONVERSATIONS: TeamConversation[] = [];
 export function useTeamChat() {
   const { user, activeProject } = useAuth();
-  const scope = `${user?.id ?? "anonymous"}:${activeProject?.id ?? "none"}`;
-  const preview = user?.id === "local";
+  const preview = canUseMockFallback();
+  const scope = `${preview ? "local" : user?.id ?? "anonymous"}:${activeProject?.id ?? "none"}`;
+  const profiles = useLocalProfiles((state) => state.profiles);
   const ensure = useTeamChatStore((state) => state.ensure);
-  const conversations = useTeamChatStore((state) => state.workspaces[scope]?.conversations ?? EMPTY_CONVERSATIONS);
+  const saved = useTeamChatStore((state) => state.workspaces[scope]?.conversations ?? EMPTY_CONVERSATIONS);
+  const conversations = useMemo(() => saved.filter((conversation) => conversation.kind === "channel" || !conversation.members.includes("you") && conversation.members.includes(user?.id ?? "")).map((conversation) => {
+    if (conversation.kind === "channel") return { ...conversation, members: conversation.members.filter((id) => id !== "you") };
+    const other = conversation.members.find((id) => id !== user?.id) ?? "";
+    const name = profiles.find((p) => p.id === other)?.displayName ?? FOUNDERS.find((f) => f.id === other)?.name ?? other;
+    return { ...conversation, name, description: `A direct conversation with ${name}.`, members: [other, user?.id ?? ""] };
+  }), [saved, user?.id, profiles]);
   useEffect(() => { ensure(scope, preview); }, [scope, preview, ensure]);
   useEffect(() => { const sync = (event: StorageEvent) => { if (event.key === STORAGE_KEY) useTeamChatStore.getState().sync(); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, []);
   return { scope, conversations, preview };

@@ -98,7 +98,8 @@ interface AuthPayload {
 }
 
 export function canUseMockFallback() {
-  return import.meta.env.DEV && import.meta.env.VITE_PREVIEW_MODE === "true";
+  // Explicit opt-in supports both localhost and the hosted UI-only build.
+  return import.meta.env.VITE_PREVIEW_MODE === "true";
 }
 
 export interface WorkspaceCapabilities {

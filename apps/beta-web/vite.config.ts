@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  publicDir: process.env.PLAYGROUND_VERCEL_PUBLIC_DIR ?? "public",
   server: {
     // Avoid native watcher crashes when Windows temporarily locks copied assets.
     watch: { ignored: ["**/.taste-skill/**"], usePolling: process.platform === "win32", interval: 300 },

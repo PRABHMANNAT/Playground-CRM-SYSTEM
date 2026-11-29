@@ -9,3 +9,6 @@
 artifacts
 evals/outputs
 *.log
+
+**/.taste-skill
+apps/beta-web/public/local-accounts.json

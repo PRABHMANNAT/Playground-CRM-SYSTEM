@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:vercel": "node scripts/build-vercel.mjs",
     "playground": "node scripts/playground.mjs",
     "playground:setup": "node scripts/playground.mjs --setup",
     "deploy:database": "node scripts/cloud-migrate.mjs",

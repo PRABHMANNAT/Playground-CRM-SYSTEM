@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { rememberLocalTheme } from "../features/accounts/localAccounts";
 
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";
@@ -28,6 +29,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   resolved: "light",
 
   setMode: (mode) => {
+    rememberLocalTheme(mode);
     localStorage.setItem("orchestra-theme", mode);
     const resolved = applyTheme(mode);
     set({ mode, resolved });

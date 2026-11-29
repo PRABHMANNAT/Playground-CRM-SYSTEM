@@ -2,7 +2,16 @@
 
 This branch includes the Playground company workspace in `apps/beta-web` and the existing Orchestra API, retrieval, audit and approval services.
 
-## Run the workspace locally
+## UI preview and Vercel deployment
+
+The current version is a UI-only workspace with individual sign-ins for Adhiraj, Veer, and Prabh, task assignment history, internal chat, and personal profile settings. The full backend remains deferred.
+
+- Vercel setup: [Deploy the CRM UI](docs/VERCEL_UI_DEPLOYMENT.md). Import `PRABHMANNAT/Playground-CRM-SYSTEM` with the repository root selected; root `vercel.json` builds only the frontend.
+- Local preview: [Local account setup](LOCAL_PREVIEW_ACCOUNTS.md). Use port 5178 and `VITE_PREVIEW_MODE=true` in the frontend's ignored `.env.local`.
+- Configure `PLAYGROUND_PREVIEW_ACCOUNTS_JSON` in Vercel from your generated local account seed before deploying. Passwords and account seeds are excluded from Git.
+- All preview data stays in the current browser. Live shared data, server authentication, and message delivery require the backend later.
+
+## Run the full backend locally (later)
 
 Install Node.js, PostgreSQL with pgvector, and Redis. On this Mac, the launcher uses the installed PostgreSQL 18 and Redis binaries.
 
@@ -27,21 +36,13 @@ Socrates uses the existing OpenAI integration. A securely configured `OPENAI_API
 
 Slack, Google Calendar and GitHub retain their existing OAuth/App integrations and require their own provider configuration and account connections. Settings reports these states and enables connection actions when configured. The native shared calendar and manual meeting links work independently of external calendar sync.
 
-Preview data is disabled by default. `VITE_PREVIEW_MODE=true` explicitly enables development previews. The frontend uses a same-origin API proxy locally; separate frontend deployments can set `VITE_API_URL`.
+Preview data is disabled by default. `VITE_PREVIEW_MODE=true` explicitly enables browser-local previews, including the hosted UI build. The frontend uses a same-origin API proxy locally; separate frontend deployments can set `VITE_API_URL`.
 
 Validation: `npm run typecheck`, `npm --prefix apps/beta-web run build`, and `npm test`. Set `PLAYGROUND_PG_TESTS=1` for real PostgreSQL persistence/concurrency/access tests; `PLAYGROUND_TEST_DATABASE_URL` optionally selects a test server. These tests create and remove only random test schemas.
 
-## Hosted deployment
+## Full-backend deployment (deferred)
 
-`vercel.json` deploys the Vite frontend, Fastify container and BullMQ worker together. Neon Postgres, Upstash Redis and a private Vercel Blob store provide persistent state in Sydney. Services and Daemons use Vercel's beta runtime. The Docker image contains compiled server code and production dependencies; local databases, uploads and environment files are excluded from deployment.
-
-Production uses `AUTH_MODE=workspace`, `SIGNUP_MODE=disabled`, `PLAYGROUND_STORAGE_DRIVER=vercel_blob`, `QUEUE_MODE=bullmq`, and `OBSERVABILITY_MODE=platform`. The namespaced storage setting avoids a collision with Buildah's `STORAGE_DRIVER`. Platform monitoring uses Vercel's captured structured logs and metrics; it does not claim an external tracing/error-monitoring integration. Explicit host/origin checks, project scoping, rate limits and audit history remain enabled. Connector credentials require managed secret integration before live OAuth connectors can be enabled.
-
-For a new managed database, pull its connection into an ignored env file, then run `npm run deploy:database -- --env-file=.playground/deployment.env`. This installs pgvector and pg_trgm directly in the `extensions` schema, prepares inert compatibility roles and applies the existing migrations. It never resets an existing database. Runtime connections may use the pooled URL; migrations use the unpooled connection.
-
-The deployment repository is `AdiBoi007/playground-crm`, with production on `main`. The original Orchestra remote is retained as `orchestra-upstream`. For a manual staged release, run `npx vercel@66.1.0 deploy --prod --skip-domain`, verify the resulting deployment, then `npx vercel@66.1.0 promote <deployment-url>`. Promotion activates the worker. `npx vercel@66.1.0 daemons inspect worker` reports worker readiness.
-
-The Hobby plan's 420 GB-hour monthly daemon allowance covers about 17.5 days of one continuously running 1 GiB worker. Check the hosting plan before sustained full-month operation. Socrates still requires a server-side OpenAI API key and configured model costs; missing integrations are exposed in Settings instead of simulated.
+The former container/service/worker configuration is preserved in `deploy/vercel.full-backend.json`. It is not the active deployment configuration. See [the UI deployment guide](docs/VERCEL_UI_DEPLOYMENT.md) for the version ready to host now; the remaining backend documentation below describes the existing server implementation for future setup.
 
 ## Start Here
 

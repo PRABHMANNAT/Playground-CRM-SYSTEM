@@ -46,4 +46,24 @@ describe("local team chat", () => {
     useTeamChatStore.getState().ensure("preview", true);
     expect(useTeamChatStore.getState().workspaces.preview.conversations[0].messages.length).toBeGreaterThan(0);
   });
+  it("records each signed-in sender and keeps their reactions separate", () => {
+    const scope = "alice:workspace-one";
+    useTeamChatStore.getState().send(scope, "general", "Veer's message", undefined, "veer");
+    const message = useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0];
+    expect(message.sender).toBe("veer");
+    useTeamChatStore.getState().toggleReaction(scope, "general", message.id, "👍", "adhiraj");
+    useTeamChatStore.getState().toggleReaction(scope, "general", message.id, "👍", "prabh");
+    useTeamChatStore.getState().toggleReaction(scope, "general", message.id, "👍", "adhiraj");
+    expect(useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0].reactions["👍"]).toEqual(["prabh"]);
+  });
+  it("creates one conversation per pair and rejects messages from the third teammate", () => {
+    const scope = "alice:workspace-one";
+    const direct = useTeamChatStore.getState().workspaces[scope].conversations.filter((conversation) => conversation.id.startsWith("dm:"));
+    expect(direct).toHaveLength(3);
+    expect(direct.filter((conversation) => conversation.members.includes("veer"))).toHaveLength(2);
+    useTeamChatStore.getState().send(scope, "dm:adhiraj:prabh", "A paired conversation", undefined, "prabh");
+    expect(() => useTeamChatStore.getState().send(scope, "dm:adhiraj:prabh", "Wrong conversation", undefined, "veer")).toThrow("not a member");
+    useTeamChatStore.getState().ensure(scope, false);
+    expect(useTeamChatStore.getState().workspaces[scope].conversations.find((conversation) => conversation.id === "dm:adhiraj:prabh")?.messages).toHaveLength(1);
+  });
 });

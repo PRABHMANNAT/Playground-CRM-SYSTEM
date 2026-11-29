@@ -26,3 +26,4 @@ artifacts/ops/*.md
 supabase/.temp/
 .vercel
 .env*
+/apps/beta-web/public/local-accounts.json

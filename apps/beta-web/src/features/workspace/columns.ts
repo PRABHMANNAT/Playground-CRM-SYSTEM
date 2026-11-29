@@ -1,5 +1,5 @@
 import { OWNERS, PRIORITIES, RELATIONSHIP_CATEGORIES, RELATIONSHIP_STATUSES, TASK_CATEGORIES, TASK_STATUSES, WORK_TYPES, type RecordKind, type RecordPatch, type WorkspaceRecord } from "../../../../../shared/workspace";
-export type Column = { key: keyof RecordPatch; label: string; width: number; type?: "date" | "select"; options?: readonly string[] };
+export type Column = { key: keyof RecordPatch | "assignedBy"; label: string; width: number; type?: "date" | "select"; options?: readonly string[]; readOnly?: boolean };
 const owner: Column = { key: "owner", label: "Owner", width: 128, type: "select", options: ["", ...OWNERS] };
 export const PIPELINE_COLUMNS: Column[] = [
   { key: "name", label: "Name", width: 220 }, { key: "company", label: "Company", width: 180 }, { key: "contact", label: "Contact", width: 225 },
@@ -7,13 +7,14 @@ export const PIPELINE_COLUMNS: Column[] = [
   { key: "status", label: "Status", width: 165, type: "select", options: RELATIONSHIP_STATUSES }, { key: "lastContacted", label: "Last contacted", width: 155, type: "date" },
   { key: "nextAction", label: "Next action", width: 240 }, { key: "followUpDate", label: "Follow-up date", width: 155, type: "date" }, { key: "notes", label: "Notes", width: 280 },
 ];
-export const TASK_COLUMNS: Column[] = [{ key: "name", label: "Task", width: 330 }, owner,
+export const TASK_COLUMNS: Column[] = [{ key: "name", label: "Task", width: 300 }, { ...owner, label: "Assigned to" }, { key: "assignedBy", label: "Assigned by", width: 155, readOnly: true },
   { key: "status", label: "Status", width: 150, type: "select", options: TASK_STATUSES },
   { key: "priority", label: "Priority", width: 125, type: "select", options: PRIORITIES }, { key: "deadline", label: "Deadline", width: 155, type: "date" },
   { key: "category", label: "Category", width: 155, type: "select", options: TASK_CATEGORIES }, { key: "notes", label: "Notes", width: 300 }];
 export const WORK_TYPE_COLUMN: Column = { key: "workType", label: "Work type", width: 160, type: "select", options: WORK_TYPES };
-export function fieldValue(row: WorkspaceRecord, key: keyof RecordPatch): string { const value = row[key]; return typeof value === "string" ? value : ""; }
+export function fieldValue(row: WorkspaceRecord, key: Column["key"]): string { if (key === "assignedBy") return row.assignment?.assignedBy?.name ?? ""; const value = row[key]; return typeof value === "string" ? value : ""; }
 export function parseCell(column: Column, value: string): string {
+  if (column.readOnly) throw new Error(`${column.label} is recorded automatically and cannot be edited.`);
   const clean = value.trim();
   if (column.type === "select") {
     const match = column.options?.find((v) => v.toLowerCase() === clean.toLowerCase() || column.key === "owner" && v === "" && clean.toLowerCase() === "unassigned");

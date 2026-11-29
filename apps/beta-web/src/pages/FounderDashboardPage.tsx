@@ -8,6 +8,8 @@ import { useCompany } from "../features/company/CompanyContext";
 import { addDays, dateParts, startOfWeek } from "../../../../shared/calendar";
 import { useTeamChat } from "../features/team-chat/store";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
+import { useAuth } from "../context/AuthContext";
+import { useLocalProfiles } from "../features/accounts/localAccounts";
 
 const shortDay = (date: string) => new Intl.DateTimeFormat("en-AU", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00Z`));
 
@@ -19,8 +21,12 @@ function Section({ title, Icon, action, children }: { title: string; Icon: Lucid
 }
 
 export function FounderDashboardPage() {
-  const { founderId = "adhiraj" } = useParams();
-  const founder = FOUNDERS.find((f) => f.id === founderId);
+  const { user } = useAuth();
+  const { founderId } = useParams();
+  const profiles = useLocalProfiles((state) => state.profiles);
+  const selected = founderId ?? (FOUNDERS.some((f) => f.id === user?.id) ? user?.id : "adhiraj");
+  const defaultFounder = FOUNDERS.find((f) => f.id === selected);
+  const founder = defaultFounder ? { ...defaultFounder, name: profiles.find((p) => p.id === defaultFounder.id)?.displayName ?? defaultFounder.name } : undefined;
   const { calendar, proposals, documents, knowledge, preview, timezone, loading, error, refresh } = useCompany();
   const records = useRecords();
   const { conversations } = useTeamChat();

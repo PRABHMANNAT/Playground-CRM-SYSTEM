@@ -17,10 +17,11 @@ import {
   type ProjectSummary
 } from "../lib/api";
 import { useWorkspaceStore } from "../store/workspaceStore";
+import { ACCOUNTS_KEY, asAuthUser, initializeLocalAccounts, localSignIn, localSignOut, sessionProfile, syncLocalAccounts, useLocalProfiles } from "../features/accounts/localAccounts";
+import { useThemeStore } from "../store/themeStore";
 
 type AuthStatus = "loading" | "anonymous" | "authenticated" | "error";
 
-const DEV_USER = { id: "local", orgId: "local-org", email: "dev@local", displayName: "Local Dev", globalRole: "owner", workspaceRoleDefault: "manager" as const };
 const DEV_PROJECT: ProjectSummary = { id: "local-project", name: "Playground HQ", projectRole: "manager" };
 
 type AuthContextValue = {
@@ -44,6 +45,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const profiles = useLocalProfiles((state) => state.profiles);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
@@ -72,11 +74,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     // Sample data is opt-in; a disconnected backend must never become a demo.
     if (canUseMockFallback()) {
-      setUser(DEV_USER);
-      setProjects([DEV_PROJECT]);
-      setActiveProject(DEV_PROJECT);
-      setActiveProjectApi(DEV_PROJECT);
-      setStatus("authenticated");
+      try {
+        await initializeLocalAccounts();
+        const profile = sessionProfile();
+        setUser(profile ? asAuthUser(profile) : null);
+        setProjects(profile ? [DEV_PROJECT] : []);
+        setActiveProject(profile ? DEV_PROJECT : null);
+        if (profile) setActiveProjectApi(DEV_PROJECT);
+        setStatus(profile ? "authenticated" : "anonymous");
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Could not load local accounts.");
+        setStatus("error");
+      }
       return;
     }
 
@@ -125,9 +134,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void bootstrap();
   }, [bootstrap]);
 
+  useEffect(() => {
+    if (!canUseMockFallback()) return;
+    const sync = (event: StorageEvent) => { if (event.key === ACCOUNTS_KEY) { try { syncLocalAccounts(); } catch { /* Keep the last readable profiles. */ } } };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  useEffect(() => {
+    if (!canUseMockFallback() || !user) return;
+    const profile = profiles.find((p) => p.id === user.id);
+    if (!profile) return;
+    useWorkspaceStore.getState().setProfile(profile.displayName, profile.email);
+    useWorkspaceStore.getState().setUserRole("manager");
+    if (profile.displayName !== user.displayName || profile.email !== user.email) setUser(asAuthUser(profile));
+    if (profile.theme !== useThemeStore.getState().mode) useThemeStore.getState().setMode(profile.theme);
+  }, [profiles, user]);
+
   const signIn = useCallback(
     async (input: { email: string; password: string }) => {
       setError(null);
+      if (canUseMockFallback()) {
+        const nextUser = await localSignIn(input.email, input.password);
+        setUser(nextUser); setProjects([DEV_PROJECT]); setActiveProject(DEV_PROJECT);
+        setActiveProjectApi(DEV_PROJECT); setStatus("authenticated");
+        return;
+      }
       const nextUser = await login({ email: input.email, password: input.password });
       useWorkspaceStore.getState().clearActiveProject();
       setActiveProject(null);
@@ -207,12 +238,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    // DEV: auth is disabled, so signing out just resets the demo session
     if (canUseMockFallback()) {
-      setUser(DEV_USER);
-      setProjects([DEV_PROJECT]);
-      setActiveProject(DEV_PROJECT);
-      setActiveProjectApi(DEV_PROJECT);
+      localSignOut();
+      useWorkspaceStore.getState().clearActiveProject();
+      setUser(null); setProjects([]); setActiveProject(null); setError(null); setStatus("anonymous");
       return;
     }
     await logout();

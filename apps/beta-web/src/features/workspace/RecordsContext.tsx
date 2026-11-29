@@ -2,11 +2,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useCal
 import { apiJson } from "../../lib/api";
 import { useCompany } from "../company/CompanyContext";
 import { useAuth } from "../../context/AuthContext";
-import type { RecordOperation, WorkspaceBatchResult, WorkspaceRecord, WorkspaceSnapshot } from "../../../../../shared/workspace";
+import { type TaskActor, type RecordOperation, type WorkspaceBatchResult, type WorkspaceRecord, type WorkspaceSnapshot } from "../../../../../shared/workspace";
 import { newRecord } from "./columns";
+import { withTaskAssignment } from "./taskAssignment";
 const EMPTY: WorkspaceSnapshot = { relationships: [], tasks: [], truncated: false };
 const PREVIEW_KEY = "playground-hq-records-preview-v1";
-type Value = WorkspaceSnapshot & { loading: boolean; error: string; saveStatus: string; editable: boolean; busy: boolean; reload: () => void; mutate: (ops: RecordOperation[]) => Promise<WorkspaceBatchResult>; undo: () => Promise<void>; canUndo: boolean };
+type Value = WorkspaceSnapshot & { loading: boolean; error: string; saveStatus: string; editable: boolean; busy: boolean; reload: () => void; mutate: (ops: RecordOperation[]) => Promise<WorkspaceBatchResult>; undo: () => Promise<void>; canUndo: boolean; taskActor: TaskActor };
 const Context = createContext<Value | null>(null);
 function applyResult(snapshot: WorkspaceSnapshot, result: WorkspaceBatchResult) {
   const next = { ...snapshot, relationships: [...snapshot.relationships], tasks: [...snapshot.tasks] };
@@ -20,6 +21,7 @@ function applyResult(snapshot: WorkspaceSnapshot, result: WorkspaceBatchResult) 
 export function RecordsProvider({ children }: { children: ReactNode }) {
   const { projectId, preview, canEdit, refresh: refreshCompany, responsibilities } = useCompany();
   const { user } = useAuth(); const scope = `${user?.id}:${projectId}`;
+  const taskActor = useMemo<TaskActor>(() => ({ id: user?.id ?? "", name: user?.displayName ?? "Workspace member" }), [user?.id, user?.displayName]);
   const [state, setState] = useState({ scope, snapshot: EMPTY });
   const [loading, setLoading] = useState(false); const [error, setError] = useState("");
   const [saveStatus, setSaveStatus] = useState(""); const [busy, setBusy] = useState(false);
@@ -29,6 +31,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const previewSeedReady = preview ? responsibilities.length : 0;
   const reload = useCallback(() => setRevision((v) => v + 1), []);
+  useEffect(() => { if (!preview) return; const sync = (event: StorageEvent) => { if (event.key === PREVIEW_KEY) reload(); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, [preview, reload]);
   useEffect(() => {
     const abort = new AbortController(); setBusy(false); setLoading(!preview); setError(""); setSaveStatus(""); setUndoOps([]); setState({ scope, snapshot: EMPTY }); snapshotRef.current = EMPTY;
     if (preview) {
@@ -58,7 +61,8 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
             const rows = op.kind === "task" ? snapshotRef.current.tasks : snapshotRef.current.relationships;
             const existing = rows.find((r) => r.id === op.id) ?? deletedPreview.current.get(op.id ?? "");
             if (op.op !== "create" && (!existing || existing.version !== op.version)) throw new Error("This row changed. Refresh and try again.");
-            const record = { ...newRecord(op.kind), ...existing, ...op.values, id: existing?.id ?? crypto.randomUUID(), version: (existing?.version ?? 0) + 1, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString() } as WorkspaceRecord;
+            let record = { ...newRecord(op.kind), ...existing, ...op.values, id: existing?.id ?? crypto.randomUUID(), version: (existing?.version ?? 0) + 1, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString() } as WorkspaceRecord;
+            if (op.kind === "task" && (op.op === "create" || op.op === "update")) record = withTaskAssignment(record, existing, taskActor);
             const inverse: RecordOperation = { kind: op.kind, id: record.id, version: record.version, op: op.op === "create" ? "delete" : op.op === "delete" ? "restore" : op.op === "restore" ? "delete" : "update" };
             if (op.op === "update") inverse.values = Object.fromEntries(Object.keys(op.values ?? {}).map((key) => [key, existing?.[key as keyof WorkspaceRecord]]));
             result.records.push({ kind: op.kind, record, deleted: op.op === "delete" }); result.undo.unshift(inverse);
@@ -75,9 +79,9 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
       finally { if (activeScope.current === requestedScope) setBusy(false); }
     };
     const pending = queue.current.then(run, run); queue.current = pending.catch(() => {}); return pending;
-  }, [scope, projectId, preview, canEdit, refreshCompany]);
+  }, [scope, projectId, preview, canEdit, refreshCompany, taskActor]);
   const undo = useCallback(async () => { if (undoOps.length) { await mutate(undoOps); setUndoOps([]); } }, [undoOps, mutate]);
-  const value = useMemo(() => ({ ...(state.scope === scope ? state.snapshot : EMPTY), loading, error, saveStatus, busy, editable: (preview || canEdit) && !loading, mutate, reload, undo, canUndo: undoOps.length > 0 }), [state, scope, loading, error, saveStatus, busy, preview, canEdit, mutate, reload, undo, undoOps]);
+  const value = useMemo(() => ({ ...(state.scope === scope ? state.snapshot : EMPTY), loading, error, saveStatus, busy, editable: (preview || canEdit) && !loading, mutate, reload, undo, canUndo: undoOps.length > 0, taskActor }), [state, scope, loading, error, saveStatus, busy, preview, canEdit, mutate, reload, undo, undoOps, taskActor]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useRecords() { const value = useContext(Context); if (!value) throw new Error("RecordsProvider is required"); return value; }

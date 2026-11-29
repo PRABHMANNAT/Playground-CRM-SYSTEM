@@ -9,13 +9,18 @@ export const WORK_TYPES = ["General", "Feature", "Bug", "Release", "Infrastructu
 export type Owner = typeof OWNERS[number] | "";
 export type RecordKind = "relationship" | "task";
 export type RecordLink = { type: "relationship" | "task" | "document" | "meeting" | "decision" | "context"; id: string };
+export type TaskActor = { id: string; name: string };
+export type TaskAssignmentEvent = { id: string; actor: TaskActor; from: Owner; to: Owner; at: string; action: "created" | "assigned" | "unassigned" };
+export type TaskAssignment = { createdBy?: TaskActor; assignedBy?: TaskActor; assignedAt?: string; history: TaskAssignmentEvent[] };
 export type WorkspaceRecord = {
   id: string; version: number; createdAt: string; updatedAt: string; links: RecordLink[];
   name: string; owner: Owner; status: string; category: string; notes: string;
   company?: string; contact?: string; lastContacted?: string; nextAction?: string; followUpDate?: string;
   priority?: string; deadline?: string; workType?: string;
+  /** Read-only attribution. Local preview records it without changing API write payloads. */
+  assignment?: TaskAssignment;
 };
-export type RecordPatch = Partial<Omit<WorkspaceRecord, "id" | "version" | "createdAt" | "updatedAt">>;
+export type RecordPatch = Partial<Omit<WorkspaceRecord, "id" | "version" | "createdAt" | "updatedAt" | "assignment">>;
 export type RecordOperation = { kind: RecordKind; op: "create" | "update" | "delete" | "restore"; id?: string; version?: number; values?: RecordPatch };
 export type WorkspaceSnapshot = { relationships: WorkspaceRecord[]; tasks: WorkspaceRecord[]; truncated: boolean; expenses?: Array<{ currency: string; amount: string }>; revenue?: null };
 export type WorkspaceBatchResult = { records: Array<{ kind: RecordKind; record: WorkspaceRecord; deleted: boolean }>; undo: RecordOperation[] };
