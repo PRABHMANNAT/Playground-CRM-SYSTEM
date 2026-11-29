@@ -1,0 +1,95 @@
+import { useEffect } from "react";
+import { create } from "zustand";
+import { useAuth } from "../../context/AuthContext";
+import { FOUNDERS } from "../company/types";
+
+export type ChatAttachment = { name: string; size: number; dataUrl: string };
+export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment };
+export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct"; members: string[]; messages: TeamMessage[] };
+type WorkspaceChat = { conversations: TeamConversation[] };
+type SavedChats = Record<string, WorkspaceChat>;
+const STORAGE_KEY = "playground-team-chat-v1";
+
+function readChats(): SavedChats {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, WorkspaceChat] => {
+      const value = entry[1] as WorkspaceChat | null;
+      return Array.isArray(value?.conversations) && value.conversations.every((conversation) => typeof conversation.id === "string" && typeof conversation.name === "string" && Array.isArray(conversation.messages) && Array.isArray(conversation.members) && conversation.messages.every((message) => typeof message.text === "string" && typeof message.sender === "string" && typeof message.createdAt === "string" && message.reactions && typeof message.reactions === "object"));
+    }));
+  } catch { return {}; }
+}
+function initialWorkspace(preview: boolean): WorkspaceChat {
+  const example = (sender: string, text: string, minutes: number, pinned = false): TeamMessage => ({ id: crypto.randomUUID(), sender, text, createdAt: new Date(Date.now() - minutes * 60_000).toISOString(), pinned, reactions: {} });
+  return { conversations: [
+    { id: "general", name: "general", kind: "channel", description: "Company updates, quick questions, and the things everyone should know.", members: ["adhiraj", "veer", "prabh", "you"], messages: preview ? [
+      example("adhiraj", "A place for all of us to stay in the loop. Keep project conversations here and the decisions in Memory.", 46, true),
+      example("veer", "I’m pulling together the next outreach priorities. Let’s keep follow-ups in Pipeline so nothing gets lost.", 31),
+      example("prabh", "Sounds good. Engineering tasks are on the board, and I’ll keep the technical notes linked in Memory.", 24),
+      example("adhiraj", "Perfect. What’s the one thing each of us wants to move forward today?", 12),
+    ] : [] },
+    { id: "product", name: "product", kind: "channel", description: "Product direction, design feedback, and decisions to review.", members: ["adhiraj", "veer", "prabh", "you"], messages: preview ? [example("adhiraj", "Let’s use this channel for product feedback and link the related tasks when we have something ready to build.", 38)] : [] },
+    { id: "engineering", name: "engineering", kind: "channel", description: "Builds, technical questions, and engineering coordination.", members: ["prabh", "adhiraj", "you"], messages: preview ? [example("prabh", "Engineering context lives here. Add implementation notes to Memory and track the work in Tasks.", 35)] : [] },
+    ...FOUNDERS.map((founder): TeamConversation => ({ id: `dm-${founder.id}`, name: founder.name, kind: "direct", description: `A direct conversation with ${founder.name}.`, members: [founder.id, "you"], messages: [] })),
+  ] };
+}
+type ChatStore = {
+  workspaces: SavedChats;
+  ensure: (scope: string, preview: boolean) => void;
+  createChannel: (scope: string, name: string, description: string) => string;
+  send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment) => void;
+  togglePin: (scope: string, conversationId: string, messageId: string) => void;
+  toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string) => void;
+  sync: () => void;
+};
+export const useTeamChatStore = create<ChatStore>((set, get) => {
+  const save = (workspaces: SavedChats) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(workspaces)); }
+    catch { throw new Error("This browser could not save the message. Free some browser storage or try a smaller attachment."); }
+    set({ workspaces });
+  };
+  const update = (scope: string, conversationId: string, transform: (conversation: TeamConversation) => TeamConversation) => {
+    const workspace = get().workspaces[scope];
+    if (!workspace?.conversations.some((conversation) => conversation.id === conversationId)) throw new Error("Choose a conversation first.");
+    save({ ...get().workspaces, [scope]: { conversations: workspace.conversations.map((conversation) => conversation.id === conversationId ? transform(conversation) : conversation) } });
+  };
+  return {
+    workspaces: readChats(),
+    ensure: (scope, preview) => { if (!get().workspaces[scope]) set((state) => ({ workspaces: { ...state.workspaces, [scope]: initialWorkspace(preview) } })); },
+    createChannel: (scope, name, description) => {
+      const workspace = get().workspaces[scope];
+      if (!workspace) throw new Error("The workspace is still loading.");
+      const normalized = name.trim().toLowerCase().replace(/\s+/g, "-");
+      if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(normalized)) throw new Error("Use 2–32 letters, numbers, or hyphens for the channel name.");
+      if (workspace.conversations.some((conversation) => conversation.kind === "channel" && conversation.name === normalized)) throw new Error("A channel with this name already exists.");
+      const id = crypto.randomUUID();
+      save({ ...get().workspaces, [scope]: { conversations: [...workspace.conversations, { id, name: normalized, description: description.trim() || "A place for the team to talk.", kind: "channel", members: ["adhiraj", "veer", "prabh", "you"], messages: [] }] } });
+      return id;
+    },
+    send: (scope, id, text, attachment) => {
+      const trimmed = text.trim();
+      if (!trimmed && !attachment) return;
+      if (trimmed.length > 4000) throw new Error("Keep each message under 4,000 characters.");
+      update(scope, id, (conversation) => ({ ...conversation, messages: [...conversation.messages, { id: crypto.randomUUID(), sender: "you", text: trimmed, createdAt: new Date().toISOString(), reactions: {}, pinned: false, ...(attachment ? { attachment } : {}) }] }));
+    },
+    togglePin: (scope, id, messageId) => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: !message.pinned } : message) })),
+    toggleReaction: (scope, id, messageId, emoji) => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
+      if (message.id !== messageId) return message;
+      const participants = message.reactions[emoji] ?? [];
+      return { ...message, reactions: { ...message.reactions, [emoji]: participants.includes("you") ? participants.filter((person) => person !== "you") : [...participants, "you"] } };
+    }) })),
+    sync: () => set({ workspaces: readChats() }),
+  };
+});
+const EMPTY_CONVERSATIONS: TeamConversation[] = [];
+export function useTeamChat() {
+  const { user, activeProject } = useAuth();
+  const scope = `${user?.id ?? "anonymous"}:${activeProject?.id ?? "none"}`;
+  const preview = user?.id === "local";
+  const ensure = useTeamChatStore((state) => state.ensure);
+  const conversations = useTeamChatStore((state) => state.workspaces[scope]?.conversations ?? EMPTY_CONVERSATIONS);
+  useEffect(() => { ensure(scope, preview); }, [scope, preview, ensure]);
+  useEffect(() => { const sync = (event: StorageEvent) => { if (event.key === STORAGE_KEY) useTeamChatStore.getState().sync(); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, []);
+  return { scope, conversations, preview };
+}

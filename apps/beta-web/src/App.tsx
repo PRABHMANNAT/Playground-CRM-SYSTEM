@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { AppShell } from "./components/shell/AppShell";
 import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
@@ -9,6 +10,8 @@ import { RecordsPage } from "./pages/RecordsPage";
 import { MemoryTimelinePage } from "./pages/MemoryTimelinePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { useAuth } from "./context/AuthContext";
+
+const TeamChatPage = lazy(() => import("./pages/TeamChatPage").then((page) => ({ default: page.TeamChatPage })));
 
 function AuthenticatedRoute() {
   const { status } = useAuth();
@@ -84,6 +87,7 @@ export default function App() {
           <Route path="/tasks" element={<RecordsPage key="tasks" kind="task" />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/meet" element={<MeetPage />} />
+          <Route path="/team-chat" element={<Suspense fallback={<div className="pg-chat-loading" role="status">Opening team chat…</div>}><TeamChatPage /></Suspense>} />
           <Route path="/dashboard/" element={<FounderDashboardPage />} />
 
           <Route path="/chat" element={<ChatPage />} />

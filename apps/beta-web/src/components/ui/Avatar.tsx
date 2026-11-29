@@ -1,5 +1,6 @@
 import { createAvatar } from "@dicebear/core";
 import { avataaars } from "@dicebear/collection";
+import { findFounder, FounderAvatar } from "./FounderAvatar";
 
 const avatarSeedMap: Record<string, string> = {
   SC: "Sarah Chen",
@@ -36,6 +37,8 @@ export default function Avatar({
   name?: string;
   role?: string;
 }) {
+  const founder = findFounder(name ?? seed) ?? findFounder(seed);
+  if (founder) return <FounderAvatar person={founder.id} size={size} />;
   const resolvedSeed = resolveAvatarSeed(seed);
   const avatar = createAvatar(avataaars, {
     seed: resolvedSeed,

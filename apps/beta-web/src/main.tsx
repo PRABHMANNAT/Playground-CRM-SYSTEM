@@ -6,6 +6,8 @@ import { AuthProvider } from "./context/AuthContext";
 import { WorkspaceErrorBoundary } from "./components/WorkspaceErrorBoundary";
 import { initializeTheme } from "./store/themeStore";
 import "./index.css";
+import "./styles/playground.css";
+import "./styles/dashboard.css";
 
 // Initialize theme before first render (handles localStorage + system pref)
 initializeTheme();

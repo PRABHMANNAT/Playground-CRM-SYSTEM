@@ -98,14 +98,14 @@ export function LiveDocViewerPage() {
     >
       {selectionChat.bubbleElement}
       <div className="mx-auto max-w-[980px]">
-        <p className="font-mono text-[12px] tracking-[0.18em] text-[#B8543D]">PROJECT MEMORY</p>
+        <p className="font-mono text-[12px] tracking-[0.18em] text-[var(--terracotta)]">PROJECT MEMORY</p>
         <h1 className="mt-3 font-sans text-[40px] font-light leading-tight text-[#1A1612]">
           {title}
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-3 font-sans text-[14px] text-[#78716C]">
           <span>Source document view. Socrates citations open back to these uploaded project memory sections.</span>
           {status ? (
-            <span className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#5A5450]">
+            <span className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
               {status}
             </span>
           ) : null}
@@ -122,7 +122,7 @@ export function LiveDocViewerPage() {
                 onClick={() => setViewMode(option.id)}
                 className={[
                   "rounded-full px-4 py-2 font-sans text-[13px] transition-colors",
-                  viewMode === option.id ? "bg-[#1A1612] text-white" : "text-[#5A5450] hover:bg-[#FAF8F5]"
+                  viewMode === option.id ? "bg-[#1A1612] text-white" : "text-[var(--text-muted)] hover:bg-[var(--bg-page)]"
                 ].join(" ")}
               >
                 {option.label}
@@ -155,7 +155,7 @@ export function LiveDocViewerPage() {
                   className={[
                     "scroll-mt-10 px-8 py-7 transition-colors target:bg-[#FFF7F2]",
                     activeAnchor === section.anchorId
-                      ? "bg-[#FFF7F2] outline outline-2 outline-[#B8543D]/40"
+                      ? "bg-[#FFF7F2] outline outline-2 outline-[var(--terracotta)]/40"
                       : ""
                   ].join(" ")}
                 >
@@ -165,7 +165,7 @@ export function LiveDocViewerPage() {
                         Page {section.pageNumber}
                       </span>
                     ) : null}
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#B8543D]">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)]">
                       {sectionTitle(section)}
                     </span>
                   </div>
@@ -211,7 +211,7 @@ function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; a
           className="mx-auto min-h-[820px] max-w-[760px] rounded-sm bg-white px-12 py-12 shadow-[0_16px_45px_rgba(26,22,18,0.16)]"
         >
           <div className="mb-8 flex items-center justify-between border-b border-[rgba(26,22,18,0.08)] pb-3">
-            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B8543D]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--terracotta)]">
               {pageLabel === "Document" ? `Page ${pageIndex + 1}` : `Page ${pageLabel}`}
             </span>
             <span className="font-mono text-[11px] text-[#B8AEA7]">Project memory preview</span>
@@ -225,10 +225,10 @@ function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; a
                   key={sectionId(section)}
                   className={[
                     "scroll-mt-10 rounded-md px-2 py-1 transition-colors target:bg-[#FFF7F2]",
-                    activeAnchor === section.anchorId ? "bg-[#FFF7F2] outline outline-2 outline-[#B8543D]/40" : ""
+                    activeAnchor === section.anchorId ? "bg-[#FFF7F2] outline outline-2 outline-[var(--terracotta)]/40" : ""
                   ].join(" ")}
                 >
-                  <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#B8543D]">
+                  <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)]">
                     {sectionTitle(section)}
                   </p>
                   <p className="whitespace-pre-wrap font-serif text-[17px] leading-8 text-[#201B17]">{text}</p>

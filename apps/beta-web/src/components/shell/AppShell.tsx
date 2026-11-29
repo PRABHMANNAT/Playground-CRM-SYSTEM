@@ -6,27 +6,32 @@ import { Outlet, useLocation } from "react-router-dom";
 import { NavRail } from "./NavRail";
 import { CompanyProvider } from "../../features/company/CompanyContext";
 import { WorkspaceStatus } from "../../features/company/WorkspaceStatus";
+import { WorkspaceTopbar } from "./WorkspaceTopbar";
 
 export function AppShell() {
   const { pathname } = useLocation();
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <CompanyProvider><RecordsProvider><CopilotProvider><div className="flex h-screen overflow-hidden bg-[var(--bg-page)] text-[var(--text-default)]">
+    <CompanyProvider><RecordsProvider><CopilotProvider><div className="pg-app">
+      <a className="pg-skip-link" href="#workspace-content">Skip to content</a>
       <NavRail />
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-page)]">
+      <div className="pg-main-surface">
+        <WorkspaceTopbar />
         <WorkspaceStatus />
-        <motion.div
+        <motion.main
           key={pathname.split("/")[1]}
           initial={false}
           animate={{ opacity: 1 }}
           transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.15 }}
-          className="hq-page-enter min-h-0 flex-1"
+          id="workspace-content"
+          tabIndex={-1}
+          className="hq-page-enter pg-page-content"
         >
           <Outlet />
-        </motion.div>
-      </main>
+        </motion.main>
+      </div>
       <CopilotPanel />
     </div></CopilotProvider></RecordsProvider></CompanyProvider>
   );

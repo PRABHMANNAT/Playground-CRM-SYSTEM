@@ -4,6 +4,7 @@ import { Code2, Hash, GitBranch, CalendarDays, Database } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCompany } from "../features/company/CompanyContext";
 import { FOUNDERS } from "../features/company/types";
+import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useThemeStore } from "../store/themeStore";
 import { apiJson, createVsCodePairing, revokeVsCodeConnector, getIntegrationStatuses, getCommunicationReadiness, connectSlack, type CommunicationConnectorReadiness } from "../lib/api";
 import type { IntegrationStatus } from "../lib/types";
@@ -69,7 +70,7 @@ export function SettingsPage() {
         <div className="hq-settings-row"><span>Appearance</span><select aria-label="Appearance" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       </div></section>
       <section className="hq-settings-section"><h2 className="hq-eyebrow">Founders</h2><div className="hq-settings-card">
-        {FOUNDERS.map((founder) => <div className="hq-settings-row" key={founder.id}><div><p>{founder.name} <span className="hq-metadata">{founder.role}</span></p><p className="hq-metadata">{founder.areas.join(" · ")}</p></div><Link to={`/dashboard/${founder.id}`} className="hq-metadata underline">Dashboard</Link></div>)}
+        {FOUNDERS.map((founder) => <div className="hq-settings-row" key={founder.id}><div className="pg-founder-settings"><FounderAvatar person={founder.id} size={42} decorative /><div><p>{founder.name} <span className="hq-metadata">{founder.role}</span></p><p className="hq-metadata">{founder.areas.join(" · ")}</p></div></div><Link to={`/dashboard/${founder.id}`} className="hq-metadata underline">Dashboard</Link></div>)}
       </div></section>
     </div>
     <section className="hq-settings-section"><h2 className="hq-eyebrow">Integrations</h2><div className="hq-settings-card">

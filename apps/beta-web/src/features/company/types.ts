@@ -1,9 +1,9 @@
 import type { CalendarKey } from "../../../../../shared/calendar.js";
 export type { CalendarKey };
 export const FOUNDERS = [
-  { id: "adhiraj", name: "Adhiraj", role: "CEO", color: "var(--terracotta)", areas: ["Strategy", "Product", "Design", "Partnerships", "Investments", "Coordination"] },
-  { id: "veer", name: "Veer", role: "COO", color: "var(--teal)", areas: ["Marketing", "Outreach", "Customer acquisition", "Business operations"] },
-  { id: "prabh", name: "Prabh", role: "CTO", color: "var(--purple)", areas: ["Engineering", "AI", "Infrastructure", "Technical execution"] },
+  { id: "adhiraj", name: "Adhiraj", role: "CEO", color: "var(--terracotta)", avatar: "/founders/adhiraj.png", photoScale: "145%", photoLeft: "-22%", photoTop: "-7%", areas: ["Strategy", "Product", "Design", "Partnerships", "Investments", "Coordination"] },
+  { id: "veer", name: "Veer", role: "COO", color: "var(--teal)", avatar: "/founders/veer.jpg", photoScale: "300%", photoLeft: "-109%", photoTop: "-36%", areas: ["Marketing", "Outreach", "Customer acquisition", "Business operations"] },
+  { id: "prabh", name: "Prabh", role: "CTO", color: "var(--purple)", avatar: "/founders/prabh.jpeg", photoScale: "490%", photoLeft: "-220%", photoTop: "-215%", areas: ["Engineering", "AI", "Infrastructure", "Technical execution"] },
 ] as const;
 export type FounderId = typeof FOUNDERS[number]["id"];
 export const CALENDARS = [{ id: "company", name: "Company", color: "var(--text-muted)" }, ...FOUNDERS] as const;

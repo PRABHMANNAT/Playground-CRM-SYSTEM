@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 import type { RecordKind, RecordOperation, WorkspaceRecord } from "../../../../../shared/workspace";
 import { encodeDelimited, parseDelimited } from "../../../../../shared/spreadsheet";
 import { fieldValue, newRecord, parseCell, type Column } from "./columns";
+import { FounderAvatar } from "../../components/ui/FounderAvatar";
 type Cell = { row: number; col: number };
 type Props = { kind: RecordKind; rows: WorkspaceRecord[]; columns: Column[]; initialColumns: string[]; editable: boolean; selected: Set<string>; onSelected: (s: Set<string>) => void; onContext: (ids: string[], columns: string[]) => void; onOpen: (id: string) => void; onChange: (ops: RecordOperation[]) => Promise<unknown>; sort: { key: string; desc: boolean }; onSort: (key: string) => void; duplicates: Set<string> };
 export function Spreadsheet({ kind, rows, columns, initialColumns, editable, selected, onSelected, onContext, onOpen, onChange, sort, onSort, duplicates }: Props) {
@@ -13,7 +14,7 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
   const editingRef = useRef(editing); editingRef.current = editing;
   const [error, setError] = useState(""); const [saving, setSaving] = useState(false);
   const [scroll, setScroll] = useState({ top: 0, height: 600 }); const input = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
-  const rowHeight = 40; const start = Math.max(0, Math.floor((scroll.top - 38) / rowHeight) - 8); const end = Math.min(rows.length, start + Math.ceil(scroll.height / rowHeight) + 18);
+  const rowHeight = 48; const start = Math.max(0, Math.floor((scroll.top - 43) / rowHeight) - 8); const end = Math.min(rows.length, start + Math.ceil(scroll.height / rowHeight) + 18);
   const grid = `42px ${columns.map((c) => `${widths[c.key] ?? c.width}px`).join(" ")}`;
   const range = { r1: Math.min(active.row, anchor?.row ?? active.row), r2: Math.max(active.row, anchor?.row ?? active.row), c1: Math.min(active.col, anchor?.col ?? active.col), c2: Math.max(active.col, anchor?.col ?? active.col) };
   const rowSignature = useMemo(() => rows.map((r) => r.id).join(","), [rows]);
@@ -28,7 +29,7 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
     const next = { row: Math.max(0, Math.min(rows.length - 1, cell.row)), col: Math.max(0, Math.min(columns.length - 1, cell.col)) };
     setAnchor(extend ? anchor ?? active : null); setActive(next);
     const element = root.current; if (element) {
-      const y = next.row * rowHeight; if (y < element.scrollTop) element.scrollTop = y; if (y + 80 > element.scrollTop + element.clientHeight) element.scrollTop = y + 80 - element.clientHeight;
+      const y = next.row * rowHeight; const rowBottom = y + rowHeight + 43; if (y < element.scrollTop) element.scrollTop = y; if (rowBottom > element.scrollTop + element.clientHeight) element.scrollTop = rowBottom - element.clientHeight;
       const x = 42 + columns.slice(0, next.col).reduce((total, c) => total + (widths[c.key] ?? c.width), 0); const width = widths[columns[next.col].key] ?? columns[next.col].width;
       if (x < element.scrollLeft) element.scrollLeft = x; if (x + width > element.scrollLeft + element.clientWidth) element.scrollLeft = x + width - element.clientWidth;
       element.focus({ preventScroll: true });
@@ -92,7 +93,7 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
         {columns.map((column, ci) => { const inRange = index >= range.r1 && index <= range.r2 && ci >= range.c1 && ci <= range.c2; const value = fieldValue(row, column.key); const isEditing = editing?.id === row.id && editing.col === ci; return <div id={`cell-${kind}-${row.id}-${ci}`} role="gridcell" aria-selected={inRange} key={column.key} className={`workspace-cell ${inRange ? "is-active-cell" : ""} ${column.key === "name" ? "is-name" : ""}`} onClick={(e) => focus({ row: index, col: ci }, e.shiftKey)} onDoubleClick={() => edit({ row: index, col: ci })}>
           {isEditing ? column.type === "select" ? <select ref={(el) => { input.current = el; }} aria-label={`Edit ${column.label}`} value={editing.value} disabled={saving} onClick={(e) => e.stopPropagation()} onChange={(e) => setEditing({ ...editing, value: e.target.value })} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Escape") { setEditing(null); editingRef.current = null; focus(active); } else if (e.key === "Enter") { e.preventDefault(); void commit({ row: index + 1, col: ci }); } }}>{column.options?.map((o) => <option key={o} value={o}>{o || "Unassigned"}</option>)}</select> : <input ref={(el) => { input.current = el; }} aria-label={`Edit ${column.label}`} type={column.type === "date" ? "date" : "text"} disabled={saving} value={editing.value} onClick={(e) => e.stopPropagation()} onChange={(e) => setEditing({ ...editing, value: e.target.value })} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Escape") { setEditing(null); editingRef.current = null; focus(active); } else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); void commit(e.key === "Enter" ? { row: index + 1, col: ci } : ci === columns.length - 1 ? { row: index + 1, col: 0 } : { row: index, col: ci + 1 }); } }} />
           : column.key === "name" ? <><button className="workspace-name" onClick={(e) => { e.stopPropagation(); onOpen(row.id); }}>{value}<ExternalLink size={11} /></button>{duplicates.has(row.id) && <span className="workspace-duplicate" title="Possible duplicate. Review before merging.">Duplicate</span>}</>
-          : column.key === "owner" ? <span className="workspace-owner">{value && <i data-owner={value}>{value[0].toUpperCase()}</i>}{value ? value[0].toUpperCase() + value.slice(1) : <span className="workspace-muted">Unassigned</span>}</span>
+          : column.key === "owner" ? <span className="workspace-owner">{value && <FounderAvatar person={value} size={19} decorative />}{value ? value[0].toUpperCase() + value.slice(1) : <span className="workspace-muted">Unassigned</span>}</span>
           : column.key === "status" ? <span className="workspace-status" data-status={value}>{value}</span> : <span title={value} className={!value ? "workspace-muted" : undefined}>{value || "—"}</span>}
         </div>; })}
       </div>; })}

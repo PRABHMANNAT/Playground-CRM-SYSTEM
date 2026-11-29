@@ -86,7 +86,7 @@ function Toast({ message, visible, type = "teal" }: { message: string; visible: 
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
           className="fixed right-6 top-6 z-[600] flex items-center gap-2 rounded-xl px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-          style={{ background: type === "teal" ? "#2A9D8F" : "#C84A1F" }}
+          style={{ background: type === "teal" ? "var(--teal)" : "var(--terracotta)" }}
         >
           <Check size={13} strokeWidth={2} className="text-white" />
           <span className="font-sans text-[14px] font-medium text-white">{message}</span>
@@ -191,56 +191,56 @@ function DropZone({
         onDrop={handleDrop}
         className="relative flex h-[148px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all duration-150"
         style={{
-          borderColor: isDragging ? "#C84A1F" : uploadState === "success" ? "#2A9D8F" : "var(--border-stronger)",
+          borderColor: isDragging ? "var(--terracotta)" : uploadState === "success" ? "var(--teal)" : "var(--border-stronger)",
           background: isDragging ? "var(--tint-terracotta)" : uploadState === "success" ? "rgba(42,157,143,0.04)" : "var(--bg-inset)",
         }}
       >
         {uploadState === "uploading" ? (
           <div className="flex w-full flex-col items-center gap-3 px-8">
-            <RefreshCw size={24} strokeWidth={1.7} className="animate-spin text-[#C84A1F]" />
-            <p className="font-sans text-[14px] font-medium text-[#1A1714]">Uploading {selectedFile?.name}</p>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8E0D3]">
+            <RefreshCw size={24} strokeWidth={1.7} className="animate-spin text-[var(--terracotta)]" />
+            <p className="font-sans text-[14px] font-medium text-[var(--text-default)]">Uploading {selectedFile?.name}</p>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border-soft)]">
               <motion.div
-                className="h-full rounded-full bg-[#C84A1F]"
+                className="h-full rounded-full bg-[var(--terracotta)]"
                 animate={{ width: `${progress}%` }}
                 transition={{ ease: "linear", duration: 0.1 }}
               />
             </div>
-            <p className="font-mono text-[11px] text-[#8A8378]">{progress}%</p>
+            <p className="font-mono text-[11px] text-[var(--text-muted)]">{progress}%</p>
           </div>
         ) : uploadState === "selected" && selectedFile ? (
           <div className="flex items-center gap-4 px-6">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(200,74,31,0.08)]">
-              <FileText size={20} strokeWidth={1.7} className="text-[#C84A1F]" />
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--tint-terracotta)]">
+              <FileText size={20} strokeWidth={1.7} className="text-[var(--terracotta)]" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-sans text-[15px] font-medium text-[#1A1714]">{selectedFile.name}</p>
-              <p className="mt-0.5 font-mono text-[12px] text-[#8A8378]">
+              <p className="truncate font-sans text-[15px] font-medium text-[var(--text-default)]">{selectedFile.name}</p>
+              <p className="mt-0.5 font-mono text-[12px] text-[var(--text-muted)]">
                 {formatBytes(selectedFile.size)} · {selectedFile.name.toLowerCase().endsWith(".pdf") ? "PDF" : "DOCX"}
               </p>
             </div>
-            <button type="button" onClick={() => { setSelectedFile(null); setUploadState("idle"); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8378] hover:text-[#C84A4A]">
+            <button type="button" onClick={() => { setSelectedFile(null); setUploadState("idle"); }} className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] hover:text-[#C84A4A]">
               Remove ✕
             </button>
           </div>
         ) : uploadState === "success" ? (
           <div className="flex flex-col items-center gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(42,157,143,0.12)]">
-              <Check size={20} strokeWidth={2} className="text-[#2A9D8F]" />
+              <Check size={20} strokeWidth={2} className="text-[var(--teal)]" />
             </div>
-            <p className="font-sans text-[14px] font-medium text-[#2A9D8F]">Upload complete</p>
+            <p className="font-sans text-[14px] font-medium text-[var(--teal)]">Upload complete</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <UploadCloud size={28} strokeWidth={1.4} style={{ color: isDragging ? "#C84A1F" : "#8A8378" }} />
-            <p className="font-sans text-[14px] font-medium" style={{ color: isDragging ? "#C84A1F" : "#1A1714" }}>
+            <UploadCloud size={28} strokeWidth={1.4} style={{ color: isDragging ? "var(--terracotta)" : "var(--text-muted)" }} />
+            <p className="font-sans text-[14px] font-medium" style={{ color: isDragging ? "var(--terracotta)" : "var(--text-default)" }}>
               Drag and drop your PDF or DOCX here
             </p>
-            <p className="font-sans text-[12px] text-[#8A8378]">or</p>
+            <p className="font-sans text-[12px] text-[var(--text-muted)]">or</p>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-full border border-[#1A1714] bg-transparent px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#1A1714] transition-colors hover:bg-[#FAF7F1]"
+              className="rounded-full border border-[var(--text-default)] bg-transparent px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-default)] transition-colors hover:bg-[var(--bg-page)]"
             >
               Choose File
             </button>
@@ -248,7 +248,7 @@ function DropZone({
         )}
         <input ref={fileInputRef} type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
       </div>
-      <p className="mt-2 text-center font-mono text-[11px] text-[#C8C0B8]">Max 25 MB · PDF or DOCX only</p>
+      <p className="mt-2 text-center font-mono text-[11px] text-[var(--text-faint)]">Max 25 MB · PDF or DOCX only</p>
 
       {/* Upload button row */}
       <AnimatePresence>
@@ -259,11 +259,11 @@ function DropZone({
             exit={{ opacity: 0, height: 0 }}
             className="mt-4 flex items-center justify-between overflow-hidden"
           >
-            <p className="font-mono text-[11px] text-[#8A8378]">Stored as immutable project memory evidence.</p>
+            <p className="font-mono text-[11px] text-[var(--text-muted)]">Stored as immutable project memory evidence.</p>
             <button
               type="button"
               onClick={handleUpload}
-              className="rounded-full bg-[#C84A1F] px-6 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
+              className="rounded-full bg-[var(--terracotta)] px-6 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
             >
               Upload
             </button>
@@ -295,23 +295,23 @@ function DocMenu({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: () => v
 
   return (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-7 w-7 items-center justify-center rounded-md text-[#8A8378] transition-colors hover:bg-[#FAF7F1] hover:text-[#1A1714]">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-page)] hover:text-[var(--text-default)]">
         <MoreHorizontal size={16} strokeWidth={1.8} />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.1 }}
-            className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-[#E8E0D3] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+            className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-[var(--border-soft)] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
             {[
               { label: "Open", icon: FileText, action: () => { navigate(`/memory/docs/${doc.id}/view`); setOpen(false); } },
               { label: "Download original", icon: Download, action: () => { void download(); setOpen(false); } },
               { label: "Copy doc ID", icon: Copy, action: () => { navigator.clipboard?.writeText(doc.id); showToast("Copied to clipboard"); setOpen(false); } },
             ].map(({ label, icon: Icon, action }) => (
-              <button key={label} type="button" onClick={action} className="flex w-full items-center gap-3 px-4 py-2.5 font-sans text-[14px] text-[#1A1714] hover:bg-[#FAF7F1]">
-                <Icon size={14} strokeWidth={1.7} className="text-[#8A8378]" /> {label}
+              <button key={label} type="button" onClick={action} className="flex w-full items-center gap-3 px-4 py-2.5 font-sans text-[14px] text-[var(--text-default)] hover:bg-[var(--bg-page)]">
+                <Icon size={14} strokeWidth={1.7} className="text-[var(--text-muted)]" /> {label}
               </button>
             ))}
-            <div className="h-px bg-[#F2EDE6]" />
+            <div className="h-px bg-[var(--bg-inset)]" />
             <button type="button" disabled={!preview} title={!preview ? "Document deletion is not exposed by this backend" : undefined} onClick={() => { onRemove(); setOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 font-sans text-[14px] text-[#C84A4A] hover:bg-[rgba(200,74,74,0.04)]">
               <X size={14} strokeWidth={1.7} /> Remove from memory
             </button>
@@ -336,25 +336,25 @@ function DocCard({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: (id: st
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97 }}
         transition={{ duration: 0.18 }}
-        className="group cursor-pointer rounded-xl border border-[#E8E0D3] bg-white p-5 transition-all duration-150 hover:-translate-y-px hover:border-[#D4CABA] hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]"
+        className="group cursor-pointer rounded-xl border border-[var(--border-soft)] bg-white p-5 transition-all duration-150 hover:-translate-y-px hover:border-[var(--border-stronger)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]"
         onClick={() => navigate(`/memory/docs/${doc.id}/view`)}
       >
         <div className="flex items-start gap-4">
           {/* Icon */}
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(200,74,31,0.08)]">
-            <FileText size={20} strokeWidth={1.7} className="text-[#C84A1F]" />
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--tint-terracotta)]">
+            <FileText size={20} strokeWidth={1.7} className="text-[var(--terracotta)]" />
           </div>
 
           {/* Content */}
           <div className="min-w-0 flex-1">
-            <p className="font-sans text-[16px] font-medium text-[#1A1714]">{doc.title}</p>
-            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-[#8A8378]">
+            <p className="font-sans text-[16px] font-medium text-[var(--text-default)]">{doc.title}</p>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
               <span>{doc.filename}</span>
               <span>·</span>
               <span>{doc.uploadedAt}</span>
             </div>
-            <p className="mt-2 line-clamp-2 font-sans text-[13px] leading-relaxed text-[#5A5450]">{doc.description}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#8A8378]">
+            <p className="mt-2 line-clamp-2 font-sans text-[13px] leading-relaxed text-[var(--text-muted)]">{doc.description}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[var(--text-muted)]">
               <span>{doc.sizeLabel}</span>
               {doc.pageCount > 0 && <><span>·</span><span>{doc.pageCount} pages</span></>}
               <span>·</span>
@@ -376,13 +376,13 @@ function DocCard({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: (id: st
                 <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#E5A663]">Processing</span>
               </div>
             ) : doc.status === "failed" ? (
-              <span className="rounded-full bg-[rgba(200,74,31,0.08)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#C84A1F]">Failed</span>
+              <span className="rounded-full bg-[var(--tint-terracotta)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--terracotta)]">Failed</span>
             ) : (
-              <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#2A9D8F]">Ready</span>
+              <span className="rounded-full bg-[rgba(42,157,143,0.08)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--teal)]">Ready</span>
             )}
             {/* Socrates indexed */}
             {doc.indexed && (
-              <div title="Indexed by Socrates" className="flex items-center gap-1 text-[#C84A1F] opacity-80 hover:opacity-100">
+              <div title="Indexed by Socrates" className="flex items-center gap-1 text-[var(--terracotta)] opacity-80 hover:opacity-100">
                 <Sparkles size={12} strokeWidth={1.8} />
               </div>
             )}
@@ -396,14 +396,14 @@ function DocCard({ doc, onRemove, showToast }: { doc: RichDoc; onRemove: (id: st
       <AnimatePresence>
         {showConfirm && (
           <div className="fixed inset-0 z-[500] flex items-center justify-center">
-            <div className="absolute inset-0 bg-[#1A1714]/40" onClick={() => setShowConfirm(false)} />
+            <div className="absolute inset-0 bg-[var(--text-default)]/40" onClick={() => setShowConfirm(false)} />
             <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="relative z-10 w-full max-w-[400px] rounded-2xl bg-white p-8 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
-              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[#C84A1F]">Remove Document</p>
-              <p className="mt-3 font-sans text-[15px] leading-relaxed text-[#1A1714]">
+              <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--terracotta)]">Remove Document</p>
+              <p className="mt-3 font-sans text-[15px] leading-relaxed text-[var(--text-default)]">
                 Remove <strong>{doc.title}</strong> from project memory? Socrates will no longer be able to reference it.
               </p>
               <div className="mt-6 flex items-center justify-end gap-3">
-                <button type="button" onClick={() => setShowConfirm(false)} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[#8A8378] hover:text-[#1A1714]">Cancel</button>
+                <button type="button" onClick={() => setShowConfirm(false)} className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--text-muted)] hover:text-[var(--text-default)]">Cancel</button>
                 <button type="button" onClick={() => { onRemove(doc.id); setShowConfirm(false); showToast(`${doc.title} removed`, "terracotta"); }} className="rounded-full bg-[#C84A4A] px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.14em] text-white hover:opacity-90">
                   Remove
                 </button>
@@ -428,10 +428,10 @@ function ChannelPicker({ connectedIds, onToggle }: { connectedIds: Set<string>; 
       {/* Header */}
       <div className="mb-8 flex flex-col items-center gap-3">
         <SiSlack size={32} color="#4A154B" />
-        <p className="font-sans text-[21px] font-medium text-[#1A1714]">
+        <p className="font-sans text-[21px] font-medium text-[var(--text-default)]">
           {connectedIds.size > 0 ? "Slack channels" : "Connect Slack channels"}
         </p>
-        <p className="max-w-prose text-center font-sans text-[14px] leading-relaxed text-[#8A8378]">
+        <p className="max-w-prose text-center font-sans text-[14px] leading-relaxed text-[var(--text-muted)]">
           Choose which channels Socrates should learn from. Messages stay in Slack — Socrates only indexes content for retrieval.
         </p>
       </div>
@@ -440,24 +440,24 @@ function ChannelPicker({ connectedIds, onToggle }: { connectedIds: Set<string>; 
       <AnimatePresence>
         {connected.length > 0 && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
-            <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">Connected</p>
+            <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Connected</p>
             <div className="mb-6 flex flex-col gap-2">
               {connected.map((ch) => (
                 <motion.div
                   key={ch.id}
                   layout
-                  className="flex items-center gap-3 rounded-lg border-l-[3px] border-[#2A9D8F] bg-white px-4 py-3"
-                  style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderRight: "1px solid #E8E0D3", borderTop: "1px solid #E8E0D3", borderBottom: "1px solid #E8E0D3" }}
+                  className="flex items-center gap-3 rounded-lg border-l-[3px] border-[var(--teal)] bg-white px-4 py-3"
+                  style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderRight: "1px solid var(--border-soft)", borderTop: "1px solid var(--border-soft)", borderBottom: "1px solid var(--border-soft)" }}
                 >
-                  <Hash size={14} strokeWidth={1.8} className="text-[#2A9D8F]" />
+                  <Hash size={14} strokeWidth={1.8} className="text-[var(--teal)]" />
                   <div className="flex-1">
-                    <span className="font-mono text-[14px] text-[#1A1714]">#{ch.name}</span>
-                    <span className="ml-2 font-mono text-[11px] text-[#8A8378]">{ch.memberCount} members</span>
+                    <span className="font-mono text-[14px] text-[var(--text-default)]">#{ch.name}</span>
+                    <span className="ml-2 font-mono text-[11px] text-[var(--text-muted)]">{ch.memberCount} members</span>
                   </div>
-                  <span className="flex items-center gap-1 font-mono text-[11px] text-[#2A9D8F]">
+                  <span className="flex items-center gap-1 font-mono text-[11px] text-[var(--teal)]">
                     <Check size={11} strokeWidth={2.5} /> Connected
                   </span>
-                  <button type="button" onClick={() => onToggle(ch.id)} className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#8A8378] opacity-0 transition-opacity hover:text-[#C84A4A] group-hover:opacity-100 hover:opacity-100">
+                  <button type="button" onClick={() => onToggle(ch.id)} className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)] opacity-0 transition-opacity hover:text-[#C84A4A] group-hover:opacity-100 hover:opacity-100">
                     Disconnect
                   </button>
                 </motion.div>
@@ -470,19 +470,19 @@ function ChannelPicker({ connectedIds, onToggle }: { connectedIds: Set<string>; 
       {/* Available section */}
       {available.length > 0 && (
         <div className="w-full">
-          <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">Available Channels</p>
+          <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Available Channels</p>
           <div className="grid grid-cols-2 gap-3">
             {available.map((ch) => (
-              <div key={ch.id} className="flex items-center gap-3 rounded-lg border border-[#E8E0D3] bg-white px-4 py-3.5 transition-all hover:-translate-y-px hover:border-[#D4CABA]">
-                <Hash size={14} strokeWidth={1.8} className="text-[#8A8378]" />
+              <div key={ch.id} className="flex items-center gap-3 rounded-lg border border-[var(--border-soft)] bg-white px-4 py-3.5 transition-all hover:-translate-y-px hover:border-[var(--border-stronger)]">
+                <Hash size={14} strokeWidth={1.8} className="text-[var(--text-muted)]" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[13px] text-[#1A1714]">#{ch.name}</p>
-                  <p className="font-mono text-[11px] text-[#8A8378]">{ch.memberCount} members</p>
+                  <p className="font-mono text-[13px] text-[var(--text-default)]">#{ch.name}</p>
+                  <p className="font-mono text-[11px] text-[var(--text-muted)]">{ch.memberCount} members</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onToggle(ch.id)}
-                  className="rounded-full border border-[#E8E0D3] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#5A5450] transition-colors hover:border-[#C84A1F] hover:text-[#C84A1F]"
+                  className="rounded-full border border-[var(--border-soft)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] transition-colors hover:border-[var(--terracotta)] hover:text-[var(--terracotta)]"
                 >
                   + Connect
                 </button>
@@ -496,10 +496,10 @@ function ChannelPicker({ connectedIds, onToggle }: { connectedIds: Set<string>; 
       <div className="mt-8 w-full rounded-xl border border-[rgba(200,74,31,0.2)] bg-[#FBEEE8] px-5 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-sans text-[14px] font-medium text-[#1A1714]">Slack OAuth not configured yet?</p>
-            <p className="mt-0.5 font-sans text-[13px] text-[#8A8378]">Connect your Slack workspace first in Integrations.</p>
+            <p className="font-sans text-[14px] font-medium text-[var(--text-default)]">Slack OAuth not configured yet?</p>
+            <p className="mt-0.5 font-sans text-[13px] text-[var(--text-muted)]">Connect your Slack workspace first in Integrations.</p>
           </div>
-          <button type="button" onClick={() => navigate("/connectors?focus=slack")} className="flex-shrink-0 rounded-full bg-[#C84A1F] px-4 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-white hover:opacity-90">
+          <button type="button" onClick={() => navigate("/connectors?focus=slack")} className="flex-shrink-0 rounded-full bg-[var(--terracotta)] px-4 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-white hover:opacity-90">
             Connect Slack →
           </button>
         </div>
@@ -618,7 +618,7 @@ export function MemoryPage() {
               <div>
                 <h1 className="font-sans text-[30px] font-semibold tracking-tight text-[var(--text-default)]">Memory</h1>
               </div>
-              <p className="mt-2 flex-shrink-0 font-mono text-[11px] text-[#8A8378]">
+              <p className="mt-2 flex-shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
                 {docs.length} docs · {preview ? "Demo library" : "Shared company sources"}
               </p>
             </div>
@@ -626,19 +626,19 @@ export function MemoryPage() {
             {/* Workspace selector (multi-project) */}
             {projects.length > 1 && (
               <div className="relative mb-8 max-w-[460px]">
-                <p className="font-mono text-[12px] tracking-[0.16em] text-[#8A8378]">WORKSPACE</p>
+                <p className="font-mono text-[12px] tracking-[0.16em] text-[var(--text-muted)]">WORKSPACE</p>
                 <button type="button" onClick={() => setWorkspaceMenuOpen((o) => !o)}
-                  className="mt-2 flex w-full items-center justify-between gap-4 rounded-2xl border border-[#E8E0D3] bg-white px-4 py-3.5 font-sans text-[15px] text-[#1A1714] shadow-[0_4px_20px_rgba(0,0,0,0.04)] transition-colors hover:border-[#C84A1F]/40">
+                  className="mt-2 flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--border-soft)] bg-white px-4 py-3.5 font-sans text-[15px] text-[var(--text-default)] shadow-[0_4px_20px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--terracotta)]/40">
                   <span className="truncate">{activeProject?.name ?? "Choose workspace"}</span>
-                  <TbChevronDown className={`h-4 w-4 flex-shrink-0 text-[#C84A1F] transition-transform ${workspaceMenuOpen ? "rotate-180" : ""}`} />
+                  <TbChevronDown className={`h-4 w-4 flex-shrink-0 text-[var(--terracotta)] transition-transform ${workspaceMenuOpen ? "rotate-180" : ""}`} />
                 </button>
                 <AnimatePresence>
                   {workspaceMenuOpen && (
                     <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.14 }}
-                      className="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-[#E8E0D3] bg-white p-2 shadow-[0_18px_50px_rgba(0,0,0,0.12)]">
+                      className="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-white p-2 shadow-[0_18px_50px_rgba(0,0,0,0.12)]">
                       {projects.map((p) => (
                         <button key={p.id} type="button" onClick={() => { void selectProject(p.id); setWorkspaceMenuOpen(false); }}
-                          className={`block w-full rounded-xl px-3 py-2.5 text-left font-sans text-[14px] transition-colors ${activeProject?.id === p.id ? "bg-[#1A1714] text-white" : "text-[#3D3834] hover:bg-[#FAF7F1]"}`}>
+                          className={`block w-full rounded-xl px-3 py-2.5 text-left font-sans text-[14px] transition-colors ${activeProject?.id === p.id ? "bg-[var(--text-default)] text-white" : "text-[#3D3834] hover:bg-[var(--bg-page)]"}`}>
                           {p.name}
                         </button>
                       ))}
@@ -652,18 +652,18 @@ export function MemoryPage() {
             {loadError && <p className="hq-status hq-error" role="alert">Memory unavailable: {loadError}</p>}
             {preview && <p className="hq-metadata mb-4">Demo documents and Slack channels · Uploads and channel connections are simulated in local preview.</p>}
             {/* Upload card */}
-            <div className="mb-8 rounded-xl border border-[#E8E0D3] bg-white p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+            <div className="mb-8 rounded-xl border border-[var(--border-soft)] bg-white p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
               <div className="mb-5 flex items-start justify-between">
                 <div>
-                  <p className="font-mono text-[12px] uppercase tracking-[0.16em] text-[#8A8378]">Upload</p>
-                  <p className="mt-1.5 font-sans text-[19px] font-medium text-[#1A1714]">Add project documents</p>
-                  <p className="mt-1.5 font-sans text-[14px] leading-relaxed text-[#8A8378]">
+                  <p className="font-mono text-[12px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Upload</p>
+                  <p className="mt-1.5 font-sans text-[19px] font-medium text-[var(--text-default)]">Add project documents</p>
+                  <p className="mt-1.5 font-sans text-[14px] leading-relaxed text-[var(--text-muted)]">
                     Documents are stored in the shared workspace.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   {["PDF", "DOCX"].map((f) => (
-                    <span key={f} className="rounded-full bg-[rgba(200,74,31,0.06)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#C84A1F]">{f}</span>
+                    <span key={f} className="rounded-full bg-[rgba(200,74,31,0.06)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--terracotta)]">{f}</span>
                   ))}
                 </div>
               </div>
@@ -672,8 +672,8 @@ export function MemoryPage() {
 
             {/* Search bar */}
             <div className="mb-7 flex h-14 items-center gap-3 rounded-xl border px-5 transition-all duration-150"
-              style={{ background: "var(--bg-card)", borderColor: searchFocused ? "#C84A1F" : "var(--border-soft)", boxShadow: searchFocused ? "0 0 0 2px rgba(200,74,31,0.15)" : "0 2px 8px rgba(0,0,0,0.04)" }}>
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ color: searchFocused ? "#C84A1F" : "#8A8378", flexShrink: 0, transition: "color 150ms" }}>
+              style={{ background: "var(--bg-card)", borderColor: searchFocused ? "var(--terracotta)" : "var(--border-soft)", boxShadow: searchFocused ? "0 0 0 2px rgba(200,74,31,0.15)" : "0 2px 8px rgba(0,0,0,0.04)" }}>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ color: searchFocused ? "var(--terracotta)" : "var(--text-muted)", flexShrink: 0, transition: "color 150ms" }}>
                 <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.6" />
                 <path d="M12.5 12.5L15.5 15.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
               </svg>
@@ -685,13 +685,13 @@ export function MemoryPage() {
                 onBlur={() => setSearchFocused(false)}
                 onKeyDown={handleSearchKey}
                 placeholder={SEARCH_PLACEHOLDERS[placeholderIndex]}
-                className="min-w-0 flex-1 bg-transparent font-sans text-[15px] text-[#1A1714] outline-none placeholder:text-[#C8C0B8] placeholder:transition-all"
+                className="min-w-0 flex-1 bg-transparent font-sans text-[15px] text-[var(--text-default)] outline-none placeholder:text-[var(--text-faint)] placeholder:transition-all"
               />
-              <kbd className="flex-shrink-0 rounded-md border border-[#E8E0D3] bg-[#FAF7F1] px-2.5 py-1 font-mono text-[12px] text-[#8A8378]">⌘K</kbd>
+              <kbd className="flex-shrink-0 rounded-md border border-[var(--border-soft)] bg-[var(--bg-page)] px-2.5 py-1 font-mono text-[12px] text-[var(--text-muted)]">⌘K</kbd>
             </div>
 
             {/* Tabs */}
-            <div className="mb-7 flex border-b border-[#E8E0D3]">
+            <div className="mb-7 flex border-b border-[var(--border-soft)]">
               {(["all", "source-docs", "communications"] as MemoryTab[]).map((tab) => {
                 const labels = { all: "All", "source-docs": "Source Docs", communications: "Communications" };
                 const count = preview ? connectedChannels.size : communicationCount;
@@ -702,13 +702,13 @@ export function MemoryPage() {
                     <button
                       type="button"
                       onClick={() => setActiveTab(tab)}
-                      className={`px-5 py-3 font-mono text-[12px] uppercase tracking-[0.14em] transition-colors ${active ? "text-[#1A1714]" : "text-[#8A8378] hover:text-[#5A5450]"}`}
+                      className={`px-5 py-3 font-mono text-[12px] uppercase tracking-[0.14em] transition-colors ${active ? "text-[var(--text-default)]" : "text-[var(--text-muted)] hover:text-[var(--text-muted)]"}`}
                     >
                       {labels[tab]}
-                      <span className={`ml-1.5 ${active ? "text-[#8A8378]" : "text-[#C8C0B8]"}`}>({counts[tab]})</span>
+                      <span className={`ml-1.5 ${active ? "text-[var(--text-muted)]" : "text-[var(--text-faint)]"}`}>({counts[tab]})</span>
                     </button>
                     {active && (
-                      <motion.div layoutId="tab-underline" className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-[#C84A1F]" />
+                      <motion.div layoutId="tab-underline" className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-[var(--terracotta)]" />
                     )}
                   </div>
                 );
@@ -720,7 +720,7 @@ export function MemoryPage() {
               {/* Source docs section */}
               {(showDocs) && (
                 <motion.div key="docs-section" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-8">
-                  {showAll && <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">Source Documents</p>}
+                  {showAll && <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Source Documents</p>}
                   <div className="flex flex-col gap-3">
                     <AnimatePresence mode="popLayout">
                       {docsInAll.map((doc) => (
@@ -728,13 +728,13 @@ export function MemoryPage() {
                       ))}
                     </AnimatePresence>
                     {docs.length === 0 && (
-                      <div className="rounded-xl border border-[#E8E0D3] bg-white px-6 py-8 text-center">
-                        <p className="font-sans text-[15px] text-[#8A8378]">No documents uploaded yet. Drag a PDF or DOCX above to get started.</p>
+                      <div className="rounded-xl border border-[var(--border-soft)] bg-white px-6 py-8 text-center">
+                        <p className="font-sans text-[15px] text-[var(--text-muted)]">No documents uploaded yet. Drag a PDF or DOCX above to get started.</p>
                       </div>
                     )}
                   </div>
                   {showAll && filteredDocs.length > 3 && (
-                    <button type="button" onClick={() => setActiveTab("source-docs")} className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C84A1F] hover:underline">
+                    <button type="button" onClick={() => setActiveTab("source-docs")} className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)] hover:underline">
                       Show all {filteredDocs.length} docs →
                     </button>
                   )}
@@ -744,12 +744,12 @@ export function MemoryPage() {
               {/* Communications section */}
               {showComms && (
                 <motion.div key="comms-section" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  {showAll && <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8378]">Communications</p>}
-                  <div className="rounded-xl border border-[#E8E0D3] bg-white p-7">
+                  {showAll && <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Communications</p>}
+                  <div className="rounded-xl border border-[var(--border-soft)] bg-white p-7">
                     {preview ? <ChannelPicker connectedIds={connectedChannels} onToggle={toggleChannel} /> : <CommunicationMemory onCount={setCommunicationCount} />}
                   </div>
                   {showAll && connectedChannels.size > 0 && (
-                    <button type="button" onClick={() => setActiveTab("communications")} className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C84A1F] hover:underline">
+                    <button type="button" onClick={() => setActiveTab("communications")} className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)] hover:underline">
                       Show all channels →
                     </button>
                   )}
