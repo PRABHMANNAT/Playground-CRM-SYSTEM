@@ -6,6 +6,7 @@ import { RecordDetail } from "../features/workspace/RecordDetail";
 import { NewTaskDialog } from "../features/workspace/NewTaskDialog";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useRecords } from "../features/workspace/RecordsContext";
+import { useAuth } from "../context/AuthContext";
 import { useCompany } from "../features/company/CompanyContext";
 import { PIPELINE_COLUMNS, TASK_COLUMNS, fieldValue, parseCell, newRecord } from "../features/workspace/columns";
 import { useCopilotStore } from "../features/copilot/store";
@@ -14,6 +15,7 @@ import { parseDelimited, encodeDelimited } from "../../../../shared/spreadsheet"
 import { dateParts, addDays } from "../../../../shared/calendar";
 const labels = ["All", "Customers", "Investors", "Partners", "Experts", "Testers"];
 export function RecordsPage({ kind }: { kind: RecordKind }) {
+  const { user } = useAuth();
   const pipeline = kind === "relationship"; const store = useRecords(); const { preview, timezone } = useCompany();
   const [params, setParams] = useSearchParams(); const [view, setView] = useState<"sheet" | "board">(params.get("view") === "board" ? "board" : "sheet");
   const [owner, setOwner] = useState(params.get("owner") ?? ""); const [category, setCategory] = useState(params.get("category") ?? ""); const [status, setStatus] = useState(params.get("status") ?? "");
@@ -21,7 +23,7 @@ export function RecordsPage({ kind }: { kind: RecordKind }) {
   const remembered = useRef(useCopilotStore.getState().context);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [taskScope, setTaskScope] = useState<"all" | "mine" | "assigned">(() => params.get("scope") === "mine" ? "mine" : params.get("scope") === "assigned" ? "assigned" : "all");
-  const actorOwner = OWNERS.find((member) => member === store.taskActor.id || member === store.taskActor.name.toLowerCase()) ?? "";
+  const actorOwner = OWNERS.find((member) => member === user?.founderId || member === store.taskActor.id || member === store.taskActor.name.toLowerCase()) ?? "";
   const [sort, setSort] = useState({ key: params.get("sort") ?? "createdAt", desc: params.get("order") === "desc" }); const [selected, setSelected] = useState(new Set<string>(remembered.current.page === (pipeline ? "pipeline" : "tasks") ? remembered.current.selection?.ids : [])); const [selection, setSelection] = useState<{ ids: string[]; columns: string[] }>(remembered.current.page === (pipeline ? "pipeline" : "tasks") && remembered.current.selection ? remembered.current.selection : { ids: [], columns: [] });
   const [error, setError] = useState(""); const [bulkField, setBulkField] = useState("status"); const [bulkValue, setBulkValue] = useState(""); const [deleteOpen, setDeleteOpen] = useState(false);
   const [importRows, setImportRows] = useState<RecordPatch[] | null>(null); const file = useRef<HTMLInputElement>(null); const importDialog = useRef<HTMLDialogElement>(null); const deleteDialog = useRef<HTMLDialogElement>(null);

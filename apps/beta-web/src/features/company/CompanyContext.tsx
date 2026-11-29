@@ -19,14 +19,14 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const { activeProject, user } = useAuth();
   const projectId = activeProject?.id ?? "";
   const preview = canUseMockFallback();
-  const profileZone = useLocalProfiles((state) => state.profiles.find((profile) => profile.id === user?.id)?.timezone);
+  const profileZone = useLocalProfiles((state) => state.profiles.find((profile) => profile.id === user?.id || profile.userId === user?.id)?.timezone);
   const previewData = useMemo(buildCompanyPreview, []);
   useLayoutEffect(() => { useChatStore.getState().resetWorkspace(`${user?.id ?? ""}:${projectId}`, preview); }, [user?.id, projectId, preview]);
   // A founder dashboard is a view over this snapshot, never a new workspace.
   const [snapshot, setSnapshot] = useState<Snapshot>(() => empty(projectId));
   const [version, setVersion] = useState(0);
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
-  useEffect(() => { if (preview && profileZone) setTimezone(profileZone); }, [preview, profileZone]);
+  useEffect(() => { if (profileZone) setTimezone(profileZone); }, [profileZone]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
     const controller = new AbortController();

@@ -1,48 +1,16 @@
 # Playground CRM
 
-This branch includes the Playground company workspace in `apps/beta-web` and the existing Orchestra API, retrieval, audit and approval services.
+Playground CRM includes the company workspace in apps/beta-web and the Fastify API, PostgreSQL database, audit/approval services, and background worker. Adhiraj, Veer, and Prabh have individual authenticated accounts. Tasks retain creator and assignment history; profiles and team conversations persist in the shared database.
 
-## UI preview and Vercel deployment
+## Run and deploy
 
-The current version is a UI-only workspace with individual sign-ins for Adhiraj, Veer, and Prabh, task assignment history, internal chat, and personal profile settings. The full backend remains deferred.
+See [Shared CRM backend](docs/CRM_BACKEND.md) for current local setup, account provisioning, Vercel configuration, and verification. The local frontend runs on port **5178**, the API on **5177**, and the isolated database on **55432**.
 
-- Vercel setup: [Deploy the CRM UI](docs/VERCEL_UI_DEPLOYMENT.md). Import `PRABHMANNAT/Playground-CRM-SYSTEM` with the repository root selected; root `vercel.json` builds only the frontend.
-- Local preview: [Local account setup](LOCAL_PREVIEW_ACCOUNTS.md). Use port 5178 and `VITE_PREVIEW_MODE=true` in the frontend's ignored `.env.local`.
-- Configure `PLAYGROUND_PREVIEW_ACCOUNTS_JSON` in Vercel from your generated local account seed before deploying. Passwords and account seeds are excluded from Git.
-- All preview data stays in the current browser. Live shared data, server authentication, and message delivery require the backend later.
+Root vercel.json deploys the frontend, API, and worker together in Singapore. Hosted resources are Neon PostgreSQL, Upstash Redis, and private Vercel Blob storage. Server secrets and founder account seeds are excluded from Git.
 
-## Run the full backend locally (later)
+The browser-only preview remains an optional development mode; its configuration is archived at deploy/vercel.ui-only.json. Browser-local records are retained on their original device and are not automatically copied into the shared workspace.
 
-Install Node.js, PostgreSQL with pgvector, and Redis. On this Mac, the launcher uses the installed PostgreSQL 18 and Redis binaries.
-
-```sh
-npm ci
-npm --prefix apps/beta-web ci
-npm run playground
-```
-
-Open **http://127.0.0.1:5173**. The launcher prepares the database, applies migrations, and starts the API, background worker and frontend. No login or signup is required. `Ctrl+C` stops the app processes; PostgreSQL and Redis remain running, and the same records load next time.
-
-- `npm run playground:setup` prepares just the database and queue.
-- `.env` holds ignored local configuration and generated local secrets. Existing configuration is preserved.
-- `.playground/postgres/` contains the persistent database, isolated from other PostgreSQL installations, on port 55432.
-- `.playground/redis/` contains the durable background queue, on port 56379.
-- `storage/` contains original uploaded files. `.playground/*.log` contains service logs.
-- The API runs at `http://127.0.0.1:3000`. `/v1/workspace/bootstrap` checks the database connection and reports integration availability.
-
-`AUTH_MODE=workspace` provisions one persistent shared workspace identity. Requests still use the existing project permissions, record versions, approvals and audits; all changes are attributed to that shared identity. Founders are record owners and dashboard views, with no separate accounts. Other Orchestra deployments retain token authentication with `AUTH_MODE=required`. Local services bind to loopback; this command does not publish a public deployment.
-
-Socrates uses the existing OpenAI integration. A securely configured `OPENAI_API_KEY` is required for real answers and semantic indexing. Restart the app after connecting it. Without a key, records, calendars, notes and file storage work; AI shows an unavailable state and never generates simulated answers. Notes retain lexical indexing. Existing documents can be reprocessed through the document API after AI is connected.
-
-Slack, Google Calendar and GitHub retain their existing OAuth/App integrations and require their own provider configuration and account connections. Settings reports these states and enables connection actions when configured. The native shared calendar and manual meeting links work independently of external calendar sync.
-
-Preview data is disabled by default. `VITE_PREVIEW_MODE=true` explicitly enables browser-local previews, including the hosted UI build. The frontend uses a same-origin API proxy locally; separate frontend deployments can set `VITE_API_URL`.
-
-Validation: `npm run typecheck`, `npm --prefix apps/beta-web run build`, and `npm test`. Set `PLAYGROUND_PG_TESTS=1` for real PostgreSQL persistence/concurrency/access tests; `PLAYGROUND_TEST_DATABASE_URL` optionally selects a test server. These tests create and remove only random test schemas.
-
-## Full-backend deployment (deferred)
-
-The former container/service/worker configuration is preserved in `deploy/vercel.full-backend.json`. It is not the active deployment configuration. See [the UI deployment guide](docs/VERCEL_UI_DEPLOYMENT.md) for the version ready to host now; the remaining backend documentation below describes the existing server implementation for future setup.
+AI generation and external OAuth integrations require their own provider credentials. Without an AI key, Socrates displays an unavailable state. Core CRM records, task assignment, calendars, chat, profiles, and private file storage operate independently of AI.
 
 ## Start Here
 

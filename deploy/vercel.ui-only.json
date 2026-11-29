@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm --prefix apps/beta-web ci --include=dev",
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "apps/beta-web/dist",
+  "rewrites": [
+    { "source": "/((?!assets/|founders/|local-accounts\\.json$|favicon\\.svg$).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/local-accounts.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

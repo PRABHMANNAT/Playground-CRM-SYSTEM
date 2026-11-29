@@ -230,7 +230,7 @@ describe("AuthService refresh token safety", () => {
       statusCode: 401,
       code: "invalid_credentials"
     });
-    expect(prisma.user.findMany).toHaveBeenCalledWith({ where: { email: "owner@trusted.example", isActive: true } });
+    expect(prisma.user.findMany).toHaveBeenCalledWith({ where: { OR: [{ email: "owner@trusted.example" }, { username: "owner@trusted.example" }], isActive: true } });
   });
 
   it("blocks public signup when signup mode is disabled before creating orgs or users", async () => {

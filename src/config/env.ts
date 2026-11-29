@@ -183,7 +183,7 @@ const envSchema = z.object({
   ),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().optional(),
-  REDIS_URL: z.string().default("redis://localhost:6379"),
+  REDIS_URL: z.string().default(process.env.KV_URL || "redis://localhost:6379"),
   QUEUE_MODE: z.enum(["bullmq", "inline"]).default("bullmq"),
   QUEUE_PREFIX: z.string().default("orchestra"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
@@ -860,7 +860,7 @@ const envSchema = z.object({
       "SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M",
       "SOCRATES_EMBEDDING_COST_PER_1M"
     ] as const) {
-      if (value[field] <= 0 && !(value.AUTH_MODE === "workspace" && !value.OPENAI_API_KEY)) {
+      if (value[field] <= 0 && value.OPENAI_API_KEY) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],

@@ -24,7 +24,7 @@ export function FounderDashboardPage() {
   const { user } = useAuth();
   const { founderId } = useParams();
   const profiles = useLocalProfiles((state) => state.profiles);
-  const selected = founderId ?? (FOUNDERS.some((f) => f.id === user?.id) ? user?.id : "adhiraj");
+  const selected = founderId ?? user?.founderId ?? (FOUNDERS.some((f) => f.id === user?.id) ? user?.id : "adhiraj");
   const defaultFounder = FOUNDERS.find((f) => f.id === selected);
   const founder = defaultFounder ? { ...defaultFounder, name: profiles.find((p) => p.id === defaultFounder.id)?.displayName ?? defaultFounder.name } : undefined;
   const { calendar, proposals, documents, knowledge, preview, timezone, loading, error, refresh } = useCompany();

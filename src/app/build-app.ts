@@ -1,3 +1,4 @@
+import { registerTeamChatRoutes } from "../modules/team-chat/routes.js";
 import { registerWorkspaceRoutes } from "../modules/workspace/routes.js";
 import { registerWorkspaceAccess } from "../modules/workspace/access.js";
 import Fastify from "fastify";
@@ -154,6 +155,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerSocratesRoutes, { prefix: "/v1" });
   await app.register(registerEditorConnectorRoutes, { prefix: "/v1" });
   await app.register(registerWorkspaceRoutes, { prefix: "/v1" });
+  await app.register(registerTeamChatRoutes, { prefix: "/v1" });
   await app.register(registerSocratesActionRoutes, { prefix: "/v1" });
   await app.register(registerDashboardRoutes, { prefix: "/v1" });
   await app.register(registerProjectOpsRoutes, { prefix: "/v1" });

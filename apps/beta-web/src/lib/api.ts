@@ -12,6 +12,8 @@ export interface AuthUser {
   orgId: string;
   email: string;
   displayName: string;
+  username?: string | null;
+  founderId?: string | null;
   globalRole: string;
   workspaceRoleDefault: "manager" | "dev" | "client";
 }
@@ -145,7 +147,14 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function refreshAccessToken() {
+let pendingRefresh: Promise<boolean> | null = null;
+function refreshAccessToken(): Promise<boolean> {
+  if (pendingRefresh) return pendingRefresh;
+  pendingRefresh = performRefresh().finally(() => { pendingRefresh = null; });
+  return pendingRefresh;
+}
+
+async function performRefresh() {
   if (isWorkspaceMode()) return false;
   const refreshToken = readToken(REFRESH_TOKEN_KEY);
   if (!refreshToken) return false;
@@ -270,7 +279,7 @@ export async function createProject(input: { name: string; description?: string 
 export async function loadActiveProject() {
   const projects = await listProjects();
   const currentId = useWorkspaceStore.getState().activeProjectId;
-  const project = projects.find((item) => item.id === currentId) ?? null;
+  const project = projects.find((item) => item.id === currentId) ?? projects[0] ?? null;
   if (project) {
     useWorkspaceStore.getState().setActiveProject(project.id, project.name);
   } else {

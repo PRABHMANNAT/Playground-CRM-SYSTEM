@@ -5,6 +5,7 @@ import {
   isWorkspaceMode,
   canUseMockFallback,
   getMe,
+  apiJson,
   hasAccessToken,
   joinWorkspace as joinWorkspaceApi,
   loadActiveProject,
@@ -19,6 +20,7 @@ import {
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { ACCOUNTS_KEY, asAuthUser, initializeLocalAccounts, localSignIn, localSignOut, sessionProfile, syncLocalAccounts, useLocalProfiles } from "../features/accounts/localAccounts";
 import { useThemeStore } from "../store/themeStore";
+import type { LocalProfile } from "../features/accounts/localAccounts";
 
 type AuthStatus = "loading" | "anonymous" | "authenticated" | "error";
 
@@ -32,6 +34,7 @@ type AuthContextValue = {
   error: string | null;
   capabilities: WorkspaceCapabilities | null;
   retry: () => Promise<void>;
+  refreshUser: () => Promise<void>;
   signIn: (input: { email: string; password: string }) => Promise<void>;
   createAccount: (input: { orgName: string; displayName: string; email: string; password: string; projectName: string }) => Promise<void>;
   joinWorkspace: (input: { email: string; code: string }) => Promise<void>;
@@ -52,6 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<WorkspaceCapabilities | null>(null);
+  const refreshUser = useCallback(async () => {
+    const nextUser = await getMe();
+    setUser(nextUser);
+    const directory = await apiJson<LocalProfile[]>("/v1/auth/directory");
+    useLocalProfiles.setState({ profiles: directory });
+    const profile = directory.find((person) => person.userId === nextUser.id);
+    if (profile) useThemeStore.getState().setMode(profile.theme);
+  }, []);
 
   const refreshProject = useCallback(async () => {
     if (canUseMockFallback()) return DEV_PROJECT;
@@ -89,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    localSignOut();
     if (isWorkspaceMode()) {
       try {
         const workspace = await bootstrapWorkspace();
@@ -115,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     try {
       const nextUser = await getMe();
+      await refreshUser();
       const nextProject = await refreshProject();
       setUser(nextUser);
       setActiveProject(nextProject);
@@ -122,13 +135,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Session expired");
-      await logout();
+      await logout().catch(() => undefined);
       setUser(null);
       setActiveProject(null);
       setProjects([]);
       setStatus("anonymous");
     }
-  }, [refreshProject]);
+  }, [refreshProject, refreshUser]);
 
   useEffect(() => {
     void bootstrap();
@@ -160,13 +173,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const nextUser = await login({ email: input.email, password: input.password });
+      await refreshUser();
       useWorkspaceStore.getState().clearActiveProject();
       setActiveProject(null);
       setUser(nextUser);
       await refreshProjects();
       setStatus("authenticated");
     },
-    [refreshProjects]
+    [refreshProjects, refreshUser]
   );
 
   const createAccount = useCallback(
@@ -244,7 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null); setProjects([]); setActiveProject(null); setError(null); setStatus("anonymous");
       return;
     }
-    await logout();
+    try { await logout(); } catch { /* logout clears local credentials even when a session has expired. */ }
     useWorkspaceStore.getState().clearActiveProject();
     setUser(null);
     setActiveProject(null);
@@ -261,6 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       capabilities,
       retry: bootstrap,
+      refreshUser,
       signIn,
       createAccount,
       joinWorkspace,
@@ -270,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProject,
       refreshProjects
     }),
-    [activeProject, bootstrap, capabilities, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user]
+    [activeProject, bootstrap, capabilities, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

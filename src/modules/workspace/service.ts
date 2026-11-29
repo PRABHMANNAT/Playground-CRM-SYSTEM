@@ -4,6 +4,7 @@ import type { ProjectService } from "../projects/service.js";
 import type { AuditService } from "../audit/service.js";
 import { batchSchema, relationshipValues, taskValues } from "./schemas.js";
 import type { RecordKind, RecordLink, RecordOperation, RecordPatch, WorkspaceRecord, WorkspaceBatchResult, WorkspaceSnapshot } from "../../../shared/workspace.js";
+import { withTaskAssignment } from "../../../shared/task-assignment.js";
 const statusToDb = { "To do": "open", "In progress": "in_progress", Blocked: "blocked", Done: "done" } as const;
 const statusFromDb = { open: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? "";
@@ -11,7 +12,8 @@ export function relationshipDto(r: ProjectRelationship): WorkspaceRecord {
   return { id: r.id, version: r.version, name: r.name, company: r.company, contact: r.contact, owner: r.ownerKey as WorkspaceRecord["owner"], category: r.category, status: r.status, notes: r.notes, lastContacted: day(r.lastContacted), nextAction: r.nextAction, followUpDate: day(r.followUpDate), links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
 }
 export function taskDto(r: ProjectResponsibility): WorkspaceRecord {
-  return { id: r.id, version: r.version, name: r.title, owner: r.ownerKey as WorkspaceRecord["owner"], status: statusFromDb[r.status], category: r.category, notes: r.description ?? "", priority: r.priority, deadline: day(r.deadline), workType: r.workType, links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
+  const saved = r.assignmentJson as unknown as WorkspaceRecord["assignment"];
+  return { id: r.id, version: r.version, name: r.title, owner: r.ownerKey as WorkspaceRecord["owner"], status: statusFromDb[r.status], category: r.category, notes: r.description ?? "", priority: r.priority, deadline: day(r.deadline), workType: r.workType, links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), ...(Array.isArray(saved?.history) ? { assignment: saved } : {}) };
 }
 export class WorkspaceService {
   constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly audit: AuditService) {}
@@ -57,6 +59,7 @@ export class WorkspaceService {
     await this.projects.ensureProjectMemberCanManageTeamContext(projectId, actor);
     const parsed = batchSchema.parse({ operations });
     const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { orgId: true } });
+    const assigningActor = parsed.operations.some((op) => op.kind === "task") ? await this.prisma.user.findUniqueOrThrow({ where: { id: actor }, select: { id: true, displayName: true } }) : null;
     const apply = async (tx: Prisma.TransactionClient) => {
       const result: WorkspaceBatchResult = { records: [], undo: [] };
       for (const op of parsed.operations) {
@@ -79,6 +82,10 @@ export class WorkspaceService {
           const updated = op.kind === "task" ? await tx.projectResponsibility.updateMany({ where, data }) : await tx.projectRelationship.updateMany({ where, data });
           if (updated.count !== 1) throw new AppError(409, "Another edit was saved first. Refresh and retry.", "record_conflict");
           row = (await this.find(tx, projectId, op.kind, op.id!))!;
+        }
+        if (op.kind === "task" && assigningActor && ["create", "update"].includes(op.op) && (!before || before.owner !== row.ownerKey)) {
+          const attributed = withTaskAssignment(taskDto(row as ProjectResponsibility), before ?? undefined, { id: actor, name: assigningActor.displayName });
+          row = await tx.projectResponsibility.update({ where: { id: row.id }, data: { assignmentJson: attributed.assignment as unknown as Prisma.InputJsonValue } });
         }
         const after = op.kind === "task" ? taskDto(row as ProjectResponsibility) : relationshipDto(row as ProjectRelationship);
         await this.audit.recordWithClient(tx as Pick<PrismaClient, "auditEvent">, { orgId: project.orgId, projectId, actorUserId: actor, entityType: op.kind === "task" ? "project_responsibility" : "project_relationship", entityId: row.id, eventType: `workspace_${op.op}`, payload: { source, before, after } });

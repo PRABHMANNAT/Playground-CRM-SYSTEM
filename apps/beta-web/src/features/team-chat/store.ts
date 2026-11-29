@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useAuth } from "../../context/AuthContext";
 import { FOUNDERS } from "../company/types";
-import { canUseMockFallback } from "../../lib/api";
+import { apiJson, canUseMockFallback } from "../../lib/api";
 import { useLocalProfiles } from "../accounts/localAccounts";
 
 export type ChatAttachment = { name: string; size: number; dataUrl: string };
@@ -38,14 +38,22 @@ function initialWorkspace(preview: boolean): WorkspaceChat {
 }
 type ChatStore = {
   workspaces: SavedChats;
+  liveScopes: Record<string, boolean>;
+  connectLive: (scope: string) => void;
+  refreshLive: (scope: string, signal?: AbortSignal) => Promise<void>;
   ensure: (scope: string, preview: boolean) => void;
-  createChannel: (scope: string, name: string, description: string) => string;
-  send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment, actor?: string) => void;
-  togglePin: (scope: string, conversationId: string, messageId: string) => void;
-  toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string, actor?: string) => void;
+  createChannel: (scope: string, name: string, description: string) => string | Promise<string>;
+  send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment, actor?: string) => void | Promise<void>;
+  togglePin: (scope: string, conversationId: string, messageId: string) => void | Promise<void>;
+  toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string, actor?: string) => void | Promise<void>;
   sync: () => void;
 };
 export const useTeamChatStore = create<ChatStore>((set, get) => {
+  const endpoint = (scope: string) => `/v1/projects/${encodeURIComponent(scope.split(":")[1])}/team-chat`;
+  const liveMutation = async (scope: string, suffix: string, body: unknown) => {
+    await apiJson(endpoint(scope) + suffix, { method: "POST", body: JSON.stringify(body) });
+    await get().refreshLive(scope);
+  };
   const save = (workspaces: SavedChats) => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(workspaces)); }
     catch { throw new Error("This browser could not save the message. Free some browser storage or try a smaller attachment."); }
@@ -58,6 +66,12 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
   };
   return {
     workspaces: readChats(),
+    liveScopes: {},
+    connectLive: (scope) => set((state) => ({ liveScopes: { ...state.liveScopes, [scope]: true } })),
+    refreshLive: async (scope, signal) => {
+      const workspace = await apiJson<WorkspaceChat>(endpoint(scope), { signal });
+      if (!signal?.aborted) set((state) => ({ workspaces: { ...state.workspaces, [scope]: workspace } }));
+    },
     ensure: (scope, preview) => {
       const previous = get().workspaces[scope];
       const workspace = previous ?? initialWorkspace(preview);
@@ -67,6 +81,10 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
       if (!previous || missing.length || channelsNeedUpdate) save({ ...get().workspaces, [scope]: { conversations: [...workspace.conversations.map((conversation) => conversation.kind === "channel" ? { ...conversation, members: FOUNDERS.map((f) => f.id) } : conversation), ...missing] } });
     },
     createChannel: (scope, name, description) => {
+      if (get().liveScopes[scope]) return (async () => {
+        const created = await apiJson<{ id: string }>(endpoint(scope) + "/channels", { method: "POST", body: JSON.stringify({ name, description }) });
+        await get().refreshLive(scope); return created.id;
+      })();
       const workspace = get().workspaces[scope];
       if (!workspace) throw new Error("The workspace is still loading.");
       const normalized = name.trim().toLowerCase().replace(/\s+/g, "-");
@@ -77,6 +95,7 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
       return id;
     },
     send: (scope, id, text, attachment, actor = "you") => {
+      if (get().liveScopes[scope]) return liveMutation(scope, `/${encodeURIComponent(id)}/messages`, { text, attachment });
       const trimmed = text.trim();
       if (!trimmed && !attachment) return;
       if (trimmed.length > 4000) throw new Error("Keep each message under 4,000 characters.");
@@ -85,8 +104,8 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
         return { ...conversation, messages: [...conversation.messages, { id: crypto.randomUUID(), sender: actor, text: trimmed, createdAt: new Date().toISOString(), reactions: {}, pinned: false, ...(attachment ? { attachment } : {}) }] };
       });
     },
-    togglePin: (scope, id, messageId) => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: !message.pinned } : message) })),
-    toggleReaction: (scope, id, messageId, emoji, actor = "you") => update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
+    togglePin: (scope, id, messageId) => get().liveScopes[scope] ? liveMutation(scope, `/${encodeURIComponent(id)}/messages/${messageId}/pin`, {}) : update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: !message.pinned } : message) })),
+    toggleReaction: (scope, id, messageId, emoji, actor = "you") => get().liveScopes[scope] ? liveMutation(scope, `/${encodeURIComponent(id)}/messages/${messageId}/reaction`, { emoji }) : update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
       if (message.id !== messageId) return message;
       const participants = message.reactions[emoji] ?? [];
       return { ...message, reactions: { ...message.reactions, [emoji]: participants.includes(actor) ? participants.filter((person) => person !== actor) : [...participants, actor] } };
@@ -100,15 +119,26 @@ export function useTeamChat() {
   const preview = canUseMockFallback();
   const scope = `${preview ? "local" : user?.id ?? "anonymous"}:${activeProject?.id ?? "none"}`;
   const profiles = useLocalProfiles((state) => state.profiles);
+  const memberKey = user?.founderId ?? user?.id ?? "";
+  const [error, setError] = useState("");
   const ensure = useTeamChatStore((state) => state.ensure);
   const saved = useTeamChatStore((state) => state.workspaces[scope]?.conversations ?? EMPTY_CONVERSATIONS);
-  const conversations = useMemo(() => saved.filter((conversation) => conversation.kind === "channel" || !conversation.members.includes("you") && conversation.members.includes(user?.id ?? "")).map((conversation) => {
+  const conversations = useMemo(() => saved.filter((conversation) => conversation.kind === "channel" || !conversation.members.includes("you") && conversation.members.includes(memberKey)).map((conversation) => {
     if (conversation.kind === "channel") return { ...conversation, members: conversation.members.filter((id) => id !== "you") };
-    const other = conversation.members.find((id) => id !== user?.id) ?? "";
+    const other = conversation.members.find((id) => id !== memberKey) ?? "";
     const name = profiles.find((p) => p.id === other)?.displayName ?? FOUNDERS.find((f) => f.id === other)?.name ?? other;
-    return { ...conversation, name, description: `A direct conversation with ${name}.`, members: [other, user?.id ?? ""] };
-  }), [saved, user?.id, profiles]);
-  useEffect(() => { ensure(scope, preview); }, [scope, preview, ensure]);
+    return { ...conversation, name, description: `A direct conversation with ${name}.`, members: [other, memberKey] };
+  }), [saved, memberKey, profiles]);
+  useEffect(() => {
+    setError("");
+    if (preview) { ensure(scope, true); return; }
+    if (!user?.id || !activeProject?.id) return;
+    const abort = new AbortController(); const store = useTeamChatStore.getState(); store.connectLive(scope);
+    let fetching = false;
+    const refresh = async () => { if (fetching || abort.signal.aborted) return; fetching = true; try { await store.refreshLive(scope, abort.signal); setError(""); } catch (caught) { if (!abort.signal.aborted) setError(caught instanceof Error ? caught.message : "Chat connection unavailable."); } finally { fetching = false; } };
+    void refresh(); const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 4000);
+    return () => { abort.abort(); window.clearInterval(timer); };
+  }, [scope, preview, ensure, user?.id, activeProject?.id]);
   useEffect(() => { const sync = (event: StorageEvent) => { if (event.key === STORAGE_KEY) useTeamChatStore.getState().sync(); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, []);
-  return { scope, conversations, preview };
+  return { scope, conversations, preview, error };
 }

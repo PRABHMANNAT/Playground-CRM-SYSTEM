@@ -13,10 +13,12 @@ function dependencies() {
   const events: any[] = [];
   const delegate = {
     create: vi.fn(async ({ data }: any) => { const row = { id: randomUUID(), name: "", company: "", contact: "", category: "Customer", status: "New", ownerKey: "", lastContacted: null, nextAction: "", followUpDate: null, notes: "", linksJson: [], version: 1, deletedAt: null, createdAt: new Date(), updatedAt: new Date(), ...data }; rows.set(row.id, row); return row; }),
+    update: vi.fn(async ({ where, data }: any) => { const row = { ...rows.get(where.id), ...data }; rows.set(row.id, row); return row; }),
     findFirst: vi.fn(async ({ where }: any) => { const r = rows.get(where.id); return r && r.projectId === where.projectId ? r : null; }),
     updateMany: vi.fn(async ({ where, data }: any) => { const row = rows.get(where.id); if (!row || row.projectId !== where.projectId || row.version !== where.version) return { count: 0 }; rows.set(row.id, { ...row, ...data, version: row.version + 1, updatedAt: new Date() }); return { count: 1 }; }),
   };
   const prisma: any = { projectRelationship: delegate, projectResponsibility: delegate,
+    user: { findUniqueOrThrow: vi.fn(async () => ({ id: actor, displayName: "Test founder" })) },
     project: { findUniqueOrThrow: vi.fn(async () => ({ orgId: "org" })), findUnique: vi.fn(async () => ({ orgId: "org" })) },
     document: { findFirst: vi.fn(async () => null) },
     auditEvent: { create: vi.fn(async ({ data }: any) => { events.push(data); return data; }) },

@@ -220,6 +220,7 @@ describe("production environment safety", () => {
 
   it("keeps NODE_ENV=production strict when DEPLOYMENT_ENV is omitted", () => {
     applyBaseProductionEnv({
+      OPENAI_API_KEY: "test-key",
       TRACE_EXPORTER_OTLP_ENDPOINT: "",
       ERROR_AGGREGATION_DSN: "",
       UPTIME_CHECK_URLS: "",
@@ -366,6 +367,13 @@ describe("production environment safety", () => {
 
   it("still requires cost tracking when AI is enabled in a hosted workspace", () => {
     applyBaseProductionEnv({ AUTH_MODE: "workspace", OPENAI_API_KEY: "test-key", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
+    expectEnvIssue("SOCRATES_MODEL_FAST_INPUT_COST_PER_1M");
+  });
+
+  it("allows password login without an AI subscription while preserving production checks", () => {
+    applyBaseProductionEnv({ AUTH_MODE: "required", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
+    expect(getEnv().AUTH_MODE).toBe("required");
+    process.env.OPENAI_API_KEY = "test-key";
     expectEnvIssue("SOCRATES_MODEL_FAST_INPUT_COST_PER_1M");
   });
 

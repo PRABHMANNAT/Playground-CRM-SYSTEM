@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 export interface JwtUser {
+  sessionVersion?: number;
   userId: string;
   orgId: string;
   workspaceRoleDefault: "manager" | "dev" | "client";

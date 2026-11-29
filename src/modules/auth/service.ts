@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
 import type { PrismaClient, WorkspaceRoleDefault } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
@@ -7,6 +8,7 @@ import { hashPassword, verifyPassword } from "../../lib/auth/password.js";
 import { toSlug } from "../../lib/utils/slug.js";
 import { AuditService } from "../audit/service.js";
 import { hashProjectJoinCode, normalizeProjectJoinCode } from "../projects/join-codes.js";
+import { publicAuthUser, publicProfile, profileSchema } from "./profiles.js";
 
 export class AuthService {
   constructor(
@@ -81,7 +83,7 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     const users = await this.prisma.user.findMany({
       where: {
-        email,
+        OR: [{ email }, { username: email }],
         isActive: true
       }
     });
@@ -104,7 +106,8 @@ export class AuthService {
       userId: user.id,
       orgId: user.orgId,
       workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
-      globalRole: user.globalRole
+      globalRole: user.globalRole,
+      sessionVersion: user.sessionVersion
     });
 
     return { user, ...tokens };
@@ -230,7 +233,8 @@ export class AuthService {
       userId: user.id,
       orgId: user.orgId,
       workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
-      globalRole: user.globalRole
+      globalRole: user.globalRole,
+      sessionVersion: user.sessionVersion
     });
 
     return { user, ...tokens };
@@ -285,7 +289,8 @@ export class AuthService {
       userId: user.id,
       orgId: user.orgId,
       workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
-      globalRole: user.globalRole
+      globalRole: user.globalRole,
+      sessionVersion: user.sessionVersion
     });
   }
 
@@ -306,15 +311,36 @@ export class AuthService {
       throw new AppError(404, "User not found", "user_not_found");
     }
 
-    return {
-      id: user.id,
-      orgId: user.orgId,
-      email: user.email,
-      displayName: user.displayName,
-      globalRole: user.globalRole,
-      workspaceRoleDefault: user.workspaceRoleDefault,
-      createdAt: user.createdAt
-    };
+    return { ...publicAuthUser(user), createdAt: user.createdAt };
+  }
+
+  async directory(userId: string) {
+    const actor = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    return (await this.prisma.user.findMany({ where: { orgId: actor.orgId, isActive: true, workspaceRoleDefault: { not: "client" } }, orderBy: { createdAt: "asc" } })).map(publicProfile);
+  }
+
+  async updateProfile(userId: string, input: unknown) {
+    const { username, displayName, ...profile } = profileSchema.parse(input);
+    try {
+      await this.prisma.user.update({ where: { id: userId }, data: { username, displayName, profileJson: profile } });
+    } catch (error) {
+      if ((error as { code?: string }).code === "P2002") throw new AppError(409, "This username is already in use", "username_in_use");
+      throw error;
+    }
+    return this.getMe(userId);
+  }
+
+  async changePassword(userId: string, current: string, next: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!user.passwordHash || !await verifyPassword(current, user.passwordHash)) throw new AppError(401, "Current password is incorrect", "invalid_credentials");
+    if (current === next) throw new AppError(422, "Choose a different password", "password_unchanged");
+    if (next.length < 12 || Buffer.byteLength(next, "utf8") > 72) throw new AppError(422, "Use at least 12 characters and at most 72 UTF-8 bytes", "password_length");
+    const passwordHash = await hashPassword(next, this.env.PASSWORD_HASH_COST);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    });
+    return { ok: true };
   }
 
   private async issueTokens(user: JwtUser) {
@@ -322,6 +348,7 @@ export class AuthService {
       expiresIn: this.env.JWT_ACCESS_TTL as jwt.SignOptions["expiresIn"]
     });
     const refreshToken = jwt.sign({ ...user, typ: "refresh" } satisfies TypedJwtUser<"refresh">, this.env.JWT_REFRESH_SECRET, {
+      jwtid: randomUUID(),
       expiresIn: this.env.JWT_REFRESH_TTL as jwt.SignOptions["expiresIn"]
     });
 

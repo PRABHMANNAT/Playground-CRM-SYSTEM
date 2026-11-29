@@ -7,7 +7,7 @@ import { parsePreviewAccountSeed } from "../scripts/preview-account-seed.mjs";
 const fixture = () => ({ version: 1, accounts: ["adhiraj", "veer", "prabh"].map((id) => ({ id, username: id, displayName: id, credential: { salt: "1".repeat(32), hash: "2".repeat(64), iterations: 600000 } })) });
 describe("Vercel UI deployment", () => {
   it("builds only the frontend and rewrites app routes without rewriting assets", () => {
-    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+    const config = JSON.parse(readFileSync("deploy/vercel.ui-only.json", "utf8"));
     expect(config.buildCommand).toBe("node scripts/build-vercel.mjs");
     expect(config.installCommand).toBe("npm --prefix apps/beta-web ci --include=dev");
     expect(config.outputDirectory).toBe("apps/beta-web/dist");

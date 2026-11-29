@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { authGuard } from "../../app/auth.js";
+import { publicAuthUser } from "./profiles.js";
+import { authGuard, internalAuthGuard } from "../../app/auth.js";
 import { rateLimitRouteOptions } from "../../app/security.js";
 
 const signupSchema = z.object({
@@ -11,7 +12,7 @@ const signupSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().min(3).max(254).refine((value) => /^[a-z0-9][a-z0-9._-]{2,31}$/i.test(value) || z.string().email().safeParse(value).success, "Enter a username or email address"),
   password: z.string().min(8)
 });
 
@@ -27,6 +28,13 @@ const refreshSchema = z.object({
 export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
   const authRateLimit = rateLimitRouteOptions(app.appContext.env, "auth");
 
+  app.get("/directory", internalAuthGuard(async (request) => ({ data: await request.appContext.services.authService.directory(request.authUser!.userId), meta: null, error: null })));
+  app.patch("/me", { bodyLimit: 500000 }, authGuard(async (request) => ({ data: await request.appContext.services.authService.updateProfile(request.authUser!.userId, request.body), meta: null, error: null })));
+  app.post("/password", authRateLimit, authGuard(async (request) => {
+    const body = z.object({ currentPassword: z.string().min(1).max(256), newPassword: z.string().min(12).max(128) }).strict().parse(request.body);
+    return { data: await request.appContext.services.authService.changePassword(request.authUser!.userId, body.currentPassword, body.newPassword), meta: null, error: null };
+  }));
+
   app.post("/signup", authRateLimit, async (request) => {
     const body = signupSchema.parse(request.body);
     const result = await request.appContext.services.authService.signup(body);
@@ -34,14 +42,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
       data: {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
-        user: {
-          id: result.user.id,
-          orgId: result.user.orgId,
-          email: result.user.email,
-          displayName: result.user.displayName,
-          globalRole: result.user.globalRole,
-          workspaceRoleDefault: result.user.workspaceRoleDefault
-        }
+        user: publicAuthUser(result.user)
       },
       meta: null,
       error: null
@@ -55,14 +56,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
       data: {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
-        user: {
-          id: result.user.id,
-          orgId: result.user.orgId,
-          email: result.user.email,
-          displayName: result.user.displayName,
-          globalRole: result.user.globalRole,
-          workspaceRoleDefault: result.user.workspaceRoleDefault
-        }
+        user: publicAuthUser(result.user)
       },
       meta: null,
       error: null
@@ -76,14 +70,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async (app) => {
       data: {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
-        user: {
-          id: result.user.id,
-          orgId: result.user.orgId,
-          email: result.user.email,
-          displayName: result.user.displayName,
-          globalRole: result.user.globalRole,
-          workspaceRoleDefault: result.user.workspaceRoleDefault
-        }
+        user: publicAuthUser(result.user)
       },
       meta: null,
       error: null

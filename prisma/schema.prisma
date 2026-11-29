@@ -887,6 +887,11 @@ model Organization {
 }
 
 model User {
+  username             String?               @unique
+  sessionVersion       Int                   @default(0) @map("session_version")
+  founderKey           String?               @map("founder_key")
+  profileJson          Json                  @default("{}") @map("profile_json")
+  teamMessages         TeamMessage[]
   createdRelationships ProjectRelationship[] @relation("created_relationships")
   updatedRelationships ProjectRelationship[] @relation("updated_relationships")
   id                   String                @id @default(uuid()) @db.Uuid
@@ -971,6 +976,7 @@ model RefreshToken {
 }
 
 model Project {
+  teamThreads   TeamThread[]
   relationships ProjectRelationship[]
   id            String            @id @default(uuid()) @db.Uuid
   orgId         String            @map("org_id") @db.Uuid
@@ -1101,6 +1107,7 @@ model ProjectJoinCode {
 }
 
 model ProjectResponsibility {
+  assignmentJson  Json                        @default("{}") @map("assignment_json")
   id              String                      @id @default(uuid()) @db.Uuid
   orgId           String                      @map("org_id") @db.Uuid
   projectId       String                      @map("project_id") @db.Uuid
@@ -1138,6 +1145,38 @@ model ProjectResponsibility {
   @@index([projectId, memberId])
   @@index([projectId, createdAt])
   @@map("project_responsibilities")
+}
+
+model TeamThread {
+  id          String        @id @default(uuid()) @db.Uuid
+  projectId   String        @map("project_id") @db.Uuid
+  key         String
+  kind        String
+  name        String
+  description String        @default("")
+  memberIds   String[]      @map("member_ids") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages    TeamMessage[]
+  @@unique([projectId, key])
+  @@index([projectId, kind])
+  @@map("team_threads")
+}
+
+model TeamMessage {
+  id           String     @id @default(uuid()) @db.Uuid
+  threadId     String     @map("thread_id") @db.Uuid
+  senderUserId String     @map("sender_user_id") @db.Uuid
+  text         String
+  pinned       Boolean    @default(false)
+  reactions    Json       @default("{}")
+  attachment   Json?
+  version      Int        @default(1)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  thread       TeamThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender       User       @relation(fields: [senderUserId], references: [id])
+  @@index([threadId, createdAt])
+  @@map("team_messages")
 }
 
 model ProjectContextEntry {

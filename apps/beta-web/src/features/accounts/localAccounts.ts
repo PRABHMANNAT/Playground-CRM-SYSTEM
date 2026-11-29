@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { AuthUser } from "../../lib/api";
 
-export type LocalProfile = { id: string; username: string; displayName: string; email: string; bio: string; timezone: string; theme: "light" | "dark" | "auto"; avatar?: string };
+export type LocalProfile = { id: string; userId?: string; username: string; displayName: string; email: string; bio: string; timezone: string; theme: "light" | "dark" | "auto"; avatar?: string };
 type Credential = { salt: string; hash: string; iterations: number };
 type LocalAccount = LocalProfile & { credential: Credential };
 export const ACCOUNTS_KEY = "playground-local-accounts-v1";
@@ -67,6 +67,7 @@ export async function localSignIn(username: string, password: string) {
 }
 export function localSignOut() { sessionStorage.removeItem(SESSION_KEY); }
 export function rememberLocalTheme(theme: LocalProfile["theme"]) {
+  if (!accounts.length) return;
   const profile = sessionProfile();
   if (profile && profile.theme !== theme) {
     syncLocalAccounts();

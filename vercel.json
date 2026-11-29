@@ -1,12 +1,32 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "installCommand": "npm --prefix apps/beta-web ci --include=dev",
-  "buildCommand": "node scripts/build-vercel.mjs",
-  "outputDirectory": "apps/beta-web/dist",
+  "regions": ["sin1"],
+  "services": {
+    "api": { "root": ".", "runtime": "container", "entrypoint": "Dockerfile" },
+    "web": {
+      "root": ".",
+      "framework": "vite",
+      "installCommand": "npm ci --include=dev && npm --prefix apps/beta-web ci --include=dev",
+      "buildCommand": "node scripts/build-cloud.mjs",
+      "outputDirectory": "apps/beta-web/dist",
+      "rewrites": [{ "source": "/((?!assets/|founders/|favicon\\.svg$).*)", "destination": "/index.html" }]
+    }
+  },
   "rewrites": [
-    { "source": "/((?!assets/|founders/|local-accounts\\.json$|favicon\\.svg$).*)", "destination": "/index.html" }
+    { "source": "/v1/(.*)", "destination": { "service": "api" } },
+    { "source": "/health", "destination": { "service": "api" } },
+    { "source": "/metrics", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
   ],
+  "daemons": {
+    "worker": {
+      "root": ".", "entrypoint": "Dockerfile",
+      "command": ["node", "dist/src/worker.js"],
+      "instances": { "sin1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "terminationGracePeriodSeconds": 60
+    }
+  },
   "headers": [
     {
       "source": "/local-accounts.json",

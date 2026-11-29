@@ -11,7 +11,6 @@ import { MemoryTimelinePage } from "./pages/MemoryTimelinePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { LocalLoginPage } from "./pages/LocalLoginPage";
 import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
-import { canUseMockFallback } from "./lib/api";
 import { useAuth } from "./context/AuthContext";
 
 const TeamChatPage = lazy(() => import("./pages/TeamChatPage").then((page) => ({ default: page.TeamChatPage })));
@@ -26,7 +25,7 @@ function AuthenticatedRoute() {
     );
   }
   if (status !== "authenticated") {
-    return canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
+    return status === "anonymous" ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
   }
   return <Outlet />;
 }
@@ -41,7 +40,7 @@ function ProjectRoute() {
     );
   }
   if (status !== "authenticated") {
-    return canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
+    return status === "anonymous" ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
   }
   if (!activeProject) {
     return <WorkspaceConnection />;
@@ -57,7 +56,7 @@ function LegacyDocRedirect() {
 function EntryRoute() {
   const { status } = useAuth();
   if (status === "loading") return <main className="grid min-h-screen place-items-center">Loading Playground HQ…</main>;
-  return status === "authenticated" ? <Navigate to="/dashboard" replace /> : canUseMockFallback() ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
+  return status === "authenticated" ? <Navigate to="/dashboard" replace /> : status === "anonymous" ? <Navigate to="/login" replace /> : <WorkspaceConnection />;
 }
 
 function WorkspaceConnection() {

@@ -1,3 +1,5 @@
+> This is the optional browser-only preview. The active deployment uses [the shared CRM backend](CRM_BACKEND.md). Use `deploy/vercel.ui-only.json` for this preview configuration.
+
 # Deploy the CRM UI to Vercel
 
 This deploys the existing CRM interface, personal sign-ins, task assignment, profile settings, and internal chat preview. It does not start PostgreSQL, Redis, the API, or a worker. Data stays in each browser; separate devices do not share tasks, chats, or profile changes yet. The hosted sign-ins remain a UI preview rather than server-enforced authentication.

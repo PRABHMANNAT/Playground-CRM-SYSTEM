@@ -24,12 +24,16 @@ export async function requireAuth(request: FastifyRequest) {
       id: true,
       orgId: true,
       workspaceRoleDefault: true,
-      globalRole: true
+      globalRole: true,
+      sessionVersion: true
     }
   });
 
   if (!currentUser) {
     throw new AppError(401, "Authenticated user is inactive", "auth_user_inactive");
+  }
+  if (((signedUser as { sessionVersion?: number }).sessionVersion ?? 0) !== (currentUser.sessionVersion ?? 0)) {
+    throw new AppError(401, "Session expired. Sign in again", "session_expired");
   }
 
   request.authUser = {

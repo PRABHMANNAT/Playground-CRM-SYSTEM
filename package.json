@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "backend:setup": "node scripts/setup-backend.mjs",
+    "backend:seed": "tsx scripts/seed-founders.ts",
+    "build:cloud": "node scripts/build-cloud.mjs",
     "build:vercel": "node scripts/build-vercel.mjs",
     "playground": "node scripts/playground.mjs",
     "playground:setup": "node scripts/playground.mjs --setup",
