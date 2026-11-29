@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 export type ProjectOpsMeetingListItem = {
+  createdBy?: string | null;
   id: string;
   title: string;
   description: string | null;

@@ -13,6 +13,7 @@ export type CompanyEvent = {
   timezone: string | null; isAllDay: boolean; calendarKey: CalendarKey;
   participantIds: FounderId[]; meetingUrl: string | null; seriesId: string | null;
   source: string;
+  createdBy?: string | null;
 };
 export type Deadline = {
   id: string; title: string; description: string | null; dueAt: string;

@@ -6,6 +6,8 @@ import { companyApi } from "../features/company/api";
 import { CALENDARS, FOUNDERS, type CalendarKey, type CalendarPayload } from "../features/company/types";
 import { calendarRange, calendarItems, itemsForDay, timeLayout, affectsFounder, type CalendarView, type CalendarItem } from "../features/company/calendarModel";
 import { EventEditor } from "../features/company/EventEditor";
+import { MeetingTimes } from "../components/ui/MeetingTimes";
+import { meetingTimeLabel } from "../../../../shared/meeting-time";
 import { addDays, dateParts } from "../../../../shared/calendar";
 
 const ZONES = ["Australia/Sydney", "Australia/Melbourne", "Australia/Perth", "UTC", "Asia/Kolkata", "Europe/London", "America/New_York", "America/Los_Angeles"];
@@ -13,8 +15,9 @@ function dayLabel(date: string, options: Intl.DateTimeFormatOptions) { return ne
 
 function EventChip({ item, onClick, style, compact }: { item: CalendarItem; onClick: () => void; style?: CSSProperties; compact?: boolean }) {
   const color = CALENDARS.find((c) => c.id === item.calendarKey)?.color ?? "var(--teal)";
-  return <button type="button" className={`hq-calendar-event ${item.deadline ? "is-deadline" : ""} ${compact ? "is-compact" : ""}`} style={{ ...style, "--event-color": color } as CSSProperties} onClick={onClick} title={`${item.title}${item.deadline ? ` · ${item.deadline.status.replace(/_/g, " ")}` : ""}`}>
+  return <button type="button" className={`hq-calendar-event ${item.deadline ? "is-deadline" : ""} ${compact ? "is-compact" : ""}`} style={{ ...style, "--event-color": color } as CSSProperties} onClick={onClick} title={`${item.title}${item.deadline ? ` · ${item.deadline.status.replace(/_/g, " ")}` : ` · ${meetingTimeLabel(item.start)}`}`}>
     <span>{item.deadline ? "◇ " : ""}{item.title}</span>{item.event?.seriesId && <span aria-label="Recurring">↻</span>}
+    {item.event && !item.allDay && <MeetingTimes startsAt={item.start} compact />}
   </button>;
 }
 

@@ -1003,6 +1003,7 @@ export class ProjectOpsService {
 
   private toMeetingListItem(
     meeting: {
+      createdBy?: string | null;
       id: string;
       title: string;
       description: string | null;
@@ -1023,6 +1024,7 @@ export class ProjectOpsService {
     }
   ): ProjectOpsMeetingListItem {
     return {
+      createdBy: meeting.createdBy ?? null,
       id: meeting.id,
       title: meeting.title,
       description: meeting.description,

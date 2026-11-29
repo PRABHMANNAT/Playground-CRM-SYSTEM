@@ -6,6 +6,7 @@ import { useRecords } from "../features/workspace/RecordsContext";
 import { FOUNDERS } from "../features/company/types";
 import { useCompany } from "../features/company/CompanyContext";
 import { addDays, dateParts, startOfWeek } from "../../../../shared/calendar";
+import { MeetingTimes } from "../components/ui/MeetingTimes";
 import { useTeamChat } from "../features/team-chat/store";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useAuth } from "../context/AuthContext";
@@ -75,7 +76,7 @@ export function FounderDashboardPage() {
         <div className="hq-dash-calendar-heading"><span>{new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${week}T12:00Z`))}</span><div><button aria-label="Previous dashboard week" onClick={() => { setWeek(addDays(week, -7)); setSelectedDay(addDays(selectedDay, -7)); }}><ChevronLeft size={14} /></button><button aria-label="Next dashboard week" onClick={() => { setWeek(addDays(week, 7)); setSelectedDay(addDays(selectedDay, 7)); }}><ChevronRight size={14} /></button></div></div>
         <div className="hq-dash-week-strip">{Array.from({ length: 7 }, (_, index) => addDays(week, index)).map((day) => <button key={day} className={day === selectedDay ? "is-selected" : day === today ? "is-today" : ""} aria-label={`Show meetings for ${day}`} aria-pressed={day === selectedDay} onClick={() => setSelectedDay(day)}><span>{shortDay(day)}</span><strong>{Number(day.slice(8))}</strong><i className={meetings.some((e) => dateParts(e.startsAt, timezone).date === day) ? "has-meetings" : ""} /></button>)}</div>
         <div className="hq-dash-day-heading">{selectedDay === today ? "Today" : `${shortDay(selectedDay)} ${Number(selectedDay.slice(8))}`}</div>
-        {dayMeetings.length ? dayMeetings.map((event) => <Link className="hq-dash-meeting" to={`/calendar?date=${selectedDay}&event=${event.id}`} key={event.id}><span>{dateParts(event.startsAt, timezone).time}</span><strong>{event.title}</strong><ArrowUpRight size={12} /></Link>) : <p className="hq-dash-empty">{loading ? "Loading meetings…" : error ? "Calendar unavailable." : "No meetings."}</p>}
+        {dayMeetings.length ? dayMeetings.map((event) => <Link className="hq-dash-meeting" to={`/calendar?date=${selectedDay}&event=${event.id}`} key={event.id}><MeetingTimes startsAt={event.startsAt} compact allDay={event.isAllDay} /><strong>{event.title}</strong><ArrowUpRight size={12} /></Link>) : <p className="hq-dash-empty">{loading ? "Loading meetings…" : error ? "Calendar unavailable." : "No meetings."}</p>}
       </Section>
 
       <Section title="Decisions & updates" Icon={Flag} action={<Link to="/memory?panel=timeline">View timeline<ArrowUpRight size={12} /></Link>}>

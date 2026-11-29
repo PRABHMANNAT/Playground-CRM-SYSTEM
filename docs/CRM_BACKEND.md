@@ -6,6 +6,8 @@ The CRM uses Fastify, PostgreSQL/Prisma, and authenticated founder accounts. Tas
 
 Initial usernames are `adi`, `veer`, and `prabh`. The private initial passwords remain in `.playground/local-login-credentials.txt` on the setup computer. Passwords and account verifiers must never be committed. Change a password in **Settings → Personal settings**; this invalidates the account's existing sessions. The server derives the acting user from their session, including task creators, assigners, and message senders.
 
+Meet schedules native shared-calendar events and opens rooms on Playground Meet. Meeting times are stored as UTC instants and displayed for India (`Asia/Kolkata`) and Sydney (`Australia/Sydney`), including Sydney daylight saving and different local dates. Notes, pasted summaries, recording links, and imported TXT/MD/SRT/VTT transcripts save as shared project context in Memory, with tags linking them to the selected meeting. Text imports are limited to 200 KB and 60,000 characters. The calendar and dashboard also show both meeting time zones.
+
 `scripts/seed-founders.ts` creates the founder accounts and shared Playground HQ project once. Subsequent runs preserve passwords, usernames, profiles, and records, including renamed usernames. Hosted setup reads `PLAYGROUND_FOUNDER_SEED_JSON`, a server-only Secret containing the generated account seed. Live builds never publish `local-accounts.json`.
 
 ## Local development

@@ -5,6 +5,7 @@ import { CALENDARS, FOUNDERS, type CalendarKey, type FounderId, type SeriesInput
 import { useCompany } from "./CompanyContext";
 import { dateParts, zonedIso, weekday, addDays } from "../../../../../shared/calendar";
 import type { CalendarItem } from "./calendarModel";
+import { MeetingTimes } from "../../components/ui/MeetingTimes";
 
 const PRESETS = [
   { id: "standup", title: "Daily founder stand-up", duration: 20, frequency: "daily", day: null },
@@ -40,6 +41,8 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [seriesLoading, setSeriesLoading] = useState(false);
+  let previewStartsAt: string | undefined;
+  try { previewStartsAt = zonedIso(day, allDay ? '00:00' : time, zone); } catch { /* Validation is reported on save. */ }
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
@@ -105,6 +108,7 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
   return <dialog ref={dialog} className="hq-dialog" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }} aria-labelledby="event-editor-title">
     <form onSubmit={save}>
       <header><h2 id="event-editor-title">{item ? "Event details" : "Create an event"}</h2><button type="button" className="hq-icon-button" aria-label="Close event editor" onClick={onClose} disabled={busy}><X size={18} /></button></header>
+      {kind === 'event' && previewStartsAt && <div style={{ marginBottom: 24 }}><MeetingTimes startsAt={previewStartsAt} allDay={allDay} /></div>}
       {!item && <label>Company cadence<select defaultValue="" onChange={(e) => applyPreset(e.target.value)}><option value="">Custom event</option>{PRESETS.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.duration} min</option>)}</select><small>Wednesday and Saturday meetings are additional to the daily stand-up. Choose their times before saving.</small></label>}
       {item?.event?.seriesId && <p className="hq-muted mb-4">Changes apply to future occurrences in this recurring series. Previous meetings remain in history.</p>}
       <fieldset disabled={!canEdit || busy || seriesLoading}>
