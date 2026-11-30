@@ -24,6 +24,7 @@ import {
   useOverviewDay,
 } from "../features/dashboard/OverviewCards";
 import "../features/dashboard/overview.css";
+import { OverviewMeetings } from "../features/dashboard/OverviewMeetings";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useAuth } from "../context/AuthContext";
 import { useLocalProfiles } from "../features/accounts/localAccounts";
@@ -150,6 +151,7 @@ export function FounderDashboardPage() {
             date={today}
           />
           <OverviewMessages />
+          <OverviewMeetings meetings={meetings} />
           <OverviewDecisions />
         </div>
 

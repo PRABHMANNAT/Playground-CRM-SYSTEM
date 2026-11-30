@@ -175,65 +175,26 @@
   outline: 2px solid #9eae7955;
 }
 .pg-overview-year {
-  margin: 16px 20px 18px;
-  padding: 16px 18px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-soft);
-  border-radius: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  margin: 18px 20px 20px;
+  padding: 18px 18px 14px;
+  border-radius: 15px;
+  background: #20291e;
+  color: #f6f8ef;
+  border: 1px solid #34412e;
+  overflow: hidden;
 }
-.pg-overview-year > div > span {
-  font-size: 10px;
-  color: var(--text-muted);
-}
-.pg-overview-year p {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin-top: 4px;
-}
-.pg-overview-year strong {
-  font-size: 32px;
-  font-weight: 500;
-  letter-spacing: -1.2px;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-.pg-overview-year p > span {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.pg-overview-year-progress {
-  width: 55px;
-  height: 55px;
-  position: relative;
-  flex-shrink: 0;
-}
-.pg-overview-year-progress svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-.pg-overview-year-progress circle {
-  fill: none;
-  stroke: var(--border-soft);
-  stroke-width: 4;
-}
-.pg-overview-year-progress circle:last-child {
-  stroke: #8da650;
-  stroke-linecap: round;
-}
-.pg-overview-year-progress > span {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 10px !important;
-  color: var(--text-default) !important;
-}
+.pg-overview-year > header,
+.pg-overview-year > footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.pg-overview-year > header > span { display:flex; align-items:center; gap:7px; color:#d1dac3; font-size:10px; }
+.pg-overview-year > header > time { border:1px solid #63725277; border-radius:6px; padding:3px 6px; color:#d9e4c6; font-size:9px; white-space:nowrap; }
+.pg-overview-year-value { display:flex; align-items:center; gap:12px; margin:15px 0 19px; }
+.pg-overview-year-value strong { font-size:54px; font-weight:500; letter-spacing:-2.5px; font-variant-numeric:tabular-nums; line-height:.95; color:#ddf68a; }
+.pg-overview-year-value > span { font-size:11px; line-height:1.65; color:#d2dbc6; }
+.pg-overview-year-progress { display:flex; gap:4px; height:5px; }
+.pg-overview-year-progress > span { flex:1; overflow:hidden; border-radius:2px; background:#ffffff24; }
+.pg-overview-year-progress i { display:block; height:100%; border-radius:2px; background:#cde87b; transition:width .4s ease; }
+.pg-overview-year > footer { margin-top:9px; color:#b5c2a3; font-size:9px; }
+.pg-overview-year > footer > span:last-child { display:flex; align-items:center; gap:3px; }
 .pg-overview-message {
   display: flex;
   align-items: center;
@@ -707,3 +668,40 @@
     grid-template-areas: none;
   }
 }
+
+.pg-overview-meeting-list { display:flex; flex-direction:column; gap:10px; padding:0 20px 18px; }
+.pg-overview-team-meeting { padding:15px; border:1px solid var(--border-soft); border-radius:13px; background:var(--bg-card); }
+.pg-overview-team-meeting.is-next { background:#f1f5e5; border-color:#d9e3c1; }
+.pg-overview-meeting-kicker { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; font-size:10px; }
+.pg-overview-meeting-kicker > span { color:#5b6e32; background:#dce9b9; padding:3px 7px; border-radius:5px; font-weight:500; }
+.pg-overview-meeting-kicker > time { color:var(--text-muted); font-size:10px; }
+.pg-overview-meeting-title { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; font-size:16px; font-weight:550; letter-spacing:-.3px; line-height:1.5; }
+.pg-overview-meeting-title > svg { margin-top:4px; flex-shrink:0; color:#738052; transition:transform .16s; }
+.pg-overview-meeting-title:hover > svg { transform:translate(1px,-1px); }
+.pg-overview-team-meeting > .pg-meeting-times { margin:15px 0; gap:14px; }
+.pg-overview-team-meeting .pg-meeting-zone { flex:1; gap:4px; }
+.pg-overview-team-meeting .pg-meeting-zone+.pg-meeting-zone { border-left:1px solid #c6d3ad88; padding-left:14px; }
+.pg-overview-team-meeting .pg-meeting-zone-label { font-size:10px; gap:5px; flex-wrap:wrap; }
+.pg-overview-team-meeting .pg-meeting-zone-label>span { font-size:9px; }
+.pg-overview-team-meeting .pg-meeting-zone-day { font-size:10px; }
+.pg-overview-team-meeting > .pg-meeting-times.is-compact { gap:5px; }
+.pg-overview-team-meeting .pg-meeting-zone strong { font-size:16px; font-weight:550; color:#34492c; }
+.pg-overview-team-meeting .pg-meeting-zone > span { color:var(--text-muted); }
+.pg-overview-team-meeting > footer { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid #c6d3ad88; }
+.pg-overview-meeting-people { display:flex; align-items:center; gap:7px; min-width:0; }
+.pg-overview-meeting-people > span:last-child { font-size:10px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pg-overview-meeting-avatars { display:flex; padding-right:3px; flex-shrink:0; }
+.pg-overview-meeting-avatars > * { margin-right:-4px; box-shadow:0 0 0 2px #f1f5e5; }
+.pg-overview-join-meeting { display:flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:8px 12px; border-radius:9px; color:#f7f9ef; background:#293522; font-size:11px; flex-shrink:0; transition:background .16s; }
+.pg-overview-join-meeting:hover { background:#40512f; }
+.pg-overview-meeting-details { display:flex; align-items:center; gap:5px; min-height:38px; font-size:11px; }
+.pg-overview-no-meetings { padding:20px 22px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--text-muted); }
+.pg-overview-no-meetings > svg { color:#94a176; }
+.pg-overview-no-meetings p { font-size:12px; }
+.pg-overview-no-meetings a { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-default); padding:5px; }
+[data-theme="dark"] .pg-overview-team-meeting.is-next { background:#252e20; border-color:#465337; }
+[data-theme="dark"] .pg-overview-team-meeting .pg-meeting-zone strong { color:#d7e6bf; }
+[data-theme="dark"] .pg-overview-meeting-kicker > span { background:#38462b; color:#dceabf; }
+@media(max-width:1050px){.pg-overview-meeting-list{padding:0 16px 16px}.pg-overview-team-meeting{padding:13px}.pg-overview-meeting-title{font-size:14px}.pg-overview-year{margin:16px; padding:16px}.pg-overview-year-value strong{font-size:49px}}
+@media(max-width:760px){.pg-overview-join-meeting,.pg-overview-meeting-details{min-height:44px}.pg-overview-team-meeting{padding:15px}}
+@media(prefers-reduced-motion:reduce){.pg-overview-year-progress i,.pg-overview-meeting-title>svg,.pg-overview-join-meeting{transition:none}}
