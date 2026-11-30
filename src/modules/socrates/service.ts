@@ -20,7 +20,7 @@ import type { PrismaClient, ProjectRole } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { GenerationProvider } from "../../lib/ai/provider.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
-import { generationProviderName } from "../../lib/ai/providers.js";
+import { generationProviderName, socratesGenerationProviderName } from "../../lib/ai/providers.js";
 import { PLAYGROUND_COMPANY_CONTEXT } from "../../../shared/memory-library.js";
 import { buildEvidenceOnlyDegradedAnswer, cacheTelemetry, estimateAiCost, getModelForTask, pricingFromEnv, buildSocratesAiTelemetry, persistAiTelemetry, type AiDegradationReason, type AiLimiter } from "../../lib/ai-ops/index.js";
 import type { AppEnv } from "../../config/env.js";
@@ -628,7 +628,7 @@ export class SocratesService {
     const viewer = session.viewerStateJson as { workspace?: unknown } | null;
     const workspace = viewer?.workspace ? workspaceContextSchema.parse(viewer.workspace) : null;
     const memoryOnly = workspace?.page === "memory";
-    const provider = generationProviderName(this.env);
+    const provider = socratesGenerationProviderName(this.env);
     if (workspace) {
       await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
       if (!provider && !memoryOnly) throw new AppError(503, "Socrates generation is not configured. Connect an AI provider to use the copilot.", "socrates_unavailable");
@@ -971,6 +971,14 @@ export class SocratesService {
             maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
             timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
             task: "socrates_answer",
+            onGenerated: (usage) => {
+              if (provider === "groq" && usage.provider === "openai") {
+                modelSelection.tier = "fallback";
+                modelSelection.rationale.push("groq_failover");
+              }
+              modelSelection.provider = usage.provider;
+              modelSelection.model = usage.model;
+            },
             ...(workspace ? { signal: streamAbort.signal, ...(!memoryOnly && { onAnswerDelta: (text: string) => { if (!streamAbort.signal.aborted) { streamedAnswer = true; sendEvent("delta", { text }); } } }) } : {}),
             fallback: () => {
               schemaDegraded = true;
@@ -1028,7 +1036,7 @@ export class SocratesService {
       };
       const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
       const totalLatencyMs = Date.now() - requestStartedAt;
-      const pricing = pricingFromEnv(this.env);
+      const pricing = pricingFromEnv(this.env, modelSelection);
       const cost = estimateAiCost({
         pricing,
         modelTier: modelSelection.tier,

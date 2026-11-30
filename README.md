@@ -26,6 +26,8 @@ Use **Ask Socrates** from Memory or enable **Memory documents** in Socrates to a
 
 For AI synthesis on Vercel, set the server-side `GROQ_API_KEY` in the Production environment and redeploy, unless it is already configured. `GROQ_GENERATION_MODEL` is optional and defaults to `openai/gpt-oss-20b`. Groq's free tier has usage limits. If the model is unavailable, Socrates can still return cited passages from Memory.
 
+To enable OpenAI backup for Socrates answers, set the sensitive Production variable `SOCRATES_OPENAI_API_KEY` and redeploy. Socrates tries Groq first and switches to OpenAI on a failed request or after `SOCRATES_GROQ_TIMEOUT_MS` (10 seconds by default) within the same generation deadline. If Groq is unconfigured, Socrates starts with OpenAI. The backup uses `SOCRATES_OPENAI_MODEL` (default `gpt-6-luna`) and incurs OpenAI API charges. An existing `OPENAI_API_KEY` also works as a backup, while the Socrates-specific key only enables answer generation.
+
 Connections is a shared, authenticated directory with Prabh, Adi, Veer and Important people views. Each founder imports their own LinkedIn Connections.csv (up to 5 MB); all workspace founders can view every network and maintain contact details. Imports deduplicate within each network and retain notes and important flags. CSV contents and personal contact data stay in the database, not in Git.
 
 ## Start Here

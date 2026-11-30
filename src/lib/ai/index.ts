@@ -3,15 +3,16 @@ import { MockEmbeddingProvider, MockGenerationProvider, MockTranscriptionProvide
 import { OpenAiEmbeddingProvider } from "./openai-embeddings.js";
 import { OpenAiGenerationProvider } from "./openai-generation.js";
 import { OpenAiTranscriptionProvider } from "./openai-transcription.js";
+import { withSocratesOpenAiFallback } from "./socrates-fallback.js";
 import { UnavailableEmbeddingProvider, UnavailableGenerationProvider, UnavailableTranscriptionProvider } from "./unavailable.js";
 
 export function createGenerationProvider(env: AppEnv) {
-  if (env.GROQ_API_KEY) return new OpenAiGenerationProvider(env, true);
-  if (env.OPENAI_API_KEY) {
-    return new OpenAiGenerationProvider(env);
-  }
-
-  return env.AUTH_MODE === "workspace" || env.NODE_ENV === "production" ? new UnavailableGenerationProvider() : new MockGenerationProvider();
+  const primary = env.GROQ_API_KEY || env.OPENAI_API_KEY
+    ? new OpenAiGenerationProvider(env, Boolean(env.GROQ_API_KEY))
+    : env.AUTH_MODE === "workspace" || env.NODE_ENV === "production"
+      ? new UnavailableGenerationProvider()
+      : new MockGenerationProvider();
+  return withSocratesOpenAiFallback(env, primary);
 }
 
 export function createEmbeddingProvider(env: AppEnv) {

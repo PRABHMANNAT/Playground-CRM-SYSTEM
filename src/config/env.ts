@@ -1,6 +1,6 @@
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
-import { DEFAULT_GROQ_GENERATION_MODEL, DEFAULT_GROQ_TRANSCRIPTION_MODEL, GROQ_GENERATION_MODELS, generationProviderName } from "../lib/ai/providers.js";
+import { DEFAULT_GROQ_GENERATION_MODEL, DEFAULT_GROQ_TRANSCRIPTION_MODEL, DEFAULT_SOCRATES_OPENAI_MODEL, GROQ_GENERATION_MODELS, generationProviderName, socratesGenerationProviderName } from "../lib/ai/providers.js";
 
 loadEnv();
 
@@ -212,6 +212,9 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().trim().optional(),
   GROQ_GENERATION_MODEL: z.enum(GROQ_GENERATION_MODELS).default(DEFAULT_GROQ_GENERATION_MODEL),
   GROQ_TRANSCRIPTION_MODEL: z.enum(["whisper-large-v3", "whisper-large-v3-turbo"]).default(DEFAULT_GROQ_TRANSCRIPTION_MODEL),
+  SOCRATES_OPENAI_API_KEY: z.string().trim().optional(),
+  SOCRATES_OPENAI_MODEL: z.string().trim().min(1).default(DEFAULT_SOCRATES_OPENAI_MODEL),
+  SOCRATES_GROQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
   OPENAI_GENERATION_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
@@ -751,11 +754,11 @@ const envSchema = z.object({
       });
     }
 
-    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && !generationProviderName(value)) {
+    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && !socratesGenerationProviderName(value)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["OPENAI_API_KEY"],
-        message: "Production beta requires GROQ_API_KEY or OPENAI_API_KEY for Socrates generation"
+        message: "Production beta requires GROQ_API_KEY, SOCRATES_OPENAI_API_KEY, or OPENAI_API_KEY for Socrates generation"
       });
     }
 

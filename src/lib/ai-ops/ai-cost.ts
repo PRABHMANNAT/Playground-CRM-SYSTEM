@@ -1,4 +1,5 @@
 import type { AiCostEstimate, AiModelTier } from "./ai-ops-schemas.js";
+import { DEFAULT_SOCRATES_OPENAI_MODEL } from "../ai/providers.js";
 
 export interface AiPricing {
   fastInputPer1M: number;
@@ -35,18 +36,27 @@ export function estimateTokens(input: string | null | undefined) {
   return Math.max(words, Math.ceil(input.length / 4));
 }
 
-export function pricingFromEnv(env: PricingEnv): AiPricing {
+const openAiPrices = new Map([
+  [DEFAULT_SOCRATES_OPENAI_MODEL, { input: 0.10, output: 0.50 }],
+  ["gpt-4o-mini", { input: 0.15, output: 0.60 }],
+]);
+
+export function pricingFromEnv(env: PricingEnv, generation?: { provider: string; model: string }): AiPricing {
   // Groq publishes the same model price across the CRM's generation tiers.
-  const groq = !env.GROQ_API_KEY ? null : env.GROQ_GENERATION_MODEL === "openai/gpt-oss-120b"
+  const groq = !env.GROQ_API_KEY || generation?.provider === "openai" ? null : env.GROQ_GENERATION_MODEL === "openai/gpt-oss-120b"
     ? { input: 0.15, output: 0.6 }
     : { input: 0.075, output: 0.3 };
+  const openAiRates = generation?.provider === "openai" ? openAiPrices.get(generation.model) : undefined;
+  const inputRate = openAiRates?.input ?? 0;
+  const outputRate = openAiRates?.output ?? 0;
+  const configuredRate = (value: string | number | undefined, defaultRate: number) => numeric(value, 0) || defaultRate;
   return {
-    fastInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_FAST_INPUT_COST_PER_1M, 0),
-    fastOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M, 0),
-    highQualityInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M, 0),
-    highQualityOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M, 0),
-    fallbackInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M, 0),
-    fallbackOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M, 0),
+    fastInputPer1M: groq?.input ?? configuredRate(env.SOCRATES_MODEL_FAST_INPUT_COST_PER_1M, inputRate),
+    fastOutputPer1M: groq?.output ?? configuredRate(env.SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M, outputRate),
+    highQualityInputPer1M: groq?.input ?? configuredRate(env.SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M, inputRate),
+    highQualityOutputPer1M: groq?.output ?? configuredRate(env.SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M, outputRate),
+    fallbackInputPer1M: groq?.input ?? configuredRate(env.SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M, inputRate),
+    fallbackOutputPer1M: groq?.output ?? configuredRate(env.SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M, outputRate),
     embeddingPer1M: numeric(env.SOCRATES_EMBEDDING_COST_PER_1M, 0),
     rerankPer1K: numeric(env.SOCRATES_RERANK_COST_PER_1K, 0)
   };

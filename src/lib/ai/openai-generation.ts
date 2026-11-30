@@ -11,10 +11,14 @@ const DEFAULT_OPENAI_GENERATION_MODEL = "gpt-4o-mini";
 export class OpenAiGenerationProvider implements GenerationProvider {
   private readonly client: OpenAI;
 
-  constructor(private readonly env: AppEnv, private readonly groq = false) {
+  constructor(
+    private readonly env: AppEnv,
+    private readonly groq = false,
+    private readonly strict = false,
+  ) {
     this.client = new OpenAI(groq
       ? { apiKey: env.GROQ_API_KEY!, baseURL: GROQ_BASE_URL, maxRetries: 0 }
-      : { apiKey: env.OPENAI_API_KEY! });
+      : { apiKey: env.OPENAI_API_KEY!, ...(strict ? { maxRetries: 0 } : {}) });
   }
 
   async generateObject<TSchema extends z.ZodTypeAny>(input: GenerationInput<TSchema>) {
@@ -28,11 +32,15 @@ export class OpenAiGenerationProvider implements GenerationProvider {
       input.signal?.addEventListener("abort", onAbort, { once: true });
       if (input.signal?.aborted) abortController.abort();
       try {
+        const model = this.resolveModel(input.model);
+        const outputTokens = input.maxOutputTokens ?? 4000;
+        const reasoning = this.groq || (this.strict && /^gpt-[56](?:[.-]|$)/.test(model));
+        const tokenParameters = reasoning
+          ? { max_completion_tokens: outputTokens + 768, reasoning_effort: "low" as const }
+          : this.strict ? { max_completion_tokens: outputTokens } : { max_tokens: outputTokens };
         const request = {
-          model: this.resolveModel(input.model),
-          ...(this.groq
-            ? { max_completion_tokens: (input.maxOutputTokens ?? 4000) + 768, reasoning_effort: "low" as const }
-            : { max_tokens: input.maxOutputTokens ?? 4000 }),
+          model,
+          ...tokenParameters,
           response_format: { type: "json_object" as const },
           messages: [{ role: "system" as const, content: this.buildSystemPrompt(input.systemPrompt) }, { role: "user" as const, content: input.prompt }]
         };
@@ -49,14 +57,16 @@ export class OpenAiGenerationProvider implements GenerationProvider {
           const response = await this.client.chat.completions.create(request, { signal: abortController.signal });
           text = response.choices[0]?.message?.content?.trim() ?? "";
         }
-        return input.schema.parse(JSON.parse(text));
+        const result = input.schema.parse(JSON.parse(text));
+        input.onGenerated?.({ provider: this.groq ? "groq" : "openai", model: request.model });
+        return result;
       } finally {
         if (timeout) clearTimeout(timeout);
         input.signal?.removeEventListener("abort", onAbort);
       }
     } catch (error) {
       if (input.signal?.aborted) throw error;
-      if (this.groq || this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production") {
+      if (this.groq || this.strict || this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production") {
         throw new AppError(503, "Socrates could not complete the AI request. Check the API connection and try again.", "ai_request_failed");
       }
       return input.schema.parse(input.fallback());
@@ -65,7 +75,7 @@ export class OpenAiGenerationProvider implements GenerationProvider {
 
   private resolveModel(model: string | undefined) {
     if (this.groq) return this.env.GROQ_GENERATION_MODEL;
-    if (model && !model.toLowerCase().includes("claude")) {
+    if (model && model !== "deterministic" && !model.toLowerCase().includes("claude")) {
       return model;
     }
 
