@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { Check, FileText, Files, Folder, FolderPlus, ImageIcon, LoaderCircle, MessageSquare, Pencil, Plus, Search, StickyNote, UploadCloud, X } from "lucide-react";
+import { Check, FileText, Files, Folder, FolderPlus, ImageIcon, LayoutGrid, Link2, LoaderCircle, MessageSquare, Pencil, Plus, Search, StickyNote, UploadCloud, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCompany } from "../features/company/CompanyContext";
 import { CommunicationMemory } from "../features/company/CommunicationMemory";
@@ -8,9 +8,18 @@ import { getDocs, uploadDoc } from "../lib/api";
 import type { Doc } from "../lib/types";
 import type { KnowledgeEntry } from "../features/company/knowledge";
 import { MEMORY_FILE_ACCEPT, memoryFileMetadata } from "../../../../shared/document-files";
-import { memorySourceKey, type MemoryLibrary, type MemorySection } from "../../../../shared/memory-library";
+import { MEMORY_VIEW_MODES, memorySourceKey, type MemoryLibrary, type MemorySection, type MemoryView } from "../../../../shared/memory-library";
 import { emptyMemoryLibrary, memoryLibraryApi, previewMemoryLibrary } from "../features/memory/library";
-import { MemoryCollection, MemoryCreateDialog, memoryItems, matchesMemoryFilter, type MemoryFilter } from "../features/memory/MemoryCollection";
+import { MemoryCollection, MemorySectionDialog, memoryItems, matchesMemoryFilter, type MemoryFilter } from "../features/memory/MemoryCollection";
+import { ChatGptLinkDialog, QuickMemoryNote } from "../features/memory/MemoryEditors";
+
+const VIEW_KEY = 'playground:memory-view';
+function savedView(): MemoryView {
+  try {
+    const value = localStorage.getItem(VIEW_KEY);
+    return MEMORY_VIEW_MODES.find((mode) => mode === value) ?? 'tiles';
+  } catch { return 'tiles'; }
+}
 
 function UploadDocuments({ onUploaded, triggerRef }: { onUploaded: (doc: Doc) => Promise<void>; triggerRef: RefObject<HTMLButtonElement> }) {
   const { projectId, canEdit, preview } = useCompany();
@@ -60,12 +69,14 @@ export function MemoryPage() {
   const [sectionId, setSectionId] = useState("");
   const [query, setQuery] = useState("");
   const [newMenu, setNewMenu] = useState(false);
-  const [editor, setEditor] = useState<{ kind: 'note' | 'section'; section?: MemorySection } | null>(null);
+  const [editor, setEditor] = useState<{ kind: 'section' | 'link'; section?: MemorySection } | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [view, setView] = useState<MemoryView>(savedView);
   const [communicationCount, setCommunicationCount] = useState(0);
   const uploadTrigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const currentProject = useRef(projectId); currentProject.current = projectId;
-  useEffect(() => { setDocs([]); setNotes([]); setSectionId(""); setEditor(null); setError(""); setNotice(""); }, [projectId]);
+  useEffect(() => { setDocs([]); setNotes([]); setSectionId(""); setEditor(null); setNoteOpen(false); setError(""); setNotice(""); }, [projectId]);
   useEffect(() => { if (!loading) { setDocs(documents); setNotes(knowledge); } }, [documents, knowledge, loading, projectId]);
   useEffect(() => {
     if (!projectId) return;
@@ -91,28 +102,49 @@ export function MemoryPage() {
   async function refreshLibrary() { const next = preview ? previewMemoryLibrary() : await memoryLibraryApi.list(projectId); if (currentProject.current === projectId) setLibrary(next); }
   const items = memoryItems(docs, notes, library);
   const activeSection = library.sections.find((section) => section.id === sectionId);
+  const canCreate = canEdit && !preview && !libraryLoading;
   function selectSection(id: string) { setSectionId(id); if (filter === 'communications') setFilter('all'); }
+  function startNote() { setFilter('notes'); setNoteOpen(true); setNewMenu(false); }
+  function startLink() { setEditor({ kind: 'link', section: activeSection }); setNewMenu(false); }
+  function changeView(value: MemoryView) {
+    setView(value);
+    try { localStorage.setItem(VIEW_KEY, value); } catch { /* The view still works for this tab. */ }
+  }
   return <section className="pg-memory-page">
     <header className="pg-memory-heading"><h1>Memory<span>.</span></h1><div className="pg-memory-heading-actions">{projects.length > 1 && <label className="pg-memory-project"><span className="sr-only">Workspace</span><select value={activeProject?.id ?? ""} onChange={(event) => void selectProject(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
-      <div className="pg-memory-new" ref={menu}><button type="button" className="hq-button hq-primary" disabled={!canEdit || preview || libraryLoading} aria-expanded={newMenu} aria-haspopup="menu" onClick={() => setNewMenu((open) => !open)}><Plus size={16} />New</button>{newMenu && <div className="pg-memory-new-menu" role="menu" aria-label="Create in Memory"><button type="button" role="menuitem" onClick={() => { setEditor({ kind: 'note' }); setNewMenu(false); }}><StickyNote size={16} />New note</button><button type="button" role="menuitem" onClick={() => { setEditor({ kind: 'section' }); setNewMenu(false); }}><FolderPlus size={16} />New section</button><button type="button" role="menuitem" onClick={() => { setNewMenu(false); uploadTrigger.current?.click(); }}><UploadCloud size={16} />Upload file</button></div>}</div>
+      <div className="pg-memory-new" ref={menu}><button type="button" className="hq-button hq-primary" disabled={!canCreate} aria-expanded={newMenu} aria-haspopup="menu" onClick={() => setNewMenu((open) => !open)}><Plus size={16} />New</button>{newMenu && <div className="pg-memory-new-menu" role="menu" aria-label="Create in Memory"><button type="button" role="menuitem" onClick={startNote}><StickyNote size={16} />New note</button><button type="button" role="menuitem" onClick={startLink}><Link2 size={16} />Add ChatGPT link</button><button type="button" role="menuitem" onClick={() => { setEditor({ kind: 'section' }); setNewMenu(false); }}><FolderPlus size={16} />New section</button><button type="button" role="menuitem" onClick={() => { setNewMenu(false); uploadTrigger.current?.click(); }}><UploadCloud size={16} />Upload file</button></div>}</div>
     </div></header>
     <UploadDocuments key={projectId} triggerRef={uploadTrigger} onUploaded={async (doc) => {
       setDocs((rows) => [doc, ...rows.filter((row) => row.id !== doc.id)]); setFilter('all');
       if (sectionId) { try { await memoryLibraryApi.organize(projectId, { sourceKind: 'document', sourceId: doc.id }, sectionId); await refreshLibrary(); } catch (failure) { setError(`File uploaded, but could not add it to the section: ${(failure as Error).message}`); } }
       refresh();
     }} />
-    <div className="pg-memory-library-toolbar"><div className="pg-memory-filters" aria-label="Library filters">{([{ id: 'all', label: 'All', Icon: Files }, { id: 'documents', label: 'Documents', Icon: FileText }, { id: 'notes', label: 'Notes', Icon: StickyNote }, { id: 'images', label: 'Images', Icon: ImageIcon }, { id: 'communications', label: 'Communications', Icon: MessageSquare }] as const).map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}><Icon size={15} />{label}</button>)}</div>
-      <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && query.trim()) navigate(`/socrates?prefill=${encodeURIComponent(query.trim())}`); }} /></label>
+    <div className="pg-memory-library-toolbar"><div className="pg-memory-filters" aria-label="Library filters" role="group">{([{ id: 'all', label: 'All', Icon: Files }, { id: 'documents', label: 'Documents', Icon: FileText }, { id: 'notes', label: 'Notes', Icon: StickyNote }, { id: 'images', label: 'Images', Icon: ImageIcon }, { id: 'links', label: 'Links', Icon: Link2 }, { id: 'communications', label: 'Communications', Icon: MessageSquare }] as const).map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}><Icon size={15} />{label}</button>)}</div>
+      <div className="pg-memory-toolbar-tools">
+        <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && query.trim()) navigate(`/socrates?prefill=${encodeURIComponent(query.trim())}`); }} /></label>
+        {filter !== 'communications' && <label className="pg-memory-view-control"><LayoutGrid size={15} aria-hidden="true" /><select value={view} aria-label="Library view" onChange={(event) => changeView(event.target.value as MemoryView)}><option value="tiles">Tiles</option><option value="large">Large icons</option><option value="details">Details</option></select></label>}
+      </div>
     </div>
-    {filter !== 'communications' && <nav className="pg-memory-sections" aria-label="Memory sections"><button type="button" aria-pressed={!sectionId} onClick={() => selectSection('')}><Files size={14} />Everything</button>{library.sections.map((section) => <button type="button" key={section.id} aria-pressed={sectionId === section.id} onClick={() => selectSection(section.id)}>{section.systemKey === 'images' ? <ImageIcon size={14} /> : <Folder size={14} />}{section.name}<span>{items.filter((item) => matchesMemoryFilter(item, filter) && library.placements.some((placement) => placement.sectionId === section.id && memorySourceKey(placement) === memorySourceKey(item))).length}</span></button>)}<button type="button" className="pg-memory-section-add" disabled={!canEdit || preview || libraryLoading} aria-label="New section" title="New section" onClick={() => setEditor({ kind: 'section' })}><Plus size={15} /></button>{activeSection && !activeSection.systemKey && <button type="button" disabled={!canEdit || preview} aria-label="Rename current section" title="Rename section" onClick={() => setEditor({ kind: 'section', section: activeSection })}><Pencil size={14} /></button>}</nav>}
+    {filter !== 'communications' && <nav className="pg-memory-sections" aria-label="Memory sections"><button type="button" aria-pressed={!sectionId} onClick={() => selectSection('')}><Files size={14} />Everything</button>{library.sections.map((section) => <button type="button" key={section.id} aria-pressed={sectionId === section.id} onClick={() => selectSection(section.id)}>{section.systemKey === 'images' ? <ImageIcon size={14} /> : <Folder size={14} />}{section.name}<span>{items.filter((item) => matchesMemoryFilter(item, filter) && library.placements.some((placement) => placement.sectionId === section.id && memorySourceKey(placement) === memorySourceKey(item))).length}</span></button>)}<button type="button" className="pg-memory-section-add" disabled={!canCreate} aria-label="New section" title="New section" onClick={() => setEditor({ kind: 'section' })}><Plus size={15} /></button>{activeSection && !activeSection.systemKey && <button type="button" disabled={!canCreate} aria-label="Rename current section" title="Rename section" onClick={() => setEditor({ kind: 'section', section: activeSection })}><Pencil size={14} /></button>}<button type="button" className="pg-memory-section-link" disabled={!canCreate} onClick={startLink}><Link2 size={15} />Add ChatGPT link</button></nav>}
     {error && <p className="hq-error pg-memory-page-error" role="alert">{error}<button className="pg-memory-icon-button" type="button" aria-label="Dismiss error" onClick={() => setError('')}><X size={14} /></button></p>}
     {notice && <p className="pg-memory-page-notice" role="status"><Check size={15} />{notice}</p>}
-    {filter !== 'communications' && <MemoryCollection key={projectId} items={items} library={library} sectionId={sectionId} query={query} filter={filter} onChanged={refreshLibrary} onError={setError} onNotice={setNotice} />}
+    {canCreate && <div hidden={filter !== 'notes'} className="pg-memory-note-area"><QuickMemoryNote key={projectId} open={noteOpen} onOpen={startNote} onClose={() => setNoteOpen(false)} projectId={projectId} sectionId={sectionId} onSaved={(note, placementError) => {
+      setNotes((current) => [note, ...current.filter((item) => item.id !== note.id)]);
+      setQuery(''); setFilter('notes'); setNotice('Note saved'); refresh();
+      if (placementError) { setError(placementError); setSectionId(''); }
+      else if (sectionId) void refreshLibrary().catch((failure: Error) => setError(failure.message));
+    }} /></div>}
+    {filter !== 'communications' && <MemoryCollection key={projectId} items={items} library={library} sectionId={sectionId} query={query} filter={filter} view={view} onChanged={refreshLibrary} onError={setError} onNotice={setNotice} />}
     {(filter === 'all' && !sectionId || filter === 'communications') && <section className="pg-memory-communications" hidden={filter === 'all' && communicationCount === 0}>{filter === 'all' && <h2>Communications</h2>}{preview ? <p className="hq-muted">Demo workspace</p> : <CommunicationMemory onCount={setCommunicationCount} />}</section>}
-    {editor && <MemoryCreateDialog key={`${projectId}:${editor.kind}:${editor.section?.id ?? ''}`} kind={editor.kind} section={editor.section} targetId={sectionId} onClose={() => setEditor(null)} onError={setError} onSaved={(result, kind) => {
-      if (kind === 'section') { setLibrary((current) => ({ ...current, sections: [...current.sections.filter((section) => section.id !== result.id), result as MemorySection] })); setSectionId(result.id); setFilter('all'); }
-      else { setNotes((current) => [result as KnowledgeEntry, ...current.filter((note) => note.id !== result.id)]); setFilter('notes'); refresh(); }
-      void refreshLibrary().catch((failure: Error) => setError(failure.message)); setNotice(kind === 'note' ? 'Note saved' : editor.section ? 'Section renamed' : 'Section created');
+    {editor?.kind === 'section' && <MemorySectionDialog key={`${projectId}:${editor.section?.id ?? ''}`} section={editor.section} onClose={() => setEditor(null)} onSaved={(result) => {
+      setLibrary((current) => ({ ...current, sections: [...current.sections.filter((section) => section.id !== result.id), result] }));
+      setSectionId(result.id); setFilter('all'); setNotice(editor.section ? 'Section renamed' : 'Section created');
+      void refreshLibrary().catch((failure: Error) => setError(failure.message));
+    }} />}
+    {editor?.kind === 'link' && <ChatGptLinkDialog key={projectId} projectId={projectId} section={editor.section} onClose={() => setEditor(null)} onSaved={(link) => {
+      setLibrary((current) => ({ ...current, links: [link, ...(current.links ?? [])] }));
+      setSectionId(editor.section?.id ?? ''); setEditor(null); setFilter('links'); setQuery(''); setNotice('ChatGPT link saved');
+      void refreshLibrary().catch((failure: Error) => setError(failure.message));
     }} />}
   </section>;
 }

@@ -5,12 +5,15 @@ import { internalAuthGuard } from '../../app/auth.js';
 import { AppError } from '../../app/errors.js';
 import type { ProjectService } from '../projects/service.js';
 import type { AuditService } from '../audit/service.js';
-import { MEMORY_ASSETS, type MemorySource } from '../../../shared/memory-library.js';
+import { MEMORY_ASSETS, parseChatGptLink, type MemorySource } from '../../../shared/memory-library.js';
 
-const sourceSchema = z.object({ sourceKind: z.enum(['document', 'note', 'asset']), sourceId: z.string().min(1).max(160) }).strict().superRefine((value, context) => {
+const sourceSchema = z.object({ sourceKind: z.enum(['document', 'note', 'asset', 'link']), sourceId: z.string().min(1).max(160) }).strict().superRefine((value, context) => {
   if (value.sourceKind !== 'asset' && !z.string().uuid().safeParse(value.sourceId).success) context.addIssue({ code: 'custom', message: 'Invalid source ID' });
 });
 const sectionName = z.string().trim().min(1).max(80).transform((value) => value.replace(/\s+/g, ' '));
+const linkInput = z.object({ url: z.string().trim().max(2048), title: z.string().trim().max(160).default(''), sectionId: z.string().uuid().optional() }).strict();
+const linkFields = { id: true, title: true, url: true, createdAt: true } as const;
+
 export class MemoryLibraryService {
   constructor(private readonly db: PrismaClient, private readonly projects: ProjectService, private readonly audit: AuditService) {}
   private async defaults(projectId: string, actor: string) {
@@ -28,11 +31,32 @@ export class MemoryLibraryService {
   async list(projectId: string, actor: string) {
     await this.projects.ensureProjectMemberCanUseSocrates(projectId, actor);
     await this.defaults(projectId, actor);
-    const [sections, placements] = await Promise.all([
+    const [sections, placements, links] = await Promise.all([
       this.db.memorySection.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, systemKey: true } }),
       this.db.memoryPlacement.findMany({ where: { projectId }, select: { id: true, sectionId: true, sourceKind: true, sourceId: true } }),
+      this.db.memoryLink.findMany({ where: { projectId }, orderBy: { createdAt: 'desc' }, select: linkFields }),
     ]);
-    return { sections, placements, assets: MEMORY_ASSETS };
+    return { sections, placements, links, assets: MEMORY_ASSETS };
+  }
+  async createLink(projectId: string, actor: string, input: z.infer<typeof linkInput>) {
+    await this.projects.ensureProjectMemberCanUploadContext(projectId, actor);
+    const url = parseChatGptLink(input.url);
+    if (!url) throw new AppError(422, 'Paste an HTTPS link from ChatGPT.', 'invalid_chatgpt_link');
+    const sectionId = input.sectionId;
+    if (sectionId) await this.section(projectId, sectionId);
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const link = await tx.memoryLink.create({
+          data: { projectId, createdByUserId: actor, title: input.title || (url.pathname.startsWith('/share/') ? 'Shared ChatGPT conversation' : 'ChatGPT link'), url: url.href },
+          select: linkFields,
+        });
+        if (sectionId) await tx.memoryPlacement.create({ data: { projectId, sectionId, sourceKind: 'link', sourceId: link.id } });
+        return link;
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') throw new AppError(409, 'This ChatGPT link is already saved in Memory.', 'memory_link_exists');
+      throw error;
+    }
   }
   async createSection(projectId: string, actor: string, name: string) {
     await this.projects.ensureProjectMemberCanUploadContext(projectId, actor);
@@ -59,6 +83,9 @@ export class MemoryLibraryService {
     if (fromId) await this.section(projectId, fromId);
     if (source.sourceKind === 'asset') {
       if (!MEMORY_ASSETS.some((asset) => asset.id === source.sourceId)) throw new AppError(404, 'Asset not found.', 'memory_source_not_found');
+    } else if (source.sourceKind === 'link') {
+      const link = await this.db.memoryLink.findFirst({ where: { id: source.sourceId, projectId }, select: { id: true } });
+      if (!link) throw new AppError(404, 'Link not found.', 'memory_source_not_found');
     } else {
       const exists = source.sourceKind === 'document'
         ? await this.db.document.findFirst({ where: { id: source.sourceId, projectId }, select: { id: true } })
@@ -94,6 +121,11 @@ export async function registerMemoryLibraryRoutes(app: FastifyInstance) {
   app.post(`${root}/sections`, internalAuthGuard(async (request) => {
     const { projectId } = parameters.parse(request.params); const body = z.object({ name: sectionName }).strict().parse(request.body);
     return { data: await service.createSection(projectId, request.authUser!.userId, body.name), meta: null, error: null };
+  }));
+  app.post(`${root}/links`, internalAuthGuard(async (request, reply) => {
+    const { projectId } = parameters.parse(request.params);
+    const link = await service.createLink(projectId, request.authUser!.userId, linkInput.parse(request.body));
+    return reply.code(201).send({ data: link, meta: null, error: null });
   }));
   app.patch(`${root}/sections/:sectionId`, internalAuthGuard(async (request) => {
     const { projectId, sectionId } = parameters.parse(request.params); const body = z.object({ name: sectionName }).strict().parse(request.body);
