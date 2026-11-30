@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ExternalLink, ListTodo } from "lucide-react";
 import type { RecordKind, RecordOperation, WorkspaceRecord } from "../../../../../shared/workspace";
 import { encodeDelimited, parseDelimited } from "../../../../../shared/spreadsheet";
 import { fieldValue, newRecord, parseCell, type Column } from "./columns";
@@ -14,14 +14,17 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
   const editingRef = useRef(editing); editingRef.current = editing;
   const [error, setError] = useState(""); const [saving, setSaving] = useState(false);
   const [scroll, setScroll] = useState({ top: 0, height: 600 }); const input = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const [horizontal, setHorizontal] = useState({ left: 0, width: 0, viewport: 0 });
+  const measureColumns = () => { const target = root.current; if (target) setHorizontal({ left: target.scrollLeft, width: target.scrollWidth, viewport: target.clientWidth }); };
+  useEffect(measureColumns, [widths, columns]);
   const rowHeight = 48; const start = Math.max(0, Math.floor((scroll.top - 43) / rowHeight) - 8); const end = Math.min(rows.length, start + Math.ceil(scroll.height / rowHeight) + 18);
   const grid = `42px ${columns.map((c) => `${widths[c.key] ?? c.width}px`).join(" ")}`;
   const range = { r1: Math.min(active.row, anchor?.row ?? active.row), r2: Math.max(active.row, anchor?.row ?? active.row), c1: Math.min(active.col, anchor?.col ?? active.col), c2: Math.max(active.col, anchor?.col ?? active.col) };
   const rowSignature = useMemo(() => rows.map((r) => r.id).join(","), [rows]);
-  useEffect(() => { setActive({ row: 0, col: 0 }); setAnchor(null); }, [rowSignature]);
+  useEffect(() => { setActive({ row: 0, col: 0 }); setAnchor(null); if (!rows.length && root.current) { root.current.scrollTop = 0; root.current.scrollLeft = 0; measureColumns(); } }, [rowSignature]);
   useEffect(() => {
     const target = root.current; if (!target) return;
-    const observer = new ResizeObserver(() => setScroll((s) => ({ ...s, height: target.clientHeight }))); observer.observe(target); return () => observer.disconnect();
+    const observer = new ResizeObserver(() => { setScroll((s) => ({ ...s, height: target.clientHeight })); measureColumns(); }); observer.observe(target); return () => observer.disconnect();
   }, []);
   useEffect(() => { input.current?.focus(); if (input.current instanceof HTMLInputElement && input.current.type === "text") input.current.select(); }, [editing?.id, editing?.col]);
   useEffect(() => { onContext(selected.size ? rows.filter((r) => selected.has(r.id)).map((r) => r.id) : anchor ? rows.slice(range.r1, range.r2 + 1).map((r) => r.id) : [], columnSelection.length ? columnSelection : anchor ? columns.slice(range.c1, range.c2 + 1).map((c) => c.key) : []); }, [selected, rowSignature, active.row, active.col, anchor, columnSelection]);
@@ -79,7 +82,7 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
   }
   return <div className="workspace-sheet-wrap">
     {error && <div role="alert" className="workspace-inline-error">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
-    <div ref={root} className="workspace-sheet" role="grid" aria-label={kind === "task" ? "Company tasks spreadsheet" : "Company pipeline spreadsheet"} aria-rowcount={rows.length + 1} aria-colcount={columns.length + 1} aria-activedescendant={rows[active.row] ? `cell-${kind}-${rows[active.row].id}-${active.col}` : undefined} tabIndex={0} onKeyDown={keyDown} onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })} onCopy={(event) => {
+    <div ref={root} className={`workspace-sheet ${!rows.length ? "is-empty" : ""}`} role="grid" aria-label={kind === "task" ? "Company tasks spreadsheet" : "Company pipeline spreadsheet"} aria-rowcount={rows.length + 1} aria-colcount={columns.length + 1} aria-activedescendant={rows[active.row] ? `cell-${kind}-${rows[active.row].id}-${active.col}` : undefined} tabIndex={0} onKeyDown={keyDown} onScroll={(e) => { setScroll({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight }); measureColumns(); }} onCopy={(event) => {
       if (editing) return; const picked = selected.size ? rows.filter((r) => selected.has(r.id)) : rows.slice(range.r1, range.r2 + 1); const cols = selected.size ? columns : columns.slice(range.c1, range.c2 + 1);
       event.preventDefault(); event.clipboardData.setData("text/plain", encodeDelimited(picked.map((r) => cols.map((c) => fieldValue(r, c.key))), "\t"));
     }} onPaste={(event) => { if (editing) return; event.preventDefault(); void paste(event.clipboardData.getData("text/plain")); }}>
@@ -98,8 +101,8 @@ export function Spreadsheet({ kind, rows, columns, initialColumns, editable, sel
         </div>; })}
       </div>; })}
       <div aria-hidden style={{ height: Math.max(0, rows.length - end) * rowHeight }} />
-      {!rows.length && <div className="workspace-empty"><p>No {kind === "task" ? "tasks" : "relationships"} in this view.</p><span>Add a row or adjust your filters to get started.</span></div>}
+      {!rows.length && <div className="workspace-empty">{kind === "task" && <ListTodo size={28} strokeWidth={1.3} />}<p>No {kind === "task" ? "tasks" : "relationships"} in this view.</p>{kind !== "task" && <span>Add a row or adjust your filters to get started.</span>}</div>}
     </div>
-    <div className="workspace-sheet-hint"><span>{rows.length.toLocaleString()} records{selected.size ? ` · ${selected.size} selected` : ""}</span><span>Double-click to edit · Shift + arrows to select · ⌘/Ctrl C / V · Enter to edit</span></div>
+    <div className="workspace-sheet-hint"><span>{rows.length.toLocaleString()} records{selected.size ? ` · ${selected.size} selected` : ""}</span>{kind === "task" && rows.length > 0 && horizontal.width > horizontal.viewport + 1 ? <div className="pg-task-column-navigation"><button type="button" aria-label="Previous task columns" disabled={horizontal.left <= 1} onClick={() => root.current?.scrollBy({ left: -Math.max(260, horizontal.viewport * .65), behavior: 'smooth' })}><ChevronLeft size={15} /></button><button type="button" aria-label="Next task columns" disabled={horizontal.left + horizontal.viewport >= horizontal.width - 1} onClick={() => root.current?.scrollBy({ left: Math.max(260, horizontal.viewport * .65), behavior: 'smooth' })}><ChevronRight size={15} /></button></div> : kind !== "task" ? <span>Double-click to edit · Shift + arrows to select · ⌘/Ctrl C / V · Enter to edit</span> : null}</div>
   </div>;
 }
