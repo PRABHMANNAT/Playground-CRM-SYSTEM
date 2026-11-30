@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, FileSpreadsheet, LoaderCircle, Plus, Search, Star, Upload, UsersRound, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown, ExternalLink, FileSpreadsheet, LoaderCircle, Network, Plus, Search, Star, Upload, UsersRound, X } from 'lucide-react';
 import { apiJson } from '../lib/api';
 import { useCompany } from '../features/company/CompanyContext';
 import { useAuth } from '../context/AuthContext';
@@ -104,9 +104,9 @@ export function ConnectionsPage() {
   return <section className="pg-connections-page">
     <header className="pg-connections-header"><div><span className="pg-connections-eyebrow"><UsersRound size={15} />Shared network</span><h1>Connections<span>.</span></h1></div><div className="pg-connections-actions"><button className="hq-button" disabled={!actor || preview} onClick={() => { setImportError(''); importDialog.current?.showModal(); }}><Upload size={16} />Import CSV</button><button className="hq-button hq-primary" disabled={preview} onClick={() => openPerson()}><Plus size={17} />Add person</button></div></header>
     <nav className="pg-connections-views" aria-label="Connection networks">
-      <button className={view === 'all' ? 'is-active' : ''} aria-pressed={view === 'all'} onClick={() => choose('all')}><span className="pg-network-icon"><UsersRound size={19} /></span><span>All connections<small>{data.counts.all.toLocaleString()}</small></span></button>
+      <button className={view === 'all' ? 'is-active' : ''} aria-pressed={view === 'all'} onClick={() => choose('all')}><span className="pg-network-icon"><Network size={21} strokeWidth={1.8} aria-hidden="true" /></span><span>All connections<small>{data.counts.all.toLocaleString()}</small></span></button>
       {people.map((person) => <button key={person.id} className={view === person.id ? 'is-active' : ''} aria-pressed={view === person.id} onClick={() => choose(person.id)}><FounderAvatar person={person.id} size={34} decorative /><span>{person.name}<small>{data.counts[person.id].toLocaleString()}</small></span></button>)}
-      <button className={`is-important ${view === 'important' ? 'is-active' : ''}`} aria-pressed={view === 'important'} onClick={() => choose('important')}><span className="pg-network-icon"><Star size={18} /></span><span>Important people<small>{data.counts.important.toLocaleString()}</small></span></button>
+      <button className={`is-important ${view === 'important' ? 'is-active' : ''}`} aria-pressed={view === 'important'} onClick={() => choose('important')}><span className="pg-network-icon"><Crown size={21} strokeWidth={1.8} fill="currentColor" fillOpacity={0.14} aria-hidden="true" /></span><span>Important people<small>{data.counts.important.toLocaleString()}</small></span></button>
     </nav>
     <div className="pg-connections-toolbar"><h2>{view === 'important' ? 'Important people' : view === 'all' ? 'Everyone’s connections' : `${people.find((person) => person.id === view)?.name}’s connections`}</h2><label className="pg-connections-search"><Search size={17} /><input type="search" aria-label="Search connections" placeholder="Search people, roles or companies" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>
     {notice && <div className="pg-connections-notice" role="status">{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={14} /></button></div>}
