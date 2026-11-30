@@ -6,6 +6,7 @@ const publicDir = resolve('.playground/cloud-public');
 mkdirSync(publicDir, { recursive: true });
 cpSync('apps/beta-web/public/founders', resolve(publicDir, 'founders'), { recursive: true });
 cpSync('apps/beta-web/public/favicon.svg', resolve(publicDir, 'favicon.svg'));
+cpSync('apps/beta-web/public/playground-mark-white.png', resolve(publicDir, 'playground-mark-white.png'));
 // A live backend must never publish browser-side password verifiers.
 rmSync(resolve(publicDir, 'local-accounts.json'), { force: true });
 const result = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', ...process.argv.slice(2)], {

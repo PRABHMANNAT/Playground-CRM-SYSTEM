@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, Database, LayoutGrid, ListChecks, MessagesSquare, Moon, Settings2, Sparkles, Sun, Video } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { create } from "zustand";
+import { useId } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useThemeStore } from "../../store/themeStore";
 import { useRecords } from "../../features/workspace/RecordsContext";
@@ -24,7 +25,8 @@ const ITEMS = [
   { label: "Socrates", route: "/socrates", Icon: Sparkles },
 ];
 export function PlaygroundMark() {
-  return <svg viewBox="10 9 20 22" aria-hidden="true"><path d="M12 29V11h9a6 6 0 0 1 0 12h-4v6m0-12v1h4a1 1 0 0 0 0-2h-4" fill="currentColor" /></svg>;
+  const maskId = useId();
+  return <svg viewBox="80 50 385 385" aria-hidden="true" focusable="false"><defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="500" height="500"><image href="/playground-mark-white.png" width="500" height="500" /></mask></defs><path d="M0 0h500v500H0z" fill="currentColor" mask={`url(#${maskId})`} /></svg>;
 }
 export function NavRail() {
   const { user } = useAuth();
