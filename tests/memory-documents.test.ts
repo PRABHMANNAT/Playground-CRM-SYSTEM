@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as CFB from 'cfb';
-import PDFDocument from 'pdfkit';
+import { createRequire } from 'node:module';
 import { MEMORY_FILE_TYPES, MAX_MEMORY_FILE_BYTES, memoryExtension, memoryFileMetadata } from '../shared/document-files.js';
 import { assertOfficeArchiveSafe, parseOfficeFile } from '../src/lib/parsers/office.js';
 import { assertDocumentBufferSafe } from '../src/lib/parsers/file-safety.js';
+const PDFDocument = createRequire(import.meta.url)('pdfkit');
 
 function archive(files: Record<string, string>) {
   const container = CFB.utils.cfb_new();
@@ -30,7 +31,7 @@ describe('Memory documents', () => {
   it('parses valid PDFs and enforces the PDF page limit', async () => {
     async function pdf(pages: number) {
       const document = new PDFDocument({ compress: false }); const chunks: Buffer[] = [];
-      const output = new Promise<Buffer>((resolve) => { document.on('data', (chunk) => chunks.push(chunk)); document.on('end', () => resolve(Buffer.concat(chunks))); });
+      const output = new Promise<Buffer>((resolve) => { document.on('data', (chunk: Buffer) => chunks.push(chunk)); document.on('end', () => resolve(Buffer.concat(chunks))); });
       for (let page = 0; page < pages; page++) { if (page) document.addPage(); document.text(`Memory preview check ${page + 1}`); }
       document.end(); return output;
     }
