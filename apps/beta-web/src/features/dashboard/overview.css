@@ -178,23 +178,44 @@
   margin: 18px 20px 20px;
   padding: 18px 18px 14px;
   border-radius: 15px;
-  background: #20291e;
-  color: #f6f8ef;
-  border: 1px solid #34412e;
+  background-color: #253a32;
+  background-image:
+    linear-gradient(0deg, #0c1b13ee 0%, #0c1b13a3 21%, transparent 53%),
+    linear-gradient(90deg, #142b36e8 0%, #142b36bd 38%, #142b3626 68%, transparent 100%),
+    url("../../assets/countdown-meadow.webp");
+  background-size: cover;
+  background-position: 65% center;
+  color: #fff;
+  border: 1px solid #253a32;
+  font-family: "Geist", system-ui, sans-serif;
   overflow: hidden;
 }
 .pg-overview-year > header,
 .pg-overview-year > footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.pg-overview-year > header > span { display:flex; align-items:center; gap:7px; color:#d1dac3; font-size:10px; }
-.pg-overview-year > header > time { border:1px solid #63725277; border-radius:6px; padding:3px 6px; color:#d9e4c6; font-size:9px; white-space:nowrap; }
-.pg-overview-year-value { display:flex; align-items:center; gap:12px; margin:15px 0 19px; }
-.pg-overview-year-value strong { font-size:54px; font-weight:500; letter-spacing:-2.5px; font-variant-numeric:tabular-nums; line-height:.95; color:#ddf68a; }
-.pg-overview-year-value > span { font-size:11px; line-height:1.65; color:#d2dbc6; }
+.pg-overview-year > header > span { font-size:12px; font-weight:600; }
+.pg-overview-year > header > time {
+  border: 1px solid #ffffff45;
+  border-radius: 7px;
+  padding: 3px 7px;
+  background: #142b36dc;
+  font-size: 11px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.pg-overview-year-value { display:grid; justify-items:start; gap:4px; margin:10px 0 16px; }
+.pg-overview-year-value strong {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: clamp(46px, 5vw, 64px);
+  font-weight: 620;
+  letter-spacing: -.08em;
+  font-variant-numeric: tabular-nums;
+  line-height: .95;
+}
+.pg-overview-year-value > span { font-size:12px; font-weight:550; line-height:1.45; }
 .pg-overview-year-progress { display:flex; gap:4px; height:5px; }
-.pg-overview-year-progress > span { flex:1; overflow:hidden; border-radius:2px; background:#ffffff24; }
-.pg-overview-year-progress i { display:block; height:100%; border-radius:2px; background:#cde87b; transition:width .4s ease; }
-.pg-overview-year > footer { margin-top:9px; color:#b5c2a3; font-size:9px; }
-.pg-overview-year > footer > span:last-child { display:flex; align-items:center; gap:3px; }
+.pg-overview-year-progress > span { flex:1; overflow:hidden; border-radius:2px; background:#ffffff48; }
+.pg-overview-year-progress i { display:block; height:100%; border-radius:2px; background:#d9f68a; transition:width .4s ease; }
+.pg-overview-year > footer { margin-top:8px; font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
 .pg-overview-message {
   display: flex;
   align-items: center;
@@ -702,6 +723,6 @@
 [data-theme="dark"] .pg-overview-team-meeting.is-next { background:#252e20; border-color:#465337; }
 [data-theme="dark"] .pg-overview-team-meeting .pg-meeting-zone strong { color:#d7e6bf; }
 [data-theme="dark"] .pg-overview-meeting-kicker > span { background:#38462b; color:#dceabf; }
-@media(max-width:1050px){.pg-overview-meeting-list{padding:0 16px 16px}.pg-overview-team-meeting{padding:13px}.pg-overview-meeting-title{font-size:14px}.pg-overview-year{margin:16px; padding:16px}.pg-overview-year-value strong{font-size:49px}}
+@media(max-width:1050px){.pg-overview-meeting-list{padding:0 16px 16px}.pg-overview-team-meeting{padding:13px}.pg-overview-meeting-title{font-size:14px}.pg-overview-year{margin:16px; padding:16px}}
 @media(max-width:760px){.pg-overview-join-meeting,.pg-overview-meeting-details{min-height:44px}.pg-overview-team-meeting{padding:15px}}
 @media(prefers-reduced-motion:reduce){.pg-overview-year-progress i,.pg-overview-meeting-title>svg,.pg-overview-join-meeting{transition:none}}
