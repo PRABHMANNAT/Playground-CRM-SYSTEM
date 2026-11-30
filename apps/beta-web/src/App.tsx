@@ -13,6 +13,8 @@ import { LocalLoginPage } from "./pages/LocalLoginPage";
 import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
 import { useAuth } from "./context/AuthContext";
 
+const ConnectionsPage = lazy(() => import("./pages/ConnectionsPage").then((page) => ({ default: page.ConnectionsPage })));
+
 const TeamChatPage = lazy(() => import("./pages/TeamChatPage").then((page) => ({ default: page.TeamChatPage })));
 
 function AuthenticatedRoute() {
@@ -85,6 +87,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<FounderDashboardPage />} />
           <Route path="/dashboard/:founderId" element={<FounderDashboardPage />} />
+          <Route path="/connections" element={<Suspense fallback={<div role="status">Opening connections…</div>}><ConnectionsPage /></Suspense>} />
           <Route path="/pipeline" element={<RecordsPage key="pipeline" kind="relationship" />} />
           <Route path="/tasks" element={<RecordsPage key="tasks" kind="task" />} />
           <Route path="/calendar" element={<CalendarPage />} />

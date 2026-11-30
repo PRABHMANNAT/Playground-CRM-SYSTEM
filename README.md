@@ -20,6 +20,8 @@ Scheduled messages persist in PostgreSQL and are delivered by the Redis worker, 
 
 Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and text files up to 25 MiB. Previews stay inside the CRM: PDF page/zoom controls, Office document and spreadsheet previews, and readable slide previews for legacy PPT. Original downloads and source-text citations remain available. Hosted uploads use private Blob storage; document parsing and lexical search work without an AI key.
 
+Connections is a shared, authenticated directory with Prabh, Adi, Veer and Important people views. Each founder imports their own LinkedIn Connections.csv (up to 5 MB); all workspace founders can view every network and maintain contact details. Imports deduplicate within each network and retain notes and important flags. CSV contents and personal contact data stay in the database, not in Git.
+
 ## Start Here
 
 - [Project README](docs/PROJECT_README.md)

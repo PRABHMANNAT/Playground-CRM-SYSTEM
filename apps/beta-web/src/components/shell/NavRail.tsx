@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, Database, LayoutGrid, ListChecks, MessagesSquare, Moon, Settings2, Sun, Video } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, UsersRound, Database, LayoutGrid, ListChecks, MessagesSquare, Moon, Settings2, Sun, Video } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { create } from "zustand";
 import { useId } from "react";
@@ -18,6 +18,7 @@ export const useRailStore = create<{ isExpanded: boolean; setExpanded: (value: b
 const ITEMS = [
   { label: "Overview", route: "/dashboard", Icon: LayoutGrid },
   { label: "Team chat", route: "/team-chat", Icon: MessagesSquare },
+  { label: "Connections", route: "/connections", Icon: UsersRound },
   { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
   { label: "Tasks", route: "/tasks", Icon: ListChecks },
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },

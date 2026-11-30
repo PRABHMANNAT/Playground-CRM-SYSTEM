@@ -8,7 +8,7 @@ import { FounderAvatar } from "../ui/FounderAvatar";
 import { dateParts } from "../../../../../shared/calendar";
 import { useTeamChat } from "../../features/team-chat/store";
 
-const PAGES: Record<string, string> = { dashboard: "Overview", pipeline: "Pipeline", tasks: "Tasks", calendar: "Calendar", "team-chat": "Team chat", memory: "Memory", meet: "Meet", socrates: "Socrates", chat: "Socrates", settings: "Settings" };
+const PAGES: Record<string, string> = { dashboard: "Overview", connections: "Connections", pipeline: "Pipeline", tasks: "Tasks", calendar: "Calendar", "team-chat": "Team chat", memory: "Memory", meet: "Meet", socrates: "Socrates", chat: "Socrates", settings: "Settings" };
 export function WorkspaceTopbar() {
   const { conversations, unreadCount } = useTeamChat();
   const { pathname } = useLocation();
