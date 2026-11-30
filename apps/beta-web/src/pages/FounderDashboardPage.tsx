@@ -25,6 +25,7 @@ import {
 } from "../features/dashboard/OverviewCards";
 import "../features/dashboard/overview.css";
 import { OverviewMeetings } from "../features/dashboard/OverviewMeetings";
+import { OverviewRecentContacts } from "../features/dashboard/OverviewRecentContacts";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useAuth } from "../context/AuthContext";
 import { useLocalProfiles } from "../features/accounts/localAccounts";
@@ -262,6 +263,7 @@ export function FounderDashboardPage() {
 
           <OverviewDocuments />
           <OverviewQuote date={today} />
+          <OverviewRecentContacts today={today} />
         </div>
       </div>
     </div>
