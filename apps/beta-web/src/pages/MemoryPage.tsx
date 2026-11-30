@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ArrowDownToLine, ArrowUpRight, Check, FileText, Files, LoaderCircle, MessageSquare, Presentation, Search, Sheet, UploadCloud, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCompany } from "../features/company/CompanyContext";
 import { CompanyKnowledge } from "../features/company/CompanyKnowledge";
 import { CommunicationMemory } from "../features/company/CommunicationMemory";
@@ -28,13 +28,15 @@ function UploadDocuments({ onUploaded }: { onUploaded: (doc: Doc) => void }) {
   const [message, setMessage] = useState("");
   const [fileName, setFileName] = useState("");
   const lock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function receive(files: FileList | null) {
     if (!files?.length || lock.current || !canEdit || preview) return;
     if (files.length > 1) { setError("Choose one document at a time."); return; }
     const file = files[0]; setError(""); setMessage("");
     try { memoryFileMetadata(file.name, file.size, file.type); } catch (e) { setError((e as Error).message); return; }
     lock.current = true; setBusy(true); setProgress(0); setFileName(file.name);
-    try { const doc = await uploadDoc(projectId, file, setProgress); onUploaded(doc); setMessage(`${file.name} uploaded`); }
+    try { const doc = await uploadDoc(projectId, file, setProgress); if (mounted.current) { onUploaded(doc); setMessage(`${file.name} uploaded`); } }
     catch (e) { setError(e instanceof Error ? e.message : "Upload failed. Try again."); }
     finally { lock.current = false; setBusy(false); if (input.current) input.current.value = ""; }
   }
@@ -51,6 +53,7 @@ function UploadDocuments({ onUploaded }: { onUploaded: (doc: Doc) => void }) {
   </section>;
 }
 export function MemoryPage() {
+  const navigate = useNavigate();
   const { projectId, preview, documents, refresh, loading } = useCompany();
   const { projects, activeProject, selectProject } = useAuth();
   const [docs, setDocs] = useState<Doc[]>(documents);
@@ -81,7 +84,7 @@ export function MemoryPage() {
     <header className="pg-memory-heading"><h1>Memory<span>.</span></h1>{projects.length > 1 && <label className="pg-memory-project"><span className="sr-only">Workspace</span><select value={activeProject?.id ?? ""} onChange={(event) => void selectProject(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}</header>
     <UploadDocuments key={projectId} onUploaded={(doc) => { setDocs((rows) => [doc, ...rows.filter((row) => row.id !== doc.id)]); refresh(); }} />
     <div className="pg-memory-library-toolbar"><div className="pg-memory-filters" aria-label="Library filters">{([{ id: "all", label: "All", Icon: Files }, { id: "documents", label: "Documents", Icon: FileText }, { id: "communications", label: "Communications", Icon: MessageSquare }] as const).map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}><Icon size={15} />{label}{id === "documents" && docs.length > 0 && <span>{docs.length}</span>}{id === "communications" && communicationCount > 0 && <span>{communicationCount}</span>}</button>)}</div>
-      <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && query.trim()) navigate(`/socrates?prefill=${encodeURIComponent(query.trim())}`); }} /></label>
     </div>
     {error && <p className="hq-error" role="alert">{error}</p>}
     {filter !== "communications" && <div className="pg-memory-documents" aria-label="Documents" aria-busy={loading}>
