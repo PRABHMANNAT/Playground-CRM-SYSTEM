@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, RefreshCw, Repeat2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, LayoutGrid, Plus, RefreshCw, Repeat2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useCompany } from "../features/company/CompanyContext";
 import { companyApi } from "../features/company/api";
@@ -20,6 +20,7 @@ import "../styles/calendar.css";
 const ZONES = ["Australia/Sydney", "Australia/Melbourne", "Australia/Perth", "UTC", "Asia/Kolkata", "Europe/London", "America/New_York", "America/Los_Angeles"];
 const CITIES: Record<string, string> = { 'Australia/Sydney': 'Sydney', 'Australia/Melbourne': 'Melbourne', 'Australia/Perth': 'Perth', UTC: 'UTC', 'Asia/Kolkata': 'India', 'Europe/London': 'London', 'America/New_York': 'New York', 'America/Los_Angeles': 'Los Angeles' };
 const HOUR_HEIGHT = 72;
+const CALENDAR_VIEWS = ["planner", "day", "week", "month", "availability"] as const;
 function dayLabel(date: string, options: Intl.DateTimeFormatOptions) { return new Intl.DateTimeFormat("en-AU", { ...options, timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`)); }
 
 function EventChip({ item, onClick, style, compact }: { item: CalendarItem; onClick: () => void; style?: CSSProperties; compact?: boolean }) {
@@ -35,7 +36,7 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const [date, setDate] = useState(() => { const requested = params.get("date"); return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) ? requested : dateParts(new Date(), timezone).date; });
   const requestedView = params.get("view");
-  const view = (["day", "week", "month", "availability", "planner"] as const).find((entry) => entry === requestedView) ?? "month";
+  const view = CALENDAR_VIEWS.find((entry) => entry === requestedView) ?? "month";
   const [plannerMode, setPlannerMode] = useState<PlannerMode>("week");
   const rangeView: CalendarView = view === "planner" ? plannerMode === "month" ? "month" : "week" : view;
   const setView = (nextView: CalendarView | "planner") => setParams((current) => {
@@ -101,7 +102,13 @@ export function CalendarPage() {
     <header className="hq-calendar-toolbar">
       <div className="hq-calendar-title"><h1>Calendar</h1></div>
       <div className="hq-calendar-actions"><button className="hq-button" onClick={() => setDate(today)}>Today</button><div className="pg-calendar-period-nav"><button className="hq-icon-button" onClick={() => navigate(-1)} aria-label="Previous period"><ChevronLeft size={17} /></button><button className="hq-icon-button" onClick={() => navigate(1)} aria-label="Next period"><ChevronRight size={17} /></button></div><div className="pg-calendar-date"><TaskDatePicker label="Choose calendar date" value={date} timezone={timezone} clearable={false} monthLabel={rangeView === 'month'} onChange={setDate} /></div></div>
-      <div className="hq-view-switch" role="group" aria-label="Calendar view">{(["day", "week", "month", "availability", "planner"] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+      <div className="hq-view-switch pg-calendar-view-switch" role="group" aria-label="Calendar view">
+        {CALENDAR_VIEWS.map((option) => <button type="button" key={option} className={option === "planner" ? "pg-calendar-planner-view" : undefined}
+          aria-pressed={view === option} onClick={() => setView(option)}>
+          {option === "planner" && <LayoutGrid size={14} aria-hidden="true" />}
+          {option[0].toUpperCase() + option.slice(1)}
+        </button>)}
+      </div>
       <button className="hq-button hq-primary pg-calendar-create" onClick={() => setEditor({ date: view === 'month' ? selectedDay : date })}><Plus size={15} />Create</button>
     </header>
     <div className="hq-calendar-filters">

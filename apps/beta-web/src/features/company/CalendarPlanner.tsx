@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { CalendarDays, CalendarPlus, Check, Columns2, Copy, GripVertical, Inbox, Lock, Plus, Search, Trash2, Undo2, Unlock, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, Columns2, Copy, Diamond, GripVertical, Inbox, Lock, Plus, Search, Trash2, Undo2, Unlock, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { RecordOperation, RecordPatch, WorkspaceRecord } from "../../../../../shared/workspace";
 import { FounderAvatar } from "../../components/ui/FounderAvatar";
@@ -72,7 +72,11 @@ export function CalendarPlanner({ mode, onMode, dates, date, today, timezone, it
   const poolTasks = pool.filter((task) => matches(task, poolQuery));
   const actionTask = tasks.find((task) => task.id === operation?.taskId);
   const taskIds = useMemo(() => new Set(tasks.map((task) => task.id)), [tasks]);
-  const period = labelDate(date, { month: "long", year: "numeric" });
+  const firstDay = dates[0];
+  const lastDay = dates[dates.length - 1];
+  const period = mode === "month" || !firstDay || !lastDay
+    ? labelDate(date, { month: "long", year: "numeric" })
+    : `${firstDay.slice(0, 4) === lastDay.slice(0, 4) ? labelDate(firstDay, { day: "numeric", month: "short" }) : dateLabel(firstDay)} – ${dateLabel(lastDay)}`;
 
   async function save(operations: RecordOperation[], message?: string) {
     if (lock.current) throw new Error("A task change is already saving.");
@@ -181,7 +185,10 @@ export function CalendarPlanner({ mode, onMode, dates, date, today, timezone, it
   return <div className="pg-planner-scroll">
     <section className="pg-planner" aria-label="Task planner" aria-busy={loading || busy}>
       <header className="pg-planner-toolbar">
-        <div className="pg-planner-period"><CalendarDays size={18} /><h2>{period}</h2></div>
+        <div className="pg-planner-period">
+          <span className="pg-planner-period-icon"><CalendarDays size={18} aria-hidden="true" /></span>
+          <h2>{period}</h2>
+        </div>
         <div className="pg-planner-toolbar-controls">
           <div className="hq-view-switch" role="group" aria-label="Planner layout">
             {MODES.map(({ id, label }) => <button type="button" key={id} aria-pressed={mode === id} onClick={() => onMode(id)}>{label}</button>)}
@@ -190,7 +197,7 @@ export function CalendarPlanner({ mode, onMode, dates, date, today, timezone, it
             {[2, 3, 4].map((count) => <button type="button" key={count} aria-label={`${count} columns`} aria-pressed={columns === count} onClick={() => setColumns(count)}>{count}</button>)}
           </div>}
           <button type="button" className="hq-button pg-planner-pool-toggle" aria-expanded={poolOpen} aria-controls="calendar-task-pool" onClick={() => setPoolOpen(!poolOpen)}>
-            <Inbox size={16} />Task pool <span>{pool.length}</span>
+            <Inbox size={16} aria-hidden="true" />Task pool <span>{pool.length}</span>
           </button>
         </div>
       </header>
@@ -209,16 +216,28 @@ export function CalendarPlanner({ mode, onMode, dates, date, today, timezone, it
             const dayTasks = (planned.get(day) ?? []).filter((task) => (showDone || task.status !== "Done") && matches(task, query));
             const events = itemsForDay(items, day, timezone).filter((item) => !taskIds.has(item.id) && item.title.toLowerCase().includes(query.trim().toLowerCase()));
             const dayName = labelDate(day, { weekday: "long", month: "long", day: "numeric" });
+            const isEmpty = events.length === 0 && dayTasks.length === 0;
+            const showAddInBody = editable && isEmpty && !query.trim() && mode !== "month";
             return <section key={day} aria-label={dayName} className={`pg-planner-day ${day === today ? "is-today" : ""} ${destination === day ? "is-drop-target" : ""} ${mode === "month" && day.slice(0, 7) !== date.slice(0, 7) ? "is-outside" : ""}`} {...dropZone(day)}>
-              <header><h3><span>{labelDate(day, { weekday: mode === "timeline" ? "long" : "short" })}</span><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></h3>
-                {editable && <button type="button" className="hq-icon-button" disabled={!canChange} aria-label={`Add task on ${dayName}`} title="Add task" onClick={() => setNewDate(day)}><Plus size={17} /></button>}
+              <header>
+                <h3><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time>
+                  <span>{labelDate(day, { weekday: mode === "month" ? "short" : "long" })}</span>
+                </h3>
+                {editable && !showAddInBody && <button type="button" className="hq-icon-button" disabled={!canChange} aria-label={`Add task on ${dayName}`} title="Add task" onClick={() => setNewDate(day)}><Plus size={16} aria-hidden="true" /></button>}
               </header>
               <div className="pg-planner-day-items">
-                {events.map((item) => <button key={item.id} type="button" className="pg-planner-event" onClick={() => onOpenEvent(item)}><CalendarDays size={15} /><span><strong>{item.title}</strong><small>{CALENDARS.find((calendar) => calendar.id === item.calendarKey)?.name}{item.event && !item.allDay ? <> · <MeetingTimes startsAt={item.start} compact /></> : item.deadline ? " · Deadline" : " · All day"}</small></span></button>)}
+                {events.map((item) => <button key={item.id} type="button" className="pg-planner-event" onClick={() => onOpenEvent(item)}>
+                  <span className="pg-planner-event-icon">{item.deadline ? <Diamond size={14} aria-hidden="true" /> : <CalendarDays size={15} aria-hidden="true" />}</span>
+                  <span className="pg-planner-event-copy">
+                    <strong>{item.title}</strong>
+                    <small>{CALENDARS.find((calendar) => calendar.id === item.calendarKey)?.name}{item.deadline ? " · Deadline" : item.allDay ? " · All day" : ""}</small>
+                    {item.event && !item.allDay && <MeetingTimes startsAt={item.start} compact />}
+                  </span>
+                </button>)}
                 {dayTasks.map(taskCard)}
-                {!events.length && !dayTasks.length && <div className="pg-planner-empty-day">{editable && mode !== "month"
-                  ? <button type="button" disabled={!canChange} onClick={() => setNewDate(day)}><Plus size={14} />Add a task</button>
-                  : <span>{query ? "No matches" : "No tasks planned"}</span>}</div>}
+                {isEmpty && <div className="pg-planner-empty-day">{showAddInBody
+                  ? <button type="button" disabled={!canChange} aria-label={`Add task on ${dayName}`} onClick={() => setNewDate(day)}><Plus size={15} aria-hidden="true" />Add a task</button>
+                  : <span>{query.trim() ? "No matches" : "Nothing planned"}</span>}</div>}
               </div>
             </section>;
           })}
