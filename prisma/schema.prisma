@@ -995,6 +995,7 @@ model Project {
   members       ProjectMember[]
   memorySections MemorySection[]
   memoryPlacements MemoryPlacement[]
+  discussions   WorkspaceDiscussion[]
   documents     Document[]
   documentVersions DocumentVersion[]
   documentSections DocumentSection[]
@@ -1246,6 +1247,62 @@ model MemoryPlacement {
   @@unique([sectionId, sourceKind, sourceId])
   @@index([projectId, sourceKind, sourceId])
   @@map("memory_placements")
+}
+
+model WorkspaceDiscussion {
+  id                String                   @id @default(uuid()) @db.Uuid
+  projectId         String                   @map("project_id") @db.Uuid
+  createdBy         String                   @map("created_by") @db.Uuid
+  kind              String                   @db.VarChar(16)
+  title             String                   @db.VarChar(160)
+  body              String
+  otherPartyId      String?                  @map("other_party_id") @db.Uuid
+  reviewerIds       String[]                 @map("reviewer_ids") @db.Uuid
+  options           String[]
+  imageMime         String?                  @map("image_mime") @db.VarChar(32)
+  resolution        String?
+  resolvedBy        String?                  @map("resolved_by") @db.Uuid
+  resolvedAt        DateTime?                @map("resolved_at") @db.Timestamptz(6)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  project           Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  image             WorkspaceDiscussionImage?
+  feedback          WorkspaceDiscussionFeedback[]
+  votes             WorkspaceDiscussionVote[]
+
+  @@index([projectId, createdAt, id])
+  @@index([projectId, createdBy])
+  @@map("workspace_discussions")
+}
+
+model WorkspaceDiscussionImage {
+  discussionId String              @id @map("discussion_id") @db.Uuid
+  content      Bytes
+  discussion   WorkspaceDiscussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_discussion_images")
+}
+
+model WorkspaceDiscussionFeedback {
+  discussionId String              @map("discussion_id") @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
+  body         String
+  resolved     Boolean             @default(false)
+  seenAt       DateTime?           @map("seen_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  discussion   WorkspaceDiscussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+
+  @@id([discussionId, userId])
+  @@map("workspace_discussion_feedback")
+}
+
+model WorkspaceDiscussionVote {
+  discussionId String              @map("discussion_id") @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
+  optionIndex  Int                 @map("option_index")
+  discussion   WorkspaceDiscussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+
+  @@id([discussionId, userId])
+  @@map("workspace_discussion_votes")
 }
 
 model ProjectContextEntry {

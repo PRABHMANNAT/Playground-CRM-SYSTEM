@@ -246,3 +246,7 @@ button:disabled { cursor:not-allowed; }
 .pg-page-content h1 { font-weight:500; }
 .pg-page-content :is(button,p,span).font-mono { font-family:"Geist",sans-serif; letter-spacing:normal; text-transform:none; }
 @media (max-height:760px) and (min-width:601px) { .pg-sidebar { padding-top:18px; padding-bottom:14px; } .pg-sidebar .pg-brand { margin-bottom:18px; } .pg-sidebar .pg-workspace-switch { display:none; } .pg-sidebar-bottom { padding-top:12px; } .pg-profile { margin-top:8px; padding-top:12px; } }
+@media (max-height:760px) and (min-width:601px) {
+  .pg-navigation { gap: 4px; }
+  .pg-navigation > .pg-nav-item { height: 40px; }
+}

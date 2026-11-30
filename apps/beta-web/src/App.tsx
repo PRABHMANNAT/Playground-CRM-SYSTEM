@@ -14,6 +14,7 @@ import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
 import { useAuth } from "./context/AuthContext";
 
 const ConnectionsPage = lazy(() => import("./pages/ConnectionsPage").then((page) => ({ default: page.ConnectionsPage })));
+const DiscussionsPage = lazy(() => import("./pages/DiscussionsPage").then((page) => ({ default: page.DiscussionsPage })));
 
 const TeamChatPage = lazy(() => import("./pages/TeamChatPage").then((page) => ({ default: page.TeamChatPage })));
 
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/connections" element={<Suspense fallback={<div role="status">Opening connections…</div>}><ConnectionsPage /></Suspense>} />
           <Route path="/pipeline" element={<RecordsPage key="pipeline" kind="relationship" />} />
           <Route path="/tasks" element={<RecordsPage key="tasks" kind="task" />} />
+          <Route path="/conflicts" element={<Suspense fallback={<div role="status">Opening discussions…</div>}><DiscussionsPage /></Suspense>} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/meet" element={<MeetPage />} />
           <Route path="/team-chat" element={<Suspense fallback={<div className="pg-chat-loading" role="status">Opening team chat…</div>}><TeamChatPage /></Suspense>} />

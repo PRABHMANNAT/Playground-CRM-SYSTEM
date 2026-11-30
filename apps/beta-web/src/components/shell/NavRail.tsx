@@ -9,6 +9,7 @@ import { FOUNDERS } from "../../features/company/types";
 import { useTeamChat } from "../../features/team-chat/store";
 import { FounderAvatar } from "../ui/FounderAvatar";
 import { SocratesNavIcon } from "../ui/SocratesLogo";
+import { Scale } from "lucide-react";
 
 export const COLLAPSED_WIDTH = 76;
 export const EXPANDED_WIDTH = 236;
@@ -21,6 +22,7 @@ const ITEMS = [
   { label: "Connections", route: "/connections", Icon: UsersRound },
   { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
   { label: "Tasks", route: "/tasks", Icon: ListChecks },
+  { label: "Conflicts & Doubts", route: "/conflicts", Icon: Scale },
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },
   { label: "Memory", route: "/memory", Icon: Database },
   { label: "Meet", route: "/meet", Icon: Video },
