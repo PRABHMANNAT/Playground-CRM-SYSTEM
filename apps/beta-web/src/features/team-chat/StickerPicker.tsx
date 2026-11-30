@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Search, Sticker, X } from 'lucide-react';
-import { CHAT_STICKERS, CHAT_STICKER_CATEGORIES } from '../../../../../shared/chat-stickers';
+import { CHAT_STICKERS, CHAT_STICKER_CATEGORIES, stickerPunchline } from '../../../../../shared/chat-stickers';
 import credits from '../../assets/chat-stickers/CREDITS.txt?raw';
 import { stickerImageUrl } from './stickers';
 import './stickers.css';
@@ -23,7 +23,7 @@ export function StickerPicker({ open, onClose, onSelect }: { open: boolean; onCl
     {showCredits ? <><button type="button" className="pg-sticker-back" onClick={() => setShowCredits(false)}><ArrowLeft size={16} /> Back to stickers</button><pre className="pg-sticker-credits">{credits}</pre></> : <>
       <label className="pg-sticker-search"><Search size={18} /><span className="sr-only">Search stickers</span><input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search stickers" type="search" /></label>
       <label className="pg-sticker-category"><span>Collection</span><select value={category} onChange={(event) => setCategory(event.target.value)}>{['All', ...CHAT_STICKER_CATEGORIES].map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-      <div ref={results} className="pg-sticker-grid" aria-label="Sticker results">{matches.map((sticker) => <button key={sticker.id} type="button" aria-label={`Choose ${sticker.name}`} title={sticker.name} onClick={() => { onSelect(sticker.id); onClose(); }}><img src={stickerImageUrl(sticker.id)} alt="" loading="lazy" decoding="async" /></button>)}{!matches.length && <p className="pg-sticker-empty">No stickers found. Try another search.</p>}</div>
+      <div ref={results} className="pg-sticker-grid" aria-label="Sticker results">{matches.map((sticker) => <button key={sticker.id} type="button" className={stickerPunchline(sticker) ? 'has-punchline' : undefined} aria-label={`Choose ${sticker.name}`} title={sticker.name} onClick={() => { onSelect(sticker.id); onClose(); }}><img src={stickerImageUrl(sticker.id)} alt="" loading="lazy" decoding="async" />{stickerPunchline(sticker) && <span className="pg-sticker-punchline">{stickerPunchline(sticker)}</span>}</button>)}{!matches.length && <p className="pg-sticker-empty">No stickers found. Try another search.</p>}</div>
       <footer><span role="status">{matches.length} {matches.length === 1 ? 'sticker' : 'stickers'}</span><button type="button" onClick={() => setShowCredits(true)}>Credits</button></footer>
     </>}
   </dialog>;

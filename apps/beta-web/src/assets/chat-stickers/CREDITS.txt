@@ -1,7 +1,9 @@
 Playground Meet sticker pack
 Source: https://github.com/PRABHMANNAT/playground-meet
 Commit: bc81f8e0bc34719a658331117fbb6b6cebe20346
-Active stickers imported without alteration.
+Original sticker artwork imported without alteration. People & punchlines captions are displayed by the CRM.
+
+Playground Founder reactions: 54 original AI-generated cartoon reaction stickers created for this CRM on 30 November 2026. Punchlines are integrated into the new artwork. These fictional characters do not imply endorsement by any real person.
 
 playground-meet-stickers/LICENSE
 MIT License

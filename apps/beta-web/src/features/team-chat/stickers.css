@@ -29,3 +29,12 @@
 @media (prefers-reduced-motion: reduce) { .pg-sticker-picker[open] { animation: none; } .pg-sticker-grid button { transition: none; } }
 
 .pg-chat-message .pg-message-bubble.is-sticker-only { background: transparent; border: 0; padding: 0; }
+.pg-sticker-grid button.has-punchline { aspect-ratio: auto; min-height: 132px; grid-template-rows: 78px minmax(34px,auto); gap: 5px; padding: 7px 4px; align-content: start; }
+.pg-sticker-grid button.has-punchline img { max-height: 78px; min-height: 0; }
+.pg-sticker-punchline { display: block; max-width: 100%; padding: 4px 7px; border-radius: 8px; background: #fffbea; color: #171c16; font-size: 11px; font-weight: 800; line-height: 1.2; text-align: center; overflow-wrap: anywhere; text-wrap: balance; box-shadow: 0 1px 2px #17210d14; }
+.pg-sticker-captioned { display: grid; justify-items: center; grid-template-rows: 142px auto; width: 180px; max-width: 100%; margin: 4px auto; padding: 4px; }
+.pg-sticker-captioned > img { width: 100%; height: 142px; min-height: 0; object-fit: contain; }
+.pg-sticker-captioned > .pg-sticker-punchline { font-size: 19px; padding: 7px 10px; border: 3px solid #fff; border-radius: 12px; }
+.pg-sticker-captioned.is-compact { width: 76px; flex: 0 0 76px; grid-template-rows: 48px auto; margin: 0; }
+.pg-sticker-captioned.is-compact > img { height: 48px; }
+.pg-sticker-captioned.is-compact > .pg-sticker-punchline { font-size: 10px; padding: 3px 4px; border-width: 1px; border-radius: 5px; }
