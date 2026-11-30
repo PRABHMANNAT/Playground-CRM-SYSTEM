@@ -10,15 +10,25 @@ import "../styles/memory.css";
 
 const sectionText = (section: DocSection) => (section.text ?? section.content ?? "").trim();
 const PdfPreview = lazy(() => import('../components/MemoryPdfPreview'));
+function ImagePreview({ projectId, docId, title }: { projectId: string; docId: string; title: string }) {
+  const [url, setUrl] = useState(''); const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true; let objectUrl = '';
+    void getDocFileBlob(projectId, docId).then((blob) => { if (alive) { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); } }).catch((failure: Error) => { if (alive) setError(failure.message); });
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [projectId, docId]);
+  return <div className="pg-memory-uploaded-image">{url ? <img src={url} alt={title} /> : <p role={error ? 'alert' : 'status'}>{error || 'Loading image…'}</p>}</div>;
+}
 function OriginalPreview({ projectId, docId, mime, title }: { projectId: string; docId: string; mime: string; title: string }) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const pdf = mime === "application/pdf";
+  const image = mime.startsWith('image/');
   useEffect(() => {
     let alive = true;
     setHtml(""); setError("");
-    if (pdf) return;
+    if (pdf || image) return;
     const load = async () => {
       try {
         const data = await getDocPreview(projectId, docId); if (alive) setHtml(data.html);
@@ -26,7 +36,8 @@ function OriginalPreview({ projectId, docId, mime, title }: { projectId: string;
     };
     void load();
     return () => { alive = false; };
-  }, [projectId, docId, pdf, attempt]);
+  }, [projectId, docId, pdf, image, attempt]);
+  if (image) return <ImagePreview projectId={projectId} docId={docId} title={title} />;
   if (pdf) return <Suspense fallback={<div className="pg-memory-preview-loading" role="status">Loading PDF viewer...</div>}><PdfPreview projectId={projectId} docId={docId} title={title} /></Suspense>;
   if (error) return <div className="pg-memory-preview-loading"><FileText size={28} /><p role="alert">{error}</p><button className="hq-button" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>;
   if (!html) return <div className="pg-memory-preview-loading" role="status"><LoaderCircle className="pg-memory-spin" size={25} /><p>Preparing preview…</p></div>;
@@ -68,7 +79,7 @@ export function LiveDocViewerPage() {
   return <section className="pg-memory-viewer" onMouseUp={selectionChat.captureSelection} onKeyUp={selectionChat.captureSelection} onBlur={selectionChat.clearSelectionBubble}>
     {selectionChat.bubbleElement}
     <header className="pg-memory-viewer-header"><Link className="pg-memory-icon-button" to="/memory?panel=memory" aria-label="Back to Memory"><ArrowLeft size={20} /></Link><div><h1>{title}</h1>{typeof version === "object" && version.status !== "ready" && <p className="hq-metadata">{version.status === "failed" ? "Text indexing failed" : "Text indexing in progress"}</p>}</div><button className="hq-button" type="button" disabled={preview || downloading || !payload} onClick={() => void download()}>{downloading ? <LoaderCircle className="pg-memory-spin" size={16} /> : <ArrowDownToLine size={16} />}<span>Download</span></button></header>
-    <div className="pg-memory-viewer-toolbar"><div className="pg-memory-filters">{([{ id: "preview", label: "Preview", Icon: ScanEye }, { id: "text", label: "Source text", Icon: FileText }] as const).map(({ id, label, Icon }) => <button key={id} type="button" disabled={preview && id === "preview"} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={16} />{label}</button>)}</div>{mime && <span className="pg-memory-format">{memoryExtension(mime).toUpperCase()}</span>}</div>
+    <div className="pg-memory-viewer-toolbar"><div className="pg-memory-filters">{([{ id: "preview", label: "Preview", Icon: ScanEye }, { id: "text", label: mime.startsWith("image/") ? "Details" : "Source text", Icon: FileText }] as const).map(({ id, label, Icon }) => <button key={id} type="button" disabled={preview && id === "preview"} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={16} />{label}</button>)}</div>{mime && <span className="pg-memory-format">{memoryExtension(mime).toUpperCase()}</span>}</div>
     {error && <p className="hq-error" role="alert">{error}</p>}
     <div className="pg-memory-viewer-content">{!payload ? <div className="pg-memory-preview-loading" role="status">{error ? "Document unavailable" : <><LoaderCircle className="pg-memory-spin" size={24} />Loading document…</>}</div> : view === "preview" && !preview ? <OriginalPreview key={`${projectId}:${docId}`} projectId={projectId} docId={docId} mime={mime} title={title} /> : <div className="pg-memory-source-text">{payload.sections?.some((section) => sectionText(section)) ? payload.sections.map((section) => sectionText(section) && <article id={section.anchorId} key={section.sectionId ?? section.id ?? section.anchorId}><h2>{section.headingPath?.join(" / ") || section.citationLabel || "Document section"}</h2><p>{sectionText(section)}</p></article>) : <p className="hq-muted">No extracted text yet. You can still open the preview or download the original.</p>}</div>}</div>
   </section>;

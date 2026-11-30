@@ -10,6 +10,8 @@ export async function parseDocumentBuffer(contentType: string, buffer: Buffer, f
   const normalized = normalizeDocumentContentType(contentType);
   const fileName = fallbackFileName?.toLowerCase() ?? "";
   assertDocumentBufferSafe(normalized, buffer, fileName);
+  // Images remain original files. Index only their name; OCR is not implied.
+  if (normalized.startsWith('image/')) return parseTextDocument(`Image file: ${fallbackFileName ?? 'Uploaded image'}`);
 
   if (normalized === "application/pdf") {
     return parsePdfDocument(buffer);

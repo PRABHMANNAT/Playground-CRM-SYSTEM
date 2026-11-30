@@ -1,6 +1,7 @@
 import { memoryFileMetadata } from '../../../shared/document-files.js';
 import { parseOfficeFile } from '../../lib/parsers/office.js';
 import { registerMemoryUploadRoutes } from './uploads.js';
+import { registerMemoryLibraryRoutes } from './library.js';
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { AppError } from "../../app/errors.js";
@@ -22,6 +23,7 @@ import {
 
 export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
   await registerMemoryUploadRoutes(app);
+  await registerMemoryLibraryRoutes(app);
   app.get(
     "/projects/:projectId/documents/generation-templates",
     authGuard(async (request) => {

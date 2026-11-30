@@ -993,6 +993,8 @@ model Project {
   organization  Organization      @relation(fields: [orgId], references: [id])
   creator       User              @relation("created_projects", fields: [createdBy], references: [id])
   members       ProjectMember[]
+  memorySections MemorySection[]
+  memoryPlacements MemoryPlacement[]
   documents     Document[]
   documentVersions DocumentVersion[]
   documentSections DocumentSection[]
@@ -1214,6 +1216,36 @@ model TeamChatUpload {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([threadId, userId])
   @@map("team_chat_uploads")
+}
+
+model MemorySection {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  name String @db.VarChar(80)
+  nameKey String @map("name_key") @db.VarChar(80)
+  systemKey String? @map("system_key") @db.VarChar(40)
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  placements MemoryPlacement[]
+  @@unique([projectId, nameKey])
+  @@unique([projectId, systemKey])
+  @@map("memory_sections")
+}
+
+model MemoryPlacement {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  sectionId String @map("section_id") @db.Uuid
+  sourceKind String @map("source_kind") @db.VarChar(16)
+  sourceId String @map("source_id") @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  section MemorySection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  @@unique([sectionId, sourceKind, sourceId])
+  @@index([projectId, sourceKind, sourceId])
+  @@map("memory_placements")
 }
 
 model ProjectContextEntry {

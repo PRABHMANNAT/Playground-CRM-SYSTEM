@@ -16,6 +16,11 @@ export function assertDocumentBufferSafe(contentType: string, buffer: Buffer, fi
     throw new AppError(422, "Document content does not match PDF signature", "document_file_signature_mismatch");
   }
   const extension = memoryExtension(normalized);
+  const imageMatches = normalized === 'image/png' ? buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+    : normalized === 'image/jpeg' ? buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    : normalized === 'image/gif' ? /^GIF8[79]a$/.test(buffer.subarray(0, 6).toString('ascii'))
+    : normalized === 'image/webp' ? buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP' : true;
+  if (!imageMatches) throw new AppError(422, 'Image content does not match its file type.', 'document_file_signature_mismatch');
   if (['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(extension) && !looksLikeZip(buffer)) {
     throw new AppError(422, "Document content does not match DOCX signature", "document_file_signature_mismatch");
   }

@@ -4027,7 +4027,7 @@ describe("MVP beta backend route policy", () => {
       for (const file of [
         { fileName: "notes.exe", contentType: "application/octet-stream", body: Buffer.from("MZ") },
         { fileName: "slides.pptx", contentType: "text/html", body: Buffer.from("<html>") },
-        { fileName: "wireframe.png", contentType: "image/png", body: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }
+        { fileName: "wireframe.svg", contentType: "image/svg+xml", body: Buffer.from("<svg/>") }
       ]) {
         const multipart = multipartUpload(file);
         const response = await app.inject({
