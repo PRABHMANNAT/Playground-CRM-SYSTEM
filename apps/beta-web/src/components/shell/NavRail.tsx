@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, Database, LayoutGrid, ListChecks, MessagesSquare, Moon, Settings2, Sparkles, Sun, Video } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, Database, LayoutGrid, ListChecks, MessagesSquare, Moon, Settings2, Sun, Video } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { create } from "zustand";
 import { useId } from "react";
