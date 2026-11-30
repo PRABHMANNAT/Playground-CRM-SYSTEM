@@ -1,8 +1,10 @@
+import { registerDashboardDecisionRoutes } from './dashboard-resolution.js';
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager, requireWorkspaceRole } from "../../app/auth.js";
 import { createProposalSchema, proposalParamsSchema } from "./schemas.js";
 
 export const registerChangeProposalRoutes: FastifyPluginAsync = async (app) => {
+  await registerDashboardDecisionRoutes(app);
   app.get(
     "/projects/:projectId/change-proposals",
     authGuard(async (request) => {

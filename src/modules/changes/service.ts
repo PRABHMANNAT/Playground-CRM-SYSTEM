@@ -804,7 +804,9 @@ export class ChangeProposalService {
       Boolean(proposal.links?.some((link) => link.linkType === "message" || link.linkType === "thread"));
   }
 
-  private shouldApplyAcceptedProposalToProductBrain(proposal: { sourceMessageCount?: number; links?: Array<{ linkType: string }> }) {
+  private shouldApplyAcceptedProposalToProductBrain(proposal: { sourceMessageCount?: number; links?: Array<{ linkType: string }>; newUnderstandingJson?: unknown }) {
+    const understanding = proposal.newUnderstandingJson;
+    if (understanding && typeof understanding === "object" && "manualResolution" in understanding) return false;
     if (this.isCommunicationDerivedProposal(proposal) && this.env?.BETA_PRODUCT_BRAIN_MUTATION_FROM_COMMUNICATIONS === false) {
       return false;
     }
