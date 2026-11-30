@@ -1,9 +1,9 @@
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Columns3, Table2, Search, Plus, Upload, Download, Undo2, Trash2, Sparkles, RefreshCw, X, Rocket, Settings2 } from "lucide-react";
+import { Plus, Trash2, Sparkles, X, Rocket, Settings2 } from "lucide-react";
 import { taskDeadlineUrgency } from "../../../../shared/task-deadline";
 import { TaskDeadlineBadge } from "../features/workspace/TaskDeadlineBadge";
-import { PipelineToolbar } from "../features/workspace/PipelineToolbar";
+import { RecordsToolbar } from "../features/workspace/RecordsToolbar";
 import { PipelineCategoriesDialog } from "../features/workspace/PipelineCategoriesDialog";
 import { usePipelineSettings } from "../features/workspace/usePipelineSettings";
 import "../features/workspace/pipeline-applications.css";
@@ -17,7 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCompany } from "../features/company/CompanyContext";
 import { PIPELINE_COLUMNS, TASK_COLUMNS, fieldValue, optionLabel, parseCell, newRecord } from "../features/workspace/columns";
 import { useCopilotStore } from "../features/copilot/store";
-import { duplicateGroups, RELATIONSHIP_STATUSES, TASK_STATUSES, TASK_CATEGORIES, WORK_TYPES, OWNERS, type RecordKind, type RecordOperation, type RecordPatch, type WorkspaceRecord } from "../../../../shared/workspace";
+import { duplicateGroups, RELATIONSHIP_STATUSES, TASK_STATUSES, OWNERS, type RecordKind, type RecordOperation, type RecordPatch, type WorkspaceRecord } from "../../../../shared/workspace";
 import { ACCELERATOR_TAB, DEFAULT_PIPELINE_CATEGORIES } from "../../../../shared/pipeline";
 import { parseDelimited, encodeDelimited } from "../../../../shared/spreadsheet";
 import { dateParts, addDays } from "../../../../shared/calendar";
@@ -123,11 +123,19 @@ export function RecordsPage({ kind }: { kind: RecordKind }) {
     </div>}
     {pipelineSettings.error && <div role="alert" className="workspace-inline-error">{pipelineSettings.error}<button onClick={pipelineSettings.reload}>Reload Pipeline</button></div>}
     {acceleratorView ? <Suspense fallback={<p role="status">Loading accelerators…</p>}><Accelerators key={projectId} applications={pipelineSettings.settings?.applications ?? []} canEdit={categoriesEditable} busy={pipelineSettings.busy} today={today} onChange={pipelineSettings.mutate} /></Suspense> : <>
-    {pipeline ? <PipelineToolbar view={view} onView={setView} owner={owner} onOwner={setOwner} status={status} onStatus={setStatus} deadline={deadline} onDeadline={setDeadline} query={query} onQuery={setQuery} hasFilters={Boolean(owner || status || deadline || category || query)} onReset={() => { setOwner(""); setStatus(""); setDeadline(""); setCategory(""); setQuery(""); }} canUndo={store.canUndo} editable={store.editable} busy={store.busy} loading={store.loading} onUndo={() => void store.undo().catch((e) => setError(e.message))} onImport={() => file.current?.click()} onExport={exportCsv} onRefresh={store.reload} /> : (
-    <div className="workspace-toolbar"><div className="workspace-view-switch" aria-label="Record view"><button aria-label="Table view" aria-pressed={view === "sheet"} onClick={() => setView("sheet")}><Table2 size={14} /><span>Table</span></button><button aria-label="Board view" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 size={14} /><span>Board</span></button></div><span className="workspace-toolbar-divider" /><select aria-label="Filter by founder" disabled={!pipeline && taskScope !== "all"} value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">Everyone</option>{OWNERS.map((o) => <option key={o} value={o}>{o[0].toUpperCase() + o.slice(1)}</option>)}</select>{!pipeline && <select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{TASK_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>}{!pipeline && <select aria-label="Filter by work type" value={workType} onChange={(e) => setWorkType(e.target.value)}><option value="">All work types</option>{WORK_TYPES.map((c) => <option key={c}>{c}</option>)}</select>}<select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select><select aria-label="Filter by deadline" value={deadline} onChange={(e) => setDeadline(e.target.value)}><option value="">{pipeline ? "Follow-ups" : "Deadlines"}</option><option value="overdue">Overdue</option><option value="today">Today</option><option value="week">Next 7 days</option></select><div className="workspace-search"><Search size={14} /><input aria-label={`Search ${pipeline ? "pipeline" : "tasks"}`} placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-      <div className="workspace-toolbar-actions"><button title="Undo last saved batch" aria-label="Undo last saved batch" disabled={!store.canUndo || store.busy} onClick={() => void store.undo().catch((e) => setError(e.message))}><Undo2 size={15} /></button><button title="Import CSV" aria-label="Import CSV" disabled={!store.editable || store.busy} onClick={() => file.current?.click()}><Upload size={15} /></button><button title="Export visible or selected rows to CSV" aria-label="Export CSV" onClick={exportCsv}><Download size={15} /></button><button title="Refresh shared records" aria-label="Refresh records" disabled={store.busy} onClick={store.reload}><RefreshCw size={14} className={store.loading ? "animate-spin" : ""} /></button></div>
-    </div>
-    )}
+    <RecordsToolbar
+      view={view} onView={setView}
+      owner={owner} onOwner={setOwner}
+      status={status} onStatus={setStatus}
+      deadline={deadline} onDeadline={setDeadline}
+      query={query} onQuery={setQuery}
+      taskFilters={pipeline ? undefined : { category, onCategory: setCategory, workType, onWorkType: setWorkType, founderDisabled: taskScope !== "all" }}
+      hasFilters={Boolean(owner || status || deadline || category || query)}
+      onReset={() => { setOwner(""); setStatus(""); setDeadline(""); setCategory(""); setQuery(""); }}
+      canUndo={store.canUndo} editable={store.editable} busy={store.busy} loading={store.loading}
+      onUndo={() => void store.undo().catch((e) => setError(e.message))}
+      onImport={() => file.current?.click()} onExport={exportCsv} onRefresh={store.reload}
+    />
     <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ""; }} />
     {(pipeline || preview || !store.editable || store.loading || store.saveStatus) && <div className="workspace-table-status"><span>{preview ? "Local preview · Changes stay in this browser" : store.editable ? pipeline ? "Shared with all founders" : "" : "Read-only · A workspace manager can edit"}</span><span aria-live="polite">{store.loading ? "Loading records…" : store.saveStatus || ""}</span></div>}
     {(error || store.error) && <div role="alert" className="workspace-inline-error">{error || store.error}<button onClick={() => { setError(""); store.reload(); }}>Reload records</button></div>}
