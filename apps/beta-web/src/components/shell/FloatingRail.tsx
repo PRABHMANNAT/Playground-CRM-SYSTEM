@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ChevronLeft, ChevronRight, FileText, LayoutGrid, MonitorSmartphone, Moon, Search, Settings, Sun, Users } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, FileText, LayoutGrid, Search, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { SiGithub } from "react-icons/si";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -7,7 +7,6 @@ import { create } from "zustand";
 import Avatar from "../ui/Avatar";
 import { SocratesNavIcon } from "../ui/SocratesLogo";
 import { useAuth } from "../../context/AuthContext";
-import { useThemeStore } from "../../store/themeStore";
 
 // ─── Rail expand/collapse store ───────────────────────────────────────────────
 
@@ -82,10 +81,6 @@ export function FloatingRail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isExpanded, setExpanded } = useRailStore();
-  const { mode: themeMode, cycleMode } = useThemeStore();
-
-  const ThemeIcon = themeMode === "dark" ? Sun : themeMode === "auto" ? MonitorSmartphone : Moon;
-  const themeLabel = themeMode === "dark" ? "DARK" : themeMode === "auto" ? "AUTO" : "LIGHT";
   const prefersReducedMotion = useReducedMotion();
 
   const displayName = user?.displayName ?? "Local Dev";
@@ -182,27 +177,6 @@ export function FloatingRail() {
 
         {/* ── Divider ── */}
         <div className="my-2 h-px bg-[var(--border-soft)]" />
-
-        {/* ── Theme toggle ── */}
-        <button
-          type="button"
-          aria-label={`Theme: ${themeLabel}`}
-          onClick={cycleMode}
-          className="group flex h-11 w-full items-center gap-[14px] rounded-xl transition-colors duration-150 hover:bg-[var(--bg-hover)]"
-        >
-          <div className="flex w-12 flex-shrink-0 items-center justify-center">
-            <ThemeIcon size={20} strokeWidth={1.6} className="text-[var(--text-muted)] transition-colors duration-150 group-hover:text-[var(--text-default)]" />
-          </div>
-          <LabelIn delay={0.08 + RAIL_ITEMS.length * 0.025}>
-            <span className="whitespace-nowrap font-sans text-[14px] text-[var(--text-default)]">
-              Theme{" "}
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">· {themeLabel}</span>
-            </span>
-          </LabelIn>
-        </button>
-
-        {/* ── Divider ── */}
-        <div className="mt-2 h-px bg-[var(--border-soft)]" />
 
         {/* ── User / Profile ── */}
         <button

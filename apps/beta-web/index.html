@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-type="software">
+<html lang="en" data-type="software" data-theme="light" style="color-scheme: light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,19 +15,6 @@
       rel="stylesheet"
     />
     <title>Playground CRM</title>
-    <!-- No-flash theme script: apply before first paint -->
-    <script>
-      (function () {
-        var stored = localStorage.getItem("orchestra-theme") || "light";
-        var resolved =
-          stored === "auto"
-            ? window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light"
-            : stored;
-        document.documentElement.setAttribute("data-theme", resolved);
-      })();
-    </script>
   </head>
   <body>
     <div id="root"></div>

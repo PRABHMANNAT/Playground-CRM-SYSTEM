@@ -995,6 +995,7 @@ model Project {
   members       ProjectMember[]
   memorySections MemorySection[]
   memoryPlacements MemoryPlacement[]
+  pipelineSettings ProjectPipelineSettings?
   memoryLinks   MemoryLink[]
   discussions   WorkspaceDiscussion[]
   documents     Document[]
@@ -1128,6 +1129,8 @@ model ProjectResponsibility {
   ownerKey        String                      @default("") @map("owner_key")
   priority        String                      @default("Medium")
   deadline        DateTime?                   @db.Date
+  plannedDate     DateTime?                   @map("planned_date") @db.Date
+  planLocked      Boolean                     @default(false) @map("plan_locked")
   category        String                      @default("Operations")
   workType        String                      @default("General") @map("work_type")
   linksJson       Json                        @default("[]") @map("links_json")
@@ -3463,6 +3466,15 @@ model ProjectClientShare {
   @@index([orgId, status])
   @@index([expiresAt])
   @@map("project_client_shares")
+}
+
+model ProjectPipelineSettings {
+  projectId String @id @map("project_id") @db.Uuid
+  revision Int
+  data Json
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_pipeline_settings")
 }
 
 model ProjectRelationship {

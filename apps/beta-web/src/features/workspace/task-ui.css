@@ -1,7 +1,26 @@
 /* Task surfaces share the workspace palette; scrolling remains available by wheel, touch and keyboard. */
 .pg-tasks-page .workspace-sheet,.pg-tasks-page .workspace-board,.pg-tasks-page .workspace-detail,.hq-dialog.pg-new-task-dialog,.pg-task-dialog-body { scrollbar-width:none; }
 .pg-tasks-page .workspace-sheet::-webkit-scrollbar,.pg-tasks-page .workspace-board::-webkit-scrollbar,.pg-tasks-page .workspace-detail::-webkit-scrollbar,.hq-dialog.pg-new-task-dialog::-webkit-scrollbar,.pg-task-dialog-body::-webkit-scrollbar { display:none; }
-.pg-tasks-page .workspace-toolbar { margin-bottom:18px; }
+.pg-task-tools { margin-bottom: 14px; }
+.pg-task-tools .pg-pipeline-filter-trigger { width: 100%; }
+.pg-task-tools .pg-pipeline-filter-trigger.is-filtered { background: color-mix(in srgb, var(--pg-lime) 18%, var(--bg-card)); }
+.pg-task-tools .pg-pipeline-filter-trigger:hover:disabled { background: var(--bg-card); border-color: var(--border-soft); color: var(--text-muted); }
+.pg-task-tools .pg-pipeline-filter-menu > button:is(:hover, :focus) { background: color-mix(in srgb, var(--pg-lime) 22%, var(--bg-card)); }
+.pg-pipeline-status-dot[data-status="To do"] { background: #858f7b; }
+.pg-pipeline-status-dot[data-status="In progress"] { background: #537cab; }
+.pg-pipeline-status-dot[data-status=Blocked] { background: #b75942; }
+.pg-pipeline-status-dot[data-status=Done] { background: #52825a; }
+@container pg-pipeline-tools (max-width: 540px) {
+  .pg-task-tools .pg-pipeline-tools-primary { grid-template-columns: minmax(0, 1fr) auto; }
+  .pg-task-tools .pg-pipeline-view-switch { grid-column: 1 / -1; }
+  .pg-task-tools .pg-pipeline-search { grid-column: 1; grid-row: 2; }
+  .pg-task-tools .pg-pipeline-tool-actions { grid-column: 2; grid-row: 2; }
+  .pg-task-tools .pg-pipeline-tools-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-task-tools .pg-pipeline-filter-trigger > .pg-founder-avatar { display: none; }
+}
+@container pg-pipeline-tools (max-width: 300px) {
+  .pg-task-tools .pg-pipeline-tools-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .pg-tasks-page .workspace-sheet { min-height:140px; }
 .pg-tasks-page .workspace-sheet.is-empty { overflow:hidden; display:flex; flex-direction:column; }
 .pg-tasks-page .workspace-empty { flex:1; padding:30px 20px; min-height:120px; color:var(--text-muted); }

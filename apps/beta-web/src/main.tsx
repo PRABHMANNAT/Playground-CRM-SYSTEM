@@ -9,7 +9,7 @@ import "./index.css";
 import "./styles/playground.css";
 import "./styles/dashboard.css";
 
-// Initialize theme before first render (handles localStorage + system pref)
+// Keep the workspace in light mode before the first render.
 initializeTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

@@ -39,7 +39,6 @@ import {
   disconnectAccount as mockDisconnectAccount,
 } from "../lib/mock/profile";
 import { Toaster, useToastStore } from "../components/ui/Toaster";
-import { useThemeStore } from "../store/themeStore";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -588,32 +587,7 @@ export function LinkedAccountsCard() {
 
 // ─── Appearance Card ──────────────────────────────────────────────────────────
 
-function ThemePreview({ theme }: { theme: "light" | "dark" | "auto" }) {
-  if (theme === "light") return (
-    <div className="h-14 w-full overflow-hidden rounded-md bg-[#FAF7F1] p-1.5">
-      <div className="mb-1 h-1 w-1/3 rounded-full bg-[#C84A1F]" />
-      <div className="mb-1 h-2 w-2/3 rounded-sm bg-white" />
-      <div className="flex gap-1"><div className="h-5 flex-1 rounded-sm bg-white" /><div className="h-5 flex-1 rounded-sm bg-white" /></div>
-    </div>
-  );
-  if (theme === "dark") return (
-    <div className="h-14 w-full overflow-hidden rounded-md bg-[#1A1714] p-1.5">
-      <div className="mb-1 h-1 w-1/3 rounded-full bg-[#C84A1F]" />
-      <div className="mb-1 h-2 w-2/3 rounded-sm bg-[#2A241F]" />
-      <div className="flex gap-1"><div className="h-5 flex-1 rounded-sm bg-[#2A241F]" /><div className="h-5 flex-1 rounded-sm bg-[#2A241F]" /></div>
-    </div>
-  );
-  return (
-    <div className="relative h-14 w-full overflow-hidden rounded-md">
-      <div className="absolute inset-0 bg-[#FAF7F1]" />
-      <div className="absolute inset-0 bg-[#1A1714]" style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }} />
-      <div className="absolute left-1.5 top-1.5 h-1 w-5 rounded-full bg-[#C84A1F]" />
-    </div>
-  );
-}
-
 function AppearanceCard() {
-  const { mode, setMode } = useThemeStore();
   const [reduceMotion, setReduceMotion] = useState(() => localStorage.getItem("orchestra-reduce-motion") === "true");
   const toast = useToastStore((s) => s.add);
 
@@ -627,18 +601,6 @@ function AppearanceCard() {
   return (
     <div className={`${CARD} p-5`}>
       <p className={`${EYEBROW} mb-0.5`}>Appearance</p>
-      <p className="font-sans text-[16px] font-medium text-[#1A1714]">Theme</p>
-      <p className="font-sans text-[12px] leading-tight text-[#8A8378]">Light, dark, or auto.</p>
-      <div className="mt-3 flex gap-2">
-        {(["light", "dark", "auto"] as const).map((t) => (
-          <button key={t} type="button" onClick={() => setMode(t)}
-            className="flex-1 overflow-hidden rounded-lg border-2 p-2 text-center transition-all duration-200"
-            style={{ borderColor: mode === t ? "#C84A1F" : "#E8E0D3", background: mode === t ? "var(--tint-terracotta)" : "var(--bg-card)" }}>
-            <ThemePreview theme={t} />
-            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#1A1714]">{t}</p>
-          </button>
-        ))}
-      </div>
       <div className="mt-3 flex items-center justify-between rounded-lg border border-[#E8E0D3] px-3 py-2.5">
         <div>
           <p className="font-sans text-[13px] font-medium text-[#1A1714]">Reduce motion</p>

@@ -11,47 +11,30 @@ type ThemeStore = {
   cycleMode: () => void;
 };
 
-function resolveMode(mode: ThemeMode): ResolvedTheme {
-  if (mode === "auto") {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return mode;
-}
-
-function applyTheme(mode: ThemeMode) {
-  const resolved = resolveMode(mode);
-  document.documentElement.setAttribute("data-theme", resolved);
-  return resolved;
+function applyLightTheme() {
+  document.documentElement.setAttribute("data-theme", "light");
+  document.documentElement.style.colorScheme = "light";
+  try { localStorage.setItem("orchestra-theme", "light"); } catch { /* Light mode also works without browser storage. */ }
 }
 
 export const useThemeStore = create<ThemeStore>((set, get) => ({
   mode: "light",
   resolved: "light",
 
-  setMode: (mode) => {
-    rememberLocalTheme(mode);
-    localStorage.setItem("orchestra-theme", mode);
-    const resolved = applyTheme(mode);
-    set({ mode, resolved });
+  // Older profile records may still contain dark/auto. Always normalize them.
+  setMode: () => {
+    rememberLocalTheme("light");
+    applyLightTheme();
+    set({ mode: "light", resolved: "light" });
   },
 
   cycleMode: () => {
-    const next: ThemeMode =
-      get().mode === "light" ? "dark" : get().mode === "dark" ? "auto" : "light";
-    get().setMode(next);
+    get().setMode("light");
   },
 }));
 
-/** Call once at app startup — reads localStorage, applies theme, wires system preference listener. */
+/** Apply the fixed light appearance before the first React render. */
 export function initializeTheme() {
-  const saved = localStorage.getItem("orchestra-theme");
-  const stored: ThemeMode = saved === "dark" || saved === "auto" ? saved : "light";
-  const resolved = applyTheme(stored);
-  useThemeStore.setState({ mode: stored, resolved });
-
-  // Re-resolve when system preference changes (only relevant in auto mode)
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    const { mode, setMode } = useThemeStore.getState();
-    if (mode === "auto") setMode("auto");
-  });
+  applyLightTheme();
+  useThemeStore.setState({ mode: "light", resolved: "light" });
 }

@@ -141,6 +141,10 @@
 .pg-chat-avatar[data-channel=engineering]{background:#d9eaf0;color:#3f788c}
 .pg-chat-avatar[data-channel="group:founders"]{background:#f0e6cf;color:#8a7042}
 .pg-founder-avatar.pg-chat-avatar{border-radius:50%}
+.pg-chat-avatar.is-group-stack{position:relative;display:block;width:42px;height:36px;overflow:visible;background:transparent}
+.pg-chat-avatar.is-group-stack.is-large{width:50px;height:43px}
+.pg-chat-avatar.is-group-stack>.pg-founder-avatar{position:absolute;top:0;left:0;border:2px solid var(--bg-card,#fff);box-sizing:border-box;border-radius:50%;box-shadow:0 1px 3px #17200e12}
+.pg-chat-avatar.is-group-stack>.pg-founder-avatar+ .pg-founder-avatar{top:auto;left:auto;right:0;bottom:0;z-index:1}
 .pg-conversation .pg-conversation-copy{flex:1;min-width:0}
 .pg-conversation .pg-chat-unread{flex:none;min-width:19px;height:19px;border-radius:20px;background:#53672b;color:#fff;font-size:10px;display:grid;place-items:center;padding:0 5px}
 .pg-conversation.is-active::after{display:none}

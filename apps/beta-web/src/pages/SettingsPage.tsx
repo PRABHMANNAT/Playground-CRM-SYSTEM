@@ -5,7 +5,6 @@ import { useAuth } from "../context/AuthContext";
 import { useCompany } from "../features/company/CompanyContext";
 import { FOUNDERS } from "../features/company/types";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
-import { useThemeStore } from "../store/themeStore";
 import { apiJson, createVsCodePairing, revokeVsCodeConnector, getIntegrationStatuses, getCommunicationReadiness, connectSlack, type CommunicationConnectorReadiness } from "../lib/api";
 import type { IntegrationStatus } from "../lib/types";
 import { Toaster, useToastStore } from "../components/ui/Toaster";
@@ -14,7 +13,6 @@ type CalendarConnection = { id: string; provider: string; status: string; accoun
 export function SettingsPage() {
   const { activeProject, capabilities } = useAuth();
   const { projectId, preview, canEdit } = useCompany();
-  const { mode, setMode } = useThemeStore();
   const { add: toast } = useToastStore();
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
   const [readiness, setReadiness] = useState<CommunicationConnectorReadiness[]>([]);
@@ -67,7 +65,6 @@ export function SettingsPage() {
         <div className="hq-settings-row"><span>Access</span><span className="hq-metadata">{preview ? "Individual local sign-ins" : "Workspace members"}</span></div>
         <div className="hq-settings-row"><span>Socrates</span><span className="hq-metadata">{capabilities?.ai.available ? "OpenAI connected" : "API key needed"}</span></div>
         <div className="hq-settings-row"><span>Files</span><span className="hq-metadata">{capabilities?.storage === "s3" ? "Cloud storage" : "Local persistent storage"}</span></div>
-        <div className="hq-settings-row"><span>Appearance</span><select aria-label="Appearance" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       </div></section>
       <section className="hq-settings-section"><h2 className="hq-eyebrow">Founders</h2><div className="hq-settings-card">
         {FOUNDERS.map((founder) => <div className="hq-settings-row" key={founder.id}><div className="pg-founder-settings"><FounderAvatar person={founder.id} size={42} decorative /><div><p>{founder.name} <span className="hq-metadata">{founder.role}</span></p><p className="hq-metadata">{founder.areas.join(" · ")}</p></div></div><Link to={`/dashboard/${founder.id}`} className="hq-metadata underline">Dashboard</Link></div>)}

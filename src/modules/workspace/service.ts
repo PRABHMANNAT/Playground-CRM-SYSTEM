@@ -3,8 +3,16 @@ import { AppError } from "../../app/errors.js";
 import type { ProjectService } from "../projects/service.js";
 import type { AuditService } from "../audit/service.js";
 import { batchSchema, relationshipValues, taskValues } from "./schemas.js";
-import type { RecordKind, RecordLink, RecordOperation, RecordPatch, WorkspaceRecord, WorkspaceBatchResult, WorkspaceSnapshot } from "../../../shared/workspace.js";
+import { taskPlanError, type RecordKind, type RecordLink, type RecordOperation, type RecordPatch, type WorkspaceRecord, type WorkspaceBatchResult, type WorkspaceSnapshot } from "../../../shared/workspace.js";
 import { withTaskAssignment } from "../../../shared/task-assignment.js";
+import { readPipelineSettings } from "./pipeline.js";
+
+async function validateCategory(db: Prisma.TransactionClient, projectId: string, category: unknown) {
+  if (typeof category !== "string" || !category.startsWith("custom-")) return;
+  if (!(await readPipelineSettings(db, projectId)).categories.some((entry) => entry.key === category)) {
+    throw new AppError(422, "Select a category from this Pipeline.", "invalid_pipeline_category");
+  }
+}
 const statusToDb = { "To do": "open", "In progress": "in_progress", Blocked: "blocked", Done: "done" } as const;
 const statusFromDb = { open: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? "";
@@ -13,7 +21,7 @@ export function relationshipDto(r: ProjectRelationship): WorkspaceRecord {
 }
 export function taskDto(r: ProjectResponsibility): WorkspaceRecord {
   const saved = r.assignmentJson as unknown as WorkspaceRecord["assignment"];
-  return { id: r.id, version: r.version, name: r.title, owner: r.ownerKey as WorkspaceRecord["owner"], status: statusFromDb[r.status], category: r.category, notes: r.description ?? "", priority: r.priority, deadline: day(r.deadline), workType: r.workType, links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), ...(Array.isArray(saved?.history) ? { assignment: saved } : {}) };
+  return { id: r.id, version: r.version, name: r.title, owner: r.ownerKey as WorkspaceRecord["owner"], status: statusFromDb[r.status], category: r.category, notes: r.description ?? "", priority: r.priority, deadline: day(r.deadline), plannedDate: day(r.plannedDate), planLocked: r.planLocked ?? false, workType: r.workType, links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), ...(Array.isArray(saved?.history) ? { assignment: saved } : {}) };
 }
 export class WorkspaceService {
   constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly audit: AuditService) {}
@@ -44,6 +52,7 @@ export class WorkspaceService {
     const parsed = batchSchema.parse({ operations });
     const before: Array<{ kind: RecordKind; id: string; name: string; values: RecordPatch }> = [];
     for (const op of parsed.operations) {
+      if (op.kind === "relationship") await validateCategory(this.prisma, projectId, op.values?.category);
       if (op.id) {
         const row = await this.find(this.prisma, projectId, op.kind, op.id);
         if (!row || row.deletedAt) throw new AppError(404, "Record not found in this workspace", "record_not_found");
@@ -63,12 +72,17 @@ export class WorkspaceService {
     const apply = async (tx: Prisma.TransactionClient) => {
       const result: WorkspaceBatchResult = { records: [], undo: [] };
       for (const op of parsed.operations) {
-        const values = (op.kind === "task" ? taskValues : relationshipValues).parse(op.values ?? {});
+        const values: RecordPatch = (op.kind === "task" ? taskValues : relationshipValues).parse(op.values ?? {});
+        if (op.kind === "relationship") await validateCategory(tx, projectId, values.category);
         await this.validateLinks(tx, projectId, values.links);
         const existing = op.id ? await this.find(tx, projectId, op.kind, op.id) : null;
         if (op.op !== "create" && (!existing || (op.op === "restore" ? !existing.deletedAt : !!existing.deletedAt))) throw new AppError(404, "Record not found in this workspace", "record_not_found");
         if (existing && existing.version !== op.version) throw new AppError(409, "This record changed since you opened it. Refresh and try again.", "record_conflict");
         const before = existing ? (op.kind === "task" ? taskDto(existing as ProjectResponsibility) : relationshipDto(existing as ProjectRelationship)) : null;
+        if (op.kind === "task" && (values.plannedDate !== undefined || values.planLocked !== undefined)) {
+          const error = taskPlanError(values, before);
+          if (error) throw new AppError(error.status, error.message, error.code);
+        }
         const mapped = this.mapValues(op.kind, values);
         let row: ProjectRelationship | ProjectResponsibility;
         if (op.op === "create") {
@@ -104,7 +118,7 @@ export class WorkspaceService {
     const data: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
       const target = key === "owner" ? "ownerKey" : key === "links" ? "linksJson" : kind === "task" && key === "name" ? "title" : kind === "task" && key === "notes" ? "description" : key;
-      data[target] = ["deadline", "lastContacted", "followUpDate"].includes(key) ? (value ? new Date(`${value}T00:00:00Z`) : null) : kind === "task" && key === "status" ? statusToDb[value as keyof typeof statusToDb] : value;
+      data[target] = ["deadline", "plannedDate", "lastContacted", "followUpDate"].includes(key) ? (value ? new Date(`${value}T00:00:00Z`) : null) : kind === "task" && key === "status" ? statusToDb[value as keyof typeof statusToDb] : value;
     }
     if (kind === "task" && input.owner !== undefined) { data.assigneeName = input.owner ? input.owner[0].toUpperCase() + input.owner.slice(1) : "Unassigned"; data.memberId = null; }
     if (kind === "task" && input.category) data.area = input.category === "Engineering" ? "backend" : input.category === "Product" ? "product" : "other";

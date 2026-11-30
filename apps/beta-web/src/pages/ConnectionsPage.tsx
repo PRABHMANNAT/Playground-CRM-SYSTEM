@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, Crown, ExternalLink, FileSpreadsheet, LoaderCircle, Network, Plus, Search, Star, Upload, UsersRound, X } from 'lucide-react';
+import { ChevronDown, Crown, ExternalLink, FileSpreadsheet, LoaderCircle, Network, Plus, Search, Star, Upload, UsersRound, X } from 'lucide-react';
 import { apiJson } from '../lib/api';
 import { useCompany } from '../features/company/CompanyContext';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +12,14 @@ const emptyPage: ConnectionsPayload = { items: [], total: 0, page: 1, pageSize: 
 const fullName = (person: Pick<CompanyConnection, 'firstName' | 'lastName'>) => `${person.firstName} ${person.lastName}`.trim();
 type View = 'all' | 'important' | ConnectionOwner;
 
+function connectionsUrl(path: string, view: View, query: string, page: number) {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(emptyPage.pageSize) });
+  if (view === 'important') params.set('important', 'true');
+  else if (view !== 'all') params.set('owner', view);
+  if (query) params.set('q', query);
+  return `${path}?${params}`;
+}
+
 export function ConnectionsPage() {
   const { projectId, preview } = useCompany();
   const { user } = useAuth();
@@ -19,9 +27,10 @@ export function ConnectionsPage() {
   const [view, setView] = useState<View>('all');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState(emptyPage);
+  const [directory, setDirectory] = useState<{ key: string; data: ConnectionsPayload }>();
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
@@ -40,26 +49,55 @@ export function ConnectionsPage() {
   const editDialog = useRef<HTMLDialogElement>(null);
   const importDialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const moreRequest = useRef<AbortController | null>(null);
   const scope = useRef(projectId); scope.current = projectId;
   const path = `/v1/projects/${projectId}/connections`;
+  const firstPageUrl = connectionsUrl(path, view, query, 1);
+  const directoryKey = `${firstPageUrl}:${revision}`;
+  const data = directory?.key === directoryKey ? directory.data : emptyPage;
+  const hasMore = data.page * data.pageSize < data.total;
 
-  useEffect(() => { const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 250); return () => clearTimeout(timer); }, [search]);
-  useEffect(() => { setData(emptyPage); setPage(1); setView('all'); setSearch(''); setQuery(''); setNotice(''); editDialog.current?.close(); importDialog.current?.close(); }, [projectId]);
+  useEffect(() => { const timer = setTimeout(() => setQuery(search.trim()), 250); return () => clearTimeout(timer); }, [search]);
+  useEffect(() => { setView('all'); setSearch(''); setQuery(''); setNotice(''); editDialog.current?.close(); importDialog.current?.close(); }, [projectId]);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError('');
-    if (!projectId || preview) { setData(emptyPage); setLoading(false); return; }
-    const params = new URLSearchParams({ page: String(page), pageSize: '50' });
-    if (view === 'important') params.set('important', 'true'); else if (view !== 'all') params.set('owner', view);
-    if (query) params.set('q', query);
-    void apiJson<ConnectionsPayload>(`${path}?${params}`, { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted) return;
-      setData(result);
-      if (page > 1 && (page - 1) * result.pageSize >= result.total) setPage(Math.max(1, Math.ceil(result.total / result.pageSize)));
+    setLoading(true); setError(''); setLoadingMore(false); setMoreError('');
+    if (!projectId || preview) { setDirectory(undefined); setLoading(false); return; }
+    void apiJson<ConnectionsPayload>(firstPageUrl, { signal: controller.signal }).then((result) => {
+      if (!controller.signal.aborted) setDirectory({ key: directoryKey, data: result });
     }).catch((e: Error) => { if (!controller.signal.aborted) setError(e.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [projectId, path, preview, view, query, page, revision]);
-  function choose(next: View) { setView(next); setPage(1); setError(''); }
+    return () => {
+      controller.abort();
+      moreRequest.current?.abort();
+      moreRequest.current = null;
+    };
+  }, [projectId, preview, directoryKey, firstPageUrl]);
+
+  async function showMore() {
+    if (!hasMore || moreRequest.current) return;
+    const controller = new AbortController();
+    moreRequest.current = controller;
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const next = await apiJson<ConnectionsPayload>(connectionsUrl(path, view, query, data.page + 1), { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setDirectory((current) => {
+        if (current?.key !== directoryKey) return current;
+        const loadedIds = new Set(current.data.items.map((person) => person.id));
+        return { key: directoryKey, data: { ...next, items: [...current.data.items, ...next.items.filter((person) => !loadedIds.has(person.id))] } };
+      });
+    } catch (failure) {
+      if (!controller.signal.aborted) setMoreError((failure as Error).message);
+    } finally {
+      if (moreRequest.current === controller) {
+        moreRequest.current = null;
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  function choose(next: View) { setView(next); setError(''); }
   function openPerson(person?: CompanyConnection) {
     setSelected(person ?? null); setFields(person ? { ...person } : emptyConnectionFields());
     setOwner(person?.ownerKey ?? (people.some((owner) => owner.id === view) ? view as ConnectionOwner : actor ?? 'prabh')); setFormError(''); editDialog.current?.showModal();
@@ -79,7 +117,16 @@ export function ConnectionsPage() {
   async function toggleImportant(person: CompanyConnection) {
     if (busyId || preview) return;
     setBusyId(person.id); setError(''); const currentProject = projectId;
-    try { await apiJson(`${path}/${person.id}`, { method: 'PATCH', body: JSON.stringify({ version: person.version, isImportant: !person.isImportant }) }); if (scope.current === currentProject) setRevision((n) => n + 1); }
+    try {
+      const updated = await apiJson<CompanyConnection>(`${path}/${person.id}`, { method: 'PATCH', body: JSON.stringify({ version: person.version, isImportant: !person.isImportant }) });
+      if (scope.current !== currentProject) return;
+      if (view === 'important') { setRevision((n) => n + 1); return; }
+      setDirectory((current) => {
+        if (current?.key !== directoryKey) return current;
+        const important = current.data.counts.important + Number(updated.isImportant) - Number(person.isImportant);
+        return { ...current, data: { ...current.data, counts: { ...current.data.counts, important }, items: current.data.items.map((item) => item.id === updated.id ? updated : item) } };
+      });
+    }
     catch (e) { if (scope.current === currentProject) setError((e as Error).message); } finally { setBusyId(''); }
   }
   async function readCsv(file?: File) {
@@ -100,7 +147,6 @@ export function ConnectionsPage() {
       setCsv(''); setCsvCount(0); setFilename(''); setSearch(''); setQuery(''); importDialog.current?.close(); choose(actor); setRevision((n) => n + 1);
     } catch (e) { if (scope.current === currentProject) setImportError((e as Error).message); } finally { setImporting(false); }
   }
-  const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
   return <section className="pg-connections-page">
     <header className="pg-connections-header"><div><span className="pg-connections-eyebrow"><UsersRound size={15} />Shared network</span><h1>Connections<span>.</span></h1></div><div className="pg-connections-actions"><button className="hq-button" disabled={!actor || preview} onClick={() => { setImportError(''); importDialog.current?.showModal(); }}><Upload size={16} />Import CSV</button><button className="hq-button hq-primary" disabled={preview} onClick={() => openPerson()}><Plus size={17} />Add person</button></div></header>
     <nav className="pg-connections-views" aria-label="Connection networks">
@@ -117,10 +163,17 @@ export function ConnectionsPage() {
         <button className="pg-connection-person" onClick={() => openPerson(person)}><span className="pg-contact-initials" aria-hidden="true">{`${person.firstName[0] ?? ''}${person.lastName[0] ?? ''}`.toUpperCase()}</span><span><strong>{fullName(person)}</strong><small>{person.email || person.location || (person.source === 'linkedin' ? 'LinkedIn connection' : person.relationship || 'Contact')}</small></span></button>
         <div className="pg-connection-work"><strong>{person.company || '—'}</strong><small>{person.position || person.relationship || '—'}</small></div>
         <div className="pg-connection-owner"><FounderAvatar person={person.ownerKey} size={25} decorative /><span>{people.find((owner) => owner.id === person.ownerKey)?.name}</span>{person.linkedinUrl && <a href={person.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${fullName(person)} on LinkedIn`} title="LinkedIn profile"><ExternalLink size={14} /></a>}</div>
-        <button className={`pg-important-toggle ${person.isImportant ? 'is-active' : ''}`} disabled={Boolean(busyId) || preview} aria-pressed={person.isImportant} aria-label={`${person.isImportant ? 'Remove' : 'Mark'} ${fullName(person)} ${person.isImportant ? 'from' : 'as'} important`} onClick={() => void toggleImportant(person)}>{busyId === person.id ? <LoaderCircle size={17} className="pg-connections-spin" /> : <Star size={18} fill={person.isImportant ? 'currentColor' : 'none'} />}</button>
+        <button className={`pg-important-toggle ${person.isImportant ? 'is-active' : ''}`} disabled={Boolean(busyId) || loadingMore || preview} aria-pressed={person.isImportant} aria-label={`${person.isImportant ? 'Remove' : 'Mark'} ${fullName(person)} ${person.isImportant ? 'from' : 'as'} important`} onClick={() => void toggleImportant(person)}>{busyId === person.id ? <LoaderCircle size={17} className="pg-connections-spin" /> : <Star size={18} fill={person.isImportant ? 'currentColor' : 'none'} />}</button>
       </article>) : <div className="pg-connections-empty"><UsersRound size={32} strokeWidth={1.3} /><p>{query ? 'No matching connections' : view === 'important' ? 'Star a connection or add someone important.' : view === 'all' ? 'Import your LinkedIn connections to get started.' : 'No connections uploaded yet.'}</p>{!query && <button className="hq-button" disabled={preview} onClick={() => openPerson()}><Plus size={15} />Add person</button>}</div>}
     </div>
-    <footer className="pg-connections-pagination"><span>{data.total.toLocaleString()} {data.total === 1 ? 'person' : 'people'}</span><div><button aria-label="Previous connections page" disabled={loading || page <= 1} onClick={() => setPage((n) => n - 1)}><ChevronLeft size={17} /></button><span>{page} / {totalPages}</span><button aria-label="Next connections page" disabled={loading || page >= totalPages} onClick={() => setPage((n) => n + 1)}><ChevronRight size={17} /></button></div></footer>
+    {!loading && data.total > 0 && <footer className="pg-connections-pagination">
+      <span role="status">Showing {data.items.length.toLocaleString()} of {data.total.toLocaleString()} {data.total === 1 ? 'person' : 'people'}</span>
+      {hasMore && <button className="hq-button" disabled={loadingMore || Boolean(busyId)} onClick={() => void showMore()}>
+        {loadingMore ? <LoaderCircle size={16} className="pg-connections-spin" aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+        {loadingMore ? 'Loading more…' : moreError ? 'Retry' : 'Show more'}
+      </button>}
+      {moreError && <span className="hq-error" role="alert">{moreError}</span>}
+    </footer>}
     <dialog className="hq-dialog pg-connection-dialog" aria-labelledby="connection-contact-title" ref={editDialog} onCancel={(event) => { if (saving) event.preventDefault(); }}><form onSubmit={savePerson}><header><div><span className="pg-connections-eyebrow">{selected ? 'Contact details' : 'Shared contact'}</span><h2 id="connection-contact-title">{selected ? fullName(selected) : 'Add a person'}</h2></div><button type="button" className="pg-connection-close" disabled={saving} aria-label="Close contact" onClick={() => editDialog.current?.close()}><X size={19} /></button></header>
       <fieldset disabled={saving} className="pg-contact-fields"><div className="pg-contact-two"><label>First name<input autoComplete="off" maxLength={120} value={fields.firstName} onChange={(e) => setFields({ ...fields, firstName: e.target.value })} /></label><label>Last name<input maxLength={120} value={fields.lastName} onChange={(e) => setFields({ ...fields, lastName: e.target.value })} /></label></div><div className="pg-contact-two"><label>Company<input maxLength={300} value={fields.company} onChange={(e) => setFields({ ...fields, company: e.target.value })} /></label><label>Role<input maxLength={300} value={fields.position} onChange={(e) => setFields({ ...fields, position: e.target.value })} /></label></div>
       <label>LinkedIn profile<input type="url" placeholder="https://www.linkedin.com/in/…" maxLength={1000} value={fields.linkedinUrl} onChange={(e) => setFields({ ...fields, linkedinUrl: e.target.value })} /></label><div className="pg-contact-two"><label>Email<input type="email" maxLength={254} value={fields.email} onChange={(e) => setFields({ ...fields, email: e.target.value })} /></label><label>Phone<input type="tel" maxLength={80} value={fields.phone} onChange={(e) => setFields({ ...fields, phone: e.target.value })} /></label></div><div className="pg-contact-two"><label>Location<input maxLength={200} value={fields.location} onChange={(e) => setFields({ ...fields, location: e.target.value })} /></label><label>Relationship<input placeholder="Investor, mentor, partner…" maxLength={100} value={fields.relationship} onChange={(e) => setFields({ ...fields, relationship: e.target.value })} /></label></div>

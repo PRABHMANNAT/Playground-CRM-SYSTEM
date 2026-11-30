@@ -13,16 +13,13 @@ import {
   Check,
   ChevronDown,
   CircleCheck,
-  CalendarDays,
   FileText,
   Flag,
   ListChecks,
   LoaderCircle,
   MessageSquare,
   Plus,
-  Quote,
   Send,
-  Sparkles,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -86,8 +83,14 @@ export function YearEndCounter({ date }: { date: string }) {
   const { year, daysLeft, percentage } = yearEndProgress(date);
   return (
     <div className="pg-overview-year" aria-label={`${year} countdown`}>
-      <header><span><CalendarDays size={14} aria-hidden="true" />{year} countdown</span><time dateTime={`${year}-12-31`}>31 Dec</time></header>
-      <p className="pg-overview-year-value"><strong>{daysLeft}</strong><span>{daysLeft === 1 ? "day" : "days"}<br />remaining</span></p>
+      <header>
+        <span>{year} countdown</span>
+        <time dateTime={`${year}-12-31`}>31 Dec</time>
+      </header>
+      <p className="pg-overview-year-value">
+        <strong>{daysLeft}</strong>
+        <span>{daysLeft === 1 ? "day" : "days"} remaining</span>
+      </p>
       <div
         className="pg-overview-year-progress"
         role="progressbar"
@@ -99,7 +102,7 @@ export function YearEndCounter({ date }: { date: string }) {
       >
         {Array.from({ length: 12 }, (_, index) => <span key={index} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, percentage * 12 - index * 100))}%` }} /></span>)}
       </div>
-      <footer><span>{Math.round(percentage)}% elapsed</span><span>{year + 1}<ArrowUpRight size={12} aria-hidden="true" /></span></footer>
+      <footer><span>{Math.round(percentage)}% elapsed</span><span>{year + 1}</span></footer>
     </div>
   );
 }
@@ -755,13 +758,6 @@ export function OverviewDocuments() {
 export function OverviewQuote({ date }: { date: string }) {
   return (
     <section className="pg-overview-quote" aria-label="Daily startup quote">
-      <header>
-        <span>
-          <Sparkles size={16} />
-          Daily spark
-        </span>
-        <Quote size={21} strokeWidth={1.4} />
-      </header>
       <blockquote key={date}>{dailyStartupQuote(date)}</blockquote>
       <footer>
         <span>Playground</span>
