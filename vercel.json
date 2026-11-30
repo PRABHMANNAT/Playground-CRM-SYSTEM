@@ -9,7 +9,7 @@
       "installCommand": "npm ci --include=dev && npm --prefix apps/beta-web ci --include=dev",
       "buildCommand": "node scripts/build-cloud.mjs",
       "outputDirectory": "apps/beta-web/dist",
-      "rewrites": [{ "source": "/((?!assets/|founders/|favicon\\.svg$).*)", "destination": "/index.html" }]
+      "rewrites": [{ "source": "/((?!assets/|pdfjs/|founders/|favicon\\.svg$).*)", "destination": "/index.html" }]
     }
   },
   "rewrites": [

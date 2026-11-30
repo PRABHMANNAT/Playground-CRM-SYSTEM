@@ -1,3 +1,6 @@
+import { memoryFileMetadata } from '../../../shared/document-files.js';
+import { parseOfficeFile } from '../../lib/parsers/office.js';
+import { registerMemoryUploadRoutes } from './uploads.js';
 import type { FastifyPluginAsync } from "fastify";
 import { internalAuthGuard as authGuard, requireManager } from "../../app/auth.js";
 import { AppError } from "../../app/errors.js";
@@ -18,6 +21,7 @@ import {
 } from "./schemas.js";
 
 export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
+  await registerMemoryUploadRoutes(app);
   app.get(
     "/projects/:projectId/documents/generation-templates",
     authGuard(async (request) => {
@@ -92,9 +96,9 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         throw new Error("Missing file upload");
       }
 
-      if (isMvpBetaMode(request.appContext.env) && !isBetaSupportedMemoryUpload(file.filename, file.mimetype)) {
-        throw new AppError(415, "Beta project memory supports PDF and DOCX uploads only", "unsupported_document_file_type");
-      }
+      const buffer = await file.toBuffer();
+      try { memoryFileMetadata(file.filename, buffer.length, file.mimetype); }
+      catch (error) { throw new AppError(415, (error as Error).message, 'unsupported_document_file_type'); }
 
       const fields = file.fields as Record<string, { value?: string }>;
       const uploadMetadataSchema = isMvpBetaMode(request.appContext.env)
@@ -118,7 +122,7 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
         makePrimaryLiveDoc: isMvpBetaMode(request.appContext.env) ? false : metadata.makePrimaryLiveDoc,
         fileName: file.filename,
         contentType: file.mimetype,
-        buffer: await file.toBuffer()
+        buffer
       });
 
       return { data: result, meta: null, error: null };
@@ -167,6 +171,14 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
+  app.get('/projects/:projectId/documents/:documentId/preview', authGuard(async (request, reply) => {
+    const params = documentParamsSchema.parse(request.params);
+    const file = await request.appContext.services.documentService.getOriginalFile(params.projectId, params.documentId, request.authUser!.userId);
+    if (file.contentType === 'application/pdf') throw new AppError(400, 'Use the original PDF preview.', 'pdf_original_preview');
+    const result = await parseOfficeFile(file.contentType, file.buffer, true);
+    return reply.header('cache-control', 'private, no-store').send({ data: { html: result.html }, meta: null, error: null });
+  }));
+
   app.get(
     "/projects/:projectId/documents/:documentId/file",
     authGuard(async (request, reply) => {
@@ -178,7 +190,8 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
       );
       return reply
         .header("content-type", result.contentType)
-        .header("content-disposition", `inline; filename="${result.fileName.replace(/"/g, "")}"`)
+        .header("cache-control", "private, no-store")
+        .header("content-disposition", `inline; filename="${result.fileName.replace(/[\x00-\x1f\x7f"\\]/g, "")}"`)
         .send(result.buffer);
     })
   );
@@ -246,12 +259,3 @@ export const registerDocumentRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 };
-
-function isBetaSupportedMemoryUpload(fileName: string, mimeType: string) {
-  const lower = fileName.toLowerCase();
-  return (
-    (lower.endsWith(".pdf") && mimeType === "application/pdf") ||
-    (lower.endsWith(".docx") &&
-      mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-  );
-}

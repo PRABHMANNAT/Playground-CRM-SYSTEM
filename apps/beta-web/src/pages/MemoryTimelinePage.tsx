@@ -1,81 +1,28 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Database, History } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { MemoryPage } from "./MemoryPage";
 import { TimelinePage } from "./TimelinePage";
+import "../styles/memory.css";
 
 type Panel = "memory" | "timeline";
-
 export function MemoryTimelinePage() {
   const [params, setParams] = useSearchParams();
+  const reduced = useReducedMotion();
   const active: Panel = params.get("panel") === "timeline" ? "timeline" : "memory";
-  const setActive = (panel: Panel) => { const next = new URLSearchParams(params); next.set("panel", panel); setParams(next); };
-
-  return (
-    <div className="flex h-full flex-col overflow-hidden" style={{ background: "var(--bg-page)" }}>
-      {/* Toggle bar */}
-      <div
-        className="flex flex-shrink-0 items-center gap-1 px-5 py-3"
-        style={{ borderBottom: "1px solid var(--border-soft)" }}
-      >
-        <div
-          className="relative flex items-center gap-0.5 rounded-full p-1"
-          style={{ background: "var(--bg-inset)", border: "1px solid var(--border-soft)" }}
-        >
-          {(["memory", "timeline"] as Panel[]).map((panel) => {
-            const isActive = active === panel;
-            return (
-              <button
-                key={panel}
-                type="button"
-                onClick={() => setActive(panel)}
-                className="relative z-10 rounded-full px-5 py-1.5 font-mono text-[12px] uppercase tracking-[0.14em] transition-colors duration-150"
-                style={{
-                  color: isActive ? "var(--bg-page)" : "var(--text-muted)",
-                }}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="memory-toggle-pill"
-                    className="absolute inset-0 rounded-full"
-                    style={{ background: "var(--terracotta)" }}
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{panel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Panels */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          {active === "memory" ? (
-            <motion.div
-              key="memory"
-              initial={{ opacity: 0, x: -24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="absolute inset-0 overflow-hidden"
-            >
-              <MemoryPage />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="timeline"
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 24 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="absolute inset-0 overflow-hidden"
-            >
-              <TimelinePage />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
+  function select(panel: Panel) { const next = new URLSearchParams(params); next.set("panel", panel); setParams(next); }
+  return <div className="pg-memory-workspace">
+    <nav className="pg-memory-navigation" aria-label="Memory views">
+      <div className="pg-memory-switch">{([{ id: "memory", label: "Memory", Icon: Database }, { id: "timeline", label: "Timeline", Icon: History }] as const).map(({ id, label, Icon }) =>
+        <button key={id} type="button" aria-current={active === id ? "page" : undefined} onClick={() => select(id)}>
+          {active === id && <motion.span className="pg-memory-switch-active" layoutId="memory-view-pill" transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 36 }} />}
+          <span><Icon size={16} aria-hidden="true" />{label}</span>
+        </button>)}</div>
+    </nav>
+    <div className="pg-memory-panel"><AnimatePresence mode="wait" initial={false}>
+      <motion.div key={active} className="pg-memory-panel-content" initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : 0.16 }}>
+        {active === "memory" ? <MemoryPage /> : <TimelinePage />}
+      </motion.div>
+    </AnimatePresence></div>
+  </div>;
 }

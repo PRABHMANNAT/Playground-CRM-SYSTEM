@@ -1,243 +1,75 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { ArrowDownToLine, ArrowLeft, FileText, LoaderCircle, ScanEye } from "lucide-react";
 import { useCompany } from "../features/company/CompanyContext";
-import { useEffect, useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
 import { useAddSelectionToChat } from "../hooks/useAddSelectionToChat";
-import { getDocViewer } from "../lib/api";
+import { getDocFileBlob, getDocPreview, getDocViewer } from "../lib/api";
 import type { DocSection, DocViewerPayload } from "../lib/types";
-import { useWorkspaceStore } from "../store/workspaceStore";
+import { memoryExtension } from "../../../../shared/document-files";
+import "../styles/memory.css";
 
-function sectionId(section: DocSection) {
-  return section.sectionId ?? section.id ?? section.anchorId;
+const sectionText = (section: DocSection) => (section.text ?? section.content ?? "").trim();
+const PdfPreview = lazy(() => import('../components/MemoryPdfPreview'));
+function OriginalPreview({ projectId, docId, mime, title }: { projectId: string; docId: string; mime: string; title: string }) {
+  const [html, setHtml] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const pdf = mime === "application/pdf";
+  useEffect(() => {
+    let alive = true;
+    setHtml(""); setError("");
+    if (pdf) return;
+    const load = async () => {
+      try {
+        const data = await getDocPreview(projectId, docId); if (alive) setHtml(data.html);
+      } catch (e) { if (alive) setError(e instanceof Error ? e.message : "Could not load preview."); }
+    };
+    void load();
+    return () => { alive = false; };
+  }, [projectId, docId, pdf, attempt]);
+  if (pdf) return <Suspense fallback={<div className="pg-memory-preview-loading" role="status">Loading PDF viewer...</div>}><PdfPreview projectId={projectId} docId={docId} title={title} /></Suspense>;
+  if (error) return <div className="pg-memory-preview-loading"><FileText size={28} /><p role="alert">{error}</p><button className="hq-button" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>;
+  if (!html) return <div className="pg-memory-preview-loading" role="status"><LoaderCircle className="pg-memory-spin" size={25} /><p>Preparing preview…</p></div>;
+  return <iframe className="pg-memory-preview-frame" title={`${title} document preview`} sandbox="" referrerPolicy="no-referrer" srcDoc={html} />;
 }
-
-function sectionText(section: DocSection) {
-  return (section.text ?? section.content ?? "").trim();
-}
-
-function sectionTitle(section: DocSection) {
-  if (section.headingPath?.length) {
-    return section.headingPath.join(" / ");
-  }
-  if (section.type === "heading") {
-    return sectionText(section);
-  }
-  return section.citationLabel ?? "Document section";
-}
-
-function versionStatus(payload: DocViewerPayload | null): string | null {
-  const version = payload?.version;
-  if (!version) {
-    return null;
-  }
-  if (typeof version === "string") {
-    return version;
-  }
-  return version.status;
-}
-
 export function LiveDocViewerPage() {
-  const { preview, documents } = useCompany();
+  const { projectId, preview, documents } = useCompany();
   const { docId = "" } = useParams();
   const location = useLocation();
-  const projectId = useWorkspaceStore((state) => state.activeProjectId);
   const selectionChat = useAddSelectionToChat();
   const [payload, setPayload] = useState<DocViewerPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"text" | "pdf">("text");
-
+  const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [view, setView] = useState<"preview" | "text">(location.hash || preview ? "text" : "preview");
   useEffect(() => {
-    let cancelled = false;
+    let alive = true;
+    setPayload(null); setError(""); setView(location.hash || preview ? "text" : "preview");
     if (!projectId) return;
     const sample = preview ? documents.find((doc) => doc.id === docId) : undefined;
-    if (sample) {
-      setPayload({ id: sample.id, title: sample.name, version: "Illustrative preview", sections: [
-        { anchorId: "preview", type: "paragraph", text: sample.excerpt },
-        { anchorId: "preview-source", type: "paragraph", text: "This is an illustrative company source, not an uploaded original document. Connect your workspace to view real evidence." },
-      ] }); setError(null);
-      return;
-    }
-    void getDocViewer(projectId, docId)
-      .then((nextPayload) => {
-        if (!cancelled) {
-          setPayload(nextPayload);
-          setError(null);
-        }
-      })
-      .catch((caught) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not open document.");
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (sample) { setPayload({ id: sample.id, title: sample.name, version: "Demo document", sections: [{ anchorId: "preview", type: "paragraph", text: sample.excerpt }] }); return; }
+    void getDocViewer(projectId, docId).then((data) => { if (alive) setPayload(data); }).catch((e: Error) => { if (alive) setError(e.message); });
+    return () => { alive = false; };
   }, [docId, projectId, preview, documents]);
-
+  useEffect(() => { if (location.hash) setView("text"); }, [location.hash]);
   useEffect(() => {
-    if (!payload || !location.hash) return;
-    window.setTimeout(() => {
-      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      target?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }, 50);
-  }, [location.hash, payload]);
-
-  const title = payload?.document?.title ?? payload?.title ?? "Uploaded document";
-  const status = versionStatus(payload);
-  const sections = payload?.sections ?? [];
-  const hasExtractedText = sections.some((section) => sectionText(section).length > 0);
-  const activeAnchor = location.hash ? decodeURIComponent(location.hash.slice(1)) : null;
-  const isPdf = useMemo(() => {
-    const version = payload?.version;
-    return typeof version !== "string" && version?.mimeType === "application/pdf";
-  }, [payload]);
-
-  return (
-    <section
-      className="h-full overflow-y-auto bg-bg px-8 py-10"
-      onMouseUp={selectionChat.captureSelection}
-      onKeyUp={selectionChat.captureSelection}
-      onBlur={selectionChat.clearSelectionBubble}
-    >
-      {selectionChat.bubbleElement}
-      <div className="mx-auto max-w-[980px]">
-        <p className="font-mono text-[12px] tracking-[0.18em] text-[var(--terracotta)]">PROJECT MEMORY</p>
-        <h1 className="mt-3 font-sans text-[40px] font-light leading-tight text-[#1A1612]">
-          {title}
-        </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-3 font-sans text-[14px] text-[#78716C]">
-          <span>Source document view. Socrates citations open back to these uploaded project memory sections.</span>
-          {status ? (
-            <span className="rounded-full border border-[rgba(26,22,18,0.08)] bg-white px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-              {status}
-            </span>
-          ) : null}
-        </div>
-        {isPdf ? (
-          <div className="mt-6 inline-flex rounded-full border border-[rgba(26,22,18,0.08)] bg-white p-1">
-            {([
-              { id: "text" as const, label: "Extracted text" },
-              { id: "pdf" as const, label: "PDF preview" }
-            ] as const).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setViewMode(option.id)}
-                className={[
-                  "rounded-full px-4 py-2 font-sans text-[13px] transition-colors",
-                  viewMode === option.id ? "bg-[#1A1612] text-white" : "text-[var(--text-muted)] hover:bg-[var(--bg-page)]"
-                ].join(" ")}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {error ? (
-          <p className="mt-4 rounded-xl border border-[#9E3B2E]/20 bg-white px-4 py-3 font-sans text-[14px] text-[#9E3B2E]">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="mt-8 rounded-[16px] border border-[rgba(26,22,18,0.08)] bg-white">
-          {viewMode === "pdf" && isPdf ? (
-            sections.length && hasExtractedText ? (
-              <PdfStylePreview sections={sections} activeAnchor={activeAnchor} />
-            ) : (
-              <EmptyDocumentState loaded={Boolean(payload)} />
-            )
-          ) : sections.length && hasExtractedText ? (
-            <div className="divide-y divide-[rgba(26,22,18,0.08)]">
-              {sections.map((section) => {
-                const text = sectionText(section);
-                if (!text) return null;
-                return (
-                <article
-                  id={section.anchorId}
-                  key={sectionId(section)}
-                  className={[
-                    "scroll-mt-10 px-8 py-7 transition-colors target:bg-[#FFF7F2]",
-                    activeAnchor === section.anchorId
-                      ? "bg-[#FFF7F2] outline outline-2 outline-[var(--terracotta)]/40"
-                      : ""
-                  ].join(" ")}
-                >
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    {section.pageNumber ? (
-                      <span className="rounded-full bg-[#F4EFEA] px-2.5 py-1 font-mono text-[11px] text-[#78716C]">
-                        Page {section.pageNumber}
-                      </span>
-                    ) : null}
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)]">
-                      {sectionTitle(section)}
-                    </span>
-                  </div>
-                  <p className="whitespace-pre-wrap font-sans text-[16px] leading-8 text-[#3D3834]">{text}</p>
-                </article>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyDocumentState loaded={Boolean(payload)} />
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function EmptyDocumentState({ loaded }: { loaded: boolean }) {
-  return (
-    <div className="px-8 py-8">
-      <p className="font-sans text-[15px] leading-7 text-[#78716C]">
-        {loaded
-          ? "This document is still processing or has no extracted text yet."
-          : "Loading the parsed document text..."}
-      </p>
-    </div>
-  );
-}
-
-function PdfStylePreview({ sections, activeAnchor }: { sections: DocSection[]; activeAnchor: string | null }) {
-  const pages = new Map<string, DocSection[]>();
-  for (const section of sections) {
-    if (!sectionText(section)) continue;
-    const pageKey = section.pageNumber ? String(section.pageNumber) : "Document";
-    pages.set(pageKey, [...(pages.get(pageKey) ?? []), section]);
+    if (!payload || !location.hash || view !== "text") return;
+    const timer = setTimeout(() => { try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); } catch { /* Ignore a malformed anchor. */ } }, 50);
+    return () => clearTimeout(timer);
+  }, [payload, location.hash, view]);
+  const version = payload?.version;
+  const mime = typeof version === "object" ? version.mimeType ?? "" : "";
+  const title = payload?.document?.title ?? payload?.title ?? "Document";
+  async function download() {
+    if (preview || downloading) return;
+    setDownloading(true); setError("");
+    try { const blob = await getDocFileBlob(projectId, docId); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${title}.${memoryExtension(mime)}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    catch (e) { setError((e as Error).message); } finally { setDownloading(false); }
   }
-
-  return (
-    <div className="space-y-8 bg-[#EDE8E2] px-5 py-8 md:px-10">
-      {Array.from(pages.entries()).map(([pageLabel, pageSections], pageIndex) => (
-        <article
-          key={pageLabel}
-          className="mx-auto min-h-[820px] max-w-[760px] rounded-sm bg-white px-12 py-12 shadow-[0_16px_45px_rgba(26,22,18,0.16)]"
-        >
-          <div className="mb-8 flex items-center justify-between border-b border-[rgba(26,22,18,0.08)] pb-3">
-            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--terracotta)]">
-              {pageLabel === "Document" ? `Page ${pageIndex + 1}` : `Page ${pageLabel}`}
-            </span>
-            <span className="font-mono text-[11px] text-[#B8AEA7]">Project memory preview</span>
-          </div>
-          <div className="space-y-7">
-            {pageSections.map((section) => {
-              const text = sectionText(section);
-              return (
-                <section
-                  id={section.anchorId}
-                  key={sectionId(section)}
-                  className={[
-                    "scroll-mt-10 rounded-md px-2 py-1 transition-colors target:bg-[#FFF7F2]",
-                    activeAnchor === section.anchorId ? "bg-[#FFF7F2] outline outline-2 outline-[var(--terracotta)]/40" : ""
-                  ].join(" ")}
-                >
-                  <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--terracotta)]">
-                    {sectionTitle(section)}
-                  </p>
-                  <p className="whitespace-pre-wrap font-serif text-[17px] leading-8 text-[#201B17]">{text}</p>
-                </section>
-              );
-            })}
-          </div>
-        </article>
-      ))}
-    </div>
-  );
+  return <section className="pg-memory-viewer" onMouseUp={selectionChat.captureSelection} onKeyUp={selectionChat.captureSelection} onBlur={selectionChat.clearSelectionBubble}>
+    {selectionChat.bubbleElement}
+    <header className="pg-memory-viewer-header"><Link className="pg-memory-icon-button" to="/memory?panel=memory" aria-label="Back to Memory"><ArrowLeft size={20} /></Link><div><h1>{title}</h1>{typeof version === "object" && version.status !== "ready" && <p className="hq-metadata">{version.status === "failed" ? "Text indexing failed" : "Text indexing in progress"}</p>}</div><button className="hq-button" type="button" disabled={preview || downloading || !payload} onClick={() => void download()}>{downloading ? <LoaderCircle className="pg-memory-spin" size={16} /> : <ArrowDownToLine size={16} />}<span>Download</span></button></header>
+    <div className="pg-memory-viewer-toolbar"><div className="pg-memory-filters">{([{ id: "preview", label: "Preview", Icon: ScanEye }, { id: "text", label: "Source text", Icon: FileText }] as const).map(({ id, label, Icon }) => <button key={id} type="button" disabled={preview && id === "preview"} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={16} />{label}</button>)}</div>{mime && <span className="pg-memory-format">{memoryExtension(mime).toUpperCase()}</span>}</div>
+    {error && <p className="hq-error" role="alert">{error}</p>}
+    <div className="pg-memory-viewer-content">{!payload ? <div className="pg-memory-preview-loading" role="status">{error ? "Document unavailable" : <><LoaderCircle className="pg-memory-spin" size={24} />Loading document…</>}</div> : view === "preview" && !preview ? <OriginalPreview key={`${projectId}:${docId}`} projectId={projectId} docId={docId} mime={mime} title={title} /> : <div className="pg-memory-source-text">{payload.sections?.some((section) => sectionText(section)) ? payload.sections.map((section) => sectionText(section) && <article id={section.anchorId} key={section.sectionId ?? section.id ?? section.anchorId}><h2>{section.headingPath?.join(" / ") || section.citationLabel || "Document section"}</h2><p>{sectionText(section)}</p></article>) : <p className="hq-muted">No extracted text yet. You can still open the preview or download the original.</p>}</div>}</div>
+  </section>;
 }

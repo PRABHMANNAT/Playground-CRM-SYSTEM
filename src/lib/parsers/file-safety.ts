@@ -1,4 +1,5 @@
 import { AppError } from "../../app/errors.js";
+import { memoryExtension } from '../../../shared/document-files.js';
 
 export const MAX_DOCUMENT_PARSE_BYTES = 50 * 1024 * 1024;
 export const MAX_PARSED_TEXT_CHARS = 2_000_000;
@@ -14,12 +15,15 @@ export function assertDocumentBufferSafe(contentType: string, buffer: Buffer, fi
   if (normalized === "application/pdf" && !looksLikePdf(buffer)) {
     throw new AppError(422, "Document content does not match PDF signature", "document_file_signature_mismatch");
   }
-  if (normalized === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" && !looksLikeZip(buffer)) {
+  const extension = memoryExtension(normalized);
+  if (['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(extension) && !looksLikeZip(buffer)) {
     throw new AppError(422, "Document content does not match DOCX signature", "document_file_signature_mismatch");
   }
-  if ((normalized === "text/plain" || normalized === "text/markdown") && !looksLikeUtf8Text(buffer)) {
+  if (['txt', 'md', 'csv', 'rtf'].includes(extension) && !looksLikeUtf8Text(buffer)) {
     throw new AppError(422, "Document content is not valid text", "document_file_signature_mismatch");
   }
+  if (extension === 'ppt' && !buffer.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex'))) throw new AppError(422, 'Document content does not match PPT signature', 'document_file_signature_mismatch');
+  if (extension === 'rtf' && !buffer.subarray(0, 5).equals(Buffer.from('{\\rtf'))) throw new AppError(422, 'Document content does not match RTF signature', 'document_file_signature_mismatch');
 
   if (fileName && normalized === "application/pdf" && looksLikeFileName(fileName) && !fileName.toLowerCase().endsWith(".pdf")) {
     throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");

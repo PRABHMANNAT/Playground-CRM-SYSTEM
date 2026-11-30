@@ -1332,6 +1332,55 @@ describe("DocumentService", () => {
     expect(jobs.enqueue).not.toHaveBeenCalledWith("refresh_dashboard_snapshot", expect.anything(), expect.anything());
   });
 
+  it("keeps uploaded documents ready without requesting AI when no provider is configured", async () => {
+    const prisma = {
+      documentVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "ver-1",
+          projectId: "project-1",
+          parseRevision: 2
+        }),
+        updateMany: vi.fn().mockResolvedValue(undefined)
+      },
+      documentChunk: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "chunk-1",
+            content: "Raw beta memory text.",
+            contextualContent: "Helios Beta\nRaw beta memory text."
+          }
+        ])
+      },
+      socratesSuggestion: {
+        deleteMany: vi.fn().mockResolvedValue(undefined)
+      },
+      jobRun: {
+        upsert: vi.fn().mockResolvedValue(undefined)
+      },
+      $executeRawUnsafe: vi.fn().mockResolvedValue(undefined)
+    } as any;
+    const jobs = { enqueue: vi.fn().mockResolvedValue(undefined) };
+
+    const service = new DocumentService(
+      prisma,
+      {} as any,
+      jobs as any,
+      { embedText: vi.fn().mockResolvedValue([]) } as any,
+      { transcribeAudio: vi.fn() } as any,
+      { ensureProjectManager: vi.fn(), ensureProjectAccess: vi.fn() } as any,
+      { record: vi.fn() } as any,
+      { increment: vi.fn(), observeDuration: vi.fn() } as any,
+      {
+        AUTH_MODE: "required", NODE_ENV: "production", OPENAI_API_KEY: undefined
+      } as any
+    );
+
+    await service.embedDocumentChunks("ver-1", 2);
+
+    expect(jobs.enqueue).not.toHaveBeenCalledWith("generate_source_package", expect.anything(), expect.anything());
+    expect(jobs.enqueue).not.toHaveBeenCalledWith("refresh_dashboard_snapshot", expect.anything(), expect.anything());
+  });
+
   it("queues source package generation using only current parsed document versions", async () => {
     const processedAt = new Date("2026-01-04T00:00:00.000Z");
     const embedText = vi.fn().mockResolvedValue(Array.from({ length: 1536 }, () => 0.2));

@@ -1,3 +1,4 @@
+import { memoryFileMetadata, memoryExtension } from '../../../../shared/document-files';
 import * as mock from "./mockData";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import type { AnchorProvenance, Doc, DocViewerPayload, IntegrationStatus, UserRole } from "./types";
@@ -363,20 +364,23 @@ export const getDocs = async (projectId: string): Promise<Doc[]> => {
   }
 };
 
-export const uploadDoc = async (projectId: string, file: File): Promise<Doc> => {
-  const body = new FormData();
-  body.append("file", file);
-  body.append("kind", "reference");
-  body.append("title", file.name.replace(/\.(pdf|docx)$/i, ""));
-  body.append("visibility", "internal");
-  const result = await apiJson<any>(`/v1/projects/${projectId}/documents/upload`, {
-    method: "POST",
-    body
-  });
-  if (typeof result.documentId === "string") {
-    const document = await apiJson<any>(`/v1/projects/${projectId}/documents/${result.documentId}`);
-    return toDoc(document);
+export const uploadDoc = async (projectId: string, file: File, onProgress: (percentage: number) => void = () => {}): Promise<Doc> => {
+  const metadata = memoryFileMetadata(file.name, file.size, file.type);
+  const path = `/v1/projects/${projectId}/documents`;
+  const started = await apiJson<{ strategy: string; objectKey: string; grant: string; mime: string }>(`${path}/uploads`, { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, mime: metadata.mime }) });
+  let result: any;
+  if (started.strategy === 'blob') {
+    const { upload } = await import('@vercel/blob/client');
+    await upload(started.objectKey, file, { access: 'private', handleUploadUrl: `${API_BASE_URL}${path}/uploads/token`, clientPayload: JSON.stringify({ grant: started.grant }), headers: authHeaders(), contentType: metadata.mime, onUploadProgress: ({ percentage }) => onProgress(Math.round(percentage * 0.9)) });
+    result = await apiJson<any>(`${path}/uploads/complete`, { method: 'POST', body: JSON.stringify({ grant: started.grant }) });
+  } else {
+    const body = new FormData();
+    body.append('kind', 'reference'); body.append('title', file.name.replace(/\.[^.]+$/, '')); body.append('visibility', 'internal');
+    body.append('file', new File([file], metadata.fileName, { type: metadata.mime }));
+    result = await apiJson<any>(`${path}/upload`, { method: 'POST', body });
   }
+  onProgress(100);
+  if (typeof result.documentId === 'string') return toDoc(await apiJson<any>(`${path}/${result.documentId}`));
   return toDoc(result.document ?? result);
 };
 
@@ -405,18 +409,8 @@ export const getDocViewer = async (projectId: string, docId: string): Promise<Do
   }
 };
 
-export const getDocFileBlob = async (projectId: string, docId: string): Promise<Blob> => {
-  const response = await fetch(`${API_BASE_URL}/v1/projects/${projectId}/documents/${docId}/file`, {
-    headers: authHeaders()
-  });
-  if (response.status === 401 && (await refreshAccessToken())) {
-    return getDocFileBlob(projectId, docId);
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load original document: ${response.status}`);
-  }
-  return response.blob();
-};
+export const getDocFileBlob = (projectId: string, docId: string): Promise<Blob> => apiBlob(`/v1/projects/${projectId}/documents/${docId}/file`);
+export const getDocPreview = (projectId: string, docId: string) => apiJson<{ html: string }>(`/v1/projects/${projectId}/documents/${docId}/preview`);
 
 export const getAnchorProvenance = async (
   projectId: string,
@@ -529,15 +523,16 @@ function toDoc(row: any): Doc {
   const version = row.currentVersion ?? row.versions?.[0] ?? row.version ?? row;
   const title = row.title ?? row.name ?? version.title ?? "Uploaded document";
   const fileSize = Number(version.fileSize ?? row.fileSize ?? 0);
-  const fileName = version.fileName ?? row.fileName ?? title;
+  const fileName = version.fileName ?? row.fileName ?? (version.mimeType ? `${title}.${memoryExtension(version.mimeType)}` : title);
   return {
     id: row.id ?? row.documentId,
     name: title,
     type: version.mimeType?.includes("wordprocessingml") ? "srs" : "spec",
     fileName,
-    size: fileSize > 0 ? `${(fileSize / 1024 / 1024).toFixed(1)} MB` : "Uploaded",
+    mimeType: version.mimeType,
+    size: fileSize > 0 ? (fileSize < 1024 * 1024 ? `${Math.max(1, Math.round(fileSize / 1024))} KB` : `${(fileSize / 1024 / 1024).toFixed(1)} MB`) : "Uploaded",
     pages: version.pageCount ?? 1,
-    status: version.status === "failed" ? "failed" : version.status === "ready" ? "ready" : "processing",
+    status: ["failed", "partial"].includes(version.status) ? "failed" : version.status === "ready" ? "ready" : "processing",
     uploadedBy: "Project member",
     uploadedAt: row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "Recently",
     excerpt: row.summary ?? version.parseWarningJson?.summary ?? "Uploaded project memory document."

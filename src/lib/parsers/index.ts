@@ -3,6 +3,8 @@ import { parsePdfDocument } from "./pdf.js";
 import { parseTextDocument } from "./text.js";
 import { AppError } from "../../app/errors.js";
 import { assertDocumentBufferSafe, assertParsedTextSafe, normalizeDocumentContentType } from "./file-safety.js";
+import { assertOfficeArchiveSafe, parseOfficeFile } from './office.js';
+import { MEMORY_FILE_TYPES } from '../../../shared/document-files.js';
 
 export async function parseDocumentBuffer(contentType: string, buffer: Buffer, fallbackFileName?: string) {
   const normalized = normalizeDocumentContentType(contentType);
@@ -16,6 +18,7 @@ export async function parseDocumentBuffer(contentType: string, buffer: Buffer, f
   if (
     normalized === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ) {
+    assertOfficeArchiveSafe(buffer);
     return parseDocxDocument(buffer);
   }
 
@@ -28,5 +31,6 @@ export async function parseDocumentBuffer(contentType: string, buffer: Buffer, f
     return parseTextDocument(text);
   }
 
+  if (Object.values(MEMORY_FILE_TYPES).some((types) => types.includes(normalized))) return parseOfficeFile(normalized, buffer);
   throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
 }

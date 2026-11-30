@@ -16,6 +16,8 @@ Team chat has founder direct messages, a **Both** group, and the shared **Leads*
 
 Scheduled messages persist in PostgreSQL and are delivered by the Redis worker, with a recovery scan for overdue messages. Senders can cancel pending messages. The browser-only preview supports files up to 1 MB and does not deliver scheduled messages.
 
+Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and text files up to 25 MiB. Previews stay inside the CRM: PDF page/zoom controls, Office document and spreadsheet previews, and readable slide previews for legacy PPT. Original downloads and source-text citations remain available. Hosted uploads use private Blob storage; document parsing and lexical search work without an AI key.
+
 ## Start Here
 
 - [Project README](docs/PROJECT_README.md)

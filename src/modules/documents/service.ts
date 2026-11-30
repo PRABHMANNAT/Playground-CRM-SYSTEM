@@ -1,3 +1,4 @@
+import { MEMORY_FILE_TYPES, memoryFileMetadata, memoryExtension } from '../../../shared/document-files.js';
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { DocumentVisibility, PrismaClient } from "@prisma/client";
@@ -33,19 +34,6 @@ type UploadInput = {
   buffer: Buffer;
 };
 
-const documentUploadAllowedExtensions = new Set([".pdf", ".docx", ".txt", ".md", ".markdown"]);
-const documentUploadMimeByExtension = new Map<string, string[]>([
-  [".pdf", ["application/pdf"]],
-  [".docx", ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]],
-  [".txt", ["text/plain"]],
-  [".md", ["text/markdown", "text/plain"]],
-  [".markdown", ["text/markdown", "text/plain"]]
-]);
-const documentUploadAllowedMimes = new Set([...documentUploadMimeByExtension.values()].flat());
-const audioUploadMimePattern = /^audio\//i;
-const audioUploadExtensionPattern = /\.(mp3|wav|m4a|aac|flac|ogg|webm)$/i;
-const binarySniffBytes = 4096;
-
 type JobPayload = {
   documentVersionId: string;
   parseRevision: number;
@@ -75,58 +63,16 @@ function normalizedUploadExtension(fileName: string) {
   return match ? `.${match[1]}` : "";
 }
 
-function extensionForMimeType(mimeType: string) {
-  if (mimeType === "application/pdf") return ".pdf";
-  if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return ".docx";
-  if (mimeType === "text/markdown") return ".md";
-  if (mimeType === "text/plain") return ".txt";
-  return "";
-}
-
-function isLikelyUtf8Text(buffer: Buffer) {
-  const sample = buffer.subarray(0, Math.min(buffer.length, binarySniffBytes));
-  if (sample.length === 0) return true;
-  if (sample.includes(0)) return false;
-  const decoded = sample.toString("utf8");
-  if (decoded.includes("\uFFFD")) return false;
-  const controlChars = [...decoded].filter((char) => {
-    const code = char.charCodeAt(0);
-    return code < 32 && ![9, 10, 13].includes(code);
-  });
-  return controlChars.length / Math.max(decoded.length, 1) < 0.05;
-}
-
+function extensionForMimeType(mimeType: string) { return `.${memoryExtension(mimeType)}`; }
 function validateDocumentUploadFile(input: Pick<UploadInput, "fileName" | "contentType" | "buffer">) {
-  const extension = normalizedUploadExtension(input.fileName);
-  const contentType = normalizeUploadContentType(input.contentType);
-
-  if (audioUploadMimePattern.test(contentType) || audioUploadExtensionPattern.test(input.fileName)) {
-    throw new AppError(422, "Audio document uploads are disabled in the MVP document upload path", "audio_document_upload_disabled_in_mvp");
-  }
-
-  if (!documentUploadAllowedExtensions.has(extension)) {
-    if (documentUploadAllowedMimes.has(contentType)) {
-      throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
-    }
-    throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
-  }
-
-  if (contentType === "application/octet-stream") {
-    if ((extension === ".txt" || extension === ".md" || extension === ".markdown") && isLikelyUtf8Text(input.buffer)) {
-      return {
-        contentType: extension === ".txt" ? "text/plain" : "text/markdown"
-      };
-    }
-    throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
-  }
-
-  const allowedMimes = documentUploadMimeByExtension.get(extension) ?? [];
-  if (!allowedMimes.includes(contentType)) {
-    throw new AppError(422, "Document MIME type does not match filename extension", "document_file_type_mismatch");
-  }
-  assertDocumentBufferSafe(contentType, input.buffer, input.fileName);
-
-  return { contentType };
+  if (/^audio\//i.test(input.contentType) || /\.(mp3|wav|m4a|aac|flac|ogg|webm)$/i.test(input.fileName)) throw new AppError(422, "Audio document uploads are disabled in the MVP document upload path", "audio_document_upload_disabled_in_mvp");
+  const extension = normalizedUploadExtension(input.fileName).slice(1);
+  if (!MEMORY_FILE_TYPES[extension]) throw new AppError(422, 'Unsupported document file type', Object.values(MEMORY_FILE_TYPES).flat().includes(input.contentType) ? 'document_file_type_mismatch' : 'unsupported_document_file_type');
+  let metadata;
+  try { metadata = memoryFileMetadata(input.fileName, input.buffer.length, input.contentType); }
+  catch (error) { throw new AppError(input.buffer.length > 25 * 1024 * 1024 ? 413 : 422, (error as Error).message, 'document_file_type_mismatch'); }
+  assertDocumentBufferSafe(metadata.mime, input.buffer, input.fileName);
+  return { contentType: metadata.mime };
 }
 
 type ViewerAction = "open_document" | "open_anchor" | "search_document" | "open_provenance" | "open_message_evidence";
@@ -1568,7 +1514,7 @@ export class DocumentService {
       });
 
       await this.finishJob(JobNames.embedDocumentChunks, embedKey);
-      if (this.isMvpBetaMode() || (this.env?.AUTH_MODE === "workspace" && !this.env.OPENAI_API_KEY)) {
+      if (this.isMvpBetaMode() || (this.env && !this.env.OPENAI_API_KEY && (this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production"))) {
         await this.enqueueDashboardRefresh(version.projectId, "document_ready");
         return { skipped: false };
       }
@@ -2433,6 +2379,7 @@ export class DocumentService {
       id: string;
       status: string;
       mimeType?: string;
+      fileSize?: number | bigint;
       parseRevision: number;
       parseConfidence: Prisma.Decimal | string | null;
       sourceLabel: string | null;
@@ -2445,6 +2392,7 @@ export class DocumentService {
       id: version.id,
       status: version.status,
       mimeType: "mimeType" in version ? version.mimeType : null,
+      fileSize: version.fileSize ? Number(version.fileSize) : null,
       parseRevision: version.parseRevision,
       parseConfidence: version.parseConfidence ? Number(version.parseConfidence) : null,
       sourceLabel: version.sourceLabel,

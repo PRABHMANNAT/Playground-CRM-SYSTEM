@@ -4,6 +4,7 @@ export interface Doc {
   id: string;
   name: string;
   fileName?: string;
+  mimeType?: string;
   type: "prd" | "srs" | "spec";
   size: string;
   pages: number;

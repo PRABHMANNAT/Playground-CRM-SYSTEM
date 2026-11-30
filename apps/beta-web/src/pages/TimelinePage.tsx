@@ -1013,24 +1013,19 @@ export function TimelinePage() {
   };
 
   return (
-    <div ref={containerRef} className="h-full overflow-y-auto px-8 py-6">
-      <p className="hq-metadata mb-4">{preview ? "Demo Timeline · Events and approvals are simulated." : "Shared company records · Source evidence, interpretations and approved decisions. Approval authority is enforced by the server."}</p>
+    <div ref={containerRef} className="pg-memory-timeline h-full overflow-y-auto px-8 py-6">
       {loadError && <p role="alert" className="hq-status hq-error">{loadError}</p>}
       {saving && <p role="status" className="hq-metadata">Saving review decision…</p>}
       {/* Header */}
       <header className="flex items-center justify-between gap-6">
         <div>
-          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-[var(--terracotta)]">Timeline</p>
           <h1 className="mt-1.5 font-sans text-[38px] font-medium leading-none tracking-tight text-[var(--text-default)]">
-            Project memory
+            Timeline
           </h1>
           <div className="mt-2 flex flex-col gap-1">
             <div className="h-px w-16 bg-[var(--terracotta)]" />
             <div className="h-px w-8 bg-[var(--border-soft)]" />
           </div>
-          <p className="mt-2 font-sans text-[14px] text-[var(--text-muted)]">
-            Every decision, every change, every source. One thread of truth.
-          </p>
         </div>
 
         <div className="flex flex-shrink-0 flex-wrap items-center gap-3">

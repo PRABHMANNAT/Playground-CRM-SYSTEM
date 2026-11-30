@@ -3977,13 +3977,15 @@ describe("MVP beta backend route policy", () => {
     } finally { await app.close(); }
   });
 
-  it("accepts beta PDF and DOCX uploads as internal reference docs", async () => {
+  it("accepts supported Memory uploads as internal reference docs", async () => {
     const context = betaContext();
     const app = await buildApp(context);
     const headers = { authorization: `Bearer ${createToken("manager")}` };
 
     try {
       for (const file of [
+        { fileName: "notes.txt", contentType: "text/plain", body: Buffer.from("notes") },
+        { fileName: "notes.md", contentType: "text/markdown", body: Buffer.from("# notes") },
         { fileName: "requirements.pdf", contentType: "application/pdf", body: Buffer.from("%PDF-1.4\n") },
         {
           fileName: "requirements.docx",
@@ -4001,7 +4003,7 @@ describe("MVP beta backend route policy", () => {
         expect(response.statusCode).toBe(200);
       }
 
-      expect(context.services.documentService.uploadFile).toHaveBeenCalledTimes(2);
+      expect(context.services.documentService.uploadFile).toHaveBeenCalledTimes(4);
       for (const call of vi.mocked(context.services.documentService.uploadFile).mock.calls) {
         expect(call[0]).toMatchObject({
           projectId: PROJECT_ID,
@@ -4016,15 +4018,15 @@ describe("MVP beta backend route policy", () => {
     }
   });
 
-  it("rejects beta TXT, Markdown, and image uploads before document service writes", async () => {
+  it("rejects unsupported and mismatched Memory uploads before document service writes", async () => {
     const context = betaContext();
     const app = await buildApp(context);
     const headers = { authorization: `Bearer ${createToken("manager")}` };
 
     try {
       for (const file of [
-        { fileName: "notes.txt", contentType: "text/plain", body: Buffer.from("notes") },
-        { fileName: "notes.md", contentType: "text/markdown", body: Buffer.from("# notes") },
+        { fileName: "notes.exe", contentType: "application/octet-stream", body: Buffer.from("MZ") },
+        { fileName: "slides.pptx", contentType: "text/html", body: Buffer.from("<html>") },
         { fileName: "wireframe.png", contentType: "image/png", body: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }
       ]) {
         const multipart = multipartUpload(file);
