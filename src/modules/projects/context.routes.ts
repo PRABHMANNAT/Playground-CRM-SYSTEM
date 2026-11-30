@@ -2,6 +2,9 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { internalAuthGuard as authGuard } from "../../app/auth.js";
 import { AppError } from "../../app/errors.js";
+import { rateLimitRouteOptions } from "../../app/security.js";
+import { generationProviderName } from "../../lib/ai/providers.js";
+import { MEETING_AUDIO_LIMIT, meetingAudioType } from "../../../shared/meeting-audio.js";
 import {
   createProjectContextEntrySchema,
   listProjectContextEntriesQuerySchema,
@@ -37,6 +40,26 @@ const multipartFieldSchema = z.object({
 });
 
 export const registerProjectContextRoutes: FastifyPluginAsync = async (app) => {
+  app.post("/projects/:projectId/context/transcribe", rateLimitRouteOptions(app.appContext.env, "upload"), authGuard(async (request) => {
+    const { projectId } = projectContextParamsSchema.parse(request.params);
+    const { env, services, transcriptionProvider } = request.appContext;
+    await services.projectService.ensureProjectMemberCanUploadContext(projectId, request.authUser!.userId);
+    if (!generationProviderName(env)) throw new AppError(503, "Connect a Groq or OpenAI API key to transcribe audio.", "ai_unavailable");
+    if (!request.isMultipart()) throw new AppError(422, "Choose an audio file.", "missing_audio");
+    const file = await request.file({ limits: { files: 1, fields: 0, fileSize: MEETING_AUDIO_LIMIT } });
+    if (!file || file.fieldname !== "audio") throw new AppError(422, "Choose an audio file.", "missing_audio");
+    const contentType = meetingAudioType(file.filename);
+    if (!contentType || !/^(audio\/|video\/(mp4|webm)$|application\/(octet-stream|ogg)$)/i.test(file.mimetype)) {
+      throw new AppError(422, "Choose MP3, M4A, MP4, WAV, WebM, OGG or FLAC.", "invalid_audio");
+    }
+    const buffer = await file.toBuffer();
+    if (!buffer.length || file.file.truncated) throw new AppError(422, "Choose an audio file up to 4 MB.", "invalid_audio");
+    const { text } = await transcriptionProvider.transcribeAudio({ fileName: file.filename.split(/[\\/]/).at(-1)!, contentType, buffer });
+    if (!text) throw new AppError(422, "No speech was detected in this clip.", "empty_transcript");
+    if (text.length > 60_000) throw new AppError(422, "Choose a shorter clip to fit the meeting record.", "transcript_too_long");
+    return { data: { text }, meta: null, error: null };
+  }));
+
   app.post(
     "/projects/:projectId/context",
     authGuard(async (request) => {

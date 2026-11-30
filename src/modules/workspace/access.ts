@@ -3,6 +3,7 @@ import type { FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import type { AppEnv } from "../../config/env.js";
 import { AppError } from "../../app/errors.js";
+import { aiConnectionStatus } from "../../lib/ai/providers.js";
 
 export type WorkspaceAccess = Awaited<ReturnType<typeof provisionWorkspace>>;
 
@@ -74,7 +75,7 @@ export const registerWorkspaceAccess = fp(async (app) => {
       ...context.workspaceAccess, accessMode: "workspace",
       capabilities: {
         database: "connected", storage: context.env.STORAGE_DRIVER,
-        ai: { available: Boolean(context.env.OPENAI_API_KEY), reason: context.env.OPENAI_API_KEY ? null : "Connect an OpenAI API key to enable Socrates." },
+        ai: aiConnectionStatus(context.env),
         calendar: { configured: Boolean(context.env.GOOGLE_CLIENT_ID && context.env.GOOGLE_CLIENT_SECRET) }
       }
     }, meta: null, error: null };

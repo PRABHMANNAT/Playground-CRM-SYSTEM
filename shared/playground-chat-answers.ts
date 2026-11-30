@@ -5,6 +5,13 @@ export type PlaygroundChatAnswer = {
   sources?: ReadonlyArray<{ label: string; url: string }>;
 };
 
+export function socratesChatQuestion(text: string) {
+  const match = /(^|[\s([{])@socrates(?=$|[\s.,!?;:)\]}])/i.exec(text);
+  if (!match) return null;
+  const question = (text.slice(0, match.index) + " " + text.slice(match.index + match[0].length).replace(/^[\s,:-]+/, "")).trim();
+  return /[\p{L}\p{N}]/u.test(question) ? question : null;
+}
+
 // Company context supplied by the founders. These are fixed answers, not model output.
 // Competitors are a curated comparison set, not a market-share ranking.
 // Official product descriptions checked on 30 November 2026.

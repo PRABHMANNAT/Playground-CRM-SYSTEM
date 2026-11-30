@@ -3,13 +3,15 @@ import { AppError } from '../../app/errors.js';
 import type { ProjectService } from '../projects/service.js';
 import type { AppEnv } from '../../config/env.js';
 import { JobNames, type JobDispatcher } from '../../lib/jobs/types.js';
-import { playgroundChatAnswer } from '../../../shared/playground-chat-answers.js';
+import { playgroundChatAnswer, socratesChatQuestion } from '../../../shared/playground-chat-answers.js';
+import { generationProviderName } from '../../lib/ai/providers.js';
+import type { SocratesService } from '../socrates/service.js';
 import { stickerAttachment } from '../../../shared/chat-stickers.js';
 
 const CHANNELS = [{ key: 'general', name: 'Leads', description: 'Leads and outreach' }, { key: 'product', name: 'Product', description: 'Product updates' }, { key: 'engineering', name: 'Events', description: 'Meetings and upcoming events' }];
 type AttachmentInput = { stickerId: string } | { id: string } | { name: string; size: number; dataUrl: string };
 export class TeamChatService {
-  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly options?: { jobs: JobDispatcher; env: AppEnv }) {}
+  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly options?: { jobs: JobDispatcher; env: AppEnv; socrates?: Pick<SocratesService, 'answerTeamChatQuestion'> }) {}
   private async members(projectId: string) {
     return this.prisma.projectMember.findMany({ where: { projectId, isActive: true, user: { isActive: true, workspaceRoleDefault: { not: 'client' } } }, include: { user: { select: { id: true, founderKey: true, displayName: true } } }, take: 100 });
   }
@@ -46,7 +48,7 @@ export class TeamChatService {
       AND (r.user_id IS NULL OR (m.created_at,m.id)>(r.read_at,COALESCE(r.message_id,'00000000-0000-0000-0000-000000000000'::uuid))) GROUP BY m.thread_id`) : [];
     const dto = (message: typeof pending[number]) => {
       const reply = message.deliveryStatus === 'sent' ? playgroundChatAnswer(message.text) : null;
-      return { id: message.id, sender: keyFor(message.senderUserId), text: message.text, pinned: message.pinned, reactions: message.reactions, createdAt: message.createdAt.toISOString(), ...(reply ? { socratesReply: reply } : {}), ...(message.scheduledFor ? { scheduledFor: message.scheduledFor.toISOString() } : {}), ...(message.attachment ? { attachment: message.attachment } : {}) };
+      return { id: message.id, sender: keyFor(message.senderUserId), text: message.text, pinned: message.pinned, reactions: message.reactions, createdAt: message.createdAt.toISOString(), ...(reply ? { socratesReply: reply } : {}), ...(message.socratesAnswer ? { socratesAnswer: message.socratesAnswer } : {}), ...(message.socratesStatus === 'failed' ? { socratesFailed: true } : {}), ...(message.scheduledFor ? { scheduledFor: message.scheduledFor.toISOString() } : {}), ...(message.attachment ? { attachment: message.attachment } : {}) };
     };
     return { conversations: threads.map((thread) => {
       const recentIds = new Set(thread.messages.map((message) => message.id));
@@ -96,7 +98,22 @@ export class TeamChatService {
       // The database recovery loop also delivers due rows if Redis was unavailable at enqueue time.
       void this.options.jobs.enqueue(JobNames.deliverTeamMessage, { messageId: message.id }, `chat-delivery-${message.id}`, { delayMs: due.getTime() - Date.now() }).catch(() => undefined);
     }
+    if (!due) await this.answerMention(projectId, actor, message.id, message.text);
     return { id: message.id, scheduledFor: due?.toISOString() ?? null };
+  }
+  private async answerMention(projectId: string, actor: string, messageId: string, text: string) {
+    const question = socratesChatQuestion(text);
+    if (!question || playgroundChatAnswer(text) || !this.options?.socrates || !generationProviderName(this.options.env)) return;
+    let answer: string | null = null;
+    try {
+      answer = await this.options.socrates.answerTeamChatQuestion(projectId, actor, question);
+    } catch {
+      // A provider failure must never undo a posted message.
+    }
+    await this.prisma.teamMessage.updateMany({
+      where: { id: messageId, deliveryStatus: 'sent' },
+      data: { socratesAnswer: answer, socratesStatus: answer ? 'answered' : 'failed', version: { increment: 1 } },
+    });
   }
   async markRead(projectId: string, actor: string, key: string, messageId: string) {
     const thread = await this.thread(projectId, actor, key);
@@ -119,7 +136,8 @@ export class TeamChatService {
     if (!message) return;
     const member = await this.prisma.projectMember.findFirst({ where: { projectId: message.thread.projectId, userId: message.senderUserId, isActive: true } });
     const allowed = member && message.sender.isActive && message.sender.workspaceRoleDefault !== 'client' && (message.thread.kind === 'channel' || message.thread.memberIds.includes(message.senderUserId));
-    await this.prisma.teamMessage.updateMany({ where: { id: message.id, deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, data: { deliveryStatus: allowed ? 'sent' : 'cancelled', ...(allowed ? { createdAt: new Date(), version: { increment: 1 } } : {}) } });
+    const delivered = await this.prisma.teamMessage.updateMany({ where: { id: message.id, deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, data: { deliveryStatus: allowed ? 'sent' : 'cancelled', ...(allowed ? { createdAt: new Date(), version: { increment: 1 } } : {}) } });
+    if (allowed && delivered.count) await this.answerMention(message.thread.projectId, message.senderUserId, message.id, message.text);
   }
   async recoverDueScheduled() {
     const due = await this.prisma.teamMessage.findMany({ where: { deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, select: { id: true }, take: 50 });

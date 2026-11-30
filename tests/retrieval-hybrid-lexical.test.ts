@@ -47,7 +47,7 @@ describe("hybrid retrieval independent lexical branches", () => {
 
     const sqlCalls = prisma.$queryRawUnsafe.mock.calls.map(([sql]: [string]) => sql.replace(/\s+/g, " "));
     const denseSql = sqlCalls.find((sql: string) => sql.includes("FROM document_chunks dc") && sql.includes("ORDER BY dc.embedding"));
-    const lexicalSql = sqlCalls.find((sql: string) => sql.includes("FROM document_chunks dc") && sql.includes("ORDER BY dc.created_at DESC"));
+    const lexicalSql = sqlCalls.find((sql: string) => sql.includes("FROM document_chunks dc") && sql.includes("@@ search.any_term"));
 
     for (const sql of [denseSql, lexicalSql]) {
       expect(sql).toBeDefined();
@@ -56,6 +56,8 @@ describe("hybrid retrieval independent lexical branches", () => {
       expect(sql).toContain("dv.status IN ('ready', 'partial')");
       expect(sql).toContain("dc.parse_revision = dv.parse_revision");
     }
+    expect(lexicalSql).toContain("row_number() OVER (PARTITION BY document_id ORDER BY rank DESC, id)");
+    expect(lexicalSql).toContain("ORDER BY rank DESC, document_rank, id");
   });
 
   it("returns exact document lexical matches even when dense chunk retrieval misses", async () => {
@@ -91,10 +93,12 @@ describe("hybrid retrieval independent lexical branches", () => {
             lexical_content: "launch checklist zephyr-gate approval activation",
             page_number: 7,
             document_version_id: "version-1",
+            document_id: "document-1",
             metadata_json: {},
             visibility: "internal",
             doc_title: "Launch PRD",
             anchor_id: "anchor-zephyr",
+            rank: 0.3,
           },
         ];
       }),
@@ -114,7 +118,10 @@ describe("hybrid retrieval independent lexical branches", () => {
           id: "chunk-lexical",
           retrievalStage: "lexical",
           documentChunkId: "chunk-lexical",
-          openTarget: expect.objectContaining({ targetType: "document_section" }),
+          openTarget: expect.objectContaining({
+            targetType: "document_section",
+            targetRef: expect.objectContaining({ documentId: "document-1", anchorId: "anchor-zephyr" }),
+          }),
         }),
       ])
     );

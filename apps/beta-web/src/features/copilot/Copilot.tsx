@@ -1,6 +1,6 @@
 import { SocratesWorkspace } from './SocratesWorkspace';
 import type { Message } from '../../store/chatStore';
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowUp, X, Maximize2, Plus, History, Square, Undo2, Check, PanelRightClose, Copy, CheckCheck } from "lucide-react";
 import { SocratesLogo } from "../../components/ui/SocratesLogo";
@@ -29,7 +29,10 @@ function targetUrl(target: { targetType: string; targetRef: Record<string, unkno
   if (target.targetType === "project_relationship" && typeof ref.relationshipId === "string") return `/pipeline?record=${encodeURIComponent(ref.relationshipId)}`;
   if (target.targetType === "project_responsibility" && typeof ref.responsibilityId === "string") return `/tasks?record=${encodeURIComponent(ref.responsibilityId)}`;
   if (target.targetType === "project_event" && typeof ref.eventId === "string") return `/calendar?event=${encodeURIComponent(ref.eventId)}`;
-  if (target.targetType === "document_section" && typeof ref.documentId === "string") return `/memory/docs/${encodeURIComponent(ref.documentId)}/view`;
+  if (target.targetType === "document_section" && typeof ref.documentId === "string") {
+    const anchor = typeof ref.anchorId === "string" ? `#${encodeURIComponent(ref.anchorId)}` : "";
+    return `/memory/docs/${encodeURIComponent(ref.documentId)}/view${anchor}`;
+  }
   if (["change_proposal", "decision_record"].includes(target.targetType)) return "/memory?panel=timeline";
   if (target.targetType === "project_context") return "/memory";
   if (target.targetType === "dashboard_filter") return "/dashboard";
@@ -63,10 +66,10 @@ function CopilotMessage({ message: m }: { message: Message }) {
 }
 export function CopilotConversation({ full = false }: { full?: boolean }) {
   const navigate = useNavigate();
-  const { capabilities } = useAuth();
-  const aiAvailable = capabilities?.ai.available ?? false;
+  const { ai } = useAuth();
   const { preview } = useCompany(); const { busy, loading, error, send, stop, fresh, load } = useCopilot();
   const { conversations, activeId } = useChatStore(); const { draft, setDraft, context } = useCopilotStore();
+  const aiAvailable = ai?.available || context.page === "memory";
   const [showHistory, setShowHistory] = useState(false); const end = useRef<HTMLDivElement>(null);
   const conversation = conversations.find((c) => c.id === activeId); const messages = conversation?.messages ?? [];
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [messages.length, messages.at(-1)?.content]);
@@ -79,7 +82,7 @@ export function CopilotConversation({ full = false }: { full?: boolean }) {
       {!messages.length && <div className="copilot-welcome"><h2>Ask Socrates</h2><div className="copilot-suggestions">{suggestions.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}</div><small>{preview ? "AI is unavailable in preview." : "Uses company sources. Edits require approval. Web research unavailable."}</small></div>}
       {messages.map((message) => <CopilotMessage key={message.id} message={message} />)}<div ref={end} />
     </div>
-    {!preview && !aiAvailable && <div role="status" className="copilot-error">{capabilities?.ai.reason ?? "Socrates is not connected."}</div>}
+    {!preview && !aiAvailable && <div role="status" className="copilot-error">{ai?.reason ?? "Checking the Socrates connection…"}</div>}
     {error && <div role="alert" className="copilot-error">{error}</div>}
     <form className="copilot-composer" onSubmit={(e) => { e.preventDefault(); void send(draft); }}><textarea aria-label="Message Socrates" placeholder={context.selection?.ids.length ? "Ask about your selection…" : "Ask Socrates…"} value={draft} maxLength={8000} rows={3} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) void send(draft); } }} /><footer><span>{preview ? "Preview" : "Company context · Approval required"}</span>{busy ? <button type="button" onClick={stop} aria-label="Stop response"><Square size={13} /></button> : <button type="submit" disabled={!draft.trim() || preview || !aiAvailable} aria-label="Send to Socrates"><ArrowUp size={16} /></button>}</footer></form>
   </div>;
@@ -87,18 +90,36 @@ export function CopilotConversation({ full = false }: { full?: boolean }) {
 export function CopilotPanel() {
   const { open, width, setWidth, setOpen, toggle, setContext } = useCopilotStore(); const location = useLocation(); const navigate = useNavigate(); const panel = useRef<HTMLElement>(null);
   const isFull = /^\/(socrates|chat)(\/|$)/.test(location.pathname);
+  const memoryScope = location.pathname.startsWith("/memory") ? "?scope=memory" : "";
   useEffect(() => { const listener = (e: globalThis.KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); toggle(); } else if (e.key === "Escape" && panel.current?.contains(document.activeElement)) setOpen(false); }; window.addEventListener("keydown", listener); return () => window.removeEventListener("keydown", listener); }, [toggle, setOpen]);
   useEffect(() => { const page = location.pathname.split("/")[1]; if (["dashboard", "calendar", "memory", "meet", "settings"].includes(page)) setContext({ page: page as "dashboard", ...(page === "dashboard" ? { founder: location.pathname.split("/")[2] || "adhiraj" } : {}) }); }, [location.pathname, setContext]);
   if (isFull) return null;
-  return <>{!open && <button className="copilot-launcher" aria-label="Open Socrates copilot" title="Socrates · ⌘/Ctrl J" onClick={() => setOpen(true)}><SocratesLogo size={19} /><span>Socrates</span><kbd>⌘ J</kbd></button>}{open && <aside ref={panel} className="copilot-panel" style={{ width }} aria-label="Socrates copilot"><div className="copilot-resize" role="separator" aria-label="Resize copilot" aria-orientation="vertical" tabIndex={0} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight"].includes(e.key)) { e.preventDefault(); setWidth(width + (e.key === "ArrowLeft" ? 20 : -20)); } }} onPointerDown={(e) => { const start = e.clientX; const initial = width; e.currentTarget.setPointerCapture(e.pointerId); const el = e.currentTarget; const move = (event: PointerEvent) => setWidth(initial + start - event.clientX); const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); }; el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); }} /><header className="copilot-panel-header"><div><SocratesLogo size={17} /><strong>Socrates</strong><span>Copilot</span></div><div><button aria-label="Expand Socrates" onClick={() => navigate(`/socrates${useChatStore.getState().activeId ? `/${useChatStore.getState().activeId}` : ""}`, { state: { returnTo: location.pathname + location.search } })}><Maximize2 size={15} /></button><button aria-label="Close Socrates copilot" onClick={() => setOpen(false)}><PanelRightClose size={17} /></button></div></header><CopilotConversation /></aside>}</>;
+  return <>{!open && <button className="copilot-launcher" aria-label="Open Socrates copilot" title="Socrates · ⌘/Ctrl J" onClick={() => setOpen(true)}><SocratesLogo size={19} /><span>Socrates</span><kbd>⌘ J</kbd></button>}{open && <aside ref={panel} className="copilot-panel" style={{ width }} aria-label="Socrates copilot"><div className="copilot-resize" role="separator" aria-label="Resize copilot" aria-orientation="vertical" tabIndex={0} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight"].includes(e.key)) { e.preventDefault(); setWidth(width + (e.key === "ArrowLeft" ? 20 : -20)); } }} onPointerDown={(e) => { const start = e.clientX; const initial = width; e.currentTarget.setPointerCapture(e.pointerId); const el = e.currentTarget; const move = (event: PointerEvent) => setWidth(initial + start - event.clientX); const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); }; el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); }} /><header className="copilot-panel-header"><div><SocratesLogo size={17} /><strong>Socrates</strong><span>Copilot</span></div><div><button aria-label="Expand Socrates" onClick={() => navigate(`/socrates${useChatStore.getState().activeId ? `/${useChatStore.getState().activeId}` : ""}${memoryScope}`, { state: { returnTo: location.pathname + location.search } })}><Maximize2 size={15} /></button><button aria-label="Close Socrates copilot" onClick={() => setOpen(false)}><PanelRightClose size={17} /></button></div></header><CopilotConversation /></aside>}</>;
 }
 export function SocratesPage() {
   const activeId = useChatStore((s) => s.activeId);
   const { conversationId } = useParams(); const [params, setParams] = useSearchParams(); const { load, fresh } = useCopilot(); const location = useLocation(); const navigate = useNavigate();
-  useEffect(() => { if (!params.has("prefill") && activeId && /^[0-9a-f-]{36}$/i.test(activeId) && (!conversationId || conversationId.startsWith("conv-"))) navigate(`/socrates/${activeId}`, { replace: true, state: location.state }); }, [activeId, conversationId, navigate, params]);
+  const memoryOnly = params.get("scope") === "memory";
+  const startNew = params.has("prefill") || params.has("new");
+  useEffect(() => { if (!startNew && activeId && /^[0-9a-f-]{36}$/i.test(activeId) && (!conversationId || conversationId.startsWith("conv-"))) navigate(`/socrates/${activeId}${memoryOnly ? "?scope=memory" : ""}`, { replace: true, state: location.state }); }, [activeId, conversationId, navigate, startNew, memoryOnly, location.state]);
   useEffect(() => { if (conversationId) void load(conversationId); }, [conversationId, load]);
-  useEffect(() => { const prefill = params.get("prefill"); if (prefill) { fresh(); useCopilotStore.getState().setDraft(prefill.slice(0, 8000)); const next = new URLSearchParams(params); next.delete("prefill"); setParams(next, { replace: true }); } }, [params, setParams]);
+  useEffect(() => {
+    if (!startNew) return;
+    fresh();
+    useCopilotStore.getState().setDraft((params.get("prefill") ?? "").slice(0, 8000));
+    const next = new URLSearchParams(params);
+    next.delete("prefill");
+    next.delete("new");
+    setParams(next, { replace: true, state: location.state });
+  }, [startNew, params, setParams, fresh, location.state]);
   const returnTo = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/") ? location.state.returnTo : null;
-  useEffect(() => { if (!returnTo && !conversationId && !params.has('prefill')) useCopilotStore.getState().setContext({ page: 'socrates' }); }, [returnTo, conversationId, params]);
-  return <SocratesWorkspace returnTo={returnTo} renderMessage={(message) => <CopilotMessage key={message.id} message={message} />} />;
+  useLayoutEffect(() => {
+    if (memoryOnly || !returnTo || returnTo.startsWith("/memory")) useCopilotStore.getState().setContext({ page: memoryOnly ? "memory" : "socrates" });
+  }, [returnTo, memoryOnly]);
+  return <SocratesWorkspace returnTo={returnTo} memoryOnly={memoryOnly} setMemoryOnly={(enabled) => {
+    const next = new URLSearchParams(params);
+    if (enabled) next.set("scope", "memory");
+    else next.delete("scope");
+    setParams(next, { replace: true, state: location.state });
+  }} renderMessage={(message) => <CopilotMessage key={message.id} message={message} />} />;
 }

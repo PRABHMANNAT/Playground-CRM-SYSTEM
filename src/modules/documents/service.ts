@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import type { DocumentVisibility, PrismaClient } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
 import type { AppEnv } from "../../config/env.js";
+import { generationProviderName } from "../../lib/ai/providers.js";
 import type { EmbeddingProvider } from "../../lib/ai/provider.js";
 import type { TranscriptionProvider } from "../../lib/ai/provider.js";
 import { isMvpBetaMode } from "../../lib/beta/policy.js";
@@ -1514,7 +1515,7 @@ export class DocumentService {
       });
 
       await this.finishJob(JobNames.embedDocumentChunks, embedKey);
-      if (this.isMvpBetaMode() || (this.env && !this.env.OPENAI_API_KEY && (this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production"))) {
+      if (this.isMvpBetaMode() || (this.env && !generationProviderName(this.env) && (this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production"))) {
         await this.enqueueDashboardRefresh(version.projectId, "document_ready");
         return { skipped: false };
       }

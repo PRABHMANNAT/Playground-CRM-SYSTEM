@@ -11,7 +11,7 @@ type Value = { savingDraft: boolean; saveDraft: (text: string) => Promise<void>;
 const Context = createContext<Value | null>(null);
 function wireMessage(m: WireMessage): Message { return { id: m.id, role: m.role, content: m.content, timestamp: m.createdAt, responseStatus: m.responseStatus, citations: m.answerPayloadJson?.citations?.map((c) => ({ label: c.label, excerpt: c.refId })), openTargets: m.answerPayloadJson?.open_targets, actionIds: m.answerPayloadJson?.suggested_actions?.map((a) => a.actionId), limitations: m.answerPayloadJson?.limitations }; }
 export function CopilotProvider({ children }: { children: ReactNode }) {
-  const { projectId, preview } = useCompany(); const { user, capabilities } = useAuth(); const scope = `${user?.id}:${projectId}`;
+  const { projectId, preview } = useCompany(); const { user, ai } = useAuth(); const scope = `${user?.id}:${projectId}`;
   const scopeRef = useRef(scope); scopeRef.current = scope;
   const abort = useRef<AbortController | null>(null); const loadAbort = useRef<AbortController | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -74,13 +74,14 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   }, [scope, projectId, preview]);
   const send = useCallback(async (text: string) => {
     if (!text.trim() || inFlight.current) return;
-    if (preview || !capabilities?.ai.available) { setError(capabilities?.ai.reason ?? "Socrates is not connected."); return; }
+    const context = useCopilotStore.getState().context;
+    if (preview || (!ai?.available && context.page !== "memory")) { setError(ai?.reason ?? "Socrates is not connected."); return; }
     if (text.length > 8000) { setError("Keep your message under 8,000 characters."); return; }
     inFlight.current = true; setBusy(true); setError(""); const controller = new AbortController(); abort.current = controller;
     let sessionId = useChatStore.getState().activeId; const assistantId = makeMessageId();
     const isCurrent = () => scopeRef.current === scope && !controller.signal.aborted;
     try {
-      const pageContext = { pageContext: "dashboard_project", selectedRefType: null, selectedRefId: null, viewerState: { workspace: useCopilotStore.getState().context } };
+      const pageContext = { pageContext: "dashboard_project", selectedRefType: null, selectedRefId: null, viewerState: { workspace: context } };
       if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
         const created = await apiJson<{ id: string }>(`/v1/projects/${projectId}/socrates/sessions`, { method: "POST", body: JSON.stringify({ pageContext: pageContext.pageContext, viewerState: pageContext.viewerState }), signal: controller.signal });
         if (!isCurrent()) return; sessionId = created.id;
@@ -119,7 +120,15 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
         if (sessionId) useChatStore.getState().updateConversation(sessionId, (c) => ({ ...c, messages: c.messages.map((m) => m.id === assistantId ? { ...m, responseStatus: "failed", content: m.content || message } : m) }));
       }
     } finally { if (scopeRef.current === scope) { inFlight.current = false; setBusy(false); } }
-  }, [scope, projectId, preview, capabilities]);
-  return <Context.Provider value={{ savingDraft, saveDraft, busy, loading, error, send, load, fresh: () => { if (!inFlight.current) { loadAbort.current?.abort(); setLoading(false); useChatStore.getState().setActiveId(null); useCopilotStore.getState().setDraft(""); setError(""); } }, stop: () => abort.current?.abort(), reloadSessions: () => setRevision((v) => v + 1) }}>{children}</Context.Provider>;
+  }, [scope, projectId, preview, ai]);
+  const fresh = useCallback(() => {
+    if (inFlight.current) return;
+    loadAbort.current?.abort();
+    setLoading(false);
+    useChatStore.getState().setActiveId(null);
+    useCopilotStore.getState().setDraft("");
+    setError("");
+  }, []);
+  return <Context.Provider value={{ savingDraft, saveDraft, busy, loading, error, send, load, fresh, stop: () => abort.current?.abort(), reloadSessions: () => setRevision((v) => v + 1) }}>{children}</Context.Provider>;
 }
 export function useCopilot() { const value = useContext(Context); if (!value) throw new Error("CopilotProvider is required"); return value; }

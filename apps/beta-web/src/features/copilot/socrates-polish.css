@@ -1,5 +1,18 @@
 .pg-socrates-body{border-radius:24px;box-shadow:0 8px 30px #1b291005}
-.pg-socrates-chat.has-welcome{background:var(--bg-card,#fff)}
+.pg-socrates-chat.has-welcome {
+  --socrates-landscape-veil: color-mix(in srgb, var(--bg-card, #fff) 72%, transparent);
+  background-color: var(--bg-card, #fff);
+  background-image:
+    linear-gradient(180deg, var(--bg-card, #fff) 10%, var(--socrates-landscape-veil) 74%),
+    url("../../assets/socrates-landscape.webp");
+  background-position: center, center bottom;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+[data-theme="dark"] .pg-socrates-chat.has-welcome {
+  --socrates-landscape-veil: color-mix(in srgb, var(--bg-card, #181b17) 86%, transparent);
+}
 .pg-socrates-scroll.is-empty{padding:28px 30px 14px;scrollbar-width:none}
 .pg-socrates-scroll.is-empty::-webkit-scrollbar{display:none}
 .pg-socrates-welcome{flex-shrink:0;max-width:650px;padding:8px 0 4px;animation:socrates-welcome-in .5s cubic-bezier(.2,.7,.3,1) both}

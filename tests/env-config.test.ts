@@ -335,6 +335,20 @@ describe("production environment safety", () => {
     expect(getEnv()).toMatchObject({ SOCRATES_RERANK_PROVIDER: "deterministic" });
   });
 
+  it("allows a Groq-only production deployment without OpenAI model or embedding prices", () => {
+    applyBaseProductionEnv({
+      GROQ_API_KEY: "test-groq-secret",
+      OPENAI_API_KEY: "",
+      SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0",
+      SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: "0",
+      SOCRATES_EMBEDDING_COST_PER_1M: "0",
+    });
+    expect(getEnv()).toMatchObject({
+      GROQ_GENERATION_MODEL: "openai/gpt-oss-20b",
+      GROQ_TRANSCRIPTION_MODEL: "whisper-large-v3-turbo",
+    });
+  });
+
   it("requires nonzero paid rerank cost only when a paid reranker is enabled", () => {
     applyBaseProductionEnv({ SOCRATES_RERANK_PROVIDER: "openai", SOCRATES_RERANK_COST_PER_1K: "0" });
     expectEnvIssue("SOCRATES_RERANK_COST_PER_1K");

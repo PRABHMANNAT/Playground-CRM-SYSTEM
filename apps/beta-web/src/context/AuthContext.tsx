@@ -14,6 +14,7 @@ import {
   setActiveProject as setActiveProjectApi,
   signup,
   type AuthUser,
+  type AiConnection,
   type WorkspaceCapabilities,
   type ProjectSummary
 } from "../lib/api";
@@ -33,6 +34,7 @@ type AuthContextValue = {
   projects: ProjectSummary[];
   error: string | null;
   capabilities: WorkspaceCapabilities | null;
+  ai: AiConnection | null;
   retry: () => Promise<void>;
   refreshUser: () => Promise<void>;
   signIn: (input: { email: string; password: string }) => Promise<void>;
@@ -55,6 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<WorkspaceCapabilities | null>(null);
+  const [projectAi, setProjectAi] = useState<{ scope: string; value: AiConnection } | null>(null);
+  const projectId = activeProject?.id;
+  const aiScope = user && projectId ? `${user.id}:${projectId}` : "";
+  const ai = isWorkspaceMode() ? capabilities?.ai ?? null : projectAi?.scope === aiScope ? projectAi.value : null;
+  useEffect(() => {
+    if (status !== "authenticated" || !aiScope || !projectId || isWorkspaceMode() || canUseMockFallback()) return;
+    const controller = new AbortController();
+    void apiJson<{ ai: AiConnection }>(`/v1/projects/${projectId}/socrates/status`, { signal: controller.signal })
+      .then(({ ai: value }) => { if (!controller.signal.aborted) setProjectAi({ scope: aiScope, value }); })
+      .catch(() => {
+        if (!controller.signal.aborted) setProjectAi({ scope: aiScope, value: { available: false, reason: "Could not check the AI connection. Refresh to try again." } });
+      });
+    return () => controller.abort();
+  }, [projectId, aiScope, status]);
   const refreshUser = useCallback(async () => {
     const nextUser = await getMe();
     setUser(nextUser);
@@ -279,6 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       projects,
       error,
       capabilities,
+      ai,
       retry: bootstrap,
       refreshUser,
       signIn,
@@ -290,7 +307,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProject,
       refreshProjects
     }),
-    [activeProject, bootstrap, capabilities, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user, refreshUser]
+    [activeProject, ai, bootstrap, capabilities, createAccount, createWorkspace, error, joinWorkspace, projects, refreshProject, refreshProjects, selectProject, signIn, signOut, status, user, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

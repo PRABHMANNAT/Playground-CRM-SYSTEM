@@ -45,7 +45,15 @@ Required server configuration includes `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, 
 
 Use `PLAYGROUND_STORAGE_DRIVER`, since `STORAGE_DRIVER` is also used by the container builder. Production credentials differ from preview credentials. Preview deployments use their Neon branch, private Blob storage, and inline jobs under staging validation; the continuous worker runs only in production. Free provider quotas still apply, including the worker's continuous memory usage.
 
-AI and external calendar/communication integrations require their own provider credentials. Without an AI key, Socrates reports that generation is unavailable; it does not return mock answers. Paid AI configuration also requires explicit cost telemetry rates.
+### AI on Vercel
+
+In **crmsystem → Settings → Environment Variables**, add **`GROQ_API_KEY`** as a **Production Secret**, then redeploy. Locally, use the same variable in the ignored `.playground/backend.env`. Never use a `VITE_` prefix for a key.
+
+Groq powers Socrates, custom `@Socrates` team chat replies, discussion advice, and audio transcription in **Meet → Transcripts & notes → Add transcript or notes**. The defaults are `openai/gpt-oss-20b` for text and `whisper-large-v3-turbo` for audio. Set `GROQ_GENERATION_MODEL=openai/gpt-oss-120b` or `GROQ_TRANSCRIPTION_MODEL=whisper-large-v3` only if you want to change those defaults. Meet accepts audio clips up to 4 MB and lets you review the resulting transcript before saving.
+
+With Groq alone, company sources are searched by keyword. Add `OPENAI_API_KEY` and `SOCRATES_EMBEDDING_COST_PER_1M` only if you want vector search as well. Existing content needs reindexing to acquire vectors. Without Groq, the existing OpenAI configuration can handle generation and transcription. With neither key, preset answers and manual notes remain available.
+
+External sync uses separate credentials. Google Calendar needs its own OAuth app, Slack needs Slack OAuth, and Fireflies and GitHub need their own integration credentials when enabled.
 
 ## Verification
 

@@ -105,10 +105,17 @@ export function canUseMockFallback() {
   return import.meta.env.VITE_PREVIEW_MODE === "true";
 }
 
+export interface AiConnection {
+  available: boolean;
+  reason: string | null;
+  provider?: "groq" | "openai" | null;
+  embeddings?: boolean;
+}
+
 export interface WorkspaceCapabilities {
   database: string;
   storage: string;
-  ai: { available: boolean; reason: string | null };
+  ai: AiConnection;
   calendar?: { configured: boolean };
 }
 

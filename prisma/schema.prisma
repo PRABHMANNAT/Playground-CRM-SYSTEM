@@ -1184,6 +1184,8 @@ model TeamMessage {
   pinned       Boolean    @default(false)
   reactions    Json       @default("{}")
   attachment   Json?
+  socratesAnswer String?  @map("socrates_answer")
+  socratesStatus String?  @map("socrates_status") @db.VarChar(16)
   deliveryStatus String  @default("sent") @map("delivery_status")
   scheduledFor DateTime? @map("scheduled_for") @db.Timestamptz(6)
   version      Int        @default(1)
