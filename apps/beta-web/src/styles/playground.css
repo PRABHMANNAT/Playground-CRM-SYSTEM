@@ -114,6 +114,10 @@ button:disabled { cursor:not-allowed; }
 .pg-notifications>a strong { display:block; font-size:12px; font-weight:500; }
 .pg-notifications>a small { display:block; margin-top:4px; color:var(--text-muted); font-size:10px; }
 .pg-notifications>p { padding:20px; font-size:13px; color:var(--text-muted); }
+.pg-desktop-alert-controls { padding: 8px 12px 12px; border-bottom: 1px solid var(--border-soft); }
+.pg-desktop-alert-controls>div { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-desktop-alert-controls .hq-button { min-height: 32px; padding: 5px 9px; font-size: 11px; }
+.pg-desktop-alert-controls p { margin: 8px 0 0; font-size: 11px; color: var(--text-muted); }
 .pg-search-dialog { background:var(--bg-card); color:var(--text-default); border:1px solid var(--border-soft); border-radius:20px; width:min(600px,calc(100vw - 32px)); padding:0; box-shadow:var(--shadow-elevated); margin-top:min(20vh,160px); }
 .pg-search-dialog::backdrop { background:#151e1b66; backdrop-filter:blur(5px); }
 .pg-search-dialog-input { display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border-soft); }

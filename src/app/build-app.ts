@@ -1,4 +1,5 @@
 import { registerTeamChatRoutes } from "../modules/team-chat/routes.js";
+import { registerDesktopAlertRoutes } from "../modules/desktop-alerts/routes.js";
 import { registerConnectionsRoutes } from '../modules/connections/routes.js';
 import { registerDiscussionRoutes } from '../modules/discussions/routes.js';
 import { registerWorkspaceRoutes } from "../modules/workspace/routes.js";
@@ -158,6 +159,7 @@ export async function buildApp(context: AppContext) {
   await app.register(registerEditorConnectorRoutes, { prefix: "/v1" });
   await app.register(registerWorkspaceRoutes, { prefix: "/v1" });
   await app.register(registerTeamChatRoutes, { prefix: "/v1" });
+  await app.register(registerDesktopAlertRoutes, { prefix: "/v1" });
   await app.register(registerConnectionsRoutes, { prefix: '/v1' });
   await app.register(registerDiscussionRoutes, { prefix: '/v1' });
   await app.register(registerSocratesActionRoutes, { prefix: "/v1" });

@@ -6,6 +6,7 @@ import { batchSchema, relationshipValues, taskValues } from "./schemas.js";
 import { taskPlanError, type RecordKind, type RecordLink, type RecordOperation, type RecordPatch, type WorkspaceRecord, type WorkspaceBatchResult, type WorkspaceSnapshot } from "../../../shared/workspace.js";
 import { withTaskAssignment } from "../../../shared/task-assignment.js";
 import { readPipelineSettings } from "./pipeline.js";
+import type { DesktopAlertsService } from "../desktop-alerts/service.js";
 
 async function validateCategory(db: Prisma.TransactionClient, projectId: string, category: unknown) {
   if (typeof category !== "string" || !category.startsWith("custom-")) return;
@@ -24,7 +25,7 @@ export function taskDto(r: ProjectResponsibility): WorkspaceRecord {
   return { id: r.id, version: r.version, name: r.title, owner: r.ownerKey as WorkspaceRecord["owner"], status: statusFromDb[r.status], category: r.category, notes: r.description ?? "", priority: r.priority, deadline: day(r.deadline), plannedDate: day(r.plannedDate), planLocked: r.planLocked ?? false, workType: r.workType, links: r.linksJson as RecordLink[], createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), ...(Array.isArray(saved?.history) ? { assignment: saved } : {}) };
 }
 export class WorkspaceService {
-  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly audit: AuditService, private readonly alerts?: Pick<DesktopAlertsService, "recordTask">) {}
   async list(projectId: string, actor: string): Promise<WorkspaceSnapshot> {
     await this.projects.ensureProjectMemberCanUseSocrates(projectId, actor);
     const [relationships, tasks, costs] = await Promise.all([
@@ -102,6 +103,9 @@ export class WorkspaceService {
           row = await tx.projectResponsibility.update({ where: { id: row.id }, data: { assignmentJson: attributed.assignment as unknown as Prisma.InputJsonValue } });
         }
         const after = op.kind === "task" ? taskDto(row as ProjectResponsibility) : relationshipDto(row as ProjectRelationship);
+        if (op.kind === "task" && (op.op === "create" || op.op === "update") && after.owner && after.owner !== before?.owner) {
+          await this.alerts?.recordTask(tx, projectId, actor, row.id, after.owner);
+        }
         await this.audit.recordWithClient(tx as Pick<PrismaClient, "auditEvent">, { orgId: project.orgId, projectId, actorUserId: actor, entityType: op.kind === "task" ? "project_responsibility" : "project_relationship", entityId: row.id, eventType: `workspace_${op.op}`, payload: { source, before, after } });
         const undo: RecordOperation = { kind: op.kind, id: row.id, version: row.version, op: op.op === "create" ? "delete" : op.op === "delete" ? "restore" : op.op === "restore" ? "delete" : "update" };
         if (op.op === "update" && before) undo.values = Object.fromEntries(Object.keys(values).map((key) => [key, before[key as keyof WorkspaceRecord]])) as RecordPatch;

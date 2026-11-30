@@ -46,6 +46,7 @@ import type { TeamChatService } from "../modules/team-chat/service.js";
 export interface AppServices {
   teamChatService: TeamChatService;
   workspaceService: WorkspaceService;
+  desktopAlerts: DesktopAlertsService;
   authService: AuthService;
   projectService: ProjectService;
   projectResponsibilitiesService: ProjectResponsibilitiesService;
@@ -94,3 +95,4 @@ export interface AppContext {
   aiLimiter: AiLimiter;
   services: AppServices;
 }
+import type { DesktopAlertsService } from "../modules/desktop-alerts/service.js";

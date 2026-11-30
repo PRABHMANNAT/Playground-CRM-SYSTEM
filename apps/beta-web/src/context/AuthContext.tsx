@@ -279,6 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null); setProjects([]); setActiveProject(null); setError(null); setStatus("anonymous");
       return;
     }
+    await disableBackgroundAlerts().catch(() => undefined);
     try { await logout(); } catch { /* logout clears local credentials even when a session has expired. */ }
     useWorkspaceStore.getState().clearActiveProject();
     setUser(null);
@@ -320,3 +321,4 @@ export function useAuth() {
   }
   return context;
 }
+import { disableBackgroundAlerts } from "../features/desktop-alerts/browser";

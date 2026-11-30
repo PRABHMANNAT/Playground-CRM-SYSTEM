@@ -28,6 +28,12 @@ For AI synthesis on Vercel, set the server-side `GROQ_API_KEY` in the Production
 
 To enable OpenAI backup for Socrates answers, set the sensitive Production variable `SOCRATES_OPENAI_API_KEY` and redeploy. Socrates tries Groq first and switches to OpenAI on a failed request or after `SOCRATES_GROQ_TIMEOUT_MS` (10 seconds by default) within the same generation deadline. If Groq is unconfigured, Socrates starts with OpenAI. The backup uses `SOCRATES_OPENAI_MODEL` (default `gpt-6-luna`) and incurs OpenAI API charges. An existing `OPENAI_API_KEY` also works as a backup, while the Socrates-specific key only enables answer generation.
 
+### Desktop alerts
+
+In Chrome, open the workspace bell and choose **Enable desktop alerts**. Incoming chat messages and tasks assigned to you open directly from their desktop alerts. The workspace plays a distinct chime for each event after a click or keypress enables audio. The bell also lets you mute in-app sound.
+
+Open-tab alerts use the CRM database and work without extra credentials. For delivery after closing the tab, generate one VAPID key pair with `npx web-push generate-vapid-keys`. In the Vercel Production environment set `DESKTOP_PUSH_VAPID_PUBLIC_KEY`, the sensitive `DESKTOP_PUSH_VAPID_PRIVATE_KEY`, and `DESKTOP_PUSH_VAPID_SUBJECT` to an HTTPS contact URL or a `mailto:` address. Make the variables available to the API and worker, redeploy, then enable desktop alerts in Chrome. Chrome and the operating system control sound for closed-tab notifications.
+
 Connections is a shared, authenticated directory with Prabh, Adi, Veer and Important people views. Each founder imports their own LinkedIn Connections.csv (up to 5 MB); all workspace founders can view every network and maintain contact details. Imports deduplicate within each network and retain notes and important flags. CSV contents and personal contact data stay in the database, not in Git.
 
 ## Start Here

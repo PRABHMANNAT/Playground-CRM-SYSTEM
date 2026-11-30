@@ -25,6 +25,7 @@ const context = buildContext({
 });
 
 const worker = registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, createJobHandlers(context));
+const stopDesktopAlerts = context.services.desktopAlerts.startDeliveryLoop();
 worker?.on("error", (error: unknown) => logger.error({ err: error }, "worker_connection_error"));
 let recoveringChat = false;
 const chatRecovery = setInterval(async () => {
@@ -41,6 +42,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     if (stopping) return;
     stopping = true;
     clearInterval(chatRecovery);
+    stopDesktopAlerts();
     const timeout = setTimeout(() => process.exit(1), 55_000).unref();
     try {
       await worker?.close();

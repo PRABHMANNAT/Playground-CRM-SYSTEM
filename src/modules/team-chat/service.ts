@@ -7,11 +7,12 @@ import { playgroundChatAnswer, socratesChatQuestion } from '../../../shared/play
 import { generationProviderName } from '../../lib/ai/providers.js';
 import type { SocratesService } from '../socrates/service.js';
 import { stickerAttachment } from '../../../shared/chat-stickers.js';
+import type { DesktopAlertsService } from '../desktop-alerts/service.js';
 
 const CHANNELS = [{ key: 'general', name: 'Leads', description: 'Leads and outreach' }, { key: 'product', name: 'Product', description: 'Product updates' }, { key: 'engineering', name: 'Events', description: 'Meetings and upcoming events' }];
 type AttachmentInput = { stickerId: string } | { id: string } | { name: string; size: number; dataUrl: string };
 export class TeamChatService {
-  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly options?: { jobs: JobDispatcher; env: AppEnv; socrates?: Pick<SocratesService, 'answerTeamChatQuestion'> }) {}
+  constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly options?: { jobs: JobDispatcher; env: AppEnv; socrates?: Pick<SocratesService, 'answerTeamChatQuestion'>; alerts?: Pick<DesktopAlertsService, 'recordChat'> }) {}
   private async members(projectId: string) {
     return this.prisma.projectMember.findMany({ where: { projectId, isActive: true, user: { isActive: true, workspaceRoleDefault: { not: 'client' } } }, include: { user: { select: { id: true, founderKey: true, displayName: true } } }, take: 100 });
   }
@@ -93,7 +94,12 @@ export class TeamChatService {
     }
     const due = scheduledFor ? new Date(scheduledFor) : null;
     if (due && (!Number.isFinite(due.getTime()) || due.getTime() < Date.now() + 10000 || due.getTime() > Date.now() + 365 * 86400000)) throw new AppError(422, 'Choose a future time within the next year', 'invalid_schedule');
-    const message = await this.prisma.teamMessage.create({ data: { threadId: thread.id, senderUserId: actor, text: text.trim(), createdAt: new Date(), deliveryStatus: due ? 'pending' : 'sent', scheduledFor: due, ...(savedAttachment ? { attachment: savedAttachment } : {}) } });
+    const create = async (db: Prisma.TransactionClient) => {
+      const message = await db.teamMessage.create({ data: { threadId: thread.id, senderUserId: actor, text: text.trim(), createdAt: new Date(), deliveryStatus: due ? 'pending' : 'sent', scheduledFor: due, ...(savedAttachment ? { attachment: savedAttachment } : {}) } });
+      if (!due) await this.options?.alerts?.recordChat(db, thread, actor);
+      return message;
+    };
+    const message = !due && this.options?.alerts ? await this.prisma.$transaction(create) : await create(this.prisma);
     if (due && this.options?.env.QUEUE_MODE === 'bullmq') {
       // The database recovery loop also delivers due rows if Redis was unavailable at enqueue time.
       void this.options.jobs.enqueue(JobNames.deliverTeamMessage, { messageId: message.id }, `chat-delivery-${message.id}`, { delayMs: due.getTime() - Date.now() }).catch(() => undefined);
@@ -136,7 +142,12 @@ export class TeamChatService {
     if (!message) return;
     const member = await this.prisma.projectMember.findFirst({ where: { projectId: message.thread.projectId, userId: message.senderUserId, isActive: true } });
     const allowed = member && message.sender.isActive && message.sender.workspaceRoleDefault !== 'client' && (message.thread.kind === 'channel' || message.thread.memberIds.includes(message.senderUserId));
-    const delivered = await this.prisma.teamMessage.updateMany({ where: { id: message.id, deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, data: { deliveryStatus: allowed ? 'sent' : 'cancelled', ...(allowed ? { createdAt: new Date(), version: { increment: 1 } } : {}) } });
+    const deliver = async (db: Prisma.TransactionClient) => {
+      const delivered = await db.teamMessage.updateMany({ where: { id: message.id, deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, data: { deliveryStatus: allowed ? 'sent' : 'cancelled', ...(allowed ? { createdAt: new Date(), version: { increment: 1 } } : {}) } });
+      if (allowed && delivered.count) await this.options?.alerts?.recordChat(db, message.thread, message.senderUserId);
+      return delivered;
+    };
+    const delivered = allowed && this.options?.alerts ? await this.prisma.$transaction(deliver) : await deliver(this.prisma);
     if (allowed && delivered.count) await this.answerMention(message.thread.projectId, message.senderUserId, message.id, message.text);
   }
   async recoverDueScheduled() {

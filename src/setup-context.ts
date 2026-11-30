@@ -146,7 +146,8 @@ export function buildContext(input: {
   const costEntriesService = new CostEntriesService(input.prisma, projectService, auditService, jobs);
   const rollupsService = new RollupsService(input.prisma, projectService);
 
-  const workspaceService = new WorkspaceService(input.prisma, projectService, auditService);
+  const desktopAlerts = new DesktopAlertsService(input.prisma, input.env, input.logger);
+  const workspaceService = new WorkspaceService(input.prisma, projectService, auditService, desktopAlerts);
   const socratesActionService = new SocratesActionService(
     input.prisma,
     projectService,
@@ -235,7 +236,8 @@ export function buildContext(input: {
   );
 
   const services = {
-    teamChatService: new TeamChatService(input.prisma, projectService, { jobs, env: input.env, socrates: socratesService }),
+    teamChatService: new TeamChatService(input.prisma, projectService, { jobs, env: input.env, socrates: socratesService, alerts: desktopAlerts }),
+    desktopAlerts,
     workspaceService,
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),
@@ -286,3 +288,4 @@ export function buildContext(input: {
 export function shouldUseInlineJobs(env: AppEnv) {
   return env.QUEUE_MODE === "inline" || (env.ORCHESTRA_PROFILE === "mvp_beta" && env.STORAGE_DRIVER === "local");
 }
+import { DesktopAlertsService } from "./modules/desktop-alerts/service.js";

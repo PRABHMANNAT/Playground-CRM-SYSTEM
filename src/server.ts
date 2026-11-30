@@ -24,6 +24,7 @@ const context = buildContext({
 });
 
 const app = await buildApp(context);
+const stopDesktopAlerts = env.QUEUE_MODE === "inline" ? context.services.desktopAlerts.startDeliveryLoop() : undefined;
 let recoveringChat = false;
 const chatRecovery = env.QUEUE_MODE === 'inline' ? setInterval(async () => {
   if (recoveringChat) return;
@@ -32,7 +33,7 @@ const chatRecovery = env.QUEUE_MODE === 'inline' ? setInterval(async () => {
   catch (error) { logger.error({ err: error }, 'scheduled_chat_recovery_failed'); }
   finally { recoveringChat = false; }
 }, 1000).unref() : null;
-app.addHook('onClose', async () => { if (chatRecovery) clearInterval(chatRecovery); });
+app.addHook('onClose', async () => { if (chatRecovery) clearInterval(chatRecovery); stopDesktopAlerts?.(); });
 
 await app.listen({
   port: env.PORT,
