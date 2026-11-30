@@ -37,7 +37,7 @@ button:disabled { cursor:not-allowed; }
 .pg-sidebar { width:236px; flex-shrink:0; display:flex; flex-direction:column; background:var(--pg-sidebar); border-radius:24px 0 0 24px; color:#f3f4ed; position:relative; padding:28px 40px 20px 18px; margin-right:-22px; }
 .pg-sidebar.is-collapsed { width:96px; padding-left:16px; padding-right:36px; }
 .pg-brand { display:flex; gap:10px; align-items:center; margin:0 0 30px 3px; white-space:nowrap; min-height:36px; }
-.pg-brand-mark { color:var(--pg-lime); display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; }
+.pg-brand-mark { color:#fff; display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; }
 .pg-brand-mark svg { width:31px; height:31px; }
 .pg-brand>.pg-nav-label { font-size:21px; font-weight:550; letter-spacing:-1px; }
 .pg-brand-dot { font-size:10px; vertical-align:super; margin-left:2px; }
