@@ -51,3 +51,8 @@ export function SocratesLogo({ className = "", size = 40 }: SocratesLogoProps) {
     </div>
   );
 }
+
+/** Navigation-sized version of the same dotted ring and eyes used in the Socrates header. */
+export function SocratesNavIcon({ size = 19, className = "" }: { size?: number; className?: string; strokeWidth?: number }) {
+  return <span className={className} aria-hidden="true" style={{ width: size, height: size, display: "inline-grid", placeItems: "center", flexShrink: 0 }}><SocratesLogo size={size * 0.7} /></span>;
+}

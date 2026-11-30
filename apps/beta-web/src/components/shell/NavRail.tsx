@@ -8,6 +8,7 @@ import { useRecords } from "../../features/workspace/RecordsContext";
 import { FOUNDERS } from "../../features/company/types";
 import { useTeamChat } from "../../features/team-chat/store";
 import { FounderAvatar } from "../ui/FounderAvatar";
+import { SocratesNavIcon } from "../ui/SocratesLogo";
 
 export const COLLAPSED_WIDTH = 76;
 export const EXPANDED_WIDTH = 236;
@@ -22,7 +23,7 @@ const ITEMS = [
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },
   { label: "Memory", route: "/memory", Icon: Database },
   { label: "Meet", route: "/meet", Icon: Video },
-  { label: "Socrates", route: "/socrates", Icon: Sparkles },
+  { label: "Socrates", route: "/socrates", Icon: SocratesNavIcon },
 ];
 export function PlaygroundMark() {
   const maskId = useId();

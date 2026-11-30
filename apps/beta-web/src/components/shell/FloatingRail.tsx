@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, Brain, ChevronLeft, ChevronRight, FileText, LayoutGrid, MonitorSmartphone, Moon, Search, Settings, Sun, Users } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, FileText, LayoutGrid, MonitorSmartphone, Moon, Search, Settings, Sun, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { SiGithub } from "react-icons/si";
 import { useLocation, useNavigate } from "react-router-dom";
 import { create } from "zustand";
 import Avatar from "../ui/Avatar";
+import { SocratesNavIcon } from "../ui/SocratesLogo";
 import { useAuth } from "../../context/AuthContext";
 import { useThemeStore } from "../../store/themeStore";
 
@@ -27,7 +28,7 @@ export const RAIL_WIDTH = COLLAPSED_RAIL_WIDTH; // backward-compat export
 
 type RailItem = {
   key: string;
-  Icon: LucideIcon | typeof SiGithub;
+  Icon: LucideIcon | typeof SiGithub | typeof SocratesNavIcon;
   route: string;
   label: string;
   checkActive: (pathname: string) => boolean;
@@ -37,7 +38,7 @@ const RAIL_ITEMS: RailItem[] = [
   { key: "dashboard", Icon: LayoutGrid, route: "/dashboard", label: "Dashboard", checkActive: (p) => p === "/dashboard" },
   { key: "memory", Icon: FileText, route: "/memory", label: "Memory", checkActive: (p) => p === "/memory" || p.startsWith("/memory/") },
   { key: "search", Icon: Search, route: "/memory", label: "Search", checkActive: () => false },
-  { key: "socrates", Icon: Brain, route: "/socrates", label: "Socrates", checkActive: (p) => p === "/socrates" },
+  { key: "socrates", Icon: SocratesNavIcon, route: "/socrates", label: "Socrates", checkActive: (p) => p === "/socrates" },
   { key: "timeline", Icon: Users, route: "/timeline", label: "Timeline", checkActive: (p) => p === "/timeline" },
   { key: "suggestions", Icon: AlertTriangle, route: "/suggestions", label: "Suggestions", checkActive: (p) => p === "/suggestions" },
   { key: "github", Icon: SiGithub, route: "/github", label: "GitHub", checkActive: (p) => p === "/github" },
