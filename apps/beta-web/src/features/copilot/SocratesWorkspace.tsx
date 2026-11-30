@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronLeft, CircleHelp, ClipboardList, Database, Download, FileText, History, LoaderCircle, MessageSquare, PanelRight, Plus, Save, Search, ShieldCheck, Square, TrendingUp, Users, X } from 'lucide-react';
 import { SocratesLogo } from '../../components/ui/SocratesLogo';
@@ -8,14 +8,16 @@ import { useChatStore, type Message } from '../../store/chatStore';
 import { useCopilotStore } from './store';
 import { useCopilot } from './CopilotProvider';
 import { apiJson } from '../../lib/api';
+import { SocratesWelcomeMark } from './SocratesWelcomeMark';
 import './socrates-workspace.css';
+import './socrates-polish.css';
 
 type Status = { ai: { available: boolean; state: string }; features: { drafts: boolean; history: boolean; citations: boolean; approvalRequired: boolean; webResearch: boolean }; sources: { documents: number; notes: number; tasks: number; leads: number; meetings: number } };
 const prompts = [
-  { title: 'Plan my day', text: 'Help me prioritise today’s tasks. Show what is overdue, blocked, and most important.', Icon: ClipboardList, tone: 'lime' },
-  { title: 'Prepare a meeting', text: 'Prepare an agenda for our next team meeting using upcoming meetings, open tasks, and company notes.', Icon: CalendarDays, tone: 'sand' },
-  { title: 'Explore Memory', text: 'Find the key decisions in our company Memory and show the original sources.', Icon: Database, tone: 'sage' },
-  { title: 'Review progress', text: 'Review our team’s progress, highlight blockers, and suggest next steps for approval.', Icon: TrendingUp, tone: 'blue' },
+  { title: 'Plan my day', description: 'Priorities, deadlines & next steps', text: 'Help me prioritise today’s tasks. Show what is overdue, blocked, and most important.', Icon: ClipboardList, tone: 'lime' },
+  { title: 'Prepare a meeting', description: 'An agenda grounded in your work', text: 'Prepare an agenda for our next team meeting using upcoming meetings, open tasks, and company notes.', Icon: CalendarDays, tone: 'sand' },
+  { title: 'Explore Memory', description: 'Decisions with their original sources', text: 'Find the key decisions in our company Memory and show the original sources.', Icon: Database, tone: 'sage' },
+  { title: 'Review progress', description: 'Blockers, updates & a way forward', text: 'Review our team’s progress, highlight blockers, and suggest next steps for approval.', Icon: TrendingUp, tone: 'blue' },
 ];
 export function SocratesWorkspace({ renderMessage, returnTo }: { renderMessage: (message: Message) => ReactNode; returnTo: string | null }) {
   const { projectId, preview } = useCompany();
@@ -45,6 +47,12 @@ export function SocratesWorkspace({ renderMessage, returnTo }: { renderMessage: 
     return () => controller.abort();
   }, [projectId, preview, statusRevision]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, messages.at(-1)?.content]);
+  useLayoutEffect(() => {
+    const field = textarea.current;
+    if (!field) return;
+    field.style.height = '0px';
+    field.style.height = `${Math.min(140, Math.max(52, field.scrollHeight))}px`;
+  }, [draft]);
   function newChat() { if (working) return; fresh(); navigate('/socrates'); textarea.current?.focus(); }
   function choosePrompt(text: string) { setDraft(text); textarea.current?.focus(); }
   function exportChat() {
@@ -65,15 +73,15 @@ export function SocratesWorkspace({ renderMessage, returnTo }: { renderMessage: 
     </header>
     <div className="pg-socrates-body">
       {historyOpen && <aside className="pg-socrates-history" aria-label="Saved conversations"><header><h2>Your chats</h2><button type="button" className="pg-socrates-icon" aria-label="Close conversation history" onClick={() => setHistoryOpen(false)}><X size={16} /></button></header><label className="pg-socrates-history-search"><Search size={15} /><input type="search" aria-label="Search conversations" placeholder="Find a conversation" value={search} onChange={(event) => setSearch(event.target.value)} /></label><div className="pg-socrates-history-list">{conversations.filter((c) => `${c.title} ${c.savedDraft ?? ''}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).map((c) => <button key={c.id} type="button" disabled={working} aria-current={activeId === c.id ? 'true' : undefined} onClick={() => { if (c.id === activeId) void load(c.id); navigate(`/socrates/${c.id}`); if (window.innerWidth < 900) setHistoryOpen(false); }}><MessageSquare size={16} /><div><strong>{c.title}</strong><small>{c.savedDraft && !c.messages.length ? 'Draft' : 'Conversation'}<span>{Number.isFinite(Date.parse(c.timestamp)) ? new Date(c.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}</span></small></div></button>)}{!conversations.length && <div className="pg-socrates-history-empty"><MessageSquare size={25} strokeWidth={1.4} /><p>{loading ? 'Loading chats…' : 'No conversations yet'}</p></div>}{conversations.length > 0 && !conversations.some((c) => `${c.title} ${c.savedDraft ?? ''}`.toLowerCase().includes(search.toLowerCase())) && <p className="pg-socrates-history-empty">No matches</p>}</div><footer><ShieldCheck size={14} />Only you can see your chats</footer></aside>}
-      <div className="pg-socrates-chat">
+      <div className={`pg-socrates-chat ${!messages.length ? "has-welcome" : ""}`}>
         <div className={`pg-socrates-scroll ${!messages.length ? 'is-empty' : ''}`} aria-busy={busy || loading}>
           {returnTo && <Link className="pg-socrates-return" to={returnTo}><ChevronLeft size={15} />Back to workspace</Link>}
-          {!messages.length ? <div className="pg-socrates-welcome"><div className="pg-socrates-welcome-icon"><SocratesLogo size={32} /></div><h2>{conversation?.savedDraft ? 'Pick up where you left off.' : 'What are we working on?'}</h2><p>{conversation?.savedDraft ? 'Your draft is ready below.' : 'Your team, tasks and company Memory.'}</p><div className="pg-socrates-prompts">{prompts.map(({ title, text, Icon, tone }) => <button key={title} type="button" disabled={working} onClick={() => choosePrompt(text)}><span className={`is-${tone}`}><Icon size={19} strokeWidth={1.6} /></span><strong>{title}</strong><ArrowUpRight size={15} /></button>)}</div></div> : <div className="pg-socrates-thread" aria-live="polite">{messages.map((message) => renderMessage(message))}<div ref={end} /></div>}
+          {!messages.length ? <div className="pg-socrates-welcome"><SocratesWelcomeMark /><h2>{conversation?.savedDraft ? 'Pick up where you left off.' : 'What are we working on?'}</h2><p>{conversation?.savedDraft ? 'Your draft is ready below.' : 'Your team, tasks and company Memory.'}</p><div className="pg-socrates-prompts">{prompts.map(({ title, description, text, Icon, tone }) => <button key={title} type="button" disabled={working} aria-pressed={draft === text} onClick={() => choosePrompt(text)}><span className={`is-${tone}`}><Icon size={19} strokeWidth={1.6} /></span><div className="pg-socrates-prompt-copy"><strong>{title}</strong><small>{description}</small></div>{draft === text ? <Check size={16} aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}</button>)}</div></div> : <div className="pg-socrates-thread" aria-live="polite">{messages.map((message) => renderMessage(message))}<div ref={end} /></div>}
         </div>
         <div className="pg-socrates-composer-area">{error && <p className="pg-socrates-error" role="alert">{error}</p>}{context.selection?.ids.length ? <p className="pg-socrates-selection"><ClipboardList size={13} />{context.selection.ids.length} selected {context.selection.kind === 'task' ? 'tasks' : 'leads'}</p> : null}
           <form className="pg-socrates-composer" onSubmit={(event) => { event.preventDefault(); if (available && !working) void send(draft); }}>
-            <textarea ref={textarea} aria-label="Message Socrates" placeholder="Ask Socrates anything about your workspace…" maxLength={8000} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (available && !working && draft.trim()) void send(draft); } }} />
-            <footer><div className="pg-socrates-composer-context"><ShieldCheck size={14} /><span>Company context</span>{draft.length > 7000 && <span>{draft.length}/8000</span>}</div><div><button className="pg-socrates-save" type="button" disabled={!draft.trim() || working || saved || preview} onClick={() => void saveDraft(draft)}>{savingDraft ? <LoaderCircle className="pg-socrates-spin" size={15} /> : saved ? <Check size={15} /> : <Save size={15} />}{savingDraft ? 'Saving…' : saved ? 'Saved' : 'Save draft'}</button>{busy ? <button type="button" className="pg-socrates-send" aria-label="Stop response" onClick={stop}><Square size={15} /></button> : <button type="submit" className="pg-socrates-send" disabled={!draft.trim() || working || !available} title={available ? 'Send message' : 'AI replies await your API connection'} aria-label="Send to Socrates"><ArrowUp size={19} /></button>}</div></footer>
+            <textarea ref={textarea} aria-label="Message Socrates" placeholder="Ask Socrates anything about your workspace…" maxLength={8000} rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (available && !working && draft.trim()) void send(draft); } }} />
+            <footer><div className="pg-socrates-composer-context"><ShieldCheck size={14} /><span>Company context</span>{draft.length > 7000 && <span>{draft.length}/8000</span>}</div><div><button className={`pg-socrates-save ${!available ? "is-primary" : ""}`} type="button" disabled={!draft.trim() || working || saved || preview} onClick={() => void saveDraft(draft)}>{savingDraft ? <LoaderCircle className="pg-socrates-spin" size={15} /> : saved ? <Check size={15} /> : <Save size={15} />}{savingDraft ? 'Saving…' : saved ? 'Saved' : 'Save draft'}</button>{busy ? <button type="button" className="pg-socrates-send" aria-label="Stop response" onClick={stop}><Square size={15} /></button> : <button type="submit" className="pg-socrates-send" disabled={!draft.trim() || working || !available} title={available ? 'Send message' : 'AI replies await your API connection'} aria-label="Send to Socrates"><ArrowUp size={19} /></button>}</div></footer>
           </form><div className="pg-socrates-composer-note"><span>{available ? 'Review AI answers. Workspace edits require approval.' : 'AI replies await your API. Drafts are available now.'}</span>{(messages.length > 0 || draft.trim()) && <button type="button" onClick={exportChat} aria-label="Export conversation"><Download size={13} />Export</button>}</div>
         </div>
       </div>
