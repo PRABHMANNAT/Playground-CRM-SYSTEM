@@ -31,6 +31,9 @@ export interface Message {
 }
 
 export interface Conversation {
+  savedDraft?: string;
+  draftRevision?: number;
+  draftSavedAt?: string | null;
   id: string;
   title: string;
   preview: string;

@@ -19,12 +19,14 @@ import {
   streamMessageBodySchema,
 } from "./schemas.js";
 import { z } from "zod";
+import { registerSocratesWorkspaceRoutes } from './workspace.js';
 
 const betaAskBodySchema = z.object({
   content: z.string().trim().min(1).max(8000)
 });
 
 export const registerSocratesRoutes: FastifyPluginAsync = async (app) => {
+  await registerSocratesWorkspaceRoutes(app);
   app.get("/projects/:projectId/socrates/sessions", authGuard(async (request) => {
     const { projectId } = projectParamsSchema.parse(request.params);
     return { data: await request.appContext.services.socratesService.listSessions(projectId, request.authUser!.userId), meta: null, error: null };

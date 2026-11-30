@@ -1,4 +1,5 @@
 import { workspaceEvidence } from "../workspace/evidence.js";
+import { withSocratesChatMetadata } from '../../../shared/socrates-session.js';
 import { workspaceContextSchema } from "../workspace/schemas.js";
 /**
  * SocratesService — Feature 2 core service.
@@ -388,7 +389,7 @@ export class SocratesService {
     if (body.pageContext !== undefined) updates["pageContext"] = body.pageContext;
     if ("selectedRefType" in body) updates["selectedRefType"] = body.selectedRefType ?? null;
     if ("selectedRefId" in body) updates["selectedRefId"] = body.selectedRefId ?? null;
-    if ("viewerState" in body) updates["viewerStateJson"] = body.viewerState ?? null;
+    if ("viewerState" in body) updates["viewerStateJson"] = withSocratesChatMetadata(body.viewerState ?? null, session.viewerStateJson);
 
     const updated = await this.prisma.socratesSession.update({
       where: { id: sessionId },

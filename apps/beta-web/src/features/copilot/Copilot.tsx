@@ -1,6 +1,8 @@
+import { SocratesWorkspace } from './SocratesWorkspace';
+import type { Message } from '../../store/chatStore';
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, X, Maximize2, Plus, History, Square, Undo2, Check, PanelRightClose, ChevronLeft } from "lucide-react";
+import { ArrowUp, X, Maximize2, Plus, History, Square, Undo2, Check, PanelRightClose, Copy, CheckCheck } from "lucide-react";
 import { SocratesLogo } from "../../components/ui/SocratesLogo";
 import { useCopilotStore } from "./store";
 import { useCopilot } from "./CopilotProvider";
@@ -34,6 +36,31 @@ function targetUrl(target: { targetType: string; targetRef: Record<string, unkno
   if (typeof ref.providerPermalink === "string" && /^https?:\/\//.test(ref.providerPermalink)) return ref.providerPermalink;
   return null;
 }
+function AnswerText({ text }: { text: string }) {
+  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part.startsWith('`') && part.endsWith('`') ? <code key={index}>{part.slice(1, -1)}</code> : part);
+  return <div className="pg-socrates-answer">{text.split(/```/).map((block, index) => index % 2 ? <pre key={index}><code>{block.replace(/^[a-z0-9_-]*\n/i, '')}</code></pre> : block.split(/\n\s*\n/).filter(Boolean).map((paragraph, part) => {
+    const lines = paragraph.split('\n');
+    if (lines.every((line) => /^\s*[-*] /.test(line))) return <ul key={`${index}:${part}`}>{lines.map((line, i) => <li key={i}>{inline(line.replace(/^\s*[-*] /, ''))}</li>)}</ul>;
+    if (/^#{1,4} /.test(paragraph)) return <h3 key={`${index}:${part}`}>{inline(paragraph.replace(/^#{1,4} /, ''))}</h3>;
+    return <p key={`${index}:${part}`}>{inline(paragraph)}</p>;
+  }))}</div>;
+}
+function CopilotMessage({ message: m }: { message: Message }) {
+  const [copied, setCopied] = useState(false); const [copyError, setCopyError] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function copy() { try { await navigator.clipboard.writeText(m.content); setCopied(true); setCopyError(''); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1800); } catch { setCopyError('Could not copy. Select the text to copy it.'); } }
+  return <article className={`copilot-message is-${m.role}`}>
+    <div className="copilot-message-role">{m.role === 'assistant' ? <><SocratesLogo size={13} />Socrates</> : 'You'}{m.responseStatus === 'streaming' && <span>Generating…</span>}{m.responseStatus === 'failed' && <span>Interrupted</span>}</div>
+    <div className="copilot-message-text">{m.role === 'assistant' ? <AnswerText text={m.content || 'Retrieving company context…'} /> : m.content}</div>
+    {m.artifact && <details><summary>{m.artifact.title}</summary><pre>{m.artifact.apiContent ?? JSON.stringify(m.artifact.summaryContent, null, 2)}</pre></details>}
+    {m.citations?.length ? <div className="copilot-citations">{m.citations.map((c, i) => <span title={c.excerpt} key={i}>{i + 1}. {c.label}</span>)}</div> : null}
+    <div className="copilot-source-links">{m.openTargets?.map((t, i) => { const url = targetUrl(t); return url ? <a key={i} href={url} target={url.startsWith('http') ? '_blank' : undefined} rel="noreferrer">Open {t.targetType.replace(/_/g, ' ')}</a> : null; })}</div>
+    {m.limitations?.length ? <details className="copilot-limitations"><summary>Sources & limitations</summary>{m.limitations.map((l, i) => <p key={i}>{l}</p>)}</details> : null}
+    {m.actionIds?.map((id) => <ActionPreview key={id} id={id} />)}
+    {m.content && m.responseStatus !== 'streaming' && <button className="pg-socrates-copy" type="button" onClick={() => void copy()} aria-label={copied ? 'Copied message' : 'Copy message'}>{copied ? <CheckCheck size={14} /> : <Copy size={14} />}{copied ? 'Copied' : 'Copy'}</button>}{copyError && <p role="status" className="copilot-error">{copyError}</p>}
+  </article>;
+}
 export function CopilotConversation({ full = false }: { full?: boolean }) {
   const navigate = useNavigate();
   const { capabilities } = useAuth();
@@ -50,7 +77,7 @@ export function CopilotConversation({ full = false }: { full?: boolean }) {
     {showHistory && <div className="copilot-history"><header><strong>Conversations</strong><button aria-label="Close history" onClick={() => setShowHistory(false)}><X size={14} /></button></header>{conversations.length ? conversations.map((c) => <button key={c.id} disabled={busy} aria-current={c.id === activeId ? "true" : undefined} onClick={() => { void load(c.id); if (full) navigate(`/socrates/${c.id}`); setShowHistory(false); }}>{c.title}<small>{c.id.startsWith("c") && preview ? "Illustrative history" : "Saved conversation"}</small></button>) : <p>{loading ? "Loading conversations…" : "Your conversations will appear here."}</p>}</div>}
     <div className="copilot-messages" aria-live="polite" aria-busy={busy}>
       {!messages.length && <div className="copilot-welcome"><h2>Ask Socrates</h2><div className="copilot-suggestions">{suggestions.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}</div><small>{preview ? "AI is unavailable in preview." : "Uses company sources. Edits require approval. Web research unavailable."}</small></div>}
-      {messages.map((m) => <article key={m.id} className={`copilot-message is-${m.role}`}><div className="copilot-message-role">{m.role === "assistant" ? <><SocratesLogo size={13} />Socrates</> : "You"}{m.responseStatus === "streaming" && <span>Draft · generating…</span>}{m.responseStatus === "failed" && <span>Interrupted</span>}</div><div className="copilot-message-text">{m.content || "Retrieving company context…"}</div>{m.artifact && <details><summary>{m.artifact.title}</summary><pre>{m.artifact.apiContent ?? JSON.stringify(m.artifact.summaryContent, null, 2)}</pre></details>}{m.citations?.length ? <div className="copilot-citations">{m.citations.map((c, i) => <span title={c.excerpt} key={i}>{i + 1}. {c.label}</span>)}</div> : null}<div className="copilot-source-links">{m.openTargets?.map((t, i) => { const url = targetUrl(t); return url ? <a key={i} href={url} target={url.startsWith("http") ? "_blank" : undefined} rel="noreferrer">Open {t.targetType.replace(/_/g, " ")}</a> : null; })}</div>{m.limitations?.length ? <details className="copilot-limitations"><summary>Sources & limitations</summary>{m.limitations.map((l, i) => <p key={i}>{l}</p>)}</details> : null}{m.actionIds?.map((id) => <ActionPreview key={id} id={id} />)}</article>)}<div ref={end} />
+      {messages.map((message) => <CopilotMessage key={message.id} message={message} />)}<div ref={end} />
     </div>
     {!preview && !aiAvailable && <div role="status" className="copilot-error">{capabilities?.ai.reason ?? "Socrates is not connected."}</div>}
     {error && <div role="alert" className="copilot-error">{error}</div>}
@@ -67,10 +94,11 @@ export function CopilotPanel() {
 }
 export function SocratesPage() {
   const activeId = useChatStore((s) => s.activeId);
-  const { conversationId } = useParams(); const [params] = useSearchParams(); const { load } = useCopilot(); const location = useLocation(); const navigate = useNavigate();
-  useEffect(() => { if (activeId && /^[0-9a-f-]{36}$/i.test(activeId) && (!conversationId || conversationId.startsWith("conv-"))) navigate(`/socrates/${activeId}`, { replace: true, state: location.state }); }, [activeId, conversationId, navigate]);
+  const { conversationId } = useParams(); const [params, setParams] = useSearchParams(); const { load, fresh } = useCopilot(); const location = useLocation(); const navigate = useNavigate();
+  useEffect(() => { if (!params.has("prefill") && activeId && /^[0-9a-f-]{36}$/i.test(activeId) && (!conversationId || conversationId.startsWith("conv-"))) navigate(`/socrates/${activeId}`, { replace: true, state: location.state }); }, [activeId, conversationId, navigate, params]);
   useEffect(() => { if (conversationId) void load(conversationId); }, [conversationId, load]);
-  useEffect(() => { const prefill = params.get("prefill"); if (prefill) useCopilotStore.getState().setDraft(prefill); }, [params]);
+  useEffect(() => { const prefill = params.get("prefill"); if (prefill) { fresh(); useCopilotStore.getState().setDraft(prefill.slice(0, 8000)); const next = new URLSearchParams(params); next.delete("prefill"); setParams(next, { replace: true }); } }, [params, setParams]);
   const returnTo = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/") ? location.state.returnTo : null;
-  return <section className="socrates-full-page"><header><div><SocratesLogo size={22} /><h1>Socrates</h1></div>{returnTo && <button className="workspace-button" onClick={() => navigate(returnTo)}><ChevronLeft size={14} />Return to workspace</button>}</header>{params.has("research") && <p className="workspace-inline-error">Deep Research is not connected. Socrates can analyse your authorised company sources.</p>}<CopilotConversation full /></section>;
+  useEffect(() => { if (!returnTo && !conversationId && !params.has('prefill')) useCopilotStore.getState().setContext({ page: 'socrates' }); }, [returnTo, conversationId, params]);
+  return <SocratesWorkspace returnTo={returnTo} renderMessage={(message) => <CopilotMessage key={message.id} message={message} />} />;
 }
