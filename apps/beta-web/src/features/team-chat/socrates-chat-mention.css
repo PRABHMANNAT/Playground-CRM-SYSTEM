@@ -1,0 +1,25 @@
+.pg-chat-composer { position:relative; }
+.pg-socrates-mention-picker { position:absolute; left:0; right:0; bottom:calc(100% + 9px); padding:6px; border:1px solid var(--border-soft); border-radius:14px; background:var(--bg-card); box-shadow:0 10px 32px #17231115; z-index:5; animation:pg-mention-enter 140ms ease-out; }
+.pg-socrates-mention-picker>button { display:flex; align-items:center; gap:11px; width:100%; padding:10px; border-radius:10px; text-align:left; background:var(--bg-hover); }
+.pg-socrates-mention-picker>button:hover { background:var(--tint-terracotta); }
+.pg-socrates-mention-picker>button>span:nth-child(2) { flex:1; min-width:0; }
+.pg-socrates-mention-picker strong { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:550; }
+.pg-socrates-mention-picker strong>small { font-size:9px; font-weight:400; color:var(--text-muted); background:var(--bg-card); padding:2px 5px; border-radius:5px; }
+.pg-socrates-mention-picker strong+span { display:block; font-size:11px; margin-top:3px; color:var(--text-muted); }
+.pg-socrates-mention-picker>button>svg { color:var(--text-muted); flex-shrink:0; }
+.pg-socrates-chat-avatar { width:37px; height:37px; display:flex; justify-content:center; align-items:center; flex-shrink:0; border-radius:12px; background:#1b2118; color:#d8f378; }
+.pg-socrates-mention-token { display:inline; padding:1px 4px; border-radius:5px; font-weight:550; background:#52633218; color:var(--text-default); box-decoration-break:clone; }
+.pg-socrates-chat-response { display:flex; align-items:flex-start; gap:11px; max-width:520px; width:100%; margin:0 0 22px; padding:16px; background:var(--bg-card); border:1px solid var(--border-soft); border-radius:15px; box-shadow:0 2px 4px #17231103; }
+.pg-socrates-chat-response>div { min-width:0; }
+.pg-socrates-chat-response header { display:flex; align-items:center; gap:8px; margin:1px 0 7px; }
+.pg-socrates-chat-response header>strong { font-size:12px; font-weight:550; }
+.pg-socrates-chat-response header>span { font-size:9px; color:var(--text-muted); background:var(--bg-inset); border-radius:5px; padding:2px 5px; }
+.pg-socrates-chat-response p { font-size:12px; line-height:1.7; color:var(--text-default); }
+.pg-socrates-api-state { display:inline-flex; align-items:center; gap:5px; margin-top:11px; font-size:10px; color:var(--text-muted); }
+.pg-socrates-composer-status { display:flex; align-items:center; gap:6px; padding:0 0 9px; margin-bottom:9px; border-bottom:1px solid var(--border-soft); font-size:10px; color:var(--text-muted); flex-wrap:wrap; }
+.pg-socrates-composer-status>span:first-child { color:var(--text-default); }
+.pg-socrates-composer-status>strong { font-weight:500; color:var(--text-default); margin-right:auto; }
+.pg-composer-tools>.pg-socrates-mention-button.is-active { background:var(--tint-terracotta); color:var(--text-default); border-radius:8px; }
+@keyframes pg-mention-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@media (max-width:700px) { .pg-socrates-chat-response { padding:12px; gap:9px; } .pg-socrates-chat-response p { font-size:11px; } }
+@media (prefers-reduced-motion:reduce) { .pg-socrates-mention-picker { animation:none; } .pg-socrates-chat-avatar .socrates-ring { animation:none; } }
