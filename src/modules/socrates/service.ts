@@ -38,6 +38,7 @@ import { ProjectService } from "../projects/service.js";
 import {
   answerSchema,
   createSessionBodySchema,
+  openTargetRefSchema,
   patchContextBodySchema,
   type AnswerSchema,
   type CitationSchema,
@@ -626,9 +627,11 @@ export class SocratesService {
     const isClientContext = member.projectRole === "client" || session.pageContext === "client_view";
     const viewer = session.viewerStateJson as { workspace?: unknown } | null;
     const workspace = viewer?.workspace ? workspaceContextSchema.parse(viewer.workspace) : null;
+    const memoryOnly = workspace?.page === "memory";
+    const provider = generationProviderName(this.env);
     if (workspace) {
       await this.projectService.ensureProjectMemberCanUseSocrates(projectId, actorUserId);
-      if (!generationProviderName(this.env)) throw new AppError(503, "Socrates generation is not configured. Connect an AI provider to use the copilot.", "socrates_unavailable");
+      if (!provider && !memoryOnly) throw new AppError(503, "Socrates generation is not configured. Connect an AI provider to use the copilot.", "socrates_unavailable");
     }
     const userLimit = await this.aiLimiter?.checkRequestLimit({
       key: `user:${actorUserId}`,
@@ -725,8 +728,8 @@ export class SocratesService {
         return;
       }
       // 3. Build context for retrieval.
-      const intent = classifyIntent(userContent);
-      const retrievalPlan = buildRetrievalPlan({
+      const intent = memoryOnly ? "original_source" : classifyIntent(userContent);
+      const basePlan = buildRetrievalPlan({
         intent,
         pageContext: session.pageContext as PageContext,
         selectedRefType: session.selectedRefType as never,
@@ -736,10 +739,23 @@ export class SocratesService {
         retrievalTopK: this.env.SOCRATES_RETRIEVAL_TOP_K,
         rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
       });
+      const memoryDomains: typeof basePlan.primaryDomains = [isClientContext ? "client_safe_documents" : "document_chunks"];
+      const retrievalPlan = memoryOnly ? {
+        ...basePlan,
+        primaryDomains: memoryDomains,
+        supportingDomains: [],
+        mustInclude: memoryDomains,
+        shouldInclude: [],
+        requiresAcceptedTruth: false,
+        requiresBrainGraph: false,
+        requiresCommunicationEvidence: false,
+        requiresDashboardSnapshot: false,
+        explanation: "Search the current project’s Memory documents.",
+      } : basePlan;
       const domains = domainsFromPlan(retrievalPlan);
 
       const project = await this.prisma.project.findUniqueOrThrow({ where: { id: projectId } });
-      const agentFileAnswer = await this.buildAgentFileAnswer(projectId, userContent, isClientContext);
+      const agentFileAnswer = memoryOnly ? null : await this.buildAgentFileAnswer(projectId, userContent, isClientContext);
       if (agentFileAnswer) {
         await this.persistAgentRunMemoryAnswer(projectId, assistantMessage.id, agentFileAnswer);
         sendEvent("delta", { text: agentFileAnswer.answer_md });
@@ -764,7 +780,7 @@ export class SocratesService {
         return;
       }
 
-      const agentRunAnswer = await this.buildAgentRunMemoryAnswer(projectId, userContent, isClientContext);
+      const agentRunAnswer = memoryOnly ? null : await this.buildAgentRunMemoryAnswer(projectId, userContent, isClientContext);
       if (agentRunAnswer) {
         await this.persistAgentRunMemoryAnswer(projectId, assistantMessage.id, agentRunAnswer);
         sendEvent("delta", { text: agentRunAnswer.answer_md });
@@ -797,7 +813,7 @@ export class SocratesService {
 
       // Embed the query.
       const embeddingStartedAt = Date.now();
-      const queryEmbedding = await withTimeout(
+      const queryEmbedding = memoryOnly ? [] : await withTimeout(
         this.embeddingProvider.embedText(userContent),
         this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS,
         "embedding_provider_failed"
@@ -821,7 +837,7 @@ export class SocratesService {
           selectedSectionId: session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined,
           selectedNodeId: session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined,
           topK: this.env.SOCRATES_RETRIEVAL_TOP_K,
-          minScore: this.env.RETRIEVAL_MIN_SCORE,
+          minScore: memoryOnly ? 0 : this.env.RETRIEVAL_MIN_SCORE,
           isClientContext,
           acceptedTruthBoost: this.env.RETRIEVAL_ACCEPTED_TRUTH_BOOST,
           docWeight: this.env.RETRIEVAL_DOC_WEIGHT,
@@ -829,7 +845,7 @@ export class SocratesService {
           plan: retrievalPlan,
         }
       ), this.env.SOCRATES_RETRIEVAL_TIMEOUT_MS, "all_retrieval_failed");
-      const structured = workspace && !isClientContext ? await workspaceEvidence(this.prisma, projectId, workspace, userContent) : [];
+      const structured = workspace && !memoryOnly && !isClientContext ? await workspaceEvidence(this.prisma, projectId, workspace, userContent) : [];
       const rawCandidates = [...structured, ...retrievalResult.candidates].slice(0, this.env.SOCRATES_MAX_RETRIEVAL_CANDIDATES);
       const retrievalLatencyMs = Date.now() - retrievalStartedAt;
 
@@ -847,13 +863,13 @@ export class SocratesService {
         plan: retrievalPlan,
         },
         query: userContent,
-        config: this.rerankProviderConfig()
+        config: memoryOnly ? { ...this.rerankProviderConfig(), provider: "deterministic" } : this.rerankProviderConfig()
       });
       const candidates = workspace ? [...structured, ...rerankResult.candidates.filter((c) => !structured.some((r) => r.id === c.id))] : rerankResult.candidates;
       const rerankLatencyMs = rerankResult.telemetry.rerankLatencyMs;
 
       // 4. Load recent conversation history.
-      const history = await this.loadHistory(sessionId, this.env.SOCRATES_MAX_HISTORY_TURNS);
+      const history = memoryOnly ? [] : await this.loadHistory(sessionId, this.env.SOCRATES_MAX_HISTORY_TURNS);
       const selectedSectionId = session.selectedRefType === "document_section" ? (session.selectedRefId ?? undefined) : undefined;
       const selectedNodeId = session.selectedRefType === "brain_node" ? (session.selectedRefId ?? undefined) : undefined;
       const evidencePackStartedAt = Date.now();
@@ -867,14 +883,14 @@ export class SocratesService {
         intent: intent as RetrievalIntent,
         isClientContext,
         budget: {
-          maxContextTokens: this.env.SOCRATES_MAX_CONTEXT_TOKENS,
+          maxContextTokens: memoryOnly && provider === "groq" ? Math.min(6500, this.env.SOCRATES_MAX_CONTEXT_TOKENS) : this.env.SOCRATES_MAX_CONTEXT_TOKENS,
           maxHistoryTurns: this.env.SOCRATES_MAX_HISTORY_TURNS,
           rerankTopK: this.env.SOCRATES_RERANK_TOP_K,
-          maxEvidenceItems: workspace ? 50 : this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
-          maxEvidenceExcerptChars: workspace ? 2000 : this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
-          maxSameSourceItems: workspace ? 30 : this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
+          maxEvidenceItems: workspace && !memoryOnly ? 50 : this.env.SOCRATES_MAX_EVIDENCE_ITEMS,
+          maxEvidenceExcerptChars: workspace && !memoryOnly ? 2000 : this.env.SOCRATES_MAX_EVIDENCE_EXCERPT_CHARS,
+          maxSameSourceItems: workspace && !memoryOnly ? 30 : this.env.SOCRATES_MAX_SAME_SOURCE_ITEMS,
           maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
-          perIntentLimits: workspace ? { [intent]: 50 } : this.socratesEvidenceIntentLimits(),
+          perIntentLimits: workspace && !memoryOnly ? { [intent]: 50 } : this.socratesEvidenceIntentLimits(),
         },
       });
       const evidencePackLatencyMs = Date.now() - evidencePackStartedAt;
@@ -928,14 +944,18 @@ export class SocratesService {
       let schemaValidationErrors: string[] = [];
       let degradationReason: AiDegradationReason | null = null;
 
-      const mvpProviderPolicyAnswer = this.buildMvpProviderPolicyAnswer(userContent.toLowerCase(), evidencePack.evidenceCards);
+      const memoryExcerpts = () => this.buildMemoryExcerptAnswer(evidencePack.evidenceCards);
+      const mvpProviderPolicyAnswer = memoryOnly ? null : this.buildMvpProviderPolicyAnswer(userContent.toLowerCase(), evidencePack.evidenceCards);
       if (mvpProviderPolicyAnswer) {
         parsedAnswer = mvpProviderPolicyAnswer;
+      } else if (memoryOnly && evidencePack.evidenceCards.length === 0) {
+        parsedAnswer = this.buildMemoryExcerptAnswer([]);
+        degradationReason = "low_evidence";
       } else if (retrievalConfidence.shouldBypassModel && !workspace) {
         parsedAnswer = buildLowEvidenceAnswer(evidencePack.evidenceCards, retrievalConfidence.limitations);
         degradationReason = "low_evidence";
-      } else if (!generationProviderName(this.env)) {
-        parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
+      } else if (!provider) {
+        parsedAnswer = memoryOnly ? memoryExcerpts() : this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
         schemaDegraded = true;
         degradationReason = "generation_provider_failed";
       } else {
@@ -943,26 +963,28 @@ export class SocratesService {
           const generationStartedAt = Date.now();
           parsedAnswer = await this.generationProvider.generateObject({
             prompt: userPrompt,
-            systemPrompt: SOCRATES_SYSTEM_PROMPT,
+            systemPrompt: memoryOnly
+              ? SOCRATES_SYSTEM_PROMPT + "\nMemory document mode. Use only the supplied document excerpts as evidence, even if conversation history suggests an answer. Say when evidence is insufficient. Return no actions or external links."
+              : SOCRATES_SYSTEM_PROMPT,
             schema: answerSchema,
             model: modelSelection.model,
             maxOutputTokens: this.env.SOCRATES_MAX_OUTPUT_TOKENS,
             timeoutMs: this.env.SOCRATES_GENERATION_TIMEOUT_MS,
             task: "socrates_answer",
-            ...(workspace ? { signal: streamAbort.signal, onAnswerDelta: (text: string) => { if (!streamAbort.signal.aborted) { streamedAnswer = true; sendEvent("delta", { text }); } } } : {}),
+            ...(workspace ? { signal: streamAbort.signal, ...(!memoryOnly && { onAnswerDelta: (text: string) => { if (!streamAbort.signal.aborted) { streamedAnswer = true; sendEvent("delta", { text }); } } }) } : {}),
             fallback: () => {
               schemaDegraded = true;
               degradationReason = "generation_provider_failed";
-              return this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
+              return memoryOnly ? memoryExcerpts() : this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, "generation_provider_failed");
             }
           });
           generationLatencyMs = Date.now() - generationStartedAt;
         } catch (error) {
-          if (!this.env.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE || evidencePack.evidenceCards.length === 0) {
+          if (!memoryOnly && (!this.env.SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE || evidencePack.evidenceCards.length === 0)) {
             throw error;
           }
           degradationReason = "generation_provider_failed";
-          parsedAnswer = this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
+          parsedAnswer = memoryOnly ? memoryExcerpts() : this.buildEvidenceOnlyAnswerFromCards(evidencePack.evidenceCards, degradationReason);
           schemaDegraded = true;
           schemaValidationErrors = [error instanceof Error ? error.message : "generation_provider_failed"];
         }
@@ -977,11 +999,18 @@ export class SocratesService {
         isClientContext,
         intent as RetrievalIntent
       );
-      const cappedCitations = this.capCitations(citationValidation.valid).slice(0, this.env.SOCRATES_MAX_CITATIONS);
+      const cappedCitations = (memoryOnly ? citationValidation.valid : this.capCitations(citationValidation.valid)).slice(0, this.env.SOCRATES_MAX_CITATIONS);
+      if (memoryOnly && cappedCitations.length === 0) {
+        parsedAnswer = this.buildMemoryExcerptAnswer([]);
+      }
 
       // 8. Validate open-targets (ensure they exist and belong to this project).
       const targetValidation = await this.validateOpenTargets(
-        parsedAnswer.open_targets,
+        memoryOnly ? evidencePack.evidenceCards.flatMap((card) => {
+          if (!cappedCitations.some((citation) => citation.refId === card.citationRef?.id)) return [];
+          const target = openTargetRefSchema.safeParse(card.openTarget);
+          return target.success ? [target.data] : [];
+        }) : parsedAnswer.open_targets,
         cappedCitations,
         evidencePack.evidenceCards,
         projectId,
@@ -994,7 +1023,7 @@ export class SocratesService {
         answer_md: parsedAnswer.answer_md.slice(0, this.env.SOCRATES_MAX_ANSWER_CHARS),
         citations: cappedCitations,
         open_targets: validatedTargets,
-        suggested_actions: isClientContext ? [] : parsedAnswer.suggested_actions.slice(0, 5),
+        suggested_actions: memoryOnly || isClientContext ? [] : parsedAnswer.suggested_actions.slice(0, 5),
         limitations: [...parsedAnswer.limitations, ...(workspace?.selection?.ids.some((id) => !evidencePack.candidates.some((c) => c.id === id)) ? ["Some selected records did not fit the evidence budget. Narrow the selection for a complete review."] : [])].slice(0, 10),
       };
       const estimatedOutputTokens = estimateTokens(finalAnswerPayload.answer_md);
@@ -1136,9 +1165,11 @@ export class SocratesService {
       this.telemetry?.setGauge?.("orchestra_ai_socrates_estimated_cost_usd", cost.totalCostUsd, { project_id: projectId });
 
       // 10. Update suggestions after answer.
-      void this.generateAndCacheSuggestions(session, projectId, actorUserId).catch(() => {
-        // Non-critical — don't fail the main flow.
-      });
+      if (!memoryOnly) {
+        void this.generateAndCacheSuggestions(session, projectId, actorUserId).catch(() => {
+          // Non-critical — don't fail the main flow.
+        });
+      }
 
       // 11. Audit.
       await this.auditService.record({
@@ -2441,6 +2472,25 @@ export class SocratesService {
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------
+
+  private buildMemoryExcerptAnswer(cards: EvidenceCard[]): AnswerSchema {
+    const excerpts = cards.filter((card) => card.citationRef?.type === "document_chunk").slice(0, 3);
+    return {
+      answer_md: excerpts.length
+        ? ["I found these passages in Memory.", ...excerpts.map((card) => card.excerpt)].join("\n\n")
+        : "I couldn’t find enough evidence in Memory documents to answer. Try a specific term or document name.",
+      citations: excerpts.map((card) => ({
+        type: "document_chunk",
+        refId: card.citationRef!.id,
+        label: card.title,
+      })),
+      open_targets: [],
+      suggested_prompts: [],
+      suggested_actions: [],
+      confidence: "low",
+      limitations: excerpts.length ? ["AI synthesis is unavailable. These are excerpts from the matched documents."] : [],
+    };
+  }
 
   private buildEvidenceOnlyAnswerFromCards(evidenceCards: EvidenceCard[], reason: AiDegradationReason): AnswerSchema {
     const citations = evidenceCards

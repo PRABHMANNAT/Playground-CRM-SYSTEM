@@ -200,14 +200,13 @@ function buildLexicalPatterns(query: string): string[] {
   return tokens.map((token) => `%${token}%`);
 }
 
-function buildDocumentLexicalWhere(patternCount: number): string {
-  return Array.from({ length: patternCount }, (_, index) => {
-    const param = `$${index + 2}`;
-    return `(dc.lexical_content ILIKE ${param} OR COALESCE(dc.contextual_content, '') ILIKE ${param} OR dc.content ILIKE ${param})`;
-  }).join(" OR ");
-}
+const documentSearchFiller = new Set([
+  "answer", "asked", "describe", "document", "documents", "explain",
+  "file", "files", "find", "happen", "look", "memory", "please",
+  "search", "show", "summarize", "summary", "tell", "workspace",
+]);
 
-async function retrieveDocumentLexicalChunks(
+export async function retrieveDocumentLexicalChunks(
   prisma: PrismaClient,
   projectId: string,
   query: string,
@@ -215,65 +214,86 @@ async function retrieveDocumentLexicalChunks(
   isClientContext: boolean,
   docWeight: number
 ): Promise<RetrievalCandidate[]> {
-  const patterns = buildLexicalPatterns(query);
-  if (patterns.length === 0) return [];
+  const terms = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
+    .filter((term) => term.length <= 80 && !documentSearchFiller.has(term) && (term.length > 1 || /\p{Script=Han}/u.test(term)))
+    .slice(0, 32)
+    .join(" ");
+  if (!terms) return [];
 
-  const visibilityFilter = isClientContext ? "AND d.visibility = 'shared_with_client'" : "";
-  const lexicalWhere = buildDocumentLexicalWhere(patterns.length);
-  const limitParam = patterns.length + 2;
+  // Use the existing GIN expression index and rank before limiting results.
+  // Include individual terms as well as the combined query so an answer can
+  // draw on files that each cover different parts of the question.
   const chunks = await prisma.$queryRawUnsafe<
     Array<{
       id: string;
       section_id: string | null;
       content: string;
       contextual_content: string | null;
-      lexical_content: string;
       page_number: number | null;
+      document_id: string;
       document_version_id: string;
-      metadata_json: unknown;
       visibility: string;
       doc_title: string;
       anchor_id: string | null;
+      rank: number;
     }>
   >(
     `
-    SELECT
-      dc.id,
-      dc.section_id,
-      dc.content,
-      dc.contextual_content,
-      dc.lexical_content,
-      dc.page_number,
-      dc.document_version_id,
-      dc.metadata_json,
-      d.visibility,
-      d.title AS doc_title,
-      ds.anchor_id
-    FROM document_chunks dc
-    JOIN document_versions dv ON dv.id = dc.document_version_id
-    JOIN documents d ON d.id = dv.document_id
-    LEFT JOIN document_sections ds
-      ON ds.id = dc.section_id
-     AND ds.parse_revision = dv.parse_revision
-    WHERE dc.project_id = $1
-      AND d.current_version_id = dv.id
-      AND dv.status IN ('ready', 'partial')
-      AND dc.parse_revision = dv.parse_revision
-      AND (${lexicalWhere})
-      ${visibilityFilter}
-    ORDER BY dc.created_at DESC
-    LIMIT $${limitParam}
+    WITH search AS (
+      SELECT
+        (SELECT string_agg(quote_literal(term), ' | ')::tsquery
+         FROM unnest(tsvector_to_array(to_tsvector('english', $2))) AS terms(term)) AS any_term,
+        plainto_tsquery('english', $2) AS all_terms
+    ), matches AS (
+      SELECT
+        dc.id,
+        dc.section_id,
+        dc.content,
+        dc.contextual_content,
+        dc.page_number,
+        d.id AS document_id,
+        dc.document_version_id,
+        d.visibility,
+        d.title AS doc_title,
+        ds.anchor_id,
+        ts_rank_cd(to_tsvector('english', dc.lexical_content), search.any_term, 32)
+          + CASE WHEN to_tsvector('english', dc.lexical_content) @@ search.all_terms
+            THEN ts_rank_cd(to_tsvector('english', dc.lexical_content), search.all_terms, 32)
+            ELSE 0 END AS rank
+      FROM document_chunks dc
+      JOIN document_versions dv ON dv.id = dc.document_version_id
+      JOIN documents d ON d.id = dv.document_id
+      LEFT JOIN document_sections ds
+        ON ds.id = dc.section_id
+       AND ds.parse_revision = dv.parse_revision
+      CROSS JOIN search
+      WHERE dc.project_id = $1::uuid
+        AND dv.project_id = $1::uuid
+        AND d.project_id = $1::uuid
+        AND d.current_version_id = dv.id
+        AND dv.status IN ('ready', 'partial')
+        AND dc.parse_revision = dv.parse_revision
+        AND (NOT $3::boolean OR d.visibility = 'shared_with_client')
+        AND to_tsvector('english', dc.lexical_content) @@ search.any_term
+    ), ranked AS (
+      SELECT *, row_number() OVER (PARTITION BY document_id ORDER BY rank DESC, id) AS document_rank
+      FROM matches
+    )
+    SELECT * FROM ranked
+    WHERE document_rank <= 3
+    ORDER BY rank DESC, document_rank, id
+    LIMIT $4
   `,
     projectId,
-    ...patterns,
+    terms,
+    isClientContext,
     topK * 3
   );
 
-  return chunks
-    .map((chunk) => {
-      const lexicalContent = [chunk.lexical_content, chunk.contextual_content ?? "", chunk.content].join(" ");
-      const lex = lexicalScore(query, lexicalContent);
-      return {
+  return chunks.map((chunk) => {
+    // Indexed matches have a nonzero relevance floor in mixed-source retrieval.
+    const lex = 0.67 + (0.33 * chunk.rank) / (1 + chunk.rank);
+    return {
         id: chunk.id,
         sourceType: "document_chunk" as const,
         domain: isClientContext ? "client_safe_documents" as const : "document_chunks" as const,
@@ -291,6 +311,7 @@ async function retrieveDocumentLexicalChunks(
           ? {
               targetType: "document_section",
               targetRef: {
+                documentId: chunk.document_id,
                 documentVersionId: chunk.document_version_id,
                 anchorId: chunk.anchor_id,
                 ...(chunk.page_number ? { pageNumber: chunk.page_number } : {})
@@ -306,9 +327,8 @@ async function retrieveDocumentLexicalChunks(
         finalScore: weightedHybridScore({ lexicalScore: lex, vectorScore: 0 }) * docWeight,
         isClientSafe: chunk.visibility === "shared_with_client",
         isInternalOnly: chunk.visibility === "internal",
-      };
-    })
-    .filter((candidate) => (candidate.lexicalScore ?? 0) > 0);
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

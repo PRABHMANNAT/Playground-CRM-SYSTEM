@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { Check, FileText, Files, Folder, FolderPlus, ImageIcon, LayoutGrid, Link2, LoaderCircle, MessageSquare, Pencil, Plus, Search, StickyNote, UploadCloud, X } from "lucide-react";
+import { Check, FileText, Files, Folder, FolderPlus, ImageIcon, LayoutGrid, Link2, LoaderCircle, MessageSquare, Pencil, Plus, Search, Sparkles, StickyNote, UploadCloud, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCompany } from "../features/company/CompanyContext";
 import { CommunicationMemory } from "../features/company/CommunicationMemory";
@@ -103,6 +103,11 @@ export function MemoryPage() {
   const items = memoryItems(docs, notes, library);
   const activeSection = library.sections.find((section) => section.id === sectionId);
   const canCreate = canEdit && !preview && !libraryLoading;
+  function askSocrates() {
+    const params = new URLSearchParams({ scope: "memory", new: "1" });
+    if (query.trim()) params.set("prefill", query.trim());
+    navigate(`/socrates?${params}`, { state: { returnTo: "/memory" } });
+  }
   function selectSection(id: string) { setSectionId(id); if (filter === 'communications') setFilter('all'); }
   function startNote() { setFilter('notes'); setNoteOpen(true); setNewMenu(false); }
   function startLink() { setEditor({ kind: 'link', section: activeSection }); setNewMenu(false); }
@@ -112,6 +117,7 @@ export function MemoryPage() {
   }
   return <section className="pg-memory-page">
     <header className="pg-memory-heading"><h1>Memory<span>.</span></h1><div className="pg-memory-heading-actions">{projects.length > 1 && <label className="pg-memory-project"><span className="sr-only">Workspace</span><select value={activeProject?.id ?? ""} onChange={(event) => void selectProject(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
+      <button type="button" className="hq-button" disabled={preview || !projectId} onClick={askSocrates}><Sparkles size={16} />Ask Socrates</button>
       <div className="pg-memory-new" ref={menu}><button type="button" className="hq-button hq-primary" disabled={!canCreate} aria-expanded={newMenu} aria-haspopup="menu" onClick={() => setNewMenu((open) => !open)}><Plus size={16} />New</button>{newMenu && <div className="pg-memory-new-menu" role="menu" aria-label="Create in Memory"><button type="button" role="menuitem" onClick={startNote}><StickyNote size={16} />New note</button><button type="button" role="menuitem" onClick={startLink}><Link2 size={16} />Add ChatGPT link</button><button type="button" role="menuitem" onClick={() => { setEditor({ kind: 'section' }); setNewMenu(false); }}><FolderPlus size={16} />New section</button><button type="button" role="menuitem" onClick={() => { setNewMenu(false); uploadTrigger.current?.click(); }}><UploadCloud size={16} />Upload file</button></div>}</div>
     </div></header>
     <UploadDocuments key={projectId} triggerRef={uploadTrigger} onUploaded={async (doc) => {
@@ -121,7 +127,7 @@ export function MemoryPage() {
     }} />
     <div className="pg-memory-library-toolbar"><div className="pg-memory-filters" aria-label="Library filters" role="group">{([{ id: 'all', label: 'All', Icon: Files }, { id: 'documents', label: 'Documents', Icon: FileText }, { id: 'notes', label: 'Notes', Icon: StickyNote }, { id: 'images', label: 'Images', Icon: ImageIcon }, { id: 'links', label: 'Links', Icon: Link2 }, { id: 'communications', label: 'Communications', Icon: MessageSquare }] as const).map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}><Icon size={15} />{label}</button>)}</div>
       <div className="pg-memory-toolbar-tools">
-        <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && query.trim()) navigate(`/socrates?prefill=${encodeURIComponent(query.trim())}`); }} /></label>
+        <label className="pg-memory-search"><Search size={17} /><input type="search" aria-label="Search Memory" placeholder="Search Memory" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && query.trim() && !preview) askSocrates(); }} /></label>
         {filter !== 'communications' && <label className="pg-memory-view-control"><LayoutGrid size={15} aria-hidden="true" /><select value={view} aria-label="Library view" onChange={(event) => changeView(event.target.value as MemoryView)}><option value="tiles">Tiles</option><option value="large">Large icons</option><option value="details">Details</option></select></label>}
       </div>
     </div>

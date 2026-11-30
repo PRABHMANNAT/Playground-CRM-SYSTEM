@@ -12,3 +12,8 @@
 
 @media(max-width:360px){.pg-socrates-header h1{font-size:20px}.pg-socrates-brand-icon{width:27px}.pg-socrates-header-actions{gap:1px}.pg-socrates-status{font-size:8px;padding:6px;white-space:nowrap}.pg-socrates-header .pg-socrates-icon{width:28px}.pg-socrates-new{padding:7px}.pg-socrates-prompts strong{min-width:0;font-size:10px}.pg-socrates-prompts button{flex-wrap:nowrap;min-height:56px}.pg-socrates-prompts button>span{width:25px;height:25px}}
 @media(max-width:600px) and (max-height:780px){.pg-socrates-welcome-icon{width:48px;height:48px;border-radius:16px;margin-bottom:12px}.pg-socrates-welcome-icon>div{transform:scale(.65)}.pg-socrates-welcome h2{font-size:23px}.pg-socrates-prompts{margin-top:18px}.pg-socrates-prompts button{min-height:54px}.pg-socrates-scroll{padding:16px}.pg-socrates-welcome{padding:0}}
+.pg-socrates-memory-scope[aria-pressed="true"] {
+  background: var(--bg-inset);
+  color: var(--text-default);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}

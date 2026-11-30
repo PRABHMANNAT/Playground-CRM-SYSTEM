@@ -22,6 +22,10 @@ Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and te
 
 Memory also supports image uploads, shared notes, and named sections. Move or copy items between sections without changing their original files or citations. Image assets includes the Playground harbor artwork; Important files includes downloadable logos and copyable company context.
 
+Use **Ask Socrates** from Memory or enable **Memory documents** in Socrates to ask a question about the current workspace’s uploaded files. PostgreSQL ranks matching passages from the latest parsed document versions. Answers link to the cited sections. The search uses the existing database and works without an embedding service or API key. It searches extracted text and file titles. Images and scans without extracted text can only be found by title, and saved links are bookmarks.
+
+For AI synthesis on Vercel, set the server-side `GROQ_API_KEY` in the Production environment and redeploy, unless it is already configured. `GROQ_GENERATION_MODEL` is optional and defaults to `openai/gpt-oss-20b`. Groq's free tier has usage limits. If the model is unavailable, Socrates can still return cited passages from Memory.
+
 Connections is a shared, authenticated directory with Prabh, Adi, Veer and Important people views. Each founder imports their own LinkedIn Connections.csv (up to 5 MB); all workspace founders can view every network and maintain contact details. Imports deduplicate within each network and retain notes and important flags. CSV contents and personal contact data stay in the database, not in Git.
 
 ## Start Here
