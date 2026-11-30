@@ -43,7 +43,6 @@ export function NavRail() {
   const name = user?.displayName ?? "Your profile";
   return <aside className={`pg-sidebar ${isExpanded ? "is-expanded" : "is-collapsed"}`} aria-label="Workspace navigation">
     <NavLink to="/dashboard" className="pg-brand" aria-label="Playground home"><span className="pg-brand-mark"><PlaygroundMark /></span><span className="pg-nav-label">playground<span className="pg-brand-dot"></span></span></NavLink>
-    <NavLink to="/settings" className="pg-workspace-switch"><span className="pg-workspace-icon">P</span><span className="pg-nav-label"><strong>Playground HQ</strong><small>Company workspace</small></span><ChevronRight size={14} className="pg-nav-label" /></NavLink>
     <p className="pg-nav-heading pg-nav-label">Workspace</p>
     <nav className="pg-navigation" aria-label="Main navigation">{ITEMS.map(({ label, route, Icon }) => <NavLink key={route} to={route} title={label} className={({ isActive }) => `pg-nav-item ${isActive || route === "/socrates" && pathname.startsWith("/chat") ? "is-active" : ""}`}><Icon size={19} strokeWidth={1.65} /><span className="pg-nav-label">{label}</span>{label === "Tasks" && outstanding > 0 && <span className="pg-nav-count pg-nav-label">{outstanding}</span>}{label === "Team chat" && unreadCount > 0 && <span className="pg-nav-count pg-nav-label" aria-label={`${unreadCount} unread messages`}>{unreadCount}</span>}</NavLink>)}</nav>
     <div className="pg-sidebar-bottom">

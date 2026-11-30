@@ -56,11 +56,19 @@ export function SettingsPage() {
   const slack = readiness.find((r) => r.provider === "slack");
   const google = calendar.find((c) => c.provider === "google_calendar" && c.status !== "revoked");
   const disabled = !canEdit || Boolean(busy);
+  const workspaceName = activeProject?.name || "Playground HQ";
   return <div className="orch-page"><div className="hq-settings">
     <header className="hq-page-header"><h1>Settings</h1><Link className="workspace-button" to="/settings/profile">Personal settings</Link></header>
     {error && <p className="hq-status hq-error" role="alert">{error}</p>}
     <div className="hq-settings-cols">
-      <section className="hq-settings-section"><h2 className="hq-eyebrow">Workspace</h2><div className="hq-settings-card"><p className="text-[19px] font-medium">{activeProject?.name ?? "Playground CRM"}</p>
+      <section className="hq-settings-section"><h2 className="hq-eyebrow">Workspace</h2><div className="hq-settings-card">
+        <div className="flex items-center gap-3">
+          <span className="hq-settings-workspace-mark" aria-hidden="true">{workspaceName.charAt(0).toUpperCase()}</span>
+          <div className="min-w-0">
+            <p className="break-words text-[19px] font-medium">{workspaceName}</p>
+            <p className="hq-metadata">Company workspace</p>
+          </div>
+        </div>
         <div className="hq-settings-row"><span className="flex items-center gap-2"><Database size={17} />Database</span><span className="hq-metadata">{preview ? "Preview" : "PostgreSQL · Connected"}</span></div>
         <div className="hq-settings-row"><span>Access</span><span className="hq-metadata">{preview ? "Individual local sign-ins" : "Workspace members"}</span></div>
         <div className="hq-settings-row"><span>Socrates</span><span className="hq-metadata">{ai?.available ? ai.provider === "groq" ? "Groq connected" : ai.provider === "openai" ? "OpenAI connected" : "AI connected" : ai?.reason ?? "Checking connection"}</span></div>
