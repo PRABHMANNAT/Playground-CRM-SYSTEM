@@ -19,7 +19,7 @@ export const registerTeamChatRoutes: FastifyPluginAsync = async (app) => {
   }));
   app.post(`${base}/:conversationId/messages`, { bodyLimit: 1500000 }, internalAuthGuard(async (request) => {
     const { projectId, conversationId } = params.parse(request.params);
-    const body = z.object({ text: z.string().max(4000), scheduledFor: z.string().datetime().optional(), attachment: z.union([z.object({ id: z.string().uuid() }).strict(), z.object({ name: z.string().min(1).max(255), size: z.number().int().min(0).max(1000000), dataUrl: z.string().max(1400000) }).strict()]).optional() }).strict().parse(request.body);
+    const body = z.object({ text: z.string().max(4000), scheduledFor: z.string().datetime().optional(), attachment: z.union([z.object({ stickerId: z.string().min(1).max(100) }).strict(), z.object({ id: z.string().uuid() }).strict(), z.object({ name: z.string().min(1).max(255), size: z.number().int().min(0).max(1000000), dataUrl: z.string().max(1400000) }).strict()]).optional() }).strict().parse(request.body);
     return { data: await service.send(projectId, request.authUser!.userId, conversationId!, body.text, body.attachment, body.scheduledFor), meta: null, error: null };
   }));
   app.post(`${base}/:conversationId/read`, internalAuthGuard(async (request) => {

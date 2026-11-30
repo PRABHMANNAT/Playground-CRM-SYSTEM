@@ -1,0 +1,31 @@
+.pg-sticker-picker { width: min(520px, calc(100vw - 32px)); max-width: none; height: min(610px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--border-soft); border-radius: 24px; background: var(--bg-card); color: var(--text-default); box-shadow: 0 24px 90px #14201035; overflow: hidden; }
+.pg-sticker-picker[open] { display: flex; flex-direction: column; animation: pg-sticker-enter 160ms ease-out; }
+.pg-sticker-picker::backdrop { background: #10170f66; backdrop-filter: blur(5px); }
+.pg-sticker-picker header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 10px; }
+.pg-sticker-heading { display: flex; align-items: center; gap: 10px; }
+.pg-sticker-heading h2 { font-size: 21px; font-weight: 600; margin: 0; letter-spacing: -.6px; }
+.pg-sticker-close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; }
+.pg-sticker-search { display: flex; align-items: center; gap: 10px; margin: 0 20px; padding: 0 14px; min-height: 46px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--bg-page); }
+.pg-sticker-search input { width: 100%; min-width: 0; outline: none; background: transparent; border: 0; color: inherit; font: inherit; font-size: 14px; }
+.pg-sticker-category { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; font-size: 12px; color: var(--text-muted); }
+.pg-sticker-category select { max-width: 72%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--bg-card); color: var(--text-default); font: inherit; font-size: 13px; }
+.pg-sticker-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 6px; padding: 4px 16px 16px; }
+.pg-sticker-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 10px; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 15px; transition: background 140ms, transform 140ms, border-color 140ms; }
+.pg-sticker-grid button:hover { background: var(--tint-terracotta); border-color: var(--border-stronger); transform: translateY(-2px); }
+.pg-sticker-grid button:active { transform: scale(.96); }
+.pg-sticker-grid img { width: 100%; height: 100%; max-height: 102px; object-fit: contain; }
+.pg-sticker-picker button { cursor: pointer; }
+.pg-sticker-picker button:focus-visible, .pg-sticker-search:focus-within, .pg-sticker-category select:focus-visible { outline: 2px solid #708d38; outline-offset: 2px; }
+.pg-sticker-picker footer { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--text-muted); }
+.pg-sticker-picker footer button, .pg-sticker-back { border: 0; background: transparent; color: inherit; min-height: 44px; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; }
+.pg-sticker-back { display: flex; align-items: center; gap: 8px; align-self: flex-start; margin-left: 12px; }
+.pg-sticker-close:hover, .pg-sticker-picker footer button:hover, .pg-sticker-back:hover { background: var(--bg-hover); border-radius: 10px; }
+.pg-sticker-credits { flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 20px 20px; margin: 0; font-size: 12px; line-height: 1.7; font-family: inherit; }
+.pg-sticker-empty { grid-column: 1 / -1; padding: 40px 8px; text-align: center; font-size: 14px; }
+.pg-sticker-image { display: block; width: 180px; height: 180px; max-width: 100%; object-fit: contain; margin: 4px auto; }
+.pg-sticker-image.is-compact { width: 52px; height: 52px; flex: 0 0 52px; margin: 0; }
+@keyframes pg-sticker-enter { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 420px) { .pg-sticker-picker { width: calc(100vw - 20px); height: min(580px, calc(100dvh - 24px)); border-radius: 20px; } .pg-sticker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .pg-sticker-picker[open] { animation: none; } .pg-sticker-grid button { transition: none; } }
+
+.pg-chat-message .pg-message-bubble.is-sticker-only { background: transparent; border: 0; padding: 0; }

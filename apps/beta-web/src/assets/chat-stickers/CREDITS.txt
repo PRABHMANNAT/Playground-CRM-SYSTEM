@@ -1,0 +1,725 @@
+Playground Meet sticker pack
+Source: https://github.com/PRABHMANNAT/playground-meet
+Commit: bc81f8e0bc34719a658331117fbb6b6cebe20346
+Active stickers imported without alteration.
+
+playground-meet-stickers/LICENSE
+MIT License
+
+Copyright (c) 2026 PRABHMANNAT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+
+of this software and associated documentation files (the "Software"), to deal
+
+in the Software without restriction, including without limitation the rights
+
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+
+copies of the Software, and to permit persons to whom the Software is
+
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+
+SOFTWARE.
+
+playground-meet-stickers/THIRD-PARTY-NOTICES.md
+# Third-party notices
+
+The repository's MIT license applies to the project's original code and documentation. It does not grant trademark rights or relicense third-party assets.
+
+- The Playground name, logo, and bundled brand imagery in `public/brand/`, including their appearance in README screenshots, retain their respective owners' rights.
+
+- The bundled Manrope font is a third-party font. See the [bundled SIL Open Font License](public/brand/manrope-OFL.txt).
+
+- The shared browser screenshot includes [Example Domain](https://example.com/), a public example page for documentation.
+
+- Dependencies are subject to the licenses published by their respective authors.
+
+- The hardware and developer logo cutouts adapt [Simple Icons v13.0.0](https://github.com/simple-icons/simple-icons/tree/13.0.0) (CC0) and [Devicon](https://github.com/devicons/devicon) (Iconify collection 1.2.85, [MIT license](public/reactions/tech-3d/Devicon-LICENSE.txt)). The renders add colour, perspective, bevels and extruded edges. Individual brands retain their trademark rights.
+
+- The 3D reaction artwork is from [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji), bundled from Iconify's fluent-emoji 1.2.7 collection. See the [MIT license](public/reactions/packs/Fluent-LICENSE.txt).
+
+- Previously sent Gopher stickers use [Egon Elbre’s Gophers](https://github.com/egonelbre/gophers/tree/63b1f5a9f334f9e23735c6e09ac003479ffe5df5), released under CC0. The original Go gopher was designed by Renée French.
+
+- The base meeting avatar collection is from [Alohe Avatars](https://github.com/alohe/avatars/tree/a2ab6d008876133ac16a5484bf29aef22d42e4a0), with the upstream [MIT license](public/meeting-avatars/LICENSE.txt). The four named additions in Vibrant are original AI-generated illustrations.
+
+- The 168 captioned People & punchlines, City postcards and Meeting memes stickers use Wikimedia Commons imagery. The [photo sticker credits](public/reactions/photos/credits.html) identify the source, author and license for each image.
+
+- The 98 new Studio action avatars and eight illustrated meeting memes are original AI-generated illustrations. See the [Studio artwork notes](public/reactions/studio/credits.html).
+
+## On-device camera background blur
+
+Camera blur uses the Apache 2.0 [LiveKit track processors](https://github.com/livekit/track-processors-js) and [Google MediaPipe](https://github.com/google-ai-edge/mediapipe). The bundled camera model is Google’s [Selfie Segmenter, float16 version 1](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite). Google describes its training data and intended use in the [model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Selfie%20Segmentation.pdf).
+
+## On-device speech recognition
+
+The default English recognizer uses [NVIDIA Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This is the TDT branch exported to ONNX and quantized to INT8 by [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), using the [per-file mirror of that release](https://huggingface.co/krut42/voice-parakeet-tdt-110m-en-int8). The model and runtime choice follow the [OpenWhispr Parakeet registry](https://github.com/OpenWhispr/openwhispr/blob/main/model-registry/registry/parakeet.json). Meet uses the [Sherpa-ONNX browser runtime](https://huggingface.co/spaces/k2-fsa/web-assembly-vad-asr-sherpa-onnx-zh-zipformer-ctc), licensed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), with the demo model preloader removed. [Silero VAD](https://github.com/snakers4/silero-vad) is distributed under the [MIT License](public/speech/LICENSE-Silero.txt).
+
+Local caption translation uses the University of Helsinki’s OPUS-MT models and Xenova’s quantized ONNX conversions. The upstream model cards for [Spanish](https://huggingface.co/Helsinki-NLP/opus-mt-en-es), [French](https://huggingface.co/Helsinki-NLP/opus-mt-en-fr), [Hindi](https://huggingface.co/Helsinki-NLP/opus-mt-en-hi), [Portuguese (ROMANCE)](https://huggingface.co/Helsinki-NLP/opus-mt-en-ROMANCE), and [Chinese](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) identify the Apache 2.0 license. The [German model](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [asset manifest](scripts/translation-models.json) identifies each conversion, revision, and digest.
+
+Whisper mode uses [OpenAI Whisper Base English](https://github.com/openai/whisper) under the [MIT License](public/speech/LICENSE-Whisper.txt), with [Xenova’s quantized ONNX weights](https://huggingface.co/Xenova/whisper-base.en). The app serves the [Transformers.js](https://github.com/huggingface/transformers.js) browser runtime ([Apache 2.0](public/speech/LICENSE-Transformers.txt)) and [ONNX Runtime](https://onnxruntime.ai/) ([MIT](public/speech/LICENSE-ONNX-Runtime.txt), [third-party notices](public/speech/ONNX-ThirdPartyNotices.txt)). Setup verifies the pinned assets before serving them.
+
+The browser runtime uses [Vosk-Browser](https://github.com/ccoreilly/vosk-browser) by Ciaran O’Reilly, built on [Vosk](https://github.com/alphacep/vosk-api). The bundled [vosk-model-small-en-us-0.15](https://alphacephei.com/vosk/models) from Alpha Cephei is repackaged from ZIP to tar.gz for the browser. The runtime and model are distributed under the [Apache License 2.0](public/speech/LICENSE-Vosk.txt).
+
+playground-meet-stickers/licenses/Lucide-LICENSE.txt
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2026 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2026.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for portions derived from Feather)
+
+Copyright (c) 2013-2026 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+playground-meet-stickers/public/reactions/credits.html
+
+    Sticker credits · Playground Meet
+
+Sticker credits
+
+Studio avatars and illustrated meeting memes are original AI-generated artwork for Playground Meet.
+
+Photo sticker credits list the photographers and licenses for the city postcards, people and photo memes.
+
+Technology logos use  [https://github.com/simple-icons/simple-icons/tree/13.0.0] Simple Icons v13 and  [https://github.com/devicons/devicon] Devicon (Iconify collection 1.2.85), adapted with perspective, lighting and extruded edges. The source collections use  [https://creativecommons.org/publicdomain/zero/1.0/] CC0 and the MIT license, respectively. Trademarks belong to their owners.
+
+ [https://github.com/microsoft/fluentui-emoji] Microsoft Fluent Emoji · MIT license.
+
+ [https://github.com/egonelbre/gophers] Egon Elbre’s Gophers (archived chat artwork) · CC0. The original Go gopher was designed by Renée French.
+
+playground-meet-stickers/public/reactions/packs/Fluent-LICENSE.txt
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+
+    of this software and associated documentation files (the "Software"), to deal
+
+    in the Software without restriction, including without limitation the rights
+
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+
+    copies of the Software, and to permit persons to whom the Software is
+
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+
+    SOFTWARE
+
+playground-meet-stickers/public/reactions/photos/credits.html
+Photo sticker credits · Playground Meet
+Photo sticker credits
+
+City postcards use cropped landmark photographs. The other photo stickers isolate and outline their subjects. Each photo is converted to WebP and paired with a Playground Meet caption. Each sticker uses the underlying image’s listed license. Captions are meeting reactions written for this collection.
+
+Donald Trump · Poker face
+ [https://commons.wikimedia.org/wiki/File:Official_Presidential_Portrait_of_President_Donald_J._Trump_(2025).jpg] Official Presidential Portrait of President Donald J. Trump (2025).jpg — Daniel Torok ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Donald Trump · Meeting face
+ [https://commons.wikimedia.org/wiki/File:Donald_Trump_official_portrait.jpg] Donald Trump official portrait.jpg — Shealeah Craighead ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Elon Musk · Big launch energy
+ [https://commons.wikimedia.org/wiki/File:Elon_Musk_-_54820081119_(3x4_cropped,_Rule_of_thirds).jpg] Elon Musk - 54820081119 (3x4 cropped, Rule of thirds).jpg — Gage Skidmore ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Elon Musk · One more idea
+ [https://commons.wikimedia.org/wiki/File:Elon_Musk_Royal_Society_(crop2).jpg] Elon Musk Royal Society (crop2).jpg — The Royal Society ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Elon Musk · Pitch mode
+ [https://commons.wikimedia.org/wiki/File:Elon_Musk_2015.jpg] Elon Musk 2015.jpg — Steve Jurvetson ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Jensen Huang · GPU time
+ [https://commons.wikimedia.org/wiki/File:Jensen_Huang_Stanford_2026-04-30_010_(cropped).jpg] Jensen Huang Stanford 2026-04-30 010 (cropped).jpg — Anderseidesvik ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Albert Einstein · Thinking it through
+ [https://commons.wikimedia.org/wiki/File:Albert_Einstein_Head_cleaned.jpg] Albert Einstein Head cleaned.jpg — Oren Jack Turner ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Nikola Tesla · Bright idea
+ [https://commons.wikimedia.org/wiki/File:Tesla_circa_1890.jpeg] Tesla circa 1890.jpeg — Napoleon Sarony ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Marie Curie · Lab notes ready
+ [https://commons.wikimedia.org/wiki/File:Marie_Curie_c._1920s.jpg] Marie Curie c. 1920s.jpg — Henri Manuel ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Katherine Johnson · Checked the math
+ [https://commons.wikimedia.org/wiki/File:Katherine_Johnson_1983.jpg] Katherine Johnson 1983.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Grace Hopper · Debugging mode
+ [https://commons.wikimedia.org/wiki/File:Commodore_Grace_M._Hopper,_USN_(covered)_head_and_shoulders_crop.jpg] Commodore Grace M. Hopper, USN (covered) head and shoulders crop.jpg — James S. Davis ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Alan Turing · Decoding this
+ [https://commons.wikimedia.org/wiki/File:Alan_turing_header.jpg] Alan turing header.jpg — Elliott & Fry ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Margaret Hamilton · Code review
+ [https://commons.wikimedia.org/wiki/File:Margaret_Hamilton_1995.jpg] Margaret Hamilton 1995.jpg — Daphne Weld Nichols ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Tim Berners-Lee · Send the link
+ [https://commons.wikimedia.org/wiki/File:Tim_Berners-Lee_at_the_2025_Web_Summit_(Cropped).jpg] Tim Berners-Lee at the 2025 Web Summit (Cropped).jpg — Summit ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Guido van Rossum · Python time
+ [https://commons.wikimedia.org/wiki/File:Guido_van_Rossum_in_PyConUS24_(cropped).jpg] Guido van Rossum in PyConUS24 (cropped).jpg — Kushal Das ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Srinivasa Ramanujan · Found a pattern
+ [https://commons.wikimedia.org/wiki/File:Srinivasa_Ramanujan-Add._MS_a94_version2_(cropped).jpg] Srinivasa Ramanujan-Add. MS a94 version2 (cropped).jpg — Unknown author Unknown author ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Buzz Aldrin · Ready for liftoff
+ [https://commons.wikimedia.org/wiki/File:Buzz_Aldrin.jpg] Buzz Aldrin.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Mae Jemison · Dream team
+ [https://commons.wikimedia.org/wiki/File:Mae_Carol_Jemison.jpg] Mae Carol Jemison.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Neil Armstrong · First step
+ [https://commons.wikimedia.org/wiki/File:Neil_Armstrong_pose.jpg] Neil Armstrong pose.jpg — Unknown author Unknown author ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Sydney · Hello from Sydney
+ [https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_2026.jpg] Sydney Opera House 2026.jpg — BAVhah ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Sydney · Bridge the gap
+ [https://commons.wikimedia.org/wiki/File:Sydney_Harbour_Bridge-16_October_2025.jpg] Sydney Harbour Bridge-16 October 2025.jpg — Servite et contribuere · CC0
+
+Sydney · On a beach break
+ [https://commons.wikimedia.org/wiki/File:Bondi_from_above.jpg] Bondi from above.jpg — Nick Ang ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+London · London calling
+ [https://commons.wikimedia.org/wiki/File:Tower_Bridge_at_Dawn.jpg] Tower Bridge at Dawn.jpg — Fuzzypiggy ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+San Francisco · Fog check
+ [https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg] Golden Gate Bridge as seen from Battery East.jpg — © Frank Schulenburg ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+New York · Hello from NYC
+ [https://commons.wikimedia.org/wiki/File:Front_view_of_Statue_of_Liberty_(cropped).jpg] Front view of Statue of Liberty (cropped).jpg — AskALotl · CC0
+
+Rome · When in Rome
+ [https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg] Colosseo 2020.jpg — FeaturedPics ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Agra · Worth the wait
+ [https://commons.wikimedia.org/wiki/File:Taj_Mahal_(Edited).jpeg] Taj Mahal (Edited).jpeg — This file is not in the public domain. Therefore you are requested to use the following next to the image if you reuse this file: © Yann Forget / Wikimedia Commons ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+New Delhi · Delhi calling
+ [https://commons.wikimedia.org/wiki/File:India_Gate_front.jpg] India Gate front.jpg — AKS.9955 ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Jaipur · Pink City hello
+ [https://commons.wikimedia.org/wiki/File:East_facade_Hawa_Mahal_Jaipur_from_ground_level_(July_2022)_-_img_01.jpg] East facade Hawa Mahal Jaipur from ground level (July 2022) - img 01.jpg — Chainwit. ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Hyderabad · Hello from Hyderabad
+ [https://commons.wikimedia.org/wiki/File:Charminar_Hyderabad_1.jpg] Charminar Hyderabad 1.jpg — DidierTais ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Kolkata · Crossing over
+ [https://commons.wikimedia.org/wiki/File:Howrah_bridge_at_night.jpg] Howrah bridge at night.jpg — Apoorva Karlekar ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Singapore · Singapore skyline
+ [https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_(I).jpg] Marina Bay Sands (I).jpg — This Photo was taken by Supanut Arunoprayote . Feel free to use any of my images, but please mention me as the author and may send me a message. (สามารถใช้ภาพได้อิสระ แต่กรุณาใส่เครดิตผู้ถ่ายและอาจส่ง ข้อความบอกกล่าวด้วย ) Please do not upload an updated image here without consultation with the Author. The author would like to make corrections only at his own source. This ensures that the changes are preserved. Please if you think that any changes should be required, please inform the author. Otherwise you can upload a new image with a new name. Please use one of the templates derivative or extract . ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Fujiyoshida · Peak focus
+ [https://commons.wikimedia.org/wiki/File:View_of_Mount_Fuji_from_%C5%8Cwakudani_20211202.jpg] View of Mount Fuji from Ōwakudani 20211202.jpg — Suicasmo ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Tokyo · Rush hour
+ [https://commons.wikimedia.org/wiki/File:Shibuya_Crossing,_Aerial.jpg] Shibuya Crossing, Aerial.jpg — David Kernan ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Dubai · Aim higher
+ [https://commons.wikimedia.org/wiki/File:Burj_Khalifa_(worlds_tallest_building)_and_the_Dubai_skyline_(25781049892).jpg] Burj Khalifa (worlds tallest building) and the Dubai skyline (25781049892).jpg — imran shahabuddin ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Seattle · Seattle check-in
+ [https://commons.wikimedia.org/wiki/File:Space_Needle_2011-07-04.jpg] Space Needle 2011-07-04.jpg — Jordon Kalilich ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Cape Town · Great perspective
+ [https://commons.wikimedia.org/wiki/File:Table_Mountain_DanieVDM.jpg] Table Mountain DanieVDM.jpg — Danie van der Merwe from Cape Town, South Africa ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Berlin · Gate is open
+ [https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_abends.jpg] Brandenburger Tor abends.jpg — Thomas Wolf, www.foto-tw.de ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Athens · Classic move
+ [https://commons.wikimedia.org/wiki/File:1029_Acropolis_of_Athens_in_Greece_at_night_Photo_by_Giles_Laurent.jpg] 1029 Acropolis of Athens in Greece at night Photo by Giles Laurent.jpg — Giles Laurent ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Giza · Built to last
+ [https://commons.wikimedia.org/wiki/File:Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg] Great Pyramid of Giza - Pyramid of Khufu.jpg — Douwe C. van der Zee ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Copenhagen · Harbour break
+ [https://commons.wikimedia.org/wiki/File:The_Nyhavn_Canal_3.jpg] The Nyhavn Canal 3.jpg — © European Union, 2026 ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Bilbao · Design review
+ [https://commons.wikimedia.org/wiki/File:Museo_Guggenheim,_Bilbao_(31273245344).jpg] Museo Guggenheim, Bilbao (31273245344).jpg — Naotake Murayama ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Paris · Victory lap
+ [https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_-_Ao%C3%BBt_2026.jpg] Arc de Triomphe - Août 2026.jpg — ZeusUpsistos ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Grumpy Cat · Hard pass
+ [https://commons.wikimedia.org/wiki/File:Grumpy_Cat_(14556024763)_(cropped).jpg] Grumpy Cat (14556024763) (cropped).jpg — Gage Skidmore from Peoria, AZ, United States of America ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Lil Bub · Tiny victory
+ [https://commons.wikimedia.org/wiki/File:Lil-Bub-2013_(cropped).jpg] Lil-Bub-2013 (cropped).jpg — Joyful Noise Recordings ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Pallas's cat · Processing that
+ [https://commons.wikimedia.org/wiki/File:Manoel.jpg] Manoel.jpg — Sander van der Wel ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Fennec fox · All ears
+ [https://commons.wikimedia.org/wiki/File:Fennec_Fox_Vulpes_zerda.jpg] Fennec Fox Vulpes zerda.jpg — Drew Avery ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Meerkat · Quick stand-up
+ [https://commons.wikimedia.org/wiki/File:Meerkat_(Suricata_suricatta)_Tswalu.jpg] Meerkat (Suricata suricatta) Tswalu.jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Capybara · Chill mode
+ [https://commons.wikimedia.org/wiki/File:Capybaracropped.jpg] Capybaracropped.jpg — Giles Laurent ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Red panda · Taking five
+ [https://commons.wikimedia.org/wiki/File:Red_Panda_(24986761703).jpg] Red Panda (24986761703).jpg — Mathias Appel · CC0
+
+Quokka · Good news
+ [https://commons.wikimedia.org/wiki/File:Setonix_brachyurus_on_Rottnest_Island_1.jpg] Setonix brachyurus on Rottnest Island 1.jpg — Christophe95 ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Axolotl · Happy to help
+ [https://commons.wikimedia.org/wiki/File:Axolotl_ganz.jpg] Axolotl ganz.jpg — LoKiLeCh · CC BY-SA 3.0
+
+Secretarybird · Taking notes
+ [https://commons.wikimedia.org/wiki/File:Secretary_bird_Mara_for_WC.jpg] Secretary bird Mara for WC.jpg — Sumeet Moghe ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Shoebill · Still waiting
+ [https://commons.wikimedia.org/wiki/File:Balaeniceps_rex_-Ueno_Zoo,_Tokyo,_Japan-8a.jpg] Balaeniceps rex -Ueno Zoo, Tokyo, Japan-8a.jpg — Bob Owen ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Barn owl · Night shift
+ [https://commons.wikimedia.org/wiki/File:American_Barn_Owl_(Tyto_furcata_guatemalae),_Orange_Walk.jpg] American Barn Owl (Tyto furcata guatemalae), Orange Walk.jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Snowy owl · Watching closely
+ [https://commons.wikimedia.org/wiki/File:SnowyOwlAmericanBlackDuck.jpg] SnowyOwlAmericanBlackDuck.jpg — Chuck Homler d/b/a Focus On Wildlife ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Burrowing owl · Just checking in
+ [https://commons.wikimedia.org/wiki/File:Southern_burrowing_owl_(Athene_cunicularia_cunicularia)_Colonia.jpg] Southern burrowing owl (Athene cunicularia cunicularia) Colonia.jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Puffin · Back from lunch
+ [https://commons.wikimedia.org/wiki/File:Puffin_(Fratercula_arctica).jpg] Puffin (Fratercula arctica).jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Penguin · Team huddle
+ [https://commons.wikimedia.org/wiki/File:Aptenodytes_forsteri_-Snow_Hill_Island,_Antarctica_-adults_and_juvenile-8.jpg] Aptenodytes forsteri -Snow Hill Island, Antarctica -adults and juvenile-8.jpg — Ian Duffy from UK ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Flamingo · Balancing priorities
+ [https://commons.wikimedia.org/wiki/File:Flamingos_Laguna_Colorada.jpg] Flamingos Laguna Colorada.jpg — Valdiney Pimenta ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Bald eagle · Bird's-eye view
+ [https://commons.wikimedia.org/wiki/File:Bald_eagle_about_to_fly_in_Alaska_(2016).jpg] Bald eagle about to fly in Alaska (2016).jpg — Andy Morffew ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Ostrich · Gotta run
+ [https://commons.wikimedia.org/wiki/File:Struthio_Diversity.jpg] Struthio Diversity.jpg — PaleoNeolitic (montage creator) Diego Delso ninara ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Toucan · Colour check
+ [https://commons.wikimedia.org/wiki/File:Keel-billed_toucan_(Ramphastos_sulfuratus_sulfuratus)_on_foxtail_palm_(Wodyetia_bifurcata)_Cayo.jpg] Keel-billed toucan (Ramphastos sulfuratus sulfuratus) on foxtail palm (Wodyetia bifurcata) Cayo.jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Sea turtle · Making progress
+ [https://commons.wikimedia.org/wiki/File:Green_sea_turtle_(Chelonia_mydas)_Moorea.jpg] Green sea turtle (Chelonia mydas) Moorea.jpg — Charles J. Sharp ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Tortoise · Long-term plan
+ [https://commons.wikimedia.org/wiki/File:A._gigantea_Aldabra_Giant_Tortoise.jpg] A. gigantea Aldabra Giant Tortoise.jpg — Childzy at en.wikipedia · CC BY-SA 3.0
+
+African penguin · Dressed for the call
+ [https://commons.wikimedia.org/wiki/File:Wikimania_2018,_Cape_Town_(_1050602),_crop.jpg] Wikimania 2018, Cape Town ( 1050602), crop.jpg — Matti Blume ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Wombat · Heads down
+ [https://commons.wikimedia.org/wiki/File:Vombatus_ursinus_-Maria_Island_National_Park.jpg] Vombatus ursinus -Maria Island National Park.jpg — JJ Harrison ( jjharrison89@facebook.com ) ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Koala · Do not disturb
+ [https://commons.wikimedia.org/wiki/File:Koala_climbing_tree.jpg] Koala climbing tree.jpg — Diliff ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Giant panda · Snack break
+ [https://commons.wikimedia.org/wiki/File:Grosser_Panda.JPG] Grosser Panda.JPG — J. Patrick Fischer ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Raccoon · Late-night fix
+ [https://commons.wikimedia.org/wiki/File:Raccoon_in_Central_Park_(35264).jpg] Raccoon in Central Park (35264).jpg — Rhododendrites ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Beaver · Build in progress
+ [https://commons.wikimedia.org/wiki/File:American_Beaver.jpg] American Beaver.jpg — Steve from Washington, DC, USA ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Sea otter · Floating an idea
+ [https://commons.wikimedia.org/wiki/File:Sea_Otter_(Enhydra_lutris)_(25169790524)_crop.jpg] Sea Otter (Enhydra lutris) (25169790524) crop.jpg — Marshal Hedin from San Diego ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Arctic fox · Keeping cool
+ [https://commons.wikimedia.org/wiki/File:Vulpes_lagopus_in_Iceland_(cropped_3).jpg] Vulpes lagopus in Iceland (cropped 3).jpg — Jonatan Pie ( unsplash.com/@r3dmax ) · CC0
+
+Mountain goat · Peak performance
+ [https://commons.wikimedia.org/wiki/File:Mountain_Goat,_Enchantments_Basin.jpg] Mountain Goat, Enchantments Basin.jpg — Adam Schneider ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Alpaca · Tell me more
+ [https://commons.wikimedia.org/wiki/File:Alpaca_in_Higashiyama_Zoo_-_1.jpg] Alpaca in Higashiyama Zoo - 1.jpg — KKPCW ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Llama · No drama
+ [https://commons.wikimedia.org/wiki/File:Llamas,_Vernagt-Stausee,_Italy.jpg] Llamas, Vernagt-Stausee, Italy.jpg — Andrija12345678 ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Camel · Long haul
+ [https://commons.wikimedia.org/wiki/File:Camelus_bactrianus_(55026866188).jpg] Camelus bactrianus (55026866188).jpg — Christian Ursilva from Copenhagen, Denmark ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Yak · Let's yak
+ [https://commons.wikimedia.org/wiki/File:Sarlyk_Yak2.jpg] Sarlyk Yak2.jpg — Alexandr frolov ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Siamese cat · You're on mute
+ [https://commons.wikimedia.org/wiki/File:Siamese_cat_Vaillante.JPG] Siamese cat Vaillante.JPG — Meekahoo ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Persian cat · Camera ready
+ [https://commons.wikimedia.org/wiki/File:Persialainen.jpg] Persialainen.jpg — The original uploader was Lajoma at Finnish Wikipedia . · CC BY-SA 3.0
+
+Maine Coon · Big stretch
+ [https://commons.wikimedia.org/wiki/File:M%C3%A2le_Black_Silver_Blotched_Tabby.jpeg] Mâle Black Silver Blotched Tabby.jpeg — Own work ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Shiba Inu · Much impressed
+ [https://commons.wikimedia.org/wiki/File:Taka_Shiba.jpg] Taka Shiba.jpg — Takashiba at English Wikipedia ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Corgi · Short update
+ [https://commons.wikimedia.org/wiki/File:Welsh_Pembroke_Corgi.jpg] Welsh Pembroke Corgi.jpg — Dog breed facts ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Pug · Wait, what?
+ [https://commons.wikimedia.org/wiki/File:Mops_oct09_cropped2.jpg] Mops oct09 cropped2.jpg — Mops_oct09.jpg : Dagur Brynjólfsson from Hafnarfjordur, Iceland; derivative work: Anka Friedrich ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Border collie · On it
+ [https://commons.wikimedia.org/wiki/File:Border_Collie_600.jpg] Border Collie 600.jpg — Sannse · CC BY-SA 3.0
+
+Golden retriever · Great teamwork
+ [https://commons.wikimedia.org/wiki/File:Golden_Retriever_Dukedestiny01_drvd.jpg] Golden Retriever Dukedestiny01 drvd.jpg — Dukedestiny01.jpg : "Janneke Vreugdenhil" derivative work: Anka Friedrich ([[User talk:Ankaaswe Trix Friedrich| talk ]]) ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Basset hound · Still listening
+ [https://commons.wikimedia.org/wiki/File:BassetHound_profil.jpg] BassetHound profil.jpg — Cali1008 ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Bernese mountain dog · Here for support
+ [https://commons.wikimedia.org/wiki/File:3-BerneseMountainDogInGrass.jpg] 3-BerneseMountainDogInGrass.jpg — FriendlyToaster ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Anteater · Tracking a bug
+ [https://commons.wikimedia.org/wiki/File:Myresluger2.jpg] Myresluger2.jpg — Malene Thyssen · CC BY-SA 3.0
+
+Snow leopard · Quietly observing
+ [https://commons.wikimedia.org/wiki/File:Irbis4.JPG] Irbis4.JPG — Irbis1983 ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Saturn V · Ready to ship
+ [https://commons.wikimedia.org/wiki/File:Apollo_11_Launch_-_GPN-2000-000630.jpg] Apollo 11 Launch - GPN-2000-000630.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Discovery · Launch day
+ [https://commons.wikimedia.org/wiki/File:STS-133_Space_Shuttle_Discovery_after_undocking_3_(cropped).jpg] STS-133 Space Shuttle Discovery after undocking 3 (cropped).jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Apollo 11 · Mission accomplished
+ [https://commons.wikimedia.org/wiki/File:A_Man_on_the_Moon,_AS11-40-5903_(cropped).jpg] A Man on the Moon, AS11-40-5903 (cropped).jpg — Neil A. Armstrong ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Hubble · Zooming in
+ [https://commons.wikimedia.org/wiki/File:Hubble_2009_close-up_2.jpg] Hubble 2009 close-up 2.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Space station · Remote office
+ [https://commons.wikimedia.org/wiki/File:The_station_pictured_from_the_SpaceX_Crew_Dragon_5.jpg] The station pictured from the SpaceX Crew Dragon 5.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Earthrise · Big picture
+ [https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg] NASA-Apollo8-Dec24-Earthrise.jpg — NASA/Bill Anders ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Pathfinder · Found a way
+ [https://commons.wikimedia.org/wiki/File:Mars_Pathfinder_Lander_preparations.jpg] Mars Pathfinder Lander preparations.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Moon rover · Taking it for a spin
+ [https://commons.wikimedia.org/wiki/File:Apollo15LunarRover.jpg] Apollo15LunarRover.jpg — NASA/Dave Scott; cropped by User:Bubba73 ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Red squirrel · Stashing that for later
+ [https://commons.wikimedia.org/wiki/File:Squirrel_posing.jpg] Squirrel posing.jpg — Peter Trimming ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Rabbit · Down the rabbit hole
+ [https://commons.wikimedia.org/wiki/File:Oryctolagus_cuniculus_-_euqirneto_-_419737670_(cropped).jpeg] Oryctolagus cuniculus - euqirneto - 419737670 (cropped).jpeg — euqirneto ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Kyoto · Through the gates
+ [https://commons.wikimedia.org/wiki/File:Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine,_Kyoto,_Japan.jpg] Torii path with lantern at Fushimi Inari Taisha Shrine, Kyoto, Japan.jpg — Basile Morin ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Melbourne · Right on track
+ [https://commons.wikimedia.org/wiki/File:Flinders_Station_and_trams.jpg] Flinders Station and trams.jpg — Created by Philip Mallis in 2021; cropped by HappyWaldo ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Thanjavur · Built to scale
+ [https://commons.wikimedia.org/wiki/File:Brihadisvara_Temple_during_Maha_Shivaratri-WUS03611_(edit).jpg] Brihadisvara Temple during Maha Shivaratri-WUS03611 (edit).jpg — Original: Rainer Halama Derivative work: UnpetitproleX ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Mexico City · Art direction
+ [https://commons.wikimedia.org/wiki/File:Bellas_Artes_01.jpg] Bellas Artes 01.jpg — Xavier Quetzalcoatl Contreras Castillo ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Marrakesh · Signal's strong
+ [https://commons.wikimedia.org/wiki/File:Marokko0112_(retouched).jpg] Marokko0112 (retouched).jpg — Rol1000 ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Shanghai · Across the river
+ [https://commons.wikimedia.org/wiki/File:The_Bund_2.jpg] The Bund 2.jpg — 钉钉 ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Ipiales · Bridge the divide
+ [https://commons.wikimedia.org/wiki/File:Santuario_de_Las_Lajas,_Ipiales,_Colombia,_2015-07-21,_DD_26-27_HDR.JPG] Santuario de Las Lajas, Ipiales, Colombia, 2015-07-21, DD 26-27 HDR.JPG — Diego Delso ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Beijing · Sky's the limit
+ [https://commons.wikimedia.org/wiki/File:Temple_of_Heaven_20160323_01.jpg] Temple of Heaven 20160323 01.jpg — Shujianyang ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Québec City · Checking in
+ [https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_Frontenac_02.jpg] Château Frontenac 02.jpg — Bernard Gagnon ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Kathmandu · A fresh perspective
+ [https://commons.wikimedia.org/wiki/File:Swayambhunath_2018.jpg] Swayambhunath 2018.jpg — Nabin K. Sapkota ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Accra · Open floor
+ [https://commons.wikimedia.org/wiki/File:Independence_Square,_Accra,_Ghana.JPG] Independence Square, Accra, Ghana.JPG — Rjruiziii ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Budapest · Worth a look
+ [https://commons.wikimedia.org/wiki/File:Hal%C3%A1szb%C3%A1stya_2017.jpg] Halászbástya 2017.jpg — Brian Adamson ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Osaka · Hold the fort
+ [https://commons.wikimedia.org/wiki/File:Osaka_Castle_03bs3200.jpg] Osaka Castle 03bs3200.jpg — 663highland ·  [https://creativecommons.org/licenses/by/2.5] CC BY 2.5
+
+Hội An · Lanterns on
+ [https://commons.wikimedia.org/wiki/File:10549-Hoi-An_(37621348460).jpg] 10549-Hoi-An (37621348460).jpg — xiquinhosilva ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Islamabad · Sharp angles
+ [https://commons.wikimedia.org/wiki/File:Ali_Mujtaba_WLM2017_FAISAL_MOSQUE_019.jpg] Ali Mujtaba WLM2017 FAISAL MOSQUE 019.jpg — Ali Mujtaba ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Ahmedabad · Quiet mode
+ [https://commons.wikimedia.org/wiki/File:GANDHI_ASHRAM_03.jpg] GANDHI ASHRAM 03.jpg — Umar ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Lisbon · Standing watch
+ [https://commons.wikimedia.org/wiki/File:Torre_Bel%C3%A9m_April_2009-4a.jpg] Torre Belém April 2009-4a.jpg — Alvesgaspar ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Avignon · Big room energy
+ [https://commons.wikimedia.org/wiki/File:Avignon_Palais_des_Papes_2013.jpg] Avignon Palais des Papes 2013.jpg — François de Dijon ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Los Angeles · Looking ahead
+ [https://commons.wikimedia.org/wiki/File:Griffith_observatory_2006.jpg] Griffith observatory 2006.jpg — Matthew Field ·  [https://creativecommons.org/licenses/by/2.5] CC BY 2.5
+
+Bangkok · Bright and early
+ [https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%88%E0%B8%94%E0%B8%B5%E0%B8%A2%E0%B9%8C%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%98%E0%B8%B2%E0%B8%99%E0%B8%97%E0%B8%A3%E0%B8%87%E0%B8%9B%E0%B8%A3%E0%B8%B2%E0%B8%87%E0%B8%84%E0%B9%8C%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%AD%E0%B8%A3%E0%B8%B8%E0%B8%932.jpg] เจดีย์ประธานทรงปรางค์วัดอรุณ2.jpg — Mastertongapollo ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Lahore · Room for everyone
+ [https://commons.wikimedia.org/wiki/File:Badshahi_Mosque_front_picture.jpg] Badshahi Mosque front picture.jpg — Romero Maia ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Vientiane · Golden hour
+ [https://commons.wikimedia.org/wiki/File:Pha_That_Luang,_July_2023.jpg] Pha That Luang, July 2023.jpg — Coalfruit1012 · CC0
+
+Reykjavík · Reach for it
+ [https://commons.wikimedia.org/wiki/File:Hallgrimskirkja_mai_2026.jpg] Hallgrimskirkja mai 2026.jpg — Steinninn ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Santiago · On the agenda
+ [https://commons.wikimedia.org/wiki/File:Palacio_de_La_Moneda_-_miguelreflex.jpg] Palacio de La Moneda - miguelreflex.jpg — Miguel hernandez ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Buenos Aires · Sound check
+ [https://commons.wikimedia.org/wiki/File:Fachada_del_Teatro_Col%C3%B3n_en_Buenos_Aires,_Argentina.jpg] Fachada del Teatro Colón en Buenos Aires, Argentina.jpg — EEJCC · CC0
+
+Djenné · Earth tones
+ [https://commons.wikimedia.org/wiki/File:Djenne_great_mud_mosque.jpg] Djenne great mud mosque.jpg — Ruud Zwart · CC BY-SA 3.0
+
+Barcelona · Work in progress
+ [https://commons.wikimedia.org/wiki/File:SF_maig_2_cropped.jpg] SF maig 2 cropped.jpg — Canaan ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Pawapuri · Room to reflect
+ [https://commons.wikimedia.org/wiki/File:Jal_Mandir.The_Jain_Temple_at_Pawapur,.jpg] Jal Mandir.The Jain Temple at Pawapur,.jpg — Sukumar Sardar ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Brussels · Connected dots
+ [https://commons.wikimedia.org/wiki/File:The_Atomium_during_civil_twilight_(DSCF1135).jpg] The Atomium during civil twilight (DSCF1135).jpg — Trougnouf (Benoit Brummer) ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Morondava · Taking the scenic route
+ [https://commons.wikimedia.org/wiki/File:Adansonia_grandidieri_Pat_Hooper.jpg] Adansonia grandidieri Pat Hooper.jpg — Pat Hooper from Chicago, IL, USA ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Lima · Meet in the square
+ [https://commons.wikimedia.org/wiki/File:Lima,_Peru%E2%80%A6the_Plaza_de_Armas_de_Lima_by_day_(8444360764).jpg] Lima, Peru…the Plaza de Armas de Lima by day (8444360764).jpg — Murray Foubister ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Helsinki · Clear the steps
+ [https://commons.wikimedia.org/wiki/File:Kirkko3.png] Kirkko3.png — Manster323 · CC0
+
+Chicago · Park that thought
+ [https://commons.wikimedia.org/wiki/File:Millennium_Square,_Chicago,_Illinois_(9181701264).jpg] Millennium Square, Chicago, Illinois (9181701264).jpg — Ken Lund from Reno, Nevada, USA ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Auckland · Taking it up
+ [https://commons.wikimedia.org/wiki/File:Sky_Tower,_Auckland_-_0206_(cropped).jpg] Sky Tower, Auckland - 0206 (cropped).jpg — © Jorge Royan / http://www.royan.com.ar ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Louis Armstrong · Give me a solo
+ [https://commons.wikimedia.org/wiki/File:Louis_Armstrong_in_Color_(restored).jpg] Louis Armstrong in Color (restored).jpg — Harry Warnecke / Gus Schoenbaechler ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Linus Torvalds · Send the patch
+ [https://commons.wikimedia.org/wiki/File:LinuxCon_Europe_Linus_Torvalds_03_(cropped).jpg] LinuxCon Europe Linus Torvalds 03 (cropped).jpg — Krd (photo) Von Sprat (crop/extraction) ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Serena Williams · Your serve
+ [https://commons.wikimedia.org/wiki/File:Serena-Smiling-2020.png] Serena-Smiling-2020.png — AndrewHenkelman ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Carl Sagan · Zoom out
+ [https://commons.wikimedia.org/wiki/File:Carl_Sagan_Planetary_Society.JPG] Carl Sagan Planetary Society.JPG — NASA/JPL ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Mary Jackson · Clear for takeoff
+ [https://commons.wikimedia.org/wiki/File:Mary_Jackson_1979_Portrait_(LRC-1979-B701_P_F002-07086).jpg] Mary Jackson 1979 Portrait (LRC-1979-B701 P F002-07086).jpg — NASA Langley Research Center, Bob Nye ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Mark Twain · Long story short
+ [https://commons.wikimedia.org/wiki/File:Mark_Twain_by_AF_Bradley_(cropped_2).jpg] Mark Twain by AF Bradley (cropped 2).jpg — A.F. Bradley, New York ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Viswanathan Anand · Your move
+ [https://commons.wikimedia.org/wiki/File:Viswanathan_Anand_(2016)_(cropped).jpeg] Viswanathan Anand (2016) (cropped).jpeg — Wolfgang Jekel ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Miriam Makeba · Mic is yours
+ [https://commons.wikimedia.org/wiki/File:Miriam_makeba_01.jpg] Miriam makeba 01.jpg — Paul Weinberg ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Fei-Fei Li · I see it
+ [https://commons.wikimedia.org/wiki/File:Fei-Fei_Li_at_AI_for_Good_2017.jpg] Fei-Fei Li at AI for Good 2017.jpg — ITU Pictures ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Charlie Chaplin · You're on mute
+ [https://commons.wikimedia.org/wiki/File:Charlie_Chaplin_portrait_Getty_1739411952.jpg] Charlie Chaplin portrait Getty 1739411952.jpg — Strauss-Peyton Studio ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Kalpana Chawla · Out of this world
+ [https://commons.wikimedia.org/wiki/File:Kalpana_Chawla,_NASA_photo_portrait_in_orange_suit.jpg] Kalpana Chawla, NASA photo portrait in orange suit.jpg — NASA ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Toni Morrison · Word choice matters
+ [https://commons.wikimedia.org/wiki/File:Toni_Morrison.jpg] Toni Morrison.jpg — John Mathew Smith ( celebrity-photos.com ) ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Yukihiro Matsumoto · Hidden gem
+ [https://commons.wikimedia.org/wiki/File:Yukihiro_Matsumoto_(2018).jpg] Yukihiro Matsumoto (2018).jpg — Christopher Adams ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Ella Fitzgerald · Let's improvise
+ [https://commons.wikimedia.org/wiki/File:Ella_Fitzgerald_6_(cropped).jpg] Ella Fitzgerald 6 (cropped).jpg — Carl Van Vechten ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Oscar Wilde · Touché
+ [https://commons.wikimedia.org/wiki/File:Oscar_Wilde_by_Napoleon_Sarony._Three-quarter-length_photograph,_seated_(cropped).jpg] Oscar Wilde by Napoleon Sarony. Three-quarter-length photograph, seated (cropped).jpg — Napoleon Sarony / Adam Cuerden ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Yo-Yo Ma · In sync
+ [https://commons.wikimedia.org/wiki/File:Yo-Yo_Ma_in_2018_(cropped).jpg] Yo-Yo Ma in 2018 (cropped).jpg — Joi Ito ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Jacques Cousteau · Deep dive
+ [https://commons.wikimedia.org/wiki/File:Cousteau1972_(cropped).jpg] Cousteau1972 (cropped).jpg — Hans Peters for Anefo . · CC0
+
+Barbara Liskov · Swap it in
+ [https://commons.wikimedia.org/wiki/File:Barbara_Liskov_MIT_computer_scientist_2010.jpg] Barbara Liskov MIT computer scientist 2010.jpg — Kenneth C. Zirkel ·  [https://creativecommons.org/licenses/by-sa/3.0] CC BY-SA 3.0
+
+Ursula K. Le Guin · World building
+ [https://commons.wikimedia.org/wiki/File:Ursula_Le_Guin_(3551195631)_-_Restoration.jpg] Ursula Le Guin (3551195631) - Restoration.jpg — Marian Wood Kolisch, Oregon State University Restored by Adam Cuerden ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Magnus Carlsen · Endgame ready
+ [https://commons.wikimedia.org/wiki/File:Magnus_Carlsen_Tata_2023_-_71_(cropped_v4).jpg] Magnus Carlsen Tata 2023 - 71 (cropped v4).jpg — Frans Peeters Photography ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Rabindranath Tagore · Poetic timing
+ [https://commons.wikimedia.org/wiki/File:1926_Rabindrath_Tagore.jpg] 1926 Rabindrath Tagore.jpg — Georges Chevalier ·  [https://creativecommons.org/licenses/by/4.0] CC BY 4.0
+
+Buster Keaton · Straight face
+ [https://commons.wikimedia.org/wiki/File:Busterkeaton_edit.jpg] Busterkeaton edit.jpg — Bain News Service ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+James Gosling · Coffee break?
+ [https://commons.wikimedia.org/wiki/File:James_Gosling_2008.jpg] James Gosling 2008.jpg — Peter Campbell ·  [https://creativecommons.org/licenses/by-sa/4.0] CC BY-SA 4.0
+
+Hedy Lamarr · Switch frequencies
+ [https://commons.wikimedia.org/wiki/File:Hedy_Lamarr_Publicity_Photo_for_The_Heavenly_Body_1944.jpg] Hedy Lamarr Publicity Photo for The Heavenly Body 1944.jpg — Unknown author Unknown author ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Sunita Williams · Taking up space
+ [https://commons.wikimedia.org/wiki/File:Sunita_Williams_in_2018.jpg] Sunita Williams in 2018.jpg — Robert Markowitz ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Virginia Woolf · Room to think
+ [https://commons.wikimedia.org/wiki/File:George_Charles_Beresford_-_Virginia_Woolf_in_1902_-_Restoration.jpg] George Charles Beresford - Virginia Woolf in 1902 - Restoration.jpg — George Charles Beresford / Adam Cuerden ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Roger Federer · Back to you
+ [https://commons.wikimedia.org/wiki/File:Roger_Federer_2015_(cropped).jpg] Roger Federer 2015 (cropped).jpg — Tatiana from Moscow, Russia ·  [https://creativecommons.org/licenses/by-sa/2.0] CC BY-SA 2.0
+
+Duke Ellington · Set the tempo
+ [https://commons.wikimedia.org/wiki/File:Duke_Ellington_-_publicity.JPG] Duke Ellington - publicity.JPG — Unknown author Unknown author ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Chris Hadfield · Ground control?
+ [https://commons.wikimedia.org/wiki/File:Chris_Hadfield_2011.jpg] Chris Hadfield 2011.jpg — Robert Markowitz ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Judit Polgár · Thinking ahead
+ [https://commons.wikimedia.org/wiki/File:Judit_Polg%C3%A1r_2013.jpg] Judit Polgár 2013.jpg — This photo was taken by Przemysław Jahr Autorem zdjęcia jest Przemysław Jahr Wykorzystując zdjęcie proszę podać jako autora: Przemysław Jahr / Wikimedia Commons · CC BY-SA 3.0
+
+C. V. Raman · Lightbulb moment
+ [https://commons.wikimedia.org/wiki/File:Sir_CV_Raman.JPG] Sir CV Raman.JPG — Nobel Foundation ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Lucille Ball · Hear me out
+ [https://commons.wikimedia.org/wiki/File:LDBALL1950s.jpg] LDBALL1950s.jpg — CBS Television ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+Bjarne Stroustrup · One more plus
+ [https://commons.wikimedia.org/wiki/File:Bjarne_Stroustrup_(2013).jpg] Bjarne Stroustrup (2013).jpg — ICPCNews ·  [https://creativecommons.org/licenses/by/2.0] CC BY 2.0
+
+Jane Goodall · Taking field notes
+ [https://commons.wikimedia.org/wiki/File:Deputy_Secretary_Higginbottom_Poses_for_a_Photo_With_Dr._Jane_Goodall_and_the_State_Department%27s_Global_Health_Diplomacy_Director_Jordan_in_Washington_(22365513310)_(2)_(cropped_2).jpg] Deputy Secretary Higginbottom Poses for a Photo With Dr. Jane Goodall and the State Department's Global Health Diplomacy Director Jordan in Washington (22365513310) (2) (cropped 2).jpg — U.S. Department of State from United States ·  [https://creativecommons.org/publicdomain/mark/1.0/] Public domain
+
+playground-meet-stickers/public/reactions/studio/credits.html
+
+    Studio artwork · Playground Meet
+
+Studio artwork
+
+The Studio collection features 100 illustrated avatars. The original Jensen Huang and Elon Musk stickers inspired 98 new AI-generated caricatures of tech figures and world leaders. Gestures and props are imagined for use as meeting reactions.
+
+The eight illustrated Meeting memes are original AI-generated animal characters. The app serves all of this artwork as local WebP files.
+
+Photographers and licenses for the photo stickers
+
+playground-meet-stickers/public/reactions/tech-3d/Devicon-LICENSE.txt
+The MIT License (MIT)
+
+Copyright (c) 2015 konpa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+
+this software and associated documentation files (the "Software"), to deal in
+
+the Software without restriction, including without limitation the rights to
+
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+
+the Software, and to permit persons to whom the Software is furnished to do so,
+
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

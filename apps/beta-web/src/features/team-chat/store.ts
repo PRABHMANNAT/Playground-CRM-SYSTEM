@@ -6,7 +6,7 @@ import { apiJson, ApiError, canUseMockFallback, hasAccessToken, isWorkspaceMode 
 import { useLocalProfiles } from "../accounts/localAccounts";
 import type { PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
 
-export type ChatAttachment = { id?: string; name: string; size: number; mime?: string; dataUrl?: string };
+export type ChatAttachment = { stickerId?: string; id?: string; name: string; size: number; mime?: string; dataUrl?: string };
 export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; scheduledFor?: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment; socratesReply?: PlaygroundChatAnswer };
 export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct" | "group"; members: string[]; messages: TeamMessage[]; scheduledMessages?: TeamMessage[]; unreadCount?: number };
 type WorkspaceChat = { conversations: TeamConversation[] };
@@ -103,7 +103,7 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
       return id;
     },
     send: (scope, id, text, attachment, actor = "you", scheduledFor) => {
-      if (get().liveScopes[scope]) return liveMutation(scope, `/${encodeURIComponent(id)}/messages`, { text, attachment: attachment?.id ? { id: attachment.id } : attachment, scheduledFor });
+      if (get().liveScopes[scope]) return liveMutation(scope, `/${encodeURIComponent(id)}/messages`, { text, attachment: attachment?.stickerId ? { stickerId: attachment.stickerId } : attachment?.id ? { id: attachment.id } : attachment, scheduledFor });
       if (scheduledFor) throw new Error('Scheduled messages require the shared workspace.');
       const trimmed = text.trim();
       if (!trimmed && !attachment) return;

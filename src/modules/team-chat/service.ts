@@ -4,9 +4,10 @@ import type { ProjectService } from '../projects/service.js';
 import type { AppEnv } from '../../config/env.js';
 import { JobNames, type JobDispatcher } from '../../lib/jobs/types.js';
 import { playgroundChatAnswer } from '../../../shared/playground-chat-answers.js';
+import { stickerAttachment } from '../../../shared/chat-stickers.js';
 
 const CHANNELS = [{ key: 'general', name: 'Leads', description: 'Leads and outreach' }, { key: 'product', name: 'Product', description: 'Product updates' }, { key: 'engineering', name: 'Events', description: 'Meetings and upcoming events' }];
-type AttachmentInput = { id: string } | { name: string; size: number; dataUrl: string };
+type AttachmentInput = { stickerId: string } | { id: string } | { name: string; size: number; dataUrl: string };
 export class TeamChatService {
   constructor(private readonly prisma: PrismaClient, private readonly projects: ProjectService, private readonly options?: { jobs: JobDispatcher; env: AppEnv }) {}
   private async members(projectId: string) {
@@ -68,7 +69,10 @@ export class TeamChatService {
     const thread = await this.thread(projectId, actor, key);
     if (!text.trim() && !attachment) throw new AppError(422, 'Write a message or attach a file', 'empty_message');
     let savedAttachment: Prisma.InputJsonValue | undefined;
-    if (attachment && 'id' in attachment) {
+    if (attachment && 'stickerId' in attachment) {
+      try { savedAttachment = stickerAttachment(attachment.stickerId); }
+      catch { throw new AppError(422, 'Choose a sticker from the library', 'invalid_sticker'); }
+    } else if (attachment && 'id' in attachment) {
       const upload = await this.prisma.teamChatUpload.findFirst({ where: { id: attachment.id, threadId: thread.id, userId: actor, status: 'ready' } });
       if (!upload) throw new AppError(422, 'The attachment is not ready for this conversation', 'invalid_attachment');
       savedAttachment = { id: upload.id, name: upload.name, mime: upload.mime, size: upload.size };

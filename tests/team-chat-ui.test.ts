@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../apps/beta-web/src/context/AuthContext", () => ({ useAuth: vi.fn() }));
 import { useTeamChatStore } from "../apps/beta-web/src/features/team-chat/store";
+import { stickerAttachment } from '../shared/chat-stickers.js';
 
 describe("local team chat", () => {
   let saved: Map<string, string>;
@@ -24,6 +25,14 @@ describe("local team chat", () => {
     expect(useTeamChatStore.getState().workspaces["alice:workspace-one"].conversations.find((conversation) => conversation.id === id)?.name).toBe("design-feedback");
     expect(() => useTeamChatStore.getState().createChannel("alice:workspace-one", "design-feedback", "")).toThrow("already exists");
     expect(() => useTeamChatStore.getState().createChannel("alice:workspace-one", "a", "")).toThrow("2–32");
+  });
+  it('keeps a sticker-only message after reloading browser storage', () => {
+    const scope = 'alice:workspace-one';
+    useTeamChatStore.getState().send(scope, 'dm:adhiraj:prabh', '', stickerAttachment('jensen'), 'prabh');
+    useTeamChatStore.setState({ workspaces: {} });
+    useTeamChatStore.getState().sync();
+    const message = useTeamChatStore.getState().workspaces[scope].conversations.find((conversation) => conversation.id === 'dm:adhiraj:prabh')?.messages[0];
+    expect(message).toMatchObject({ text: '', sender: 'prabh', attachment: stickerAttachment('jensen') });
   });
   it("pins messages and toggles a reaction without duplicating the sender", () => {
     const scope = "alice:workspace-one";

@@ -17,4 +17,4 @@ export function chatFileMetadata(name: string, size: number, mime = '') {
   return { name: safeName, size, mime: allowed.includes(mime) ? mime : allowed[0] };
 }
 export const chatMediaKind = (mime = '') => mime.startsWith('image/') ? 'image' : mime.startsWith('audio/') ? 'audio' : mime.startsWith('video/') ? 'video' : mime === 'application/pdf' ? 'pdf' : 'document';
-export function attachmentSummary(attachment?: { name: string; mime?: string }) { return attachment ? `${chatMediaKind(attachment.mime) === 'document' ? 'File' : chatMediaKind(attachment.mime)[0].toUpperCase() + chatMediaKind(attachment.mime).slice(1)}: ${attachment.name}` : ''; }
+export function attachmentSummary(attachment?: { name: string; mime?: string; stickerId?: string }) { return attachment?.stickerId ? `Sticker: ${attachment.name}` : attachment ? `${chatMediaKind(attachment.mime) === 'document' ? 'File' : chatMediaKind(attachment.mime)[0].toUpperCase() + chatMediaKind(attachment.mime).slice(1)}: ${attachment.name}` : ''; }

@@ -4,8 +4,14 @@ import { chatMediaKind } from '../../../../../shared/chat-media';
 import { apiJson } from '../../lib/api';
 import { attachmentUrl, chatPath } from './media';
 import type { ChatAttachment } from './store';
+import { ChatSticker } from './ChatSticker';
 
 export function ChatAttachmentView({ scope, conversationId, attachment }: { scope: string; conversationId: string; attachment: ChatAttachment }) {
+  if (attachment.stickerId) return <ChatSticker id={attachment.stickerId} />;
+  return <UploadedAttachmentView scope={scope} conversationId={conversationId} attachment={attachment} />;
+}
+
+function UploadedAttachmentView({ scope, conversationId, attachment }: { scope: string; conversationId: string; attachment: ChatAttachment }) {
   const [url, setUrl] = useState(''); const [error, setError] = useState(''); const [text, setText] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const kind = chatMediaKind(attachment.mime ?? attachment.dataUrl?.split(';')[0].slice(5) ?? '');
