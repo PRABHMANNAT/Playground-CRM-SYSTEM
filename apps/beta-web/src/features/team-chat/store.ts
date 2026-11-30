@@ -4,9 +4,10 @@ import { useAuth } from "../../context/AuthContext";
 import { FOUNDERS } from "../company/types";
 import { apiJson, ApiError, canUseMockFallback, hasAccessToken, isWorkspaceMode } from "../../lib/api";
 import { useLocalProfiles } from "../accounts/localAccounts";
+import type { PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
 
 export type ChatAttachment = { id?: string; name: string; size: number; mime?: string; dataUrl?: string };
-export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; scheduledFor?: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment };
+export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; scheduledFor?: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment; socratesReply?: PlaygroundChatAnswer };
 export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct" | "group"; members: string[]; messages: TeamMessage[]; scheduledMessages?: TeamMessage[]; unreadCount?: number };
 type WorkspaceChat = { conversations: TeamConversation[] };
 type SavedChats = Record<string, WorkspaceChat>;

@@ -3,6 +3,7 @@ import { AppError } from '../../app/errors.js';
 import type { ProjectService } from '../projects/service.js';
 import type { AppEnv } from '../../config/env.js';
 import { JobNames, type JobDispatcher } from '../../lib/jobs/types.js';
+import { playgroundChatAnswer } from '../../../shared/playground-chat-answers.js';
 
 const CHANNELS = [{ key: 'general', name: 'Leads', description: 'Leads and outreach' }, { key: 'product', name: 'Product', description: 'Product updates' }, { key: 'engineering', name: 'Events', description: 'Meetings and upcoming events' }];
 type AttachmentInput = { id: string } | { name: string; size: number; dataUrl: string };
@@ -39,7 +40,10 @@ export class TeamChatService {
       LEFT JOIN team_thread_reads r ON r.thread_id=m.thread_id AND r.user_id=${actor}::uuid
       WHERE m.thread_id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))}) AND m.delivery_status='sent' AND m.sender_user_id<>${actor}::uuid
       AND (r.user_id IS NULL OR (m.created_at,m.id)>(r.read_at,COALESCE(r.message_id,'00000000-0000-0000-0000-000000000000'::uuid))) GROUP BY m.thread_id`) : [];
-    const dto = (message: typeof pending[number]) => ({ id: message.id, sender: keyFor(message.senderUserId), text: message.text, pinned: message.pinned, reactions: message.reactions, createdAt: message.createdAt.toISOString(), ...(message.scheduledFor ? { scheduledFor: message.scheduledFor.toISOString() } : {}), ...(message.attachment ? { attachment: message.attachment } : {}) });
+    const dto = (message: typeof pending[number]) => {
+      const reply = message.deliveryStatus === 'sent' ? playgroundChatAnswer(message.text) : null;
+      return { id: message.id, sender: keyFor(message.senderUserId), text: message.text, pinned: message.pinned, reactions: message.reactions, createdAt: message.createdAt.toISOString(), ...(reply ? { socratesReply: reply } : {}), ...(message.scheduledFor ? { scheduledFor: message.scheduledFor.toISOString() } : {}), ...(message.attachment ? { attachment: message.attachment } : {}) };
+    };
     return { conversations: threads.map((thread) => ({ id: thread.key, kind: thread.kind, name: thread.name, description: thread.description,
       members: thread.kind === 'channel' ? members.map((member) => keyFor(member.userId)) : thread.memberIds.map(keyFor),
       unreadCount: counts.find((row) => row.thread_id === thread.id)?.count ?? 0,

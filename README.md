@@ -14,6 +14,8 @@ AI generation and external OAuth integrations require their own provider credent
 
 Team chat has founder direct messages, a **Both** group, and the shared **Leads**, **Product**, and **Events** channels. Unread counts and recent messages appear on Overview and in workspace notifications. Attachments support images, audio, video, PDF, DOCX, spreadsheets, presentations, and text, up to 25 MiB each. Images can be cropped before upload; DOCX previews show extracted text. Spreadsheets and presentations can be downloaded. Hosted uploads go directly to private Blob storage and require conversation access to retrieve.
 
+Tag `@Socrates` in team chat to choose three fixed Playground questions: what Playground is, five relevant competitors, and how it works. These short preset answers use founder-supplied context, include official competitor links, and work without an AI key. They appear alongside the stored question for all conversation members; other questions still require an API connection.
+
 Scheduled messages persist in PostgreSQL and are delivered by the Redis worker, with a recovery scan for overdue messages. Senders can cancel pending messages. The browser-only preview supports files up to 1 MB and does not deliver scheduled messages.
 
 Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and text files up to 25 MiB. Previews stay inside the CRM: PDF page/zoom controls, Office document and spreadsheet previews, and readable slide previews for legacy PPT. Original downloads and source-text citations remain available. Hosted uploads use private Blob storage; document parsing and lexical search work without an AI key.

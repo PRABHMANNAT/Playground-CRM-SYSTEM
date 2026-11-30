@@ -19,6 +19,16 @@
 .pg-socrates-composer-status { display:flex; align-items:center; gap:6px; padding:0 0 9px; margin-bottom:9px; border-bottom:1px solid var(--border-soft); font-size:10px; color:var(--text-muted); flex-wrap:wrap; }
 .pg-socrates-composer-status>span:first-child { color:var(--text-default); }
 .pg-socrates-composer-status>strong { font-weight:500; color:var(--text-default); margin-right:auto; }
+.pg-socrates-presets { margin-bottom:12px; }
+.pg-socrates-presets .pg-socrates-composer-status { border:0; margin-bottom:7px; padding:0; }
+.pg-socrates-preset-questions { display:flex; flex-wrap:wrap; gap:6px; }
+.pg-socrates-preset-questions>button { min-height:34px; padding:7px 10px; border:1px solid var(--border-soft); border-radius:9px; background:var(--bg-inset); color:var(--text-default); text-align:left; font-size:11px; line-height:1.4; transition:background .15s,border-color .15s; }
+.pg-socrates-preset-questions>button:hover { background:var(--tint-terracotta); border-color:var(--border-stronger); }
+.pg-socrates-preset-questions>button:focus-visible { outline:2px solid #91a84d; outline-offset:2px; }
+.pg-socrates-preset-questions>button:disabled { opacity:.5; cursor:wait; }
+.pg-socrates-chat-response.has-preset-answer { border-color:#b6c58e; background:var(--bg-card); }
+.pg-socrates-chat-response a { text-decoration:underline; text-decoration-color:#a8b77e; text-underline-offset:3px; }
+.pg-socrates-chat-response a:hover { text-decoration-color:currentColor; }
 .pg-composer-tools>.pg-socrates-mention-button.is-active { background:var(--tint-terracotta); color:var(--text-default); border-radius:8px; }
 @keyframes pg-mention-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @media (max-width:700px) { .pg-socrates-chat-response { padding:12px; gap:9px; } .pg-socrates-chat-response p { font-size:11px; } }
