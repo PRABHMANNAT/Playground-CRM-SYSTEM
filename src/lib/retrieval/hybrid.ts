@@ -93,6 +93,7 @@ async function retrieveDocumentChunks(
   isClientContext: boolean,
   docWeight: number
 ): Promise<RetrievalCandidate[]> {
+  if (!queryEmbedding.length) return [];
   // Fetch candidate chunks using raw pgvector cosine distance.
   // We also select the cosine distance so we can compute a real vector similarity score.
   const visibilityFilter = isClientContext ? "AND d.visibility = 'shared_with_client'" : "";
@@ -1140,6 +1141,7 @@ async function retrieveMessages(
   topK: number,
   commWeight: number
 ): Promise<RetrievalCandidate[]> {
+  if (!queryEmbedding.length) return [];
   const messages = await prisma.communicationMessage.findMany({
     where: { projectId, bodyText: { not: "" }, isDeletedByProvider: false },
     orderBy: { sentAt: "desc" },

@@ -1,5 +1,6 @@
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
+import { DEFAULT_GROQ_GENERATION_MODEL, DEFAULT_GROQ_TRANSCRIPTION_MODEL, GROQ_GENERATION_MODELS, generationProviderName } from "../lib/ai/providers.js";
 
 loadEnv();
 
@@ -208,6 +209,9 @@ const envSchema = z.object({
   SIGNUP_ALLOWED_EMAIL_DOMAINS: z.string().default(""),
   PASSWORD_HASH_COST: z.coerce.number().int().min(8).max(15).default(12),
   OPENAI_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().trim().optional(),
+  GROQ_GENERATION_MODEL: z.enum(GROQ_GENERATION_MODELS).default(DEFAULT_GROQ_GENERATION_MODEL),
+  GROQ_TRANSCRIPTION_MODEL: z.enum(["whisper-large-v3", "whisper-large-v3-turbo"]).default(DEFAULT_GROQ_TRANSCRIPTION_MODEL),
   OPENAI_GENERATION_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().default("gpt-4o-mini-transcribe"),
@@ -747,11 +751,11 @@ const envSchema = z.object({
       });
     }
 
-    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && !value.OPENAI_API_KEY) {
+    if ((value.ORCHESTRA_PROFILE === "mvp_beta" || value.MVP_BETA_MODE) && !generationProviderName(value)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["OPENAI_API_KEY"],
-        message: "Production beta requires OPENAI_API_KEY for Socrates generation and embeddings"
+        message: "Production beta requires GROQ_API_KEY or OPENAI_API_KEY for Socrates generation"
       });
     }
 
@@ -771,7 +775,7 @@ const envSchema = z.object({
       });
     }
 
-    const usesOpenAiGeneration = Boolean(value.OPENAI_API_KEY);
+    const usesOpenAiGeneration = generationProviderName(value) === "openai";
     const generationModelFields = ["SOCRATES_MODEL_FAST", "SOCRATES_MODEL_HIGH_QUALITY", "SOCRATES_MODEL_FALLBACK", "SOCRATES_CLASSIFIER_MODEL", "SOCRATES_SUMMARY_MODEL", "VSCODE_SOCRATES_MODEL"] as const;
 
     for (const field of generationModelFields) {
@@ -860,7 +864,8 @@ const envSchema = z.object({
       "SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M",
       "SOCRATES_EMBEDDING_COST_PER_1M"
     ] as const) {
-      if (value[field] <= 0 && value.OPENAI_API_KEY) {
+      const usesOpenAi = field === "SOCRATES_EMBEDDING_COST_PER_1M" ? Boolean(value.OPENAI_API_KEY) : generationProviderName(value) === "openai";
+      if (value[field] <= 0 && usesOpenAi) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],

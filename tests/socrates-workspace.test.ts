@@ -18,12 +18,19 @@ describe('Socrates workspace preparation', () => {
   it('reports real workspace counts and API-pending state without exposing configuration', async () => {
     const { service, context } = fixture();
     const status = await service.status('project', 'prabh');
-    expect(status.ai).toEqual({ available: false, state: 'awaiting_api_key' });
+    expect(status.ai).toMatchObject({ available: false, provider: null, embeddings: false, state: 'awaiting_api_key' });
     expect(status.sources).toEqual({ documents: 2, notes: 3, tasks: 4, leads: 5, meetings: 6 });
     expect(status.features).toMatchObject({ drafts: true, history: true, approvalRequired: true, webResearch: false });
     expect(context.services.projectService.ensureProjectMemberCanUseSocrates).toHaveBeenCalledWith('project', 'prabh');
     expect(context.prisma.projectContextEntry.count).toHaveBeenCalledWith({ where: { projectId: 'project', deletedAt: null } });
     expect(JSON.stringify(status)).not.toContain('OPENAI_API_KEY');
+  });
+  it('reports Groq generation without exposing the credential or claiming vector search', async () => {
+    const { service, context } = fixture();
+    Object.assign(context.env, { GROQ_API_KEY: 'test-groq-secret' });
+    const status = await service.status('project', 'prabh');
+    expect(status.ai).toEqual({ available: true, provider: 'groq', embeddings: false, reason: null, state: 'connected' });
+    expect(JSON.stringify(status)).not.toContain('test-groq-secret');
   });
   it('checks project authorization before querying workspace data', async () => {
     const { context, service } = fixture(); context.services.projectService.ensureProjectMemberCanUseSocrates.mockRejectedValue(new Error('Access denied'));

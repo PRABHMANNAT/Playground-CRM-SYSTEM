@@ -1,4 +1,5 @@
 import type { AiModelTask, AiModelTier } from "./ai-ops-schemas.js";
+import { DEFAULT_GROQ_GENERATION_MODEL, generationProviderName } from "../ai/providers.js";
 
 export interface AiModelStrategyEnv {
   SOCRATES_MODEL_FAST?: string;
@@ -11,13 +12,15 @@ export interface AiModelStrategyEnv {
   SOCRATES_ENABLE_EVIDENCE_ONLY_DEGRADED_MODE?: boolean;
   OPENAI_API_KEY?: string;
   OPENAI_GENERATION_MODEL?: string;
+  GROQ_API_KEY?: string;
+  GROQ_GENERATION_MODEL?: string;
 }
 
 export interface AiModelSelection {
   task: AiModelTask;
   tier: AiModelTier;
   model: string;
-  provider: "openai" | "mock" | "deterministic";
+  provider: "groq" | "openai" | "mock" | "deterministic";
   strategy: string;
   rationale: string[];
 }
@@ -70,6 +73,8 @@ export function getModelForTask(
 }
 
 function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategyEnv) {
+  if (tier === "deterministic_fallback") return "deterministic";
+  if (env.GROQ_API_KEY) return env.GROQ_GENERATION_MODEL || DEFAULT_GROQ_GENERATION_MODEL;
   const openAiGenerationModel = env.OPENAI_API_KEY ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
   if (task === "message_classification" || task === "thread_classification") {
     return openAiGenerationModel || env.SOCRATES_CLASSIFIER_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
@@ -79,14 +84,12 @@ function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategy
   }
   if (tier === "high_quality") return openAiGenerationModel || env.SOCRATES_MODEL_HIGH_QUALITY || env.SOCRATES_MODEL_FAST || "mock-high-quality";
   if (tier === "fallback") return openAiGenerationModel || env.SOCRATES_MODEL_FALLBACK || env.SOCRATES_MODEL_FAST || "mock-fallback";
-  if (tier === "deterministic_fallback") return "deterministic";
   return openAiGenerationModel || env.SOCRATES_MODEL_FAST || "mock-fast";
 }
 
 function providerForTier(tier: AiModelTier, env: AiModelStrategyEnv): AiModelSelection["provider"] {
   if (tier === "deterministic_fallback") return "deterministic";
-  if (env.OPENAI_API_KEY) return "openai";
-  return "mock";
+  return generationProviderName(env) ?? "mock";
 }
 
 export function validateProductionModelConfig(env: AiModelStrategyEnv) {

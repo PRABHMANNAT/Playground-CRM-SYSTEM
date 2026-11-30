@@ -6,6 +6,7 @@ import { internalAuthGuard } from '../../app/auth.js';
 import { rateLimitRouteOptions } from '../../app/security.js';
 import { projectParamsSchema, sessionParamsSchema } from './schemas.js';
 import { socratesChatMetadata } from '../../../shared/socrates-session.js';
+import { aiConnectionStatus } from '../../lib/ai/providers.js';
 
 export const socratesDraftSchema = z.object({ content: z.string().max(8000), title: z.string().trim().min(1).max(120).optional(), revision: z.number().int().min(0) }).strict();
 export class SocratesWorkspaceService {
@@ -20,7 +21,8 @@ export class SocratesWorkspaceService {
       prisma.projectRelationship.count({ where: { projectId, deletedAt: null } }),
       prisma.projectEvent.count({ where: { projectId } }),
     ]);
-    return { ai: { available: Boolean(env.OPENAI_API_KEY), state: env.OPENAI_API_KEY ? 'connected' : 'awaiting_api_key' }, features: { drafts: true, history: true, citations: true, approvalRequired: true, webResearch: false }, sources: { documents, notes, tasks, leads, meetings } };
+    const ai = aiConnectionStatus(env);
+    return { ai: { ...ai, state: ai.available ? 'connected' : 'awaiting_api_key' }, features: { drafts: true, history: true, citations: true, approvalRequired: true, webResearch: false }, sources: { documents, notes, tasks, leads, meetings } };
   }
   async draft(projectId: string, id: string, actor: string, input?: z.infer<typeof socratesDraftSchema>) {
     await this.context.services.projectService.ensureProjectMemberCanUseSocrates(projectId, actor);

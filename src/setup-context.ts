@@ -235,7 +235,7 @@ export function buildContext(input: {
   );
 
   const services = {
-    teamChatService: new TeamChatService(input.prisma, projectService, { jobs, env: input.env }),
+    teamChatService: new TeamChatService(input.prisma, projectService, { jobs, env: input.env, socrates: socratesService }),
     workspaceService,
     auditService,
     authService: new AuthService(input.prisma, input.env, auditService),

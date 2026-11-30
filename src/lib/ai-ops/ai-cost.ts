@@ -11,7 +11,7 @@ export interface AiPricing {
   rerankPer1K: number;
 }
 
-type PricingEnv = Partial<Record<
+type PricingEnv = { GROQ_API_KEY?: string; GROQ_GENERATION_MODEL?: string } & Partial<Record<
   | "SOCRATES_MODEL_FAST_INPUT_COST_PER_1M"
   | "SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M"
   | "SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M"
@@ -36,13 +36,17 @@ export function estimateTokens(input: string | null | undefined) {
 }
 
 export function pricingFromEnv(env: PricingEnv): AiPricing {
+  // Groq publishes the same model price across the CRM's generation tiers.
+  const groq = !env.GROQ_API_KEY ? null : env.GROQ_GENERATION_MODEL === "openai/gpt-oss-120b"
+    ? { input: 0.15, output: 0.6 }
+    : { input: 0.075, output: 0.3 };
   return {
-    fastInputPer1M: numeric(env.SOCRATES_MODEL_FAST_INPUT_COST_PER_1M, 0),
-    fastOutputPer1M: numeric(env.SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M, 0),
-    highQualityInputPer1M: numeric(env.SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M, 0),
-    highQualityOutputPer1M: numeric(env.SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M, 0),
-    fallbackInputPer1M: numeric(env.SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M, 0),
-    fallbackOutputPer1M: numeric(env.SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M, 0),
+    fastInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_FAST_INPUT_COST_PER_1M, 0),
+    fastOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M, 0),
+    highQualityInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M, 0),
+    highQualityOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M, 0),
+    fallbackInputPer1M: groq?.input ?? numeric(env.SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M, 0),
+    fallbackOutputPer1M: groq?.output ?? numeric(env.SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M, 0),
     embeddingPer1M: numeric(env.SOCRATES_EMBEDDING_COST_PER_1M, 0),
     rerankPer1K: numeric(env.SOCRATES_RERANK_COST_PER_1K, 0)
   };

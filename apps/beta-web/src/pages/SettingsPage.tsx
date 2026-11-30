@@ -12,7 +12,7 @@ import { Toaster, useToastStore } from "../components/ui/Toaster";
 
 type CalendarConnection = { id: string; provider: string; status: string; accountLabel: string; lastError: string | null };
 export function SettingsPage() {
-  const { activeProject, capabilities } = useAuth();
+  const { activeProject, capabilities, ai } = useAuth();
   const { projectId, preview, canEdit } = useCompany();
   const { mode, setMode } = useThemeStore();
   const { add: toast } = useToastStore();
@@ -65,7 +65,7 @@ export function SettingsPage() {
       <section className="hq-settings-section"><h2 className="hq-eyebrow">Workspace</h2><div className="hq-settings-card"><p className="text-[19px] font-medium">{activeProject?.name ?? "Playground CRM"}</p>
         <div className="hq-settings-row"><span className="flex items-center gap-2"><Database size={17} />Database</span><span className="hq-metadata">{preview ? "Preview" : "PostgreSQL · Connected"}</span></div>
         <div className="hq-settings-row"><span>Access</span><span className="hq-metadata">{preview ? "Individual local sign-ins" : "Workspace members"}</span></div>
-        <div className="hq-settings-row"><span>Socrates</span><span className="hq-metadata">{capabilities?.ai.available ? "OpenAI connected" : "API key needed"}</span></div>
+        <div className="hq-settings-row"><span>Socrates</span><span className="hq-metadata">{ai?.available ? ai.provider === "groq" ? "Groq connected" : ai.provider === "openai" ? "OpenAI connected" : "AI connected" : ai?.reason ?? "Checking connection"}</span></div>
         <div className="hq-settings-row"><span>Files</span><span className="hq-metadata">{capabilities?.storage === "s3" ? "Cloud storage" : "Local persistent storage"}</span></div>
         <div className="hq-settings-row"><span>Appearance</span><select aria-label="Appearance" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       </div></section>

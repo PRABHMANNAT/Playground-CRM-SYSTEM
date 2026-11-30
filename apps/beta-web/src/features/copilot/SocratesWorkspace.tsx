@@ -21,7 +21,7 @@ const prompts = [
 ];
 export function SocratesWorkspace({ renderMessage, returnTo }: { renderMessage: (message: Message) => ReactNode; returnTo: string | null }) {
   const { projectId, preview } = useCompany();
-  const { user, capabilities } = useAuth();
+  const { user, ai } = useAuth();
   const { busy, loading, error, send, stop, fresh, load, saveDraft, savingDraft } = useCopilot();
   const { conversations, activeId } = useChatStore();
   const { draft, setDraft, context } = useCopilotStore();
@@ -39,7 +39,7 @@ export function SocratesWorkspace({ renderMessage, returnTo }: { renderMessage: 
   const messages = conversation?.messages ?? [];
   const working = busy || savingDraft;
   const saved = Boolean(conversation?.draftSavedAt && conversation.savedDraft === draft);
-  const available = !preview && Boolean(capabilities?.ai.available && (status?.ai.available ?? true));
+  const available = !preview && Boolean(ai?.available && (status?.ai.available ?? true));
   useEffect(() => {
     if (!projectId || preview) return;
     const controller = new AbortController(); setStatus(null); setStatusError('');

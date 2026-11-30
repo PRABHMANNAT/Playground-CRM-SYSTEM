@@ -110,6 +110,9 @@ export const registerDiscussionRoutes: FastifyPluginAsync = async (app) => {
     const result = await services.socratesService.adviseOnDiscussion(projectId, actor, {
       kind: item.kind, title: item.title, body: item.body, options: item.options,
       feedback: item.feedback.slice(0, 8).map(({ body, userId }) => ({ role: userId === item.otherPartyId ? 'other participant' : 'reviewer', body: body.slice(0, 1200) })),
+    }).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'ai_request_failed') return { advice: null };
+      throw error;
     });
     return envelope({ generated: Boolean(result.advice), points: result.advice ?? guide[item.kind] });
   }));

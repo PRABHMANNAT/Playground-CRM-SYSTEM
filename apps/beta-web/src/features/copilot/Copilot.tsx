@@ -63,8 +63,8 @@ function CopilotMessage({ message: m }: { message: Message }) {
 }
 export function CopilotConversation({ full = false }: { full?: boolean }) {
   const navigate = useNavigate();
-  const { capabilities } = useAuth();
-  const aiAvailable = capabilities?.ai.available ?? false;
+  const { ai } = useAuth();
+  const aiAvailable = ai?.available ?? false;
   const { preview } = useCompany(); const { busy, loading, error, send, stop, fresh, load } = useCopilot();
   const { conversations, activeId } = useChatStore(); const { draft, setDraft, context } = useCopilotStore();
   const [showHistory, setShowHistory] = useState(false); const end = useRef<HTMLDivElement>(null);
@@ -79,7 +79,7 @@ export function CopilotConversation({ full = false }: { full?: boolean }) {
       {!messages.length && <div className="copilot-welcome"><h2>Ask Socrates</h2><div className="copilot-suggestions">{suggestions.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}</div><small>{preview ? "AI is unavailable in preview." : "Uses company sources. Edits require approval. Web research unavailable."}</small></div>}
       {messages.map((message) => <CopilotMessage key={message.id} message={message} />)}<div ref={end} />
     </div>
-    {!preview && !aiAvailable && <div role="status" className="copilot-error">{capabilities?.ai.reason ?? "Socrates is not connected."}</div>}
+    {!preview && !aiAvailable && <div role="status" className="copilot-error">{ai?.reason ?? "Checking the Socrates connection…"}</div>}
     {error && <div role="alert" className="copilot-error">{error}</div>}
     <form className="copilot-composer" onSubmit={(e) => { e.preventDefault(); void send(draft); }}><textarea aria-label="Message Socrates" placeholder={context.selection?.ids.length ? "Ask about your selection…" : "Ask Socrates…"} value={draft} maxLength={8000} rows={3} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) void send(draft); } }} /><footer><span>{preview ? "Preview" : "Company context · Approval required"}</span>{busy ? <button type="button" onClick={stop} aria-label="Stop response"><Square size={13} /></button> : <button type="submit" disabled={!draft.trim() || preview || !aiAvailable} aria-label="Send to Socrates"><ArrowUp size={16} /></button>}</footer></form>
   </div>;

@@ -5,11 +5,11 @@ import { socratesMentionRanges } from './socratesMention';
 import { PLAYGROUND_CHAT_ANSWERS, type PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
 import './socrates-chat-mention.css';
 
-export function SocratesMentionPicker({ onSelect }: { onSelect: () => void }) {
+export function SocratesMentionPicker({ onSelect, connected }: { onSelect: () => void; connected?: boolean }) {
   return <div id="socrates-mention-options" className="pg-socrates-mention-picker" role="listbox" aria-label="Mention an agent">
     <button type="button" id="socrates-mention-option" role="option" aria-selected="true" onMouseDown={(event) => event.preventDefault()} onClick={onSelect}>
       <span className="pg-socrates-chat-avatar" aria-hidden="true"><SocratesLogo size={14} /></span>
-      <span><strong>Socrates <small>Agent</small></strong><span>3 Playground answers ready</span></span>
+      <span><strong>Socrates <small>Agent</small></strong><span>{connected ? 'Ask a question' : '3 Playground answers ready'}</span></span>
       <CornerDownLeft size={15} aria-hidden="true" />
     </button>
   </div>;
@@ -31,10 +31,13 @@ function PresetAnswerText({ reply }: { reply: PlaygroundChatAnswer }) {
   }) : reply.answer}</p>;
 }
 
-export function SocratesChatResponse({ reply }: { reply: PlaygroundChatAnswer | null }) {
-  return <aside className={`pg-socrates-chat-response ${reply ? 'has-preset-answer' : ''}`} aria-label={reply ? 'Socrates preset answer' : 'Socrates response status'}>
+export function SocratesChatResponse({ reply, answer, failed, connected }: { reply: PlaygroundChatAnswer | null; answer?: string; failed?: boolean; connected?: boolean }) {
+  const hasAnswer = Boolean(reply || answer);
+  return <aside className={`pg-socrates-chat-response ${hasAnswer ? 'has-preset-answer' : ''}`} aria-label={reply ? 'Socrates preset answer' : answer ? 'Socrates AI answer' : 'Socrates response status'}>
     <span className="pg-socrates-chat-avatar" aria-hidden="true"><SocratesLogo size={14} /></span>
-    <div><header><strong>Socrates</strong><span>{reply ? 'Preset' : 'Agent'}</span></header>{reply ? <PresetAnswerText reply={reply} /> : <><p>Choose a preset question below. Other questions need an API connection.</p><span className="pg-socrates-api-state"><Unplug size={12} aria-hidden="true" />API not connected</span></>}</div>
+    <div><header><strong>Socrates</strong><span>{reply ? 'Preset' : answer ? 'AI' : 'Agent'}</span></header>
+      {reply ? <PresetAnswerText reply={reply} /> : answer ? <p>{answer}</p> : failed ? <p>Couldn’t answer this question. Send it again to retry.</p> : connected ? <p>No AI reply yet.</p> : <><p>Choose a preset question below. Other questions need an API connection.</p><span className="pg-socrates-api-state"><Unplug size={12} aria-hidden="true" />API not connected</span></>}
+    </div>
   </aside>;
 }
 

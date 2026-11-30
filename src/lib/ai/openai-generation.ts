@@ -4,28 +4,35 @@ import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
 import type { GenerationInput, GenerationProvider } from "./provider.js";
 import { AppError } from "../../app/errors.js";
+import { GROQ_BASE_URL } from "./providers.js";
 
 const DEFAULT_OPENAI_GENERATION_MODEL = "gpt-4o-mini";
 
 export class OpenAiGenerationProvider implements GenerationProvider {
   private readonly client: OpenAI;
 
-  constructor(private readonly env: AppEnv) {
-    this.client = new OpenAI({ apiKey: env.OPENAI_API_KEY! });
+  constructor(private readonly env: AppEnv, private readonly groq = false) {
+    this.client = new OpenAI(groq
+      ? { apiKey: env.GROQ_API_KEY!, baseURL: GROQ_BASE_URL, maxRetries: 0 }
+      : { apiKey: env.OPENAI_API_KEY! });
   }
 
   async generateObject<TSchema extends z.ZodTypeAny>(input: GenerationInput<TSchema>) {
     try {
       const abortController = new AbortController();
-      const timeout = input.timeoutMs
-        ? setTimeout(() => abortController.abort(), input.timeoutMs)
+      const timeoutMs = input.timeoutMs ?? (this.groq ? 30_000 : undefined);
+      const timeout = timeoutMs
+        ? setTimeout(() => abortController.abort(), timeoutMs)
         : null;
       const onAbort = () => abortController.abort();
       input.signal?.addEventListener("abort", onAbort, { once: true });
       if (input.signal?.aborted) abortController.abort();
       try {
         const request = {
-          model: this.resolveModel(input.model), max_tokens: input.maxOutputTokens ?? 4000,
+          model: this.resolveModel(input.model),
+          ...(this.groq
+            ? { max_completion_tokens: (input.maxOutputTokens ?? 4000) + 768, reasoning_effort: "low" as const }
+            : { max_tokens: input.maxOutputTokens ?? 4000 }),
           response_format: { type: "json_object" as const },
           messages: [{ role: "system" as const, content: this.buildSystemPrompt(input.systemPrompt) }, { role: "user" as const, content: input.prompt }]
         };
@@ -49,7 +56,7 @@ export class OpenAiGenerationProvider implements GenerationProvider {
       }
     } catch (error) {
       if (input.signal?.aborted) throw error;
-      if (this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production") {
+      if (this.groq || this.env.AUTH_MODE === "workspace" || this.env.NODE_ENV === "production") {
         throw new AppError(503, "Socrates could not complete the AI request. Check the API connection and try again.", "ai_request_failed");
       }
       return input.schema.parse(input.fallback());
@@ -57,6 +64,7 @@ export class OpenAiGenerationProvider implements GenerationProvider {
   }
 
   private resolveModel(model: string | undefined) {
+    if (this.groq) return this.env.GROQ_GENERATION_MODEL;
     if (model && !model.toLowerCase().includes("claude")) {
       return model;
     }

@@ -6,6 +6,7 @@ import { OpenAiTranscriptionProvider } from "./openai-transcription.js";
 import { UnavailableEmbeddingProvider, UnavailableGenerationProvider, UnavailableTranscriptionProvider } from "./unavailable.js";
 
 export function createGenerationProvider(env: AppEnv) {
+  if (env.GROQ_API_KEY) return new OpenAiGenerationProvider(env, true);
   if (env.OPENAI_API_KEY) {
     return new OpenAiGenerationProvider(env);
   }
@@ -18,10 +19,11 @@ export function createEmbeddingProvider(env: AppEnv) {
     return new OpenAiEmbeddingProvider(env);
   }
 
-  return env.AUTH_MODE === "workspace" || env.NODE_ENV === "production" ? new UnavailableEmbeddingProvider() : new MockEmbeddingProvider();
+  return env.GROQ_API_KEY || env.AUTH_MODE === "workspace" || env.NODE_ENV === "production" ? new UnavailableEmbeddingProvider() : new MockEmbeddingProvider();
 }
 
 export function createTranscriptionProvider(env: AppEnv) {
+  if (env.GROQ_API_KEY) return new OpenAiTranscriptionProvider(env, true);
   if (env.OPENAI_API_KEY) {
     return new OpenAiTranscriptionProvider(env);
   }
