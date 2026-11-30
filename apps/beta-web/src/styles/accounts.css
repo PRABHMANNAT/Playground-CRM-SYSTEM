@@ -70,3 +70,7 @@
 .pg-topbar-profile { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; transition: transform .15s; }
 .pg-topbar-profile:hover { transform: translateY(-1px); }
 @media(max-width:800px) { .pg-personal-settings { padding: 24px 16px 32px; } }
+
+/* The supplied Playground symbol is white on a transparent background. */
+.pg-login-brand > span { border: 0; background: transparent; backdrop-filter: none; }
+.pg-login-brand > span > img { display: block; width: 42px; height: 42px; object-fit: contain; }
