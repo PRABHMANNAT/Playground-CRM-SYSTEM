@@ -18,13 +18,13 @@ export const useRailStore = create<{ isExpanded: boolean; setExpanded: (value: b
 const ITEMS = [
   { label: "Overview", route: "/dashboard", Icon: LayoutGrid },
   { label: "Team chat", route: "/team-chat", Icon: MessagesSquare },
-  { label: "Connections", route: "/connections", Icon: UsersRound },
-  { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
-  { label: "Tasks", route: "/tasks", Icon: ListChecks },
-  { label: "Conflicts & Doubts", route: "/conflicts", Icon: Scale },
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },
-  { label: "Memory", route: "/memory", Icon: Database },
   { label: "Meet", route: "/meet", Icon: Video },
+  { label: "Tasks", route: "/tasks", Icon: ListChecks },
+  { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
+  { label: "Memory", route: "/memory", Icon: Database },
+  { label: "Connections", route: "/connections", Icon: UsersRound },
+  { label: "Conflicts & Doubts", route: "/conflicts", Icon: Scale },
   { label: "Socrates", route: "/socrates", Icon: SocratesNavIcon },
 ];
 export function PlaygroundMark() {
