@@ -17,6 +17,7 @@ export type WorkspaceRecord = {
   name: string; owner: Owner; status: string; category: string; notes: string;
   company?: string; contact?: string; lastContacted?: string; nextAction?: string; followUpDate?: string;
   priority?: string; deadline?: string; workType?: string;
+  plannedDate?: string; planLocked?: boolean;
   /** Read-only attribution. Local preview records it without changing API write payloads. */
   assignment?: TaskAssignment;
 };
@@ -24,6 +25,17 @@ export type RecordPatch = Partial<Omit<WorkspaceRecord, "id" | "version" | "crea
 export type RecordOperation = { kind: RecordKind; op: "create" | "update" | "delete" | "restore"; id?: string; version?: number; values?: RecordPatch };
 export type WorkspaceSnapshot = { relationships: WorkspaceRecord[]; tasks: WorkspaceRecord[]; truncated: boolean; expenses?: Array<{ currency: string; amount: string }>; revenue?: null };
 export type WorkspaceBatchResult = { records: Array<{ kind: RecordKind; record: WorkspaceRecord; deleted: boolean }>; undo: RecordOperation[] };
+export function taskPlanError(values: RecordPatch, before?: WorkspaceRecord | null) {
+  const plannedDate = values.plannedDate ?? before?.plannedDate ?? "";
+  const locked = values.planLocked ?? before?.planLocked ?? false;
+  if (before?.planLocked && locked && plannedDate !== before.plannedDate) {
+    return { status: 409, message: "Unlock the planned date before moving this task.", code: "task_plan_locked" };
+  }
+  if (locked && !plannedDate) {
+    return { status: 422, message: "Plan this task for a date before locking it.", code: "task_plan_date_required" };
+  }
+  return null;
+}
 export type WorkspaceContext = {
   page: "dashboard" | "pipeline" | "tasks" | "calendar" | "socrates" | "memory" | "meet" | "settings";
   founder?: string; filters?: { owner?: string; category?: string; status?: string; query?: string; deadline?: string; workType?: string };

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useCal
 import { apiJson } from "../../lib/api";
 import { useCompany } from "../company/CompanyContext";
 import { useAuth } from "../../context/AuthContext";
-import { type TaskActor, type RecordOperation, type WorkspaceBatchResult, type WorkspaceRecord, type WorkspaceSnapshot } from "../../../../../shared/workspace";
+import { taskPlanError, type TaskActor, type RecordOperation, type WorkspaceBatchResult, type WorkspaceRecord, type WorkspaceSnapshot } from "../../../../../shared/workspace";
 import { newRecord } from "./columns";
 import { withTaskAssignment } from "./taskAssignment";
 const EMPTY: WorkspaceSnapshot = { relationships: [], tasks: [], truncated: false };
@@ -61,10 +61,14 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
             const rows = op.kind === "task" ? snapshotRef.current.tasks : snapshotRef.current.relationships;
             const existing = rows.find((r) => r.id === op.id) ?? deletedPreview.current.get(op.id ?? "");
             if (op.op !== "create" && (!existing || existing.version !== op.version)) throw new Error("This row changed. Refresh and try again.");
+            if (op.kind === "task" && op.values) {
+              const error = taskPlanError(op.values, existing);
+              if (error) throw new Error(error.message);
+            }
             let record = { ...newRecord(op.kind), ...existing, ...op.values, id: existing?.id ?? crypto.randomUUID(), version: (existing?.version ?? 0) + 1, createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString() } as WorkspaceRecord;
             if (op.kind === "task" && (op.op === "create" || op.op === "update")) record = withTaskAssignment(record, existing, taskActor);
             const inverse: RecordOperation = { kind: op.kind, id: record.id, version: record.version, op: op.op === "create" ? "delete" : op.op === "delete" ? "restore" : op.op === "restore" ? "delete" : "update" };
-            if (op.op === "update") inverse.values = Object.fromEntries(Object.keys(op.values ?? {}).map((key) => [key, existing?.[key as keyof WorkspaceRecord]]));
+            if (op.op === "update") inverse.values = Object.fromEntries(Object.keys(op.values ?? {}).map((key) => [key, key === "plannedDate" ? existing?.plannedDate ?? "" : key === "planLocked" ? existing?.planLocked ?? false : existing?.[key as keyof WorkspaceRecord]]));
             result.records.push({ kind: op.kind, record, deleted: op.op === "delete" }); result.undo.unshift(inverse);
           }
           for (const item of result.records) if (item.deleted) deletedPreview.current.set(item.record.id, item.record);
