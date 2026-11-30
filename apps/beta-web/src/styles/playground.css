@@ -141,6 +141,7 @@ button:disabled { cursor:not-allowed; }
 .workspace-category-tabs { gap:7px; padding:0 0 16px; margin:0; border-bottom:none; }
 .workspace-category-tabs button { padding:8px 13px; border-radius:9px; border-bottom:none; font-size:12px; color:var(--text-muted); }
 .workspace-category-tabs button[aria-current=page] { background:var(--pg-ink); color:#f3f5ec; }
+.workspace-category-tabs button[aria-current=page] > small { background:#e9efd9; color:#252a20; }
 .workspace-toolbar { gap:9px; padding:13px 0; border-bottom:1px solid var(--border-soft); }
 .workspace-view-switch { border-radius:9px; background:var(--bg-inset); padding:3px; }
 .workspace-view-switch button { border-radius:6px; }
