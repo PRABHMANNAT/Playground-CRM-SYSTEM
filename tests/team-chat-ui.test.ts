@@ -38,9 +38,13 @@ describe("local team chat", () => {
     const scope = "alice:workspace-one";
     useTeamChatStore.getState().send(scope, "general", "Keep this decision close");
     const id = useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0].id;
-    useTeamChatStore.getState().togglePin(scope, "general", id);
+    useTeamChatStore.getState().setPin(scope, "general", id, true);
+    useTeamChatStore.getState().setPin(scope, "general", id, true);
     useTeamChatStore.getState().toggleReaction(scope, "general", id, "👍");
     expect(useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0]).toMatchObject({ pinned: true, reactions: { "👍": ["you"] } });
+    useTeamChatStore.getState().setPin(scope, "general", id, false);
+    useTeamChatStore.getState().sync();
+    expect(useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0].pinned).toBe(false);
     useTeamChatStore.getState().toggleReaction(scope, "general", id, "👍");
     expect(useTeamChatStore.getState().workspaces[scope].conversations[0].messages[0].reactions["👍"]).toEqual([]);
   });

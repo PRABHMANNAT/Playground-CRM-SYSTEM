@@ -31,13 +31,14 @@ describe('Playground preset chat answers', () => {
   });
   it('returns shared answers without extra messages or exposing scheduled replies', async () => {
     const message = { id: 'question-1', threadId: 'thread-1', text: '@Socrates What is Playground?', senderUserId: 'prabh', createdAt: new Date(), deliveryStatus: 'sent', pinned: false, reactions: {}, scheduledFor: null };
+    const oldPin = { ...message, id: 'old-pin', pinned: true, createdAt: new Date(Date.now() - 100000) };
     const scheduled = { ...message, id: 'scheduled-1', deliveryStatus: 'pending', scheduledFor: new Date(Date.now() + 60000) };
     const members = ['prabh', 'veer', 'adhiraj'].map((id) => ({ userId: id, user: { id, founderKey: id, displayName: id } }));
     const thread = { id: 'thread-1', key: 'group:founders', name: 'Both', description: '', kind: 'group', memberIds: members.map((member) => member.userId), messages: [message] };
     const prisma = {
       projectMember: { findMany: vi.fn().mockResolvedValue(members) },
       teamThread: { findMany: vi.fn().mockImplementation((query) => Promise.resolve(query.include ? [{ ...thread, messages: [message] }] : ['general', 'product', 'engineering', 'group:founders', 'dm:prabh:veer', 'dm:adhiraj:prabh', 'dm:adhiraj:veer'].map((key) => ({ key })))), upsert: vi.fn() },
-      teamMessage: { findMany: vi.fn().mockImplementation((query) => Promise.resolve(query.where.senderUserId === 'prabh' ? [scheduled] : [])), create: vi.fn() },
+      teamMessage: { findMany: vi.fn().mockImplementation((query) => Promise.resolve(query.where.pinned ? [oldPin] : query.where.senderUserId === 'prabh' ? [scheduled] : [])), create: vi.fn() },
       $queryRaw: vi.fn().mockResolvedValue([]),
     };
     const permission = vi.fn().mockResolvedValue({ projectRole: 'manager' });
@@ -45,6 +46,7 @@ describe('Playground preset chat answers', () => {
     for (const actor of ['prabh', 'veer']) {
       const result = await service.list('11111111-1111-4111-8111-111111111111', actor);
       expect(result.conversations[0].messages[0].socratesReply?.id).toBe('about');
+      expect(result.conversations[0].olderPinnedMessages).toEqual([expect.objectContaining({ id: 'old-pin', pinned: true })]);
       if (actor === 'prabh') expect(result.conversations[0].scheduledMessages[0]).not.toHaveProperty('socratesReply');
       else expect(result.conversations[0].scheduledMessages).toHaveLength(0);
     }

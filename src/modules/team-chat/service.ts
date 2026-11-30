@@ -35,7 +35,10 @@ export class TeamChatService {
     const keyFor = (id: string) => members.find((member) => member.userId === id)?.user.founderKey ?? id;
     const threads = await this.prisma.teamThread.findMany({ where: { projectId, OR: [{ kind: 'channel' }, { memberIds: { has: actor } }] }, orderBy: { createdAt: 'asc' }, include: { messages: { where: { deliveryStatus: 'sent' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 200, include: { sender: { select: { id: true, founderKey: true } } } } } });
     const ids = threads.map((thread) => thread.id);
-    const pending = await this.prisma.teamMessage.findMany({ where: { threadId: { in: ids }, senderUserId: actor, deliveryStatus: 'pending' }, orderBy: { scheduledFor: 'asc' }, take: 100 });
+    const [pending, pinned] = await Promise.all([
+      this.prisma.teamMessage.findMany({ where: { threadId: { in: ids }, senderUserId: actor, deliveryStatus: 'pending' }, orderBy: { scheduledFor: 'asc' }, take: 100 }),
+      this.prisma.teamMessage.findMany({ where: { threadId: { in: ids }, deliveryStatus: 'sent', pinned: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
+    ]);
     const counts = ids.length ? await this.prisma.$queryRaw<Array<{ thread_id: string; count: number }>>(Prisma.sql`
       SELECT m.thread_id, COUNT(*)::int AS count FROM team_messages m
       LEFT JOIN team_thread_reads r ON r.thread_id=m.thread_id AND r.user_id=${actor}::uuid
@@ -45,11 +48,16 @@ export class TeamChatService {
       const reply = message.deliveryStatus === 'sent' ? playgroundChatAnswer(message.text) : null;
       return { id: message.id, sender: keyFor(message.senderUserId), text: message.text, pinned: message.pinned, reactions: message.reactions, createdAt: message.createdAt.toISOString(), ...(reply ? { socratesReply: reply } : {}), ...(message.scheduledFor ? { scheduledFor: message.scheduledFor.toISOString() } : {}), ...(message.attachment ? { attachment: message.attachment } : {}) };
     };
-    return { conversations: threads.map((thread) => ({ id: thread.key, kind: thread.kind, name: thread.name, description: thread.description,
-      members: thread.kind === 'channel' ? members.map((member) => keyFor(member.userId)) : thread.memberIds.map(keyFor),
-      unreadCount: counts.find((row) => row.thread_id === thread.id)?.count ?? 0,
-      messages: thread.messages.reverse().map(dto), scheduledMessages: pending.filter((message) => message.threadId === thread.id).map(dto),
-    })) };
+    return { conversations: threads.map((thread) => {
+      const recentIds = new Set(thread.messages.map((message) => message.id));
+      return { id: thread.key, kind: thread.kind, name: thread.name, description: thread.description,
+        members: thread.kind === 'channel' ? members.map((member) => keyFor(member.userId)) : thread.memberIds.map(keyFor),
+        unreadCount: counts.find((row) => row.thread_id === thread.id)?.count ?? 0,
+        messages: thread.messages.reverse().map(dto),
+        olderPinnedMessages: pinned.filter((message) => message.threadId === thread.id && !recentIds.has(message.id)).map(dto),
+        scheduledMessages: pending.filter((message) => message.threadId === thread.id).map(dto),
+      };
+    }) };
   }
   async thread(projectId: string, actor: string, key: string) {
     await this.projects.ensureProjectMemberCanUseSocrates(projectId, actor);
@@ -116,6 +124,18 @@ export class TeamChatService {
   async recoverDueScheduled() {
     const due = await this.prisma.teamMessage.findMany({ where: { deliveryStatus: 'pending', scheduledFor: { lte: new Date() } }, select: { id: true }, take: 50 });
     for (const message of due) await this.deliverScheduled(message.id);
+  }
+  async setMessagePin(projectId: string, actor: string, key: string, messageId: string, pinned: boolean) {
+    const thread = await this.thread(projectId, actor, key);
+    const where = { id: messageId, threadId: thread.id, deliveryStatus: 'sent' };
+    const changed = await this.prisma.teamMessage.updateMany({
+      where: { ...where, pinned: !pinned },
+      data: { pinned, version: { increment: 1 } },
+    });
+    if (!changed.count && !await this.prisma.teamMessage.findFirst({ where, select: { id: true } })) {
+      throw new AppError(404, 'Message not found', 'message_not_found');
+    }
+    return { pinned };
   }
   async mutateMessage(projectId: string, actor: string, key: string, messageId: string, emoji?: string) {
     const thread = await this.thread(projectId, actor, key);

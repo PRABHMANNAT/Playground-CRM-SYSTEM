@@ -1,0 +1,42 @@
+.pg-thread-actions .pg-chat-pins-button {
+  position: relative;
+}
+
+.pg-chat-pins-button > span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 14px;
+  padding: 1px 3px;
+  border-radius: 7px;
+  background: var(--tint-purple);
+  color: var(--text-default);
+  font-size: 9px;
+  line-height: 12px;
+}
+
+.pg-chat-earlier-pin {
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 18px;
+  padding-top: 10px;
+}
+
+.pg-chat-earlier-pin > p {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-bottom: 18px;
+}
+
+.pg-chat-message:focus, #pg-chat-pins:focus {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.pg-message-actions > button:disabled {
+  opacity: .5;
+}
+
+@media (hover: none) {
+  .pg-chat-message > .pg-message-actions { opacity: 1; }
+}

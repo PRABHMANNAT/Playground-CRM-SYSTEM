@@ -8,7 +8,7 @@ import type { PlaygroundChatAnswer } from '../../../../../shared/playground-chat
 
 export type ChatAttachment = { stickerId?: string; id?: string; name: string; size: number; mime?: string; dataUrl?: string };
 export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; scheduledFor?: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment; socratesReply?: PlaygroundChatAnswer };
-export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct" | "group"; members: string[]; messages: TeamMessage[]; scheduledMessages?: TeamMessage[]; unreadCount?: number };
+export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct" | "group"; members: string[]; messages: TeamMessage[]; olderPinnedMessages?: TeamMessage[]; scheduledMessages?: TeamMessage[]; unreadCount?: number };
 type WorkspaceChat = { conversations: TeamConversation[] };
 type SavedChats = Record<string, WorkspaceChat>;
 const STORAGE_KEY = "playground-team-chat-v1";
@@ -49,7 +49,7 @@ type ChatStore = {
   send: (scope: string, conversationId: string, text: string, attachment?: ChatAttachment, actor?: string, scheduledFor?: string) => void | Promise<void>;
   markRead: (scope: string, conversationId: string, messageId: string) => Promise<void>;
   cancelScheduled: (scope: string, conversationId: string, messageId: string) => Promise<void>;
-  togglePin: (scope: string, conversationId: string, messageId: string) => void | Promise<void>;
+  setPin: (scope: string, conversationId: string, messageId: string, pinned: boolean) => void | Promise<void>;
   toggleReaction: (scope: string, conversationId: string, messageId: string, emoji: string, actor?: string) => void | Promise<void>;
   sync: () => void;
 };
@@ -119,7 +119,28 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
       await get().refreshLive(scope);
     },
     cancelScheduled: async (scope, id, messageId) => { await liveMutation(scope, `/${encodeURIComponent(id)}/scheduled/${messageId}/cancel`, {}); },
-    togglePin: (scope, id, messageId) => get().liveScopes[scope] ? liveMutation(scope, `/${encodeURIComponent(id)}/messages/${messageId}/pin`, {}) : update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: !message.pinned } : message) })),
+    setPin: (scope, id, messageId, pinned) => {
+      const applyPin = (conversation: TeamConversation, value: boolean): TeamConversation => ({
+        ...conversation,
+        messages: conversation.messages.map((message) => message.id === messageId ? { ...message, pinned: value } : message),
+        olderPinnedMessages: value ? conversation.olderPinnedMessages : conversation.olderPinnedMessages?.filter((message) => message.id !== messageId),
+      });
+      if (!get().liveScopes[scope]) return update(scope, id, (conversation) => applyPin(conversation, pinned));
+      return (async () => {
+        const result = await apiJson<{ pinned?: boolean }>(`${endpoint(scope)}/${encodeURIComponent(id)}/messages/${messageId}/pin`, {
+          method: "POST",
+          body: JSON.stringify({ pinned }),
+        });
+        // Ignore polls started before the server confirmed this pin state.
+        refreshSequence.set(scope, (refreshSequence.get(scope) ?? 0) + 1);
+        set((state) => {
+          const workspace = state.workspaces[scope];
+          if (!workspace) return state;
+          const conversations = workspace.conversations.map((conversation) => conversation.id === id ? applyPin(conversation, result.pinned ?? pinned) : conversation);
+          return { workspaces: { ...state.workspaces, [scope]: { conversations } } };
+        });
+      })();
+    },
     toggleReaction: (scope, id, messageId, emoji, actor = "you") => get().liveScopes[scope] ? liveMutation(scope, `/${encodeURIComponent(id)}/messages/${messageId}/reaction`, { emoji }) : update(scope, id, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => {
       if (message.id !== messageId) return message;
       const participants = message.reactions[emoji] ?? [];

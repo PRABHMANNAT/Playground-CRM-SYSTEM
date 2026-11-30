@@ -64,9 +64,18 @@ export const registerTeamChatRoutes: FastifyPluginAsync = async (app) => {
     const result = await media.content(projectId, request.authUser!.userId, conversationId!, uploadId);
     return reply.header('Cache-Control', 'private, no-store').header('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(result.name)}`).type(result.mime).send(result.buffer);
   }));
-  for (const action of ["pin", "reaction"] as const) app.post(`${base}/:conversationId/messages/:messageId/${action}`, internalAuthGuard(async (request) => {
+  app.post(`${base}/:conversationId/messages/:messageId/pin`, internalAuthGuard(async (request) => {
     const { projectId, conversationId, messageId } = params.parse(request.params);
-    const emoji = action === "reaction" ? z.object({ emoji: z.enum(["👍", "❤️", "🙌", "🎉", "👀", "✅"]) }).strict().parse(request.body).emoji : undefined;
+    const { pinned } = z.object({ pinned: z.boolean().optional() }).strict().parse(request.body ?? {});
+    const actor = request.authUser!.userId;
+    const data = pinned === undefined
+      ? await service.mutateMessage(projectId, actor, conversationId!, messageId!)
+      : await service.setMessagePin(projectId, actor, conversationId!, messageId!, pinned);
+    return { data, meta: null, error: null };
+  }));
+  app.post(`${base}/:conversationId/messages/:messageId/reaction`, internalAuthGuard(async (request) => {
+    const { projectId, conversationId, messageId } = params.parse(request.params);
+    const { emoji } = z.object({ emoji: z.enum(["👍", "❤️", "🙌", "🎉", "👀", "✅"]) }).strict().parse(request.body);
     return { data: await service.mutateMessage(projectId, request.authUser!.userId, conversationId!, messageId!, emoji), meta: null, error: null };
   }));
 };
