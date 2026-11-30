@@ -35,6 +35,14 @@ PLAYGROUND_API_ORIGIN=http://127.0.0.1:5177
 npm --prefix apps/beta-web run dev -- --host 127.0.0.1 --port 5178 --strictPort
 ```
 
+### Copy selected tasks to a hosted workspace
+
+Local and hosted tasks live in separate databases. With a destination access token for the original creator and assigner in `CRM_TASK_SYNC_ACCESS_TOKEN`, preview the copy by supplying one `--title` for each task. Add `--apply` to copy the missing tasks. The destination keeps any tasks with matching titles. Tasks with record links require those links to be recreated separately.
+
+```powershell
+node --env-file=.playground/backend.env --import tsx scripts/sync-workspace-tasks.ts --project playground-hq --target https://crmsystem-seven.vercel.app --title "Example task"
+```
+
 The previous browser-only preview remains available through `scripts/build-vercel.mjs` and `deploy/vercel.ui-only.json`. Browser preview data is retained on the original device; it is not automatically imported into the shared workspace.
 
 ## Vercel
