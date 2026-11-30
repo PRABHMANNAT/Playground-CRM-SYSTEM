@@ -7,6 +7,8 @@ export interface Doc {
   mimeType?: string;
   type: "prd" | "srs" | "spec";
   size: string;
+  sizeBytes?: number;
+  createdAt?: string;
   pages: number;
   status: "ready" | "processing" | "failed";
   uploadedBy: string;

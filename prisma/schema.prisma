@@ -996,6 +996,7 @@ model Project {
   memorySections MemorySection[]
   memoryPlacements MemoryPlacement[]
   pipelineSettings ProjectPipelineSettings?
+  memoryLinks   MemoryLink[]
   discussions   WorkspaceDiscussion[]
   documents     Document[]
   documentVersions DocumentVersion[]
@@ -1250,6 +1251,20 @@ model MemoryPlacement {
   @@unique([sectionId, sourceKind, sourceId])
   @@index([projectId, sourceKind, sourceId])
   @@map("memory_placements")
+}
+
+model MemoryLink {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  title           String   @db.VarChar(160)
+  url             String   @db.VarChar(2048)
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, url])
+  @@index([projectId, createdAt])
+  @@map("memory_links")
 }
 
 model WorkspaceDiscussion {

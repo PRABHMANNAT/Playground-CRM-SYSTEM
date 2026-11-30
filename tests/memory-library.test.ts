@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryLibraryService } from '../src/modules/documents/library.js';
-import { MEMORY_ASSETS, PLAYGROUND_COMPANY_CONTEXT } from '../shared/memory-library.js';
+import { MEMORY_ASSETS, PLAYGROUND_COMPANY_CONTEXT, parseChatGptLink } from '../shared/memory-library.js';
 import { memoryFileMetadata } from '../shared/document-files.js';
 import { parseDocumentBuffer } from '../src/lib/parsers/index.js';
 import { assertDocumentBufferSafe } from '../src/lib/parsers/file-safety.js';
@@ -21,6 +21,7 @@ function fixture() {
       deleteMany: vi.fn().mockImplementation(({ where }) => { for (let index = placements.length - 1; index >= 0; index--) if (placements[index].sectionId === where.sectionId && placements[index].projectId === where.projectId && placements[index].sourceKind === where.sourceKind && placements[index].sourceId === where.sourceId) placements.splice(index, 1); return Promise.resolve({ count: 1 }); }),
     },
     document: { findFirst: vi.fn().mockResolvedValue(null) }, projectContextEntry: { findFirst: vi.fn().mockResolvedValue(null) },
+    memoryLink: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: 'new-link' }) },
     project: { findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: 'org' }) }, $transaction: vi.fn(),
   };
   db.$transaction.mockImplementation((action) => action(db));
@@ -29,6 +30,19 @@ function fixture() {
   return { db, placements, permissions, audit, service: new MemoryLibraryService(db as any, permissions as any, audit as any) };
 }
 describe('shared Memory library', () => {
+  it('accepts ChatGPT URLs and rejects impersonated sites, alternate schemes and credentials', () => {
+    expect(parseChatGptLink(' https://chatgpt.com/share/example?x=24#message ')?.href).toBe('https://chatgpt.com/share/example?x=24#message');
+    expect(parseChatGptLink('https://chat.openai.com/c/example')?.hostname).toBe('chat.openai.com');
+    for (const invalid of ['https://chatgpt.com.other.test/path', 'https://chatgpt.com@other.test/', 'https://person@chatgpt.com/', 'https://chatgpt.com:3010/', 'http://chatgpt.com/', 'javascript:alert(1)']) expect(parseChatGptLink(invalid)).toBeNull();
+  });
+  it('checks membership and section ownership before saving links', async () => {
+    const { service, db, permissions } = fixture();
+    await expect(service.createLink('project', 'actor', { url: 'https://chatgpt.com/c/example', title: 'Example', sectionId: 'foreign' })).rejects.toMatchObject({ statusCode: 404 });
+    permissions.ensureProjectMemberCanUploadContext.mockRejectedValueOnce(new Error('Access denied'));
+    await expect(service.createLink('project', 'outsider', { url: 'https://chatgpt.com/c/example', title: '' })).rejects.toThrow('Access denied');
+    await expect(service.organize('project', 'actor', { sourceKind: 'link', sourceId: 'foreign' }, 'images', 'copy', null)).rejects.toMatchObject({ statusCode: 404 });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
   it('seeds named sections and starter assets only when the section is first created', async () => {
     const { service, db } = fixture(); await service.list('project', 'actor');
     expect(db.memorySection.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: {}, create: expect.objectContaining({ name: 'Image assets', placements: { create: [{ projectId: 'project', sourceKind: 'asset', sourceId: 'harbor-billboard' }] } }) }));

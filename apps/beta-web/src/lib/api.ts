@@ -531,6 +531,8 @@ function toDoc(row: any): Doc {
     fileName,
     mimeType: version.mimeType,
     size: fileSize > 0 ? (fileSize < 1024 * 1024 ? `${Math.max(1, Math.round(fileSize / 1024))} KB` : `${(fileSize / 1024 / 1024).toFixed(1)} MB`) : "Uploaded",
+    sizeBytes: fileSize || undefined,
+    createdAt: row.createdAt ?? version.createdAt,
     pages: version.pageCount ?? 1,
     status: ["failed", "partial"].includes(version.status) ? "failed" : version.status === "ready" ? "ready" : "processing",
     uploadedBy: "Project member",
