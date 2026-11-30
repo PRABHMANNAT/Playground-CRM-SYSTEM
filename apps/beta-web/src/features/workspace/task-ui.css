@@ -108,3 +108,11 @@
 @media(prefers-reduced-motion:reduce) { .hq-dialog.pg-new-task-dialog .pg-task-member-options>label,.hq-dialog.pg-new-task-dialog>form>footer>.workspace-primary { transition:none; transform:none; } }
 
 @media(max-width:450px) { .hq-dialog.pg-new-task-dialog>form>footer { flex-wrap:wrap; }.hq-dialog.pg-new-task-dialog>form>footer>.pg-task-creator { flex-basis:100%; margin-bottom:3px; } }
+
+/* Deadline warnings retain a text label as well as color. */
+.pg-task-deadline-badge { display:inline-flex; flex-shrink:0; align-items:center; gap:4px; padding:4px 7px; border:1px solid #e4aaa1; border-radius:6px; background:#fff0ed; color:#a22d23; font-size:10px; font-weight:600; line-height:1; white-space:nowrap; }
+.pg-task-deadline-badge[data-urgency="overdue"] { background:#a22d23; border-color:#a22d23; color:#fff; }
+.workspace-sheet-row[data-deadline-urgency] .workspace-cell.is-name { box-shadow:inset 3px 0 0 #c14a3c; }
+.workspace-sheet-row[data-deadline-urgency] .workspace-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.workspace-board-card[data-deadline-urgency] { border-color:#e4aaa1; }
+.workspace-board-card>.pg-task-deadline-badge { margin-top:10px; }
