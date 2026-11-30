@@ -995,6 +995,7 @@ model Project {
   members       ProjectMember[]
   memorySections MemorySection[]
   memoryPlacements MemoryPlacement[]
+  pipelineSettings ProjectPipelineSettings?
   discussions   WorkspaceDiscussion[]
   documents     Document[]
   documentVersions DocumentVersion[]
@@ -3450,6 +3451,15 @@ model ProjectClientShare {
   @@index([orgId, status])
   @@index([expiresAt])
   @@map("project_client_shares")
+}
+
+model ProjectPipelineSettings {
+  projectId String @id @map("project_id") @db.Uuid
+  revision Int
+  data Json
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_pipeline_settings")
 }
 
 model ProjectRelationship {

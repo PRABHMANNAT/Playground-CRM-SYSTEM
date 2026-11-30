@@ -5,6 +5,14 @@ import type { AuditService } from "../audit/service.js";
 import { batchSchema, relationshipValues, taskValues } from "./schemas.js";
 import { taskPlanError, type RecordKind, type RecordLink, type RecordOperation, type RecordPatch, type WorkspaceRecord, type WorkspaceBatchResult, type WorkspaceSnapshot } from "../../../shared/workspace.js";
 import { withTaskAssignment } from "../../../shared/task-assignment.js";
+import { readPipelineSettings } from "./pipeline.js";
+
+async function validateCategory(db: Prisma.TransactionClient, projectId: string, category: unknown) {
+  if (typeof category !== "string" || !category.startsWith("custom-")) return;
+  if (!(await readPipelineSettings(db, projectId)).categories.some((entry) => entry.key === category)) {
+    throw new AppError(422, "Select a category from this Pipeline.", "invalid_pipeline_category");
+  }
+}
 const statusToDb = { "To do": "open", "In progress": "in_progress", Blocked: "blocked", Done: "done" } as const;
 const statusFromDb = { open: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? "";
@@ -44,6 +52,7 @@ export class WorkspaceService {
     const parsed = batchSchema.parse({ operations });
     const before: Array<{ kind: RecordKind; id: string; name: string; values: RecordPatch }> = [];
     for (const op of parsed.operations) {
+      if (op.kind === "relationship") await validateCategory(this.prisma, projectId, op.values?.category);
       if (op.id) {
         const row = await this.find(this.prisma, projectId, op.kind, op.id);
         if (!row || row.deletedAt) throw new AppError(404, "Record not found in this workspace", "record_not_found");
@@ -64,6 +73,7 @@ export class WorkspaceService {
       const result: WorkspaceBatchResult = { records: [], undo: [] };
       for (const op of parsed.operations) {
         const values: RecordPatch = (op.kind === "task" ? taskValues : relationshipValues).parse(op.values ?? {});
+        if (op.kind === "relationship") await validateCategory(tx, projectId, values.category);
         await this.validateLinks(tx, projectId, values.links);
         const existing = op.id ? await this.find(tx, projectId, op.kind, op.id) : null;
         if (op.op !== "create" && (!existing || (op.op === "restore" ? !existing.deletedAt : !!existing.deletedAt))) throw new AppError(404, "Record not found in this workspace", "record_not_found");

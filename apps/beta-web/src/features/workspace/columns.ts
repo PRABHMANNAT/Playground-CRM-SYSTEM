@@ -1,5 +1,5 @@
 import { OWNERS, PRIORITIES, RELATIONSHIP_CATEGORIES, RELATIONSHIP_STATUSES, TASK_CATEGORIES, TASK_STATUSES, WORK_TYPES, type RecordKind, type RecordPatch, type WorkspaceRecord } from "../../../../../shared/workspace";
-export type Column = { key: keyof RecordPatch | "assignedBy"; label: string; width: number; type?: "date" | "select"; options?: readonly string[]; readOnly?: boolean };
+export type Column = { key: keyof RecordPatch | "assignedBy"; label: string; width: number; type?: "date" | "select"; options?: readonly string[]; optionLabels?: Record<string, string>; readOnly?: boolean };
 const owner: Column = { key: "owner", label: "Owner", width: 128, type: "select", options: ["", ...OWNERS] };
 export const PIPELINE_COLUMNS: Column[] = [
   { key: "name", label: "Name", width: 220 }, { key: "company", label: "Company", width: 180 }, { key: "contact", label: "Contact", width: 225 },
@@ -13,12 +13,13 @@ export const TASK_COLUMNS: Column[] = [{ key: "name", label: "Task", width: 300 
   { key: "category", label: "Category", width: 155, type: "select", options: TASK_CATEGORIES }, { key: "notes", label: "Notes", width: 300 }];
 export const WORK_TYPE_COLUMN: Column = { key: "workType", label: "Work type", width: 160, type: "select", options: WORK_TYPES };
 export function fieldValue(row: WorkspaceRecord, key: Column["key"]): string { if (key === "assignedBy") return row.assignment?.assignedBy?.name ?? ""; const value = row[key]; return typeof value === "string" ? value : ""; }
+export function optionLabel(column: Column, value: string) { return column.optionLabels?.[value] ?? value; }
 export function parseCell(column: Column, value: string): string {
   if (column.readOnly) throw new Error(`${column.label} is recorded automatically and cannot be edited.`);
   const clean = value.trim();
   if (column.type === "select") {
-    const match = column.options?.find((v) => v.toLowerCase() === clean.toLowerCase() || column.key === "owner" && v === "" && clean.toLowerCase() === "unassigned");
-    if (match === undefined) throw new Error(`${column.label}: choose ${column.options?.filter(Boolean).join(", ")}.`);
+    const match = column.options?.find((v) => v.toLowerCase() === clean.toLowerCase() || optionLabel(column, v).toLowerCase() === clean.toLowerCase() || column.key === "owner" && v === "" && clean.toLowerCase() === "unassigned");
+    if (match === undefined) throw new Error(`${column.label}: choose ${column.options?.filter(Boolean).map((value) => optionLabel(column, value)).join(", ")}.`);
     return match;
   }
   if (column.type === "date" && clean) {

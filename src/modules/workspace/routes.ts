@@ -2,9 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { internalAuthGuard } from "../../app/auth.js";
 import { batchSchema } from "./schemas.js";
+import { registerPipelineRoutes } from "./pipeline.js";
 import type { RecordOperation } from "../../../shared/workspace.js";
 const params = z.object({ projectId: z.string().uuid(), kind: z.enum(["relationship", "task"]), id: z.string().uuid() });
 export const registerWorkspaceRoutes: FastifyPluginAsync = async (app) => {
+  await registerPipelineRoutes(app);
   app.get("/projects/:projectId/workspace/records", internalAuthGuard(async (req) => {
     const { projectId } = params.pick({ projectId: true }).parse(req.params);
     return { data: await req.appContext.services.workspaceService.list(projectId, req.authUser!.userId), meta: null, error: null };
