@@ -15,6 +15,90 @@
   line-height: 12px;
 }
 
+.pg-chat-pins-button:disabled {
+  opacity: .45;
+}
+
+.pg-chat-details > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 0;
+  padding: 10px 14px;
+  background: var(--bg-card);
+}
+
+.pg-chat-details .pg-chat-about {
+  padding: 15px 14px 14px;
+}
+
+.pg-chat-about > .pg-local-pill {
+  margin-top: 6px;
+}
+
+#pg-chat-pins {
+  padding: 14px;
+}
+
+#pg-chat-pins h4 {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+#pg-chat-pins h4 > span {
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-chat-pin-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-chat-pin-list .pg-pinned-message {
+  margin: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 8px 30px 8px 10px;
+  background: var(--bg-inset);
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.pg-chat-pin-list .pg-pinned-message:hover,
+.pg-chat-pin-list .pg-pinned-message[aria-current=true] {
+  background: var(--tint-purple);
+  border-color: color-mix(in srgb, var(--purple) 35%, var(--border-soft));
+}
+
+.pg-chat-pin-list .pg-pinned-message:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+
+.pg-chat-pin-list .pg-pinned-message > span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.pg-chat-pin-list .pg-pinned-message > p {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.pg-chat-pin-list .pg-pinned-message > svg {
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--text-muted);
+}
+
 .pg-chat-earlier-pin {
   border-bottom: 1px solid var(--border-soft);
   margin-bottom: 18px;
@@ -27,10 +111,14 @@
   margin-bottom: 18px;
 }
 
-.pg-chat-message:focus, #pg-chat-pins:focus {
-  outline: 2px solid var(--purple);
-  outline-offset: 3px;
-  border-radius: 12px;
+.pg-chat-message.is-pin-target > .pg-message-content {
+  border-radius: 10px;
+  outline: 1px solid color-mix(in srgb, var(--purple) 55%, transparent);
+  outline-offset: 5px;
+}
+
+.pg-chat-message.is-pin-target:focus {
+  outline: none;
 }
 
 .pg-message-actions > button:disabled {

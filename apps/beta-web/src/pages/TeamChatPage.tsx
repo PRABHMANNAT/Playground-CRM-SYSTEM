@@ -50,8 +50,6 @@ export function TeamChatPage() {
   const fileBusy = mediaDraft !== null;
   const [sending, setSending] = useState(false);
   const [pinJump, setPinJump] = useState<{ conversationId: string; messageId: string }>();
-  const [pinsRequested, setPinsRequested] = useState(0);
-  const focusedPinsRequest = useRef(0);
   const pendingPins = useRef(new Set<string>());
   const [pinRequests, setPinRequests] = useState<ReadonlySet<string>>(() => new Set());
   const sendInFlight = useRef(false);
@@ -78,8 +76,11 @@ export function TeamChatPage() {
     ...(active?.messages.filter((message) => message.pinned).reverse() ?? []),
     ...(active?.olderPinnedMessages ?? []),
   ];
-  const earlierPin = !messageSearch && pinJump?.conversationId === conversationId
-    ? active?.olderPinnedMessages?.find((message) => message.id === pinJump.messageId)
+  const selectedPinId = pinJump?.conversationId === conversationId && pinned.some((message) => message.id === pinJump.messageId)
+    ? pinJump.messageId
+    : undefined;
+  const earlierPin = !messageSearch && selectedPinId
+    ? active?.olderPinnedMessages?.find((message) => message.id === selectedPinId)
     : undefined;
   const authorName = (sender: string) => sender === "you" ? "Local preview" : profiles.find((profile) => profile.id === sender)?.displayName ?? FOUNDERS.find((founder) => founder.id === sender)?.name ?? sender;
   const draftKey = `playground-team-drafts-v1:${scope}:${actor}`;
@@ -114,7 +115,11 @@ export function TeamChatPage() {
     const caret = pendingMentionCaret.current; pendingMentionCaret.current = null;
     composer.current?.focus(); composer.current?.setSelectionRange(caret, caret);
   }, [draft]);
-  useEffect(() => { if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight; }, [conversationId, active?.messages.length]);
+  const lastMessageId = active?.messages.at(-1)?.id;
+  useLayoutEffect(() => {
+    const area = scrollArea.current;
+    if (area && !selectedPinId) area.scrollTop = area.scrollHeight;
+  }, [conversationId, lastMessageId, selectedPinId]);
   function select(id: string) { setParams({ channel: id }); setPinJump(undefined); setShowConversations(false); setMessageSearch(""); setShowSearch(false); setError(""); setShowEmoji(false); setShowStickers(false); setDismissedMention(true); setMentionCaret(0); }
   async function attempt(action: () => void | Promise<void>) { try { await action(); setError(""); } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save this change."); } }
   async function changePin(message: TeamMessage) {
@@ -133,23 +138,24 @@ export function TeamChatPage() {
     if (window.matchMedia("(max-width: 1200px)").matches) setShowDetails(false);
     setPinJump({ conversationId, messageId: message.id });
   }
+  function jumpToNextPin() {
+    const current = pinned.findIndex((message) => message.id === selectedPinId);
+    const next = pinned[current + 1] ?? pinned[0];
+    if (next) jumpToPin(next);
+  }
   useLayoutEffect(() => {
-    if (pinJump?.conversationId !== conversationId) return;
-    const message = document.getElementById(`message-${pinJump.messageId}`);
-    message?.scrollIntoView({ block: "center" });
-    message?.focus({ preventScroll: true });
-  }, [pinJump, conversationId]);
-  useLayoutEffect(() => {
-    if (!showDetails || pinsRequested === focusedPinsRequest.current) return;
-    focusedPinsRequest.current = pinsRequested;
-    const pins = document.getElementById("pg-chat-pins");
-    pins?.scrollIntoView({ block: "nearest" });
-    pins?.focus({ preventScroll: true });
-  }, [pinsRequested, showDetails]);
+    const area = scrollArea.current;
+    if (!area || !selectedPinId) return;
+    const message = area.querySelector<HTMLElement>(`#${CSS.escape(`message-${selectedPinId}`)}`);
+    if (!message) return;
+    const top = message.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    area.scrollTop += top - 16;
+    message.focus({ preventScroll: true });
+  }, [pinJump, selectedPinId]);
   async function submitMessage(scheduledFor?: string) {
     if (!active || sendInFlight.current || fileBusy || !draft.trim() && !attachment) return;
     sendInFlight.current = true; setSending(true);
-    try { await useTeamChatStore.getState().send(scope, conversationId, draft, attachment, actor, scheduledFor); updateDraft(""); setAttachments((current) => ({ ...current, [conversationId]: undefined })); setShowEmoji(false); setShowStickers(false); setError(""); composer.current?.focus(); }
+    try { await useTeamChatStore.getState().send(scope, conversationId, draft, attachment, actor, scheduledFor); if (!scheduledFor) setPinJump(undefined); updateDraft(""); setAttachments((current) => ({ ...current, [conversationId]: undefined })); setShowEmoji(false); setShowStickers(false); setError(""); composer.current?.focus(); }
     finally { sendInFlight.current = false; setSending(false); }
   }
   function send() { void attempt(() => submitMessage()); }
@@ -157,7 +163,6 @@ export function TeamChatPage() {
     try { chatFileMetadata(file.name, file.size, file.type); setError(""); setMediaDraft({ file, target: conversationId }); }
     catch (caught) { setError((caught as Error).message); }
   }
-  const lastMessageId = active?.messages.at(-1)?.id;
   const lastRead = useRef("");
   useEffect(() => {
     const read = () => {
@@ -170,7 +175,7 @@ export function TeamChatPage() {
     return () => document.removeEventListener("visibilitychange", read);
   }, [scope, conversationId, lastMessageId, preview]);
   function renderMessage(message: TeamMessage) {
-    return <article id={`message-${message.id}`} tabIndex={-1} className={`pg-chat-message ${message.sender === actor ? "is-own" : ""}`} key={message.id}>
+    return <article id={`message-${message.id}`} tabIndex={-1} className={`pg-chat-message ${message.sender === actor ? "is-own" : ""} ${message.id === selectedPinId ? "is-pin-target" : ""}`} key={message.id}>
       <PersonAvatar person={message.sender} name={authorName(message.sender)} />
       <div className="pg-message-content"><header><strong>{message.sender === actor ? "You" : authorName(message.sender)}</strong><time dateTime={message.createdAt}>{time(message.createdAt)}</time>{message.pinned && <span><Pin size={10} />Pinned</span>}</header><div className={`pg-message-bubble ${message.attachment?.stickerId && !message.text.trim() ? "is-sticker-only" : ""}`}>{message.text && <p><SocratesMentionText text={message.text} /></p>}{message.attachment && <ChatAttachmentView scope={scope} conversationId={conversationId} attachment={message.attachment} />}</div><div className="pg-message-bottom">{Object.entries(message.reactions).filter(([, people]) => people.length > 0).map(([emoji, people]) => <button key={emoji} className={`pg-reaction ${people.includes(actor) ? "is-reacted" : ""}`} aria-label={`${people.includes(actor) ? "Remove" : "Add"} ${emoji} reaction`} aria-pressed={people.includes(actor)} onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, emoji, actor))}>{emoji}<span>{people.length}</span></button>)}{message.sender === actor && <small><Check size={11} />{preview ? "Saved locally" : "Saved"}</small>}</div></div>
       <div className="pg-message-actions"><button aria-label={`React to ${authorName(message.sender)}’s message`} title="React with thumbs up" onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, "👍", actor))}><Smile size={14} /></button>
@@ -181,7 +186,7 @@ export function TeamChatPage() {
   return <div className={`pg-chat-page ${showConversations ? "show-conversations" : ""} ${showDetails ? "show-details" : ""}`}>
     <aside className="pg-chat-conversations" aria-label="Team conversations"><header><div><h1>Team chat<span>.</span></h1></div><button className="pg-chat-add" onClick={() => { setChannelError(""); createDialog.current?.showModal(); }} aria-label="Create a channel"><Plus size={18} /></button><button className="pg-chat-close-list pg-icon-button" aria-label="Close conversation list" onClick={() => setShowConversations(false)}><X size={18} /></button></header><label className="pg-chat-search"><Search size={15} /><input aria-label="Search conversations" placeholder="Find a conversation" value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} /></label><div className="pg-conversation-scroll">{["direct", "channel"].map((kind) => <Fragment key={kind}><div className="pg-chat-list-heading"><span>{kind === "direct" ? "Direct messages" : "Channels"}</span></div>{filtered.filter((conversation) => kind === "direct" ? conversation.kind !== "channel" : conversation.kind === "channel").map((conversation) => <button key={conversation.id} className={`pg-conversation ${active?.id === conversation.id ? "is-active" : ""}`} onClick={() => select(conversation.id)} aria-current={active?.id === conversation.id ? "true" : undefined}><ChatAvatar conversation={conversation} /><span className="pg-conversation-copy"><strong>{conversation.name}</strong><small>{conversation.messages.at(-1)?.text || (conversation.messages.at(-1)?.attachment ? attachmentSummary(conversation.messages.at(-1)!.attachment!) : conversation.kind === "group" ? "All three founders" : conversation.kind === "channel" ? conversation.description : "Direct message")}</small></span>{!!conversation.unreadCount && <span className="pg-chat-unread" aria-label={`${conversation.unreadCount} unread messages`}>{conversation.unreadCount}</span>}</button>)}</Fragment>)}{!filtered.length && <p className="pg-chat-empty-list">No matching conversations.</p>}</div></aside>
     <section className="pg-chat-thread" aria-label={active ? `Conversation ${active.name}` : "Conversation"}><header className="pg-thread-header"><button className="pg-chat-mobile-back pg-icon-button" aria-label="Show conversations" onClick={() => setShowConversations(true)}><ArrowLeft size={18} /></button>{active && <ChatAvatar conversation={active} large />}<div><h2>{active?.name ?? "Team chat"}<ChevronDown size={13} /></h2><p>{active?.kind === "direct" ? preview ? "Direct message · Local preview" : "Direct message" : `${active?.members.length ?? 0} members`}</p></div><div className="pg-thread-actions">
-      <button type="button" className="pg-icon-button pg-chat-pins-button" aria-label="Pinned messages" aria-controls="pg-chat-pins" aria-expanded={showDetails} title="Pinned messages" disabled={!active} onClick={() => { setShowDetails(true); setPinsRequested((value) => value + 1); }}>
+      <button type="button" className="pg-icon-button pg-chat-pins-button" aria-label={pinned.length > 1 ? "Jump to next pinned message" : "Jump to pinned message"} title={pinned.length > 1 ? "Jump to next pinned message" : pinned.length ? "Jump to pinned message" : "No pinned messages"} disabled={!pinned.length} onClick={jumpToNextPin}>
         <Pin size={17} />{pinned.length > 0 && <span aria-hidden="true">{pinned.length}</span>}
       </button>
       <button className="pg-icon-button" aria-label="Search messages" aria-expanded={showSearch} onClick={() => { setShowSearch((value) => !value); setMessageSearch(""); }}><Search size={18} /></button><button className={`pg-icon-button ${showDetails ? "is-active" : ""}`} aria-label="Conversation details" aria-expanded={showDetails} onClick={() => setShowDetails((value) => !value)}><Info size={18} /></button></div></header>
@@ -191,13 +196,15 @@ export function TeamChatPage() {
         {displayedMessages.map((message, index) => <Fragment key={message.id}>{(index === 0 || dayLabel(message.createdAt) !== dayLabel(displayedMessages[index - 1].createdAt)) && <div className="pg-message-date"><span>{dayLabel(message.createdAt)}</span></div>}{renderMessage(message)}{(message.socratesReply || playgroundChatAnswer(message.text) || socratesMentionRanges(message.text).length > 0) && <SocratesChatResponse reply={message.socratesReply ?? playgroundChatAnswer(message.text)} />}</Fragment>)}{!displayedMessages.length && <div className="pg-empty-thread"><MessageCircle size={24} /><p>{messageSearch ? "No messages match your search." : "Start with a hello."}</p></div>}</div></div>
       <div className="pg-chat-composer-wrap">{!!active?.scheduledMessages?.length && <details className="pg-scheduled-list"><summary><Clock size={14} />Scheduled · {active.scheduledMessages.length}</summary>{active.scheduledMessages.map((message) => <div key={message.id}><span><strong>{message.text || message.attachment?.name}</strong><time dateTime={message.scheduledFor}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(message.scheduledFor!))}</time></span><button type="button" onClick={() => void attempt(() => useTeamChatStore.getState().cancelScheduled(scope, conversationId, message.id))}>Cancel</button></div>)}</details>}{(error || connectionError) && <p className="pg-chat-error" role="alert">{error || connectionError}</p>}<form className="pg-chat-composer" onSubmit={(event) => { event.preventDefault(); send(); }}>{mentionQuery && <SocratesMentionPicker onSelect={mentionSocrates} />}{hasSocratesMention && <SocratesComposerStatus onQuestion={chooseSocratesQuestion} disabled={sending} />}{attachment && <div className="pg-pending-attachment">{attachment.stickerId ? <ChatSticker id={attachment.stickerId} compact /> : <FileText size={16} />}<span>{attachment.name}</span><button type="button" aria-label="Remove attachment" onClick={() => setAttachments((current) => ({ ...current, [conversationId]: undefined }))}><X size={14} /></button></div>}<label className="sr-only" htmlFor="team-message">Message {active?.name ?? "team"}</label><textarea disabled={sending} ref={composer} id="team-message" placeholder={`Message ${active?.kind === "channel" ? "# " : ""}${active?.name ?? "team"}...`} value={draft} maxLength={4000} rows={2} role="combobox" aria-autocomplete="list" aria-expanded={Boolean(mentionQuery)} aria-controls={mentionQuery ? "socrates-mention-options" : undefined} aria-activedescendant={mentionQuery ? "socrates-mention-option" : undefined} onBlur={() => setDismissedMention(true)} onClick={(event) => { setMentionCaret(event.currentTarget.selectionStart); setDismissedMention(false); }} onChange={(event) => { updateDraft(event.target.value); setMentionCaret(event.target.selectionStart); }} onKeyUp={(event) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { setMentionCaret(event.currentTarget.selectionStart); setDismissedMention(false); } }} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (mentionQuery) { if (["Enter", "Tab"].includes(event.key) && !event.shiftKey) { event.preventDefault(); mentionSocrates(); return; } if (["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); return; } if (event.key === "Escape") { event.preventDefault(); setDismissedMention(true); return; } } if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} /><footer><div className="pg-composer-tools"><button type="button" className={`pg-icon-button pg-socrates-mention-button ${hasSocratesMention ? "is-active" : ""}`} aria-label="Mention Socrates" title="Mention Socrates" disabled={sending} onMouseDown={(event) => event.preventDefault()} onClick={mentionSocrates}><AtSign size={18} /></button><button type="button" className="pg-icon-button" aria-label="Attach a file" disabled={fileBusy || sending} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button><div className="pg-emoji-wrap"><button className="pg-icon-button" type="button" aria-label="Add emoji" aria-expanded={showEmoji} onClick={() => { setShowEmoji((value) => !value); setShowStickers(false); }}><Smile size={18} /></button>{showEmoji && <div className="pg-emoji-picker">{EMOJIS.map((emoji) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { updateDraft(draft + emoji); setShowEmoji(false); setShowStickers(false); composer.current?.focus(); }}>{emoji}</button>)}</div>}</div><button type="button" className="pg-icon-button" aria-label="Add sticker" title="Add sticker" aria-haspopup="dialog" aria-expanded={showStickers} disabled={sending || fileBusy} onClick={() => { setShowEmoji(false); setShowStickers(true); }}><Sticker size={18} /></button><button type="button" className="pg-icon-button" aria-label="Schedule message" title="Schedule message" disabled={preview || sending || fileBusy || !draft.trim() && !attachment} onClick={() => setScheduleOpen(true)}><Clock size={18} /></button></div><button type="submit" className="pg-send-message" disabled={!active || sending || fileBusy || !draft.trim() && !attachment} aria-label="Send message"><span>Send</span><Send size={16} /></button></footer></form><input ref={fileInput} type="file" accept={CHAT_ACCEPT} hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void attach(file); event.target.value = ""; }} /></div>
     </section>
-    <aside className="pg-chat-details" aria-label="Conversation details"><header><h3>In this conversation</h3><button className="pg-icon-button" aria-label="Close conversation details" onClick={() => setShowDetails(false)}><X size={17} /></button></header><div className="pg-chat-about">{active && <ChatAvatar conversation={active} large />}<h3>{active?.name}</h3><p>{active?.description}</p><span className="pg-local-pill">{preview ? "Local preview" : "Shared workspace"}</span></div><section><h4>Members <span>{active?.members.length}</span></h4>{active?.members.map((person) => <div className="pg-chat-member" key={person}><PersonAvatar person={person} name={authorName(person)} small /><div><strong>{person === actor ? "You" : authorName(person)}</strong><small>{FOUNDERS.find((founder) => founder.id === person)?.role ?? "Workspace member"}</small></div></div>)}</section><section id="pg-chat-pins" tabIndex={-1} aria-labelledby="pg-chat-pins-title">
+    <aside className="pg-chat-details" aria-label="Conversation details"><header><h3>In this conversation</h3><button className="pg-icon-button" aria-label="Close conversation details" onClick={() => setShowDetails(false)}><X size={17} /></button></header><div className="pg-chat-about">{active && <ChatAvatar conversation={active} large />}<h3>{active?.name}</h3>{active?.description && <p>{active.description}</p>}<span className="pg-local-pill">{preview ? "Local preview" : "Shared workspace"}</span></div><section id="pg-chat-pins" aria-labelledby="pg-chat-pins-title">
       <h4 id="pg-chat-pins-title"><Pin size={13} />Pinned messages <span>{pinned.length}</span></h4>
-      {pinned.length ? pinned.map((message) => <button type="button" key={message.id} className="pg-pinned-message" onClick={() => jumpToPin(message)}>
-        <span>{message.sender === actor ? "You" : authorName(message.sender)}</span>
-        <p>{message.text || attachmentSummary(message.attachment)}</p><ArrowUpRight size={12} />
-      </button>) : <p className="pg-no-pins">Use the pin on a message to keep it here.</p>}
-    </section><section className="pg-chat-context"><h4>Shared workspace</h4><Link to="/tasks"><ListChecks size={16} /><span>Team tasks</span><ArrowUpRight size={13} /></Link><Link to="/memory"><FileText size={16} /><span>Company Memory</span><ArrowUpRight size={13} /></Link></section></aside>
+      {pinned.length ? <ul className="pg-chat-pin-list">{pinned.map((message) => <li key={message.id}>
+        <button type="button" className="pg-pinned-message" aria-current={message.id === selectedPinId ? "true" : undefined} onClick={() => jumpToPin(message)}>
+          <span>{message.sender === actor ? "You" : authorName(message.sender)}</span>
+          <p>{message.text || attachmentSummary(message.attachment)}</p><ArrowUpRight size={13} aria-hidden="true" />
+        </button>
+      </li>)}</ul> : <p className="pg-no-pins">Use the pin on a message to keep it here.</p>}
+    </section><section><h4>Members <span>{active?.members.length}</span></h4>{active?.members.map((person) => <div className="pg-chat-member" key={person}><PersonAvatar person={person} name={authorName(person)} small /><div><strong>{person === actor ? "You" : authorName(person)}</strong><small>{FOUNDERS.find((founder) => founder.id === person)?.role ?? "Workspace member"}</small></div></div>)}</section><section className="pg-chat-context"><h4>Shared workspace</h4><Link to="/tasks"><ListChecks size={16} /><span>Team tasks</span><ArrowUpRight size={13} /></Link><Link to="/memory"><FileText size={16} /><span>Company Memory</span><ArrowUpRight size={13} /></Link></section></aside>
     {mediaDraft && <MediaDraftDialog key={mediaDraft.target + mediaDraft.file.name} initialFile={mediaDraft.file} scope={scope} conversationId={mediaDraft.target} preview={preview} onClose={() => setMediaDraft(null)} onAttached={(value) => { setAttachments((current) => ({ ...current, [mediaDraft.target]: value })); setMediaDraft(null); }} />}
     {showStickers && <Suspense fallback={null}><StickerPicker open={showStickers} onClose={() => setShowStickers(false)} onSelect={(id) => { setAttachments((current) => ({ ...current, [conversationId]: stickerAttachment(id) })); setError(""); requestAnimationFrame(() => composer.current?.focus()); }} /></Suspense>}
     {scheduleOpen && <ScheduleMessageDialog onClose={() => setScheduleOpen(false)} onSchedule={(instant) => submitMessage(instant)} />}
