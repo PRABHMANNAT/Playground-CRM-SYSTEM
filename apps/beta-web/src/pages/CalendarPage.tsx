@@ -6,6 +6,7 @@ import { companyApi } from "../features/company/api";
 import { CALENDARS, FOUNDERS, type CalendarKey, type CalendarPayload } from "../features/company/types";
 import { calendarRange, calendarItems, itemsForDay, timeLayout, affectsFounder, type CalendarView, type CalendarItem } from "../features/company/calendarModel";
 import { EventEditor } from "../features/company/EventEditor";
+import { CalendarPlanner, type PlannerMode } from "../features/company/CalendarPlanner";
 import { MeetingTimes } from "../components/ui/MeetingTimes";
 import { meetingTimeLabel } from "../../../../shared/meeting-time";
 import { addDays, dateParts } from "../../../../shared/calendar";
@@ -33,7 +34,15 @@ export function CalendarPage() {
   const { projectId, preview, canEdit, timezone, setTimezone, refresh, calendar: sharedCalendar } = useCompany();
   const [params, setParams] = useSearchParams();
   const [date, setDate] = useState(() => { const requested = params.get("date"); return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) ? requested : dateParts(new Date(), timezone).date; });
-  const [view, setView] = useState<CalendarView>(() => { const requested = params.get('view'); return ['day', 'week', 'month', 'availability'].includes(requested ?? '') ? requested as CalendarView : 'month'; });
+  const requestedView = params.get("view");
+  const view = (["day", "week", "month", "availability", "planner"] as const).find((entry) => entry === requestedView) ?? "month";
+  const [plannerMode, setPlannerMode] = useState<PlannerMode>("week");
+  const rangeView: CalendarView = view === "planner" ? plannerMode === "month" ? "month" : "week" : view;
+  const setView = (nextView: CalendarView | "planner") => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.set("view", nextView);
+    return next;
+  }, { replace: true });
   const [selectedDay, setSelectedDay] = useState(date);
   const profiles = useLocalProfiles((state) => state.profiles);
   const [visible, setVisible] = useState<CalendarKey[]>(CALENDARS.map((c) => c.id));
@@ -43,7 +52,7 @@ export function CalendarPage() {
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<{ date: string; hour?: string; item?: CalendarItem } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const range = useMemo(() => calendarRange(date, view, timezone), [date, view, timezone]);
+  const range = useMemo(() => calendarRange(date, rangeView, timezone), [date, rangeView, timezone]);
   useEffect(() => {
     const controller = new AbortController();
     setPayload({ days: [] }); setError("");
@@ -67,13 +76,16 @@ export function CalendarPage() {
   useEffect(() => {
     const selected = params.get("event");
     const item = selected ? items.find((e) => e.id === selected) : undefined;
-    if (item) { setEditor({ date: dateParts(item.start, timezone).date, item }); setParams({}, { replace: true }); }
+    if (item) {
+      setEditor({ date: dateParts(item.start, timezone).date, item });
+      setParams((current) => { const next = new URLSearchParams(current); next.delete("event"); return next; }, { replace: true });
+    }
   }, [items, params, setParams, timezone]);
   const navigate = (direction: number) => {
-    if (view === "month") {
+    if (rangeView === "month") {
       const next = new Date(`${date.slice(0, 7)}-01T12:00:00Z`);
       next.setUTCMonth(next.getUTCMonth() + direction); setDate(next.toISOString().slice(0, 10));
-    } else setDate(addDays(date, direction * (view === "week" ? 7 : 1)));
+    } else setDate(addDays(date, direction * (rangeView === "week" ? 7 : 1)));
   };
   const columns = view === "availability" ? FOUNDERS.filter((f) => visible.includes(f.id)).map((f) => ({ id: f.id, date, label: f.name, founder: f.id }))
     : range.dates.map((day) => ({ id: day, date: day, label: dayLabel(day, { weekday: "short", day: "numeric" }), founder: null }));
@@ -88,8 +100,8 @@ export function CalendarPage() {
   return <div className={`hq-calendar-page pg-calendar-page is-${view}`} style={{ '--hour-height': `${HOUR_HEIGHT}px` } as CSSProperties}>
     <header className="hq-calendar-toolbar">
       <div className="hq-calendar-title"><h1>Calendar</h1></div>
-      <div className="hq-calendar-actions"><button className="hq-button" onClick={() => setDate(today)}>Today</button><div className="pg-calendar-period-nav"><button className="hq-icon-button" onClick={() => navigate(-1)} aria-label="Previous period"><ChevronLeft size={17} /></button><button className="hq-icon-button" onClick={() => navigate(1)} aria-label="Next period"><ChevronRight size={17} /></button></div><div className="pg-calendar-date"><TaskDatePicker label="Choose calendar date" value={date} timezone={timezone} clearable={false} monthLabel={view === 'month'} onChange={setDate} /></div></div>
-      <div className="hq-view-switch" role="group" aria-label="Calendar view">{(["day", "week", "month", "availability"] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+      <div className="hq-calendar-actions"><button className="hq-button" onClick={() => setDate(today)}>Today</button><div className="pg-calendar-period-nav"><button className="hq-icon-button" onClick={() => navigate(-1)} aria-label="Previous period"><ChevronLeft size={17} /></button><button className="hq-icon-button" onClick={() => navigate(1)} aria-label="Next period"><ChevronRight size={17} /></button></div><div className="pg-calendar-date"><TaskDatePicker label="Choose calendar date" value={date} timezone={timezone} clearable={false} monthLabel={rangeView === 'month'} onChange={setDate} /></div></div>
+      <div className="hq-view-switch" role="group" aria-label="Calendar view">{(["day", "week", "month", "availability", "planner"] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
       <button className="hq-button hq-primary pg-calendar-create" onClick={() => setEditor({ date: view === 'month' ? selectedDay : date })}><Plus size={15} />Create</button>
     </header>
     <div className="hq-calendar-filters">
@@ -100,7 +112,7 @@ export function CalendarPage() {
     {error && <div className="hq-status hq-error" role="alert">Calendar unavailable: {error} <button onClick={refreshAll}>Retry</button></div>}
     {!canEdit && !preview && <p className="hq-calendar-note">View access · Your project role does not permit calendar edits.</p>}
     {view === "availability" && <p className="hq-calendar-note">Availability reflects HQ bookings only. External calendars are not connected.</p>}
-    {view === "month" ? <div className="pg-calendar-month-layout"><div className="hq-month-scroll" aria-busy={loading}><div className="hq-month-grid" role="grid" aria-label={dayLabel(date, { month: "long", year: "numeric" })}>
+    {view === "planner" ? <CalendarPlanner key={projectId} mode={plannerMode} onMode={setPlannerMode} dates={range.dates} date={date} today={today} timezone={timezone} items={items} visible={visible} onOpenEvent={open} /> : view === "month" ? <div className="pg-calendar-month-layout"><div className="hq-month-scroll" aria-busy={loading}><div className="hq-month-grid" role="grid" aria-label={dayLabel(date, { month: "long", year: "numeric" })}>
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="hq-month-weekday" role="columnheader">{d}</div>)}
       {range.dates.map((day) => { const entries = itemsForDay(items, day, timezone); return <div key={day} className={`hq-month-day ${day.slice(0, 7) !== date.slice(0, 7) ? 'outside-month' : ''} ${day === selectedDay ? 'is-selected' : ''} ${[0,6].includes(new Date(`${day}T12:00Z`).getUTCDay()) ? 'is-weekend' : ''}`} role="gridcell" aria-selected={day === selectedDay}><div className="pg-month-day-heading"><button aria-label={`Select ${day}`} className={`hq-month-date ${day === today ? 'is-today' : ''}`} aria-current={day === today ? 'date' : undefined} onClick={() => setSelectedDay(day)}>{Number(day.slice(8))}</button><button className="pg-month-add" aria-label={`Create event on ${day}`} onClick={() => setEditor({ date: day })}><Plus size={12} /></button></div><div className="pg-month-event-list">{entries.map((item) => <EventChip key={item.id} item={item} compact onClick={() => open(item)} />)}</div></div>; })}
     </div></div><aside className="pg-calendar-agenda" id="calendar-day-agenda" aria-labelledby="calendar-agenda-title"><header><span>{selectedDay === today ? 'Today' : dayLabel(selectedDay, { weekday: 'long' })}</span><div><h2 id="calendar-agenda-title">{dayLabel(selectedDay, { day: 'numeric', month: 'long' })}</h2><button className="hq-icon-button" aria-label="Create event on selected day" onClick={() => setEditor({ date: selectedDay })}><Plus size={17} /></button></div></header><div className="pg-calendar-agenda-list">{dayItems.length ? dayItems.map((item) => <button key={item.id} className="pg-calendar-agenda-event" onClick={() => open(item)} style={{ '--event-color': CALENDARS.find((calendar) => calendar.id === item.calendarKey)?.color } as CSSProperties}><span className="pg-calendar-agenda-label">{CALENDARS.find((calendar) => calendar.id === item.calendarKey)?.name}{item.allDay && ' · All day'}<ArrowUpRight size={13} /></span><strong>{item.title}</strong>{item.event && <MeetingTimes startsAt={item.start} compact allDay={item.allDay} />}{item.deadline && <span className="pg-calendar-agenda-label">{item.deadline.status.replace(/_/g, ' ')}</span>}</button>) : <div className="pg-calendar-agenda-empty"><CalendarDays size={27} strokeWidth={1.3} /><p>{loading ? 'Loading events…' : 'No events for this day.'}</p></div>}</div><button className="pg-calendar-open-day" onClick={() => showDay(selectedDay)}>View day<ArrowUpRight size={14} /></button></aside></div> : <div className="hq-time-scroll" ref={scroller} aria-busy={loading}>
@@ -116,7 +128,7 @@ export function CalendarPage() {
         })}</div>
       </div> : <p className="hq-empty">Select a founder calendar to see availability.</p>}
     </div>}
-    <div className="hq-calendar-footer">{loading ? "Loading shared calendar…" : preview ? `${items.length} illustrative events and deadlines · Sign in to save company events.` : `${items.length} events and deadlines in view`}</div>
+    {view !== "planner" && <div className="hq-calendar-footer">{loading ? "Loading shared calendar…" : preview ? `${items.length} illustrative events and deadlines · Sign in to save company events.` : `${items.length} events and deadlines in view`}</div>}
     {editor && <EventEditor {...editor} onClose={() => setEditor(null)} onSaved={refreshAll} />}
   </div>;
 }

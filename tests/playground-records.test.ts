@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { batchSchema, workspaceContextSchema, workspaceProposalSchema } from "../src/modules/workspace/schemas.js";
 import { WorkspaceService } from "../src/modules/workspace/service.js";
 import { SocratesActionService } from "../src/modules/socrates/actions.service.js";
-import { duplicateGroups, workspaceMetrics, type WorkspaceRecord } from "../shared/workspace.js";
+import { duplicateGroups, workspaceMetrics, type RecordPatch, type WorkspaceRecord } from "../shared/workspace.js";
 import { parseDelimited, encodeDelimited } from "../shared/spreadsheet.js";
 import { takeSseFrames } from "../shared/sse.js";
 import { jsonStringPrefix } from "../src/lib/ai/json-stream.js";
@@ -55,6 +55,27 @@ describe("Shared company records", () => {
     const undone = await service.batch(projectId, actor, updated.undo); expect(undone.records[0].record.status).toBe("New");
     const removed = await service.batch(projectId, actor, [{ kind: "relationship", op: "delete", id: record.id, version: undone.records[0].record.version }]);
     const restored = await service.batch(projectId, actor, removed.undo); expect(restored.records[0].deleted).toBe(false);
+  });
+  it("moves tasks independently of due dates and protects locked dates", async () => {
+    const { service } = dependencies();
+    const created = await service.batch(projectId, actor, [{
+      kind: "task", op: "create", values: { name: "Plan a task", deadline: "2026-12-03" },
+    }]);
+    const task = created.records[0].record;
+    expect(task.plannedDate).toBe("");
+    const update = (version: number, values: RecordPatch) => service.batch(projectId, actor, [{
+      kind: "task", op: "update", id: task.id, version, values,
+    }]);
+    await expect(update(task.version, { planLocked: true })).rejects.toMatchObject({ code: "task_plan_date_required" });
+    const planned = await update(task.version, { plannedDate: "2026-12-01" });
+    const locked = await update(planned.records[0].record.version, { planLocked: true });
+    const lockedTask = locked.records[0].record;
+    expect(lockedTask).toMatchObject({ plannedDate: "2026-12-01", deadline: "2026-12-03", planLocked: true });
+    await expect(update(lockedTask.version, { plannedDate: "2026-12-02" })).rejects.toMatchObject({ code: "task_plan_locked" });
+    await expect(update(lockedTask.version, { plannedDate: "" })).rejects.toMatchObject({ code: "task_plan_locked" });
+    const unlocked = await service.batch(projectId, actor, locked.undo);
+    const moved = await update(unlocked.records[0].record.version, { plannedDate: "2026-12-02" });
+    expect(moved.records[0].record).toMatchObject({ plannedDate: "2026-12-02", deadline: "2026-12-03" });
   });
   it("rejects stale edits and cross-workspace IDs without writing", async () => {
     const { service, events } = dependencies();
