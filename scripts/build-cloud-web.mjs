@@ -8,6 +8,7 @@ cpSync('apps/beta-web/public/founders', resolve(publicDir, 'founders'), { recurs
 cpSync('apps/beta-web/public/favicon.svg', resolve(publicDir, 'favicon.svg'));
 cpSync('apps/beta-web/public/playground-mark-white.png', resolve(publicDir, 'playground-mark-white.png'));
 cpSync('apps/beta-web/public/memory-assets', resolve(publicDir, 'memory-assets'), { recursive: true });
+cpSync('apps/beta-web/public/desktop-alerts-sw.js', resolve(publicDir, 'desktop-alerts-sw.js'));
 // A live backend must never publish browser-side password verifiers.
 rmSync(resolve(publicDir, 'local-accounts.json'), { force: true });
 const result = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', ...process.argv.slice(2)], {
