@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpRight, CalendarDays, Check, ExternalLink, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ChevronDown, ExternalLink, Plus, Search, X } from "lucide-react";
 import {
   APPLICATION_CHECKLIST, APPLICATION_STAGES, PIPELINE_REGIONS,
   type PipelineApplication, type PipelineApplicationDraft, type PipelineChange,
@@ -12,6 +12,9 @@ type Edit = { id?: string; draft: PipelineApplicationDraft };
 const empty = (region: PipelineApplicationDraft["region"]): PipelineApplicationDraft => ({
   name: "", region, url: "", deadline: "", owner: "", stage: "Researching", notes: "", checklist: [],
 });
+const acceptingStatuses = new Set(["Open", "Rolling", "Late applications"]);
+const applicationPriority = (status: string) => acceptingStatuses.has(status) ? 0 : status === "Upcoming" ? 1 : 2;
+
 function formatDay(day: string) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 }
@@ -81,12 +84,18 @@ export function Accelerators({ applications, canEdit, busy, today, onChange }: {
   const [region, setRegion] = useState<"All regions" | PipelineApplicationDraft["region"]>("Australia");
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
+  const [expandedProgram, setExpandedProgram] = useState<string>();
   const [edit, setEdit] = useState<Edit>();
   const term = query.trim().toLowerCase();
   const inRegion = (value: string) => region === "All regions" || value === region;
-  const shownPrograms = acceleratorCatalog.filter((program) => inRegion(program.region) &&
-    [program.name, program.location, program.focus].some((value) => value.toLowerCase().includes(term)) &&
-    (!openOnly || ["Open", "Rolling", "Late applications"].includes(programStatus(program, today))));
+  const shownPrograms = acceleratorCatalog
+    .filter((program) => inRegion(program.region) &&
+      [program.name, program.location, program.focus, program.funding, program.eligibility].some((value) => value.toLowerCase().includes(term)))
+    .map((program) => ({ program, status: programStatus(program, today) }))
+    .filter(({ status }) => !openOnly || acceptingStatuses.has(status))
+    .sort((a, b) => applicationPriority(a.status) - applicationPriority(b.status) ||
+      (acceptingStatuses.has(a.status) ? (a.program.deadline ?? "9999").localeCompare(b.program.deadline ?? "9999") : 0));
+  const acceptingCount = shownPrograms.filter(({ status }) => acceptingStatuses.has(status)).length;
   const tracked = applications.filter((row) => row.name.toLowerCase().includes(term) && inRegion(row.region))
     .sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
 
@@ -112,33 +121,58 @@ export function Accelerators({ applications, canEdit, busy, today, onChange }: {
       </>}
     </div>
     {view === "find" ? <>
-      <p className="pg-accelerator-meta">Official sources checked {formatDay(CATALOG_CHECKED)}</p>
-      <div className="pg-accelerator-grid">
-        {shownPrograms.map((program) => {
-          const saved = applications.find((item) => item.programId === program.id);
-          const state = programStatus(program, today);
-          const accepting = ["Open", "Rolling", "Late applications"].includes(state);
-          return <article className="pg-accelerator-card" key={program.id}>
-            <div className="pg-accelerator-card-top"><span>{program.location}</span><span className={`pg-accelerator-state${accepting ? " is-open" : ""}`}>{state}</span></div>
-            <h2>{program.name}</h2>
-            <p>{program.focus}</p>
-            <dl>
-              <div><dt>Funding</dt><dd>{program.funding}</dd></div>
-              <div><dt>Application timing</dt><dd>{program.timing}</dd></div>
-              <div><dt>Eligibility</dt><dd>{program.eligibility}</dd></div>
-            </dl>
-            <footer>
-              <a className="workspace-button" href={program.source} target="_blank" rel="noreferrer">Official page <ExternalLink size={13} /></a>
-              {program.terms && <a href={program.terms} className="pg-accelerator-terms" target="_blank" rel="noreferrer">Terms / details <ArrowUpRight size={12} /></a>}
-              <button className="workspace-button" disabled={!canEdit || busy} onClick={() => {
-                if (saved) editExisting(saved);
-                else setEdit({ draft: { ...empty(program.region), programId: program.id, name: program.name, url: program.source, deadline: program.deadline && program.deadline >= today ? program.deadline : "" } });
-              }}>{saved ? <Check size={14} /> : <Plus size={14} />}{saved ? "Tracked" : "Track"}</button>
-            </footer>
-          </article>;
-        })}
+      <div className="pg-accelerator-meta">
+        <p role="status"><strong>{shownPrograms.length} {shownPrograms.length === 1 ? "program" : "programs"}</strong> · {acceptingCount} accepting</p>
+        <p>Sources checked {formatDay(CATALOG_CHECKED)}</p>
       </div>
-      {!shownPrograms.length && <p className="pg-accelerator-empty">No programs match these filters.</p>}
+      {shownPrograms.length ? <section className="pg-accelerator-catalog" aria-label="Compare accelerator programs">
+        <div className="pg-accelerator-list-head" aria-hidden="true">
+          <span>Program</span><span>Applications</span><span>Funding</span>
+        </div>
+        <ul className="pg-accelerator-list" role="list">
+          {shownPrograms.map(({ program, status }) => {
+            const saved = applications.find((item) => item.programId === program.id);
+            const accepting = acceptingStatuses.has(status);
+            const deadline = program.deadline && program.deadline >= today ? program.deadline : "";
+            const expanded = expandedProgram === program.id;
+            const detailsId = `accelerator-details-${program.id}`;
+
+            return <li className="pg-accelerator-item" key={program.id}>
+              <div className="pg-accelerator-list-row">
+                <button type="button" className="pg-accelerator-program" aria-expanded={expanded} aria-controls={detailsId}
+                  onClick={() => setExpandedProgram(expanded ? undefined : program.id)}>
+                  <ChevronDown size={16} aria-hidden="true" />
+                  <span><strong>{program.name}</strong><small>{program.location}</small></span>
+                </button>
+                <div className="pg-accelerator-application">
+                  <span className={`pg-accelerator-state${accepting ? " is-open" : ""}`}>{status}</span>
+                  {deadline && <small>Due <time dateTime={deadline}>{formatDay(deadline)}</time></small>}
+                  {!deadline && program.starts && program.starts > today && <small>Starts <time dateTime={program.starts}>{formatDay(program.starts)}</time></small>}
+                </div>
+                <div className="pg-accelerator-funding"><span className="sr-only">Funding </span>{program.fundingSummary}</div>
+                <div className="pg-accelerator-row-actions">
+                  <button className="workspace-button" aria-label={`${saved ? "Edit tracked application for" : "Track"} ${program.name}`} disabled={!canEdit || busy} onClick={() => {
+                    if (saved) editExisting(saved);
+                    else setEdit({ draft: { ...empty(program.region), programId: program.id, name: program.name, url: program.source, deadline } });
+                  }}>{saved ? <Check size={14} /> : <Plus size={14} />}{saved ? "Tracked" : "Track"}</button>
+                </div>
+              </div>
+              <div className="pg-accelerator-details" id={detailsId} hidden={!expanded}>
+                <p>{program.focus}</p>
+                <dl>
+                  <div><dt>Application timing</dt><dd>{program.timing}</dd></div>
+                  <div><dt>Funding</dt><dd>{program.funding}</dd></div>
+                  <div><dt>Eligibility</dt><dd>{program.eligibility}</dd></div>
+                </dl>
+                <div className="pg-accelerator-detail-links">
+                  <a className="workspace-button" href={program.source} target="_blank" rel="noreferrer">Official page <ExternalLink size={13} /></a>
+                  {program.terms && <a className="workspace-button" href={program.terms} target="_blank" rel="noreferrer">Program terms <ArrowUpRight size={13} /></a>}
+                </div>
+              </div>
+            </li>;
+          })}
+        </ul>
+      </section> : <p className="pg-accelerator-empty">No programs match these filters.</p>}
     </> : <section className="pg-accelerator-tracked" aria-label="Tracked applications">
       {tracked.map((application) => {
         const owner = FOUNDERS.find((founder) => founder.id === application.owner)?.name ?? "Unassigned";
