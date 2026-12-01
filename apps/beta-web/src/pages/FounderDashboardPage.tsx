@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { FounderRecordSummary } from "../features/workspace/FounderRecordSummary";
+import { OverviewMentions } from "../features/team-chat/OverviewMentions";
 import { useRecords } from "../features/workspace/RecordsContext";
 import { FOUNDERS } from "../features/company/types";
 import { useCompany } from "../features/company/CompanyContext";
@@ -138,6 +139,7 @@ export function FounderDashboardPage() {
           }).format(new Date())}
         </span>
       </div>
+      <OverviewMentions />
       <FounderRecordSummary founder={founder.id} />
       {error && (
         <p className="workspace-inline-error" role="alert">

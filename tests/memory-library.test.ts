@@ -20,7 +20,8 @@ function fixture() {
       createMany: vi.fn().mockImplementation(({ data }) => { for (const row of data) if (!placements.some((placement) => placement.sectionId === row.sectionId && placement.sourceKind === row.sourceKind && placement.sourceId === row.sourceId)) placements.push({ id: 'new', ...row }); return Promise.resolve({ count: 1 }); }),
       deleteMany: vi.fn().mockImplementation(({ where }) => { for (let index = placements.length - 1; index >= 0; index--) if (placements[index].sectionId === where.sectionId && placements[index].projectId === where.projectId && placements[index].sourceKind === where.sourceKind && placements[index].sourceId === where.sourceId) placements.splice(index, 1); return Promise.resolve({ count: 1 }); }),
     },
-    document: { findFirst: vi.fn().mockResolvedValue(null) }, projectContextEntry: { findFirst: vi.fn().mockResolvedValue(null) },
+    document: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn().mockResolvedValue({ count: 0 }) }, projectContextEntry: { findFirst: vi.fn().mockResolvedValue(null) },
+    memoryAssetTitle: { findMany: vi.fn().mockResolvedValue([]), upsert: vi.fn() },
     memoryLink: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: 'new-link' }) },
     project: { findUniqueOrThrow: vi.fn().mockResolvedValue({ orgId: 'org' }) }, $transaction: vi.fn(),
   };
@@ -30,6 +31,21 @@ function fixture() {
   return { db, placements, permissions, audit, service: new MemoryLibraryService(db as any, permissions as any, audit as any) };
 }
 describe('shared Memory library', () => {
+  it('stores a project-specific title for a bundled asset without changing the original file', async () => {
+    const { db, service } = fixture();
+    await service.renameItem('project', 'actor', { sourceKind: 'asset', sourceId: 'company-context' }, 'Team background');
+    expect(db.memoryAssetTitle.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { projectId_assetId: { projectId: 'project', assetId: 'company-context' } } }));
+    db.memoryAssetTitle.findMany.mockResolvedValueOnce([{ assetId: 'company-context', title: 'Team background' }]);
+    expect((await service.list('project', 'actor')).assets.find((item) => item.id === 'company-context')).toMatchObject({
+      name: 'Team background', body: PLAYGROUND_COMPANY_CONTEXT, fileName: 'playground-company-context.txt',
+    });
+  });
+
+  it('scopes document renames to the authenticated workspace', async () => {
+    const { db, service } = fixture();
+    await expect(service.renameItem('project', 'actor', { sourceKind: 'document', sourceId: 'foreign' }, 'New name')).rejects.toMatchObject({ statusCode: 404 });
+    expect(db.document.updateMany).toHaveBeenCalledWith({ where: { id: 'foreign', projectId: 'project' }, data: { title: 'New name' } });
+  });
   it('accepts ChatGPT URLs and rejects impersonated sites, alternate schemes and credentials', () => {
     expect(parseChatGptLink(' https://chatgpt.com/share/example?x=24#message ')?.href).toBe('https://chatgpt.com/share/example?x=24#message');
     expect(parseChatGptLink('https://chat.openai.com/c/example')?.hostname).toBe('chat.openai.com');

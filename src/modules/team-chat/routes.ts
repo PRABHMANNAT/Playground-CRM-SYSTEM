@@ -12,6 +12,10 @@ export const registerTeamChatRoutes: FastifyPluginAsync = async (app) => {
   const mediaParams = params.extend({ uploadId: z.string().uuid() });
   const base = "/projects/:projectId/team-chat";
   app.get(base, internalAuthGuard(async (request) => ({ data: await service.list(params.parse(request.params).projectId, request.authUser!.userId), meta: null, error: null })));
+  app.get(`${base}/:conversationId/messages/:messageId`, internalAuthGuard(async (request) => {
+    const { projectId, conversationId, messageId } = params.parse(request.params);
+    return { data: await service.getMessage(projectId, request.authUser!.userId, conversationId!, messageId!), meta: null, error: null };
+  }));
   app.post(`${base}/channels`, internalAuthGuard(async (request) => {
     const { projectId } = params.parse(request.params);
     const body = z.object({ name: z.string().min(2).max(32), description: z.string().max(240).default("") }).strict().parse(request.body);

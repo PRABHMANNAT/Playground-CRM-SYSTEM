@@ -99,13 +99,13 @@ button:disabled { cursor:not-allowed; }
 .pg-notifications { position:absolute; right:-12px; top:50px; width:330px; max-height:400px; overflow:auto; background:var(--bg-card); border:1px solid var(--border-soft); box-shadow:var(--shadow-elevated); border-radius:18px; z-index:60; padding:8px; }
 .pg-notifications>header { display:flex; align-items:center; justify-content:space-between; padding:12px; font-size:13px; }
 .pg-notifications>header>span { display:grid; place-items:center; border-radius:6px; width:24px; height:24px; background:var(--bg-inset); font-size:11px; }
-.pg-notifications>a { display:flex; align-items:center; gap:10px; padding:12px; border-radius:10px; }
-.pg-notifications>a:hover { background:var(--bg-inset); }
+:is(.pg-notifications,.pg-bell-mentions)>a { display:flex; align-items:center; gap:10px; padding:12px; border-radius:10px; }
+:is(.pg-notifications,.pg-bell-mentions)>a:hover { background:var(--bg-inset); }
 .pg-notification-dot { width:7px; height:7px; border-radius:50%; background:#a5b873; flex-shrink:0; }
 .pg-notification-dot.is-purple { background:#a995c9; }
-.pg-notifications>a>div { flex:1; }
-.pg-notifications>a strong { display:block; font-size:12px; font-weight:500; }
-.pg-notifications>a small { display:block; margin-top:4px; color:var(--text-muted); font-size:10px; }
+:is(.pg-notifications,.pg-bell-mentions)>a>div { flex:1; }
+:is(.pg-notifications,.pg-bell-mentions)>a strong { display:block; font-size:12px; font-weight:500; }
+:is(.pg-notifications,.pg-bell-mentions)>a small { display:block; margin-top:4px; color:var(--text-muted); font-size:10px; }
 .pg-notifications>p { padding:20px; font-size:13px; color:var(--text-muted); }
 .pg-desktop-alert-controls { padding: 8px 12px 12px; border-bottom: 1px solid var(--border-soft); }
 .pg-desktop-alert-controls>div { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -249,3 +249,6 @@ button:disabled { cursor:not-allowed; }
   .pg-navigation { gap: 4px; }
   .pg-navigation > .pg-nav-item { height: 40px; }
 }
+.pg-bell-mention-count { position:absolute; top:1px; right:1px; display:grid; place-items:center; min-width:16px; height:16px; padding:0 3px; border-radius:8px; background:#d7f27d; color:#20241b; font-size:10px; font-weight:650; }
+.pg-bell-mentions { padding:4px 0; border-bottom:1px solid var(--border-soft); }
+.pg-bell-mentions a>svg:first-child { color:var(--text-muted); flex-shrink:0; }

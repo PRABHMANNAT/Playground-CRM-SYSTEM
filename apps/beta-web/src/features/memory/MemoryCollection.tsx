@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpRight, Copy, FileText, FolderInput, ImageIcon, Link2, LoaderCircle, MoreHorizontal, Presentation, Sheet, StickyNote, X } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpRight, Copy, FileText, FolderInput, ImageIcon, Link2, LoaderCircle, MoreHorizontal, Pencil, Presentation, Sheet, StickyNote, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCompany } from '../company/CompanyContext';
 import type { KnowledgeEntry } from '../company/knowledge';
@@ -60,7 +60,32 @@ function compareItems(left: MemoryItem, right: MemoryItem, column: SortColumn) {
 function downloadText(body: string, name: string) {
   const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function MemoryItemMenu({ name, disabled, onAction }: { name: string; disabled: boolean; onAction: (mode: 'move' | 'copy') => void }) {
+function RenameMemoryDialog({ item, projectId, onClose, onSaved }: { item: MemoryItem; projectId: string; onClose: () => void; onSaved: (title: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState(item.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { dialog.current?.showModal(); dialog.current?.querySelector('input')?.select(); }, []);
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!title.trim() || title.trim() === item.name || busy) return;
+    setBusy(true); setError('');
+    try {
+      const result = await memoryLibraryApi.rename(projectId, { sourceId: item.sourceId, sourceKind: item.sourceKind }, title.trim());
+      onSaved(result.title);
+    } catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
+  }
+  return <dialog ref={dialog} className="hq-dialog pg-memory-create-dialog" aria-labelledby="memory-rename-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+    <form onSubmit={save}>
+      <header><h2 id="memory-rename-title">Rename {item.note || item.asset?.kind === 'context' ? 'note' : 'file'}</h2><button type="button" className="pg-memory-icon-button" disabled={busy} aria-label="Close rename" onClick={onClose}><X size={18} /></button></header>
+      <label>Name<input required maxLength={160} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} /></label>
+      {error && <p className="hq-error" role="alert">{error}</p>}
+      <footer><button type="button" className="hq-button" disabled={busy} onClick={onClose}>Cancel</button><button className="hq-button hq-primary" disabled={busy || !title.trim() || title.trim() === item.name}>{busy ? 'Saving…' : 'Rename'}</button></footer>
+    </form>
+  </dialog>;
+}
+
+function MemoryItemMenu({ name, disabled, onAction, onRename }: { name: string; disabled: boolean; onAction: (mode: 'move' | 'copy') => void; onRename?: () => void }) {
   const trigger = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null); const [open, setOpen] = useState(false);
   useEffect(() => {
     const element = panel.current;
@@ -79,15 +104,18 @@ function MemoryItemMenu({ name, disabled, onAction }: { name: string; disabled: 
     if (!panel.current || !trigger.current) return;
     if (open) { panel.current.hidePopover(); return; }
     const rect = trigger.current.getBoundingClientRect();
-    Object.assign(panel.current.style, { left: `${Math.max(12, Math.min(rect.right - 190, innerWidth - 202))}px`, top: `${rect.top > 115 ? rect.top - 104 : rect.bottom + 7}px` });
-    panel.current.showPopover(); panel.current.querySelector<HTMLButtonElement>('button')?.focus();
+    panel.current.showPopover();
+    const height = panel.current.offsetHeight;
+    Object.assign(panel.current.style, { left: `${Math.max(12, Math.min(rect.right - 190, innerWidth - 202))}px`, top: `${Math.max(8, Math.min(rect.bottom + height + 15 < innerHeight ? rect.bottom + 7 : rect.top - height - 7, innerHeight - height - 8))}px` });
+    panel.current.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }
-  return <span className="pg-memory-item-menu"><button ref={trigger} type="button" className="pg-memory-icon-button" aria-label={`Actions for ${name}`} aria-expanded={open} aria-haspopup="menu" onClick={show}><MoreHorizontal size={18} /></button><div ref={panel} {...{ popover: 'auto' }} className="pg-memory-file-menu" role="menu" aria-label={`Organize ${name}`} onKeyDown={(event) => { if (['ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button')); const index = buttons.indexOf(document.activeElement as HTMLButtonElement); buttons[(index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus(); } }}>{(['move', 'copy'] as const).map((mode) => <button key={mode} role="menuitem" type="button" disabled={disabled} onClick={() => { panel.current?.hidePopover(); onAction(mode); }}>{mode === 'move' ? <FolderInput size={15} /> : <Copy size={15} />}{mode === 'move' ? 'Move to section' : 'Copy to section'}</button>)}</div></span>;
+  return <span className="pg-memory-item-menu"><button ref={trigger} type="button" className="pg-memory-icon-button" aria-label={`Actions for ${name}`} aria-expanded={open} aria-haspopup="menu" onClick={show}><MoreHorizontal size={18} /></button><div ref={panel} {...{ popover: 'auto' }} className="pg-memory-file-menu" role="menu" aria-label={`Actions for ${name}`} onKeyDown={(event) => { if (['ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')); const index = buttons.indexOf(document.activeElement as HTMLButtonElement); buttons[(index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus(); } }}>{onRename && <button role="menuitem" type="button" onClick={() => { panel.current?.hidePopover(); onRename(); }}><Pencil size={15} />Rename</button>}{(['move', 'copy'] as const).map((mode) => <button key={mode} role="menuitem" type="button" disabled={disabled} onClick={() => { panel.current?.hidePopover(); onAction(mode); }}>{mode === 'move' ? <FolderInput size={15} /> : <Copy size={15} />}{mode === 'move' ? 'Move to section' : 'Copy to section'}</button>)}</div></span>;
 }
-export function MemoryCollection({ items, library, sectionId, query, filter, view, onChanged, onError, onNotice }: { items: MemoryItem[]; library: MemoryLibrary; sectionId: string; query: string; filter: MemoryFilter; view: MemoryView; onChanged: () => Promise<void>; onError: (text: string) => void; onNotice: (text: string) => void }) {
+export function MemoryCollection({ items, library, sectionId, query, filter, view, onChanged, onRenamed, onError, onNotice }: { items: MemoryItem[]; library: MemoryLibrary; sectionId: string; query: string; filter: MemoryFilter; view: MemoryView; onChanged: () => Promise<void>; onRenamed: (item: MemorySource, title: string) => void; onError: (text: string) => void; onNotice: (text: string) => void }) {
   const { projectId, canEdit, preview, loading } = useCompany();
   const [opened, setOpened] = useState<MemoryItem | null>(null);
   const [action, setAction] = useState<{ item: MemoryItem; mode: 'move' | 'copy' } | null>(null);
+  const [renameItem, setRenameItem] = useState<MemoryItem | null>(null);
   const [downloading, setDownloading] = useState('');
   const [targetId, setTargetId] = useState('');
   const [fromId, setFromId] = useState('');
@@ -128,7 +156,7 @@ export function MemoryCollection({ items, library, sectionId, query, filter, vie
     catch (error) { setActionError((error as Error).message); } finally { setBusy(false); }
   }
   function menu(item: MemoryItem) {
-    return <MemoryItemMenu name={item.name} disabled={!canEdit || preview || library.sections.length === 0} onAction={(mode) => organize(item, mode)} />;
+    return <MemoryItemMenu name={item.name} disabled={!canEdit || preview || library.sections.length === 0} onAction={(mode) => organize(item, mode)} onRename={canEdit && !preview && !item.link ? () => setRenameItem(item) : undefined} />;
   }
   function controls(item: MemoryItem) {
     return <div className="pg-memory-item-controls">
@@ -186,6 +214,9 @@ export function MemoryCollection({ items, library, sectionId, query, filter, vie
       {view === 'tiles' && visible.filter((item) => !item.asset?.url).map(renderRow)}
       {!visible.length && <div className="pg-memory-empty"><FileText size={28} strokeWidth={1.3} /><p>{loading ? 'Loading Memory…' : query ? 'No matching items' : sectionId ? 'This section is empty' : 'No items yet'}</p></div>}
     </div>
+    {renameItem && <RenameMemoryDialog item={renameItem} projectId={projectId} onClose={() => setRenameItem(null)} onSaved={(title) => {
+      onRenamed(renameItem, title); onNotice('Renamed'); setRenameItem(null);
+    }} />}
     <dialog className="hq-dialog pg-memory-asset-dialog" ref={previewDialog} onCancel={() => setOpened(null)} aria-label={opened?.name ?? 'Memory preview'}><header><h2>{opened?.name}</h2><button type="button" className="pg-memory-icon-button" aria-label="Close preview" onClick={() => setOpened(null)}><X size={19} /></button></header>{opened?.asset?.url ? <div className={`pg-memory-full-image ${opened.asset.darkPreview ? 'is-dark' : ''}`}><img src={opened.asset.url} alt={opened.name} /></div> : <div className="pg-memory-note-body">{opened?.note?.body ?? opened?.asset?.body}</div>}<footer>{opened && <>{(opened.note || opened.asset?.body) && <button type="button" className="hq-button" onClick={() => void copy(opened)}><Copy size={15} />Copy text</button>}<button type="button" className="hq-button hq-primary" onClick={() => void download(opened)}><ArrowDownToLine size={15} />Download</button></>}</footer></dialog>
     <dialog className="hq-dialog pg-memory-organize-dialog" ref={actionDialog} onCancel={(event) => { if (busy) event.preventDefault(); else setAction(null); }} aria-label={action?.mode === 'move' ? 'Move to section' : 'Copy to section'}><form onSubmit={saveOrganization}><header><h2>{action?.mode === 'move' ? 'Move' : 'Copy'} to section</h2><button className="pg-memory-icon-button" type="button" disabled={busy} aria-label="Close section action" onClick={() => setAction(null)}><X size={18} /></button></header><p className="pg-memory-dialog-item">{action?.item.name}</p><fieldset disabled={busy}>{action?.mode === 'move' && currentLocations.length > 1 && <label>From<select value={fromId} onChange={(event) => setFromId(event.target.value)}>{library.sections.filter((section) => currentLocations.includes(section.id)).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select></label>}<label>To<select value={targetId} onChange={(event) => setTargetId(event.target.value)} required><option value="" disabled>Choose a section</option>{library.sections.filter((section) => action?.mode === 'copy' || section.id !== fromId).map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}</select></label></fieldset>{actionError && <p className="hq-error" role="alert">{actionError}</p>}<footer><button className="hq-button" type="button" disabled={busy} onClick={() => setAction(null)}>Cancel</button><button className="hq-button hq-primary" disabled={busy || !targetId || action?.mode === 'move' && targetId === fromId}>{busy ? 'Saving…' : action?.mode === 'move' ? 'Move here' : 'Copy here'}</button></footer></form></dialog>
   </>;

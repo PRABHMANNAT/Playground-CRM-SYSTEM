@@ -1,22 +1,23 @@
 import { Fragment } from 'react';
 import { CornerDownLeft, Unplug } from 'lucide-react';
 import { SocratesLogo } from '../../components/ui/SocratesLogo';
-import { socratesMentionRanges } from './socratesMention';
+import { FounderAvatar } from '../../components/ui/FounderAvatar';
+import { chatMentionRanges, type ChatMentionPerson } from '../../../../../shared/chat-mentions';
 import { PLAYGROUND_CHAT_ANSWERS, type PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
 import './socrates-chat-mention.css';
 
-export function SocratesMentionPicker({ onSelect, connected }: { onSelect: () => void; connected?: boolean }) {
-  return <div id="socrates-mention-options" className="pg-socrates-mention-picker" role="listbox" aria-label="Mention an agent">
-    <button type="button" id="socrates-mention-option" role="option" aria-selected="true" onMouseDown={(event) => event.preventDefault()} onClick={onSelect}>
-      <span className="pg-socrates-chat-avatar" aria-hidden="true"><SocratesLogo size={14} /></span>
-      <span><strong>Socrates <small>Agent</small></strong><span>{connected ? 'Ask a question' : '3 Playground answers ready'}</span></span>
-      <CornerDownLeft size={15} aria-hidden="true" />
-    </button>
+export function ChatMentionPicker({ options, selected, onSelect, connected }: { options: ChatMentionPerson[]; selected: number; onSelect: (handle: string) => void; connected?: boolean }) {
+  return <div id="chat-mention-options" className="pg-socrates-mention-picker" role="listbox" aria-label="Mention a teammate or Socrates">
+    {options.map(({ key, name, handle }, index) => <button key={key} type="button" id={`chat-mention-option-${index}`} role="option" aria-selected={index === selected} onMouseDown={(event) => event.preventDefault()} onClick={() => onSelect(handle)}>
+      {handle === 'Socrates' ? <span className="pg-socrates-chat-avatar" aria-hidden="true"><SocratesLogo size={14} /></span> : <FounderAvatar person={key} size={30} decorative />}
+      <span><strong>{name}</strong><span>{handle === 'Socrates' ? (connected ? 'Ask a question' : 'Playground questions') : `@${handle}`}</span></span>
+      {index === selected && <CornerDownLeft size={15} aria-hidden="true" />}
+    </button>)}
   </div>;
 }
 
-export function SocratesMentionText({ text }: { text: string }) {
-  const ranges = socratesMentionRanges(text);
+export function ChatMentionText({ text, people }: { text: string; people: ChatMentionPerson[] }) {
+  const ranges = chatMentionRanges(text).filter(({ handle }) => handle === 'socrates' || people.some((person) => person.handle === (handle === 'adhiraj' ? 'adi' : handle)));
   if (!ranges.length) return <>{text}</>;
   return <>{ranges.map((range, index) => <Fragment key={range.start}>{text.slice(index ? ranges[index - 1].end : 0, range.start)}<span className="pg-socrates-mention-token">{text.slice(range.start, range.end)}</span></Fragment>)}{text.slice(ranges.at(-1)!.end)}</>;
 }

@@ -70,6 +70,10 @@
 .pg-meet-empty>svg { margin:0 auto 12px; }
 .pg-meet-empty h2,.pg-meet-empty h3 { font-size:16px; font-weight:500; color:var(--text-default); margin-bottom:6px; }
 .pg-meet-empty p { font-size:12px; line-height:1.6; }
+.pg-meet-empty-schedule { display:flex; align-items:center; text-align:left; gap:15px; padding:19px 22px; border:1px solid var(--border-soft); background:var(--bg-card); }
+.pg-meet-empty-icon { display:grid; place-items:center; width:46px; height:46px; flex-shrink:0; border-radius:13px; background:#d7f27d; color:#20241b; }
+.pg-meet-empty-schedule h2 { margin:0; }
+.pg-meet-empty-schedule p { margin:4px 0 0; }
 .pg-meet-saved { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-radius:11px; background:color-mix(in srgb,var(--pg-lime) 16%,var(--bg-card)); font-size:12px; margin:-8px 0 20px; }
 .pg-meet-saved>button { min-width:28px; min-height:28px; font-size:20px; }
 .pg-meet-evidence-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:24px 0; }

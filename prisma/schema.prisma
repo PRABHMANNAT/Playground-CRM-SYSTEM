@@ -998,6 +998,7 @@ model Project {
   members       ProjectMember[]
   memorySections MemorySection[]
   memoryPlacements MemoryPlacement[]
+  memoryAssetTitles MemoryAssetTitle[]
   pipelineSettings ProjectPipelineSettings?
   memoryLinks   MemoryLink[]
   discussions   WorkspaceDiscussion[]
@@ -1221,6 +1222,7 @@ model TeamMessage {
   socratesAnswer String?  @map("socrates_answer")
   socratesStatus String?  @map("socrates_status") @db.VarChar(16)
   deliveryStatus String  @default("sent") @map("delivery_status")
+  mentionedUserIds String[] @default([]) @map("mentioned_user_ids") @db.Uuid
   scheduledFor DateTime? @map("scheduled_for") @db.Timestamptz(6)
   version      Int        @default(1)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1228,6 +1230,7 @@ model TeamMessage {
   sender       User       @relation(fields: [senderUserId], references: [id])
   @@index([threadId, createdAt])
   @@index([deliveryStatus, scheduledFor])
+  @@index([mentionedUserIds], type: Gin)
   @@map("team_messages")
 }
 
@@ -1273,6 +1276,16 @@ model MemorySection {
   @@unique([projectId, nameKey])
   @@unique([projectId, systemKey])
   @@map("memory_sections")
+}
+
+model MemoryAssetTitle {
+  projectId String @map("project_id") @db.Uuid
+  assetId   String @map("asset_id")
+  title     String @db.VarChar(160)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, assetId])
+  @@map("memory_asset_titles")
 }
 
 model MemoryPlacement {

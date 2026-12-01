@@ -5,11 +5,15 @@ import { FOUNDERS } from "../company/types";
 import { apiJson, ApiError, canUseMockFallback, hasAccessToken, isWorkspaceMode } from "../../lib/api";
 import { useLocalProfiles } from "../accounts/localAccounts";
 import type { PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
+import { chatPersonHandle, type ChatMentionNotice, type ChatMentionPerson } from '../../../../../shared/chat-mentions';
 
 export type ChatAttachment = { stickerId?: string; id?: string; name: string; size: number; mime?: string; dataUrl?: string };
 export type TeamMessage = { id: string; sender: string; text: string; createdAt: string; scheduledFor?: string; pinned: boolean; reactions: Record<string, string[]>; attachment?: ChatAttachment; socratesReply?: PlaygroundChatAnswer; socratesAnswer?: string; socratesFailed?: boolean };
 export type TeamConversation = { id: string; name: string; description: string; kind: "channel" | "direct" | "group"; members: string[]; messages: TeamMessage[]; olderPinnedMessages?: TeamMessage[]; scheduledMessages?: TeamMessage[]; unreadCount?: number };
-type WorkspaceChat = { conversations: TeamConversation[] };
+type WorkspaceChat = { conversations: TeamConversation[]; people?: ChatMentionPerson[]; mentions?: ChatMentionNotice[] };
+const previewMentionPeople = FOUNDERS.map((founder) => ({ key: founder.id, handle: chatPersonHandle(founder.id)!, name: founder.name }));
+const noMentions: ChatMentionNotice[] = [];
+const noPeople: ChatMentionPerson[] = [];
 type SavedChats = Record<string, WorkspaceChat>;
 const STORAGE_KEY = "playground-team-chat-v1";
 const refreshSequence = new Map<string, number>();
@@ -158,20 +162,22 @@ export function useTeamChat() {
   const profiles = useLocalProfiles((state) => state.profiles);
   const memberKey = user?.founderId ?? user?.id ?? '';
   const saved = useTeamChatStore((state) => state.workspaces[scope]?.conversations ?? EMPTY_CONVERSATIONS);
+  const people = useTeamChatStore((state) => state.workspaces[scope]?.people ?? (preview ? previewMentionPeople : noPeople));
+  const mentions = useTeamChatStore((state) => state.workspaces[scope]?.mentions ?? noMentions);
   const error = useTeamChatStore((state) => state.errors[scope] ?? '');
   const conversations = useMemo(() => saved.filter((conversation) => conversation.kind === 'channel' || !conversation.members.includes('you') && conversation.members.includes(memberKey)).map((conversation) => {
     if (conversation.kind === 'channel') return { ...conversation, name: ({ general: 'Leads', product: 'Product', engineering: 'Events' } as Record<string,string>)[conversation.id] ?? conversation.name, members: conversation.members.filter((id) => id !== 'you') };
     if (conversation.kind === 'group') return { ...conversation, name: 'Both' };
     const other = conversation.members.find((id) => id !== memberKey) ?? '';
-    const name = chatPersonName(other, profiles.find((profile) => profile.id === other)?.displayName);
+    const name = chatPersonName(other, profiles.find((profile) => profile.id === other)?.displayName ?? people.find((person) => person.key === other)?.name);
     return { ...conversation, name, description: '', members: [other, memberKey] };
   }).sort((a,b) => {
     const order = { direct: 0, group: 1, channel: 2 };
     if (order[a.kind] !== order[b.kind]) return order[a.kind] - order[b.kind];
     if (a.kind === 'direct') return FOUNDERS.findIndex((person) => person.id === a.members[0]) - FOUNDERS.findIndex((person) => person.id === b.members[0]);
     return 0;
-  }), [saved, memberKey, profiles]);
-  return { scope, conversations, preview, error, unreadCount: conversations.reduce((sum, conversation) => sum + (conversation.unreadCount ?? 0), 0) };
+  }), [saved, memberKey, profiles, people]);
+  return { scope, conversations, preview, error, people, mentions, unreadCount: conversations.reduce((sum, conversation) => sum + (conversation.unreadCount ?? 0), 0) };
 }
 
 /** One polling owner for the entire application, including Overview and navigation. */

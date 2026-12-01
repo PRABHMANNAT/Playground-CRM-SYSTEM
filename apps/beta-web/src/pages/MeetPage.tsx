@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, FileText, Plus, Video, Clock3, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, FileText, History, Plus, Video, Clock3, RefreshCw } from 'lucide-react';
 import { useCompany } from '../features/company/CompanyContext';
 import type { CompanyEvent } from '../features/company/types';
 import { useLocalProfiles } from '../features/accounts/localAccounts';
@@ -50,7 +50,11 @@ export function MeetPage() {
     <section className="pg-meet-records" aria-label="Meetings and records"><div className="pg-meet-records-heading"><div className="pg-meet-tabs" role="group" aria-label="Meeting records">{TABS.map((item) => <button type="button" aria-pressed={tab === item.id} key={item.id} onClick={() => setTab(item.id)}>{item.name}<span>{counts[item.id]}</span></button>)}</div><button className="hq-icon-button" type="button" aria-label="Refresh meeting records" disabled={loading} onClick={refresh}><RefreshCw size={15} /></button></div>
       {(tab === 'upcoming' || tab === 'previous') && list.length > 0 && <h2 className="sr-only">{tab === 'upcoming' ? 'Upcoming meetings' : 'Previous meetings'}</h2>}
       {error && <p className="hq-error" role="alert">Meeting records could not be fully loaded. {error}</p>}
-      {tab === 'upcoming' || tab === 'previous' ? <>{list.length ? <ul className="pg-meet-grid">{list.map(renderMeeting)}</ul> : <div className="pg-meet-empty"><CalendarDays size={25} /><h2>{loading ? 'Loading meetings…' : tab === 'upcoming' ? 'Your next meeting starts here.' : 'No previous meetings yet.'}</h2><p>{tab === 'upcoming' ? 'Schedule a meeting above. India and Sydney times stay in sync.' : 'Completed meetings will appear here.'}</p></div>}</> : <>
+      {tab === 'upcoming' || tab === 'previous' ? <>{list.length ? <ul className="pg-meet-grid">{list.map(renderMeeting)}</ul> : <div className="pg-meet-empty pg-meet-empty-schedule">
+        <span className="pg-meet-empty-icon" aria-hidden="true">{tab === 'upcoming' ? <CalendarClock size={23} strokeWidth={1.6} /> : <History size={23} strokeWidth={1.6} />}</span>
+        <div><h2>{loading ? 'Loading meetings…' : tab === 'upcoming' ? 'No upcoming meetings' : 'No previous meetings'}</h2>
+          {!loading && tab === 'upcoming' && <p>Schedule a time to see it in India and Sydney.</p>}</div>
+      </div>}</> : <>
         <div className="pg-meet-evidence-heading"><div><h2>{tab === 'recordings' ? 'Meeting recordings' : 'Transcripts, notes & summaries'}</h2><p>Keep the conversation and its context together.</p></div><button className="hq-button hq-primary" type="button" disabled={!canEdit} onClick={() => setEditor({ kind: tab === 'recordings' ? 'recording' : 'transcript' })}><Plus size={15} />{tab === 'recordings' ? 'Add recording link' : 'Add transcript or notes'}</button></div>
         {(tab === 'recordings' ? recordings : notes).length ? <div className="pg-meet-evidence-list">{(tab === 'recordings' ? recordings : notes).map((entry) => {
           const kind = evidenceKind(entry); const meeting = meetings.find((item) => item.id === evidenceMeetingId(entry));

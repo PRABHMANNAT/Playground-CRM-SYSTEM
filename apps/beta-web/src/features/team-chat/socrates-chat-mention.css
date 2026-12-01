@@ -1,6 +1,8 @@
 .pg-chat-composer { position:relative; }
 .pg-socrates-mention-picker { position:absolute; left:0; right:0; bottom:calc(100% + 9px); padding:6px; border:1px solid var(--border-soft); border-radius:14px; background:var(--bg-card); box-shadow:0 10px 32px #17231115; z-index:5; animation:pg-mention-enter 140ms ease-out; }
-.pg-socrates-mention-picker>button { display:flex; align-items:center; gap:11px; width:100%; padding:10px; border-radius:10px; text-align:left; background:var(--bg-hover); }
+.pg-socrates-mention-picker { display:grid; gap:3px; max-height:min(230px,36dvh); overflow:auto; }
+.pg-socrates-mention-picker>button { display:flex; align-items:center; gap:11px; width:100%; padding:8px 10px; border-radius:10px; text-align:left; }
+.pg-socrates-mention-picker>button[aria-selected=true] { background:var(--bg-hover); }
 .pg-socrates-mention-picker>button:hover { background:var(--tint-terracotta); }
 .pg-socrates-mention-picker>button>span:nth-child(2) { flex:1; min-width:0; }
 .pg-socrates-mention-picker strong { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:550; }

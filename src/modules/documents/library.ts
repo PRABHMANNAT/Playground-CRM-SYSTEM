@@ -11,6 +11,7 @@ const sourceSchema = z.object({ sourceKind: z.enum(['document', 'note', 'asset',
   if (value.sourceKind !== 'asset' && !z.string().uuid().safeParse(value.sourceId).success) context.addIssue({ code: 'custom', message: 'Invalid source ID' });
 });
 const sectionName = z.string().trim().min(1).max(80).transform((value) => value.replace(/\s+/g, ' '));
+const itemTitle = z.string().trim().min(1).max(160);
 const linkInput = z.object({ url: z.string().trim().max(2048), title: z.string().trim().max(160).default(''), sectionId: z.string().uuid().optional() }).strict();
 const linkFields = { id: true, title: true, url: true, createdAt: true } as const;
 
@@ -31,12 +32,30 @@ export class MemoryLibraryService {
   async list(projectId: string, actor: string) {
     await this.projects.ensureProjectMemberCanUseSocrates(projectId, actor);
     await this.defaults(projectId, actor);
-    const [sections, placements, links] = await Promise.all([
+    const [sections, placements, links, titles] = await Promise.all([
       this.db.memorySection.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, systemKey: true } }),
       this.db.memoryPlacement.findMany({ where: { projectId }, select: { id: true, sectionId: true, sourceKind: true, sourceId: true } }),
       this.db.memoryLink.findMany({ where: { projectId }, orderBy: { createdAt: 'desc' }, select: linkFields }),
+      this.db.memoryAssetTitle.findMany({ where: { projectId }, select: { assetId: true, title: true } }),
     ]);
-    return { sections, placements, links, assets: MEMORY_ASSETS };
+    const names = new Map(titles.map(({ assetId, title }) => [assetId, title]));
+    return { sections, placements, links, assets: MEMORY_ASSETS.map((asset) => ({ ...asset, name: names.get(asset.id) ?? asset.name })) };
+  }
+  async renameItem(projectId: string, actor: string, source: MemorySource, title: string) {
+    await this.projects.ensureProjectMemberCanUploadContext(projectId, actor);
+    if (source.sourceKind === 'asset' && MEMORY_ASSETS.some((asset) => asset.id === source.sourceId)) {
+      const assetId = source.sourceId;
+      await this.db.memoryAssetTitle.upsert({
+        where: { projectId_assetId: { projectId, assetId } },
+        create: { projectId, assetId, title }, update: { title },
+      });
+    } else if (source.sourceKind === 'document') {
+      const result = await this.db.document.updateMany({ where: { id: source.sourceId, projectId }, data: { title } });
+      if (!result.count) throw new AppError(404, 'Document not found.', 'memory_source_not_found');
+    } else {
+      throw new AppError(404, 'Memory item not found.', 'memory_source_not_found');
+    }
+    return { title };
   }
   async createLink(projectId: string, actor: string, input: z.infer<typeof linkInput>) {
     await this.projects.ensureProjectMemberCanUploadContext(projectId, actor);
@@ -130,6 +149,14 @@ export async function registerMemoryLibraryRoutes(app: FastifyInstance) {
   app.patch(`${root}/sections/:sectionId`, internalAuthGuard(async (request) => {
     const { projectId, sectionId } = parameters.parse(request.params); const body = z.object({ name: sectionName }).strict().parse(request.body);
     return { data: await service.renameSection(projectId, request.authUser!.userId, sectionId!, body.name), meta: null, error: null };
+  }));
+  app.patch(`${root}/item-title`, internalAuthGuard(async (request) => {
+    const { projectId } = parameters.parse(request.params);
+    const { source, title } = z.object({ source: sourceSchema, title: itemTitle }).strict().parse(request.body);
+    const data = source.sourceKind === 'note'
+      ? { title: (await context.services.projectContextService.updateContext(projectId, source.sourceId, request.authUser!.userId, { title })).title }
+      : await service.renameItem(projectId, request.authUser!.userId, source, title);
+    return { data, meta: null, error: null };
   }));
   app.post(`${root}/organize`, internalAuthGuard(async (request) => {
     const { projectId } = parameters.parse(request.params);

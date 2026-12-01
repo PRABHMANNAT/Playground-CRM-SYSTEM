@@ -8,7 +8,7 @@ import { getDocs, uploadDoc } from "../lib/api";
 import type { Doc } from "../lib/types";
 import type { KnowledgeEntry } from "../features/company/knowledge";
 import { MEMORY_FILE_ACCEPT, memoryFileMetadata } from "../../../../shared/document-files";
-import { MEMORY_VIEW_MODES, memorySourceKey, type MemoryLibrary, type MemorySection, type MemoryView } from "../../../../shared/memory-library";
+import { MEMORY_VIEW_MODES, memorySourceKey, type MemoryLibrary, type MemorySection, type MemorySource, type MemoryView } from "../../../../shared/memory-library";
 import { emptyMemoryLibrary, memoryLibraryApi, previewMemoryLibrary } from "../features/memory/library";
 import { MemoryCollection, MemorySectionDialog, memoryItems, matchesMemoryFilter, type MemoryFilter } from "../features/memory/MemoryCollection";
 import { ChatGptLinkDialog, QuickMemoryNote } from "../features/memory/MemoryEditors";
@@ -103,6 +103,12 @@ export function MemoryPage() {
   const items = memoryItems(docs, notes, library);
   const activeSection = library.sections.find((section) => section.id === sectionId);
   const canCreate = canEdit && !preview && !libraryLoading;
+  function renameMemoryItem({ sourceKind, sourceId }: MemorySource, title: string) {
+    if (sourceKind === 'asset') setLibrary((current) => ({ ...current, assets: current.assets.map((asset) => asset.id === sourceId ? { ...asset, name: title } : asset) }));
+    if (sourceKind === 'document') setDocs((current) => current.map((doc) => doc.id === sourceId ? { ...doc, name: title } : doc));
+    if (sourceKind === 'note') setNotes((current) => current.map((note) => note.id === sourceId ? { ...note, title } : note));
+    if (sourceKind !== 'asset') refresh();
+  }
   function askSocrates() {
     const params = new URLSearchParams({ scope: "memory", new: "1" });
     if (query.trim()) params.set("prefill", query.trim());
@@ -140,7 +146,7 @@ export function MemoryPage() {
       if (placementError) { setError(placementError); setSectionId(''); }
       else if (sectionId) void refreshLibrary().catch((failure: Error) => setError(failure.message));
     }} /></div>}
-    {filter !== 'communications' && <MemoryCollection key={projectId} items={items} library={library} sectionId={sectionId} query={query} filter={filter} view={view} onChanged={refreshLibrary} onError={setError} onNotice={setNotice} />}
+    {filter !== 'communications' && <MemoryCollection key={projectId} items={items} library={library} sectionId={sectionId} query={query} filter={filter} view={view} onChanged={refreshLibrary} onRenamed={renameMemoryItem} onError={setError} onNotice={setNotice} />}
     {(filter === 'all' && !sectionId || filter === 'communications') && <section className="pg-memory-communications" hidden={filter === 'all' && communicationCount === 0}>{filter === 'all' && <h2>Communications</h2>}{preview ? <p className="hq-muted">Demo workspace</p> : <CommunicationMemory onCount={setCommunicationCount} />}</section>}
     {editor?.kind === 'section' && <MemorySectionDialog key={`${projectId}:${editor.section?.id ?? ''}`} section={editor.section} onClose={() => setEditor(null)} onSaved={(result) => {
       setLibrary((current) => ({ ...current, sections: [...current.sections.filter((section) => section.id !== result.id), result] }));

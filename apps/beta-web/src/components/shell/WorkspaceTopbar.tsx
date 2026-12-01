@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, ChevronRight, Command, FileText, Search, X } from "lucide-react";
+import { AtSign, Bell, ChevronRight, Command, FileText, Search, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useRecords } from "../../features/workspace/RecordsContext";
 import { useCompany } from "../../features/company/CompanyContext";
@@ -10,10 +10,11 @@ import { useTeamChat } from "../../features/team-chat/store";
 import { useAuth } from "../../context/AuthContext";
 import { useDiscussionNotices } from "../../features/discussions/notices";
 import { useDesktopAlerts } from "../../features/desktop-alerts/useDesktopAlerts";
+import { chatMentionPath } from "../../../../../shared/chat-mentions";
 
 const PAGES: Record<string, string> = { dashboard: "Overview", connections: "Connections", pipeline: "Pipeline", tasks: "Tasks", conflicts: "Conflicts & Doubts", calendar: "Calendar", "team-chat": "Team chat", memory: "Memory", meet: "Meet", socrates: "Socrates", chat: "Socrates", settings: "Settings" };
 export function WorkspaceTopbar() {
-  const { conversations, unreadCount } = useTeamChat();
+  const { conversations, mentions, unreadCount } = useTeamChat();
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { tasks, relationships, reload } = useRecords();
@@ -44,7 +45,9 @@ export function WorkspaceTopbar() {
   }, []);
   useEffect(() => { searchDialog.current?.close(); setNotifications(false); }, [pathname]);
   return <>
-    <header className="pg-topbar"><div className="pg-breadcrumb"><span>Workspace</span><ChevronRight size={13} /><strong>{PAGES[pathname.split("/")[1]] ?? "Playground HQ"}</strong></div><div className="pg-topbar-actions"><button className="pg-global-search" onClick={() => searchDialog.current?.showModal()} aria-label="Search workspace"><Search size={16} /><span>Search anything...</span><kbd><Command size={10} /> K</kbd></button><div className="pg-notification-wrap" ref={notificationPanel}><button className="pg-icon-button" aria-label="Workspace notifications" aria-expanded={notifications} onClick={() => setNotifications((value) => !value)}><Bell size={18} />{noticeCount > 0 && <i />}</button>{notifications && <div className="pg-notifications"><header><strong>Needs your attention</strong><span>{noticeCount}</span></header>{!preview && desktopAlerts.supported && <section className="pg-desktop-alert-controls" aria-label="Desktop alert preferences">
+    <header className="pg-topbar"><div className="pg-breadcrumb"><span>Workspace</span><ChevronRight size={13} /><strong>{PAGES[pathname.split("/")[1]] ?? "Playground HQ"}</strong></div><div className="pg-topbar-actions"><button className="pg-global-search" onClick={() => searchDialog.current?.showModal()} aria-label="Search workspace"><Search size={16} /><span>Search anything...</span><kbd><Command size={10} /> K</kbd></button><div className="pg-notification-wrap" ref={notificationPanel}><button className="pg-icon-button" aria-label={mentions.length ? "Workspace notifications, " + mentions.length + " unread mentions" : "Workspace notifications"} aria-expanded={notifications} onClick={() => setNotifications((value) => !value)}><Bell size={18} />{mentions.length > 0 ? <span className="pg-bell-mention-count" aria-hidden="true">{mentions.length}</span> : noticeCount > 0 && <i />}</button>{notifications && <div className="pg-notifications"><header><strong>Needs your attention</strong><span>{noticeCount}</span></header>{mentions.length > 0 && <section className="pg-bell-mentions" aria-label="Unread mentions">
+      {mentions.map((mention) => <Link key={mention.id} to={chatMentionPath(mention)} onClick={() => setNotifications(false)}><AtSign size={16} /><div><strong>{mention.sender} mentioned you</strong><small>{mention.text}</small></div><ChevronRight size={14} /></Link>)}
+    </section>}{!preview && desktopAlerts.supported && <section className="pg-desktop-alert-controls" aria-label="Desktop alert preferences">
       <div>
         <button type="button" className="hq-button" disabled={desktopAlerts.busy} onClick={() => void desktopAlerts.toggle()}>
           {desktopAlerts.enabled ? "Turn off desktop alerts" : "Enable desktop alerts"}
