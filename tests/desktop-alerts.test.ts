@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "pino";
 import type { AppEnv } from "../src/config/env.js";
 import { chromePushEndpoint, DesktopAlertsService } from "../src/modules/desktop-alerts/service.js";
-import { desktopAlertPath } from "../shared/desktop-alerts.js";
+import { desktopAlertPath, desktopAlertTitle } from "../shared/desktop-alerts.js";
 
 function fixture() {
   const db = {
@@ -50,6 +50,32 @@ describe("Desktop alerts", () => {
     expect(db.desktopAlert.create).toHaveBeenCalledWith({
       data: { userId: "recipient", projectId: "project", kind: "task", target: "task" },
     });
+  });
+
+  it("records priority alerts for all active teammates even when background push is unavailable", async () => {
+    const { db, service } = fixture();
+    const tx = {
+      ...db,
+      $queryRaw: vi.fn().mockResolvedValueOnce([{ id: "meeting", projectId: "project", title: "Release review" }]).mockResolvedValue([]),
+    };
+    Object.assign(db, { $transaction: async (operation: (client: typeof tx) => unknown) => operation(tx) });
+    db.projectMember.findMany.mockResolvedValue([
+      { userId: "organizer", projectId: "project" },
+      { userId: "teammate", projectId: "project" },
+    ]);
+
+    await service.deliver();
+    await service.deliver();
+    expect(db.projectMember.findMany).toHaveBeenCalledOnce();
+    expect(db.projectMember.findMany).toHaveBeenCalledWith({
+      where: { projectId: { in: ["project"] }, isActive: true, projectRole: { not: "client" }, user: { isActive: true, workspaceRoleDefault: { not: "client" } } },
+      select: { userId: true, projectId: true },
+    });
+    expect(db.desktopAlert.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: ["organizer", "teammate"].map((userId) => ({ userId, projectId: "project", kind: "meeting", target: "meeting", body: "Release review" })),
+    });
+    expect(desktopAlertTitle("meeting")).toBe("Priority Playground meeting");
+    expect(desktopAlertPath({ id: "alert", kind: "meeting", target: "meeting" })).toBe("/dashboard");
   });
 
   it("limits delivery endpoints to Chrome and encodes conversation identifiers", () => {

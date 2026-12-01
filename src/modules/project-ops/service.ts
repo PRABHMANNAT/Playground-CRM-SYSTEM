@@ -1,6 +1,6 @@
 import { Prisma, type BillingType, type DeadlineStatus, type PrismaClient, type ProjectEventSource, type ProjectEventType, type ProjectRole, type SubscriptionStatus } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
-import { OVERVIEW_MEETING_LEAD_MS } from "../../../shared/dashboard-meetings.js";
+import { overviewMeetingDayStart } from "../../../shared/dashboard-meetings.js";
 import { safeMeetingUrl } from "../../../shared/meeting-time.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
@@ -23,12 +23,12 @@ type MeetingRangeQuery = {
   limit?: number;
 };
 
-function assertOverviewMeetingPin(event: { calendarKey?: string; isAllDay?: boolean; meetingUrl?: string | null; startsAt: Date; endsAt: Date | null }) {
-  if ((event.calendarKey ?? 'company') !== 'company' || event.isAllDay || !event.endsAt || event.endsAt <= event.startsAt) {
-    throw new AppError(422, 'An Overview pin needs a timed meeting on the company calendar.', 'invalid_overview_meeting_pin');
+function assertOverviewMeetingPin(event: { calendarKey?: string; isAllDay?: boolean; seriesId?: string | null; meetingUrl?: string | null; startsAt: Date; endsAt: Date | null }) {
+  if ((event.calendarKey ?? 'company') !== 'company' || event.isAllDay || event.seriesId || !event.endsAt || event.endsAt <= event.startsAt) {
+    throw new AppError(422, 'Choose a timed, nonrecurring meeting on the company calendar to mark it as priority.', 'invalid_overview_meeting_pin');
   }
   if (!safeMeetingUrl(event.meetingUrl)) {
-    throw new AppError(422, 'Add a valid meeting link or turn off the Overview pin.', 'overview_meeting_link_required');
+    throw new AppError(422, 'Add a valid join link for the priority meeting.', 'overview_meeting_link_required');
   }
 }
 
@@ -120,13 +120,12 @@ export class ProjectOpsService {
 
   async listOverviewMeetingPins(projectId: string, actorUserId: string) {
     await this.ensureReadableProject(projectId, actorUserId);
-    const now = Date.now();
     const meetings = await this.prisma.projectEvent.findMany({
       where: {
         projectId,
         pinnedToOverview: true,
-        startsAt: { lte: new Date(now + OVERVIEW_MEETING_LEAD_MS + 60_000) },
-        endsAt: { gt: new Date(now) },
+        priorityVisibleAt: { lte: new Date() },
+        priorityCompletedAt: null,
       },
       include: { project: { select: { id: true, name: true } } },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
@@ -182,6 +181,7 @@ export class ProjectOpsService {
         participantIdsJson: input.participantIds ?? [],
         meetingUrl: input.meetingUrl ?? null,
         pinnedToOverview: input.pinnedToOverview ?? false,
+        priorityVisibleAt: input.pinnedToOverview ? overviewMeetingDayStart(startsAt, input.timezone) : null,
         isAllDay: input.isAllDay ?? false
       },
       include: {
@@ -293,57 +293,65 @@ export class ProjectOpsService {
       calendarKey?: string;
       participantIds?: string[];
       meetingUrl?: string | null;
-      pinnedToOverview?: false;
+      pinnedToOverview?: boolean;
     }
   ) {
     await this.projectService.ensureProjectManager(projectId, actorUserId);
-    const existing = await this.prisma.projectEvent.findFirst({
-      where: { id: meetingId, projectId },
-      include: {
-        project: { select: { id: true, name: true, orgId: true } }
+    const meeting = await this.prisma.$transaction(async (tx) => {
+      // Serialize edits with completion and with the worker claiming a due alert.
+      await tx.$queryRaw(Prisma.sql`
+        SELECT id FROM project_events WHERE id = ${meetingId}::uuid AND project_id = ${projectId}::uuid FOR UPDATE
+      `);
+      const existing = await tx.projectEvent.findFirst({ where: { id: meetingId, projectId } });
+      if (!existing) {
+        throw new AppError(404, "Meeting not found", "project_event_not_found");
       }
-    });
-    if (!existing) {
-      throw new AppError(404, "Meeting not found", "project_event_not_found");
-    }
 
-    const nextStartsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
-    const nextEndsAt =
-      input.endsAt !== undefined ? (input.endsAt ? new Date(input.endsAt) : null) : existing.endsAt;
-    this.assertMeetingBounds(nextStartsAt, nextEndsAt);
-    if (existing.pinnedToOverview && input.pinnedToOverview !== false) {
-      assertOverviewMeetingPin({
-        startsAt: nextStartsAt, endsAt: nextEndsAt,
-        calendarKey: input.calendarKey ?? existing.calendarKey,
-        isAllDay: input.isAllDay ?? existing.isAllDay,
-        meetingUrl: input.meetingUrl === undefined ? existing.meetingUrl : input.meetingUrl,
+      const nextStartsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
+      const nextEndsAt =
+        input.endsAt !== undefined ? (input.endsAt ? new Date(input.endsAt) : null) : existing.endsAt;
+      const nextTimezone = input.timezone === undefined ? existing.timezone : input.timezone;
+      const pinned = input.pinnedToOverview ?? existing.pinnedToOverview;
+      this.assertMeetingBounds(nextStartsAt, nextEndsAt);
+
+      if (pinned) {
+        assertOverviewMeetingPin({
+          startsAt: nextStartsAt, endsAt: nextEndsAt, seriesId: existing.seriesId,
+          calendarKey: input.calendarKey ?? existing.calendarKey,
+          isAllDay: input.isAllDay ?? existing.isAllDay,
+          meetingUrl: input.meetingUrl === undefined ? existing.meetingUrl : input.meetingUrl,
+        });
+      }
+
+      const visibleAt = pinned ? overviewMeetingDayStart(nextStartsAt, nextTimezone) : null;
+      const reopens = input.pinnedToOverview === true && (!existing.pinnedToOverview || !!existing.priorityCompletedAt);
+      const movedDay = visibleAt?.getTime() !== existing.priorityVisibleAt?.getTime();
+      return tx.projectEvent.update({
+        where: { id: meetingId },
+        data: {
+          title: input.title,
+          description: input.description,
+          eventType: input.eventType,
+          startsAt: input.startsAt === undefined ? undefined : nextStartsAt,
+          endsAt: input.endsAt === undefined ? undefined : nextEndsAt,
+          timezone: input.timezone,
+          linkedRefType: input.linkedRefType,
+          linkedRefId: input.linkedRefId,
+          calendarKey: input.calendarKey,
+          participantIdsJson: input.participantIds,
+          meetingUrl: input.meetingUrl,
+          pinnedToOverview: input.pinnedToOverview,
+          priorityVisibleAt: movedDay ? visibleAt : undefined,
+          priorityCompletedAt: !pinned || reopens ? null : undefined,
+          priorityNotifiedAt: !pinned || reopens || movedDay ? null : undefined,
+          isAllDay: input.isAllDay,
+        },
+        include: { project: { select: { id: true, name: true, orgId: true } } },
       });
-    }
-
-    const meeting = await this.prisma.projectEvent.update({
-      where: { id: meetingId },
-      data: {
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.description !== undefined ? { description: input.description ?? null } : {}),
-        ...(input.eventType !== undefined ? { eventType: input.eventType } : {}),
-        ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
-        ...(input.endsAt !== undefined ? { endsAt: nextEndsAt } : {}),
-        ...(input.timezone !== undefined ? { timezone: input.timezone ?? null } : {}),
-        ...(input.linkedRefType !== undefined ? { linkedRefType: input.linkedRefType ?? null } : {}),
-        ...(input.linkedRefId !== undefined ? { linkedRefId: input.linkedRefId ?? null } : {}),
-        ...(input.calendarKey !== undefined ? { calendarKey: input.calendarKey } : {}),
-        ...(input.participantIds !== undefined ? { participantIdsJson: input.participantIds } : {}),
-        ...(input.meetingUrl !== undefined ? { meetingUrl: input.meetingUrl } : {}),
-        ...(input.pinnedToOverview === false ? { pinnedToOverview: false } : {}),
-        ...(input.isAllDay !== undefined ? { isAllDay: input.isAllDay } : {})
-      },
-      include: {
-        project: { select: { id: true, name: true } }
-      }
     });
 
     await this.auditService.record({
-      orgId: existing.project.orgId,
+      orgId: meeting.project.orgId,
       projectId,
       actorUserId,
       eventType: "project_event_updated",
@@ -357,6 +365,28 @@ export class ProjectOpsService {
 
     await this.refreshDashboards(projectId, "project_event_updated");
     return this.toMeetingListItem(meeting);
+  }
+
+  async completePriorityMeeting(projectId: string, meetingId: string, actorUserId: string) {
+    await this.projectService.ensureProjectManager(projectId, actorUserId);
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const [meeting] = await tx.projectEvent.updateManyAndReturn({
+        where: { id: meetingId, projectId, pinnedToOverview: true, priorityVisibleAt: { lte: now }, priorityCompletedAt: null },
+        data: { priorityCompletedAt: now },
+        select: { orgId: true },
+      });
+      if (meeting) await this.auditService.recordWithClient(tx, {
+        orgId: meeting.orgId,
+        projectId,
+        actorUserId,
+        eventType: "project_event_priority_completed",
+        entityType: "project_event",
+        entityId: meetingId,
+        payload: {},
+      });
+    });
+    return { ok: true };
   }
 
   async deleteMeeting(projectId: string, meetingId: string, actorUserId: string) {
@@ -1057,6 +1087,7 @@ export class ProjectOpsService {
       meetingUrl?: string | null;
       seriesId?: string | null;
       pinnedToOverview?: boolean;
+      priorityCompletedAt?: Date | null;
       timezone: string | null;
       source: ProjectEventSource;
       linkedRefType: string | null;
@@ -1078,6 +1109,7 @@ export class ProjectOpsService {
       participantIds: Array.isArray(meeting.participantIdsJson) ? meeting.participantIdsJson as string[] : [],
       meetingUrl: meeting.meetingUrl ?? null,
       pinnedToOverview: meeting.pinnedToOverview ?? false,
+      priorityCompletedAt: meeting.priorityCompletedAt?.toISOString() ?? null,
       seriesId: meeting.seriesId ?? null,
       isAllDay: meeting.isAllDay,
       timezone: meeting.timezone,

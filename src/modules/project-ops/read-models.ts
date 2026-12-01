@@ -14,6 +14,7 @@ export type ProjectOpsMeetingListItem = {
   participantIds: string[];
   meetingUrl: string | null;
   pinnedToOverview: boolean;
+  priorityCompletedAt: string | null;
   seriesId: string | null;
   isAllDay: boolean;
   timezone: string | null;

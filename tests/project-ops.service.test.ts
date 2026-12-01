@@ -13,6 +13,7 @@ function createBaseDeps() {
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateManyAndReturn: vi.fn(),
       delete: vi.fn()
     },
     projectDeadline: {
@@ -44,7 +45,8 @@ function createBaseDeps() {
   } as any;
 
   const auditService = {
-    record: vi.fn()
+    record: vi.fn(),
+    recordWithClient: vi.fn(),
   } as any;
 
   const jobs = {
@@ -81,6 +83,34 @@ describe("ProjectOpsService", () => {
     expect(prisma.projectEvent.create).not.toHaveBeenCalled();
     await expect(service.createMeeting('project-1', 'manager-1', { ...input, meetingUrl: 'https://meet.example.com/room' })).resolves.toMatchObject({ pinnedToOverview: true, calendarKey: 'company' });
     expect(prisma.projectEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ pinnedToOverview: true }) }));
+  });
+
+  it("activates priority pins by their calendar day and keeps them through the scheduled end", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    projectService.ensureProjectAccess.mockResolvedValue({ projectRole: "manager" });
+    prisma.projectEvent.findMany.mockResolvedValue([]);
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+    await service.listOverviewMeetingPins("project-1", "manager-1");
+    expect(prisma.projectEvent.findMany.mock.calls[0][0].where).toEqual({
+      projectId: "project-1", pinnedToOverview: true, priorityVisibleAt: { lte: expect.any(Date) }, priorityCompletedAt: null,
+    });
+  });
+
+  it("lets a manager mark an active priority meeting done once for everyone", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    prisma.$transaction = async (operation: (tx: typeof prisma) => unknown) => operation(prisma);
+    prisma.projectEvent.updateManyAndReturn.mockResolvedValueOnce([{ orgId: "org-1" }]).mockResolvedValue([]);
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+
+    await expect(service.completePriorityMeeting("project-1", "meeting-1", "manager-1")).resolves.toEqual({ ok: true });
+    await expect(service.completePriorityMeeting("project-1", "meeting-1", "manager-1")).resolves.toEqual({ ok: true });
+    expect(projectService.ensureProjectManager).toHaveBeenCalledWith("project-1", "manager-1");
+    expect(prisma.projectEvent.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { id: "meeting-1", projectId: "project-1", pinnedToOverview: true, priorityVisibleAt: { lte: expect.any(Date) }, priorityCompletedAt: null },
+      data: { priorityCompletedAt: expect.any(Date) },
+      select: { orgId: true },
+    });
+    expect(auditService.recordWithClient).toHaveBeenCalledTimes(1);
   });
 
   it("returns a default financial summary when one has not been created", async () => {

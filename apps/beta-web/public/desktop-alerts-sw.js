@@ -2,7 +2,7 @@ self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()))
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 function alertURL(path) {
-  if (typeof path !== "string" || !/^\/(team-chat|tasks)\?/.test(path)) return null;
+  if (typeof path !== "string" || (path !== "/dashboard" && !/^\/(team-chat|tasks)\?/.test(path))) return null;
   return new URL(path, self.location.origin);
 }
 
@@ -10,13 +10,18 @@ self.addEventListener("push", (event) => {
   let payload;
   try { payload = event.data?.json(); } catch { return; }
   const url = alertURL(payload?.path);
-  if (!url || typeof payload.id !== "string" || !["chat", "task"].includes(payload.kind)) return;
+  const titles = {
+    chat: "New Playground chat message",
+    task: "New Playground task assignment",
+    meeting: "Priority Playground meeting",
+  };
+  if (!url || typeof payload.id !== "string" || !Object.hasOwn(titles, payload.kind)) return;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const title = payload.kind === "chat" ? "New Playground chat message" : "New Playground task assignment";
-    await self.registration.showNotification(title, {
+    await self.registration.showNotification(titles[payload.kind], {
       icon: "/favicon.svg",
       tag: `playground-alert-${payload.id}`,
+      body: typeof payload.body === "string" ? payload.body : undefined,
       data: { path: url.pathname + url.search },
     });
     for (const client of windows) client.postMessage({

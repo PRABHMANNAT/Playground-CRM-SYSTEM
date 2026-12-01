@@ -124,7 +124,6 @@ export function FounderDashboardPage() {
         </div>
       </header>
 
-      <OverviewMeetingPins />
       <div className="pg-dashboard-viewline">
         <span>
           <i />
@@ -141,6 +140,7 @@ export function FounderDashboardPage() {
           }).format(new Date())}
         </span>
       </div>
+      <OverviewMeetingPins />
       <OverviewMentions />
       <FounderRecordSummary founder={founder.id} />
       {error && (

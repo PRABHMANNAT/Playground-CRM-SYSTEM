@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarPlus, ArrowUpRight, Pin } from 'lucide-react';
+import { CalendarPlus, ArrowUpRight, BellRing } from 'lucide-react';
 import { dateParts, zonedIso } from '../../../../../shared/calendar';
 import { safeMeetingUrl } from '../../../../../shared/meeting-time';
 import { MeetingTimes } from '../../components/ui/MeetingTimes';
@@ -30,7 +30,7 @@ export function MeetScheduleForm({ onScheduled }: { onScheduled: (pinned: boolea
     setBusy(true); setError('');
     try {
       const startsAt = zonedIso(date, time, zone);
-      if (pinnedToOverview && !safeMeetingUrl(url)) throw new Error('Enter a valid meeting link to pin this meeting.');
+      if (pinnedToOverview && !safeMeetingUrl(url)) throw new Error('Enter a valid join link for the priority meeting.');
       await companyApi.createEvent(projectId, {
         title: title.trim(), description: null, eventType: 'meeting', startsAt,
         endsAt: new Date(Date.parse(startsAt) + duration * 60000).toISOString(), timezone: zone,
@@ -46,12 +46,12 @@ export function MeetScheduleForm({ onScheduled }: { onScheduled: (pinned: boolea
         <fieldset disabled={busy || !canEdit}>
           <label>Meeting title<input id="meet-title" required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What’s on the agenda?" /></label>
           <div className="pg-meet-form-grid"><label>Date<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Start time<input required type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label><label>Duration<select value={duration} onChange={(event) => setDuration(Number(event.target.value))}>{[15, 20, 30, 45, 60, 90, 120].map((value) => <option value={value} key={value}>{value} minutes</option>)}</select></label><label>Time zone<select value={zone} onChange={(event) => setZone(event.target.value)}><option value="Asia/Kolkata">India · IST</option><option value="Australia/Sydney">Sydney · AEST / AEDT</option><option value="UTC">UTC</option></select></label></div>
-          <label>Meeting link <span className="pg-meet-optional">{pinnedToOverview ? 'Required for pinned meetings' : 'Optional'}</span><input type="url" required={pinnedToOverview} maxLength={2000} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="Paste your Playground Meet room link" /></label>
+          <label>Meeting link <span className="pg-meet-optional">{pinnedToOverview ? 'Required for priority meetings' : 'Optional'}</span><input type="url" required={pinnedToOverview} maxLength={2000} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="Paste your Playground Meet room link" /></label>
           <div className="pg-meet-participants" role="group" aria-label="Meeting participants"><span>Invite the team</span><div>{FOUNDERS.map((person) => <label key={person.id} className={participants.includes(person.id) ? 'is-selected' : ''}><input type="checkbox" checked={participants.includes(person.id)} onChange={(event) => setParticipants((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} /><FounderAvatar person={person.id} size={22} decorative />{person.name}</label>)}</div></div>
           <label className={`pg-meet-pin-option ${pinnedToOverview ? 'is-on' : ''}`}>
-            <span className="pg-meet-pin-icon"><Pin size={17} aria-hidden="true" /></span>
-            <span><strong>Pin to everyone’s Overview</strong><small id="meet-pin-hint">Show a priority banner 4 hours before the meeting.</small></span>
-            <input type="checkbox" aria-label="Pin to everyone’s Overview" aria-describedby="meet-pin-hint" checked={pinnedToOverview} onChange={(event) => setPinnedToOverview(event.target.checked)} />
+            <span className="pg-meet-pin-icon"><BellRing size={17} aria-hidden="true" /></span>
+            <span><strong>Mark as priority</strong><small id="meet-pin-hint">Show on everyone’s Overview on the meeting day and alert teammates with desktop notifications enabled.</small></span>
+            <input type="checkbox" aria-label="Mark as priority" aria-describedby="meet-pin-hint" checked={pinnedToOverview} onChange={(event) => setPinnedToOverview(event.target.checked)} />
           </label>
         </fieldset>
         {error && <p className="hq-error" role="alert">{error}</p>}

@@ -1168,6 +1168,7 @@ model DesktopAlert {
   projectId   String    @map("project_id") @db.Uuid
   kind        String
   target      String
+  body        String?
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   pushAfter   DateTime  @default(now()) @map("push_after") @db.Timestamptz(6)
   pushSentAt  DateTime? @map("push_sent_at") @db.Timestamptz(6)
@@ -2323,6 +2324,9 @@ model ProjectEvent {
   externalCalendarRef     String?            @map("external_calendar_ref")
   providerCalendarId      String?            @map("provider_calendar_id")
   pinnedToOverview        Boolean            @default(false) @map("pinned_to_overview")
+  priorityVisibleAt       DateTime?          @map("priority_visible_at") @db.Timestamptz(6)
+  priorityCompletedAt     DateTime?          @map("priority_completed_at") @db.Timestamptz(6)
+  priorityNotifiedAt      DateTime?          @map("priority_notified_at") @db.Timestamptz(6)
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization            Organization       @relation(fields: [orgId], references: [id])

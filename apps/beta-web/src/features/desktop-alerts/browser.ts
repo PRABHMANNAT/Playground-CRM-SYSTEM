@@ -1,5 +1,7 @@
 import { apiJson } from "../../lib/api";
+import type { DesktopAlert } from "../../../../../shared/desktop-alerts";
 
+export const PRIORITY_MEETING_ALERT_EVENT = "playground:priority-meeting-alert";
 const ownerKey = "playground:desktop-push-owner";
 const workerPath = "/desktop-alerts-sw.js";
 let audio: AudioContext | undefined;
@@ -11,11 +13,13 @@ export function resumeAlertSound() {
   if (audio.state === "suspended") void audio.resume().catch(() => undefined);
 }
 
-export function playAlertSound(kind: "chat" | "task") {
+const alertNotes = { chat: [880, 1175], task: [659, 880, 1319], meeting: [659, 988, 1175] };
+
+export function playAlertSound(kind: DesktopAlert["kind"]) {
   const context = audio;
   if (context?.state !== "running") return false;
   const start = Math.max(context.currentTime, nextBeep);
-  const notes = kind === "chat" ? [880, 1175] : [659, 880, 1319];
+  const notes = alertNotes[kind];
   notes.forEach((frequency, index) => {
     const playAt = start + index * 0.085;
     const oscillator = context.createOscillator();

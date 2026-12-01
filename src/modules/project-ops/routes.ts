@@ -120,9 +120,16 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
-  app.get('/projects/:projectId/meetings/overview-pins', authGuard(async (request) => {
+  app.get('/projects/:projectId/meetings/overview-pins', authGuard(async (request, reply) => {
     const { projectId } = projectParamsSchema.parse(request.params);
     const data = await request.appContext.services.projectOpsService.listOverviewMeetingPins(projectId, request.authUser!.userId);
+    reply.header("Cache-Control", "private, no-store");
+    return { data, meta: null, error: null };
+  }));
+
+  app.post('/projects/:projectId/meetings/:meetingId/complete-priority', authGuard(async (request) => {
+    const { projectId, meetingId } = meetingParamsSchema.parse(request.params);
+    const data = await request.appContext.services.projectOpsService.completePriorityMeeting(projectId, meetingId, request.authUser!.userId);
     return { data, meta: null, error: null };
   }));
 

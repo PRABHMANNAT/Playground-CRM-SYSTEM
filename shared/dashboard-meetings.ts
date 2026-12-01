@@ -1,3 +1,5 @@
+import { dateParts, DEFAULT_TIMEZONE, validTimezone } from './calendar.js';
+
 type MeetingCandidate = {
   id: string;
   startsAt: string;
@@ -21,13 +23,26 @@ export function upcomingTeamMeetings<T extends MeetingCandidate>(events: readonl
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id))
     .slice(0, Math.max(0, limit));
 }
-export const OVERVIEW_MEETING_LEAD_MS = 4 * 60 * 60 * 1000;
+export function overviewMeetingDayStart(startsAt: Date, timezone?: string | null) {
+  const zone = timezone && validTimezone(timezone) ? timezone : DEFAULT_TIMEZONE;
+  const day = dateParts(startsAt, zone).date;
+  // Find the first instant of this local date even when a clock shift skips midnight.
+  let onDay = Math.floor(startsAt.getTime() / 60_000);
+  let beforeDay = onDay - 2 * 24 * 60;
+  while (onDay - beforeDay > 1) {
+    const midpoint = Math.floor((beforeDay + onDay) / 2);
+    if (dateParts(new Date(midpoint * 60_000), zone).date === day) onDay = midpoint;
+    else beforeDay = midpoint;
+  }
+  return new Date(onDay * 60_000);
+}
 
 export function overviewMeetingCountdown(startsAt: string, endsAt: string | null, now: number) {
   const start = Date.parse(startsAt);
   const end = Date.parse(endsAt ?? '');
   const remaining = start - now;
-  if (!Number.isFinite(remaining) || !(end > start && end > now) || remaining > OVERVIEW_MEETING_LEAD_MS) return null;
+  if (!Number.isFinite(remaining) || !(end > start)) return null;
+  if (end <= now) return 'Awaiting completion';
   if (remaining <= 0) return 'In progress';
   if (remaining < 60000) return 'Starts in less than 1 min';
   const minutes = Math.ceil(remaining / 60000);

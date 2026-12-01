@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { desktopAlertPath, desktopAlertTitle, type DesktopAlert } from "../../../../../shared/desktop-alerts";
 import { apiJson, ApiError } from "../../lib/api";
-import { disableBackgroundAlerts, enableBackgroundAlerts, ownsBackgroundAlerts, playAlertSound, resumeAlertSound } from "./browser";
+import { disableBackgroundAlerts, enableBackgroundAlerts, ownsBackgroundAlerts, playAlertSound, PRIORITY_MEETING_ALERT_EVENT, resumeAlertSound } from "./browser";
 
 const empty = { enabled: false, sound: true, background: false };
 const seenInTab = new Map<string, number>();
@@ -75,6 +75,7 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
     const sound = (id: string, kind: DesktopAlert["kind"], show?: (played: boolean) => void) => {
       void claimAlert(`${key}:seen`, id, () => {
         if (abort.signal.aborted) return;
+        if (kind === "meeting") window.dispatchEvent(new Event(PRIORITY_MEETING_ALERT_EVENT));
         const played = delivery.current.sound && playAlertSound(kind);
         show?.(played);
       }).catch(() => undefined);
@@ -86,7 +87,7 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
       try {
         const alerts = await apiJson<DesktopAlert[]>(`/v1/projects/${projectId}/desktop-alerts`, { signal: abort.signal });
         if (abort.signal.aborted) return;
-        const fresh = first ? [] : alerts.filter((alert) => !seen.has(alert.id));
+        const fresh = alerts.filter((alert) => !seen.has(alert.id) && (!first || alert.kind === "meeting"));
         first = false;
         seen.clear();
         alerts.forEach((alert) => seen.add(alert.id));
@@ -94,6 +95,7 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
           if (delivery.current.background || Notification.permission !== "granted") return;
           const notification = new Notification(desktopAlertTitle(alert.kind), {
             icon: "/favicon.svg", tag: `playground-alert-${alert.id}`, silent: played || !delivery.current.sound,
+            body: alert.body ?? undefined,
           });
           notification.onclick = () => {
             window.focus();
@@ -111,7 +113,8 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
     };
     const onPush = (event: MessageEvent) => {
       const data = event.data;
-      if (data?.type === "playground-desktop-alert" && data.userId === userId && typeof data.id === "string" && (data.kind === "chat" || data.kind === "task")) sound(data.id, data.kind);
+      if (data?.type === "playground-desktop-alert" && data.userId === userId && typeof data.id === "string" &&
+        (data.kind === "chat" || data.kind === "task" || data.kind === "meeting")) sound(data.id, data.kind);
     };
     void poll();
     document.addEventListener("visibilitychange", poll);

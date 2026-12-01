@@ -159,7 +159,7 @@ export const updateMeetingSchema = requireAtLeastOneField(
   z
     .object({
       ...calendarFields,
-      pinnedToOverview: z.literal(false).optional(),
+      pinnedToOverview: z.boolean().optional(),
       title: z.string().trim().min(1).optional(),
       description: z.string().trim().max(5000).nullable().optional(),
       eventType: z.enum(["standup", "review", "client", "meeting", "milestone", "demo", "other"]).optional(),

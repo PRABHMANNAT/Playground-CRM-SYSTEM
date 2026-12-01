@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OVERVIEW_MEETING_LEAD_MS, overviewMeetingCountdown, upcomingTeamMeetings } from '../shared/dashboard-meetings.js';
+import { overviewMeetingCountdown, overviewMeetingDayStart, upcomingTeamMeetings } from '../shared/dashboard-meetings.js';
 import { meetingTimes } from '../shared/meeting-time.js';
 
 const now = Date.parse('2026-11-30T03:00:00Z');
@@ -9,16 +9,24 @@ const meeting = (id: string, overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('Overview meeting pin timing', () => {
-  it('starts exactly four hours before the meeting even when the window crosses midnight', () => {
-    const start = '2026-12-01T00:30:00Z';
-    const end = '2026-12-01T01:00:00Z';
-    const threshold = Date.parse(start) - OVERVIEW_MEETING_LEAD_MS;
-    expect(overviewMeetingCountdown(start, end, threshold - 1)).toBeNull();
-    expect(overviewMeetingCountdown(start, end, threshold)).toBe('Starts in 4 hrs');
-    expect(overviewMeetingCountdown(start, end, threshold + 91 * 60000)).toBe('Starts in 2 hrs 29 min');
+  it('starts on the meeting’s local calendar day across UTC and daylight-saving boundaries', () => {
+    const meeting = new Date('2026-12-01T14:30:00Z');
+    expect(overviewMeetingDayStart(meeting, 'Asia/Kolkata').toISOString()).toBe('2026-11-30T18:30:00.000Z');
+    expect(overviewMeetingDayStart(meeting, 'Australia/Sydney').toISOString()).toBe('2026-12-01T13:00:00.000Z');
+    expect(overviewMeetingDayStart(new Date('2026-10-04T03:30:00Z'), 'Australia/Sydney').toISOString()).toBe('2026-10-03T14:00:00.000Z');
+    expect(overviewMeetingDayStart(new Date('1986-01-01T03:30:00Z'), 'Asia/Kathmandu').toISOString()).toBe('1985-12-31T18:30:00.000Z');
+  });
+
+  it('counts beyond four hours and keeps ended priority meetings actionable', () => {
+    const start = '2026-12-01T14:30:00Z';
+    const end = '2026-12-01T15:00:00Z';
+    const firstMoment = overviewMeetingDayStart(new Date(start), 'Asia/Kolkata').getTime();
+    expect(overviewMeetingCountdown(start, end, firstMoment)).toBe('Starts in 20 hrs');
+    expect(overviewMeetingCountdown(start, end, Date.parse(start) - 149 * 60_000)).toBe('Starts in 2 hrs 29 min');
     expect(overviewMeetingCountdown(start, end, Date.parse(start) - 500)).toBe('Starts in less than 1 min');
     expect(overviewMeetingCountdown(start, end, Date.parse(start))).toBe('In progress');
-    expect(overviewMeetingCountdown(start, end, Date.parse(end))).toBeNull();
+    expect(overviewMeetingCountdown(start, end, Date.parse(end))).toBe('Awaiting completion');
+    expect(overviewMeetingCountdown(start, end, Date.parse(end) + 86_400_000)).toBe('Awaiting completion');
   });
 });
 describe('Overview upcoming team meetings', () => {

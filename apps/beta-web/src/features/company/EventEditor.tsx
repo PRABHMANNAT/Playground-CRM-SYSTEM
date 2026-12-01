@@ -4,6 +4,7 @@ import { companyApi } from "./api";
 import { CALENDARS, FOUNDERS, type CalendarKey, type FounderId, type SeriesInput, type EventInput, type Deadline } from "./types";
 import { useCompany } from "./CompanyContext";
 import { dateParts, zonedIso, weekday, addDays } from "../../../../../shared/calendar";
+import { safeMeetingUrl } from "../../../../../shared/meeting-time";
 import type { CalendarItem } from "./calendarModel";
 import { MeetingTimes } from "../../components/ui/MeetingTimes";
 
@@ -29,13 +30,16 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
   const [calendarKey, setCalendarKey] = useState<CalendarKey>(item?.calendarKey ?? "company");
   const [participants, setParticipants] = useState<FounderId[]>(item?.event?.participantIds ?? []);
   const [meetingUrl, setMeetingUrl] = useState(item?.event?.meetingUrl ?? "");
-  const [keepOverviewPin, setKeepOverviewPin] = useState(Boolean(item?.event?.pinnedToOverview));
+  const wasPriority = Boolean(item?.event?.pinnedToOverview && !item.event.priorityCompletedAt);
+  const [pinnedToOverview, setPinnedToOverview] = useState(wasPriority);
   const [allDay, setAllDay] = useState(item?.event?.isAllDay ?? false);
   const [eventType, setEventType] = useState(item?.event?.eventType ?? "meeting");
   const [frequency, setFrequency] = useState("none");
   const [interval, setInterval] = useState(1);
   const [byWeekday, setByWeekday] = useState<string[]>([DAYS[weekday(day)]]);
   const [endDate, setEndDate] = useState("");
+  const supportsPriority = calendarKey === "company" && !allDay && !item?.event?.seriesId && frequency === "none";
+  const priority = supportsPriority && pinnedToOverview;
   const [status, setStatus] = useState<Deadline["status"]>(item?.deadline?.status ?? "on_track");
   const scope = item?.event?.seriesId ? "series" : "occurrence";
   const [busy, setBusy] = useState(false);
@@ -80,6 +84,7 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
       if (kind === "deadline") {
         await companyApi.saveDeadline(projectId, item?.deadline?.id, { title: title.trim(), description: description || null, dueAt: startsAt, calendarKey, status });
       } else {
+        if (priority && !safeMeetingUrl(meetingUrl)) throw new Error("Enter a valid join link for the priority meeting.");
         const input: EventInput = { title: title.trim(), description: description || null, startsAt,
           endsAt: allDay ? zonedIso(addDays(day, 1), "00:00", zone) : new Date(Date.parse(startsAt) + duration * 60000).toISOString(),
           eventType, timezone: zone, calendarKey,
@@ -88,10 +93,12 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
           const series: SeriesInput = { ...input, startDate: startsAt, durationMinutes: allDay ? 1440 : duration, frequency: frequency as SeriesInput["frequency"], interval, byWeekday: byWeekday.length ? byWeekday : [DAYS[weekday(day)]], endDate: endDate ? zonedIso(endDate, "23:59", zone) : null };
           if (item?.event?.seriesId && scope === "series") await companyApi.updateSeries(projectId, item.event.seriesId, series);
           else await companyApi.createSeries(projectId, series);
-        } else if (item?.event) await companyApi.updateEvent(projectId, item.id, {
-          ...input, ...(item.event.pinnedToOverview && !keepOverviewPin ? { pinnedToOverview: false } : {}),
-        });
-        else await companyApi.createEvent(projectId, input);
+        } else if (item?.event) {
+          const removePin = item.event.pinnedToOverview && (!supportsPriority || !safeMeetingUrl(meetingUrl));
+          await companyApi.updateEvent(projectId, item.id, {
+            ...input, pinnedToOverview: priority !== wasPriority || removePin ? priority : undefined,
+          });
+        } else await companyApi.createEvent(projectId, { ...input, pinnedToOverview: priority });
       }
       onSaved(); onClose();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save. Your changes have not been confirmed."); }
@@ -123,8 +130,8 @@ export function EventEditor({ item, date, hour = "09:00", onClose, onSaved }: { 
         {kind === "event" ? <>
           <label className="hq-check"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />All day</label>
           <div className="hq-form-label">Participants</div><div className="hq-form-row">{FOUNDERS.map((f) => <label className="hq-check" key={f.id}><input type="checkbox" checked={participants.includes(f.id)} onChange={(e) => setParticipants((p) => e.target.checked ? [...p, f.id] : p.filter((id) => id !== f.id))} />{f.name}</label>)}</div>
-          <label>Meeting link<input type="url" placeholder="https://…" value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)} /></label>
-          {item?.event?.pinnedToOverview && <label className="hq-check"><input type="checkbox" checked={keepOverviewPin} onChange={(e) => setKeepOverviewPin(e.target.checked)} />Keep pinned to everyone’s Overview</label>}
+          <label>Meeting link<input type="url" required={priority} placeholder="https://…" value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)} /></label>
+          {supportsPriority && <label className="hq-check"><input type="checkbox" checked={pinnedToOverview} onChange={(e) => setPinnedToOverview(e.target.checked)} />Mark as priority for everyone</label>}
           {(!item || scope === "series") && <div className="hq-form-row"><label>Repeat<select value={frequency} onChange={(e) => setFrequency(e.target.value)}>{!item && <option value="none">Does not repeat</option>}<option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly on this date</option></select></label>{frequency !== "none" && <label>Until (optional)<input type="date" min={day} value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>}</div>}
           {frequency !== "none" && (!item || scope === "series") && <label>Repeat every<input type="number" required min={1} max={52} value={interval} onChange={(e) => setInterval(Number(e.target.value))} /><small>{frequency === "daily" ? "days" : frequency === "weekly" ? "weeks" : "months"}</small></label>}
           {frequency === "weekly" && (!item || scope === "series") && <div className="hq-form-row flex-wrap">{["MO", "TU", "WE", "TH", "FR", "SA", "SU"].map((code) => <label className="hq-check" key={code}><input type="checkbox" checked={byWeekday.includes(code)} onChange={(e) => setByWeekday((days) => e.target.checked ? [...days, code] : days.filter((d) => d !== code))} />{code}</label>)}</div>}

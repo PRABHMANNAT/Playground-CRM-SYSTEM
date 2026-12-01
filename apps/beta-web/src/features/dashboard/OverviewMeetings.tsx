@@ -29,8 +29,9 @@ export function OverviewMeetings({ meetings }: { meetings: readonly CompanyEvent
       const running = Date.parse(event.startsAt) <= now;
       const creator = event.createdBy ? profiles.find((profile) => profile.userId === event.createdBy || profile.id === event.createdBy) : undefined;
       const participants = [...new Set(event.participantIds)];
-      return <article key={event.id} className={`pg-overview-team-meeting ${event.pinnedToOverview ? 'is-pinned' : ''}`}>
-        <div className="pg-overview-meeting-kicker"><span>{event.pinnedToOverview ? 'Priority meeting' : running ? 'In progress' : index === 0 ? 'Next up' : 'Upcoming'}</span><time dateTime={event.startsAt}>{new Intl.DateTimeFormat('en-AU', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(event.startsAt))}</time></div>
+      const priority = event.pinnedToOverview && !event.priorityCompletedAt;
+      return <article key={event.id} className={`pg-overview-team-meeting ${priority ? 'is-pinned' : ''}`}>
+        <div className="pg-overview-meeting-kicker"><span>{priority ? 'Priority meeting' : running ? 'In progress' : index === 0 ? 'Next up' : 'Upcoming'}</span><time dateTime={event.startsAt}>{new Intl.DateTimeFormat('en-AU', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(event.startsAt))}</time></div>
         <Link className="pg-overview-meeting-title" to={`/calendar?date=${date}&event=${event.id}`}>{event.title}<ArrowUpRight size={15} /></Link>
         <MeetingTimes startsAt={event.startsAt} allDay={event.isAllDay} />
         <footer><div className="pg-overview-meeting-people">{participants.length > 0 && <span className="pg-overview-meeting-avatars" aria-label={`${participants.length} participants`}>{participants.slice(0, 3).map((id) => <FounderAvatar key={id} person={id} size={23} decorative />)}</span>}<span>{creator ? `By ${creator.displayName}` : event.calendarKey === 'company' ? 'Company calendar' : 'Team meeting'}</span></div>
