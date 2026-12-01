@@ -330,10 +330,12 @@ describe("AuthService refresh token safety", () => {
           orgId: "org-1",
           workspaceRoleDefault: "manager",
           globalRole: "owner",
-          isActive: true
+          isActive: true,
+          sessionVersion: 0
         }))
       }
     } as any;
+    prisma.$transaction = vi.fn((work) => work(prisma));
     const service = new AuthService(prisma, env, { record: vi.fn() } as any);
 
     const result = await service.refresh(token);
@@ -343,6 +345,7 @@ describe("AuthService refresh token safety", () => {
       where: { id: "refresh-1", revokedAt: null },
       data: { revokedAt: expect.any(Date) }
     });
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
     expect(accessPayload.workspaceRoleDefault).toBe("manager");
     expect(accessPayload.globalRole).toBe("owner");
     expect(accessPayload.typ).toBe("access");
@@ -409,6 +412,7 @@ describe("AuthService refresh token safety", () => {
         findFirst: vi.fn()
       }
     } as any;
+    prisma.$transaction = vi.fn((work) => work(prisma));
     const service = new AuthService(prisma, env, { record: vi.fn() } as any);
 
     await expect(service.refresh(token)).rejects.toMatchObject({

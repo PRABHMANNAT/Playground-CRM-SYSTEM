@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createProject,
   bootstrapWorkspace,
@@ -6,7 +6,10 @@ import {
   canUseMockFallback,
   getMe,
   apiJson,
-  hasAccessToken,
+  restoreSession,
+  clearAuth,
+  ApiError,
+  BROWSER_SESSION_KEY,
   joinWorkspace as joinWorkspaceApi,
   loadActiveProject,
   login,
@@ -26,6 +29,12 @@ import type { LocalProfile } from "../features/accounts/localAccounts";
 type AuthStatus = "loading" | "anonymous" | "authenticated" | "error";
 
 const DEV_PROJECT: ProjectSummary = { id: "local-project", name: "Playground HQ", projectRole: "manager" };
+
+function applyProfileDirectory(directory: LocalProfile[], user: AuthUser) {
+  useLocalProfiles.setState({ profiles: directory });
+  const profile = directory.find((person) => person.userId === user.id);
+  if (profile) useThemeStore.getState().setMode(profile.theme);
+}
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -58,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<WorkspaceCapabilities | null>(null);
   const [projectAi, setProjectAi] = useState<{ scope: string; value: AiConnection } | null>(null);
+  const bootstrapVersion = useRef(0);
   const projectId = activeProject?.id;
   const aiScope = user && projectId ? `${user.id}:${projectId}` : "";
   const ai = isWorkspaceMode() ? capabilities?.ai ?? null : projectAi?.scope === aiScope ? projectAi.value : null;
@@ -75,9 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const nextUser = await getMe();
     setUser(nextUser);
     const directory = await apiJson<LocalProfile[]>("/v1/auth/directory");
-    useLocalProfiles.setState({ profiles: directory });
-    const profile = directory.find((person) => person.userId === nextUser.id);
-    if (profile) useThemeStore.getState().setMode(profile.theme);
+    applyProfileDirectory(directory, nextUser);
   }, []);
 
   const refreshProject = useCallback(async () => {
@@ -97,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bootstrap = useCallback(async () => {
+    const version = ++bootstrapVersion.current;
     setStatus("loading");
     setError(null);
     // Sample data is opt-in; a disconnected backend must never become a demo.
@@ -133,40 +142,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (!hasAccessToken()) {
-      setStatus("anonymous");
-      setUser(null);
-      setActiveProject(null);
-      setProjects([]);
-      return;
-    }
-
     try {
-      const nextUser = await getMe();
-      await refreshUser();
-      const nextProject = await refreshProject();
+      const restored = await restoreSession();
+      if (version !== bootstrapVersion.current) return;
+      if (!restored) {
+        setUser(null); setActiveProject(null); setProjects([]);
+        setStatus("anonymous");
+        return;
+      }
+      const [nextUser, nextWorkspace, directory] = await Promise.all([
+        getMe(), loadActiveProject(), apiJson<LocalProfile[]>("/v1/auth/directory"),
+      ]);
+      if (version !== bootstrapVersion.current) return;
       setUser(nextUser);
-      setActiveProject(nextProject);
+      setActiveProject(nextWorkspace.activeProject);
+      setProjects(nextWorkspace.projects);
+      applyProfileDirectory(directory, nextUser);
       setStatus("authenticated");
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Session expired");
-      await logout().catch(() => undefined);
-      setUser(null);
-      setActiveProject(null);
-      setProjects([]);
-      setStatus("anonymous");
+      if (version !== bootstrapVersion.current) return;
+      const expired = caught instanceof ApiError && caught.status === 401;
+      if (expired) clearAuth();
+      setUser(null); setActiveProject(null); setProjects([]);
+      setError(expired ? "Your session expired. Sign in again." : caught instanceof Error ? caught.message : "Could not restore the workspace session.");
+      setStatus(expired ? "anonymous" : "error");
     }
-  }, [refreshProject, refreshUser]);
+  }, []);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
   useEffect(() => {
-    const expired = () => { setUser(null); setActiveProject(null); setProjects([]); setCapabilities(null); setError('Your session expired. Sign in again.'); setStatus('anonymous'); };
+    const expired = () => { bootstrapVersion.current++; setUser(null); setActiveProject(null); setProjects([]); setCapabilities(null); setError('Your session expired. Sign in again.'); setStatus('anonymous'); };
     window.addEventListener('playground-session-expired', expired);
     return () => window.removeEventListener('playground-session-expired', expired);
   }, []);
+
+  useEffect(() => {
+    if (isWorkspaceMode() || canUseMockFallback()) return;
+    function sync(event: StorageEvent) {
+      if (event.key !== BROWSER_SESSION_KEY) return;
+      clearAuth();
+      void bootstrap();
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [bootstrap]);
 
   useEffect(() => {
     if (!canUseMockFallback()) return;
@@ -193,15 +215,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setActiveProjectApi(DEV_PROJECT); setStatus("authenticated");
         return;
       }
-      const nextUser = await login({ email: input.email, password: input.password });
-      await refreshUser();
+      await login({ email: input.email, password: input.password });
       useWorkspaceStore.getState().clearActiveProject();
-      setActiveProject(null);
-      setUser(nextUser);
-      await refreshProjects();
-      setStatus("authenticated");
+      await bootstrap();
     },
-    [refreshProjects, refreshUser]
+    [bootstrap]
   );
 
   const createAccount = useCallback(
@@ -273,6 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    bootstrapVersion.current++;
     if (canUseMockFallback()) {
       localSignOut();
       useWorkspaceStore.getState().clearActiveProject();
@@ -285,6 +304,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setActiveProject(null);
     setProjects([]);
+    setError(null);
     setStatus("anonymous");
   }, []);
 

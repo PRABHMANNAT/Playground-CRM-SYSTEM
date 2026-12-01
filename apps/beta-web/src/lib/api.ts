@@ -7,6 +7,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 export const isWorkspaceMode = () => import.meta.env.VITE_AUTH_MODE !== "required";
 const ACCESS_TOKEN_KEY = "orchestra_beta_access_token";
 const REFRESH_TOKEN_KEY = "orchestra_beta_refresh_token";
+export const BROWSER_SESSION_KEY = "playground_browser_session";
 
 export interface AuthUser {
   id: string;
@@ -96,7 +97,7 @@ export interface CommunicationThreadSummary {
 
 interface AuthPayload {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
   user: AuthUser;
 }
 
@@ -132,13 +133,14 @@ function readToken(key: string) {
   return window.sessionStorage.getItem(key);
 }
 
-function writeTokens(accessToken: string, refreshToken: string) {
+function writeTokens(accessToken: string, refreshToken?: string) {
   window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-  window.sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  if (refreshToken) window.sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  else window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
 }
 
 export function hasAccessToken() {
-  return Boolean(readToken(ACCESS_TOKEN_KEY));
+  return Boolean(readToken(ACCESS_TOKEN_KEY)) && sessionMarker() !== "signed-out";
 }
 
 export function clearAuth() {
@@ -150,7 +152,7 @@ export function clearAuth() {
 }
 
 export function authHeaders(): Record<string, string> {
-  if (isWorkspaceMode()) return {};
+  if (isWorkspaceMode() || sessionMarker() === "signed-out") return {};
   const token = readToken(ACCESS_TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
@@ -162,17 +164,58 @@ function refreshAccessToken(): Promise<boolean> {
   return pendingRefresh;
 }
 
+function browserSessionEnabled() {
+  return typeof window !== "undefined" && (!API_BASE_URL || new URL(API_BASE_URL, window.location.href).origin === window.location.origin);
+}
+
+function sessionMarker() {
+  if (!browserSessionEnabled()) return null;
+  try { return window.localStorage?.getItem(BROWSER_SESSION_KEY) ?? null; }
+  catch { return null; }
+}
+
+function setSessionMarker(marker: string) {
+  try { window.localStorage?.setItem(BROWSER_SESSION_KEY, marker); }
+  catch { /* Browser cookie-based recovery still works when local storage is disabled. */ }
+}
+
+// The cookie is shared by tabs, so serialize rotation and sign-out across the browser origin.
+async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  if (browserSessionEnabled() && typeof navigator !== "undefined" && navigator.locks) {
+    return await navigator.locks.request(BROWSER_SESSION_KEY, action);
+  }
+  return action();
+}
+
+function requestAuth<T>(action: string, body: object, headers?: Record<string, string>) {
+  const browser = browserSessionEnabled();
+  return rawJson<T>(`/v1/auth/${action}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+    ...(browser ? { credentials: "same-origin", headers: { "X-Playground-Session": "browser" } } : { headers }),
+  });
+}
+
 async function performRefresh() {
   if (isWorkspaceMode()) return false;
-  const refreshToken = readToken(REFRESH_TOKEN_KEY);
-  if (!refreshToken) return false;
-  const payload = await rawJson<AuthPayload>("/v1/auth/refresh", {
-    method: "POST",
-    body: JSON.stringify({ refreshToken })
+  return withSessionLock(async () => {
+    const marker = sessionMarker();
+    if (marker === "signed-out") return false;
+    const refreshToken = readToken(REFRESH_TOKEN_KEY);
+    if (!refreshToken && !browserSessionEnabled()) return false;
+    const payload = await requestAuth<{ accessToken: string | null; refreshToken?: string }>("refresh", refreshToken ? { refreshToken } : {});
+    if (sessionMarker() !== marker || readToken(REFRESH_TOKEN_KEY) !== refreshToken) return false;
+    if (!payload.accessToken) return false;
+    writeTokens(payload.accessToken, payload.refreshToken);
+    return true;
   });
-  if (readToken(REFRESH_TOKEN_KEY) !== refreshToken) return hasAccessToken();
-  writeTokens(payload.accessToken, payload.refreshToken);
-  return true;
+}
+
+export async function restoreSession() {
+  if (sessionMarker() === "signed-out") return false;
+  if (hasAccessToken() && (!browserSessionEnabled() || !readToken(REFRESH_TOKEN_KEY))) return true;
+  return refreshAccessToken();
 }
 
 export class ApiError extends Error {
@@ -256,34 +299,26 @@ function applyUser(user: AuthUser) {
   useWorkspaceStore.getState().setProfile(user.displayName, user.email);
 }
 
-export async function login(input: { email: string; password: string }) {
-  const result = await rawJson<AuthPayload>("/v1/auth/login", {
-    method: "POST",
-    body: JSON.stringify(input)
+function startSession(action: string, input: object) {
+  return withSessionLock(async () => {
+    const result = await requestAuth<AuthPayload>(action, input);
+    writeTokens(result.accessToken, result.refreshToken);
+    if (browserSessionEnabled()) setSessionMarker(`signed-in:${Date.now()}:${Math.random()}`);
+    applyUser(result.user);
+    return result.user;
   });
-  writeTokens(result.accessToken, result.refreshToken);
-  applyUser(result.user);
-  return result.user;
 }
 
-export async function signup(input: { orgName: string; email: string; password: string; displayName: string }) {
-  const result = await rawJson<AuthPayload>("/v1/auth/signup", {
-    method: "POST",
-    body: JSON.stringify(input)
-  });
-  writeTokens(result.accessToken, result.refreshToken);
-  applyUser(result.user);
-  return result.user;
+export function login(input: { email: string; password: string }) {
+  return startSession("login", input);
 }
 
-export async function joinWorkspace(input: { email: string; code: string }) {
-  const result = await rawJson<AuthPayload>("/v1/auth/join-workspace", {
-    method: "POST",
-    body: JSON.stringify(input)
-  });
-  writeTokens(result.accessToken, result.refreshToken);
-  applyUser(result.user);
-  return result.user;
+export function signup(input: { orgName: string; email: string; password: string; displayName: string }) {
+  return startSession("signup", input);
+}
+
+export function joinWorkspace(input: { email: string; code: string }) {
+  return startSession("join-workspace", input);
 }
 
 export async function getMe() {
@@ -294,16 +329,15 @@ export async function getMe() {
 
 export async function logout() {
   const refreshToken = readToken(REFRESH_TOKEN_KEY);
+  const headers = authHeaders();
+  const browser = browserSessionEnabled();
+  if (browser) setSessionMarker("signed-out");
+  clearAuth();
   try {
-    if (refreshToken && hasAccessToken()) {
-      await apiJson("/v1/auth/logout", {
-        method: "POST",
-        body: JSON.stringify({ refreshToken })
-      });
+    if (browser || refreshToken && headers.Authorization) {
+      await withSessionLock(() => requestAuth("logout", refreshToken ? { refreshToken } : {}, headers));
     }
-  } finally {
-    clearAuth();
-  }
+  } finally { clearAuth(); }
 }
 
 export async function listProjects() {

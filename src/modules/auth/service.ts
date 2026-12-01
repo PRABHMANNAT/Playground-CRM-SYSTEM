@@ -264,33 +264,32 @@ export class AuthService {
       throw new AppError(401, "Invalid refresh token", "refresh_invalid");
     }
 
-    const rotated = await this.prisma.refreshToken.updateMany({
-      where: { id: record.id, revokedAt: null },
-      data: {
-        revokedAt: new Date()
+    return this.prisma.$transaction(async (tx) => {
+      const rotated = await tx.refreshToken.updateMany({
+        where: { id: record.id, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+      if (rotated.count !== 1) {
+        throw new AppError(401, "Invalid refresh token", "refresh_reused");
       }
-    });
-    if (rotated.count !== 1) {
-      throw new AppError(401, "Invalid refresh token", "refresh_reused");
-    }
 
-    const user = await this.prisma.user.findFirst({
-      where: {
-        id: record.userId,
-        orgId: record.orgId,
-        isActive: true
+      const user = await tx.user.findFirst({
+        where: { id: record.userId, orgId: record.orgId, isActive: true }
+      });
+      if (!user) {
+        throw new AppError(401, "Refresh token user is inactive", "refresh_user_inactive");
       }
-    });
-    if (!user) {
-      throw new AppError(401, "Refresh token user is inactive", "refresh_user_inactive");
-    }
+      if ((payload.sessionVersion ?? 0) !== user.sessionVersion) {
+        throw new AppError(401, "Session expired. Sign in again", "session_expired");
+      }
 
-    return this.issueTokens({
-      userId: user.id,
-      orgId: user.orgId,
-      workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
-      globalRole: user.globalRole,
-      sessionVersion: user.sessionVersion
+      return this.issueTokens({
+        userId: user.id,
+        orgId: user.orgId,
+        workspaceRoleDefault: user.workspaceRoleDefault as WorkspaceRoleDefault,
+        globalRole: user.globalRole,
+        sessionVersion: user.sessionVersion
+      }, tx);
     });
   }
 
@@ -343,7 +342,7 @@ export class AuthService {
     return { ok: true };
   }
 
-  private async issueTokens(user: JwtUser) {
+  private async issueTokens(user: JwtUser, store: Pick<PrismaClient, "refreshToken"> = this.prisma) {
     const accessToken = jwt.sign({ ...user, typ: "access" } satisfies TypedJwtUser<"access">, this.env.JWT_ACCESS_SECRET, {
       expiresIn: this.env.JWT_ACCESS_TTL as jwt.SignOptions["expiresIn"]
     });
@@ -353,7 +352,7 @@ export class AuthService {
     });
 
     const decoded = jwt.decode(refreshToken) as { exp?: number } | null;
-    await this.prisma.refreshToken.create({
+    await store.refreshToken.create({
       data: {
         userId: user.userId,
         orgId: user.orgId,

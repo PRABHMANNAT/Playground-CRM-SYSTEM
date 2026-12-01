@@ -1470,6 +1470,31 @@ describe("route contracts", () => {
     expect(context.services.authService.signup).toHaveBeenCalled();
   });
 
+  it("persists browser refresh credentials in a rotating HTTP-only cookie", async () => {
+    const headers = { "x-playground-session": "browser", "sec-fetch-site": "same-origin" };
+    const user = { id: "user-1", orgId: "org-1", email: "manager@example.com", displayName: "Manager", globalRole: "owner" as const, workspaceRoleDefault: "manager" as const };
+    const token = jwt.sign({ typ: "refresh" }, "browser-route-fixture", { expiresIn: "30d", jwtid: "login" });
+    const next = jwt.sign({ typ: "refresh" }, "browser-route-fixture", { expiresIn: "30d", jwtid: "rotation" });
+    vi.mocked(context.services.authService.login).mockResolvedValueOnce({ user, accessToken: "access", refreshToken: token } as never);
+    vi.mocked(context.services.authService.refresh).mockResolvedValueOnce({ accessToken: "next-access", refreshToken: next });
+    const login = await app.inject({ method: "POST", url: "/v1/auth/login", headers, payload: { email: "manager", password: "Password123!" } });
+    expect(login.statusCode).toBe(200);
+    expect(login.headers["cache-control"]).toBe("no-store");
+    expect(login.headers["set-cookie"]).toEqual(expect.stringMatching(/; HttpOnly; SameSite=Strict; Max-Age=\d+/));
+    expect(Number(String(login.headers["set-cookie"]).match(/Max-Age=(\d+)/)?.[1])).toBeGreaterThan(2_591_900);
+    expect(login.json().data).not.toHaveProperty("refreshToken");
+    const cookie = `playground_refresh=${token}`;
+    const crossOrigin = await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { ...headers, "sec-fetch-site": "same-site", cookie }, payload: {} });
+    expect(crossOrigin.statusCode).toBe(403);
+    const refresh = await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { ...headers, cookie }, payload: {} });
+    expect(refresh.json().data).toEqual({ accessToken: "next-access" });
+    expect(refresh.headers["set-cookie"]).toContain(`playground_refresh=${next}; Path=/v1/auth`);
+    const logout = await app.inject({ method: "POST", url: "/v1/auth/logout", headers: { ...headers, cookie: `playground_refresh=${next}` }, payload: {} });
+    expect(logout.statusCode).toBe(200);
+    expect(logout.headers["set-cookie"]).toContain("Max-Age=0");
+    expect(context.services.authService.logout).toHaveBeenCalledWith(next);
+  });
+
   it("sets generic security headers on public responses", async () => {
     const response = await app.inject({
       method: "GET",
