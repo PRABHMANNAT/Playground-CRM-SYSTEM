@@ -19,7 +19,10 @@ export function assertDocumentBufferSafe(contentType: string, buffer: Buffer, fi
   const imageMatches = normalized === 'image/png' ? buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
     : normalized === 'image/jpeg' ? buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
     : normalized === 'image/gif' ? /^GIF8[79]a$/.test(buffer.subarray(0, 6).toString('ascii'))
-    : normalized === 'image/webp' ? buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP' : true;
+    : normalized === 'image/webp' ? buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    : normalized === 'image/avif' ? looksLikeAvif(buffer)
+    : normalized === 'image/bmp' ? buffer.length >= 26 && buffer.subarray(0, 2).toString('ascii') === 'BM'
+    : true;
   if (!imageMatches) throw new AppError(422, 'Image content does not match its file type.', 'document_file_signature_mismatch');
   if (['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(extension) && !looksLikeZip(buffer)) {
     throw new AppError(422, "Document content does not match DOCX signature", "document_file_signature_mismatch");
@@ -74,6 +77,18 @@ export function looksLikePdf(buffer: Buffer) {
 
 export function looksLikeZip(buffer: Buffer) {
   return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && [0x03, 0x05, 0x07].includes(buffer[2]) && [0x04, 0x06, 0x08].includes(buffer[3]);
+}
+
+function looksLikeAvif(buffer: Buffer) {
+  if (buffer.length < 16 || buffer.toString('ascii', 4, 8) !== 'ftyp') return false;
+  const boxSize = buffer.readUInt32BE(0);
+  if (boxSize < 16 || boxSize > buffer.length || boxSize % 4 !== 0) return false;
+  const brands = ['avif', 'avis'];
+  if (brands.includes(buffer.toString('ascii', 8, 12))) return true;
+  for (let offset = 16; offset < boxSize; offset += 4) {
+    if (brands.includes(buffer.toString('ascii', offset, offset + 4))) return true;
+  }
+  return false;
 }
 
 export function looksLikeUtf8Text(buffer: Buffer) {

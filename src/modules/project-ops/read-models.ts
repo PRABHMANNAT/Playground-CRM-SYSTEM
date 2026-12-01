@@ -13,6 +13,7 @@ export type ProjectOpsMeetingListItem = {
   calendarKey: string;
   participantIds: string[];
   meetingUrl: string | null;
+  pinnedToOverview: boolean;
   seriesId: string | null;
   isAllDay: boolean;
   timezone: string | null;

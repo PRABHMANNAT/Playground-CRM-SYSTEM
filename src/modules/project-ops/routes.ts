@@ -120,6 +120,12 @@ export const registerProjectOpsRoutes: FastifyPluginAsync = async (app) => {
     })
   );
 
+  app.get('/projects/:projectId/meetings/overview-pins', authGuard(async (request) => {
+    const { projectId } = projectParamsSchema.parse(request.params);
+    const data = await request.appContext.services.projectOpsService.listOverviewMeetingPins(projectId, request.authUser!.userId);
+    return { data, meta: null, error: null };
+  }));
+
   app.get(
     "/projects/:projectId/meetings/:meetingId",
     authGuard(async (request) => {

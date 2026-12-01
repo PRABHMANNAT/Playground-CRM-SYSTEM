@@ -39,6 +39,7 @@ import {
 } from "../../../../../shared/dashboard";
 import { apiJson, getDocFileBlob, getDocViewer, ApiError } from "../../lib/api";
 import type { DocSection } from "../../lib/types";
+import { OverviewImages } from "./OverviewImages";
 
 export function OverviewSection({
   title,
@@ -697,7 +698,7 @@ export function OverviewDocuments() {
     setError("");
     if (preview) {
       setSources(
-        documents.slice(0, 4).map((doc) => ({
+        documents.filter((doc) => !doc.mimeType?.startsWith('image/')).slice(0, 4).map((doc) => ({
           id: doc.id,
           title: doc.name,
           createdAt: new Date().toISOString(),
@@ -709,7 +710,7 @@ export function OverviewDocuments() {
       .then((rows) => {
         if (alive)
           setSources(
-            [...rows]
+            rows.filter((doc) => !doc.currentVersion?.mimeType?.startsWith('image/'))
               .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
               .slice(0, 4),
           );
@@ -748,10 +749,9 @@ export function OverviewDocuments() {
           />
         ))
       ) : (
-        <p className="hq-dash-empty">
-          {loading ? "Loading documentsÃ¢â‚¬Â¦" : "No documents yet"}
-        </p>
+        loading && <p className="hq-dash-empty">Loading documents…</p>
       )}
+      <OverviewImages key={projectId} />
     </OverviewSection>
   );
 }

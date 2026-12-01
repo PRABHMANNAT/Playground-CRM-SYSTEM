@@ -1,5 +1,14 @@
 import { dateParts } from './calendar.js';
 
+export function safeMeetingUrl(value: string | null | undefined) {
+  try {
+    const url = new URL(value ?? '');
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const MEETING_ZONES = [
   { zone: 'Asia/Kolkata', label: 'India', short: 'India' },
   { zone: 'Australia/Sydney', label: 'Sydney, Australia', short: 'Sydney' },

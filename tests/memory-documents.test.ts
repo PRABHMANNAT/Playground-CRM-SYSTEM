@@ -28,6 +28,15 @@ describe('Memory documents', () => {
     expect(memoryFileMetadata('slides.pptx', 100, '')).toMatchObject({ extension: 'pptx' });
     for (const [name, size, mime] of [['app.exe', 2, ''], ['doc.docx', 2, 'text/html'], ['big.pptx', MAX_MEMORY_FILE_BYTES + 1, ''], ['empty.txt', 0, '']] as const) expect(() => memoryFileMetadata(name, size, mime)).toThrow();
   });
+  it('checks BMP and AVIF file signatures before enabling an image preview', () => {
+    const bmp = Buffer.alloc(26);
+    bmp.write('BM');
+    const avif = Buffer.from('00000018667479706176696600000000617669666d696631', 'hex');
+    expect(assertDocumentBufferSafe('image/bmp', bmp)).toBe('image/bmp');
+    expect(assertDocumentBufferSafe('image/avif', avif)).toBe('image/avif');
+    expect(() => assertDocumentBufferSafe('image/avif', bmp)).toThrow(/file type/);
+    expect(() => assertDocumentBufferSafe('image/bmp', avif)).toThrow(/file type/);
+  });
   it('parses valid PDFs and enforces the PDF page limit', async () => {
     async function pdf(pages: number) {
       const document = new PDFDocument({ compress: false }); const chunks: Buffer[] = [];

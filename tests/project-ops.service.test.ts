@@ -66,7 +66,21 @@ describe("ProjectOpsService", () => {
       calendarKey: "prabh", participantIds: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/founders", timezone: "Australia/Sydney",
     });
     expect(prisma.projectEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ projectId: "project-1", orgId: "org-1", calendarKey: "prabh", participantIdsJson: ["adhiraj", "veer", "prabh"] }) }));
-    expect(result).toMatchObject({ calendarKey: "prabh", participantIds: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/founders" });
+    expect(result).toMatchObject({ calendarKey: "prabh", participantIds: ["adhiraj", "veer", "prabh"], meetingUrl: "https://meet.example.com/founders", pinnedToOverview: false });
+  });
+
+  it("only pins timed company meetings with a usable join link", async () => {
+    const { prisma, projectService, auditService, jobs } = createBaseDeps();
+    projectService.ensureProjectManager.mockResolvedValue({ projectRole: "manager" });
+    prisma.project.findUniqueOrThrow.mockResolvedValue({ id: "project-1", orgId: "org-1", name: "Playground" });
+    prisma.projectEvent.create.mockImplementation(async ({ data }: any) => ({ id: "meeting-1", ...data, project: { id: "project-1", name: "Playground" } }));
+    const service = new ProjectOpsService(prisma, projectService, auditService, jobs);
+    const input = { title: 'Team meeting', eventType: 'meeting', startsAt: '2026-12-01T00:00:00Z', endsAt: '2026-12-01T01:00:00Z', pinnedToOverview: true } as const;
+    await expect(service.createMeeting('project-1', 'manager-1', input)).rejects.toMatchObject({ code: 'overview_meeting_link_required' });
+    await expect(service.createMeeting('project-1', 'manager-1', { ...input, meetingUrl: 'https://meet.example.com/room', calendarKey: 'prabh' })).rejects.toMatchObject({ code: 'invalid_overview_meeting_pin' });
+    expect(prisma.projectEvent.create).not.toHaveBeenCalled();
+    await expect(service.createMeeting('project-1', 'manager-1', { ...input, meetingUrl: 'https://meet.example.com/room' })).resolves.toMatchObject({ pinnedToOverview: true, calendarKey: 'company' });
+    expect(prisma.projectEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ pinnedToOverview: true }) }));
   });
 
   it("returns a default financial summary when one has not been created", async () => {

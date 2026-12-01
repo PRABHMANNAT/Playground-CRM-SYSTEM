@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { upcomingTeamMeetings } from '../shared/dashboard-meetings.js';
+import { OVERVIEW_MEETING_LEAD_MS, overviewMeetingCountdown, upcomingTeamMeetings } from '../shared/dashboard-meetings.js';
 import { meetingTimes } from '../shared/meeting-time.js';
 
 const now = Date.parse('2026-11-30T03:00:00Z');
 const meeting = (id: string, overrides: Record<string, unknown> = {}) => ({
   id, startsAt: '2026-11-30T03:30:00Z', endsAt: '2026-11-30T04:00:00Z',
   eventType: 'meeting', calendarKey: 'company', participantIds: ['prabh', 'veer', 'adhiraj'], meetingUrl: null, ...overrides,
+});
+
+describe('Overview meeting pin timing', () => {
+  it('starts exactly four hours before the meeting even when the window crosses midnight', () => {
+    const start = '2026-12-01T00:30:00Z';
+    const end = '2026-12-01T01:00:00Z';
+    const threshold = Date.parse(start) - OVERVIEW_MEETING_LEAD_MS;
+    expect(overviewMeetingCountdown(start, end, threshold - 1)).toBeNull();
+    expect(overviewMeetingCountdown(start, end, threshold)).toBe('Starts in 4 hrs');
+    expect(overviewMeetingCountdown(start, end, threshold + 91 * 60000)).toBe('Starts in 2 hrs 29 min');
+    expect(overviewMeetingCountdown(start, end, Date.parse(start) - 500)).toBe('Starts in less than 1 min');
+    expect(overviewMeetingCountdown(start, end, Date.parse(start))).toBe('In progress');
+    expect(overviewMeetingCountdown(start, end, Date.parse(end))).toBeNull();
+  });
 });
 describe('Overview upcoming team meetings', () => {
   it('shows the next saved team meeting, with automatic India and Sydney conversion', () => {

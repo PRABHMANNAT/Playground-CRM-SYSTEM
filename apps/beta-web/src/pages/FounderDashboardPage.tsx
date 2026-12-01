@@ -26,6 +26,7 @@ import {
 } from "../features/dashboard/OverviewCards";
 import "../features/dashboard/overview.css";
 import { OverviewMeetings } from "../features/dashboard/OverviewMeetings";
+import { OverviewMeetingPins } from "../features/dashboard/OverviewMeetingPins";
 import { OverviewRecentContacts } from "../features/dashboard/OverviewRecentContacts";
 import { FounderAvatar } from "../components/ui/FounderAvatar";
 import { useAuth } from "../context/AuthContext";
@@ -123,6 +124,7 @@ export function FounderDashboardPage() {
         </div>
       </header>
 
+      <OverviewMeetingPins />
       <div className="pg-dashboard-viewline">
         <span>
           <i />

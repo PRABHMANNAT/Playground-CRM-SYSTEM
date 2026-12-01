@@ -1,5 +1,7 @@
 import { Prisma, type BillingType, type DeadlineStatus, type PrismaClient, type ProjectEventSource, type ProjectEventType, type ProjectRole, type SubscriptionStatus } from "@prisma/client";
 import { AppError } from "../../app/errors.js";
+import { OVERVIEW_MEETING_LEAD_MS } from "../../../shared/dashboard-meetings.js";
+import { safeMeetingUrl } from "../../../shared/meeting-time.js";
 import { enqueueProjectDashboardRefreshByProjectId } from "../../lib/dashboard/refresh.js";
 import type { JobDispatcher } from "../../lib/jobs/types.js";
 import { AuditService } from "../audit/service.js";
@@ -20,6 +22,15 @@ type MeetingRangeQuery = {
   to?: string;
   limit?: number;
 };
+
+function assertOverviewMeetingPin(event: { calendarKey?: string; isAllDay?: boolean; meetingUrl?: string | null; startsAt: Date; endsAt: Date | null }) {
+  if ((event.calendarKey ?? 'company') !== 'company' || event.isAllDay || !event.endsAt || event.endsAt <= event.startsAt) {
+    throw new AppError(422, 'An Overview pin needs a timed meeting on the company calendar.', 'invalid_overview_meeting_pin');
+  }
+  if (!safeMeetingUrl(event.meetingUrl)) {
+    throw new AppError(422, 'Add a valid meeting link or turn off the Overview pin.', 'overview_meeting_link_required');
+  }
+}
 
 type DeadlineRangeQuery = {
   from?: string;
@@ -107,6 +118,22 @@ export class ProjectOpsService {
     return this.toMeetingListItem(meeting);
   }
 
+  async listOverviewMeetingPins(projectId: string, actorUserId: string) {
+    await this.ensureReadableProject(projectId, actorUserId);
+    const now = Date.now();
+    const meetings = await this.prisma.projectEvent.findMany({
+      where: {
+        projectId,
+        pinnedToOverview: true,
+        startsAt: { lte: new Date(now + OVERVIEW_MEETING_LEAD_MS + 60_000) },
+        endsAt: { gt: new Date(now) },
+      },
+      include: { project: { select: { id: true, name: true } } },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return meetings.map((meeting) => this.toMeetingListItem(meeting));
+  }
+
   async createMeeting(
     projectId: string,
     actorUserId: string,
@@ -123,6 +150,7 @@ export class ProjectOpsService {
       calendarKey?: string;
       participantIds?: string[];
       meetingUrl?: string | null;
+      pinnedToOverview?: boolean;
       source?: ProjectEventSource;
     }
   ) {
@@ -134,6 +162,7 @@ export class ProjectOpsService {
     const startsAt = new Date(input.startsAt);
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     this.assertMeetingBounds(startsAt, endsAt);
+    if (input.pinnedToOverview) assertOverviewMeetingPin({ ...input, startsAt, endsAt });
 
     const meeting = await this.prisma.projectEvent.create({
       data: {
@@ -152,6 +181,7 @@ export class ProjectOpsService {
         calendarKey: input.calendarKey ?? "company",
         participantIdsJson: input.participantIds ?? [],
         meetingUrl: input.meetingUrl ?? null,
+        pinnedToOverview: input.pinnedToOverview ?? false,
         isAllDay: input.isAllDay ?? false
       },
       include: {
@@ -263,6 +293,7 @@ export class ProjectOpsService {
       calendarKey?: string;
       participantIds?: string[];
       meetingUrl?: string | null;
+      pinnedToOverview?: false;
     }
   ) {
     await this.projectService.ensureProjectManager(projectId, actorUserId);
@@ -280,6 +311,14 @@ export class ProjectOpsService {
     const nextEndsAt =
       input.endsAt !== undefined ? (input.endsAt ? new Date(input.endsAt) : null) : existing.endsAt;
     this.assertMeetingBounds(nextStartsAt, nextEndsAt);
+    if (existing.pinnedToOverview && input.pinnedToOverview !== false) {
+      assertOverviewMeetingPin({
+        startsAt: nextStartsAt, endsAt: nextEndsAt,
+        calendarKey: input.calendarKey ?? existing.calendarKey,
+        isAllDay: input.isAllDay ?? existing.isAllDay,
+        meetingUrl: input.meetingUrl === undefined ? existing.meetingUrl : input.meetingUrl,
+      });
+    }
 
     const meeting = await this.prisma.projectEvent.update({
       where: { id: meetingId },
@@ -295,6 +334,7 @@ export class ProjectOpsService {
         ...(input.calendarKey !== undefined ? { calendarKey: input.calendarKey } : {}),
         ...(input.participantIds !== undefined ? { participantIdsJson: input.participantIds } : {}),
         ...(input.meetingUrl !== undefined ? { meetingUrl: input.meetingUrl } : {}),
+        ...(input.pinnedToOverview === false ? { pinnedToOverview: false } : {}),
         ...(input.isAllDay !== undefined ? { isAllDay: input.isAllDay } : {})
       },
       include: {
@@ -1016,6 +1056,7 @@ export class ProjectOpsService {
       participantIdsJson?: unknown;
       meetingUrl?: string | null;
       seriesId?: string | null;
+      pinnedToOverview?: boolean;
       timezone: string | null;
       source: ProjectEventSource;
       linkedRefType: string | null;
@@ -1036,6 +1077,7 @@ export class ProjectOpsService {
       calendarKey: meeting.calendarKey ?? "company",
       participantIds: Array.isArray(meeting.participantIdsJson) ? meeting.participantIdsJson as string[] : [],
       meetingUrl: meeting.meetingUrl ?? null,
+      pinnedToOverview: meeting.pinnedToOverview ?? false,
       seriesId: meeting.seriesId ?? null,
       isAllDay: meeting.isAllDay,
       timezone: meeting.timezone,

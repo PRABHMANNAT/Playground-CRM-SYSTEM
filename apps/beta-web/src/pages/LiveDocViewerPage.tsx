@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowDownToLine, ArrowLeft, FileText, LoaderCircle, ScanEye } from "lucide-react";
 import { useCompany } from "../features/company/CompanyContext";
+import { MemoryImagePreview } from "../features/memory/MemoryImagePreview";
 import { useAddSelectionToChat } from "../hooks/useAddSelectionToChat";
 import { getDocFileBlob, getDocPreview, getDocViewer } from "../lib/api";
 import type { DocSection, DocViewerPayload } from "../lib/types";
@@ -10,15 +11,6 @@ import "../styles/memory.css";
 
 const sectionText = (section: DocSection) => (section.text ?? section.content ?? "").trim();
 const PdfPreview = lazy(() => import('../components/MemoryPdfPreview'));
-function ImagePreview({ projectId, docId, title }: { projectId: string; docId: string; title: string }) {
-  const [url, setUrl] = useState(''); const [error, setError] = useState('');
-  useEffect(() => {
-    let alive = true; let objectUrl = '';
-    void getDocFileBlob(projectId, docId).then((blob) => { if (alive) { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); } }).catch((failure: Error) => { if (alive) setError(failure.message); });
-    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [projectId, docId]);
-  return <div className="pg-memory-uploaded-image">{url ? <img src={url} alt={title} /> : <p role={error ? 'alert' : 'status'}>{error || 'Loading image…'}</p>}</div>;
-}
 function OriginalPreview({ projectId, docId, mime, title }: { projectId: string; docId: string; mime: string; title: string }) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState("");
@@ -37,7 +29,7 @@ function OriginalPreview({ projectId, docId, mime, title }: { projectId: string;
     void load();
     return () => { alive = false; };
   }, [projectId, docId, pdf, image, attempt]);
-  if (image) return <ImagePreview projectId={projectId} docId={docId} title={title} />;
+  if (image) return <MemoryImagePreview source={{ projectId, docId }} title={title} />;
   if (pdf) return <Suspense fallback={<div className="pg-memory-preview-loading" role="status">Loading PDF viewer...</div>}><PdfPreview projectId={projectId} docId={docId} title={title} /></Suspense>;
   if (error) return <div className="pg-memory-preview-loading"><FileText size={28} /><p role="alert">{error}</p><button className="hq-button" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>;
   if (!html) return <div className="pg-memory-preview-loading" role="status"><LoaderCircle className="pg-memory-spin" size={25} /><p>Preparing preview…</p></div>;

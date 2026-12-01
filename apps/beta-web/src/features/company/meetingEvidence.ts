@@ -1,5 +1,8 @@
 import { apiJson } from '../../lib/api';
+import { safeMeetingUrl } from '../../../../../shared/meeting-time';
 import type { KnowledgeEntry } from './knowledge';
+
+export { safeMeetingUrl };
 
 export const EVIDENCE_KINDS = ['note', 'transcript', 'summary', 'recording'] as const;
 export type EvidenceKind = typeof EVIDENCE_KINDS[number];
@@ -9,9 +12,6 @@ export function evidenceKind(entry: KnowledgeEntry): EvidenceKind {
 }
 export function evidenceMeetingId(entry: KnowledgeEntry) { return entry.tags.find((tag) => tag.startsWith('meet-event:'))?.slice(11); }
 export function isMeetingEvidence(entry: KnowledgeEntry) { return ['meeting_note', 'manual_transcript'].includes(entry.type) || entry.tags.some((tag) => tag.startsWith('meet-kind:')); }
-export function safeMeetingUrl(value: string | null | undefined) {
-  try { const url = new URL(value ?? ''); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; } catch { return undefined; }
-}
 export function meetingEvidenceInput(input: { kind: EvidenceKind; title: string; body: string; meetingId: string; startsAt?: string }) {
   if (!input.title.trim() || !input.body.trim()) throw new Error('Add a title and some content.');
   if (input.body.length > 60000) throw new Error('Keep the text under 60,000 characters.');

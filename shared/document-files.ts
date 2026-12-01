@@ -1,6 +1,7 @@
 export const MAX_MEMORY_FILE_BYTES = 25 * 1024 * 1024;
 export const MEMORY_FILE_TYPES: Record<string, string[]> = {
   png: ['image/png'], jpg: ['image/jpeg'], jpeg: ['image/jpeg'], webp: ['image/webp'], gif: ['image/gif'],
+  avif: ['image/avif'], bmp: ['image/bmp', 'image/x-ms-bmp'],
   pdf: ['application/pdf'], docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
   ppt: ['application/vnd.ms-powerpoint'], pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
   xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
