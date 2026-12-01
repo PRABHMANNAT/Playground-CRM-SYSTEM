@@ -1,6 +1,5 @@
-import { playgroundChatAnswer } from '../../../../shared/playground-chat-answers';
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, AtSign, Check, Clock, ChevronDown, FileText, Info, ListChecks, MessageCircle, Paperclip, Pin, PinOff, Plus, Search, Send, Smile, Sticker, X } from "lucide-react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowUpRight, AtSign, Check, Clock, ChevronDown, FileText, Info, ListChecks, MessageCircle, Paperclip, Pin, PinOff, Plus, Search, Send, Smile, Sticker, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FOUNDERS } from "../features/company/types";
 import { useTeamChat, useTeamChatStore, type ChatAttachment, type TeamMessage } from "../features/team-chat/store";
@@ -12,6 +11,7 @@ import "../features/team-chat/pins.css";
 import { ChatSticker } from "../features/team-chat/ChatSticker";
 import { stickerAttachment } from "../../../../shared/chat-stickers";
 import { ChatAvatar } from "../features/team-chat/ChatAvatar";
+import { buildChatTimeline } from "../features/team-chat/messageTimeline";
 import { ChatAttachmentView } from "../features/team-chat/ChatAttachmentView";
 import { MediaDraftDialog } from "../features/team-chat/MediaDraftDialog";
 import { ScheduleMessageDialog } from "../features/team-chat/ScheduleMessageDialog";
@@ -29,8 +29,10 @@ function PersonAvatar({ person, name, small = false }: { person: string; name?: 
 }
 const StickerPicker = lazy(() => import("../features/team-chat/StickerPicker").then((module) => ({ default: module.StickerPicker })));
 const EMOJIS = ["👍", "❤️", "🙌", "🎉", "👀", "✅"];
-const time = (value: string) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value));
-const dayLabel = (value: string) => new Date(value).toDateString() === new Date().toDateString() ? "Today" : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
+const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const chatDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const dayLabel = (value: string) => new Date(value).toDateString() === new Date().toDateString() ? "Today" : chatDate.format(new Date(value));
+const LATEST_THRESHOLD = 44;
 
 export function TeamChatPage() {
   const { scope, conversations, people, preview, error: connectionError } = useTeamChat();
@@ -67,9 +69,14 @@ export function TeamChatPage() {
   const createDialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
+  const messageList = useRef<HTMLDivElement>(null);
+  const atLatest = useRef(true);
+  const scrollThread = useRef("");
+  const [showLatest, setShowLatest] = useState(false);
   const composer = useRef<HTMLTextAreaElement>(null);
   const pendingMentionCaret = useRef<number | null>(null);
   const conversationId = active?.id ?? "general";
+  const threadKey = `${scope}:${conversationId}`;
   const draft = drafts[conversationId] ?? "";
   const attachment = attachments[conversationId];
   const mentionQuery = !dismissedMention && !sending && active ? chatMentionQuery(draft, mentionCaret) : null;
@@ -81,7 +88,9 @@ export function TeamChatPage() {
   const activeOption = Math.min(mentionIndex, Math.max(0, mentionOptions.length - 1));
   const hasSocratesMention = socratesMentionRanges(draft).length > 0;
   const filtered = conversations.filter((conversation) => conversation.name.toLowerCase().includes(conversationSearch.toLowerCase()));
-  const displayedMessages = active?.messages.filter((message) => `${message.text} ${message.sender}`.toLowerCase().includes(messageSearch.toLowerCase())) ?? [];
+  const messages = active?.messages;
+  const timeline = useMemo(() => buildChatTimeline(messages ?? [], messageSearch), [messages, messageSearch]);
+  const isFiltering = Boolean(messageSearch);
   const pinned = [
     ...(active?.messages.filter((message) => message.pinned).reverse() ?? []),
     ...(active?.olderPinnedMessages ?? []),
@@ -159,11 +168,45 @@ export function TeamChatPage() {
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
   }, [linkedId, linkedInHistory, activeProject?.id, conversationId, preview]);
-  const lastMessageId = active?.messages.at(-1)?.id;
+  const lastMessageId = messages?.at(-1)?.id;
+  const updateScrollPosition = useCallback(() => {
+    const area = scrollArea.current;
+    if (!area) return;
+    atLatest.current = area.scrollHeight - area.scrollTop - area.clientHeight <= LATEST_THRESHOLD;
+    setShowLatest(!atLatest.current);
+  }, []);
   useLayoutEffect(() => {
     const area = scrollArea.current;
-    if (area && !jumpId) area.scrollTop = area.scrollHeight;
-  }, [conversationId, lastMessageId, jumpId]);
+    if (!area) return;
+    if (scrollThread.current !== threadKey) {
+      scrollThread.current = threadKey;
+      atLatest.current = true;
+      setShowLatest(false);
+    }
+    if (isFiltering) return;
+    const followThread = () => {
+      if (atLatest.current) area.scrollTop = area.scrollHeight;
+      updateScrollPosition();
+    };
+    followThread();
+    // Media and the composer can change the viewport even when no message was added.
+    const observer = new ResizeObserver(followThread);
+    observer.observe(area);
+    if (messageList.current) observer.observe(messageList.current);
+    return () => observer.disconnect();
+  }, [threadKey, lastMessageId, isFiltering, updateScrollPosition]);
+
+  function goToLatest(smooth = true) {
+    setPinJump(undefined);
+    if (params.has("message")) {
+      const next = new URLSearchParams(params);
+      next.delete("message");
+      setParams(next, { replace: true });
+    }
+    const area = scrollArea.current;
+    area?.scrollTo({ top: area.scrollHeight, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    if (!smooth) updateScrollPosition();
+  }
   function select(id: string) { setParams({ channel: id }); setPinJump(undefined); setShowConversations(false); setMessageSearch(""); setShowSearch(false); setError(""); setShowEmoji(false); setShowStickers(false); setDismissedMention(true); setMentionCaret(0); }
   async function attempt(action: () => void | Promise<void>) { try { await action(); setError(""); } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save this change."); } }
   async function changePin(message: TeamMessage) {
@@ -189,17 +232,30 @@ export function TeamChatPage() {
   }
   useLayoutEffect(() => {
     const area = scrollArea.current;
-    if (!area || !jumpId) return;
+    if (!area || !jumpId || isFiltering) return;
     const message = area.querySelector<HTMLElement>(`#${CSS.escape(`message-${jumpId}`)}`);
     if (!message) return;
     const top = message.getBoundingClientRect().top - area.getBoundingClientRect().top;
     area.scrollTop += top - 16;
     message.focus({ preventScroll: true });
-  }, [pinJump, jumpId, linkedInHistory, earlierMention, messageSearch]);
+    updateScrollPosition();
+  }, [pinJump, jumpId, linkedInHistory, earlierMention?.id, earlierPin?.id, isFiltering, updateScrollPosition]);
   async function submitMessage(scheduledFor?: string) {
     if (!active || sendInFlight.current || fileBusy || !draft.trim() && !attachment) return;
-    sendInFlight.current = true; setSending(true);
-    try { await useTeamChatStore.getState().send(scope, conversationId, draft, attachment, actor, scheduledFor); if (!scheduledFor) setPinJump(undefined); updateDraft(""); setAttachments((current) => ({ ...current, [conversationId]: undefined })); setShowEmoji(false); setShowStickers(false); setError(""); composer.current?.focus(); }
+    sendInFlight.current = true;
+    if (!scheduledFor) composer.current?.focus({ preventScroll: true });
+    setSending(true);
+    try {
+      await useTeamChatStore.getState().send(scope, conversationId, draft, attachment, actor, scheduledFor);
+      updateDraft("");
+      setAttachments((current) => ({ ...current, [conversationId]: undefined }));
+      if (scrollThread.current === threadKey) {
+        if (!scheduledFor) goToLatest(false);
+        setShowEmoji(false);
+        setShowStickers(false);
+        setError("");
+      }
+    }
     finally { sendInFlight.current = false; setSending(false); }
   }
   function send() { void attempt(() => submitMessage()); }
@@ -210,19 +266,43 @@ export function TeamChatPage() {
   const lastRead = useRef("");
   useEffect(() => {
     const read = () => {
-      const key = `${scope}:${conversationId}:${lastMessageId}`;
-      if (preview || !lastMessageId || document.visibilityState !== "visible" || lastRead.current === key) return;
+      const messageId = atLatest.current ? lastMessageId : linkedInHistory || earlierMention ? linkedId : undefined;
+      if (preview || isFiltering || !messageId || document.visibilityState !== "visible") return;
+      const key = `${threadKey}:${messageId}`;
+      if (lastRead.current === key) return;
       lastRead.current = key;
-      void useTeamChatStore.getState().markRead(scope, conversationId, lastMessageId).catch(() => { if (lastRead.current === key) lastRead.current = ""; });
+      void useTeamChatStore.getState().markRead(scope, conversationId, messageId).catch(() => { if (lastRead.current === key) lastRead.current = ""; });
     };
     read(); document.addEventListener("visibilitychange", read);
     return () => document.removeEventListener("visibilitychange", read);
-  }, [scope, conversationId, lastMessageId, preview]);
-  function renderMessage(message: TeamMessage) {
-    return <article id={`message-${message.id}`} tabIndex={-1} className={`pg-chat-message ${message.sender === actor ? "is-own" : ""} ${message.id === jumpId ? "is-pin-target" : ""}`} key={message.id}>
-      <PersonAvatar person={message.sender} name={authorName(message.sender)} />
-      <div className="pg-message-content"><header><strong>{message.sender === actor ? "You" : authorName(message.sender)}</strong><time dateTime={message.createdAt}>{time(message.createdAt)}</time>{message.pinned && <span><Pin size={10} />Pinned</span>}</header><div className={`pg-message-bubble ${message.attachment?.stickerId && !message.text.trim() ? "is-sticker-only" : ""}`}>{message.text && <p><ChatMentionText text={message.text} people={chatPeople} /></p>}{message.attachment && <ChatAttachmentView scope={scope} conversationId={conversationId} attachment={message.attachment} />}</div><div className="pg-message-bottom">{Object.entries(message.reactions).filter(([, people]) => people.length > 0).map(([emoji, people]) => <button key={emoji} className={`pg-reaction ${people.includes(actor) ? "is-reacted" : ""}`} aria-label={`${people.includes(actor) ? "Remove" : "Add"} ${emoji} reaction`} aria-pressed={people.includes(actor)} onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, emoji, actor))}>{emoji}<span>{people.length}</span></button>)}{message.sender === actor && <small><Check size={11} />{preview ? "Saved locally" : "Saved"}</small>}</div></div>
-      <div className="pg-message-actions"><button aria-label={`React to ${authorName(message.sender)}’s message`} title="React with thumbs up" onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, "👍", actor))}><Smile size={14} /></button>
+  }, [scope, conversationId, threadKey, lastMessageId, preview, showLatest, isFiltering, linkedId, linkedInHistory, earlierMention]);
+  function renderMessage(message: TeamMessage, joinsPrevious = false, joinsNext = false) {
+    const own = message.sender === actor;
+    const name = authorName(message.sender);
+    const showAuthor = !own && !joinsPrevious;
+    const stickerOnly = message.attachment?.stickerId && !message.text.trim();
+    const status = preview ? "Saved locally" : "Saved";
+    const reactions = Object.entries(message.reactions).filter(([, actors]) => actors.length > 0);
+    return <article id={`message-${message.id}`} tabIndex={-1} aria-label={own ? "Your message" : `${name}’s message`} key={message.id}
+      className={`pg-chat-message${own ? " is-own" : ""}${joinsPrevious ? " joins-previous" : ""}${joinsNext ? " joins-next" : ""}${message.id === jumpId ? " is-pin-target" : ""}`}>
+      {showAuthor && <PersonAvatar person={message.sender} name={name} />}
+      <div className="pg-message-content">
+        {showAuthor && <header className="pg-message-author">{name}</header>}
+        <div className={`pg-message-bubble${stickerOnly ? " is-sticker-only" : ""}`}>
+          {message.text && <p><ChatMentionText text={message.text} people={chatPeople} /></p>}
+          {message.attachment && <ChatAttachmentView scope={scope} conversationId={conversationId} attachment={message.attachment} />}
+          <small className={`pg-message-meta${message.attachment ? " below-attachment" : ""}`}>
+            {message.pinned && <span title="Pinned"><Pin size={10} aria-hidden="true" /><span className="sr-only">Pinned</span></span>}
+            <time dateTime={message.createdAt}>{chatTime.format(new Date(message.createdAt))}</time>
+            {own && <span title={status}><Check size={12} aria-hidden="true" /><span className="sr-only">{status}</span></span>}
+          </small>
+        </div>
+        {reactions.length > 0 && <div className="pg-message-reactions">
+          {reactions.map(([emoji, actors]) => <button key={emoji} type="button" className={`pg-reaction${actors.includes(actor) ? " is-reacted" : ""}`} aria-label={`${actors.includes(actor) ? "Remove" : "Add"} ${emoji} reaction`} aria-pressed={actors.includes(actor)} onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, emoji, actor))}>{emoji}<span>{actors.length}</span></button>)}
+        </div>}
+      </div>
+      <div className="pg-message-actions">
+        <button type="button" aria-label={`React to ${name}’s message`} title="React with thumbs up" onClick={() => attempt(() => useTeamChatStore.getState().toggleReaction(scope, conversationId, message.id, "👍", actor))}><Smile size={14} /></button>
         <button type="button" aria-label={message.pinned ? "Unpin message" : "Pin message"} title={message.pinned ? "Unpin message" : "Pin message"} aria-pressed={message.pinned} disabled={pinRequests.has(message.id)} onClick={() => void changePin(message)}>{message.pinned ? <PinOff size={14} /> : <Pin size={14} />}</button>
       </div>
     </article>;
@@ -234,16 +314,29 @@ export function TeamChatPage() {
         <Pin size={17} />{pinned.length > 0 && <span aria-hidden="true">{pinned.length}</span>}
       </button>
       <button className="pg-icon-button" aria-label="Search messages" aria-expanded={showSearch} onClick={() => { setShowSearch((value) => !value); setMessageSearch(""); }}><Search size={18} /></button><button className={`pg-icon-button ${showDetails ? "is-active" : ""}`} aria-label="Conversation details" aria-expanded={showDetails} onClick={() => setShowDetails((value) => !value)}><Info size={18} /></button></div></header>
-      {showSearch && <div className="pg-message-search"><Search size={16} /><input autoFocus aria-label="Search in this conversation" placeholder="Search in this conversation..." value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} /><span>{displayedMessages.length} results</span><button className="pg-icon-button" onClick={() => { setShowSearch(false); setMessageSearch(""); }} aria-label="Close message search"><X size={15} /></button></div>}
-      <div className="pg-chat-scroll" ref={scrollArea}><div className="pg-chat-messages" role="log" aria-label="Messages" aria-relevant="additions">
-        {earlierMention && earlierMention.id !== earlierPin?.id && <div className="pg-chat-earlier-pin"><p>Earlier mention · {dayLabel(earlierMention.createdAt)}</p>{renderMessage(earlierMention)}</div>}
-        {earlierPin && <div className="pg-chat-earlier-pin"><p>Earlier pinned message · {dayLabel(earlierPin.createdAt)}</p>{renderMessage(earlierPin)}</div>}
-        {displayedMessages.map((message, index) => <Fragment key={message.id}>{(index === 0 || dayLabel(message.createdAt) !== dayLabel(displayedMessages[index - 1].createdAt)) && <div className="pg-message-date"><span>{dayLabel(message.createdAt)}</span></div>}{renderMessage(message)}{(message.socratesReply || playgroundChatAnswer(message.text) || socratesMentionRanges(message.text).length > 0) && <SocratesChatResponse reply={message.socratesReply ?? playgroundChatAnswer(message.text)} answer={message.socratesAnswer} failed={message.socratesFailed} connected={ai?.available} />}</Fragment>)}{!displayedMessages.length && <div className="pg-empty-thread"><MessageCircle size={24} /><p>{messageSearch ? "No messages match your search." : "Start with a hello."}</p></div>}</div></div>
+      {showSearch && <div className="pg-message-search"><Search size={16} /><input autoFocus aria-label="Search in this conversation" placeholder="Search in this conversation..." value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} /><span>{timeline.length} results</span><button className="pg-icon-button" onClick={() => { setShowSearch(false); setMessageSearch(""); }} aria-label="Close message search"><X size={15} /></button></div>}
+      <div className="pg-chat-scroll" ref={scrollArea} tabIndex={0} role="region" aria-label="Conversation history" onScroll={isFiltering ? undefined : updateScrollPosition}>
+        <div className="pg-chat-messages" ref={messageList} role="log" aria-label="Messages" aria-relevant="additions">
+          {earlierMention && earlierMention.id !== earlierPin?.id && <div className="pg-chat-earlier-pin"><p>Earlier mention · {dayLabel(earlierMention.createdAt)}</p>{renderMessage(earlierMention)}</div>}
+          {earlierPin && <div className="pg-chat-earlier-pin"><p>Earlier pinned message · {dayLabel(earlierPin.createdAt)}</p>{renderMessage(earlierPin)}</div>}
+          {timeline.map(({ message, startsDay, joinsPrevious, joinsNext, showSocrates, reply }) => <Fragment key={message.id}>
+            {startsDay && <div className="pg-message-date"><span>{dayLabel(message.createdAt)}</span></div>}
+            {renderMessage(message, joinsPrevious, joinsNext)}
+            {showSocrates && <SocratesChatResponse reply={reply} answer={message.socratesAnswer} failed={message.socratesFailed} connected={ai?.available} />}
+          </Fragment>)}
+          {!timeline.length && <div className="pg-empty-thread"><MessageCircle size={24} /><p>{messageSearch ? "No messages match your search." : "Start with a hello."}</p></div>}
+        </div>
+      </div>
+      {showLatest && !showSearch && mentionOptions.length === 0 && <div className="pg-chat-latest-slot">
+        <button type="button" className="pg-chat-latest" onClick={() => { scrollArea.current?.focus({ preventScroll: true }); goToLatest(); }}>
+          <ArrowDown size={14} aria-hidden="true" />Latest messages
+        </button>
+      </div>}
       <div className="pg-chat-composer-wrap">{!!active?.scheduledMessages?.length && <details className="pg-scheduled-list"><summary><Clock size={14} />Scheduled · {active.scheduledMessages.length}</summary>{active.scheduledMessages.map((message) => <div key={message.id}><span><strong>{message.text || message.attachment?.name}</strong><time dateTime={message.scheduledFor}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(message.scheduledFor!))}</time></span><button type="button" onClick={() => void attempt(() => useTeamChatStore.getState().cancelScheduled(scope, conversationId, message.id))}>Cancel</button></div>)}</details>}{(error || connectionError) && <p className="pg-chat-error" role="alert">{error || connectionError}</p>}<form className="pg-chat-composer" onSubmit={(event) => { event.preventDefault(); send(); }}>{mentionOptions.length > 0 && <ChatMentionPicker options={mentionOptions} selected={activeOption} onSelect={chooseMention} connected={ai?.available} />}{hasSocratesMention && <SocratesComposerStatus onQuestion={chooseSocratesQuestion} disabled={sending} />}{attachment && <div className="pg-pending-attachment">{attachment.stickerId ? <ChatSticker id={attachment.stickerId} compact /> : <FileText size={16} />}<span>{attachment.name}</span><button type="button" aria-label="Remove attachment" onClick={() => setAttachments((current) => ({ ...current, [conversationId]: undefined }))}><X size={14} /></button></div>}<label className="sr-only" htmlFor="team-message">Message {active?.name ?? "team"}</label>
         <ChatMentionDraft
           editorRef={composer}
           people={chatPeople}
-          disabled={sending}
+          readOnly={sending}
           id="team-message"
           placeholder={`Message ${active?.kind === "channel" ? "# " : ""}${active?.name ?? "team"}...`}
           value={draft}

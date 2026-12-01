@@ -25,7 +25,7 @@
   .pg-chat-draft-backdrop { display: none; }
   .pg-message-bubble .pg-chat-mention-token { outline: 1px solid currentColor; }
 }
-.pg-socrates-chat-response { display:flex; align-items:flex-start; gap:11px; max-width:520px; width:100%; margin:0 0 22px; padding:16px; background:var(--bg-card); border:1px solid var(--border-soft); border-radius:15px; box-shadow:0 2px 4px #17231103; }
+.pg-socrates-chat-response { display:flex; align-items:flex-start; gap:10px; max-width:520px; width:100%; margin:8px 0 2px; padding:13px; background:var(--bg-card); border:1px solid var(--border-soft); border-radius:15px; box-shadow:0 2px 4px #17231103; }
 .pg-socrates-chat-response>div { min-width:0; }
 .pg-socrates-chat-response header { display:flex; align-items:center; gap:8px; margin:1px 0 7px; }
 .pg-socrates-chat-response header>strong { font-size:12px; font-weight:550; }
