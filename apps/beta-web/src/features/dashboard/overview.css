@@ -19,12 +19,6 @@
 }
 .pg-overview-quote {
 }
-.hq-executive-dashboard .pg-metric-card > footer > span:first-child {
-  display: none;
-}
-.hq-executive-dashboard .pg-metric-card > footer {
-  justify-content: flex-end;
-}
 .pg-overview-layout .hq-dash-card {
   border-radius: 18px;
   padding-bottom: 0;
