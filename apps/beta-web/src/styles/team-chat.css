@@ -87,7 +87,23 @@
 .pg-chat-composer-wrap { flex-shrink:0; padding:14px 24px 13px; }
 .pg-chat-composer { background:var(--bg-card); border:1px solid var(--border-stronger); border-radius:16px; padding:14px 15px 9px; }
 .pg-chat-composer:focus-within { border-color:#99ad6f; box-shadow:0 0 0 3px #a4bd5b10; }
-.pg-chat-composer>textarea { background:transparent; font-size:12px; line-height:1.7; width:100%; outline:none; resize:none; max-height:130px; min-height:42px; }
+.pg-chat-draft { position:relative; }
+.pg-chat-draft > :is(textarea, .pg-chat-draft-backdrop) {
+  width:100%;
+  margin:0;
+  padding:2px 3px;
+  border:0;
+  font-family:inherit;
+  font-size:12px;
+  line-height:1.7;
+  letter-spacing:inherit;
+  white-space:pre-wrap;
+  overflow-wrap:break-word;
+  unicode-bidi:plaintext;
+  scrollbar-gutter:stable;
+}
+.pg-chat-draft > textarea { position:relative; display:block; background:transparent; outline:none; resize:none; min-height:42px; max-height:130px; overflow:auto; }
+.pg-chat-draft-backdrop { position:absolute; inset:0; color:transparent; overflow:hidden; pointer-events:none; }
 .pg-chat-composer>footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .pg-composer-tools { display:flex; align-items:center; gap:2px; }
 .pg-composer-tools>span { font-size:9px; color:var(--text-muted); margin-left:6px; }

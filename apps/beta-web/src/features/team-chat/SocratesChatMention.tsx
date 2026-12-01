@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type RefObject } from 'react';
 import { CornerDownLeft, Unplug } from 'lucide-react';
 import { SocratesLogo } from '../../components/ui/SocratesLogo';
 import { FounderAvatar } from '../../components/ui/FounderAvatar';
@@ -16,10 +16,39 @@ export function ChatMentionPicker({ options, selected, onSelect, connected }: { 
   </div>;
 }
 
-export function ChatMentionText({ text, people }: { text: string; people: ChatMentionPerson[] }) {
-  const ranges = chatMentionRanges(text).filter(({ handle }) => handle === 'socrates' || people.some((person) => person.handle === (handle === 'adhiraj' ? 'adi' : handle)));
+export function ChatMentionText({ text, people, includeSocrates = true }: { text: string; people: ChatMentionPerson[]; includeSocrates?: boolean }) {
+  const ranges = chatMentionRanges(text).filter(({ handle }) => handle === 'socrates'
+    ? includeSocrates
+    : people.some((person) => person.handle === (handle === 'adhiraj' ? 'adi' : handle)));
   if (!ranges.length) return <>{text}</>;
-  return <>{ranges.map((range, index) => <Fragment key={range.start}>{text.slice(index ? ranges[index - 1].end : 0, range.start)}<span className="pg-socrates-mention-token">{text.slice(range.start, range.end)}</span></Fragment>)}{text.slice(ranges.at(-1)!.end)}</>;
+  return <>{ranges.map((range, index) => <Fragment key={range.start}>
+    {text.slice(index ? ranges[index - 1].end : 0, range.start)}
+    <span className={range.handle === 'socrates' ? 'pg-socrates-mention-token' : 'pg-chat-mention-token'}>{text.slice(range.start, range.end)}</span>
+  </Fragment>)}{text.slice(ranges.at(-1)!.end)}</>;
+}
+
+type ChatMentionDraftProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'value' | 'onScroll'> & {
+  value: string;
+  people: ChatMentionPerson[];
+  editorRef: RefObject<HTMLTextAreaElement>;
+};
+
+export function ChatMentionDraft({ value, people, editorRef, ...props }: ChatMentionDraftProps) {
+  const backdrop = useRef<HTMLDivElement>(null);
+
+  // The textarea still owns the text, cursor, selection and IME. Only the highlights are mirrored.
+  useLayoutEffect(() => {
+    if (backdrop.current && editorRef.current) backdrop.current.scrollTop = editorRef.current.scrollTop;
+  }, [value, editorRef]);
+
+  return <div className="pg-chat-draft">
+    <div className="pg-chat-draft-backdrop" ref={backdrop} aria-hidden="true">
+      <ChatMentionText text={value} people={people} includeSocrates={false} />{value.endsWith('\n') ? '\u200b' : null}
+    </div>
+    <textarea {...props} ref={editorRef} value={value} onScroll={(event) => {
+      if (backdrop.current) backdrop.current.scrollTop = event.currentTarget.scrollTop;
+    }} />
+  </div>;
 }
 
 function PresetAnswerText({ reply }: { reply: PlaygroundChatAnswer }) {
