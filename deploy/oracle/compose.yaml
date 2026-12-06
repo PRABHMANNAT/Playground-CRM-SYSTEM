@@ -1,0 +1,160 @@
+x-app: &app
+  platform: linux/arm64
+  build:
+    context: ../..
+    target: runtime
+    args: &node-image
+      NODE_IMAGE: node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 60s
+  volumes:
+    - files:/app/storage
+  environment: &app-env
+    DEPLOYMENT_TARGET: self_hosted
+    DEPLOYMENT_ENV: production
+    APP_BASE_URL: ${CRM_ORIGIN:?set CRM_ORIGIN}
+    FRONTEND_BASE_URL: ${CRM_ORIGIN:?set CRM_ORIGIN}
+    CORS_ALLOWED_ORIGINS: ${CRM_ORIGIN:?set CRM_ORIGIN}
+    AUTH_MODE: required
+    SIGNUP_MODE: disabled
+    DATABASE_URL: postgresql://playground:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/playground
+    REDIS_URL: redis://redis:6379
+    QUEUE_MODE: bullmq
+    QUEUE_PREFIX: playground
+    WORKER_CONCURRENCY: "2"
+    MSGPACKR_NATIVE_ACCELERATION_DISABLED: "true"
+    STORAGE_DRIVER: local
+    STORAGE_LOCAL_ROOT: /app/storage
+    MAX_FILE_SIZE_BYTES: "64000000"
+    CONNECTOR_CREDENTIAL_VAULT_MODE: managed_reference
+    OBSERVABILITY_MODE: platform
+    JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+    JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+    CONNECTOR_OAUTH_STATE_SECRET: ${CONNECTOR_OAUTH_STATE_SECRET:?set CONNECTOR_OAUTH_STATE_SECRET}
+    CONNECTOR_CREDENTIAL_ENCRYPTION_KEY: ${CONNECTOR_CREDENTIAL_ENCRYPTION_KEY:?set CONNECTOR_CREDENTIAL_ENCRYPTION_KEY}
+    CLIENT_SHARE_TOKEN_SECRET: ${CLIENT_SHARE_TOKEN_SECRET:?set CLIENT_SHARE_TOKEN_SECRET}
+    METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN}
+    AI_PROVIDER: ${AI_PROVIDER:-groq}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_EMBEDDINGS_ENABLED: ${OPENAI_EMBEDDINGS_ENABLED:-false}
+    SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: ${SOCRATES_MODEL_FAST_INPUT_COST_PER_1M:-0}
+    SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M: ${SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M:-0}
+    SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M: ${SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M:-0}
+    SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M: ${SOCRATES_MODEL_HIGH_QUALITY_OUTPUT_COST_PER_1M:-0}
+    SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M: ${SOCRATES_MODEL_FALLBACK_INPUT_COST_PER_1M:-0}
+    SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M: ${SOCRATES_MODEL_FALLBACK_OUTPUT_COST_PER_1M:-0}
+    SOCRATES_EMBEDDING_COST_PER_1M: ${SOCRATES_EMBEDDING_COST_PER_1M:-0}
+    DESKTOP_PUSH_VAPID_PUBLIC_KEY: ${DESKTOP_PUSH_VAPID_PUBLIC_KEY:-}
+    DESKTOP_PUSH_VAPID_PRIVATE_KEY: ${DESKTOP_PUSH_VAPID_PRIVATE_KEY:-}
+    DESKTOP_PUSH_VAPID_SUBJECT: ${DESKTOP_PUSH_VAPID_SUBJECT:-}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.2-pg17-bookworm@sha256:feb68f4f15446397d8cac7f4fe48fe4586de83160d1fc48b46283312d1a33966
+    platform: linux/arm64
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: playground
+      POSTGRES_DB: playground
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "playground", "-d", "playground"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [state]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+
+  redis:
+    image: &redis-image redis:7.4-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    platform: linux/arm64
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [state]
+    volumes:
+      - redis:/data
+
+  migrate:
+    platform: linux/arm64
+    build:
+      context: ../..
+      target: tooling
+      args: *node-image
+    command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://playground:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/playground
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [state]
+
+  api:
+    <<: *app
+    networks: [state, application]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: ["node", "dist/src/worker.js"]
+    networks: [state, application]
+
+  web:
+    platform: linux/arm64
+    build:
+      context: ../..
+      dockerfile: deploy/oracle/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [application, tunnel]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    platform: linux/arm64
+    profiles: [access]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [web]
+    networks: [tunnel]
+
+  volume-tools:
+    image: *redis-image
+    platform: linux/arm64
+    profiles: [tools]
+    network_mode: none
+    entrypoint: ["tar"]
+    volumes:
+      - redis:/backup/redis
+      - files:/backup/files
+
+networks:
+  state:
+    internal: true
+  application:
+  tunnel:
+
+volumes:
+  postgres:
+  redis:
+  files:

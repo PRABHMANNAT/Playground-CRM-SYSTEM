@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PLAYGROUND_CHAT_ANSWERS, playgroundChatAnswer } from '../shared/playground-chat-answers.js';
 import { TeamChatService } from '../src/modules/team-chat/service.js';
+import type { AppEnv } from '../src/config/env.js';
 
 describe('Playground preset chat answers', () => {
   it('answers the three choices with and without a Socrates tag', () => {
@@ -52,5 +53,32 @@ describe('Playground preset chat answers', () => {
     }
     expect(permission).toHaveBeenCalledTimes(2);
     expect(prisma.teamMessage.create).not.toHaveBeenCalled();
+  });
+
+  it.each([429, 503])('keeps posted chat available when Groq returns %s', async (status) => {
+    const text = '@Socrates Can you suggest a name for an orchard?';
+    const message = { id: 'sample-message', text, deliveryStatus: 'sent' };
+    const prisma = {
+      teamThread: { findUnique: vi.fn().mockResolvedValue({ id: 'sample-thread', kind: 'channel' }) },
+      teamMessage: {
+        create: vi.fn().mockResolvedValue(message),
+        updateMany: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue({ ...message, sender: { founderKey: 'sender' }, createdAt: new Date() }),
+      },
+    };
+    const answerTeamChatQuestion = vi.fn().mockRejectedValue(Object.assign(new Error('Groq unavailable'), { status }));
+    const service = new TeamChatService(prisma as any, { ensureProjectMemberCanUseSocrates: vi.fn() } as any, {
+      env: { AI_PROVIDER: 'groq', GROQ_API_KEY: 'sample-key' } as AppEnv,
+      jobs: { enqueue: vi.fn() },
+      socrates: { answerTeamChatQuestion },
+    });
+
+    await expect(service.send('sample-project', 'sender', 'general', text)).resolves.toMatchObject({ id: message.id });
+    expect(prisma.teamMessage.create).toHaveBeenCalledOnce();
+    expect(answerTeamChatQuestion).toHaveBeenCalledOnce();
+    expect(prisma.teamMessage.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ socratesStatus: 'failed' }),
+    }));
+    await expect(service.getMessage('sample-project', 'sender', 'general', message.id)).resolves.toMatchObject({ text });
   });
 });

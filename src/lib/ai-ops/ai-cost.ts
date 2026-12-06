@@ -1,5 +1,5 @@
 import type { AiCostEstimate, AiModelTier } from "./ai-ops-schemas.js";
-import { DEFAULT_SOCRATES_OPENAI_MODEL } from "../ai/providers.js";
+import { generationProviderName, type ProviderCredentials } from "../ai/providers.js";
 
 export interface AiPricing {
   fastInputPer1M: number;
@@ -12,7 +12,7 @@ export interface AiPricing {
   rerankPer1K: number;
 }
 
-type PricingEnv = { GROQ_API_KEY?: string; GROQ_GENERATION_MODEL?: string } & Partial<Record<
+type PricingEnv = ProviderCredentials & { GROQ_GENERATION_MODEL?: string } & Partial<Record<
   | "SOCRATES_MODEL_FAST_INPUT_COST_PER_1M"
   | "SOCRATES_MODEL_FAST_OUTPUT_COST_PER_1M"
   | "SOCRATES_MODEL_HIGH_QUALITY_INPUT_COST_PER_1M"
@@ -37,13 +37,13 @@ export function estimateTokens(input: string | null | undefined) {
 }
 
 const openAiPrices = new Map([
-  [DEFAULT_SOCRATES_OPENAI_MODEL, { input: 0.10, output: 0.50 }],
+  ["gpt-6-luna", { input: 0.10, output: 0.50 }],
   ["gpt-4o-mini", { input: 0.15, output: 0.60 }],
 ]);
 
 export function pricingFromEnv(env: PricingEnv, generation?: { provider: string; model: string }): AiPricing {
   // Groq publishes the same model price across the CRM's generation tiers.
-  const groq = !env.GROQ_API_KEY || generation?.provider === "openai" ? null : env.GROQ_GENERATION_MODEL === "openai/gpt-oss-120b"
+  const groq = (generation?.provider ?? generationProviderName(env)) !== "groq" ? null : env.GROQ_GENERATION_MODEL === "openai/gpt-oss-120b"
     ? { input: 0.15, output: 0.6 }
     : { input: 0.075, output: 0.3 };
   const openAiRates = generation?.provider === "openai" ? openAiPrices.get(generation.model) : undefined;

@@ -1,0 +1,33 @@
+services:
+  api:
+    environment:
+      DEPLOYMENT_ENV: test
+      APP_BASE_URL: http://127.0.0.1:5180
+      FRONTEND_BASE_URL: http://127.0.0.1:5180
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:5180
+      GROQ_API_KEY: ""
+      AI_PROVIDER: groq
+      OPENAI_API_KEY: ""
+      OPENAI_EMBEDDINGS_ENABLED: "false"
+  worker:
+    environment:
+      DEPLOYMENT_ENV: test
+      GROQ_API_KEY: ""
+      AI_PROVIDER: groq
+      OPENAI_API_KEY: ""
+      OPENAI_EMBEDDINGS_ENABLED: "false"
+  web:
+    ports:
+      - "127.0.0.1:5180:8080"
+  sample:
+    extends:
+      file: compose.yaml
+      service: migrate
+    profiles: [sample]
+    environment:
+      CRM_SAMPLE_ONLY: "true"
+      CRM_SAMPLE_URL: http://web:8080
+    command: ["node", "sample.mjs", "seed"]
+    networks: [state, application]
+    volumes:
+      - ./sample.mjs:/app/sample.mjs:ro

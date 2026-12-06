@@ -1,5 +1,5 @@
 import type { AiLimitCode } from "./ai-ops-schemas.js";
-import Redis from "ioredis";
+import { RedisRequestClient, RedisTelemetry, type RedisRuntime } from "../observability/redis.js";
 
 export interface LimitDecision {
   allowed: boolean;
@@ -65,87 +65,79 @@ export class InMemoryAiLimiter {
 }
 
 export class RedisAiLimiter implements AiLimiter {
-  private readonly redis: {
-    zremrangebyscore: (...args: unknown[]) => Promise<unknown>;
-    zadd: (...args: unknown[]) => Promise<unknown>;
-    pexpire: (...args: unknown[]) => Promise<unknown>;
-    zcard: (...args: unknown[]) => Promise<number>;
-    zrem: (...args: unknown[]) => Promise<unknown>;
-    zrange: (...args: unknown[]) => Promise<string[]>;
-    incr: (...args: unknown[]) => Promise<number>;
-    expire: (...args: unknown[]) => Promise<unknown>;
-    decr: (...args: unknown[]) => Promise<number>;
-    del: (...args: unknown[]) => Promise<unknown>;
-    incrbyfloat: (...args: unknown[]) => Promise<string | number>;
-  };
-  private readonly prefix: string;
+  private readonly redis: RedisRequestClient;
 
-  constructor(redisUrl: string, prefix = "orchestra:ai-limits") {
-    this.redis = new (Redis as any)(redisUrl, {
-      maxRetriesPerRequest: 2,
-      enableOfflineQueue: false
-    });
-    this.prefix = prefix;
+  constructor(redisUrl: string, private readonly prefix = "orchestra:ai-limits", runtime?: RedisRuntime) {
+    this.redis = new RedisRequestClient(redisUrl, new RedisTelemetry(runtime, "ai_limiter"));
   }
 
   async checkRequestLimit(input: { key: string; maxRequests: number; windowMs: number; nowMs?: number }): Promise<LimitDecision> {
     const now = input.nowMs ?? Date.now();
     const key = `${this.prefix}:requests:${input.key}`;
     const member = `${now}:${Math.random().toString(36).slice(2)}`;
-    await this.redis.zremrangebyscore(key, 0, now - input.windowMs);
-    await this.redis.zadd(key, now, member);
-    await this.redis.pexpire(key, input.windowMs * 2);
-    const count = await this.redis.zcard(key);
-    if (count > input.maxRequests) {
-      await this.redis.zrem(key, member);
-      const oldest = await this.redis.zrange(key, 0, 0, "WITHSCORES");
-      const oldestScore = oldest[1] ? Number(oldest[1]) : now;
-      return {
-        allowed: false,
-        code: input.key.startsWith("project:") ? "socrates_project_rate_limited" : "socrates_rate_limited",
-        remaining: 0,
-        retryAfterMs: Math.max(0, input.windowMs - (now - oldestScore))
-      };
-    }
-    return { allowed: true, code: "allowed", remaining: Math.max(0, input.maxRequests - count) };
+    return this.redis.run("check_request_limit", async (redis) => {
+      await redis.zremrangebyscore(key, 0, now - input.windowMs);
+      await redis.zadd(key, now, member);
+      await redis.pexpire(key, input.windowMs * 2);
+      const count = await redis.zcard(key);
+      if (count > input.maxRequests) {
+        await redis.zrem(key, member);
+        const oldest = await redis.zrange(key, 0, 0, "WITHSCORES");
+        const oldestScore = oldest[1] ? Number(oldest[1]) : now;
+        return {
+          allowed: false,
+          code: input.key.startsWith("project:") ? "socrates_project_rate_limited" : "socrates_rate_limited",
+          remaining: 0,
+          retryAfterMs: Math.max(0, input.windowMs - (now - oldestScore))
+        };
+      }
+      return { allowed: true, code: "allowed", remaining: Math.max(0, input.maxRequests - count) };
+    });
   }
 
   async acquireConcurrent(key: string, maxConcurrent: number): Promise<LimitDecision> {
     const redisKey = `${this.prefix}:concurrent:${key}`;
-    const current = await this.redis.incr(redisKey);
-    await this.redis.expire(redisKey, 60 * 60);
-    if (current > maxConcurrent) {
-      await this.redis.decr(redisKey);
-      return { allowed: false, code: "socrates_stream_limit_exceeded", remaining: 0 };
-    }
-    return { allowed: true, code: "allowed", remaining: Math.max(0, maxConcurrent - current) };
+    return this.redis.run("acquire_concurrent", async (redis) => {
+      const current = await redis.incr(redisKey);
+      await redis.expire(redisKey, 60 * 60);
+      if (current > maxConcurrent) {
+        await redis.decr(redisKey);
+        return { allowed: false, code: "socrates_stream_limit_exceeded", remaining: 0 };
+      }
+      return { allowed: true, code: "allowed", remaining: Math.max(0, maxConcurrent - current) };
+    });
   }
 
   async releaseConcurrent(key: string): Promise<void> {
     const redisKey = `${this.prefix}:concurrent:${key}`;
-    const current = await this.redis.decr(redisKey);
-    if (current <= 0) {
-      await this.redis.del(redisKey);
-    }
+    await this.redis.run("release_concurrent", async (redis) => {
+      const current = await redis.decr(redisKey);
+      if (current <= 0) {
+        await redis.del(redisKey);
+      }
+    });
   }
 
   async checkDailyCost(input: { key: string; maxDailyCostUsd: number | null | undefined; addCostUsd: number; now?: Date }): Promise<LimitDecision> {
-    if (input.maxDailyCostUsd == null || input.maxDailyCostUsd <= 0) return { allowed: true, code: "allowed" };
+    const limit = input.maxDailyCostUsd;
+    if (limit == null || limit <= 0) return { allowed: true, code: "allowed" };
     const day = (input.now ?? new Date()).toISOString().slice(0, 10);
     const key = `${this.prefix}:cost:${day}:${input.key}`;
-    const total = Number(await this.redis.incrbyfloat(key, input.addCostUsd));
-    await this.redis.expire(key, 60 * 60 * 48);
-    if (total > input.maxDailyCostUsd) {
-      await this.redis.incrbyfloat(key, -input.addCostUsd);
-      return { allowed: false, code: "socrates_cost_budget_exceeded", remaining: Math.max(0, input.maxDailyCostUsd - (total - input.addCostUsd)) };
-    }
-    return { allowed: true, code: "allowed", remaining: Math.max(0, input.maxDailyCostUsd - total) };
+    return this.redis.run("check_daily_cost", async (redis) => {
+      const total = Number(await redis.incrbyfloat(key, input.addCostUsd));
+      await redis.expire(key, 60 * 60 * 48);
+      if (total > limit) {
+        await redis.incrbyfloat(key, -input.addCostUsd);
+        return { allowed: false, code: "socrates_cost_budget_exceeded", remaining: Math.max(0, limit - (total - input.addCostUsd)) };
+      }
+      return { allowed: true, code: "allowed", remaining: Math.max(0, limit - total) };
+    });
   }
 }
 
-export function createAiLimiter(input: { redisUrl?: string; prefix?: string; nodeEnv?: string }): AiLimiter {
+export function createAiLimiter(input: { redisUrl?: string; prefix?: string; nodeEnv?: string; runtime?: RedisRuntime }): AiLimiter {
   if (input.redisUrl && input.nodeEnv === "production") {
-    return new RedisAiLimiter(input.redisUrl, input.prefix);
+    return new RedisAiLimiter(input.redisUrl, input.prefix, input.runtime);
   }
   return new InMemoryAiLimiter();
 }

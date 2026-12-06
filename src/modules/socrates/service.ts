@@ -656,7 +656,12 @@ export class SocratesService {
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: userStream.code, scope: "user_stream" });
       throw new AppError(429, "Socrates stream limit exceeded", userStream.code);
     }
-    const projectStream = await this.aiLimiter?.acquireConcurrent(`stream-project:${projectId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT);
+    const projectStream = await Promise.resolve(
+      this.aiLimiter?.acquireConcurrent(`stream-project:${projectId}`, this.env.SOCRATES_MAX_CONCURRENT_STREAMS_PER_PROJECT)
+    ).catch(async (error) => {
+      await Promise.allSettled([this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`)]);
+      throw error;
+    });
     if (projectStream && !projectStream.allowed) {
       await this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
       this.telemetry?.increment("orchestra_ai_limit_hits_total", { code: projectStream.code, scope: "project_stream" });
@@ -1296,8 +1301,10 @@ export class SocratesService {
     } finally {
       reply.raw.off?.("close", onClose);
       clearTimeout(streamTimeout);
-      await this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`);
-      await this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`);
+      await Promise.allSettled([
+        this.aiLimiter?.releaseConcurrent(`stream-user:${actorUserId}`),
+        this.aiLimiter?.releaseConcurrent(`stream-project:${projectId}`)
+      ]);
       reply.raw.end();
     }
   }

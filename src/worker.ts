@@ -21,12 +21,12 @@ const context = buildContext({
   generationProvider: createGenerationProvider(env),
   embeddingProvider: createEmbeddingProvider(env),
   transcriptionProvider: createTranscriptionProvider(env),
-  telemetry
+  telemetry,
+  processRole: "worker"
 });
 
 const worker = registerWorker(context, `${env.QUEUE_PREFIX}-jobs`, createJobHandlers(context));
 const stopDesktopAlerts = context.services.desktopAlerts.startDeliveryLoop();
-worker?.on("error", (error: unknown) => logger.error({ err: error }, "worker_connection_error"));
 let recoveringChat = false;
 const chatRecovery = setInterval(async () => {
   if (recoveringChat) return;

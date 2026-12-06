@@ -131,8 +131,9 @@ export class TeamChatService {
     };
     const message = !due && this.options?.alerts ? await this.prisma.$transaction(create) : await create(this.prisma);
     if (due && this.options?.env.QUEUE_MODE === 'bullmq') {
-      // The database recovery loop also delivers due rows if Redis was unavailable at enqueue time.
-      void this.options.jobs.enqueue(JobNames.deliverTeamMessage, { messageId: message.id }, `chat-delivery-${message.id}`, { delayMs: due.getTime() - Date.now() }).catch(() => undefined);
+      // PostgreSQL has accepted the schedule. The recovery loop delivers it if the
+      // bounded enqueue fails, and the dispatcher records the failure.
+      await this.options.jobs.enqueue(JobNames.deliverTeamMessage, { messageId: message.id }, `chat-delivery-${message.id}`, { delayMs: due.getTime() - Date.now() }).catch(() => undefined);
     }
     if (!due) await this.answerMention(projectId, actor, message.id, message.text);
     return { id: message.id, scheduledFor: due?.toISOString() ?? null };

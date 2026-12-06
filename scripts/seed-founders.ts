@@ -6,7 +6,8 @@ import { parsePreviewAccountSeed } from './preview-account-seed.mjs';
 
 const prisma = new PrismaClient();
 try {
-  const seed = parsePreviewAccountSeed(process.env.PLAYGROUND_FOUNDER_SEED_JSON ?? readFileSync(resolve('apps/beta-web/public/local-accounts.json'), 'utf8'));
+  const seedFile = process.env.PLAYGROUND_FOUNDER_SEED_FILE ?? 'apps/beta-web/public/local-accounts.json';
+  const seed = parsePreviewAccountSeed(process.env.PLAYGROUND_FOUNDER_SEED_JSON ?? readFileSync(resolve(seedFile), 'utf8'));
   await prisma.$transaction(async (tx) => {
     const organization = await tx.organization.upsert({ where: { slug: 'playground-hq' }, update: {}, create: { name: 'Playground HQ', slug: 'playground-hq' } });
     const members = [];

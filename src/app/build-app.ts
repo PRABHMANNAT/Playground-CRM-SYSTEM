@@ -14,6 +14,7 @@ import sensible from "@fastify/sensible";
 import { timingSafeEqual } from "node:crypto";
 import type { AppContext } from "../types/index.js";
 import { AppError, toAppError } from "./errors.js";
+import { RedisUnavailableError } from "../lib/observability/redis.js";
 import { requestContextPlugin } from "./context.js";
 import { rateLimitErrorResponse, rateLimitKeyGenerator } from "./security.js";
 import { registerAuthRoutes } from "../modules/auth/routes.js";
@@ -114,16 +115,18 @@ export async function buildApp(context: AppContext) {
 
   app.setErrorHandler((error, request, reply) => {
     const appError = toAppError(error);
-    context.logger.error(
-      {
-        err: error,
-        method: request.method,
-        url: redactSensitiveUrlForLogging(request.url),
-        requestId: request.id,
-        errorCode: appError.code
-      },
-      "request_failed"
-    );
+    if (!(error instanceof RedisUnavailableError)) {
+      context.logger.error(
+        {
+          err: error,
+          method: request.method,
+          url: redactSensitiveUrlForLogging(request.url),
+          requestId: request.id,
+          errorCode: appError.code
+        },
+        "request_failed"
+      );
+    }
     void reply.code(appError.statusCode).send({
       data: null,
       meta: null,

@@ -220,7 +220,7 @@ describe("production environment safety", () => {
 
   it("keeps NODE_ENV=production strict when DEPLOYMENT_ENV is omitted", () => {
     applyBaseProductionEnv({
-      OPENAI_API_KEY: "test-key",
+      AI_PROVIDER: "openai", OPENAI_API_KEY: "test-key",
       TRACE_EXPORTER_OTLP_ENDPOINT: "",
       ERROR_AGGREGATION_DSN: "",
       UPTIME_CHECK_URLS: "",
@@ -279,15 +279,15 @@ describe("production environment safety", () => {
       "SOCRATES_SUMMARY_MODEL",
       "VSCODE_SOCRATES_MODEL"
     ] as const) {
-      applyBaseStagingEnv({ OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-3-5-haiku-latest" });
+      applyBaseStagingEnv({ AI_PROVIDER: "openai", OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-3-5-haiku-latest" });
       expectEnvIssue(field);
 
-      applyBaseProductionEnv({ OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-opus-4-20250514" });
+      applyBaseProductionEnv({ AI_PROVIDER: "openai", OPENAI_API_KEY: "sk-test-openai-key", [field]: "claude-opus-4-20250514" });
       expectEnvIssue(field);
     }
 
     applyBaseProductionEnv({
-      OPENAI_API_KEY: "sk-test-openai-key",
+      AI_PROVIDER: "openai", OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "gpt-4o-mini",
       SOCRATES_MODEL_FAST: "gpt-4o-mini",
       SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
@@ -307,7 +307,7 @@ describe("production environment safety", () => {
 
   it("rejects inherited non-OpenAI task model defaults in OpenAI beta runtime", () => {
     applyBaseStagingEnv({
-      OPENAI_API_KEY: "sk-test-openai-key",
+      AI_PROVIDER: "openai", OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "gpt-4o-mini",
       SOCRATES_MODEL_FAST: "claude-3-7-sonnet-latest",
       SOCRATES_MODEL_HIGH_QUALITY: "claude-3-7-sonnet-latest",
@@ -319,7 +319,7 @@ describe("production environment safety", () => {
     expectEnvIssue("SOCRATES_MODEL_FAST");
 
     applyBaseStagingEnv({
-      OPENAI_API_KEY: "sk-test-openai-key",
+      AI_PROVIDER: "openai", OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "claude-3-7-sonnet-latest",
       SOCRATES_MODEL_FAST: "gpt-4o-mini",
       SOCRATES_MODEL_HIGH_QUALITY: "gpt-4o-mini",
@@ -360,6 +360,28 @@ describe("production environment safety", () => {
     expectEnvIssue("STORAGE_DRIVER");
   });
 
+  it("allows persistent self-hosted storage and core CRM without an AI key", () => {
+    applyBaseProductionEnv({
+      DEPLOYMENT_TARGET: "self_hosted",
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_ROOT: "/app/storage",
+      OBSERVABILITY_MODE: "platform",
+      ORCHESTRA_PROFILE: "mvp_beta",
+      SIGNUP_MODE: "disabled",
+      VSCODE_CONNECTOR_TOKEN_SECRET: "dedicated_self_hosted_token_secret_123"
+    });
+    expect(getEnv()).toMatchObject({ AI_PROVIDER: "groq", OPENAI_EMBEDDINGS_ENABLED: false, STORAGE_DRIVER: "local" });
+  });
+
+  it("requires an OpenAI key only when explicitly enabling an OpenAI capability", () => {
+    applyBaseTestEnv({ OPENAI_API_KEY: " " });
+    expect(getEnv()).toMatchObject({ AI_PROVIDER: "groq", OPENAI_EMBEDDINGS_ENABLED: false });
+    applyBaseTestEnv({ AI_PROVIDER: "openai" });
+    expectEnvIssue("OPENAI_API_KEY");
+    applyBaseTestEnv({ OPENAI_EMBEDDINGS_ENABLED: "true" });
+    expectEnvIssue("OPENAI_API_KEY");
+  });
+
   it("supports a hosted workspace with private Blob storage and platform monitoring", () => {
     applyBaseProductionEnv({
       AUTH_MODE: "workspace", STORAGE_DRIVER: "vercel_blob", BLOB_STORE_ID: "store_connected",
@@ -380,13 +402,14 @@ describe("production environment safety", () => {
   });
 
   it("still requires cost tracking when AI is enabled in a hosted workspace", () => {
-    applyBaseProductionEnv({ AUTH_MODE: "workspace", OPENAI_API_KEY: "test-key", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
+    applyBaseProductionEnv({ AUTH_MODE: "workspace", AI_PROVIDER: "openai", OPENAI_API_KEY: "test-key", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
     expectEnvIssue("SOCRATES_MODEL_FAST_INPUT_COST_PER_1M");
   });
 
   it("allows password login without an AI subscription while preserving production checks", () => {
     applyBaseProductionEnv({ AUTH_MODE: "required", SOCRATES_MODEL_FAST_INPUT_COST_PER_1M: "0" });
     expect(getEnv().AUTH_MODE).toBe("required");
+    process.env.AI_PROVIDER = "openai";
     process.env.OPENAI_API_KEY = "test-key";
     expectEnvIssue("SOCRATES_MODEL_FAST_INPUT_COST_PER_1M");
   });

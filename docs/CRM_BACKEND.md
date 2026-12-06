@@ -59,7 +59,7 @@ In **crmsystem → Settings → Environment Variables**, add **`GROQ_API_KEY`** 
 
 Groq powers Socrates, custom `@Socrates` team chat replies, discussion advice, and audio transcription in **Meet → Transcripts & notes → Add transcript or notes**. The defaults are `openai/gpt-oss-20b` for text and `whisper-large-v3-turbo` for audio. Set `GROQ_GENERATION_MODEL=openai/gpt-oss-120b` or `GROQ_TRANSCRIPTION_MODEL=whisper-large-v3` only if you want to change those defaults. Meet accepts audio clips up to 4 MB and lets you review the resulting transcript before saving.
 
-With Groq alone, company sources are searched by keyword. Add `OPENAI_API_KEY` and `SOCRATES_EMBEDDING_COST_PER_1M` only if you want vector search as well. Existing content needs reindexing to acquire vectors. Without Groq, the existing OpenAI configuration can handle generation and transcription. With neither key, preset answers and manual notes remain available.
+With Groq alone, company sources are searched by keyword. Vector search requires `OPENAI_EMBEDDINGS_ENABLED=true`, a server-side `OPENAI_API_KEY`, and a configured embedding price for production. Existing content needs reindexing to acquire vectors. Set `AI_PROVIDER=openai` only to explicitly select OpenAI for generation and transcription. Without a configured AI provider, preset answers, lexical search, and manual notes remain available.
 
 External sync uses separate credentials. Google Calendar needs its own OAuth app, Slack needs Slack OAuth, and Fireflies and GitHub need their own integration credentials when enabled.
 

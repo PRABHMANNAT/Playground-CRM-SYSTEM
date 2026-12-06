@@ -2,6 +2,7 @@ import type { AiModelTask, AiModelTier } from "./ai-ops-schemas.js";
 import { DEFAULT_GROQ_GENERATION_MODEL, generationProviderName } from "../ai/providers.js";
 
 export interface AiModelStrategyEnv {
+  AI_PROVIDER?: "groq" | "openai";
   SOCRATES_MODEL_FAST?: string;
   SOCRATES_MODEL_HIGH_QUALITY?: string;
   SOCRATES_MODEL_FALLBACK?: string;
@@ -74,8 +75,9 @@ export function getModelForTask(
 
 function modelForTier(task: AiModelTask, tier: AiModelTier, env: AiModelStrategyEnv) {
   if (tier === "deterministic_fallback") return "deterministic";
-  if (env.GROQ_API_KEY) return env.GROQ_GENERATION_MODEL || DEFAULT_GROQ_GENERATION_MODEL;
-  const openAiGenerationModel = env.OPENAI_API_KEY ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
+  const provider = generationProviderName(env);
+  if (provider === "groq") return env.GROQ_GENERATION_MODEL || DEFAULT_GROQ_GENERATION_MODEL;
+  const openAiGenerationModel = provider === "openai" ? env.OPENAI_GENERATION_MODEL || "gpt-4o-mini" : undefined;
   if (task === "message_classification" || task === "thread_classification") {
     return openAiGenerationModel || env.SOCRATES_CLASSIFIER_MODEL || env.SOCRATES_MODEL_FAST || "mock-fast";
   }

@@ -2,6 +2,8 @@
 **/dist
 .git
 .env*
+**/.env*
+**/local-accounts.json
 .playground
 .vercel
 .vault

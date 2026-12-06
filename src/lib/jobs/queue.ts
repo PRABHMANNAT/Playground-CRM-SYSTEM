@@ -1,9 +1,10 @@
 import { Queue, Worker } from "bullmq";
-import Redis from "ioredis";
+import { Redis } from "ioredis";
 import type { AppContext } from "../../types/index.js";
 import type { JobDispatcher, JobName } from "./types.js";
 import type { AppEnv } from "../../config/env.js";
 import { assertProductionQueueMode, getJobExecutionPolicy } from "./policy.js";
+import { redisReconnectDelay, RedisRequestClient, RedisTelemetry, RedisUnavailableError, type RedisRuntime } from "../observability/redis.js";
 
 export type JobHandler = (payload: unknown) => Promise<void>;
 
@@ -36,30 +37,40 @@ export class InlineJobDispatcher implements JobDispatcher {
 }
 
 export class BullMqDispatcher implements JobDispatcher {
-  private readonly queue: any;
+  private readonly redis: RedisRequestClient;
+  private queue?: Queue;
 
   constructor(
     redisUrl: string,
-    queueName: string,
-    private readonly env: AppEnv
+    private readonly queueName: string,
+    private readonly env: AppEnv,
+    runtime?: RedisRuntime
   ) {
-    this.queue = new Queue(queueName, {
-      connection: new (Redis as any)(redisUrl, { maxRetriesPerRequest: null })
-    });
+    this.redis = new RedisRequestClient(redisUrl, new RedisTelemetry(runtime, "producer"));
   }
 
   async enqueue<TPayload>(name: JobName, payload: TPayload, idempotencyKey: string, options?: { delayMs?: number }) {
     const policy = getJobExecutionPolicy(name, this.env);
-    await this.queue.add(name, payload, {
-      jobId: normalizeBullMqJobId(idempotencyKey),
-      delay: Math.max(0, options?.delayMs ?? 0),
-      attempts: policy.attempts,
-      backoff: {
-        type: "exponential",
-        delay: policy.backoffMs
-      },
-      removeOnComplete: 100,
-      removeOnFail: 100
+    const dueAt = Date.now() + (options?.delayMs ?? 0);
+    await this.redis.run("enqueue", async (connection) => {
+      // BullMQ caches its initialization promise. A second INFO here could make a
+      // transient provider error permanent for this producer. The worker checks the version.
+      if (!this.queue) {
+        this.queue = new Queue(this.queueName, { connection, skipVersionCheck: true });
+        // BullMQ also emits the client errors already tracked by RedisRequestClient.
+        this.queue.on("error", () => {});
+      }
+      await this.queue.add(name, payload, {
+        jobId: normalizeBullMqJobId(idempotencyKey),
+        delay: Math.max(0, dueAt - Date.now()),
+        attempts: policy.attempts,
+        backoff: {
+          type: "exponential",
+          delay: policy.backoffMs
+        },
+        removeOnComplete: 100,
+        removeOnFail: 100
+      });
     });
   }
 }
@@ -74,11 +85,12 @@ export function registerWorker(
     return null;
   }
 
-  const connection = new (Redis as any)(context.env.REDIS_URL, {
-    maxRetriesPerRequest: null
+  const connection = new Redis(context.env.REDIS_URL, {
+    maxRetriesPerRequest: null,
+    retryStrategy: redisReconnectDelay
   });
 
-  return new Worker(
+  const worker = new Worker(
     queueName,
     async (job: { name: string; data: unknown }) => {
       const startedAt = process.hrtime.bigint();
@@ -107,13 +119,28 @@ export function registerWorker(
         context.telemetry.observeDuration("orchestra_job_duration_ms", durationMs, {
           job_name: job.name
         });
-        context.logger.error(
-          { err: error, jobName: job.name, durationMs: Number(durationMs.toFixed(2)) },
-          "worker_job_failed"
-        );
+        if (!(error instanceof RedisUnavailableError)) {
+          context.logger.error(
+            { err: error, jobName: job.name, durationMs: Number(durationMs.toFixed(2)) },
+            "worker_job_failed"
+          );
+        }
         throw error;
       }
     },
-    { connection, concurrency: context.env.WORKER_CONCURRENCY }
+    {
+      connection,
+      concurrency: context.env.WORKER_CONCURRENCY,
+      // Idle cycles issue both a blocking read and a Lua fetch. Queue markers
+      // still wake the worker for new jobs, and delayed jobs use their due time.
+      drainDelay: 15
+    }
   );
+  const redisTelemetry = new RedisTelemetry({
+    logger: context.logger, telemetry: context.telemetry, processRole: "worker"
+  }, "consumer");
+  worker.on("error", (error: unknown) => redisTelemetry.failure("worker_loop", error));
+  worker.on("ready", () => redisTelemetry.success("connection"));
+  worker.once("closed", () => connection.disconnect());
+  return worker;
 }

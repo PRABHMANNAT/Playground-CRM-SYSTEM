@@ -4,7 +4,7 @@ Playground CRM includes the company workspace in apps/beta-web and the Fastify A
 
 ## Run and deploy
 
-See [Shared CRM backend](docs/CRM_BACKEND.md) for current local setup, account provisioning, Vercel configuration, and verification. The local frontend runs on port **5178**, the API on **5177**, and the isolated database on **55432**.
+The self-hosted target is [one Oracle Cloud Always Free Linux ARM64 VM](deploy/oracle/README.md). See [Shared CRM backend](docs/CRM_BACKEND.md) for local development and the existing Vercel setup.
 
 Root vercel.json deploys the frontend, API, and worker together in Singapore. Hosted resources are Neon PostgreSQL, Upstash Redis, and private Vercel Blob storage. Server secrets and founder account seeds are excluded from Git.
 
@@ -12,13 +12,13 @@ The browser-only preview remains an optional development mode; its configuration
 
 AI generation and external OAuth integrations require their own provider credentials. Without an AI key, Socrates displays an unavailable state. Core CRM records, task assignment, calendars, chat, profiles, and private file storage operate independently of AI.
 
-Team chat has founder direct messages, a **Both** group, and the shared **Leads**, **Product**, and **Events** channels. Unread counts and recent messages appear on Overview and in workspace notifications. Attachments support images, audio, video, PDF, DOCX, spreadsheets, presentations, and text, up to 25 MiB each. Images can be cropped before upload; DOCX previews show extracted text. Spreadsheets and presentations can be downloaded. Hosted uploads go directly to private Blob storage and require conversation access to retrieve.
+Team chat has founder direct messages, a **Both** group, and the shared **Leads**, **Product**, and **Events** channels. Unread counts and recent messages appear on Overview and in workspace notifications. Attachments support images, audio, video, PDF, DOCX, spreadsheets, presentations, and text, up to 25 MiB each. Images can be cropped before upload; DOCX previews show extracted text. Spreadsheets and presentations can be downloaded. Retrieving uploads requires conversation access.
 
 Tag `@Socrates` in team chat to choose three fixed Playground questions: what Playground is, five relevant competitors, and how it works. These short preset answers use founder-supplied context, include official competitor links, and work without an AI key. They appear alongside the stored question for all conversation members; other questions still require an API connection.
 
 Scheduled messages persist in PostgreSQL and are delivered by the Redis worker, with a recovery scan for overdue messages. Senders can cancel pending messages. The browser-only preview supports files up to 1 MB and does not deliver scheduled messages.
 
-Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and text files up to 25 MiB. Previews stay inside the CRM: PDF page/zoom controls, Office document and spreadsheet previews, and readable slide previews for legacy PPT. Original downloads and source-text citations remain available. Hosted uploads use private Blob storage; document parsing and lexical search work without an AI key.
+Memory accepts PDF, DOCX, PPT/PPTX, XLSX, ODT/ODP/ODS, RTF, CSV, Markdown and text files up to 25 MiB. Previews stay inside the CRM: PDF page/zoom controls, Office document and spreadsheet previews, and readable slide previews for legacy PPT. Original downloads and source-text citations remain available. The Oracle setup stores uploads in a private volume. Document parsing and lexical search work without an AI key.
 
 Memory also supports image uploads, shared notes, and named sections. Move or copy items between sections without changing their original files or citations. Image assets includes the Playground harbor artwork; Important files includes downloadable logos and copyable company context.
 
@@ -26,7 +26,7 @@ Use **Ask Socrates** from Memory or enable **Memory documents** in Socrates to a
 
 For AI synthesis on Vercel, set the server-side `GROQ_API_KEY` in the Production environment and redeploy, unless it is already configured. `GROQ_GENERATION_MODEL` is optional and defaults to `openai/gpt-oss-20b`. Groq's free tier has usage limits. If the model is unavailable, Socrates can still return cited passages from Memory.
 
-To enable OpenAI backup for Socrates answers, set the sensitive Production variable `SOCRATES_OPENAI_API_KEY` and redeploy. Socrates tries Groq first and switches to OpenAI on a failed request or after `SOCRATES_GROQ_TIMEOUT_MS` (10 seconds by default) within the same generation deadline. If Groq is unconfigured, Socrates starts with OpenAI. The backup uses `SOCRATES_OPENAI_MODEL` (default `gpt-6-luna`) and incurs OpenAI API charges. An existing `OPENAI_API_KEY` also works as a backup, while the Socrates-specific key only enables answer generation.
+Groq is the default. OpenAI generation and transcription require `AI_PROVIDER=openai` and a server-side `OPENAI_API_KEY`. OpenAI embeddings require the independent `OPENAI_EMBEDDINGS_ENABLED=true` opt-in and a key. No automatic switch to OpenAI occurs when Groq is unavailable.
 
 ### Desktop alerts
 

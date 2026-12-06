@@ -31,9 +31,10 @@ describe("AI model strategy", () => {
     expect(getModelForTask("message_classification", {}, env).model).toBe("classifier-model");
   });
 
-  it("selects OpenAI as the generation provider when only an OpenAI key is configured", () => {
+  it("selects OpenAI as the generation provider when explicitly selected", () => {
     const selected = getModelForTask("socrates_answer", {}, {
       ...env,
+      AI_PROVIDER: "openai",
       OPENAI_API_KEY: "sk-test-openai-key",
       OPENAI_GENERATION_MODEL: "gpt-4o-mini"
     });

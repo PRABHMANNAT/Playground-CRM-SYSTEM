@@ -52,17 +52,20 @@ export function buildContext(input: {
   embeddingProvider: EmbeddingProvider;
   transcriptionProvider: TranscriptionProvider;
   telemetry: TelemetryService;
+  processRole?: "api" | "worker";
 }): AppContext {
   const useInlineJobs = shouldUseInlineJobs(input.env);
+  const redisRuntime = { logger: input.logger, telemetry: input.telemetry, processRole: input.processRole ?? "api" };
   const jobs =
     useInlineJobs
       ? new InlineJobDispatcher({}, input.env)
-      : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env);
+      : new BullMqDispatcher(input.env.REDIS_URL, `${input.env.QUEUE_PREFIX}-jobs`, input.env, redisRuntime);
   const auditService = new AuditService(input.prisma);
   const aiLimiter = createAiLimiter({
     redisUrl: useInlineJobs ? undefined : input.env.REDIS_URL,
     prefix: `${input.env.QUEUE_PREFIX}:ai-limits`,
-    nodeEnv: input.env.NODE_ENV
+    nodeEnv: input.env.NODE_ENV,
+    runtime: redisRuntime
   });
   const projectService = new ProjectService(input.prisma, auditService, jobs, input.env);
   const projectResponsibilitiesService = new ProjectResponsibilitiesService(
