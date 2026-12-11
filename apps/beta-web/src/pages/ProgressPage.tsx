@@ -118,7 +118,7 @@ function ProgressWorkspace({ projectId, userId, name, timezone }: { projectId: s
     </section>
     <div className="pg-progress-columns">
       <section className="pg-progress-history" aria-labelledby="progress-history-title">
-        <header><h2 id="progress-history-title">Updates</h2><label>Updates from<select value={person} disabled={saving} onChange={(event) => setPerson(event.target.value)}><option value="">Everyone</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}</select></label></header>
+        <header><h2 id="progress-history-title">Updates</h2><label>Updates from<select aria-label="Updates from" value={person} disabled={saving} onChange={(event) => setPerson(event.target.value)}><option value="">Everyone</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}</select></label></header>
         {!loading && error && (!data || loadedPerson !== person) ? <p>Use Refresh to load these updates again.</p> : loading ? <p role="status">Loading updates…</p> : loadedPerson === person && data?.items.length ? <div className="pg-progress-feed">{data.items.map((item) => <article key={item.id}>
           <header><FounderAvatar person={item.founderKey ?? item.userId} size={32} decorative /><div><strong>{item.name}</strong><time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time></div><span className={`pg-progress-status is-${item.status}`}>{PROGRESS_LABELS[item.status]}</span></header>
           <h3>Moved forward</h3><p>{item.completed}</p>
@@ -129,7 +129,7 @@ function ProgressWorkspace({ projectId, userId, name, timezone }: { projectId: s
       </section>
       <form className="pg-progress-form" onSubmit={post}>
         <h2>Your update</h2><p>Posting as {name}</p>
-        <label>Status<select value={draft.status} disabled={saving} onChange={(event) => setDraft({ ...draft, status: event.target.value as ProgressStatus })}>{PROGRESS_STATUSES.map((status) => <option key={status} value={status}>{PROGRESS_LABELS[status]}</option>)}</select></label>
+        <label>Status<select aria-label="Status" value={draft.status} disabled={saving} onChange={(event) => setDraft({ ...draft, status: event.target.value as ProgressStatus })}>{PROGRESS_STATUSES.map((status) => <option key={status} value={status}>{PROGRESS_LABELS[status]}</option>)}</select></label>
         <label>What moved forward?<textarea required maxLength={4000} rows={4} value={draft.completed} disabled={saving} onChange={(event) => setDraft({ ...draft, completed: event.target.value })} placeholder="Work completed, milestones, or a small win" /></label>
         <label>What’s next?<textarea maxLength={4000} rows={3} value={draft.nextSteps} disabled={saving} onChange={(event) => setDraft({ ...draft, nextSteps: event.target.value })} /></label>
         <label>Blockers or help needed<textarea maxLength={2000} rows={3} value={draft.blockers} disabled={saving} onChange={(event) => setDraft({ ...draft, blockers: event.target.value })} /></label>
