@@ -4,6 +4,7 @@ import { SocratesLogo } from '../../components/ui/SocratesLogo';
 import { FounderAvatar } from '../../components/ui/FounderAvatar';
 import { chatMentionRanges, type ChatMentionPerson } from '../../../../../shared/chat-mentions';
 import { PLAYGROUND_CHAT_ANSWERS, type PlaygroundChatAnswer } from '../../../../../shared/playground-chat-answers';
+import { chatLinkRanges } from '../../../../../shared/chat-message-text';
 import './socrates-chat-mention.css';
 
 export function ChatMentionPicker({ options, selected, onSelect, connected }: { options: ChatMentionPerson[]; selected: number; onSelect: (handle: string) => void; connected?: boolean }) {
@@ -16,15 +17,25 @@ export function ChatMentionPicker({ options, selected, onSelect, connected }: { 
   </div>;
 }
 
-export function ChatMentionText({ text, people, includeSocrates = true }: { text: string; people: ChatMentionPerson[]; includeSocrates?: boolean }) {
-  const ranges = chatMentionRanges(text).filter(({ handle }) => handle === 'socrates'
+function ChatLinks({ text }: { text: string }) {
+  const links = chatLinkRanges(text);
+  return <>{links.map((link, index) => <Fragment key={link.start}>
+    {text.slice(index ? links[index - 1].end : 0, link.start)}
+    <a className="pg-chat-link" href={link.href} target="_blank" rel="noopener noreferrer">{text.slice(link.start, link.end)}</a>
+  </Fragment>)}{text.slice(links.at(-1)?.end ?? 0)}</>;
+}
+
+export function ChatMentionText({ text, people, includeSocrates = true, linkify = true }: { text: string; people: ChatMentionPerson[]; includeSocrates?: boolean; linkify?: boolean }) {
+  const renderText = (value: string) => linkify ? <ChatLinks text={value} /> : value;
+  const links = linkify ? chatLinkRanges(text) : [];
+  const ranges = chatMentionRanges(text).filter(({ start, end }) => !links.some((link) => start < link.end && end > link.start)).filter(({ handle }) => handle === 'socrates'
     ? includeSocrates
     : people.some((person) => person.handle === (handle === 'adhiraj' ? 'adi' : handle)));
-  if (!ranges.length) return <>{text}</>;
+  if (!ranges.length) return <>{renderText(text)}</>;
   return <>{ranges.map((range, index) => <Fragment key={range.start}>
-    {text.slice(index ? ranges[index - 1].end : 0, range.start)}
+    {renderText(text.slice(index ? ranges[index - 1].end : 0, range.start))}
     <span className={range.handle === 'socrates' ? 'pg-socrates-mention-token' : 'pg-chat-mention-token'}>{text.slice(range.start, range.end)}</span>
-  </Fragment>)}{text.slice(ranges.at(-1)!.end)}</>;
+  </Fragment>)}{renderText(text.slice(ranges.at(-1)!.end))}</>;
 }
 
 type ChatMentionDraftProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'value' | 'onScroll'> & {
@@ -43,7 +54,7 @@ export function ChatMentionDraft({ value, people, editorRef, ...props }: ChatMen
 
   return <div className="pg-chat-draft">
     <div className="pg-chat-draft-backdrop" ref={backdrop} aria-hidden="true">
-      <ChatMentionText text={value} people={people} includeSocrates={false} />{value.endsWith('\n') ? '\u200b' : null}
+      <ChatMentionText text={value} people={people} includeSocrates={false} linkify={false} />{value.endsWith('\n') ? '\u200b' : null}
     </div>
     <textarea {...props} ref={editorRef} value={value} onScroll={(event) => {
       if (backdrop.current) backdrop.current.scrollTop = event.currentTarget.scrollTop;
@@ -66,7 +77,7 @@ export function SocratesChatResponse({ reply, answer, failed, connected }: { rep
   return <aside className={`pg-socrates-chat-response ${hasAnswer ? 'has-preset-answer' : ''}`} aria-label={reply ? 'Socrates preset answer' : answer ? 'Socrates AI answer' : 'Socrates response status'}>
     <span className="pg-socrates-chat-avatar" aria-hidden="true"><SocratesLogo size={14} /></span>
     <div><header><strong>Socrates</strong><span>{reply ? 'Preset' : answer ? 'AI' : 'Agent'}</span></header>
-      {reply ? <PresetAnswerText reply={reply} /> : answer ? <p>{answer}</p> : failed ? <p>Couldn’t answer this question. Send it again to retry.</p> : connected ? <p>No AI reply yet.</p> : <><p>Choose a preset question below. Other questions need an API connection.</p><span className="pg-socrates-api-state"><Unplug size={12} aria-hidden="true" />API not connected</span></>}
+      {reply ? <PresetAnswerText reply={reply} /> : answer ? <p><ChatLinks text={answer} /></p> : failed ? <p>Couldn’t answer this question. Send it again to retry.</p> : connected ? <p>No AI reply yet.</p> : <><p>Choose a preset question below. Other questions need an API connection.</p><span className="pg-socrates-api-state"><Unplug size={12} aria-hidden="true" />API not connected</span></>}
     </div>
   </aside>;
 }

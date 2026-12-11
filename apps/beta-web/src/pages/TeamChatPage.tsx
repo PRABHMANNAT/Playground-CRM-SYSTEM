@@ -1,3 +1,4 @@
+import { chatMessagePresentation } from '../../../../shared/chat-message-text';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUpRight, AtSign, Check, Clock, ChevronDown, FileText, Info, ListChecks, MessageCircle, Paperclip, Pin, PinOff, Plus, Search, Send, Smile, Sticker, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -280,7 +281,8 @@ export function TeamChatPage() {
     const own = message.sender === actor;
     const name = authorName(message.sender);
     const showAuthor = !own && !joinsPrevious;
-    const stickerOnly = message.attachment?.stickerId && !message.text.trim();
+    const presentation = chatMessagePresentation(message.text);
+    const stickerOnly = message.attachment?.stickerId && !presentation.text;
     const status = preview ? "Saved locally" : "Saved";
     const reactions = Object.entries(message.reactions).filter(([, actors]) => actors.length > 0);
     return <article id={`message-${message.id}`} tabIndex={-1} aria-label={own ? "Your message" : `${name}’s message`} key={message.id}
@@ -288,8 +290,8 @@ export function TeamChatPage() {
       {showAuthor && <PersonAvatar person={message.sender} name={name} />}
       <div className="pg-message-content">
         {showAuthor && <header className="pg-message-author">{name}</header>}
-        <div className={`pg-message-bubble${stickerOnly ? " is-sticker-only" : ""}`}>
-          {message.text && <p><ChatMentionText text={message.text} people={chatPeople} /></p>}
+        <div className={`pg-message-bubble${stickerOnly ? " is-sticker-only" : ""}${presentation.priority ? " is-high-priority" : ""}`}>
+          {presentation.text && <p><ChatMentionText text={presentation.text} people={chatPeople} /></p>}
           {message.attachment && <ChatAttachmentView scope={scope} conversationId={conversationId} attachment={message.attachment} />}
           <small className={`pg-message-meta${message.attachment ? " below-attachment" : ""}`}>
             {message.pinned && <span title="Pinned"><Pin size={10} aria-hidden="true" /><span className="sr-only">Pinned</span></span>}

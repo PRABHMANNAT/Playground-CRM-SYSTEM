@@ -251,3 +251,10 @@
 .pg-schedule-message fieldset{grid-template-columns:1fr}
 .pg-chat-message .pg-media-file{max-width:220px}
 }
+
+.pg-chat-link { color:inherit; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+.pg-chat-link:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:2px; }
+.pg-chat-message .pg-message-bubble.is-high-priority { background:#000; color:#fff; border-color:#000; }
+.pg-chat-message .pg-message-bubble.is-high-priority .pg-message-meta { color:#fff; }
+.pg-chat-message .pg-message-bubble.is-high-priority .pg-chat-mention-token,
+.pg-chat-message .pg-message-bubble.is-high-priority .pg-socrates-mention-token { background:#333; color:#fff; box-shadow:none; }
