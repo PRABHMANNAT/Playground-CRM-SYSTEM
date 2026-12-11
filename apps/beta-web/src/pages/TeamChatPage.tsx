@@ -282,7 +282,7 @@ export function TeamChatPage() {
     const name = authorName(message.sender);
     const showAuthor = !own && !joinsPrevious;
     const presentation = chatMessagePresentation(message.text);
-    const stickerOnly = message.attachment?.stickerId && !presentation.text;
+    const stickerOnly = message.attachment?.stickerId && !presentation.text.trim();
     const status = preview ? "Saved locally" : "Saved";
     const reactions = Object.entries(message.reactions).filter(([, actors]) => actors.length > 0);
     return <article id={`message-${message.id}`} tabIndex={-1} aria-label={own ? "Your message" : `${name}’s message`} key={message.id}
