@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, ContactRound, UsersRound, Database, LayoutGrid, ListChecks, MessagesSquare, Settings2, Video } from "lucide-react";
+import { TrendingUp, CalendarDays, ChevronLeft, ChevronRight, ContactRound, UsersRound, Database, LayoutGrid, ListChecks, MessagesSquare, Settings2, Video } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { create } from "zustand";
 import { useId } from "react";
@@ -20,6 +20,7 @@ const ITEMS = [
   { label: "Team chat", route: "/team-chat", Icon: MessagesSquare },
   { label: "Calendar", route: "/calendar", Icon: CalendarDays },
   { label: "Meet", route: "/meet", Icon: Video },
+  { label: "Progress", route: "/progress", Icon: TrendingUp },
   { label: "Tasks", route: "/tasks", Icon: ListChecks },
   { label: "Pipeline", route: "/pipeline", Icon: ContactRound },
   { label: "Memory", route: "/memory", Icon: Database },

@@ -12,7 +12,7 @@ import { useDiscussionNotices } from "../../features/discussions/notices";
 import { useDesktopAlerts } from "../../features/desktop-alerts/useDesktopAlerts";
 import { chatMentionPath } from "../../../../../shared/chat-mentions";
 
-const PAGES: Record<string, string> = { dashboard: "Overview", connections: "Connections", pipeline: "Pipeline", tasks: "Tasks", conflicts: "Conflicts & Doubts", calendar: "Calendar", "team-chat": "Team chat", memory: "Memory", meet: "Meet", socrates: "Socrates", chat: "Socrates", settings: "Settings" };
+const PAGES: Record<string, string> = { dashboard: "Overview", progress: "Progress updates", connections: "Connections", pipeline: "Pipeline", tasks: "Tasks", conflicts: "Conflicts & Doubts", calendar: "Calendar", "team-chat": "Team chat", memory: "Memory", meet: "Meet", socrates: "Socrates", chat: "Socrates", settings: "Settings" };
 export function WorkspaceTopbar() {
   const { conversations, mentions, unreadCount } = useTeamChat();
   const { user } = useAuth();

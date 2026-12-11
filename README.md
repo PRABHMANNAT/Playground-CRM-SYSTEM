@@ -163,3 +163,10 @@ Enabled desktop alerts check every ten seconds in a visible tab. Hidden tabs wit
 The desktop-alert worker checks every ten seconds. Scheduled chat uses BullMQ delayed delivery with a one-minute recovery scan, or five-second scans in local inline mode. The queue waits up to 60 seconds when empty and wakes on new-job markers. These intervals reduce idle operations and can add the corresponding delay to fallback delivery.
 
 Heavy workspace pages load on demand. Fingerprinted assets have a one-year immutable cache in both Vercel and Oracle nginx, and Oracle compresses text responses. Actual provider savings depend on traffic, subscriptions, and the running deployment.
+
+
+## Progress updates
+
+Open **Progress** to share completed work, next steps, blockers, and an On track, At risk, Blocked, or Completed status. Every active internal project member can post their own update and read the shared history. The server sets authorship from the authenticated session. Duplicate submission retries return the original update.
+
+The team summary shows each active member's latest update and completion of tasks assigned to them. Unassigned tasks are excluded from that summary. Updates load in pages of 50 with a member filter and manual refresh. The page loads on demand and adds no polling, Redis jobs, or AI calls. Apply database migrations before running the updated API.

@@ -13,6 +13,7 @@ const RecordsPage = lazy(() => import("./pages/RecordsPage").then((page) => ({ d
 const MemoryTimelinePage = lazy(() => import("./pages/MemoryTimelinePage").then((page) => ({ default: page.MemoryTimelinePage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((page) => ({ default: page.SettingsPage })));
 const ProfileSettingsPage = lazy(() => import("./pages/ProfileSettingsPage").then((page) => ({ default: page.ProfileSettingsPage })));
+const ProgressPage = lazy(() => import("./pages/ProgressPage").then((page) => ({ default: page.ProgressPage })));
 const ConnectionsPage = lazy(() => import("./pages/ConnectionsPage").then((page) => ({ default: page.ConnectionsPage })));
 const DiscussionsPage = lazy(() => import("./pages/DiscussionsPage").then((page) => ({ default: page.DiscussionsPage })));
 
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/dashboard/:founderId" element={<FounderDashboardPage />} />
           <Route path="/connections" element={<Suspense fallback={<div role="status">Opening connections…</div>}><ConnectionsPage /></Suspense>} />
           <Route path="/pipeline" element={<RecordsPage key="pipeline" kind="relationship" />} />
+          <Route path="/progress" element={<ProgressPage />} />
           <Route path="/tasks" element={<RecordsPage key="tasks" kind="task" />} />
           <Route path="/conflicts" element={<Suspense fallback={<div role="status">Opening discussions…</div>}><DiscussionsPage /></Suspense>} />
           <Route path="/calendar" element={<CalendarPage />} />
