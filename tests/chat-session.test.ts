@@ -24,7 +24,7 @@ describe('chat session recovery', () => {
   });
   it('preserves Retry-After without refreshing a rate-limited request', async () => {
     const fetcher = vi.fn(async () => Response.json({ error: { message: 'Wait' } }, { status: 429, headers: { 'Retry-After': '60' } })); vi.stubGlobal('fetch', fetcher);
-    const error = await apiJson('/chat').catch((caught) => caught); expect(error).toBeInstanceOf(ApiError); expect(error.retryAfter).toBe(60); expect(fetcher).toHaveBeenCalledOnce(); expect(values.size).toBe(2);
+    const error = await apiJson('/chat').catch((caught) => caught); expect(error).toBeInstanceOf(ApiError); expect((error as ApiError).retryAfter).toBe(60); expect(fetcher).toHaveBeenCalledOnce(); expect(values.size).toBe(2);
   });
   it('restores a browser session with empty tab storage and stores only the access token', async () => {
     values.clear();

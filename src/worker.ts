@@ -34,7 +34,7 @@ const chatRecovery = setInterval(async () => {
   try { await context.services.teamChatService.recoverDueScheduled(); }
   catch (error) { logger.error({ err: error }, 'scheduled_chat_recovery_failed'); }
   finally { recoveringChat = false; }
-}, 15000).unref();
+}, 60000).unref();
 
 let stopping = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

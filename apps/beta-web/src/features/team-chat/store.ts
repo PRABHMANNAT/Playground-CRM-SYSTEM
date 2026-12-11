@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { FOUNDERS } from "../company/types";
 import { apiJson, ApiError, canUseMockFallback, hasAccessToken, isWorkspaceMode } from "../../lib/api";
@@ -81,7 +82,15 @@ export const useTeamChatStore = create<ChatStore>((set, get) => {
     refreshLive: async (scope, signal) => {
       const sequence = (refreshSequence.get(scope) ?? 0) + 1; refreshSequence.set(scope, sequence);
       const workspace = await apiJson<WorkspaceChat>(endpoint(scope), { signal });
-      if (!signal?.aborted && refreshSequence.get(scope) === sequence) set((state) => ({ workspaces: { ...state.workspaces, [scope]: workspace }, errors: { ...state.errors, [scope]: '' } }));
+      if (!signal?.aborted && refreshSequence.get(scope) === sequence) set((state) => {
+        // Preserve references so an unchanged poll does not rerender every chat consumer.
+        const unchanged = JSON.stringify(state.workspaces[scope]) === JSON.stringify(workspace);
+        if (unchanged && !state.errors[scope]) return state;
+        return {
+          workspaces: unchanged ? state.workspaces : { ...state.workspaces, [scope]: workspace },
+          errors: { ...state.errors, [scope]: '' },
+        };
+      });
     },
     ensure: (scope, preview) => {
       const previous = get().workspaces[scope];
@@ -182,6 +191,8 @@ export function useTeamChat() {
 
 /** One polling owner for the entire application, including Overview and navigation. */
 export function TeamChatSync() {
+  const { pathname } = useLocation();
+  const pollInterval = pathname.startsWith("/team-chat") ? 4000 : 30000;
   const { user, activeProject, status } = useAuth();
   const { scope, preview } = useTeamChat();
   useEffect(() => {
@@ -194,19 +205,20 @@ export function TeamChatSync() {
       if (fetching || abort.signal.aborted || !isWorkspaceMode() && !hasAccessToken()) return;
       clearTimeout(timer);
       if (Date.now() < nextAttempt) { timer = setTimeout(refresh, nextAttempt - Date.now()); return; }
-      if (document.visibilityState !== 'visible') { timer = setTimeout(refresh, 4000); return; }
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
       fetching = true;
-      try { await store.refreshLive(scope, abort.signal); failures = 0; }
+      try { await store.refreshLive(scope, abort.signal); failures = 0; nextAttempt = 0; }
       catch (caught) {
         if (abort.signal.aborted) return;
         failures++;
         useTeamChatStore.setState((state) => ({ errors: { ...state.errors, [scope]: caught instanceof ApiError && caught.status === 429 ? 'Chat is reconnecting. Please wait a moment.' : caught instanceof Error ? caught.message : 'Chat connection unavailable.' } }));
         nextAttempt = Date.now() + (caught instanceof ApiError && caught.status === 429 ? Math.max(60000, caught.retryAfter * 1000) : Math.min(60000, 4000 * 2 ** Math.min(failures, 4)));
-      } finally { fetching = false; if (!abort.signal.aborted && (isWorkspaceMode() || hasAccessToken())) timer = setTimeout(refresh, failures ? Math.max(4000, nextAttempt - Date.now()) : 4000); }
+      } finally { fetching = false; if (!abort.signal.aborted && (isWorkspaceMode() || hasAccessToken())) timer = setTimeout(refresh, failures ? Math.max(4000, nextAttempt - Date.now()) : pollInterval); }
     };
     void refresh(); document.addEventListener('visibilitychange', refresh);
-    return () => { abort.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [scope, preview, status, user?.id, activeProject?.id]);
+    window.addEventListener('online', refresh);
+    return () => { abort.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('online', refresh); };
+  }, [scope, preview, status, user?.id, activeProject?.id, pollInterval]);
   useEffect(() => { const sync = (event: StorageEvent) => { if (preview && event.key === STORAGE_KEY) useTeamChatStore.getState().sync(); }; window.addEventListener('storage', sync); return () => window.removeEventListener('storage', sync); }, [preview]);
   return null;
 }

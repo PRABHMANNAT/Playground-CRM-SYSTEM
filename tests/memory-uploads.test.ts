@@ -23,7 +23,7 @@ async function server() {
     services: { projectService: { ensureProjectMemberCanUploadContext: access }, documentService: { uploadFile } }, storage: { getObject: vi.fn().mockResolvedValue(buffer) },
   } as any);
   app.addHook('onRequest', async (request) => { request.appContext = app.appContext; });
-  app.setErrorHandler((error, _request, reply) => reply.code(error instanceof AppError ? error.statusCode : 400).send({ error: { message: error.message } }));
+  app.setErrorHandler((error, _request, reply) => reply.code(error instanceof AppError ? error.statusCode : 400).send({ error: { message: error instanceof Error ? error.message : String(error) } }));
   await registerMemoryUploadRoutes(app);
   const token = (actor: string) => app.jwt.sign({ userId: actor, orgId: 'org-fixture', typ: 'access' });
   return { app, uploadFile, access, buffer, headers: (actor = 'prabh') => ({ authorization: `Bearer ${token(actor)}` }) };

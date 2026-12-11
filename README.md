@@ -153,3 +153,13 @@ npm run beta:web:build
 npm run smoke:beta:dry-run
 npm run smoke:beta:mock
 ```
+
+## Resource usage
+
+The visible team-chat page refreshes every four seconds. Other visible workspace pages refresh chat every 30 seconds, and hidden or offline tabs pause chat polling until they return. Local message actions refresh immediately. Unchanged chat responses retain their existing UI state.
+
+Enabled desktop alerts check every ten seconds in a visible tab. Hidden tabs with background push rely on push delivery; those without push check every fifteen seconds. Failed checks back off for up to one minute. Meeting pins refresh every 30 seconds and immediately after a meeting alert.
+
+The desktop-alert worker checks every ten seconds. Scheduled chat uses BullMQ delayed delivery with a one-minute recovery scan, or five-second scans in local inline mode. The queue waits up to 60 seconds when empty and wakes on new-job markers. These intervals reduce idle operations and can add the corresponding delay to fallback delivery.
+
+Heavy workspace pages load on demand. Fingerprinted assets have a one-year immutable cache in both Vercel and Oracle nginx, and Oracle compresses text responses. Actual provider savings depend on traffic, subscriptions, and the running deployment.

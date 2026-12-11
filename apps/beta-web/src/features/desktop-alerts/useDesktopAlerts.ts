@@ -72,6 +72,7 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
     let timer: ReturnType<typeof setTimeout>;
     let checking = false;
     let retryAt = 0;
+    let failures = 0;
     const sound = (id: string, kind: DesktopAlert["kind"], show?: (played: boolean) => void) => {
       void claimAlert(`${key}:seen`, id, () => {
         if (abort.signal.aborted) return;
@@ -83,10 +84,13 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
     const poll = async () => {
       if (abort.signal.aborted || checking || Date.now() < retryAt) return;
       clearTimeout(timer);
+      // Push already delivers hidden-tab alerts. Keep a fallback for devices without push.
+      if (!navigator.onLine || document.hidden && delivery.current.background) return;
       checking = true;
       try {
         const alerts = await apiJson<DesktopAlert[]>(`/v1/projects/${projectId}/desktop-alerts`, { signal: abort.signal });
         if (abort.signal.aborted) return;
+        failures = 0; retryAt = 0;
         const fresh = alerts.filter((alert) => !seen.has(alert.id) && (!first || alert.kind === "meeting"));
         first = false;
         seen.clear();
@@ -105,10 +109,13 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
           };
         });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 429) retryAt = Date.now() + Math.max(10, error.retryAfter) * 1000;
+        failures++;
+        retryAt = Date.now() + (error instanceof ApiError && error.status === 429
+          ? Math.max(10, error.retryAfter) * 1000
+          : Math.min(60000, 10000 * 2 ** Math.min(failures, 3)));
       } finally {
         checking = false;
-        if (!abort.signal.aborted) timer = setTimeout(poll, Math.max(document.hidden ? 8000 : 4000, retryAt - Date.now()));
+        if (!abort.signal.aborted) timer = setTimeout(poll, Math.max(document.hidden ? 15000 : 10000, retryAt - Date.now()));
       }
     };
     const onPush = (event: MessageEvent) => {
@@ -118,11 +125,13 @@ export function useDesktopAlerts(projectId: string, userId: string, reloadTasks:
     };
     void poll();
     document.addEventListener("visibilitychange", poll);
+    window.addEventListener("online", poll);
     navigator.serviceWorker?.addEventListener("message", onPush);
     return () => {
       abort.abort();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("online", poll);
       navigator.serviceWorker?.removeEventListener("message", onPush);
     };
   }, [projectId, userId, key, settings.enabled, supported]);

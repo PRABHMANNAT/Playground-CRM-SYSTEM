@@ -35,7 +35,7 @@ export function OverviewMeetingPins() {
       }
     }
     void refresh();
-    const poll = window.setInterval(refresh, 10_000);
+    const poll = window.setInterval(refresh, 30_000);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener(PRIORITY_MEETING_ALERT_EVENT, refresh);
     return () => {

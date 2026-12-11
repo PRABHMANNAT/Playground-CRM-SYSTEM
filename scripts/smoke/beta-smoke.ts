@@ -1,4 +1,3 @@
-import { File } from "node:buffer";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 
@@ -508,7 +507,7 @@ async function uploadMemoryFile(
   form.append("kind", "reference");
   form.append("visibility", "internal");
   form.append("sourceLabel", "beta-http-smoke");
-  form.append("file", new File([input.buffer], input.filename, { type: input.contentType }));
+  form.append("file", new File([new Uint8Array(input.buffer)], input.filename, { type: input.contentType }));
   return runner.request(step, "POST", `/v1/projects/${projectId}/documents/upload`, form, { token });
 }
 

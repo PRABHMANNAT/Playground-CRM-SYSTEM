@@ -1,4 +1,3 @@
-import { Blob, File } from "node:buffer";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -908,7 +907,7 @@ function makeContextUploadForm(input: {
   form.set("title", input.title);
   if (input.caption) form.set("caption", input.caption);
   if (input.description) form.set("description", input.description);
-  form.set("file", new File([input.body], input.filename, { type: input.mimeType }));
+  form.set("file", new File([typeof input.body === "string" ? input.body : new Uint8Array(input.body)], input.filename, { type: input.mimeType }));
   return form;
 }
 

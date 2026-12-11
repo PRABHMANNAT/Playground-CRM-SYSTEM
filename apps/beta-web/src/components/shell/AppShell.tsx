@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { RecordsProvider } from "../../features/workspace/RecordsContext";
 import { CopilotProvider } from "../../features/copilot/CopilotProvider";
 import { CopilotPanel } from "../../features/copilot/Copilot";
@@ -31,7 +32,7 @@ export function AppShell() {
           tabIndex={-1}
           className="hq-page-enter pg-page-content"
         >
-          <Outlet />
+          <Suspense fallback={<div role="status">Opening workspace…</div>}><Outlet /></Suspense>
         </motion.main>
       </div>
       <CopilotPanel />

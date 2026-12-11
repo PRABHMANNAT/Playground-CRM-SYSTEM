@@ -1,18 +1,18 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { AppShell } from "./components/shell/AppShell";
-import { LiveDocViewerPage } from "./pages/LiveDocViewerPage";
 import { FounderDashboardPage } from "./pages/FounderDashboardPage";
-import { CalendarPage } from "./pages/CalendarPage";
-import { MeetPage } from "./pages/MeetPage";
 import { SocratesPage as ChatPage } from "./features/copilot/Copilot";
-import { RecordsPage } from "./pages/RecordsPage";
-import { MemoryTimelinePage } from "./pages/MemoryTimelinePage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { LocalLoginPage } from "./pages/LocalLoginPage";
-import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
 import { useAuth } from "./context/AuthContext";
 
+const LiveDocViewerPage = lazy(() => import("./pages/LiveDocViewerPage").then((page) => ({ default: page.LiveDocViewerPage })));
+const CalendarPage = lazy(() => import("./pages/CalendarPage").then((page) => ({ default: page.CalendarPage })));
+const MeetPage = lazy(() => import("./pages/MeetPage").then((page) => ({ default: page.MeetPage })));
+const RecordsPage = lazy(() => import("./pages/RecordsPage").then((page) => ({ default: page.RecordsPage })));
+const MemoryTimelinePage = lazy(() => import("./pages/MemoryTimelinePage").then((page) => ({ default: page.MemoryTimelinePage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((page) => ({ default: page.SettingsPage })));
+const ProfileSettingsPage = lazy(() => import("./pages/ProfileSettingsPage").then((page) => ({ default: page.ProfileSettingsPage })));
 const ConnectionsPage = lazy(() => import("./pages/ConnectionsPage").then((page) => ({ default: page.ConnectionsPage })));
 const DiscussionsPage = lazy(() => import("./pages/DiscussionsPage").then((page) => ({ default: page.DiscussionsPage })));
 

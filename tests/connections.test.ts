@@ -24,7 +24,8 @@ describe('LinkedIn connections', () => {
   });
   it('deduplicates on profile identity rather than changing jobs', () => {
     const fields = { ...emptyConnectionFields(), firstName: 'Jane', lastName: 'Doe', company: 'Acme', linkedinUrl: normalizeLinkedinUrl('https://linkedin.com/in/jane-doe/') };
-    expect(connectionSourceKey(fields)).toBe(connectionSourceKey({ ...fields, company: 'Next company', position: 'CEO' }));
+    const updated = { ...fields, company: 'Next company', position: 'CEO' };
+    expect(connectionSourceKey(fields)).toBe(connectionSourceKey(updated));
   });
   it('imports only into the signed-in founder’s network, deduplicates rows and preserves manual context', async () => {
     const raw = vi.fn().mockResolvedValue([{ inserted: true }]);

@@ -9,6 +9,9 @@ import { MEMORY_FILE_TYPES } from '../../../shared/document-files.js';
 export async function parseDocumentBuffer(contentType: string, buffer: Buffer, fallbackFileName?: string) {
   const normalized = normalizeDocumentContentType(contentType);
   const fileName = fallbackFileName?.toLowerCase() ?? "";
+  if (!Object.values(MEMORY_FILE_TYPES).some((types) => types.includes(normalized))) {
+    throw new AppError(422, "Unsupported document file type", "unsupported_document_file_type");
+  }
   assertDocumentBufferSafe(normalized, buffer, fileName);
   // Images remain original files. Index only their name; OCR is not implied.
   if (normalized.startsWith('image/')) return parseTextDocument(`Image file: ${fallbackFileName ?? 'Uploaded image'}`);

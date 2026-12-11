@@ -74,6 +74,7 @@ function makePrisma() {
         visibility: "internal",
         doc_title: "Original PRD",
         anchor_id: "anchor-reporting",
+        rank: 0.5,
         vec_dist: 0.05,
       },
     ]),
@@ -180,6 +181,7 @@ function makeDocViewerPrisma() {
         visibility: "internal",
         doc_title: "Launch PRD",
         anchor_id: "anchor-other",
+        rank: 0.5,
         vec_dist: 0.01,
       },
     ]),
@@ -551,7 +553,8 @@ describe("brain-centric retrieval orchestration", () => {
             lexical_content: "weekly exception reports client",
             sender_label: "Client",
             subject: "Reporting",
-            vec_dist: 0.1,
+            rank: 0.5,
+        vec_dist: 0.1,
           },
         ];
       }
@@ -568,7 +571,8 @@ describe("brain-centric retrieval orchestration", () => {
           visibility: "internal",
           doc_title: "Original PRD",
           anchor_id: "anchor-reporting",
-          vec_dist: 0.05,
+          rank: 0.5,
+        vec_dist: 0.05,
         },
       ];
     });

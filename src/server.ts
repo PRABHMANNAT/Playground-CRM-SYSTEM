@@ -32,7 +32,7 @@ const chatRecovery = env.QUEUE_MODE === 'inline' ? setInterval(async () => {
   try { await context.services.teamChatService.recoverDueScheduled(); }
   catch (error) { logger.error({ err: error }, 'scheduled_chat_recovery_failed'); }
   finally { recoveringChat = false; }
-}, 1000).unref() : null;
+}, 5000).unref() : null;
 app.addHook('onClose', async () => { if (chatRecovery) clearInterval(chatRecovery); stopDesktopAlerts?.(); });
 
 await app.listen({

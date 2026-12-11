@@ -85,6 +85,11 @@ export class DesktopAlertsService {
         SELECT id FROM desktop_alerts
         WHERE push_sent_at IS NULL AND attempts < 4 AND push_after <= NOW()
           AND created_at >= NOW() - INTERVAL '5 minutes'
+          AND EXISTS (
+            SELECT 1 FROM desktop_push_subscriptions subscription
+            WHERE subscription.user_id = desktop_alerts.user_id
+              AND subscription.created_at <= desktop_alerts.created_at
+          )
         ORDER BY push_after, id
         LIMIT 25 FOR UPDATE SKIP LOCKED
       ) pending
@@ -166,7 +171,7 @@ export class DesktopAlertsService {
       } catch {
         this.logger.warn("desktop_alert_worker_failed");
       } finally { busy = false; }
-    }, 3000).unref();
+    }, 10000).unref();
     return () => clearInterval(timer);
   }
 }

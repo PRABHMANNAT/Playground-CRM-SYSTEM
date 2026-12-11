@@ -14,7 +14,7 @@ export class OpenAiTranscriptionProvider implements TranscriptionProvider {
   }
 
   async transcribeAudio(input: { fileName: string; contentType: string; buffer: Buffer }) {
-    const file = new File([input.buffer], input.fileName, { type: input.contentType });
+    const file = new File([new Uint8Array(input.buffer)], input.fileName, { type: input.contentType });
     try {
       const response = await this.client.audio.transcriptions.create({
         file,

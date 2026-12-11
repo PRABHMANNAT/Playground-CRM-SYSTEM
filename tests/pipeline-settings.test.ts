@@ -65,7 +65,7 @@ describe("Pipeline settings API", () => {
     };
     app.decorate("appContext", context as never);
     app.addHook("onRequest", async (request) => { request.appContext = context as never; });
-    app.setErrorHandler((error, _request, reply) => reply.code(error.statusCode ?? 400).send({ message: error.message }));
+    app.setErrorHandler((error, _request, reply) => reply.code(error instanceof Error && 'statusCode' in error ? Number(error.statusCode) : 400).send({ message: error instanceof Error ? error.message : String(error) }));
     await registerPipelineRoutes(app);
     const url = `/projects/${projectId}/workspace/pipeline`;
     const headersFor = (userId: string) => ({ authorization: `Bearer ${app.jwt.sign({ userId, orgId, typ: "access" })}` });

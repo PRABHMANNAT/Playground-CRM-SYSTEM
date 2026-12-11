@@ -133,7 +133,7 @@ export function registerWorker(
       concurrency: context.env.WORKER_CONCURRENCY,
       // Idle cycles issue both a blocking read and a Lua fetch. Queue markers
       // still wake the worker for new jobs, and delayed jobs use their due time.
-      drainDelay: 15
+      drainDelay: 60
     }
   );
   const redisTelemetry = new RedisTelemetry({
